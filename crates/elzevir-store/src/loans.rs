@@ -647,6 +647,9 @@ pub(crate) fn lend(
         },
         &policy.checkout(),
     );
+    if request.on_site && policy.on_site_when_blocked().value {
+        check = check.on_site_anyway();
+    }
     past_the_rules(&mut check, past)?;
     let scope = RuleScopeKey {
         branch: Some(item.holding_branch),

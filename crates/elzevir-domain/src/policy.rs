@@ -244,6 +244,10 @@ pub struct CirculationRow {
     pub on_site_counts_in_limit: Option<bool>,
     /// `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`).
     pub switch_on_site: Option<bool>,
+    /// `circulation.loans.on_site_when_blocked` (Koha: `OnSiteCheckoutsForce`).
+    pub on_site_when_blocked: Option<bool>,
+    /// `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`).
+    pub keep_on_site: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
@@ -507,6 +511,8 @@ impl CirculationRow {
         several_titles: None,
         on_site_counts_in_limit: None,
         switch_on_site: None,
+        on_site_when_blocked: None,
+        keep_on_site: None,
         several_items: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
@@ -688,6 +694,8 @@ pub struct CirculationPolicy {
     several_titles: Resolved<bool>,
     on_site_counts_in_limit: Resolved<bool>,
     switch_on_site: Resolved<bool>,
+    on_site_when_blocked: Resolved<bool>,
+    keep_on_site: Resolved<bool>,
     several_items: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
@@ -1485,6 +1493,14 @@ impl CirculationPolicy {
             switch_on_site: saved_or_koha(
                 row.saved(row.switch_on_site),
                 koha_boolean(ChoiceKey::SwitchOnSite),
+            ),
+            on_site_when_blocked: saved_or_koha(
+                row.saved(row.on_site_when_blocked),
+                koha_boolean(ChoiceKey::OnSiteWhenBlocked),
+            ),
+            keep_on_site: saved_or_koha(
+                row.saved(row.keep_on_site),
+                koha_boolean(ChoiceKey::KeepOnSite),
             ),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
@@ -2570,6 +2586,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn switch_on_site(&self) -> Resolved<bool> {
         self.switch_on_site
+    }
+
+    /// Whether an on-site loan goes ahead whatever would refuse a regular one (Koha:
+    /// `OnSiteCheckoutsForce`, off).
+    #[must_use]
+    pub const fn on_site_when_blocked(&self) -> Resolved<bool> {
+        self.on_site_when_blocked
+    }
+
+    /// Whether the desk keeps an on-site loan chosen for the next Item (Koha:
+    /// `OnSiteCheckoutAutoCheck`, off).
+    #[must_use]
+    pub const fn keep_on_site(&self) -> Resolved<bool> {
+        self.keep_on_site
     }
 
     /// Whether holds are placed on several Items of a title in one step (Koha:

@@ -1034,6 +1034,17 @@
     `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23.
+71. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 379 adds
+    `circulation.loans.on_site_when_blocked` (Koha: `OnSiteCheckoutsForce`,
+    off), empty at first. It has no key in the file, and the switch from Koha
+    saves it. Its effect is in [checkout](../circulation/checkout.md), item
+    23b.
+72. **The box of on-site loans kept, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 379 also adds
+    `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
+    empty at first, with no key in the file; the switch from Koha saves it. Its
+    effect is in [checkout](../circulation/checkout.md), item 23c.
 
 ## 2. Koha origins
 

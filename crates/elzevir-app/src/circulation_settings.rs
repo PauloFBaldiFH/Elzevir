@@ -793,6 +793,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::SeveralTitles => boolean(policy.several_titles()),
         ChoiceKey::OnSiteCountsInLimit => boolean(policy.on_site_counts_in_limit()),
         ChoiceKey::SwitchOnSite => boolean(policy.switch_on_site()),
+        ChoiceKey::OnSiteWhenBlocked => boolean(policy.on_site_when_blocked()),
+        ChoiceKey::KeepOnSite => boolean(policy.keep_on_site()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),

@@ -1535,6 +1535,10 @@ choice-renew-when-fine-is-paid = Quando a multa de um empréstimo atrasado é pa
 choice-renew-when-fine-is-paid-search = renovar, renovação, multa, pagar, pagamento, atraso, atrasado, perdoar, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da biblioteca, com devolução no mesmo dia?
 choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
+choice-keep-on-site = Depois de um empréstimo local, o balcão mantém marcado "No local" para o próximo exemplar do mesmo leitor?
+choice-keep-on-site-search = empréstimo local, sala de leitura, marcado, manter, próximo exemplar, OnSiteCheckoutAutoCheck
+choice-on-site-when-blocked = Quem está impedido de levar emprestado pode usar um exemplar dentro da biblioteca? Com "Sim", o empréstimo local segue mesmo com o que recusaria o comum, e o balcão é avisado do motivo.
+choice-on-site-when-blocked-search = empréstimo local, sala de leitura, dentro da biblioteca, impedido, suspenso, dívida, vencido, não emprestável, OnSiteCheckoutsForce
 choice-switch-on-site = Quando o leitor leva emprestado o exemplar que usa dentro da biblioteca, o empréstimo local termina e o comum começa em um passo só? Com "Não", o balcão devolve o exemplar antes.
 choice-switch-on-site-search = empréstimo local, sala de leitura, dentro da biblioteca, levar para casa, trocar, mudar, empréstimo comum, SwitchOnSiteCheckouts
 choice-on-site-counts-in-limit = O exemplar emprestado para uso dentro da biblioteca conta no limite de empréstimos? Com "Não", ele só conta no limite dos empréstimos locais.
@@ -3788,6 +3792,7 @@ checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
 checkout-alert-switched-from-on-site = Estava emprestado para uso dentro da biblioteca; aquele empréstimo terminou e este ficou no lugar.
+checkout-alert-on-site-anyway = Emprestado para uso dentro da biblioteca mesmo assim: { $reason }
 checkout-alert-shortened = Prazo reduzido para { $days ->
     [one] 1 dia
    *[other] { $days } dias

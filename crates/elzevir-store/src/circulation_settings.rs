@@ -1373,6 +1373,32 @@ pub(crate) fn add_switch_on_site_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SWITCH_ON_SITE_COLUMN)
 }
 
+/// Whether an on-site loan goes ahead whatever refuses a regular one (migration 379;
+/// policy-choices.md, item 71), empty at first.
+const ON_SITE_WHEN_BLOCKED_COLUMN: [(&str, &str); 1] = [(
+    "on_site_when_blocked",
+    "ALTER TABLE circulation_settings ADD COLUMN on_site_when_blocked INTEGER
+         CHECK (on_site_when_blocked IN (0, 1))",
+)];
+
+/// Migration 379: adds the column of the choice above.
+pub(crate) fn add_on_site_when_blocked_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_WHEN_BLOCKED_COLUMN)
+}
+
+/// Whether the desk keeps an on-site loan chosen for the next Item (migration 379;
+/// policy-choices.md, item 72), empty at first.
+const KEEP_ON_SITE_COLUMN: [(&str, &str); 1] = [(
+    "keep_on_site",
+    "ALTER TABLE circulation_settings ADD COLUMN keep_on_site INTEGER
+         CHECK (keep_on_site IN (0, 1))",
+)];
+
+/// Migration 379: adds the column of the choice above.
+pub(crate) fn add_keep_on_site_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &KEEP_ON_SITE_COLUMN)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1513,6 +1539,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",
         ChoiceKey::SwitchOnSite => "switch_on_site",
+        ChoiceKey::OnSiteWhenBlocked => "on_site_when_blocked",
+        ChoiceKey::KeepOnSite => "keep_on_site",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",

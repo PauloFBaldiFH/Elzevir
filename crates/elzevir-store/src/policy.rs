@@ -239,7 +239,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     kept_patron_reports, kept_reports, allow_hold_policy_override,
                     pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
                     on_site_counts_in_limit,
-                    switch_on_site
+                    switch_on_site,
+                    on_site_when_blocked,
+                    keep_on_site
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -385,6 +387,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     several_items: flag(row, 124)?,
                     on_site_counts_in_limit: flag(row, 125)?,
                     switch_on_site: flag(row, 126)?,
+                    on_site_when_blocked: flag(row, 127)?,
+                    keep_on_site: flag(row, 128)?,
                 })
             },
         )

@@ -1514,6 +1514,10 @@ const MIGRATIONS: &[&str] = &[
     // columns added by `circulation_settings::add_on_site_counts_in_limit_column` and
     // `circulation_settings::add_switch_on_site_column`.
     "",
+    // 379: who uses the library on site and the box kept (policy-choices.md, items 71 and
+    // 72), columns added by `circulation_settings::add_on_site_when_blocked_column` and
+    // `circulation_settings::add_keep_on_site_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1778,6 +1782,8 @@ const RECORD_REPORTS_VERSION: i64 = 374;
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 /// The migration of what on-site loans count for and become (W2-29).
 const ON_SITE_LOANS_VERSION: i64 = 378;
+/// The migration of who uses the library on site and the box kept (W2-29).
+const ON_SITE_USE_VERSION: i64 = 379;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2190,6 +2196,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         ON_SITE_LOANS_VERSION => {
             crate::circulation_settings::add_on_site_counts_in_limit_column(connection)?;
             crate::circulation_settings::add_switch_on_site_column(connection)?;
+        }
+        ON_SITE_USE_VERSION => {
+            crate::circulation_settings::add_on_site_when_blocked_column(connection)?;
+            crate::circulation_settings::add_keep_on_site_column(connection)?;
         }
         _ => {}
     }

@@ -2133,18 +2133,16 @@
       "nota": "See docs/specs/opac/oai-pmh.md, item 2."
     },
     "OnSiteCheckoutAutoCheck": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "The desk chooses \"on site\" for each loan. Keeping it chosen for the next one suits a reading room."
+      "destino": "escolha",
+      "nota": "`circulation.loans.keep_on_site` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 23c), set under Administration."
     },
     "OnSiteCheckouts": {
       "destino": "escolha",
       "nota": "`circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OnSiteCheckoutsForce": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice."
+      "destino": "escolha",
+      "nota": "`circulation.loans.on_site_when_blocked` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 23b), set under Administration."
     },
     "OPACAcquisitionDetails": {
       "destino": "escolha",

@@ -602,6 +602,23 @@ impl Confirm {
         }
     }
 
+    /// The refusal behind a reason that only a desk exception goes past; any other reason
+    /// comes back as it is.
+    fn into_impossible(self) -> Result<Impossible, Self> {
+        if !self.needs_exception() {
+            return Err(self);
+        }
+        match self {
+            Self::Debt(owed) => Ok(Impossible::Debt(owed)),
+            Self::GuaranteesDebt(owed) => Ok(Impossible::GuaranteesDebt(owed)),
+            Self::FamilyDebt(owed) => Ok(Impossible::FamilyDebt(owed)),
+            Self::TooMany(limit) => Ok(Impossible::TooMany(limit)),
+            Self::NotForLoan(status) => Ok(Impossible::NotForLoan(status)),
+            // A chosen date has no part in an on-site loan, which ends today.
+            other => Err(other),
+        }
+    }
+
     /// The key Koha's `CanBookBeIssued` gives this reason in `needsconfirmation`.
     #[must_use]
     pub const fn koha_key(&self) -> &'static str {
@@ -731,6 +748,9 @@ pub enum Alert {
     /// The patron used the Item inside the library, and that loan ends as this one starts
     /// (`ONSITE_CHECKOUT_WILL_BE_SWITCHED`, a message in Koha).
     SwitchedFromOnSite,
+    /// The loan is on site, so it went ahead although this refuses a regular one
+    /// (`OnSiteCheckoutsForce`, where Koha says nothing).
+    OnSiteAnyway(Impossible),
     /// The Item is lost (`ITEM_LOST`).
     Lost(i64),
     /// The patron owes this, below the limit, and the library chose to warn only
@@ -760,6 +780,30 @@ impl CheckoutCheck {
     #[must_use]
     pub fn is_possible(&self) -> bool {
         self.impossible.is_empty()
+    }
+
+    /// The check of an on-site loan where the library lets who is blocked use an Item
+    /// inside it: what would refuse the loan, or send it to a desk exception, becomes
+    /// something to tell. What asks any desk account to confirm still asks.
+    ///
+    /// Koha: `circ/circulation.pl` with `OnSiteCheckoutsForce`, which keeps only an unknown
+    /// barcode and a calendar with no open day as blocking.
+    #[must_use]
+    pub fn on_site_anyway(mut self) -> Self {
+        let mut passed = std::mem::take(&mut self.impossible);
+        self.confirm = std::mem::take(&mut self.confirm)
+            .into_iter()
+            .filter_map(|reason| match reason.into_impossible() {
+                Ok(reason) => {
+                    passed.push(reason);
+                    None
+                }
+                Err(reason) => Some(reason),
+            })
+            .collect();
+        self.alerts
+            .splice(0..0, passed.into_iter().map(Alert::OnSiteAnyway));
+        self
     }
 }
 
@@ -1088,6 +1132,34 @@ mod tests {
     }
 
     // TooMany.t, "no rules exist".
+    #[test]
+    fn an_on_site_loan_goes_ahead_and_says_what_it_went_past() {
+        let limit = too_many(&[], &query(true, true), &[]).unwrap();
+        let held = Confirm::Held(HeldFor::Waiting);
+        let check = CheckoutCheck {
+            impossible: vec![Impossible::Suspended(SuspensionEnd::WhenLifted)],
+            confirm: vec![
+                Confirm::PatronCannotBorrow,
+                Confirm::TooMany(limit.clone()),
+                Confirm::NotForLoan(1),
+                held.clone(),
+            ],
+            alerts: vec![Alert::Lost(2)],
+        };
+        let anyway = check.on_site_anyway();
+        assert!(anyway.is_possible());
+        assert_eq!(anyway.confirm, [Confirm::PatronCannotBorrow, held]);
+        assert_eq!(
+            anyway.alerts,
+            [
+                Alert::OnSiteAnyway(Impossible::Suspended(SuspensionEnd::WhenLifted)),
+                Alert::OnSiteAnyway(Impossible::TooMany(limit)),
+                Alert::OnSiteAnyway(Impossible::NotForLoan(1)),
+                Alert::Lost(2),
+            ]
+        );
+    }
+
     #[test]
     fn without_rules_nothing_may_be_lent() {
         for on_site in [false, true] {

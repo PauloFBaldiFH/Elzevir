@@ -486,6 +486,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
         ChoiceKey::OnSiteCountsInLimit => row.on_site_counts_in_limit.is_some(),
         ChoiceKey::SwitchOnSite => row.switch_on_site.is_some(),
+        ChoiceKey::OnSiteWhenBlocked => row.on_site_when_blocked.is_some(),
+        ChoiceKey::KeepOnSite => row.keep_on_site.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
