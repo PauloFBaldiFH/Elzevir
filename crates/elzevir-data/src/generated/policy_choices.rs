@@ -118,6 +118,28 @@ const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `catalog.portal.popular_titles`.
+const POPULAR_TITLES: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.popular_titles",
+    domain: ChoiceDomain::Catalog,
+    column: "popular_titles",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacTopissue"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-popular-titles",
+    search_words: "choice-popular-titles-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.record_reports`.
 const RECORD_REPORTS: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.record_reports",
@@ -3858,18 +3880,21 @@ pub enum CatalogChoiceKey {
     MissedSearchDays,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
+    /// `catalog.portal.popular_titles`.
+    PopularTitles,
     /// `catalog.portal.record_reports`.
     RecordReports,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
         Self::OpacOnOrder,
+        Self::PopularTitles,
         Self::RecordReports,
     ];
 
@@ -3882,6 +3907,7 @@ impl CatalogChoiceKey {
             Self::HarvestItems => &HARVEST_ITEMS,
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
+            Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,
         }
     }
