@@ -562,6 +562,16 @@ fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
     Ok((open_index_with(data_dir, parallelism)?, parallelism))
 }
 
+/// Opens the search index as the library chose to search in it.
+fn open_index_for(
+    data_dir: &Path,
+    loaded: &config::Loaded,
+) -> Result<(TantivyIndex, Parallelism), String> {
+    let (mut index, parallelism) = open_index(data_dir)?;
+    index.complete_words(loaded.complete_words);
+    Ok((index, parallelism))
+}
+
 /// Opens the search index in `data_dir/index`, written with `parallelism`.
 fn open_index_with(data_dir: &Path, parallelism: Parallelism) -> Result<TantivyIndex, String> {
     let directory = data_dir.join("index");
@@ -1516,8 +1526,7 @@ fn serve_controlled(
     )?;
     let instance = probe.instance().to_owned();
     let result = (|| {
-        let (mut index, parallelism) = open_index(data_dir)?;
-        index.complete_words(loaded.complete_words);
+        let (mut index, parallelism) = open_index_for(data_dir, &loaded)?;
         // The public sees what the database allows, even before the indexer catches up
         // (docs/specs/catalog/opac-visibility.md, item 7).
         index.follow_visibility(Arc::clone(&store) as _);
