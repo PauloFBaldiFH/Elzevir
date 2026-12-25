@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t.get("opac-home-title") }}{% endblock %}
+{% block head %}{% if let Some(description) = t.discovery().description %}<meta name="description" content="{{ description.as_str() }}">
+  <meta property="og:description" content="{{ description.as_str() }}">{% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ t.site_name() }}">{% endblock %}
 {% block content %}
 <div class="wide opac-home">
 <h1 class="visually-hidden">{{ t.get("opac-home-title") }}</h1>
