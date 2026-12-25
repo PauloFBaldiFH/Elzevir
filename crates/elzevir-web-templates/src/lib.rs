@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod bar_suggestions;
+pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
@@ -149,6 +151,7 @@ mod staff_order_file;
 mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
+mod staff_past_imports;
 mod staff_patrons;
 mod staff_preferences;
 mod staff_print_images;
@@ -370,9 +373,10 @@ pub use staff_import::{
     ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
     ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
     JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeItemsView,
-    RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow,
-    RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
+    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
+    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
+    SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -433,6 +437,9 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
+pub use staff_past_imports::{
+    PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
+};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
