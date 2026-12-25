@@ -1,0 +1,31 @@
+{# The public page that checks the code of a statement (docs/specs/circulation/discharge.md, items 23 to 23b). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("discharge-check-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="check-title">
+  <h1 id="check-title">{{ t.get("discharge-check-title") }}</h1>
+  {% if let Some(said) = said %}{% match said %}
+  {% when DischargeAnswer::Confirmed with { says, initials, branch } %}
+  <div role="status" tabindex="-1" autofocus>
+    <p class="codes-alert codes-saved"><strong>{{ t.get("discharge-check-confirmed") }}</strong> {{ says }}</p>
+    <dl class="account-facts">
+      <dt>{{ t.get("discharge-check-initials") }}</dt><dd>{{ initials }}</dd>
+      {% if let Some(branch) = branch %}<dt>{{ t.get("discharge-check-branch") }}</dt><dd>{{ branch }}</dd>{% endif %}
+      <dt>{{ t.get("discharge-check-code") }}</dt><dd><code>{{ typed }}</code></dd>
+    </dl>
+    <p class="muted">{{ t.get("discharge-check-compare") }}</p>
+  </div>
+  {% when DischargeAnswer::NotConfirmed %}
+  <p class="codes-alert codes-refused" role="alert"><strong>{{ t.get("discharge-check-not-confirmed") }}</strong> {{ t.get("discharge-check-not-confirmed-next") }}</p>
+  {% when DischargeAnswer::Wait with { minutes } %}
+  <p class="codes-alert codes-refused" role="alert">{{ t.get_numbers("discharge-check-wait", [("minutes", *minutes)]) }}</p>
+  {% endmatch %}{% endif %}
+  <p class="muted" id="check-hint">{{ t.get("discharge-check-hint") }}</p>
+  <form method="get" action="/nada-consta">
+    <label>{{ t.get("discharge-check-code") }} <input type="text" name="codigo" value="{% if !self.confirmed() %}{{ typed }}{% endif %}" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="check-hint"{% if !self.confirmed() %} autofocus{% endif %}></label>
+    <button type="submit">{{ t.get("discharge-check-do") }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}
