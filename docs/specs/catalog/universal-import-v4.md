@@ -286,6 +286,26 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
    staging quota, and removed when the set is ready or fails; the set is
    limited to 512 MiB like any other. The dump is not changed and keeps its
    own removal date.
+9. **On the staff screen (6a.2).** A set whose files may hold a dump (their
+   format was not recognized as records or a table) offers **See the tables
+   of the dump**, `GET /equipe/acervo/importar/{id}/tabelas?member=N`. The
+   page lists every table with its rows, how many there are in all, and its
+   columns folded under each one; the operator marks tables, and the columns
+   that stay out. A table without column names has no mark, and a column that
+   some rows do not state says that it has to stay out. The same address by
+   `POST` stages the set as the command does, byte for byte, with the page's
+   revision. A refusal (nothing marked, more than 64 tables, or what points
+   3 and 6 refuse) makes no set, says why and what to do next, and gives the
+   page back with everything that was marked.
+10. **Deleting the dump.** The new set opens with an offer to delete the set
+    that holds the dump, naming every file that goes with it and the day the
+    daily removal would delete it. Only the set whose member has the dump's
+    SHA-256 can be deleted from there, and only that one: the chosen tables
+    stay. The offer is made once, when the set is made; the dump's own page
+    can delete it at any time.
+11. **Tables of a dump captured for patrons or authorities** stay in a set of
+    that class, and the page goes on to that class's import. As on the command
+    line, this needs the permissions of a source set.
 
 ## Integration with native authorities
 

@@ -228,6 +228,10 @@ impl Builder<'_> {
             Source::Entry(entry) => return FieldSql::text(self.entry(row, entry)),
             Source::Content => return FieldSql::plain(described::content(row)),
             Source::Carrier => return FieldSql::plain(described::carrier(row)),
+            Source::Thesis => {
+                let value = described::thesis(&row.key());
+                return FieldSql::of_row(value, row);
+            }
             Source::Note(of) => return FieldSql::text(described::note(row, of)),
             Source::Charged(charge) => {
                 let value = self.charged(row, charge);
