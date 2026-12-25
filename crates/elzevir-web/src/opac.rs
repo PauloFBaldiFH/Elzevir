@@ -40,6 +40,7 @@ use crate::contents_shown::LibraryPagesLookup;
 use crate::facets::{self, FILTER_PARAM};
 use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
+use crate::record_data::{self, Data};
 use crate::{AppState, render};
 
 /// Record bodies kept at most; past this the cache starts over. A body is a few kilobytes,
@@ -791,16 +792,24 @@ fn no_results(t: &I18n, results: &ResultsPage) -> Vec<String> {
         .collect()
 }
 
-/// `GET /record/{id}`.
+/// `GET /record/{id}`: the page, or the data for a program that asks for it
+/// (docs/specs/opac/record-as-data.md).
 pub(crate) async fn record(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Response {
+    if let Some((id, form)) = Data::addressed(&id) {
+        return record_data::answer(state, &headers, id, form).await;
+    }
     let Ok(id) = id.parse::<i64>().map(InstanceId) else {
         return not_found(&state);
     };
-    record_page(state, &headers, id, None).await
+    let answer = match Data::asked(&headers) {
+        Some(form) => record_data::answer(state, &headers, id, form).await,
+        None => record_page(state, &headers, id, None).await,
+    };
+    record_data::one_of_many(answer)
 }
 
 /// The record page of `id` with the "Digital files" block of `deposit`, or, without one,
@@ -903,7 +912,7 @@ pub(crate) async fn record_page(
 /// The covers of `id`, main cover first, or else its outside address; covers that cannot
 /// be read leave the record without them, as the record stays readable (covers.md,
 /// items 10 and 27).
-fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
+pub(crate) fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
     let Some(covers) = &state.covers else {
         return Vec::new();
     };

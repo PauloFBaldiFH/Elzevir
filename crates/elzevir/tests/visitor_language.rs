@@ -438,6 +438,16 @@ fn public_addresses() -> Vec<String> {
     addresses
 }
 
+/// What the page at `address` varies by: the language, and at the address of a record also
+/// the form asked for (docs/specs/opac/record-as-data.md, item 3).
+fn varies_by(address: &str) -> &'static [&'static str] {
+    let path = address.split('?').next().unwrap_or_default();
+    match path.strip_prefix("/record/") {
+        Some(id) if id.parse::<i64>().is_ok() => &["Accept", "Accept-Language, Cookie"],
+        _ => &["Accept-Language, Cookie"],
+    }
+}
+
 #[test]
 fn every_public_page_comes_in_each_visitor_s_language_also_from_memory() {
     let (_dir, store, index) = library();
@@ -481,7 +491,7 @@ fn every_public_page_comes_in_each_visitor_s_language_also_from_memory() {
                     );
                     if shown.answer.page {
                         assert_eq!(shown.content_language.as_deref(), Some(tag), "{address}");
-                        assert_eq!(shown.vary, ["Accept-Language, Cookie"], "{address}");
+                        assert_eq!(shown.vary, varies_by(address), "{address}");
                         bodies.push(seen(&shown).body);
                     }
                 }
