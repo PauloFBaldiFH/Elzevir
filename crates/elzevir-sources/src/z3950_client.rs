@@ -419,11 +419,14 @@ fn marc_record(bytes: &[u8], unimarc: bool, charset: RecordCharset) -> Option<Re
 /// with the record untouched, when a value does not convert.
 ///
 /// Koha: `C4::Charset::MarcToUTF8Record` with the server's encoding, for MARC21; `Auto`
-/// trusts leader position 09, which Koha reads only from the server's setting.
+/// goes by leader position 09, which Koha reads only from the server's setting, and by the
+/// bytes when they are UTF-8 all the same.
 pub fn to_utf8(record: &mut Record, charset: RecordCharset) -> bool {
     let marc8 = match charset {
         // ISO 5426 is a UNIMARC setting; a MARC21 record among them says its own.
-        RecordCharset::Auto | RecordCharset::Iso5426 => record.leader.get(9) != Some(&b'a'),
+        RecordCharset::Auto | RecordCharset::Iso5426 => {
+            record.leader.get(9) != Some(&b'a') && !utf8_all_the_same(record)
+        }
         RecordCharset::Utf8 => false,
         RecordCharset::Marc8 => true,
     };
@@ -453,6 +456,20 @@ pub fn to_utf8(record: &mut Record, charset: RecordCharset) -> bool {
     }
     *record = converted;
     true
+}
+
+/// Whether `record` holds letters beyond ASCII and every one of them is UTF-8. MARC-8 writes
+/// an accent as one byte before an ASCII letter, which UTF-8 never does.
+fn utf8_all_the_same(record: &Record) -> bool {
+    let mut values = record.fields.iter().flat_map(|field| match field {
+        Field::Control { .. } => &[][..],
+        Field::Data { subfields, .. } => subfields.as_slice(),
+    });
+    let mut beyond_ascii = false;
+    values.all(|subfield| {
+        beyond_ascii |= !subfield.value.is_ascii();
+        std::str::from_utf8(&subfield.value).is_ok()
+    }) && beyond_ascii
 }
 
 #[cfg(test)]
@@ -511,5 +528,18 @@ mod tests {
         let mut forced_marc8 = record(b'a', b"Jos\xE2e");
         assert!(to_utf8(&mut forced_marc8, RecordCharset::Marc8));
         assert_eq!(title(&forced_marc8), "Jose\u{301}".as_bytes());
+    }
+
+    #[test]
+    fn utf8_under_a_leader_that_does_not_say_so_is_read_as_utf8() {
+        for word in ["São Tomé: à margem", "Česká knihovna", "Библиотека"] {
+            let mut silent = record(b' ', word.as_bytes());
+            assert!(to_utf8(&mut silent, RecordCharset::Auto), "{word}");
+            assert_eq!(title(&silent), word.as_bytes());
+            assert_eq!(silent.leader.get(9), Some(&b'a'));
+        }
+        // The server's setting still wins.
+        let mut forced = record(b' ', "Библиотека".as_bytes());
+        assert!(!to_utf8(&mut forced, RecordCharset::Marc8));
     }
 }
