@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `circ.issue_discharge`, `circ.close_with_discharge` and `circ.reverse_discharge`: the
 //! statement that a patron owes nothing, and what the closing changes on the record
-//! (docs/specs/circulation/discharge.md). The requests are in `requests`.
+//! (docs/specs/circulation/discharge.md). The requests are in `requests`, and the statements
+//! of many patrons at once in `class`.
 
+pub(crate) mod class;
 mod requests;
 
 use std::cmp::Reverse;
@@ -12,11 +14,13 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::discharge_classes::{ClassPage, ClassPreview, ClassRow};
 use elzevir_app::discharges::{
     ConfirmedDischarge, Discharge, DischargeCommand, DischargeId, DischargeRefusal, Discharges,
     IssueDischarge, PatronRequests, Reversal, ReverseDischarge, WaitingDischarges,
 };
 use elzevir_app::holds::{HoldCancellation, HoldId};
+use elzevir_app::patron_batches::BatchId;
 use elzevir_app::restrictions::RestrictionId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::discharge::{
@@ -46,7 +50,15 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 /// Applies one command on statements inside the writer's transaction. What was issued may be
 /// reversed also while the library does not issue them (item 11).
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &DischargeCommand) -> Applied {
-    let id = match command {
+    let id = apply_one(tx, command)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::Discharge(id)))
+}
+
+fn apply_one(
+    tx: &WriteTx<'_>,
+    command: &DischargeCommand,
+) -> Result<DischargeId, CommandFailed<WriteRefusal>> {
+    Ok(match command {
         DischargeCommand::IssueOnDate(issue) => {
             may_issue(tx, issue.patron)?;
             write(tx, issue, DischargeKind::OnDate).map_err(storage)?
@@ -56,8 +68,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &DischargeCommand) -> Applied {
         DischargeCommand::Ask(ask) => requests::ask(tx, ask)?,
         DischargeCommand::Withdraw(withdraw) => requests::withdraw(tx, withdraw)?,
         DischargeCommand::Decline(decline) => requests::decline(tx, decline)?,
-    };
-    Ok(WriteOutput::Circulation(CirculationOutput::Discharge(id)))
+    })
 }
 
 /// What the statement asks of `patron`, read in the transaction that writes it (item 6).
@@ -122,28 +133,28 @@ fn may_issue(tx: &WriteTx<'_>, patron: PatronId) -> Result<(), CommandFailed<Wri
     if !tx.circulation_policy()?.use_discharge().value {
         return Err(refused(DischargeRefusal::NotOffered));
     }
-    let connection = tx.connection();
+    match stops(tx.connection(), patron).map_err(storage)? {
+        Some(refusal) => Err(refused(refusal)),
+        None => Ok(()),
+    }
+}
+
+/// What stops a statement of `patron` while the library issues them; the preview of a class
+/// and the writer both ask here.
+fn stops(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<DischargeRefusal>> {
     let known: bool = connection
-        .query_row(
+        .prepare_cached(
             "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL)",
-            [patron.0],
-            |row| row.get(0),
-        )
-        .map_err(storage)?;
+        )?
+        .query_row([patron.0], |row| row.get(0))?;
     if !known {
-        return Err(refused(DischargeRefusal::UnknownPatron));
+        return Ok(Some(DischargeRefusal::UnknownPatron));
     }
-    if let Some((at, by)) = closed(connection, patron).map_err(storage)? {
-        return Err(refused(DischargeRefusal::ClosedAlready {
-            on: at.date(),
-            by,
-        }));
+    if let Some((at, by)) = closed(connection, patron)? {
+        return Ok(Some(DischargeRefusal::ClosedAlready { on: at.date(), by }));
     }
-    let obstacles = discharge_obstacles(&facts(connection, patron).map_err(storage)?);
-    if !obstacles.is_empty() {
-        return Err(refused(DischargeRefusal::Obstacles(obstacles)));
-    }
-    Ok(())
+    let obstacles = discharge_obstacles(&facts(connection, patron)?);
+    Ok((!obstacles.is_empty()).then_some(DischargeRefusal::Obstacles(obstacles)))
 }
 
 /// Writes a statement (item 7): it answers the request that waits when it says all that was
@@ -358,8 +369,10 @@ pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqli
     connection.execute(
         "UPDATE audit_log
          SET command = json_replace(command, '$.Circulation.Discharge.Reverse.reason', '',
-                                    '$.Circulation.Discharge.Decline.reason', '')
-         WHERE kind IN ('circ.reverse_discharge', 'circ.decline_discharge_request')
+                                    '$.Circulation.Discharge.Decline.reason', '',
+                                    '$.Circulation.DischargeClass.Reverse.reason', '')
+         WHERE kind IN ('circ.reverse_discharge', 'circ.decline_discharge_request',
+                        'circ.reverse_discharge_class')
            AND seq IN (SELECT audit_seq FROM audit_entities
                        WHERE entity_kind = ?2 AND entity_id = ?1)",
         params![patron.0, AuditEntity::Patron.number()],
@@ -450,6 +463,24 @@ impl Discharges for ElzevirStore {
     ) -> Result<Option<ConfirmedDischarge>, CirculationDeskError> {
         self.readers()
             .read(|c| requests::confirm(c, code))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn class_preview(&self, cards: &[String]) -> Result<ClassPreview, CirculationDeskError> {
+        self.readers()
+            .read(|c| class::preview(c, cards))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn classes(&self, page: usize) -> Result<(Vec<ClassRow>, usize), CirculationDeskError> {
+        self.readers()
+            .read(|c| class::classes(c, page))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn class(&self, id: BatchId, page: usize) -> Result<Option<ClassPage>, CirculationDeskError> {
+        self.readers()
+            .read(|c| class::class(c, id, page))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

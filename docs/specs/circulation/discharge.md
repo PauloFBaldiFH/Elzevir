@@ -63,11 +63,16 @@ A student who enrols again, renews a grant or graduates is asked for a paper fro
 
 ### A class at once (part 5)
 
-24. The staff give a list of card numbers and the kind. The preview says who can have the statement and who cannot, with the reason of each. The change goes through the register of batches ([patron batches](patron-batches.md), items 1 to 4), each statement checked again when it is written.
+24. **A class** is a list of card numbers, typed, pasted or read with a scanner, at most 1,000 ([patron batches](patron-batches.md), item 5), and one of the two kinds. The page is `/equipe/leitores/quitacoes/turma`, under Patrons, for whoever issues statements (item 10). For a closing they also check that the patrons are leaving.
+24a. **The preview** writes nothing. It says how many can have the statement, with the first 50 of them, and, for a closing, how many holds would be cancelled; it lists **every** patron who cannot, with what stops each one, and the numbers that are nobody's. The button repeats the number: "Issue 37 discharges". With none there is no button. The choice is read again at the button: if another number of patrons can have it, nothing is written and the new preview shows (409).
+24b. **Writing** goes through the register of batches ([patron batches](patron-batches.md), items 1 to 4), in slices of at most 50 patrons, each a transaction. The conditions are checked again for each patron when the statement is written, and whoever cannot have it any more is left out with the reason; the others go on. Each statement is one like any other: it has its code, answers the request that waits (item 21a), shows in the patron's History, and may be reversed alone.
+24c. **The class keeps its result**, at `/equipe/leitores/quitacoes/turma/{n}`: the kind, who, when, how many of how many, the statements, each with its paper, and who was left out, with the reason as it was then. The page of item 24 lists the classes before, the newest first, 50 a page. A class that stopped midway keeps the statements issued; asking again for the rest is a class of its own, and whoever was closed already is left out.
+24d. **Reversing the class** reverses every statement of it that still stands, with one reason (items 17 to 19), for whoever has `reverse_discharges`, in slices as the writing. What was reversed alone before stays as it was. It ends once: a second reversal is refused.
 
 ### From Koha (part 5)
 
-25. Each row of `discharges` comes as a statement of the kind "closing", with its request, its issue and its patron, and the restriction `DISCHARGE` is tied to it. Koha has no code, so the public page does not confirm it, and the page of the patron says so.
+25. Each row of `discharges` of a patron who comes is a statement of the kind "closing", with the moment of its request and of its issue. One without an issue is a request that waits; of several, the oldest waits, because a patron has one at a time (item 21), and none waits while the record is closed. Koha has no code, so the public page does not confirm it, and neither the paper nor the patron's page shows one: the page says that it came from Koha.
+25a. **What holds.** In Koha the restriction of the type `DISCHARGE` is what keeps the record closed. When the patron still has it, the last statement issued is the closing in force and the restriction is its own: it leaves only by the reversal (item 14). A statement whose restriction was lifted in Koha, or that a later one replaced, comes as reversed, on the day of the switch, with no account and no reason, and the page says that it no longer held in Koha. Otherwise a patron who came back would be closed here. The enrolment stays as Koha has it, and the reversal does not move it. A restriction `DISCHARGE` with no statement comes as one the staff placed ([patrons from Koha](../migration/koha-patrons.md), item 14).
 
 ### Privacy
 
@@ -103,5 +108,6 @@ Evidence so far: `crates/elzevir-domain/src/discharge_oracle.rs` compares what s
 
 ## 6. Out of this version
 
+- One PDF with the papers of a whole class: the library's own template prints one statement (item 9), so each paper is opened from the page of the class. Koha issues one patron at a time.
 - Statements about interlibrary loans in progress: Elzevir has none (`W6-03`).
 - A term printed by the system (item 9).
