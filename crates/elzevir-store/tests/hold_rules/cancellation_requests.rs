@@ -148,7 +148,10 @@ impl Library {
         let holds = self.store.waiting_holds(None).unwrap();
         let listed = holds.iter().filter(|hold| hold.asked_to_cancel).count();
         let now = AT.parse::<jiff::Zoned>().unwrap().timestamp();
-        let counted = self.store.pending(now, Some(self.central)).unwrap();
+        let counted = self
+            .store
+            .pending(elzevir_app::staff::StaffId(0), now, Some(self.central))
+            .unwrap();
         assert_eq!(
             u64::try_from(listed).unwrap(),
             counted.cancellation_requests

@@ -1979,6 +1979,7 @@ fn routes(state: AppState) -> Router {
             "/equipe/acervo/instancia/{id}/historico",
             get(history::instance_history),
         )
+        .route("/equipe/acervo/obras", post(creating::create_work))
         .route(
             "/equipe/acervo/obra/{id}/instancias",
             post(creating::create_instance),

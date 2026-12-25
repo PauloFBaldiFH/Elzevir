@@ -309,6 +309,7 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
         library
             .store
             .circulation_work(
+                elzevir_app::staff::StaffId(0),
                 &date(day.0, day.1, day.2)
                     .to_zoned(jiff::tz::TimeZone::UTC)
                     .unwrap(),

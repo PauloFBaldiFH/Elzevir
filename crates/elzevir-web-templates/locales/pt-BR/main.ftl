@@ -5877,9 +5877,12 @@ draft-tie-language = Mesmo título e autoria em outro idioma:
 draft-tie-title = Só o título é igual:
 draft-bring-instance = Só a Instância, nesta Obra
 draft-bring-expression = Como outra Obra desta família
+draft-bring-work = Só a Obra
+new-lone-work-heading = Nova Obra, ainda sem Instância
+new-lone-work-hint = Só a Obra é criada. Adicione a Instância quando o livro chegar.
 draft-under-work = Nova Instância da Obra “{ $work }”, que não muda.
 draft-left-out = Não veio, porque este catálogo não tem lugar para isso: { $properties }. O registro recebido fica guardado.
-draft-keys = As setas percorrem os registros. 1 traz a Obra e a Instância; 2, só a Instância para a Obra que este catálogo tem.
+draft-keys = As setas percorrem os registros. 1 traz a Obra e a Instância; 2, só a Instância para a Obra que este catálogo tem; 3, só a Obra.
 draft-compare = Comparar e completar
 draft-beside = Os dois registros lado a lado
 draft-beside-work = Obra
@@ -8954,8 +8957,8 @@ browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
 lone-works-found = { $count ->
-    [one] Uma obra ainda sem instância
-   *[other] { $count } obras ainda sem instância
+    [one] Uma Obra ainda sem Instância
+   *[other] { $count } Obras ainda sem Instância
 }
 lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
@@ -9349,6 +9352,7 @@ import-origin-key = Chave
 history-unknown-time = anterior ao histórico
 history-system = importação ou linha de comando
 history-created = Criado
+history-copied = Copiado de { $source }
 history-imported = Importado de um arquivo
 history-edited = Alterado: { $parts }
 history-edited-whole = Descrição substituída
