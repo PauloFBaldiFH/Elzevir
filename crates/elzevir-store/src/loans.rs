@@ -77,6 +77,23 @@ impl Item {
             policy: Some(self.policy),
         }
     }
+
+    /// Which limits the loan asked for has to fit in, by a patron of `category`.
+    fn limits(
+        &self,
+        category: PatronCategoryId,
+        request: &CheckoutRequest,
+        policy: &CirculationPolicy,
+    ) -> LimitQuery {
+        LimitQuery {
+            branch: self.holding_branch,
+            category,
+            policy: self.policy,
+            on_site: request.on_site,
+            switching_on_site: self.facts.on_loan == Some(LoanHolder::ThisPatronOnSite),
+            on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
+        }
+    }
 }
 
 pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
@@ -784,14 +801,6 @@ pub(crate) fn lend(
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
         item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;
-    let query = LimitQuery {
-        branch: item.holding_branch,
-        category,
-        policy: item.policy,
-        on_site: request.on_site,
-        switching_on_site: item.facts.on_loan == Some(LoanHolder::ThisPatronOnSite),
-        on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
-    };
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
@@ -800,7 +809,7 @@ pub(crate) fn lend(
             owed,
             family,
             item: item.facts,
-            too_many: too_many(&rules, &query, &loans),
+            too_many: too_many(&rules, &item.limits(category, request, policy), &loans),
             held_for_another: held_for_another(answered, request.patron),
             title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
             younger_than: younger_than(
