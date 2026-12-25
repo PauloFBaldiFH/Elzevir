@@ -24,6 +24,7 @@ use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::label_batches::{filtered, moment, stamp};
+use crate::patron_sight::Elsewhere;
 use crate::print_adjustments::tabs;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -324,13 +325,18 @@ fn page_links(url: &str, batch: &CardBatchPage) -> Vec<BatchPageLink> {
         .collect()
 }
 
-pub(crate) fn batch_page(
+pub(crate) async fn batch_page(
     state: &AppState,
     session: &ActiveSession,
     batch: &CardBatchPage,
     shown: Shown,
 ) -> Response {
     let t = &state.inner.i18n;
+    let named = batch.entries.iter().map(|entry| entry.patron).collect();
+    let elsewhere = match Elsewhere::among(state, session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let id = batch.batch.id;
     let url = page_of(id);
     render(&StaffCardBatch {
@@ -359,16 +365,21 @@ pub(crate) fn batch_page(
         entries: batch
             .entries
             .iter()
-            .map(|entry| CardBatchEntryRow {
-                entry: entry.entry.0,
-                checked: shown.selected.contains(&entry.entry),
-                position: entry.position,
-                url: format!("/equipe/leitores/{}", entry.patron.0),
-                name: entry.name.clone(),
-                card_number: entry.card_number.clone(),
-                category: entry.category.clone().unwrap_or_default(),
-                branch: entry.branch.clone().unwrap_or_default(),
-                expires: expiry(t, entry.expires_on.as_deref()),
+            .map(|entry| {
+                let url = format!("/equipe/leitores/{}", entry.patron.0);
+                let (name, url) = elsewhere.person(entry.patron, entry.name.clone(), url);
+                let known = |text: String| if url.is_some() { text } else { String::new() };
+                CardBatchEntryRow {
+                    entry: entry.entry.0,
+                    checked: shown.selected.contains(&entry.entry),
+                    position: entry.position,
+                    card_number: elsewhere.card(entry.patron, entry.card_number.clone()),
+                    category: known(entry.category.clone().unwrap_or_default()),
+                    branch: entry.branch.clone().unwrap_or_default(),
+                    expires: known(expiry(t, entry.expires_on.as_deref())),
+                    name,
+                    url,
+                }
             })
             .collect(),
         pages: page_links(&url, batch),
@@ -422,7 +433,7 @@ async fn show(
         notices,
         ..Shown::default()
     };
-    batch_page(&state, &session, &batch, shown)
+    batch_page(&state, &session, &batch, shown).await
 }
 
 /// `POST /equipe/etiquetas/lotes/carteirinhas/{id}`: saves the description, or deletes
@@ -455,7 +466,7 @@ async fn change(
                 confirm_delete: true,
                 ..Shown::default()
             };
-            return batch_page(&state, &session, &batch, shown);
+            return batch_page(&state, &session, &batch, shown).await;
         }
         Some("delete-confirmed") => CardBatchCommand::Delete { batch: id },
         _ => return StatusCode::BAD_REQUEST.into_response(),
@@ -480,7 +491,7 @@ async fn change(
                 description: Some(posted.description),
                 ..Shown::default()
             };
-            batch_page(&state, &session, &batch, shown)
+            batch_page(&state, &session, &batch, shown).await
         }
         Err(response) => *response,
     }

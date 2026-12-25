@@ -14,7 +14,7 @@ use elzevir_app::self_check::{OverLimit, Standing, perl_number, two_decimals};
 use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold::Found;
-use elzevir_domain::patron::terminal_tells_enrolment_end;
+use elzevir_domain::patron::{PatronId, terminal_tells_enrolment_end};
 use jiff::Zoned;
 use jiff::civil::Date;
 
@@ -80,6 +80,14 @@ impl FoundPatron {
     }
 }
 
+/// Whether the terminal's account does not see `patron`.
+pub(crate) fn hidden(session: &Session<'_>, patron: PatronId) -> Result<bool, Unavailable> {
+    (session.desk.patrons)
+        .out_of_sight(session.staff.id, patron)
+        .map(|branch| branch.is_some())
+        .map_err(|_| Unavailable)
+}
+
 /// The patron with `card`, read at `now`.
 pub(crate) fn find(
     session: &Session<'_>,
@@ -102,6 +110,11 @@ pub(crate) fn find(
         return Ok(None);
     };
     let id = credentials.id;
+    // A patron the terminal's account does not see is unknown to it, as Koha answers with
+    // the independent branches (docs/specs/operations/staff-profiles.md, item 42c).
+    if hidden(session, id)? {
+        return Ok(None);
+    }
     let today = now.date();
     let restrictions = desk
         .loans

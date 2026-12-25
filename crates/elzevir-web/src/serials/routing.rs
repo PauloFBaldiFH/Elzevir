@@ -484,8 +484,9 @@ impl Page<'_> {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };
         let numbers = list.numbers.clone();
+        let actor = self.session.identity.id;
         let Ok(Ok(answered)) =
-            tokio::task::spawn_blocking(move || batches.patrons_by_card(&numbers)).await
+            tokio::task::spawn_blocking(move || batches.patrons_by_card(actor, &numbers)).await
         else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };
