@@ -27,6 +27,7 @@ use crate::circulation::{now, refused};
 use crate::discharge_requests::obstacle_text;
 use crate::discharges::{kind_key, refusal_text};
 use crate::patron_batches::{PageQuery, about, around, count};
+use crate::patron_sight::Elsewhere;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -199,7 +200,8 @@ async fn issue(
         }
     };
     let discharges = Arc::clone(&desk.discharges);
-    let found = match blocking(move || discharges.class_preview(&cards)).await {
+    let actor = desk.session.identity.id;
+    let found = match blocking(move || discharges.class_preview(actor, &cards)).await {
         Ok(Ok(found)) => found,
         Ok(Err(_)) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         Err(response) => return response,
@@ -291,6 +293,8 @@ fn preview(t: &I18n, found: ClassPreview, closing: bool) -> DischargeClassPrevie
     if unknown > NOT_FOUND_SHOWN {
         counts.push(t.get_numbers("patron-batch-unknown", &[("count", count(unknown))]));
     }
+    // The preview takes only patrons the account sees.
+    let everybody = Elsewhere::default();
     DischargeClassPreview {
         can,
         counts,
@@ -301,23 +305,30 @@ fn preview(t: &I18n, found: ClassPreview, closing: bool) -> DischargeClassPrevie
             )
         }),
         sample: (found.can.into_iter().take(SAMPLE))
-            .map(|patron| person(patron, String::new()))
+            .map(|patron| person(&everybody, patron, String::new()))
             .collect(),
-        cannot: left(t, found.cannot),
+        cannot: left(t, &everybody, found.cannot),
         not_found: found.not_found.into_iter().take(NOT_FOUND_SHOWN).collect(),
     }
 }
 
-fn person(patron: ClassPatron, reason: String) -> DischargeClassPatron {
+fn person(elsewhere: &Elsewhere, patron: ClassPatron, reason: String) -> DischargeClassPatron {
+    let id = patron.patron;
+    let url = format!("{}/quitacao", crate::after_post::record_page(id));
+    let (name, url) = elsewhere.person(id, patron.name, url);
     DischargeClassPatron {
-        url: format!("{}/quitacao", crate::after_post::record_page(patron.patron)),
-        name: patron.name,
-        cardnumber: patron.cardnumber,
-        reason,
+        cardnumber: elsewhere.card(id, patron.cardnumber),
+        reason: if url.is_some() { reason } else { String::new() },
+        name,
+        url,
     }
 }
 
-fn left(t: &I18n, patrons: Vec<(ClassPatron, ClassObstacle)>) -> Vec<DischargeClassPatron> {
+fn left(
+    t: &I18n,
+    elsewhere: &Elsewhere,
+    patrons: Vec<(ClassPatron, ClassObstacle)>,
+) -> Vec<DischargeClassPatron> {
     patrons
         .into_iter()
         .map(|(patron, obstacle)| {
@@ -328,7 +339,7 @@ fn left(t: &I18n, patrons: Vec<(ClassPatron, ClassObstacle)>) -> Vec<DischargeCl
                     .collect::<Vec<_>>()
                     .join(" · "),
             };
-            person(patron, reason)
+            person(elsewhere, patron, reason)
         })
         .collect()
 }
@@ -392,6 +403,14 @@ async fn class_page(
         standing,
         left_out,
     } = found;
+    let named = (statements.iter().map(|statement| &statement.patron))
+        .chain(left_out.iter().map(|(patron, _)| patron))
+        .map(|patron| patron.patron)
+        .collect();
+    let elsewhere = match Elsewhere::among(state, &desk.session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let t = &state.inner.i18n;
     let (previous_url, next_url) = around(&format!("{PATH}/{id}"), page, total);
     let reverses = desk.session.identity.can(Permission::ReverseDischarges);
@@ -418,16 +437,17 @@ async fn class_page(
         statements: statements
             .into_iter()
             .map(|statement| {
-                let patron = person(statement.patron, String::new());
+                let patron = person(&elsewhere, statement.patron, String::new());
                 DischargeClassStatement {
-                    paper: (prints && !statement.reversed)
-                        .then(|| format!("{}/{}/declaracao", patron.url, statement.discharge.0)),
+                    paper: (patron.url.as_ref())
+                        .filter(|_| prints && !statement.reversed)
+                        .map(|url| format!("{url}/{}/declaracao", statement.discharge.0)),
                     patron,
                     reversed: statement.reversed,
                 }
             })
             .collect(),
-        left_out: left(t, left_out),
+        left_out: left(t, &elsewhere, left_out),
         previous_url,
         next_url,
     });

@@ -411,16 +411,6 @@ const NAMING_THE_PATRON: [&str; 16] = [
     "/equipe/periodicos/assinaturas/1/circulacao",
 ];
 
-/// The staff pages that still name a patron of a branch the account does not see. The second
-/// part of roadmap item R-02 takes each one out of here; a new page is never added.
-const AWAITING_THE_LISTS: [&str; 5] = [
-    "/equipe/aquisicao/doacoes/1",
-    "/equipe/aquisicao/doadores",
-    "/equipe/aquisicao/doadores/1",
-    "/equipe/etiquetas/lotes/carteirinhas/1",
-    "/equipe/leitores/lotes/1",
-];
-
 /// An account limited to a branch that is not the patron's, with every permission but the
 /// one to see the patrons of other branches (staff-profiles.md, item 42b): no address of
 /// the staff interface names the patron to it, and the record says why.
@@ -458,10 +448,9 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
         )
         .unwrap();
     let (server, address) = start(data.path());
-    let awaiting: BTreeSet<String> = AWAITING_THE_LISTS.map(str::to_owned).into();
+    let naming: BTreeSet<String> = NAMING_THE_PATRON.map(str::to_owned).into();
     // An account at every branch sees the patron on the lists, on the enrolments about to end
     // and on the record, so silence for the other account means something.
-    let naming: BTreeSet<String> = NAMING_THE_PATRON.map(str::to_owned).into();
     let mut lists: Vec<String> = naming.iter().cloned().collect();
     lists.extend(["/equipe/leitores/vencimentos", "/equipe/leitores/1"].map(str::to_owned));
     let (wide, _) = sign_in(address, "wide", "synthetic-password");
@@ -475,13 +464,19 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     let (session, token) = sign_in(address, "all", "synthetic-password");
     let html = format!("{session}Accept: text/html\r\n");
     let showing = naming_the_patron(address, &session, &staff_addresses());
-    assert_eq!(showing, awaiting, "pages that name a patron out of sight");
+    assert_eq!(
+        showing,
+        BTreeSet::new(),
+        "pages that name a patron out of sight"
+    );
     // The work of the branch stays, with where the person is from in their place.
     let words = format!("A patron of {name}");
     for list in [
         "/equipe/aquisicao/sugestoes",
         "/equipe/aquisicao/sugestoes/1",
         "/equipe/circulacao/filas/1",
+        "/equipe/etiquetas/lotes/carteirinhas/1",
+        "/equipe/leitores/lotes/1",
         "/equipe/periodicos/assinaturas/1/circulacao",
     ] {
         let page = request(address, "GET", list, &html, "");

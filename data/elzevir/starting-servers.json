@@ -8,6 +8,9 @@
       "encoding": "auto",
       "host": "200.123.191.9",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Biblioteca Nacional Mariano Moreno (Argentina)",
       "port": 9991,
       "published": "https://www.bn.gov.ar/noticias/actualizacion-en-el-acceso-a-bases-de-datos-bibliograficas-y-de-autoridades-de-la-biblioteca-nacional",
@@ -23,6 +26,9 @@
       "encoding": "auto",
       "host": "200.123.191.9",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Biblioteca Nacional Mariano Moreno: autoridades (Argentina)",
       "port": 9991,
       "published": "https://www.bn.gov.ar/noticias/actualizacion-en-el-acceso-a-bases-de-datos-bibliograficas-y-de-autoridades-de-la-biblioteca-nacional",
@@ -32,7 +38,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61ANU_INST",
       "encoding": "auto",
@@ -47,12 +53,47 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61BOND_INST",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Bond University",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61CUR_INST",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Curtin University Library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-27",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
       "host": "library.deakin.edu.au",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Deakin University (Australia)",
       "port": 210,
       "published": "https://www.z-brary.com/d",
@@ -62,7 +103,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61MACQUARIE_INST",
       "encoding": "auto",
@@ -77,12 +118,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61MACQUARIE_INST",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Macquarie University Library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "AU",
       "database": "61MON_INST",
       "encoding": "auto",
       "host": "monash.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Monash University",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -92,7 +152,39 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61MONASH_MA",
+      "encoding": "auto",
+      "host": "ap01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Monash University of Malaysia",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61MONASH_SA",
+      "encoding": "auto",
+      "host": "ap01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Monash University South Africa",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61RMIT_INST",
       "encoding": "auto",
@@ -107,7 +199,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61SLQ_INST",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "State Library of Queensland",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
@@ -122,7 +230,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
@@ -137,7 +245,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61SUT_INST",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Swinburne Library - Swinburne University of Technology",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61ADELAIDE_INST",
       "encoding": "auto",
@@ -158,6 +282,9 @@
       "encoding": "auto",
       "host": "unimelb.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Melbourne",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -167,7 +294,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61UNSW_INST",
       "encoding": "auto",
@@ -182,7 +309,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61UQ_INST",
       "encoding": "auto",
@@ -197,7 +324,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61UTS_INST",
       "encoding": "auto",
@@ -212,7 +339,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "61UWA_INST",
       "encoding": "auto",
@@ -227,7 +354,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61UNSW_INST",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "UNSW (z3950)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
@@ -242,12 +385,61 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "BE",
+      "database": "KBR-BIB-MARC21-fr-FR",
+      "encoding": "auto",
+      "host": "catalog.kbr.be",
+      "kind": "z3950",
+      "name": "KBR - Royal Library of Belgium",
+      "port": 9001,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "BE",
+      "database": "stcv",
+      "encoding": "auto",
+      "host": "anet.ua.ac.be",
+      "kind": "z3950",
+      "name": "STCV - De bibliografie van het handgedrukte boek",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "BE",
+      "kind": "sru",
+      "name": "UCLouvain - SRU",
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "record_schema": "marcxml",
+      "records": "bibliographic",
+      "state": "listed",
+      "timeout_seconds": 10,
+      "url": "https://ils.bib.uclouvain.be/api/sru/documents",
+      "version": "1.2"
+    },
+    {
       "checked": "2026-10-30",
       "country": "BE",
       "database": "32ULB_INST",
       "encoding": "auto",
       "host": "ulb.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Université libre de Bruxelles (ULB)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -263,6 +455,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "FGV (Fundação Getulio Vargas)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -278,6 +473,9 @@
       "encoding": "auto",
       "host": "biblioteca2.senado.gov.br",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Senado Federal: autoridades (Aleph SEN10)",
       "port": 9991,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -287,7 +485,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "BR",
       "database": "SEN01",
       "encoding": "auto",
@@ -302,7 +500,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "BR",
       "database": "Default",
       "encoding": "auto",
@@ -317,7 +515,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "BR",
       "database": "Default",
       "encoding": "auto",
@@ -332,7 +530,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "BR",
       "database": "55UNESP_INST",
       "encoding": "auto",
@@ -347,7 +545,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "BR",
       "database": "Default",
       "encoding": "auto",
@@ -362,12 +560,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "BR",
+      "database": "usp01",
+      "encoding": "auto",
+      "host": "dedalus.usp.br",
+      "kind": "z3950",
+      "name": "University of São Paulo",
+      "port": 9991,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "BR",
       "database": "55USP_INST",
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "USP (Universidade de São Paulo): Alma",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -383,6 +600,9 @@
       "encoding": "auto",
       "host": "dedalus.usp.br",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "USP Dedalus: autoridades (Aleph USP10)",
       "port": 9991,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -398,6 +618,9 @@
       "encoding": "auto",
       "host": "z3950.utfpr.edu.br",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "UTFPR (Universidade Tecnológica Federal do Paraná)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -413,10 +636,29 @@
       "encoding": "auto",
       "host": "z3950.utfpr.edu.br",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "UTFPR: autoridades (Koha)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
       "records": "authority",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CA",
+      "database": "Iris",
+      "encoding": "auto",
+      "host": "catalogue.banq.qc.ca",
+      "kind": "z3950",
+      "name": "BAnQ",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
       "timeout_seconds": 10
@@ -428,9 +670,44 @@
       "encoding": "auto",
       "host": "carleton.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Carleton University",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CA",
+      "database": "biblios",
+      "encoding": "auto",
+      "host": "z3950.koha.collecto.ca",
+      "kind": "z3950",
+      "name": "Collège de Maisonneuve",
+      "port": 9936,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CA",
+      "database": "biblios",
+      "encoding": "auto",
+      "host": "z3950.koha.collecto.ca",
+      "kind": "z3950",
+      "name": "Collège de Rosemont",
+      "port": 9912,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -443,6 +720,9 @@
       "encoding": "auto",
       "host": "library.hollandc.pe.ca",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Holland College (P.E.I.)",
       "port": 210,
       "published": "https://www.z-brary.com/h",
@@ -452,7 +732,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "CA",
       "database": "01OCUL_MU",
       "encoding": "auto",
@@ -473,6 +753,9 @@
       "encoding": "auto",
       "host": "hip.nwpl.ca",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "New Westminster Public Library (B.C.)",
       "port": 210,
       "published": "https://www.z-brary.com/n",
@@ -488,6 +771,9 @@
       "encoding": "auto",
       "host": "na02.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "OCUL (Ontario Council of University Libraries) network",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -503,6 +789,9 @@
       "encoding": "auto",
       "host": "sfu.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Simon Fraser University (SFU)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -512,7 +801,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "CA",
       "database": "01UBC_INST",
       "encoding": "auto",
@@ -533,6 +822,9 @@
       "encoding": "auto",
       "host": "ils.library.ubc.ca",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of British Columbia (Voyager)",
       "port": 7090,
       "published": "https://www.z-brary.com/u",
@@ -548,9 +840,28 @@
       "encoding": "auto",
       "host": "utoronto.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Toronto",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CH",
+      "database": "41SNL_54_INST",
+      "encoding": "auto",
+      "host": "eu00.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Bibliography on Swiss History – BSG",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -563,6 +874,9 @@
       "encoding": "auto",
       "host": "slsp-eth.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "ETH Zürich (SLSP)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -572,7 +886,55 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CH",
+      "database": "41SNL_51_INST",
+      "encoding": "auto",
+      "host": "eu00.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Helveticat – Swiss national library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CH",
+      "database": "41BCULAUSA_NETWORK",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Renouvaud",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CH",
+      "database": "SGB_IDS",
+      "encoding": "auto",
+      "host": "aleph.sg.ch",
+      "kind": "z3950",
+      "name": "SGBN - St. Galler Bibliotheksnetz",
+      "port": 9992,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "CH",
       "database": "41SLSP_NETWORK",
       "encoding": "auto",
@@ -593,6 +955,9 @@
       "encoding": "auto",
       "host": "eu03.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "SLSP: GND authorities (Swiss network)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -608,6 +973,9 @@
       "encoding": "auto",
       "host": "puc.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Pontificia Universidad Católica de Chile",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -623,9 +991,28 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad Adolfo Ibáñez",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CL",
+      "database": "56UDC_INST",
+      "encoding": "auto",
+      "host": "uchile.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Universidad de Chile (Alma)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -638,6 +1025,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad de los Andes (Chile)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -653,6 +1043,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad Diego Portales",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -668,6 +1061,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad de La Sabana",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -683,6 +1079,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad del Rosario",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -698,9 +1097,76 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad EAFIT",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CZ",
+      "database": "cpk_caslin",
+      "encoding": "auto",
+      "host": "knihovny.cz",
+      "kind": "z3950",
+      "name": "CPK - Souborný katalog ČR / Union Catalogue of the Czech Republic",
+      "port": 9000,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CZ",
+      "database": "cpk_cnb",
+      "encoding": "auto",
+      "host": "knihovny.cz",
+      "kind": "z3950",
+      "name": "CPK - Česká národní bibliografie / Czech National Bibliography",
+      "port": 9000,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CZ",
+      "database": "cpk_ces",
+      "encoding": "auto",
+      "host": "knihovny.cz",
+      "kind": "z3950",
+      "name": "CPK - České knihovny s povinným výtiskem / Czech libraries with legal deposit",
+      "port": 9000,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CZ",
+      "database": "cpk_stare",
+      "encoding": "auto",
+      "host": "www.knihovny.cz",
+      "kind": "z3950",
+      "name": "CPK – Staré tisky / Old prints",
+      "port": 9000,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -713,6 +1179,9 @@
       "encoding": "auto",
       "host": "aleph.mzk.cz",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Moravská zemská knihovna v Brně (Czech.)",
       "port": 9991,
       "published": "https://www.z-brary.com/m",
@@ -722,7 +1191,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "CZ",
       "database": "NKC01",
       "encoding": "auto",
@@ -737,7 +1206,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "CZ",
       "database": "cnb-utf",
       "encoding": "auto",
@@ -752,7 +1221,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "CZ",
       "database": "anl-utf",
       "encoding": "auto",
@@ -767,7 +1236,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "CZ",
       "database": "skc-utf",
       "encoding": "auto",
@@ -782,7 +1251,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "CZ",
       "database": "stt-utf",
       "encoding": "auto",
@@ -797,7 +1266,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "CZ",
       "database": "AUT10",
       "encoding": "auto",
@@ -812,12 +1281,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CZ",
+      "database": "SKC",
+      "encoding": "auto",
+      "host": "aleph.nkp.cz",
+      "kind": "z3950",
+      "name": "SKC -Union Catalogue of the Czech Republic (UNIMARC)",
+      "port": 9991,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-27",
       "country": "CZ",
       "database": "svk01",
       "encoding": "auto",
       "host": "aleph.vkol.cz",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Vědecká knihovna v Olomouci (Czech.)",
       "port": 9991,
       "published": "https://www.z-brary.com/v",
@@ -827,12 +1315,29 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "DE",
+      "kind": "sru",
+      "name": "Bibliotheksverbund Bayern (BVB) - SRU",
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "record_schema": "marcxml",
+      "records": "bibliographic",
+      "state": "listed",
+      "timeout_seconds": 10,
+      "url": "http://bvbr.bib-bvb.de:5661/bvb01sru",
+      "version": "1.2"
+    },
+    {
       "checked": "2026-10-30",
       "country": "DE",
       "database": "DNB",
       "encoding": "auto",
       "host": "z3950.dnb.de",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Deutsche Nationalbibliothek (DNB)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -848,6 +1353,9 @@
       "encoding": "auto",
       "host": "z3950.dnb.de",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Deutsche Nationalbibliothek: GND (Gemeinsame Normdatei)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -863,6 +1371,9 @@
       "encoding": "auto",
       "host": "z3950.dnb.de",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Deutsche Nationalbibliothek: GND Titel",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -878,6 +1389,9 @@
       "encoding": "auto",
       "host": "eu02.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "hbz network, North Rhine-Westphalia",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -893,9 +1407,28 @@
       "encoding": "auto",
       "host": "z3950.k10plus.de",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "K10plus (GBV/SWB)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "DK",
+      "database": "45KBDK_KGL",
+      "encoding": "auto",
+      "host": "kbdk-kgl.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "The National and Copenhagen University Library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -908,9 +1441,44 @@
       "encoding": "auto",
       "host": "kb.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Copenhagen / Royal Danish Library",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "EE",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "ester.ester.ee",
+      "kind": "z3950",
+      "name": "Online Catalogue ESTER",
+      "port": 212,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "ES",
+      "database": "ABSYSE",
+      "encoding": "auto",
+      "host": "biblioteca.senado.es",
+      "kind": "z3950",
+      "name": "Biblioteca del Senado (España)",
+      "port": 2211,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -923,6 +1491,9 @@
       "encoding": "auto",
       "host": "eu00.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Biblioteca Nacional de España (BNE)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -932,7 +1503,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "ES",
       "database": "34CSIC_INST",
       "encoding": "auto",
@@ -953,6 +1524,9 @@
       "encoding": "auto",
       "host": "eu02.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "CSUC (Consorci de Serveis Universitaris de Catalunya) network",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -962,7 +1536,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "ES",
+      "database": "34CBUA_US",
+      "encoding": "auto",
+      "host": "cbua-us.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "FAMA",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "ES",
       "database": "34UAM_INST",
       "encoding": "auto",
@@ -983,6 +1573,9 @@
       "encoding": "auto",
       "host": "uc3m.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad Carlos III de Madrid (UC3M)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -998,6 +1591,9 @@
       "encoding": "auto",
       "host": "uab.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universitat Autònoma de Barcelona (UAB)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1013,6 +1609,9 @@
       "encoding": "auto",
       "host": "upc.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universitat Politècnica de Catalunya (UPC)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1022,7 +1621,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "FR",
+      "database": "ABES-MAIN-PROD",
+      "encoding": "auto",
+      "host": "carmin.sudoc.abes.fr",
+      "kind": "z3950",
+      "name": "Catalogue SUDOC (UNIMARC)",
+      "port": 10646,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "FR",
       "database": "abes-z39-public",
       "encoding": "auto",
@@ -1037,7 +1652,71 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_ABW",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Aberystwyth University Library Catalogue",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_BANG",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Bangor University library",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_CMU",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Cardiff Metropolitan University",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_CAR",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Cardiff University and NHS Wales Libraries",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "innopac",
       "encoding": "auto",
@@ -1052,7 +1731,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44DUR_INST",
       "encoding": "auto",
@@ -1067,7 +1746,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44IMP_INST",
       "encoding": "auto",
@@ -1082,7 +1761,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44LAN_INST",
       "encoding": "auto",
@@ -1097,7 +1776,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44NLS_INST",
       "encoding": "auto",
@@ -1112,12 +1791,63 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44NLS_INST",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "National Library of Scotland (2)",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_NLW",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "National Library of Wales",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44NOTTS_UNUK",
+      "encoding": "auto",
+      "host": "nottingham-uk.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Nottingham UK Alma",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "GB",
       "database": "44QML_INST",
       "encoding": "auto",
       "host": "qmul.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Queen Mary University of London",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1127,7 +1857,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44OPN_INST",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "The Open University UK",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44UCL_INST",
       "encoding": "auto",
@@ -1148,6 +1894,9 @@
       "encoding": "auto",
       "host": "abdn.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Aberdeen",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1157,7 +1906,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "innopac",
       "encoding": "auto",
@@ -1172,7 +1921,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "prod_talis",
       "encoding": "auto",
@@ -1193,6 +1942,9 @@
       "encoding": "auto",
       "host": "cambridge.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Cambridge",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1208,6 +1960,9 @@
       "encoding": "auto",
       "host": "dundee.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Dundee",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1223,6 +1978,9 @@
       "encoding": "auto",
       "host": "exeter.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Exeter",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1232,7 +1990,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44LEE_INST",
       "encoding": "auto",
@@ -1247,7 +2005,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44MAN_INST",
       "encoding": "auto",
@@ -1262,7 +2020,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44OXF_INST",
       "encoding": "auto",
@@ -1277,7 +2035,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44SFD_INST",
       "encoding": "auto",
@@ -1292,12 +2050,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_USW",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "University of South Wales",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "GB",
       "database": "44STR_INST",
       "encoding": "auto",
       "host": "strath.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Strathclyde",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1307,7 +2084,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "44WHELF_UWTSD",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "University of Wales Trinity Saint David",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "innopac",
       "encoding": "auto",
@@ -1322,7 +2115,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44YORK_INST",
       "encoding": "auto",
@@ -1343,9 +2136,28 @@
       "encoding": "auto",
       "host": "eu00.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "WHELF (Wales Higher Education Libraries Forum) network",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GR",
+      "database": "UOC01",
+      "encoding": "auto",
+      "host": "minos.lib.uoc.gr",
+      "kind": "z3950",
+      "name": "University of Crete",
+      "port": 9991,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -1358,6 +2170,9 @@
       "encoding": "auto",
       "host": "cityu.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "City University of Hong Kong",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1367,7 +2182,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "HU",
+      "database": "MOKKA",
+      "encoding": "auto",
+      "host": "z3950.mokka.hu",
+      "kind": "z3950",
+      "name": "MOKKA - Hungarian common catalogue",
+      "port": 2210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "HU",
       "database": "any",
       "encoding": "auto",
@@ -1388,6 +2219,9 @@
       "encoding": "auto",
       "host": "library.ucc.ie",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University College Cork (Ire.)",
       "port": 210,
       "published": "https://www.z-brary.com/u",
@@ -1397,7 +2231,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "IL",
       "database": "972HUJI_INST",
       "encoding": "auto",
@@ -1418,6 +2252,9 @@
       "encoding": "auto",
       "host": "nli.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "National Library of Israel",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1433,6 +2270,9 @@
       "encoding": "auto",
       "host": "technion.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Technion: Israel Institute of Technology",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1448,9 +2288,44 @@
       "encoding": "auto",
       "host": "tau.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Tel Aviv University",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39SBT_INST",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Catalogo Bibliografico Trentino [CBT]",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "OG-BIB",
+      "encoding": "auto",
+      "host": "parsifal.urbe.it",
+      "kind": "z3950",
+      "name": "Catalogo Parsifal (URBE)",
+      "port": 2200,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -1463,6 +2338,9 @@
       "encoding": "auto",
       "host": "polimi.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Politecnico di Milano",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1472,7 +2350,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39PIS_INST",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Scuola Normale Superiore",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "IT",
       "database": "nopac",
       "encoding": "auto",
@@ -1493,6 +2387,9 @@
       "encoding": "auto",
       "host": "opac.sbn.it",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Servizio Bibliotecario Nazionale: autorità",
       "port": 3950,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1502,7 +2399,71 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39RM_CABTRE",
+      "encoding": "auto",
+      "host": "uniroma3.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Universita di Roma Tre",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39CAM_INST",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Università di Camerino (Alma)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39SBART_UFI",
+      "encoding": "auto",
+      "host": "sbart-unifi.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Università di Firenze",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39GEN_INST",
+      "encoding": "auto",
+      "host": "unige.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Università di Genova (Alma)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "IT",
       "database": "39UPD_INST",
       "encoding": "auto",
@@ -1517,7 +2478,55 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39SBART_UPI",
+      "encoding": "auto",
+      "host": "eu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Università di Pisa",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39SBART_SBS_MAIN",
+      "encoding": "auto",
+      "host": "sbart-unisi.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Università di Siena",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "IT",
+      "database": "39UDN_INST",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Università di Udine",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "LU",
       "database": "352LUX_BIBNET_NETWORK",
       "encoding": "auto",
@@ -1532,7 +2541,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "MX",
       "database": "innopac",
       "encoding": "auto",
@@ -1553,6 +2562,9 @@
       "encoding": "auto",
       "host": "leiden.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Leiden University",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1562,7 +2574,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "NO",
+      "database": "47BIBSYS_NETWORK",
+      "encoding": "auto",
+      "host": "eu01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "BIBSYS",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "NO",
       "database": "47BIBSYS_NETWORK",
       "encoding": "auto",
@@ -1577,12 +2605,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "NZ",
+      "database": "64NLNZ_MAIN",
+      "encoding": "auto",
+      "host": "ap02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "National Library of New Zealand",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "NZ",
       "database": "64UOA_INST",
       "encoding": "auto",
       "host": "auckland.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Auckland",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1592,7 +2639,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "NZ",
       "database": "64OTAGO_INST",
       "encoding": "auto",
@@ -1613,6 +2660,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Pontificia Universidad Católica del Perú (PUCP)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1628,6 +2678,9 @@
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Universidad del Pacífico",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1637,7 +2690,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "PE",
       "database": "51UPC_INST",
       "encoding": "auto",
@@ -1652,7 +2705,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "PL",
       "database": "48OMNIS_NLOP",
       "encoding": "auto",
@@ -1667,7 +2720,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "PT",
+      "database": "bn",
+      "encoding": "auto",
+      "host": "z3950.catalogo.bnportugal.gov.pt",
+      "kind": "z3950",
+      "name": "Biblioteca Nacional de Portugal",
+      "port": 210,
+      "published": "https://zzz.porbase.org/view/targetList.do",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "unimarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "PT",
       "database": "porbase",
       "encoding": "auto",
@@ -1682,7 +2751,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "RU",
       "database": "books",
       "encoding": "auto",
@@ -1703,6 +2772,9 @@
       "encoding": "auto",
       "host": "aleph.rsl.ru",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Russian State Library",
       "port": 9909,
       "published": "https://www.z-brary.com/r",
@@ -1712,7 +2784,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "SE",
       "database": "libr",
       "encoding": "auto",
@@ -1727,7 +2799,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "SE",
+      "database": "SHA",
+      "encoding": "auto",
+      "host": "z3950.libris.kb.se",
+      "kind": "z3950",
+      "name": "LIBRIS (SHA)",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "SG",
       "database": "65NTU_INST",
       "encoding": "auto",
@@ -1742,7 +2830,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "TH",
       "database": "innopac",
       "encoding": "auto",
@@ -1757,12 +2845,79 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "TR",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "divit.library.itu.edu.tr",
+      "kind": "z3950",
+      "name": "Istanbul Teknik University",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "TR",
+      "database": "90KOU_INST",
+      "encoding": "auto",
+      "host": "kocunilib.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Koç University",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "TR",
+      "database": "UNICORN",
+      "encoding": "auto",
+      "host": "library-db.tedu.edu.tr",
+      "kind": "z3950",
+      "name": "TED University",
+      "port": 2200,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "TR",
+      "database": "UNICORN",
+      "encoding": "auto",
+      "host": "katalog-db.cankaya.edu.tr",
+      "kind": "z3950",
+      "name": "Çankaya University",
+      "port": 2200,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "TW",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "innopac.lib.fcu.edu.tw",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Feng Chia University",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1778,6 +2933,9 @@
       "encoding": "auto",
       "host": "library.lib.fju.edu.tw",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Fu Jen Catholic University (Taiwan)",
       "port": 210,
       "published": "https://www.z-brary.com/f",
@@ -1787,7 +2945,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "TW",
+      "database": "886NTU_INST",
+      "encoding": "auto",
+      "host": "ntu.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "National Taiwan University Library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -1808,6 +2982,9 @@
       "encoding": "auto",
       "host": "elibrary.mel.org",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Albion College (Mich.)",
       "port": 210,
       "published": "https://www.z-brary.com/",
@@ -1823,6 +3000,9 @@
       "encoding": "auto",
       "host": "csul.iii.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Alliant International University (Calif.)",
       "port": 210,
       "published": "https://www.z-brary.com/",
@@ -1832,7 +3012,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -1847,7 +3027,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "voyager",
       "encoding": "auto",
@@ -1862,7 +3042,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "auco",
       "encoding": "auto",
@@ -1883,6 +3063,9 @@
       "encoding": "auto",
       "host": "z3950.lib.byu.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Brigham Young University (Utah)",
       "port": 2200,
       "published": "https://www.z-brary.com/b",
@@ -1892,7 +3075,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -1907,7 +3090,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -1922,7 +3105,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "unicorn",
       "encoding": "auto",
@@ -1943,6 +3126,9 @@
       "encoding": "auto",
       "host": "library.champlain.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Champlain College (Vt.)",
       "port": 210,
       "published": "https://www.z-brary.com/c",
@@ -1952,7 +3138,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "unicorn",
       "encoding": "auto",
@@ -1967,12 +3153,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01MNPALS_NETWORK",
+      "encoding": "auto",
+      "host": "na04.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Consortium of MnPALS Libraries",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-27",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "www.hal.org",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Emory & Henry College (Va.)",
       "port": 210,
       "published": "https://www.z-brary.com/e",
@@ -1982,7 +3187,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01CASLS_GABRIEL",
+      "encoding": "auto",
+      "host": "na03.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Gabriel Dumont Institute Library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -1997,7 +3218,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2012,7 +3233,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01TIMF_INST",
+      "encoding": "auto",
+      "host": "imf.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "IMF/World Bank",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "unicorn",
       "encoding": "auto",
@@ -2027,7 +3264,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2042,12 +3279,45 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "LCDB",
+      "encoding": "auto",
+      "host": "lx2.loc.gov",
+      "kind": "z3950",
+      "name": "Library of Congress (United States Library of Congress (LOC))",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "kind": "sru",
+      "name": "Library of Congress SRU",
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "record_schema": "marcxml",
+      "records": "bibliographic",
+      "state": "listed",
+      "timeout_seconds": 10,
+      "url": "http://lx2.loc.gov:210/LCDB",
+      "version": "1.2"
+    },
+    {
       "checked": "2026-10-30",
       "country": "US",
       "database": "LCAC",
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Library of Congress: Children's Subject Headings (LCAC)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2063,6 +3333,9 @@
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Library of Congress: Demographic Group Terms (LCDGT)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2078,6 +3351,9 @@
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Library of Congress: Genre/Form Terms (LCGFT)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2093,6 +3369,9 @@
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Library of Congress: Medium of Performance Terms (LCMPT)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2108,6 +3387,9 @@
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Library of Congress: Name Authority File",
       "port": 210,
       "published": "https://www.loc.gov/standards/z3950/lcserver.html",
@@ -2117,7 +3399,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "NLSBPH",
       "encoding": "auto",
@@ -2132,7 +3414,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "SAF",
       "encoding": "auto",
@@ -2147,7 +3429,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2162,7 +3444,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2177,7 +3459,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2192,7 +3474,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2207,7 +3489,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "pac",
       "encoding": "auto",
@@ -2222,7 +3504,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2243,6 +3525,9 @@
       "encoding": "auto",
       "host": "www.more.lib.wi.us",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "MORE Consortium (Wisc.)",
       "port": 210,
       "published": "https://www.z-brary.com/m",
@@ -2252,7 +3537,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2267,7 +3552,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "biblios",
       "encoding": "auto",
@@ -2282,7 +3567,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01NWU_INST",
+      "encoding": "auto",
+      "host": "na02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Northwestern University",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2303,6 +3604,9 @@
       "encoding": "auto",
       "host": "catalog.oaklandlibrary.org",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Oakland Public Library (Calif.)",
       "port": 210,
       "published": "https://www.z-brary.com/o",
@@ -2318,6 +3622,9 @@
       "encoding": "auto",
       "host": "catalog.oceancitylibrary.org",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Ocean City Public Library (N.J.)",
       "port": 210,
       "published": "https://www.z-brary.com/o",
@@ -2327,7 +3634,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2342,7 +3649,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2357,7 +3664,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2378,6 +3685,9 @@
       "encoding": "auto",
       "host": "www.saclibrarycatalog.org",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Sacramento Public Library (Calif.)",
       "port": 210,
       "published": "https://www.z-brary.com/s",
@@ -2393,6 +3703,9 @@
       "encoding": "auto",
       "host": "library.svsu.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Saginaw Valley State University (Mich.)",
       "port": 210,
       "published": "https://www.z-brary.com/s",
@@ -2402,7 +3715,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2417,7 +3730,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2432,7 +3745,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2447,7 +3760,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01CASLS_SKLEGIS",
+      "encoding": "auto",
+      "host": "casls-sklegis.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Saskatchewan Legislative Library",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "biblios",
       "encoding": "auto",
@@ -2462,7 +3791,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2483,6 +3812,9 @@
       "encoding": "auto",
       "host": "library.anselm.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "St. Anselm College (N.H.)",
       "port": 210,
       "published": "https://www.z-brary.com/s",
@@ -2492,7 +3824,39 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01GRI_INST",
+      "encoding": "auto",
+      "host": "na01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "The Getty Research Institute (Alma)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "UNICORN",
+      "encoding": "auto",
+      "host": "libprd.uits.indiana.edu",
+      "kind": "z3950",
+      "name": "The Indiana University Catalog (IUCAT)",
+      "port": 2200,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2507,7 +3871,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01UHO_INST",
+      "encoding": "auto",
+      "host": "na01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "University of Houston",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "01IOWA_INST",
       "encoding": "auto",
@@ -2528,9 +3908,28 @@
       "encoding": "auto",
       "host": "voyager.lib.ku.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of Kansas",
       "port": 7090,
       "published": "https://www.z-brary.com/u",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01UMN_INST",
+      "encoding": "auto",
+      "host": "na01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "University of Minnesota",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -2543,6 +3942,9 @@
       "encoding": "auto",
       "host": "webcat.lib.unc.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of North Carolina-Chapel Hill",
       "port": 210,
       "published": "https://www.z-brary.com/u",
@@ -2552,7 +3954,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2567,12 +3969,31 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01CASLS_REGINA",
+      "encoding": "auto",
+      "host": "casls-regina.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "University of Regina Library (Alma)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-27",
       "country": "US",
       "database": "voyager",
       "encoding": "auto",
       "host": "voyager.usouthal.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "University of South Alabama",
       "port": 7090,
       "published": "https://www.z-brary.com/u",
@@ -2582,7 +4003,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "01alliance_uw",
       "encoding": "auto",
@@ -2597,7 +4018,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01UWI_MAD",
+      "encoding": "auto",
+      "host": "na02.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "University of Wisconsin - Madison",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "biblios",
       "encoding": "auto",
@@ -2618,6 +4055,9 @@
       "encoding": "auto",
       "host": "wfu.alma.exlibrisgroup.com",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Wake Forest University",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2627,7 +4067,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "01WRLC_NETWORK",
+      "encoding": "auto",
+      "host": "wrlc-network.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "Washington Research Library Consortium (WRLC)",
+      "port": 1921,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2648,6 +4104,9 @@
       "encoding": "auto",
       "host": "newlibrary.wts.edu",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Westminster Theological Seminary (Pa.)",
       "port": 210,
       "published": "https://www.z-brary.com/w",
@@ -2657,7 +4116,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -2672,7 +4131,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "VN",
+      "database": "biblios",
+      "encoding": "auto",
+      "host": "z3950.nlv.gov.vn",
+      "kind": "z3950",
+      "name": "National Library of Vietnam",
+      "port": 9999,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "ZA",
       "database": "innopac",
       "encoding": "auto",
@@ -2681,6 +4156,291 @@
       "name": "University of the Witwatersrand (S.A.)",
       "port": 210,
       "published": "https://www.z-brary.com/u",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "bcuc",
+      "encoding": "auto",
+      "host": "bcuc-z3950.auto-graphics.com",
+      "kind": "z3950",
+      "name": "BC Union Catalogue union database",
+      "port": 2010,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "PAC",
+      "encoding": "auto",
+      "host": "catalog.mbln.org",
+      "kind": "z3950",
+      "name": "Boston Public Library",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "cwmars",
+      "encoding": "auto",
+      "host": "util.cwmars.org",
+      "kind": "z3950",
+      "name": "Central and Western Massachusetts Resource Sharing (CWMARS)",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "cornell",
+      "encoding": "auto",
+      "host": "z3950.folio.ebsco.com",
+      "kind": "z3950",
+      "name": "Cornell University Library",
+      "port": 2100,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "biblios",
+      "encoding": "auto",
+      "host": "masscat.bywatersolutions.io",
+      "kind": "z3950",
+      "name": "MassCat (Massachusetts Library System)",
+      "port": 9966,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "mvlc.sirsi.net",
+      "kind": "z3950",
+      "name": "Merrimack Valley Library Consortium (MVLC)",
+      "port": 7019,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "Pac",
+      "encoding": "auto",
+      "host": "192.80.65.150",
+      "kind": "z3950",
+      "name": "Metro Boston Library Network (MBLN)",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "Unicorn",
+      "encoding": "auto",
+      "host": "nyst.sirsi.net",
+      "kind": "z3950",
+      "name": "New York State Library",
+      "port": 8419,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "noble",
+      "encoding": "auto",
+      "host": "sip.noblenet.org",
+      "kind": "z3950",
+      "name": "NOBLE (North of Boston Library Exchange)",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "PAC",
+      "encoding": "auto",
+      "host": "polaris.odinlibrary.org",
+      "kind": "z3950",
+      "name": "ODIN Polaris",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "prospector.coalliance.org",
+      "kind": "z3950",
+      "name": "Prospector (Colorado Unified Catalogue)",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "sails.sirsi.net",
+      "kind": "z3950",
+      "name": "SAILS Library Network (Southeastern Massachusetts)",
+      "port": 2200,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "scu",
+      "encoding": "auto",
+      "host": "scu-z3950.folio.indexdata.com",
+      "kind": "z3950",
+      "name": "Santa Clara University",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "Innopac",
+      "encoding": "auto",
+      "host": "sails.sirsi.net",
+      "kind": "z3950",
+      "name": "Suffolk University Sawyer Library",
+      "port": 2200,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "library.metmuseum.org",
+      "kind": "z3950",
+      "name": "The Metropolitan Museum of Art Library",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "willow.nybg.org",
+      "kind": "z3950",
+      "name": "The New York Botanical Garden",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "chicago",
+      "encoding": "auto",
+      "host": "uchicago-z3950.folio.indexdata.com",
+      "kind": "z3950",
+      "name": "The University of Chicago Library",
+      "port": 210,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "fivecolleges",
+      "encoding": "auto",
+      "host": "z3950.folio.ebsco.com",
+      "kind": "z3950",
+      "name": "UMass Amherst (Five College Libraries)",
+      "port": 2100,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "Unicorn",
+      "encoding": "auto",
+      "host": "umon.sirsidynix.net",
+      "kind": "z3950",
+      "name": "Université de Moncton",
+      "port": 2205,
+      "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
