@@ -546,12 +546,13 @@ pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRouti
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,
-    DeleteConfirm, ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
-    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
-    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
-    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
+    DeleteConfirm, ExpiryWarning, FigureRows, GenerateFields, IssueRow, PartBody, PatternPart,
+    ReceiveBlock, ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving,
+    StaffSerialClaims, StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows,
+    StaffSubscription, StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost,
+    SubscriptionFact, SubscriptionFigure, SubscriptionIssue, SubscriptionLink,
+    SubscriptionOrderRow, SubscriptionPanel, SubscriptionRow, SubscriptionSituation,
+    SubscriptionYear, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
