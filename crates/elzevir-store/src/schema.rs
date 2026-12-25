@@ -1430,14 +1430,16 @@ const MIGRATIONS: &[&str] = &[
     // 349: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 350: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 350: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
+    include_str!("order_sheets.sql"),
+    // 351: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 351: the reports that answer by address (reports.md, "Reports by address").
+    // 352: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
-    // 352: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    // 353: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
-    // 353: who gets the results of a schedule (reports.md, "Delivery of a report").
+    // 354: who gets the results of a schedule (reports.md, "Delivery of a report").
     include_str!("report_deliveries.sql"),
 ];
 
@@ -1574,7 +1576,7 @@ const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration that gives the institution its reports (RS6-01).
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 350;
+const KEPT_REPORTS_VERSION: i64 = 351;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).

@@ -111,3 +111,89 @@ fn the_bar_suggests_titles_and_authorities_and_never_a_patron() {
     assert_eq!(status(&nobody), "401", "{nobody}");
     drop(server);
 }
+
+/// The OPAC suggests to anyone, and only what the public's search finds
+/// (bar-suggestions.md, items 12 to 15).
+#[test]
+fn the_opac_suggests_what_the_public_finds_and_nothing_hidden() {
+    const ASKED: &str = "/search/sugestoes?q=";
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let store = open(data.path());
+    let only_for_searching = NewSubject {
+        thesaurus: None,
+        uncontrolled: true,
+        ..topic("Quintais soltos")
+    };
+    submit(
+        &store,
+        record(
+            "Águas do quintal",
+            vec![person("Quintela, Íris")],
+            vec![topic("Quintais"), only_for_searching],
+        ),
+    );
+    submit(
+        &store,
+        record(
+            "Quintal secreto",
+            vec![person("Quintela, Oculta")],
+            vec![topic("Quintas veladas"), topic("Quintais")],
+        ),
+    );
+    store.shutdown().unwrap();
+    let hidden = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE instances SET opac_hidden = 1 WHERE id = (SELECT MAX(id) FROM instances)",
+            [],
+        )
+        .unwrap();
+    assert_eq!(hidden, 1);
+    let (server, address) = start(data.path());
+
+    let found = listed(address, "", &format!("{ASKED}qui"), "Quintais");
+    assert_eq!(status(&found), "200", "{found}");
+    let place = |text: &str| found.find(text).unwrap_or_else(|| panic!("{found}"));
+    // Titles, then agents, then subjects, each said in words.
+    assert!(place("Águas do quintal") < place("Quintela, Íris"));
+    assert!(place("Quintela, Íris") < place(">Quintais<"));
+    for expected in [
+        "href=\"/record/",
+        "href=\"/search?f=author%3AQuintela%2C%20%C3%8Dris\"",
+        "href=\"/search?f=subject%3AQuintais\"",
+        ">Author<",
+        ">Subject<",
+    ] {
+        assert!(found.contains(expected), "{expected}: {found}");
+    }
+    // The hidden record, who wrote it and what only it is about; and a term for searching.
+    for kept in ["secreto", "Oculta", "veladas", "soltos", "/equipe"] {
+        assert!(!found.contains(kept), "{kept}: {found}");
+    }
+    // The staff see the hidden record in their bar.
+    let staff = listed(
+        address,
+        &sign_in(address, "new"),
+        &format!("{PATH}?escopo=acervo&q=secr"),
+        "Quintal secreto",
+    );
+    assert_eq!(status(&staff), "200", "{staff}");
+
+    for typed in [
+        "secreto",
+        "qu",
+        "9788535902775",
+        "xyzzy",
+        "qui&escopo=repositorios",
+    ] {
+        let answer = request(address, "GET", &format!("{ASKED}{typed}"), "", "");
+        assert_eq!(status(&answer), "204", "{typed}: {answer}");
+    }
+    let home = request(address, "GET", "/", "", "");
+    assert!(
+        home.contains(r#"data-suggest="/search/sugestoes""#),
+        "{home}"
+    );
+    drop(server);
+}
