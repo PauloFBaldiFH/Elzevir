@@ -35,7 +35,7 @@ fn other(id: i64, letter: char, holds_on_damaged_items: bool) -> ShelvedItem {
             policy: PolicyId(1),
         },
         shelf,
-        kept_damaged: kept_from_holds(0, letter == 'd', holds_on_damaged_items),
+        kept_damaged: kept_from_holds(0, &[], letter == 'd', holds_on_damaged_items),
     }
 }
 

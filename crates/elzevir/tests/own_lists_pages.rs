@@ -307,6 +307,11 @@ fn a_reader_makes_a_list_and_only_its_owner_and_sharees_see_it() {
     assert_eq!(shown(&owned), vec![2, 1], "the hidden record is left out");
     assert!(owned.contains("value=\"dados\"") && owned.contains("value=\"remover\""));
     assert!(owned.contains(&format!("action=\"{page}/apagar\"")));
+    assert!(owned.contains(&format!("href=\"{page}/cite\"")), "{owned}");
+    let cited = get(address, &format!("{page}/cite"), &ana);
+    assert_status(&cited, 200);
+    assert_eq!(cited.matches("class=\"card-reference\"").count(), 2);
+    assert!(cited.to_lowercase().contains("cache-control: no-store"));
 
     a_stranger_finds_nothing(address, &page);
     let (bia, bia_token) = a_sharee_sees_without_changing(address, &page);
@@ -401,6 +406,7 @@ fn a_stranger_finds_nothing(address: SocketAddr, page: &str) {
     assert!(none.contains("You have no lists yet.") && !none.contains("Reading club"));
     let caio_token = csrf(&none).to_owned();
     assert_status(&get(address, page, &caio), 404);
+    assert_status(&get(address, &format!("{page}/cite"), &caio), 404);
     for (path, body) in [
         (
             page.to_owned(),
@@ -424,6 +430,7 @@ fn a_sharee_sees_without_changing(address: SocketAddr, page: &str) -> (String, S
     let bia_token = csrf(&hers).to_owned();
     let shared = get(address, page, &bia);
     assert_status(&shared, 200);
+    assert_status(&get(address, &format!("{page}/cite"), &bia), 200);
     assert!(!shared.contains("value=\"dados\"") && !shared.contains("value=\"remover\""));
     assert!(!shared.contains("/apagar"));
     assert_status(

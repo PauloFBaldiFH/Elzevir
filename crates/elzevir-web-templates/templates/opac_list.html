@@ -11,7 +11,8 @@
     <select id="list-sort" name="ordem">{% for sort in sorts %}<option value="{{ sort.code }}"{% if sort.chosen %} selected{% endif %}>{{ sort.label }}</option>{% endfor %}</select>
     <button type="submit">{{ t.get("opac-list-sort-apply") }}</button>
   </form>
-  {% if !rows.is_empty() %}<details class="record-export tool-menu">
+  {% if !rows.is_empty() %}<a class="tool-btn" href="{{ href }}/cite">{{ t.get("opac-cite-list") }}</a>
+  <details class="record-export tool-menu">
     <summary class="tool-btn">{{ t.get("opac-list-save") }}</summary>
     <ul>
       <li><a href="{{ href }}/export?format=ris" download>RIS</a></li>

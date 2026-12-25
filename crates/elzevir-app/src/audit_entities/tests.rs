@@ -148,6 +148,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 channel: Some(1),
                 starts_on: None,
                 wanted_until: None,
+                note: None,
             })
         }),
     }

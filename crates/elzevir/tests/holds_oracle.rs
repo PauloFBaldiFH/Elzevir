@@ -122,6 +122,7 @@ fn place(
             pickup: library.branches[pickup],
             from: None,
             until: None,
+            note: None,
             at: at(),
             by_patron: false,
         })),
