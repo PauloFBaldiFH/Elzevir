@@ -2024,6 +2024,17 @@ draft-title = Title
 draft-author = Author
 draft-any = Any field
 draft-more-fields = More search fields
+draft-by-address = Read the record at an address
+draft-address = Address of the record
+draft-address-read = Read
+draft-address-hint = Paste the address of one record in the catalog of another library that publishes linked data, such as “http://id.loc.gov/resources/instances/…”. The page of a book in a common catalog has no record to read.
+draft-address-wrong = That is not the address of a page. Paste it whole, from “http” on.
+draft-address-login = The address has a login in it, before the “@”. Paste it without the login.
+draft-address-failed = The address was not read. Try again.
+draft-address-not-public = Not asked: the address is inside a private network, and only public ones are read here.
+draft-address-gone = The site has no record at this address.
+draft-address-refused = The site did not give the record (HTTP { $status }).
+draft-address-no-record = What is at this address is not a record of a book that Elzevir can read. Search by the ISBN or the title above.
 draft-search = Search
 draft-back = ← Back
 draft-waiting = Searching…
@@ -3205,7 +3216,6 @@ koha-left-topic-search-history = searches made
 koha-left-topic-last-borrowers = last borrowers of items
 koha-left-topic-pseudonymized-circulation = pseudonymized circulation events
 koha-left-topic-patron-consents = patron consents of a kind a plugin added
-koha-left-topic-discharges = patron discharges
 koha-left-topic-vendor-messages = EDIFACT messages
 koha-left-topic-link-clicks = clicks on OPAC links
 rules-error-unknown-branch = That branch no longer exists.
@@ -7101,6 +7111,9 @@ trail-circ-reverse-discharge = Discharge reversed
 trail-circ-ask-discharge = Discharge requested
 trail-circ-withdraw-discharge-request = Request for a discharge withdrawn by the patron
 trail-circ-decline-discharge-request = Request for a discharge declined
+trail-circ-issue-discharge-class = Discharge issued, with a class
+trail-circ-reverse-discharge-class = Discharge reversed, with its class
+trail-circ-open-discharge-class = Discharges for a class started
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -7613,6 +7626,7 @@ discharges-reverse = Reverse the statement
 discharges-reversed = Statement reversed.
 discharges-reversed-by = Reversed by { $login } on { $date }.
 discharges-reversed-on = Reversed on { $date }.
+discharges-lifted-before = It came from the previous system, where it no longer kept the record closed.
 discharges-reversed-already = It was already reversed, and nothing changed now.
 discharges-unknown = This statement no longer exists. Open the page again.
 discharges-reason-required = Write the reason: a statement is reversed only with one.
@@ -7675,6 +7689,67 @@ discharges-ask-hint = Your account does not issue discharges. Record the request
 discharges-ask-kind = Which statement
 discharges-ask-closing-hint = The patron is leaving the library. When it is issued, the holds are cancelled and the record is closed.
 discharges-ask = Record the request
+discharge-class-title = Discharges for a class
+discharge-class-hint = Issue the statement that they owe nothing to many patrons at once, such as a class that graduates. First you see who can have it and who cannot; nothing is issued before you confirm.
+discharge-class-on-date-hint = They go on using the library, and nothing else changes.
+discharge-class-closing-hint = They leave the library: the holds are cancelled, the record is restricted and the enrolment ends.
+discharge-class-leaving = All these patrons are leaving the library
+discharge-class-unconfirmed = Nothing changed. To close the records, check "All these patrons are leaving the library" and send it again.
+discharge-class-see = See who can have it
+discharge-class-preview = Nothing was issued yet
+discharge-class-count = { $count ->
+    [0] None of these patrons can have the statement now
+    [one] 1 patron can have the statement
+   *[other] { $count } patrons can have the statement
+}
+discharge-class-closes = Their records are closed: no more loans or holds until the closing is reversed
+discharge-class-holds = { $count ->
+    [one] 1 hold of theirs is cancelled
+   *[other] { $count } holds of theirs are cancelled
+}
+discharge-class-cannot = { $count ->
+    [one] 1 patron cannot have it; the reason is below
+   *[other] { $count } patrons cannot have it; the reasons are below
+}
+discharge-class-do = { $count ->
+    [one] Issue 1 discharge
+   *[other] Issue { $count } discharges
+}
+discharge-class-left = Left out, and why
+discharge-class-left-hint = The reason is the one of the day the statements were issued. Once it is solved, issue the statement on the page of the patron, or in another class.
+discharge-class-can = Who can have it
+discharge-class-empty = No patron was chosen. Type or scan the card numbers.
+discharge-class-long = { $count } card numbers were typed, and a class takes at most { $limit }. Split the list.
+discharge-class-moved = Nothing was issued. The preview said { $seen } patrons, and now { $now } can have the statement: something changed at another desk meanwhile. See the new preview and confirm again.
+discharge-class-stopped = It stopped before the end. The statements already issued stay, and are in the list of classes below.
+discharge-class-closed-before = The record was already closed
+discharge-class-before = Classes before
+discharge-class-none = No class yet.
+discharge-class-number = Class
+discharge-class-when = When
+discharge-class-result = Result
+discharge-class-one = Class { $class }
+discharge-class-state-done = { $issued } of { $asked } patrons have the statement
+discharge-class-state-stopped = Not finished: { $issued } of { $asked } patrons have the statement
+discharge-class-state-reversed = Reversed; { $issued } of { $asked } patrons had the statement
+discharge-class-done = Statements issued. Print each one below.
+discharge-class-reversed-now = The statements of the class were reversed.
+discharge-class-reversed = Reversed on { $about }
+discharge-class-paper = Paper
+discharge-class-print-of = Print the statement of { $name }
+discharge-class-is-reversed = Reversed
+discharge-class-nobody = No statement of this class is in the records.
+discharge-class-reverse = Reverse the whole class
+discharge-class-reversal-on-date = The codes are no longer valid. Nothing else changes.
+discharge-class-reversal-closing = The codes are no longer valid and the restrictions come off. Each enrolment ends again on the day it did before, unless it was renewed since. The cancelled holds do not come back.
+discharge-class-reverse-do = { $count ->
+    [one] Reverse 1 statement
+   *[other] Reverse { $count } statements
+}
+discharge-class-unknown = This class no longer exists. Open the list again.
+discharge-class-ended = This class has already ended. Issue the statements that are missing in another class.
+discharge-class-reversed-already = This class was already reversed, and nothing changed now.
+discharge-class-size = The number of patrons sent does not fit in one step. Open the page again and see the preview.
 discharge-requests-title = Requests for a discharge
 discharge-requests-hint = The patrons who asked for the statement that they owe nothing, the oldest first. Open the patron to issue it or to decline the request.
 discharge-requests-none = No request waits.
@@ -7706,6 +7781,7 @@ opac-discharge-refused = The request was not sent: you have a loan or a debt. Se
 opac-discharge-not-offered = The library does not issue discharges here now. Ask at the desk.
 opac-discharge-not-waiting = This request no longer waits: the library already answered it, or you withdrew it.
 opac-discharge-reversed = The library reversed this statement on { $date }, and its code no longer holds.
+opac-discharge-lifted-before = It came from the previous system, where it no longer held.
 discharge-check-title = Check a discharge
 discharge-check-hint = Type the code printed at the foot of the statement: 16 letters and digits.
 discharge-check-code = Code
@@ -8834,7 +8910,9 @@ studio-library-skipped = An additional change was not sent. Check the list befor
 studio-library-error = Could not update the report. Please try again.
 report-all-title = Reports of the institution
 report-all-about = Everyone who opens the Report Studio opens, runs, and changes these reports. Each account still sees only what its own permissions let it see.
+report-all-about-run = Everyone who may run reports opens these. Each account sees only what its own permissions let it see.
 report-all-empty = The institution has no report yet. Give it one of yours, from its revision history, in the
+report-all-empty-run = The institution has no report you can run yet. Whoever writes reports adds them here.
 report-all-count = { $total ->
     [one] 1 report. Page { $page } of { $pages }.
    *[other] { $total } reports. Page { $page } of { $pages }.
@@ -9090,6 +9168,7 @@ studio-block-measure-average = mean
 studio-block-measure-least = least or earliest
 studio-block-measure-greatest = greatest or latest
 studio-block-kept = { $measure }: { $field }
+studio-block-counted = of the list { $many }, { $measure }: { $field }
 studio-block-question = ask for { $title }
 studio-block-test-equal = is
 studio-block-test-not-equal = is not
@@ -9940,6 +10019,7 @@ staff-permission-edit_patrons = Register and edit patrons
 staff-permission-merge_patrons = Merge patrons (cannot be undone)
 staff-permission-anonymize_patrons = Anonymize and delete patrons (cannot be undone)
 staff-permission-patron_privacy = Patron privacy: export their data
+staff-permission-run_reports = Run the institution's reports
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
@@ -10009,6 +10089,7 @@ staff-permission-about-edit_patrons = New patron, the edit form, Patron categori
 staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
 staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics, or deletes a record made by mistake, with which nothing ever happened. Risk: the data cannot be recovered.
 staff-permission-about-patron_privacy = On the patron's edit form, downloads everything the library keeps about the person. Risk: the file leaves the system with personal data.
+staff-permission-about-run_reports = Opens the reports of the institution, answers their questions, and runs them, without writing or changing any. The studio runs them too. A report with patrons asks as well for the permission to see patrons.
 staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
 staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
 staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
@@ -14672,6 +14753,58 @@ order-sheet-format-tab = Text separated by tabs (.tsv)
 order-sheet-download = Download the spreadsheet
 order-sheet-yes = Yes
 order-sheet-no = No
+order-sheet-back-title = Bring the spreadsheet back
+order-sheet-back-file-title = Choose the file
+order-sheet-back-other = Bring another file
+order-sheet-back-hint = A spreadsheet downloaded from this basket and changed, in Excel, OpenDocument or text separated by semicolons, commas or tabs, with up to 2 MB and 1,000 rows. Nothing changes until you confirm the next step.
+order-sheet-back-file = File
+order-sheet-back-model = Headings of the file
+order-sheet-back-model-any = Recognize by themselves
+order-sheet-back-read = See what would change
+order-sheet-back-no-file = No file was sent. Choose the spreadsheet and send it again.
+order-sheet-back-too-large = The file is over the limit of 2 MB, 1,000 rows and 100 columns. Split it and bring one part at a time.
+order-sheet-back-not-a-sheet = This file is not a spreadsheet that can be read. Save it as Excel (.xlsx), OpenDocument (.ods) or text (.csv) and send it again.
+order-sheet-back-no-headings = No row at the top of the file has the headings of the columns. It needs at least the order line number, the title or the ISBN. Put the headings back as they were downloaded, or choose the model they come from.
+order-sheet-back-repeated-column = The column { $column } is in the file twice. Delete one of them and send the file again.
+order-sheet-back-two-models = Two column models read the headings of this file in different ways. Choose the model it comes from and send it again.
+order-sheet-back-preview = What the file changes
+order-sheet-back-preview-hint = Nothing is written yet. Untick what should not change, then confirm.
+order-sheet-back-same = { $count ->
+    [one] One row changes nothing.
+   *[other] { $count } rows change nothing.
+}
+order-sheet-back-unread = Columns not recognized, which are not read: { $headings }.
+order-sheet-back-unnumbered = The file has no column with the order line number, so every row is a new line. To change lines the basket already has, download the spreadsheet with that column.
+order-sheet-back-row = Row { $row }
+order-sheet-back-changes = Changes the line
+order-sheet-back-unchanged = Changes nothing
+order-sheet-back-change = { $column }: { $before } → { $after }
+order-sheet-back-empty = (empty)
+order-sheet-back-not-written = Different in the file, but not changed from here: { $columns }.
+order-sheet-back-already-ordered = This basket, or a row above, already orders this title.
+order-sheet-back-alike = The catalog has a title like this one. To order that one, add the line on the page of the basket.
+order-sheet-back-unknown-isbn = No record has the ISBN { $isbn }, and the row has no title. Give it a title.
+order-sheet-back-many-records = More than one record has the ISBN { $isbn }. Add this line on the page of the basket, where you can choose the record.
+order-sheet-back-missing = Lines the file no longer has
+order-sheet-back-missing-hint = They stay in the basket unless you tick them.
+order-sheet-back-remove = Take out of the basket:
+order-sheet-back-fund = Fund of the new lines
+order-sheet-back-fund-hint = For the rows that do not name a fund.
+order-sheet-back-items-hint = For every new copy these rows order. Barcodes are given as the library numbers them.
+order-sheet-back-past-limits = Write even the lines that take a fund past its limits
+order-sheet-back-write = Write what is ticked
+order-sheet-back-nothing = There is nothing to write.
+order-sheet-back-done = Lines changed: { $changed }. Lines added: { $added }. Lines taken out: { $removed }.
+order-sheet-back-left = Row { $row }, { $title }: { $reason }
+order-sheet-back-basket-changed = The basket got new lines after this preview, so no other line was added. Send the file again to see how it is now.
+order-sheet-row-other-line = The order line number is not of a line of this basket, or the line is cancelled.
+order-sheet-row-repeated-line = Another row has the same order line number. Keep only one of them.
+order-sheet-row-nothing = The row has no order line number, title or ISBN.
+order-sheet-row-cell = { $column }: “{ $value }” cannot be read.
+order-sheet-row-two-ways = { $column }: “{ $value }” can be read in two ways. Write it with two decimal places.
+order-sheet-row-lost-isbn = The spreadsheet shortened the ISBN to “{ $value }” and its digits are lost. Format the column as text and type it again.
+order-sheet-row-unknown-fund = No fund you may order from has the code { $value }.
+order-sheet-row-two-budgets = Funds of two budgets have the code { $value }. Add the column with the budget to say which one.
 order-sheet-models-title = Column models for spreadsheets
 order-sheet-models-hint = Which columns the spreadsheet of a basket has, in which order and under which headings, such as those your purchasing office asks for. Everyone who works with baskets can choose a model.
 order-sheet-models-empty = No models yet. The standard columns are always offered.

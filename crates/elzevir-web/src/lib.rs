@@ -109,9 +109,11 @@ mod desk_search;
 mod desk_statuses;
 mod detail_lines;
 mod discharge_check;
+mod discharge_class;
 mod discharge_requests;
 mod discharges;
 mod donors;
+mod draft_address;
 mod draft_comparing;
 mod draft_station;
 mod due_notices;
@@ -237,6 +239,7 @@ mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
 mod order_sheet_models;
+mod order_sheet_return;
 mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
@@ -2434,6 +2437,7 @@ fn basket_routes() -> Router<AppState> {
         )
         .merge(basket_group_routes())
         .merge(order_sheet_models::routes())
+        .merge(order_sheet_return::routes())
 }
 
 fn basket_group_routes() -> Router<AppState> {

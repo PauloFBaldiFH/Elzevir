@@ -247,8 +247,6 @@ topics! {
         PseudonymizedCirculation,
         /// Consents of the kinds a plugin added.
         PatronConsents,
-        /// Discharges issued.
-        Discharges,
         /// Messages exchanged with vendors by EDIFACT.
         VendorMessages,
         /// Clicks on links of the OPAC.
@@ -345,6 +343,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "creator_layouts"
         | "creator_templates"
         | "currency"
+        | "discharges"
         | "hold_cancellation_requests"
         | "issues"
         | "items"
@@ -601,7 +600,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "items_last_borrower" => counted(Topic::LastBorrowers),
         "pseudonymized_transactions" => counted(Topic::PseudonymizedCirculation),
         "patron_consent" => Place::Read(Table::Consents),
-        "discharges" => counted(Topic::Discharges),
         "edifact_messages" => counted(Topic::VendorMessages),
         "linktracker" => counted(Topic::LinkClicks),
         _ => return None,

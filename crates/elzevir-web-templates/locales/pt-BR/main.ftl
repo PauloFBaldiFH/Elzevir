@@ -1478,7 +1478,6 @@ koha-left-topic-search-history = buscas feitas
 koha-left-topic-last-borrowers = últimos leitores que levaram cada exemplar
 koha-left-topic-pseudonymized-circulation = eventos de circulação pseudonimizados
 koha-left-topic-patron-consents = consentimentos de leitores criados por um plugin
-koha-left-topic-discharges = declarações de quitação de leitores
 koha-left-topic-vendor-messages = mensagens EDIFACT
 koha-left-topic-link-clicks = cliques em links do portal
 rules-error-unknown-branch = Essa unidade não existe mais.
@@ -5382,6 +5381,9 @@ trail-circ-reverse-discharge = Declaração de nada consta estornada
 trail-circ-ask-discharge = Declaração de nada consta pedida
 trail-circ-withdraw-discharge-request = Pedido de nada consta retirado pelo leitor
 trail-circ-decline-discharge-request = Pedido de nada consta recusado
+trail-circ-issue-discharge-class = Declaração de nada consta emitida, com uma turma
+trail-circ-reverse-discharge-class = Declaração de nada consta estornada, com a turma
+trail-circ-open-discharge-class = Emissão de nada consta para uma turma iniciada
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5630,6 +5632,17 @@ draft-title = Título
 draft-author = Autor
 draft-any = Qualquer campo
 draft-more-fields = Mais campos de busca
+draft-by-address = Ler o registro que está num endereço
+draft-address = Endereço do registro
+draft-address-read = Ler
+draft-address-hint = Cole o endereço de um registro no catálogo de outra biblioteca que publica dados ligados, como “http://id.loc.gov/resources/instances/…”. A página de um livro num catálogo comum não tem registro para ler.
+draft-address-wrong = Isso não é o endereço de uma página. Cole o endereço inteiro, a partir de “http”.
+draft-address-login = O endereço tem um login dentro dele, antes do “@”. Cole o endereço sem o login.
+draft-address-failed = O endereço não foi lido. Tente de novo.
+draft-address-not-public = Não consultado: o endereço fica dentro de uma rede particular, e aqui só se leem endereços públicos.
+draft-address-gone = O site não tem registro nesse endereço.
+draft-address-refused = O site não entregou o registro (HTTP { $status }).
+draft-address-no-record = O que está nesse endereço não é um registro de livro que o Elzevir saiba ler. Busque acima pelo ISBN ou pelo título.
 draft-search = Buscar
 draft-back = ← Voltar
 draft-waiting = Buscando…
@@ -6023,6 +6036,7 @@ discharges-reverse = Estornar a declaração
 discharges-reversed = Declaração estornada.
 discharges-reversed-by = Estornada por { $login } em { $date }.
 discharges-reversed-on = Estornada em { $date }.
+discharges-lifted-before = Veio do sistema anterior, onde já não mantinha o cadastro encerrado.
 discharges-reversed-already = Ela já tinha sido estornada, e nada mudou agora.
 discharges-unknown = Esta declaração não existe mais. Abra a página de novo.
 discharges-reason-required = Escreva o motivo: sem ele a declaração não é estornada.
@@ -6085,6 +6099,67 @@ discharges-ask-hint = A sua conta não emite a declaração. Registre o pedido e
 discharges-ask-kind = Qual declaração
 discharges-ask-closing-hint = O leitor está deixando a biblioteca. Quando ela for emitida, as reservas são canceladas e o cadastro é encerrado.
 discharges-ask = Registrar o pedido
+discharge-class-title = Nada consta para uma turma
+discharge-class-hint = Emita a declaração de que nada devem para muitos leitores de uma vez, como uma turma que se forma. Primeiro você vê quem pode receber e quem não pode; nada é emitido antes de você confirmar.
+discharge-class-on-date-hint = Eles continuam usando a biblioteca, e nada mais muda.
+discharge-class-closing-hint = Eles deixam a biblioteca: as reservas são canceladas, o cadastro é restringido e a inscrição termina.
+discharge-class-leaving = Todos estes leitores estão deixando a biblioteca
+discharge-class-unconfirmed = Nada mudou. Para encerrar os cadastros, marque "Todos estes leitores estão deixando a biblioteca" e envie de novo.
+discharge-class-see = Ver quem pode receber
+discharge-class-preview = Nada foi emitido ainda
+discharge-class-count = { $count ->
+    [0] Nenhum destes leitores pode receber a declaração agora
+    [one] 1 leitor pode receber a declaração
+   *[other] { $count } leitores podem receber a declaração
+}
+discharge-class-closes = Os cadastros deles são encerrados: não pegam mais emprestado nem reservam, até o encerramento ser estornado
+discharge-class-holds = { $count ->
+    [one] 1 reserva deles é cancelada
+   *[other] { $count } reservas deles são canceladas
+}
+discharge-class-cannot = { $count ->
+    [one] 1 leitor não pode receber; o motivo está abaixo
+   *[other] { $count } leitores não podem receber; os motivos estão abaixo
+}
+discharge-class-do = { $count ->
+    [one] Emitir 1 declaração
+   *[other] Emitir { $count } declarações
+}
+discharge-class-left = Quem ficou de fora, e por quê
+discharge-class-left-hint = O motivo é o do dia em que as declarações foram emitidas. Depois de resolvido, emita a declaração na página do leitor, ou em outra turma.
+discharge-class-can = Quem pode receber
+discharge-class-empty = Nenhum leitor foi escolhido. Digite ou leia os números de carteirinha.
+discharge-class-long = Foram digitados { $count } números de carteirinha, e uma turma aceita no máximo { $limit }. Divida a lista.
+discharge-class-moved = Nada foi emitido. A prévia dizia { $seen } leitores, e agora { $now } podem receber a declaração: algo mudou em outro balcão nesse meio-tempo. Veja a nova prévia e confirme de novo.
+discharge-class-stopped = A emissão parou antes do fim. As declarações já emitidas ficam, e estão na lista de turmas abaixo.
+discharge-class-closed-before = O cadastro já estava encerrado
+discharge-class-before = Turmas anteriores
+discharge-class-none = Nenhuma turma ainda.
+discharge-class-number = Turma
+discharge-class-when = Quando
+discharge-class-result = Resultado
+discharge-class-one = Turma { $class }
+discharge-class-state-done = { $issued } de { $asked } leitores têm a declaração
+discharge-class-state-stopped = Não terminou: { $issued } de { $asked } leitores têm a declaração
+discharge-class-state-reversed = Estornada; { $issued } de { $asked } leitores tinham a declaração
+discharge-class-done = Declarações emitidas. Imprima cada uma abaixo.
+discharge-class-reversed-now = As declarações da turma foram estornadas.
+discharge-class-reversed = Estornada em { $about }
+discharge-class-paper = Papel
+discharge-class-print-of = Imprimir a declaração de { $name }
+discharge-class-is-reversed = Estornada
+discharge-class-nobody = Nenhuma declaração desta turma está nos cadastros.
+discharge-class-reverse = Estornar a turma inteira
+discharge-class-reversal-on-date = Os códigos deixam de valer. Nada mais muda.
+discharge-class-reversal-closing = Os códigos deixam de valer e as restrições saem. Cada inscrição volta a terminar no dia de antes, a não ser que tenha sido renovada depois. As reservas canceladas não voltam.
+discharge-class-reverse-do = { $count ->
+    [one] Estornar 1 declaração
+   *[other] Estornar { $count } declarações
+}
+discharge-class-unknown = Esta turma não existe mais. Abra a lista de novo.
+discharge-class-ended = Esta turma já terminou. Emita as declarações que faltam em outra turma.
+discharge-class-reversed-already = Esta turma já tinha sido estornada, e nada mudou agora.
+discharge-class-size = O número de leitores enviado não cabe em uma etapa. Abra a página de novo e veja a prévia.
 discharge-requests-title = Pedidos de nada consta
 discharge-requests-hint = Os leitores que pediram a declaração de que nada devem, do pedido mais antigo para o mais novo. Abra o leitor para emitir a declaração ou recusar o pedido.
 discharge-requests-none = Nenhum pedido aguardando.
@@ -6116,6 +6191,7 @@ opac-discharge-refused = O pedido não foi enviado: você tem empréstimo ou dé
 opac-discharge-not-offered = A biblioteca não emite a declaração por aqui no momento. Pergunte no balcão.
 opac-discharge-not-waiting = Este pedido não está mais aguardando: a biblioteca já respondeu, ou você desistiu dele.
 opac-discharge-reversed = A biblioteca estornou esta declaração em { $date }, e o código não vale mais.
+opac-discharge-lifted-before = Veio do sistema anterior, onde já não valia.
 discharge-check-title = Conferir uma declaração de nada consta
 discharge-check-hint = Digite o código impresso no pé da declaração: 16 letras e números.
 discharge-check-code = Código
@@ -7244,7 +7320,9 @@ studio-library-skipped = Uma alteração adicional não foi enviada. Confira a l
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
 report-all-title = Relatórios da instituição
 report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-about-run = Quem pode executar relatórios abre estes. Cada conta vê só o que as próprias permissões deixam ver.
 report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-empty-run = A instituição ainda não tem relatório que você possa executar. Quem cria relatórios os coloca aqui.
 report-all-count = { $total ->
     [one] 1 relatório. Página { $page } de { $pages }.
    *[other] { $total } relatórios. Página { $page } de { $pages }.
@@ -7500,6 +7578,7 @@ studio-block-measure-average = média
 studio-block-measure-least = menor ou mais antigo
 studio-block-measure-greatest = maior ou mais recente
 studio-block-kept = { $measure }: { $field }
+studio-block-counted = da lista { $many }, { $measure }: { $field }
 studio-block-question = perguntar por { $title }
 studio-block-test-equal = é
 studio-block-test-not-equal = não é
@@ -9934,6 +10013,7 @@ staff-permission-edit_patrons = Cadastrar e editar leitores
 staff-permission-merge_patrons = Mesclar leitores (não pode ser desfeito)
 staff-permission-anonymize_patrons = Anonimizar e apagar leitores (não pode ser desfeito)
 staff-permission-patron_privacy = Privacidade do leitor: exportar os dados
+staff-permission-run_reports = Executar os relatórios da instituição
 staff-permission-report_studio = Estúdio de relatórios
 staff-permission-report_sql = SQL nos relatórios
 staff-permission-report_export = Exportar relatórios
@@ -10003,6 +10083,7 @@ staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categ
 staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
 staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística, ou apaga um cadastro feito por engano, com o qual nada aconteceu. Risco: os dados não podem ser recuperados.
 staff-permission-about-patron_privacy = Na edição do cadastro, baixa tudo o que a biblioteca guarda sobre a pessoa. Risco: o arquivo sai do sistema com dados pessoais.
+staff-permission-about-run_reports = Abre os relatórios da instituição, responde às perguntas deles e os executa, sem criar nem alterar nenhum. O estúdio também executa. Um relatório com leitores pede também a permissão de ver leitores.
 staff-permission-about-report_studio = Abre o Estúdio de relatórios e seus modelos, sobre o acervo de toda a instituição.
 staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consulta de um relatório em SQL. Só lê. Anda junto com o estúdio.
 staff-permission-about-report_export = No Estúdio de relatórios, baixa as linhas de um relatório em arquivo. Anda junto com o estúdio.
@@ -14676,6 +14757,58 @@ order-sheet-format-tab = Texto separado por tabulações (.tsv)
 order-sheet-download = Baixar a planilha
 order-sheet-yes = Sim
 order-sheet-no = Não
+order-sheet-back-title = Trazer a planilha de volta
+order-sheet-back-file-title = Escolha o arquivo
+order-sheet-back-other = Trazer outro arquivo
+order-sheet-back-hint = Uma planilha baixada desta cesta e alterada, em Excel, OpenDocument ou texto separado por ponto e vírgula, vírgulas ou tabulações, com até 2 MB e 1.000 linhas. Nada muda antes de você confirmar no passo seguinte.
+order-sheet-back-file = Arquivo
+order-sheet-back-model = Títulos das colunas do arquivo
+order-sheet-back-model-any = Reconhecer sozinho
+order-sheet-back-read = Ver o que mudaria
+order-sheet-back-no-file = Nenhum arquivo foi enviado. Escolha a planilha e envie de novo.
+order-sheet-back-too-large = O arquivo passa do limite de 2 MB, 1.000 linhas e 100 colunas. Divida a planilha e traga uma parte de cada vez.
+order-sheet-back-not-a-sheet = Este arquivo não é uma planilha que se possa ler. Salve como Excel (.xlsx), OpenDocument (.ods) ou texto (.csv) e envie de novo.
+order-sheet-back-no-headings = Nenhuma linha do começo do arquivo tem os títulos das colunas. É preciso ter ao menos o número da linha do pedido, o título ou o ISBN. Ponha os títulos de volta como foram baixados ou escolha o modelo de onde vieram.
+order-sheet-back-repeated-column = A coluna { $column } está no arquivo duas vezes. Apague uma delas e envie o arquivo de novo.
+order-sheet-back-two-models = Dois modelos de colunas leem os títulos deste arquivo de maneiras diferentes. Escolha o modelo de onde ele veio e envie de novo.
+order-sheet-back-preview = O que o arquivo muda
+order-sheet-back-preview-hint = Nada foi gravado ainda. Desmarque o que não deve mudar e confirme.
+order-sheet-back-same = { $count ->
+    [one] Uma linha não muda nada.
+   *[other] { $count } linhas não mudam nada.
+}
+order-sheet-back-unread = Colunas não reconhecidas, que não são lidas: { $headings }.
+order-sheet-back-unnumbered = O arquivo não tem a coluna com o número da linha do pedido, então cada linha dele é uma linha nova. Para mudar linhas que a cesta já tem, baixe a planilha com essa coluna.
+order-sheet-back-row = Linha { $row }
+order-sheet-back-changes = Muda a linha
+order-sheet-back-unchanged = Não muda nada
+order-sheet-back-change = { $column }: { $before } → { $after }
+order-sheet-back-empty = (vazio)
+order-sheet-back-not-written = Diferente no arquivo, mas não muda por aqui: { $columns }.
+order-sheet-back-already-ordered = Esta cesta, ou uma linha acima, já pede este título.
+order-sheet-back-alike = O catálogo tem um título parecido com este. Para pedir aquele, adicione a linha pela página da cesta.
+order-sheet-back-unknown-isbn = Nenhum registro tem o ISBN { $isbn }, e a linha não tem título. Dê um título a ela.
+order-sheet-back-many-records = Mais de um registro tem o ISBN { $isbn }. Adicione esta linha pela página da cesta, onde dá para escolher o registro.
+order-sheet-back-missing = Linhas que não estão mais no arquivo
+order-sheet-back-missing-hint = Elas continuam na cesta, a não ser que você as marque.
+order-sheet-back-remove = Retirar da cesta:
+order-sheet-back-fund = Fundo das linhas novas
+order-sheet-back-fund-hint = Para as linhas do arquivo que não dizem o fundo.
+order-sheet-back-items-hint = Para todos os exemplares novos que estas linhas pedem. Os códigos de barras seguem a numeração da biblioteca.
+order-sheet-back-past-limits = Gravar também as linhas que passam dos limites do fundo
+order-sheet-back-write = Gravar o que está marcado
+order-sheet-back-nothing = Não há nada para gravar.
+order-sheet-back-done = Linhas alteradas: { $changed }. Linhas adicionadas: { $added }. Linhas retiradas: { $removed }.
+order-sheet-back-left = Linha { $row }, { $title }: { $reason }
+order-sheet-back-basket-changed = A cesta ganhou linhas novas depois desta prévia, então nenhuma outra foi adicionada. Envie o arquivo de novo para ver como está agora.
+order-sheet-row-other-line = O número da linha do pedido não é de uma linha desta cesta, ou a linha está cancelada.
+order-sheet-row-repeated-line = Outra linha do arquivo tem o mesmo número da linha do pedido. Deixe só uma delas.
+order-sheet-row-nothing = A linha não tem número da linha do pedido, título nem ISBN.
+order-sheet-row-cell = { $column }: não dá para ler “{ $value }”.
+order-sheet-row-two-ways = { $column }: “{ $value }” pode ser lido de duas maneiras. Escreva com duas casas decimais.
+order-sheet-row-lost-isbn = A planilha encurtou o ISBN para “{ $value }” e os números se perderam. Formate a coluna como texto e digite de novo.
+order-sheet-row-unknown-fund = Nenhum fundo de que você pode pedir tem o código { $value }.
+order-sheet-row-two-budgets = Fundos de dois orçamentos têm o código { $value }. Acrescente a coluna do orçamento para dizer qual.
 order-sheet-models-title = Modelos de colunas das planilhas
 order-sheet-models-hint = Quais colunas a planilha de uma cesta tem, em que ordem e com que títulos, como os que o setor de compras pede. Quem trabalha com cestas pode escolher um modelo.
 order-sheet-models-empty = Ainda não há modelos. As colunas padrão estão sempre disponíveis.

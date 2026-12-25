@@ -234,7 +234,8 @@ fn going_on(connection: &Connection, batch: BatchId) -> Result<PatronChange, Fai
         .query_row(
             "SELECT finished_at IS NULL AND undone_at IS NULL AND NOT EXISTS (
                  SELECT 1 FROM patron_batch_rows WHERE batch_id = ?1 AND state <> 0), change
-             FROM operation_batches WHERE id = ?1 AND domain = 'patrons'",
+             FROM operation_batches WHERE id = ?1 AND domain = 'patrons'
+               AND change ->> '$.discharge' IS NULL",
             [batch.0],
             |row| Ok((row.get(0)?, stored_change(row, 1)?)),
         )
@@ -554,7 +555,7 @@ fn undo_slice(tx: &WriteTx<'_>, batch: BatchId, at: Timestamp) -> Result<BatchSl
     let found: Option<(bool, PatronChange)> = connection
         .query_row(
             "SELECT undone_at IS NOT NULL, change FROM operation_batches
-             WHERE id = ?1 AND domain = 'patrons'",
+             WHERE id = ?1 AND domain = 'patrons' AND change ->> '$.discharge' IS NULL",
             [batch.0],
             |row| Ok((row.get(0)?, stored_change(row, 1)?)),
         )
@@ -815,13 +816,14 @@ fn preview(
     Ok(Ok(shown))
 }
 
-/// A batch with the logins it names; the callers add `WHERE` and the order.
+/// A batch with the logins it names; the callers add a condition and the order. The
+/// discharges of a class have pages of their own (discharge.md, item 24c).
 const BATCHES: &str = "SELECT b.id, b.change, a.login, b.started_at, b.finished_at IS NOT NULL,
             b.asked, b.changed, b.undone_at, u.login
      FROM operation_batches b
      LEFT JOIN staff_accounts a ON a.id = b.author_id
      LEFT JOIN staff_accounts u ON u.id = b.undone_by
-     WHERE b.domain = 'patrons'";
+     WHERE b.domain = 'patrons' AND b.change ->> '$.discharge' IS NULL";
 
 fn batch_row(row: &Row<'_>) -> rusqlite::Result<BatchRow> {
     let moment = |column: usize, seconds: i64| {
@@ -951,7 +953,8 @@ impl PatronBatches for ElzevirStore {
                     .query_map([limit, offset], batch_row)?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
                 let total: i64 = c.query_row(
-                    "SELECT count(*) FROM operation_batches WHERE domain = 'patrons'",
+                    "SELECT count(*) FROM operation_batches
+                     WHERE domain = 'patrons' AND change ->> '$.discharge' IS NULL",
                     [],
                     |row| row.get(0),
                 )?;
@@ -969,7 +972,8 @@ impl PatronBatches for ElzevirStore {
                 c.prepare_cached(
                     "SELECT r.batch_id, b.change, r.before, r.after
                      FROM patron_batch_rows r JOIN operation_batches b ON b.id = r.batch_id
-                     WHERE r.patron_id = ?1 ORDER BY r.batch_id",
+                     WHERE r.patron_id = ?1 AND b.change ->> '$.discharge' IS NULL
+                     ORDER BY r.batch_id",
                 )?
                 .query_map([patron.0], |row| {
                     Ok((
