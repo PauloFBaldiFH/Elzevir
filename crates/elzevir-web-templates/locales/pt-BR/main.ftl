@@ -11048,6 +11048,7 @@ bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois dest
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
+choice-channel-harvest = na coleta por outros catálogos
 bin-period-option-for-ever = Para sempre: nada é listado para revisão
 bin-period-option-days = Por um número de dias
 bin-period-number = Dias
@@ -12486,6 +12487,19 @@ harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira
 harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
 harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
 harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
+harvest-items-title = Exemplares na coleta
+choice-harvest-items = Enviar os exemplares junto com os registros que outros catálogos coletam?
+choice-harvest-items-search = coleta, oai, oai-pmh, exemplares, catálogo coletivo, compartilhar, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = Não: sai só a descrição de cada título
+harvest-items-yes = Sim: também cada exemplar que o público vê, com código de barras, unidade, localização, número de chamada, situação e nota pública. Nunca a nota da equipe, o preço nem quem vendeu ou doou
+harvest-items-records = { $count ->
+    [0] Nenhum registro do OPAC tem exemplares agora.
+    [one] 1 registro do OPAC tem exemplares agora.
+   *[other] { $count } registros do OPAC têm exemplares agora.
+}
+harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
+harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê
