@@ -747,7 +747,7 @@ impl std::fmt::Debug for Page {
 
 /// A request to review, or with `approval` to confirm, the next page of a
 /// recipe (spec `import-recipe.md`, Writing a recipe, points 5 and 6).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct WriteRequest {
     /// The recipe to write; it is rehearsed again before anything is read.
     pub recipe: super::Recipe,
@@ -756,6 +756,7 @@ pub struct WriteRequest {
     /// What a match leads to.
     pub on_match: OnMatch,
     /// The stamp of the reviewed page, which confirms it.
+    #[serde(skip)]
     pub approval: Option<String>,
     /// Whether staff accept Items without a barcode (spec
     /// `import-recipe.md`, Writing items, point 1).

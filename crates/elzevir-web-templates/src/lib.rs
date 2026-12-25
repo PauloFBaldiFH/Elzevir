@@ -420,8 +420,9 @@ pub use staff_import::{
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
     LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
     PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
-    RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded, RecipeWholeState,
+    RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle,
+    RelationView, RelationsView, ReviewExtent, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
