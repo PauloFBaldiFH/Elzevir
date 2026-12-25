@@ -1153,6 +1153,11 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+lone-works-found = { $count ->
+    [one] One Work with no Instance yet
+   *[other] { $count } Works with no Instance yet
+}
+lone-works-more = Type more words to see the others.
 see-reference = You searched for “{ $typed }”; see
 see-reference-adopted = “{ $typed }” is also a heading of its own:
 see-reference-agent = ({ $count ->
@@ -4440,6 +4445,7 @@ health-search-late = The search is behind, and may not find what was changed lat
 health-index = What the search holds
 health-index-about = What each search has, against what the database has.
 health-index-records = Records
+health-index-lone-works = Works with no Instance
 health-index-authorities = Authorities
 health-index-subscriptions = Subscriptions
 health-index-acquisitions = Acquisitions

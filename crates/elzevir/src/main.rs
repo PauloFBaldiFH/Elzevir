@@ -168,6 +168,7 @@ use clap::{Parser, Subcommand};
 use elzevir_app::acquisition_search::index_acquisitions_until;
 use elzevir_app::authority_search::{IndexedSuggestions, index_authorities_until};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::lone_works::index_lone_works_until;
 use elzevir_app::page_search::index_pages_until;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
@@ -175,7 +176,8 @@ use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
 use elzevir_app::system_health::IndexName;
 use elzevir_search::{
-    AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivySubscriptions,
+    AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivyLoneWorks,
+    TantivySubscriptions,
 };
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
@@ -603,14 +605,25 @@ fn open_page_index(data_dir: &Path) -> Result<PagesIndex, String> {
     PagesIndex::open(&directory).map_err(|e| e.to_string())
 }
 
-/// The catalog's, the acquisitions', the subscriptions', the authorities' and the pages'
-/// indexes.
+/// Opens the index of the Works with no Instance in `data_dir/index/lone_works`
+/// (docs/specs/catalog/moving.md, item 28), inside the catalog's directory as the
+/// acquisitions' index is.
+fn open_lone_works(data_dir: &Path) -> Result<TantivyLoneWorks, String> {
+    let directory = data_dir.join("index").join("lone_works");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    TantivyLoneWorks::open(&directory).map_err(|e| e.to_string())
+}
+
+/// The catalog's, the acquisitions', the subscriptions', the authorities', the pages' and
+/// the Works with no Instance's indexes.
 type Indexes<'a, C> = (
     &'a C,
     &'a AcquisitionsIndex,
     &'a TantivySubscriptions,
     &'a TantivyAuthorities,
     &'a PagesIndex,
+    &'a TantivyLoneWorks,
 );
 
 /// [`Indexes`] shared with the indexer's thread.
@@ -620,6 +633,7 @@ type SharedIndexes<C> = (
     Arc<TantivySubscriptions>,
     Arc<TantivyAuthorities>,
     Arc<PagesIndex>,
+    Arc<TantivyLoneWorks>,
 );
 
 /// Opens the indexes beside the catalog's `index` in `data_dir`.
@@ -633,6 +647,7 @@ fn open_indexes(
         Arc::new(open_subscription_index(data_dir)?),
         Arc::new(open_authority_index(data_dir)?),
         Arc::new(open_page_index(data_dir)?),
+        Arc::new(open_lone_works(data_dir)?),
     ))
 }
 
@@ -644,6 +659,7 @@ fn shared<C>(indexes: &SharedIndexes<C>) -> SharedIndexes<C> {
         Arc::clone(&indexes.2),
         Arc::clone(&indexes.3),
         Arc::clone(&indexes.4),
+        Arc::clone(&indexes.5),
     )
 }
 
@@ -657,7 +673,7 @@ fn index_once<C: SearchIndex>(
     options: &IndexOptions,
     mut should_stop: impl FnMut() -> bool,
 ) -> Result<u64, ()> {
-    let (catalog, acquisitions, subscriptions, authorities, pages) = indexes;
+    let (catalog, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
     let acquisitions =
         index_acquisitions_until(store, store, acquisitions, options.batch, &mut should_stop);
@@ -665,16 +681,30 @@ fn index_once<C: SearchIndex>(
         index_subscriptions_until(store, store, subscriptions, options.batch, &mut should_stop);
     let authorities =
         index_authorities_until(store, store, authorities, options.batch, &mut should_stop);
-    let pages = index_pages_until(store, store, pages, options.batch, should_stop);
-    match (catalog, acquisitions, subscriptions, authorities, pages) {
-        (Ok(catalog), Ok(acquisitions), Ok(subscriptions), Ok(authorities), Ok(pages)) => {
-            Ok(catalog
-                .effects
-                .max(acquisitions.effects)
-                .max(subscriptions)
-                .max(authorities.effects)
-                .max(pages.effects))
-        }
+    let pages = index_pages_until(store, store, pages, options.batch, &mut should_stop);
+    let lone = index_lone_works_until(store, store, lone, options.batch, should_stop);
+    match (
+        catalog,
+        acquisitions,
+        subscriptions,
+        authorities,
+        pages,
+        lone,
+    ) {
+        (
+            Ok(catalog),
+            Ok(acquisitions),
+            Ok(subscriptions),
+            Ok(authorities),
+            Ok(pages),
+            Ok(lone),
+        ) => Ok(catalog
+            .effects
+            .max(acquisitions.effects)
+            .max(subscriptions)
+            .max(authorities.effects)
+            .max(pages.effects)
+            .max(lone)),
         // The errors carry no personal data, but the log only records that a run failed.
         _ => Err(()),
     }
@@ -689,7 +719,7 @@ fn spawn_indexer<C: SearchIndex + 'static>(
     options: IndexOptions,
     probe: Arc<health::Probe>,
 ) -> Result<Indexer, String> {
-    let (index, acquisitions, subscriptions, authorities, pages) = indexes;
+    let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let (stop, receiver) = mpsc::channel();
     let instance = probe.instance().to_owned();
     let task = std::thread::Builder::new()
@@ -704,6 +734,7 @@ fn spawn_indexer<C: SearchIndex + 'static>(
                     &*subscriptions,
                     &*authorities,
                     &*pages,
+                    &*lone,
                 );
                 let stopped = || matches!(receiver.try_recv(), Err(TryRecvError::Disconnected));
                 // What the library expects of a record reads a large catalog in slices,
@@ -1038,11 +1069,12 @@ fn health_reader(
     config: &WebConfig,
     phone: &[notice_phone::Channel],
 ) -> health_page::Reader {
-    let (records, acquisitions, subscriptions, authorities, pages) = shared(indexes);
+    let (records, acquisitions, subscriptions, authorities, pages, lone) = shared(indexes);
     health_page::Reader {
         store: Arc::clone(store),
         indexes: vec![
             (IndexName::Records, records as _),
+            (IndexName::LoneWorks, lone as _),
             (IndexName::Authorities, authorities as _),
             (IndexName::Subscriptions, subscriptions as _),
             (IndexName::Acquisitions, acquisitions as _),
@@ -1079,7 +1111,7 @@ fn web_app(
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
     let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
-    let (index, acquisitions, subscriptions, authorities, pages) = indexes;
+    let (index, acquisitions, subscriptions, authorities, pages, lone) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
         index,
@@ -1150,6 +1182,7 @@ fn web_app(
     let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
+        .with_lone_works(lone)
         .with_staff_profiles(Arc::clone(store) as _)
         .with_sign_in_journal(Arc::clone(store) as _)
         .with_active_branches(Arc::clone(store) as _)
@@ -1168,19 +1201,28 @@ fn web_app(
     };
     let state = extras.turn_on(state, store)?;
     let state = draft_search::connect(state, sources, instance)?;
-    let state = match oai {
-        Some(repository) => state.with_oai(repository),
-        None => state,
-    };
-    let state = match sru {
-        Some(server) => state.with_sru(server),
-        None => state,
-    };
+    let state = with_harvest_and_search(state, oai, sru);
     let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
     })
+}
+
+/// `state` with the OAI-PMH and SRU servers the library turned on.
+fn with_harvest_and_search(
+    state: AppState,
+    oai: Option<elzevir_web::OaiRepository>,
+    sru: Option<elzevir_web::SruServer>,
+) -> AppState {
+    let state = match oai {
+        Some(repository) => state.with_oai(repository),
+        None => state,
+    };
+    match sru {
+        Some(server) => state.with_sru(server),
+        None => state,
+    }
 }
 
 /// The records the protocol servers (OAI-PMH, SRU, Z39.50) answer with: the store, with
@@ -1866,12 +1908,14 @@ mod indexer_tests {
             let subscriptions = Arc::new(open_subscription_index(root.path()).unwrap());
             let authorities = Arc::new(open_authority_index(root.path()).unwrap());
             let pages = Arc::new(open_page_index(root.path()).unwrap());
+            let lone = Arc::new(open_lone_works(root.path()).unwrap());
             let indexes = (
                 Arc::new(index),
                 acquisitions,
                 subscriptions,
                 authorities,
                 pages,
+                lone,
             );
             let _worker = spawn_indexer(store, indexes, options, probe).unwrap();
         }
@@ -1909,12 +1953,14 @@ mod indexer_tests {
         let subscriptions = Arc::new(TantivySubscriptions::in_memory().unwrap());
         let authorities = Arc::new(TantivyAuthorities::in_memory().unwrap());
         let pages = Arc::new(PagesIndex::in_memory().unwrap());
+        let lone = Arc::new(TantivyLoneWorks::in_memory().unwrap());
         let indexes = (
             Arc::clone(&index),
             acquisitions,
             subscriptions,
             authorities,
             pages,
+            lone,
         );
         let mut worker = spawn_indexer(Arc::clone(&store), indexes, options, probe).unwrap();
 

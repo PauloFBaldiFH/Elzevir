@@ -185,6 +185,7 @@ fn found_as_duplicates(
         listing: store,
         index,
         catalog: store,
+        lone: None,
     };
     let check = |title: &str, author: &str, isbn: Option<&str>| {
         let record = family_of(title, author, isbn);
@@ -212,7 +213,7 @@ fn found_as_duplicates(
     assert!(oldest < added.0);
     assert_eq!(isbn.len(), 1, "one holder: {isbn:?}");
     let holder = isbn.first().unwrap();
-    assert_eq!(holder.instance, InstanceId(oldest));
+    assert_eq!(holder.instance, Some(InstanceId(oldest)));
     assert_eq!(
         holder.likeness,
         Likeness::SameIsbn("9788571390584".to_owned())
