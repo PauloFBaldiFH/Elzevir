@@ -381,8 +381,8 @@ async fn the_other_pages_say_nothing_of_a_repository_that_is_off() {
         format!("/equipe/acervo/instancia/{instance}/exclusao"),
         format!("/equipe/acervo/instancia/{instance}/citacao"),
         // The exports, which carry the address of the deposit (item 17).
-        format!("/record/{instance}/export?format=marcxml"),
-        format!("/record/{instance}/export?format=turtle"),
+        format!("/equipe/acervo/instancia/{instance}/bibframe?format=turtle"),
+        format!("/equipe/acervo/instancia/{instance}/bibframe?format=rdfxml"),
         format!("/equipe/acervo/instancia/{instance}/marc?format=marcxml"),
     ]);
     let marked = |answer: &Answer| MARKS.into_iter().find(|mark| answer.body.contains(mark));
