@@ -1076,7 +1076,34 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// Migration 371: the fields of an Item that a limited account changes (policy-choices.md,
+/// The day the calendars start their weeks on, of the library and of each account (migration
+/// 371; policy-choices.md, item 67), empty at first.
+pub(crate) fn add_first_weekday_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, sql) in [
+        (
+            "staff_settings",
+            "ALTER TABLE staff_settings ADD COLUMN first_weekday TEXT
+                 CHECK (first_weekday IN ('0', '1', '2', '3', '4', '5', '6'))",
+        ),
+        (
+            "staff_preferences",
+            "ALTER TABLE staff_preferences ADD COLUMN first_weekday TEXT
+                 CHECK (first_weekday IN ('0', '1', '2', '3', '4', '5', '6'))",
+        ),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'first_weekday')",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
+
+/// Migration 372: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 67), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1332,7 +1359,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 372; policy-choices.md, item 68), empty at
+/// The choices about the fees of holds (migration 373; policy-choices.md, item 68), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1348,7 +1375,7 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 372: adds the columns of the choices above.
+/// Migration 373: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
@@ -1505,6 +1532,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
         ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::DeskSounds => "desk_sounds",
+        ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",

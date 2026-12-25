@@ -1996,6 +1996,12 @@ mod tests {
                 ChoiceValue::Boolean(true),
             ),
             (
+                "CalendarFirstDayOfWeek",
+                "1",
+                ChoiceKey::FirstWeekday,
+                word("1"),
+            ),
+            (
                 "OnSiteCheckouts",
                 "1",
                 ChoiceKey::OnSiteCheckouts,

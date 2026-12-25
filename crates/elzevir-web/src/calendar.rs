@@ -26,6 +26,7 @@ use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
+use crate::staff_preferences::first_weekday;
 use crate::{AppState, render};
 
 const PATH: &str = "/equipe/admin/calendario";
@@ -379,6 +380,7 @@ async fn page(
         None => (Calendar::always_open(), Vec::new(), LibraryHours::default()),
     };
     let t = &state.inner.i18n;
+    let week = first_weekday(state, &session.preferences).week();
     let first = shown.first;
     let (calendar, holidays, hours) = read;
     let typed = shown.typed.unwrap_or_else(|| typed_hours(&hours));
@@ -411,12 +413,12 @@ async fn page(
             branch.unwrap_or(0),
             first.checked_add(1.month()).unwrap_or(first),
         ),
-        weekdays: (0..7).map(|day| weekday_name(t, day)).collect(),
-        weeks: weeks(&calendar, &holidays, first, today(state)),
+        weekdays: week.map(|day| (day, weekday_name(t, day))).to_vec(),
+        weeks: weeks(&calendar, &holidays, first, today(state), week),
         weekly: lines(t, &holidays, first, Kind::Weekly),
         annual: lines(t, &holidays, first, Kind::Annual),
         dated: lines(t, &holidays, first, Kind::Dated),
-        hours: hours_lines(t, &typed, &holidays),
+        hours: hours_lines(t, &typed, &holidays, week),
         months: (1..=12).map(|month| month_name(t, month)).collect(),
         saved: shown.saved,
         refused: shown.refused,
@@ -435,19 +437,27 @@ fn typed_hours(hours: &LibraryHours) -> TypedHours {
         .map(|day| day.map_or_else(Default::default, |day| (text(day.open), text(day.close))))
 }
 
-/// One line for each weekday, saying which ones are closed every week.
-fn hours_lines(t: &I18n, typed: &TypedHours, holidays: &[Holiday]) -> Vec<HoursLine> {
-    (0_u8..)
-        .zip(typed)
-        .map(|(weekday, (opens, closes))| HoursLine {
-            weekday: weekday_name(t, weekday),
-            opens: opens.clone(),
-            closes: closes.clone(),
+/// One line for each weekday, in the order of `week`, saying which ones are closed every
+/// week.
+fn hours_lines(
+    t: &I18n,
+    typed: &TypedHours,
+    holidays: &[Holiday],
+    week: [u8; 7],
+) -> Vec<HoursLine> {
+    let line = |number: u8| {
+        let (opens, closes) = typed.get(usize::from(number)).cloned().unwrap_or_default();
+        HoursLine {
+            number,
+            weekday: weekday_name(t, number),
+            opens,
+            closes,
             closed: holidays
                 .iter()
-                .any(|holiday| holiday.when == HolidayWhen::Weekly(weekday)),
-        })
-        .collect()
+                .any(|holiday| holiday.when == HolidayWhen::Weekly(number)),
+        }
+    };
+    week.map(line).to_vec()
 }
 
 fn weekday_name(t: &I18n, sunday_zero: u8) -> String {
@@ -458,8 +468,14 @@ fn month_name(t: &I18n, month: i8) -> String {
     t.get(&format!("calendar-month-{month}"))
 }
 
-/// The month's grid, Sunday first, with the entry that decides each day.
-fn weeks(calendar: &Calendar, holidays: &[Holiday], first: Date, today: Date) -> Vec<Vec<DayCell>> {
+/// The month's grid, its lines in the order of `week`, with the entry that decides each day.
+fn weeks(
+    calendar: &Calendar,
+    holidays: &[Holiday],
+    first: Date,
+    today: Date,
+    week: [u8; 7],
+) -> Vec<Vec<DayCell>> {
     let mut weekly = BTreeMap::new();
     let mut annual = BTreeMap::new();
     let mut dated = BTreeMap::new();
@@ -476,7 +492,8 @@ fn weeks(calendar: &Calendar, holidays: &[Holiday], first: Date, today: Date) ->
             }
         }
     }
-    let lead = usize::from(first.weekday().to_sunday_zero_offset().unsigned_abs());
+    let starts = first.weekday().to_sunday_zero_offset().unsigned_abs();
+    let lead = week.iter().take_while(|day| **day != starts).count();
     let mut cells = vec![DayCell::default(); lead];
     let mut day = first;
     while day.month() == first.month() {
@@ -558,6 +575,7 @@ fn lines(t: &I18n, holidays: &[Holiday], first: Date, kind: Kind) -> Vec<EntryLi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_domain::staff_policy::FirstWeekday;
     use jiff::civil::{Weekday, date};
 
     #[test]
@@ -581,7 +599,13 @@ mod tests {
         let calendar = Calendar::always_open()
             .closed_every(Weekday::Sunday)
             .on(date(2026, 11, 20), DatedEntry::Closed);
-        let grid = weeks(&calendar, &holidays, date(2026, 11, 1), date(2026, 11, 19));
+        let grid = weeks(
+            &calendar,
+            &holidays,
+            date(2026, 11, 1),
+            date(2026, 11, 19),
+            FirstWeekday::Sunday.week(),
+        );
         // 1 November 2026 is a Sunday; 30 days fill five weeks.
         assert_eq!(grid.len(), 5);
         let first = &grid[0][0];
@@ -597,6 +621,19 @@ mod tests {
         assert!(grid[2][4].today);
         assert_eq!(grid[4][1].day, 30);
         assert_eq!(grid[4][2].day, 0);
+
+        // From Monday on, the same Sunday ends a first week that holds nothing else.
+        let grid = weeks(
+            &calendar,
+            &holidays,
+            date(2026, 11, 1),
+            date(2026, 11, 19),
+            FirstWeekday::Monday.week(),
+        );
+        assert_eq!(grid.len(), 6);
+        assert_eq!((grid[0][5].day, grid[0][6].day), (0, 1));
+        assert_eq!(grid[0][6].title, "Domingo");
+        assert_eq!((grid[1][0].day, grid[5][0].day), (2, 30));
     }
 
     #[test]

@@ -14,6 +14,7 @@ mod panel;
 mod patrons;
 mod pressed;
 mod sending;
+mod slots;
 mod statement_questions;
 mod statements;
 mod summaries;

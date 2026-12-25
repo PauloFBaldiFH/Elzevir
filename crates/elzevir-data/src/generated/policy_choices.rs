@@ -3176,6 +3176,29 @@ const DESK_SOUNDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.interface.first_weekday`.
+const FIRST_WEEKDAY: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.first_weekday",
+    domain: ChoiceDomain::Staff,
+    column: "first_weekday",
+    value: ChoiceType::Options {
+        values: &["0", "1", "2", "3", "4", "5", "6"],
+        koha_default: "0",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CalendarFirstDayOfWeek"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-first-weekday",
+    search_words: "choice-first-weekday-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -3451,6 +3474,8 @@ pub enum ChoiceKey {
     WrongPasswordsBeforeWait,
     /// `staff.interface.desk_sounds`.
     DeskSounds,
+    /// `staff.interface.first_weekday`.
+    FirstWeekday,
 }
 
 impl ChoiceKey {
@@ -3592,6 +3617,7 @@ impl ChoiceKey {
         Self::SessionMinutes,
         Self::WrongPasswordsBeforeWait,
         Self::DeskSounds,
+        Self::FirstWeekday,
     ];
 
     /// What the registry declares about this choice.
@@ -3737,6 +3763,7 @@ impl ChoiceKey {
             Self::SessionMinutes => &SESSION_MINUTES,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
             Self::DeskSounds => &DESK_SOUNDS,
+            Self::FirstWeekday => &FIRST_WEEKDAY,
         }
     }
 

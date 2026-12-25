@@ -3,7 +3,7 @@
 //! catalog showed (spec `import-recipe.md`, Writing a recipe, points 4 and
 //! 5; ADR 0016). The store gathers what it saw for each row; the decision
 //! itself is here, with no I/O, so preview and writer decide alike.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::catalog::{IdentifierKind, MatchRule};
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
@@ -126,16 +126,48 @@ pub enum Seen {
     },
     /// The identity is unknown; Instances sharing a match key, in order.
     Unbound {
-        /// Stored Instances with one of the row's keys.
+        /// Stored Instances with one of the row's keys. Under
+        /// [`OnMatch::Create`], those this import created are left out:
+        /// they are rows of the same source, and each row gets its record.
         candidates: Vec<i64>,
     },
+}
+
+/// The rows of a page that create a record, by the keys later rows are
+/// matched by. With it, a row that repeats an identifier of the source has
+/// the same outcome wherever a page ends (ADR 0048, item 4).
+#[derive(Debug, Clone, Default)]
+pub struct Earlier {
+    created: BTreeMap<MatchKey, u64>,
+}
+
+impl Earlier {
+    /// Notes one decided row. Only a record this page creates is not in the
+    /// catalog yet; under [`OnMatch::Create`] no row is tied to another.
+    pub fn add(&mut self, row: &ProjectedRow, outcome: &Outcome, choice: Choice) {
+        if matches!(outcome, Outcome::New) && choice.on_match == OnMatch::Keep {
+            for key in choice.keys(&row.record) {
+                self.created.entry(key).or_insert(row.row);
+            }
+        }
+    }
+
+    /// The earlier rows that share a key with `row`, in order.
+    fn sharing(&self, row: &ProjectedRow, choice: Choice) -> BTreeSet<u64> {
+        choice
+            .keys(&row.record)
+            .iter()
+            .filter_map(|key| self.created.get(key).copied())
+            .collect()
+    }
 }
 
 /// Why a row cannot be written.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
-    /// Its identifier matches more than one stored Instance.
+    /// Its identifier matches more than one record, stored or created by an
+    /// earlier row of the page.
     Ambiguous,
     /// The item member has more copies of it than one page writes.
     TooManyCopies,
@@ -182,6 +214,12 @@ pub enum Outcome {
         /// The stored Instance.
         instance: i64,
     },
+    /// An identifier match with an earlier row of the page, which creates a
+    /// record; the row identity is bound to that record.
+    Repeats {
+        /// Logical row that creates the record.
+        row: u64,
+    },
     /// The row cannot be written.
     Refused {
         /// Why.
@@ -196,7 +234,13 @@ pub enum Outcome {
 /// than one page writes, or with a refused link row, is refused whatever
 /// the catalog showed.
 #[must_use]
-pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[String]) -> Outcome {
+pub fn classify(
+    row: &ProjectedRow,
+    seen: &Seen,
+    choice: Choice,
+    targets: &[String],
+    earlier: &Earlier,
+) -> Outcome {
     if row.too_many_items {
         return Outcome::Refused {
             reason: Refusal::TooManyCopies,
@@ -235,16 +279,21 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
             }
         }
         // Candidates only count under a rule.
-        Seen::Unbound { candidates } => match (choice.rule, candidates.as_slice()) {
-            (None, _) | (Some(_), []) => Outcome::New,
-            (Some(_), [instance]) => Outcome::Matched {
-                instance: *instance,
-            },
-            (Some(_), _) => Outcome::Refused {
-                reason: Refusal::Ambiguous,
-                link: None,
-            },
-        },
+        Seen::Unbound { .. } if choice.rule.is_none() => Outcome::New,
+        Seen::Unbound { candidates } => {
+            let mut repeated = earlier.sharing(row, choice).into_iter();
+            match (candidates.as_slice(), repeated.next(), repeated.next()) {
+                ([], None, _) => Outcome::New,
+                ([instance], None, _) => Outcome::Matched {
+                    instance: *instance,
+                },
+                ([], Some(row), None) => Outcome::Repeats { row },
+                _ => Outcome::Refused {
+                    reason: Refusal::Ambiguous,
+                    link: None,
+                },
+            }
+        }
     }
 }
 
@@ -358,7 +407,8 @@ pub struct Counts {
     pub imported: u64,
     /// Rows already imported whose values differ.
     pub differs: u64,
-    /// Rows matched by identifier.
+    /// Rows matched by identifier, to a stored record or to that of an
+    /// earlier row.
     pub matched: u64,
     /// Rows that cannot be written.
     pub refused: u64,
@@ -378,7 +428,7 @@ impl Counts {
             Outcome::New => &mut self.new,
             Outcome::Imported { .. } => &mut self.imported,
             Outcome::Differs { .. } => &mut self.differs,
-            Outcome::Matched { .. } => &mut self.matched,
+            Outcome::Matched { .. } | Outcome::Repeats { .. } => &mut self.matched,
             Outcome::Refused { .. } => &mut self.refused,
         };
         *count += 1;
@@ -521,7 +571,10 @@ impl Review {
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}
         }
-        if matches!(outcome, Outcome::New | Outcome::Matched { .. }) {
+        if matches!(
+            outcome,
+            Outcome::New | Outcome::Matched { .. } | Outcome::Repeats { .. }
+        ) {
             for [header, _] in &row.preserved {
                 match self
                     .preserved
