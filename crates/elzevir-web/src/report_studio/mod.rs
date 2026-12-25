@@ -11,6 +11,7 @@ mod assisted;
 )]
 mod chart;
 mod circulation;
+pub(crate) mod delivery;
 mod editor;
 mod fund_orders;
 mod guided;
@@ -1042,6 +1043,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
         .merge(address::routes())
+        .merge(delivery::routes())
         .merge(institution::routes())
         .merge(questions::kept::routes())
         .merge(schedules::routes())

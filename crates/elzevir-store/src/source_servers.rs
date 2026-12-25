@@ -44,6 +44,12 @@ fn refused(refusal: ServerRefusal) -> Failed {
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOutput, Failed> {
     let db = tx.connection();
     match command {
+        ServerCommand::Discovery(command) if command.is_step() == tx.actor().is_some() => {
+            return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+                Permission::CatalogServers,
+            )));
+        }
+        ServerCommand::Discovery(command) if command.is_step() => {}
         ServerCommand::EnterFromFile(_)
         | ServerCommand::MigrateKoha(_)
         | ServerCommand::Heard(_)
@@ -110,6 +116,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOu
                 hear(db, heard).map_err(storage)?;
             }
             ServerOutput::Heard
+        }
+        ServerCommand::Discovery(command) => {
+            crate::server_discovery::apply(db, command).map_err(storage)?;
+            ServerOutput::Discovery
         }
     };
     Ok(WriteOutput::SourceServers(output))

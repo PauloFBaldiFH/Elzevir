@@ -27,7 +27,12 @@ impl Who {
 
     /// Sends a form with the token of the session.
     pub(super) fn post(&self, path: &str, fields: &str) -> String {
-        let token = csrf(&self.get(STUDIO)).to_owned();
+        self.post_from(STUDIO, path, fields)
+    }
+
+    /// Sends a form with the token of a page the account may open.
+    pub(super) fn post_from(&self, page: &str, path: &str, fields: &str) -> String {
+        let token = csrf(&self.get(page)).to_owned();
         let headers = format!(
             "{}Content-Type: application/x-www-form-urlencoded\r\n",
             self.cookie

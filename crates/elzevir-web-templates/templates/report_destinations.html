@@ -1,0 +1,35 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("report-destinations-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></nav>
+<h1>{{ t.get("report-destinations-title") }}</h1>
+<p>{{ t.get("report-destinations-about") }}</p>
+{% if !mails %}<p>{{ t.get("report-destinations-no-mail") }}</p>{% endif %}
+{% if let Some(notice) = notice %}<p id="report-destination-notice" class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if rows.is_empty() %}<p>{{ t.get("report-destinations-none") }}</p>{% else %}
+<div class="studio-table"><table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("report-destination-name") }}</th><th scope="col">{{ t.get("report-destination-email") }}</th><th scope="col">{{ t.get("report-destination-data") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for row in rows %}<tr>
+<th scope="row">{{ row.name }}</th><td>{{ row.email }}</td><td>{{ row.personal }}</td>
+<td><a href="/equipe/relatorios/destinos/{{ row.id }}/historico">{{ t.get("history-heading") }}<span class="visually-hidden"> · {{ row.name }}</span></a>
+{% let form = &row.form %}<details{% if form.unsaved %} open{% endif %}><summary>{{ t.get("report-destination-change") }}<span class="visually-hidden"> · {{ row.name }}</span></summary>
+<form class="currency-form" method="post" action="/equipe/relatorios/destinos" data-unsaved="{{ form.unsaved }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="alterar"><input type="hidden" name="destino" value="{{ row.id }}">
+{% include "report_destination_fields.html" %}
+<div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}<span class="visually-hidden"> · {{ row.name }}</span></button></div></form></details>
+<details><summary>{{ t.get("report-destination-delete") }}<span class="visually-hidden"> · {{ row.name }}</span></summary>
+<p>{{ t.get("report-destination-delete-about") }}</p>
+<form method="post" action="/equipe/relatorios/destinos">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="apagar">
+<input type="hidden" name="destino" value="{{ row.id }}"><input type="hidden" name="nome" value="{{ row.name }}">
+<button type="submit">{{ t.get("report-destination-delete-now") }}<span class="visually-hidden"> · {{ row.name }}</span></button></form></details></td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+{% let form = &new %}<form class="currency-form" method="post" action="/equipe/relatorios/destinos" data-unsaved="{{ form.unsaved }}" aria-labelledby="report-destination-new-title">
+<h2 id="report-destination-new-title">{{ t.get("report-destination-new") }}</h2>
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="criar">
+{% include "report_destination_fields.html" %}
+<div class="currency-buttons"><button type="submit">{{ t.get("report-destination-create") }}</button></div>
+</form>
+</div>
+{% endblock %}

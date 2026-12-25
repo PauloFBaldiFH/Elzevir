@@ -584,6 +584,7 @@ fn instances_of(
                 isbn: row.get(7)?,
                 items: Vec::new(),
                 opac_hidden: flagged,
+                elsewhere: 0,
                 hidden_by_rule: row.get::<_, bool>(11)? && !flagged,
             },
         ));

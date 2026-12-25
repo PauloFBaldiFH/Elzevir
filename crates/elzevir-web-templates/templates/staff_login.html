@@ -31,6 +31,11 @@
   <input id="login" name="login" autocomplete="username" required value="{{ login }}"{% if login.is_empty() %} autofocus{% endif %}>
   <label for="password">{{ t.get("staff-login-password") }}</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required{% if !login.is_empty() %} autofocus{% endif %}>
+  {% if !branches.is_empty() %}<label for="unidade">{{ t.get("staff-login-branch") }}</label>
+  <select id="unidade" name="unidade" required>
+    <option value="">{{ t.get("staff-login-branch-choose") }}</option>
+    {% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}
+  </select>{% endif %}
   <button type="submit">{{ t.get("staff-login-submit") }}</button>
 </form>
 </section>

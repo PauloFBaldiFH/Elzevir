@@ -28,6 +28,7 @@ use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRe
 use crate::repository::DigitalCollectionId;
 pub use elzevir_domain::item_note::ItemNotes;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
+use elzevir_domain::work_network::WorkNetwork;
 
 /// Catalog commands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1897,6 +1898,9 @@ pub struct CodeLists {
     /// The barcode prefix of each branch that has one, in branch name order
     /// (docs/specs/catalog/automatic-barcodes.md, item 6).
     pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
+    /// The network of each branch that has one
+    /// (docs/specs/operations/staff-profiles.md, item 57).
+    pub work_networks: BTreeMap<BranchId, WorkNetwork>,
     /// Where the new Items of each branch that chose a shelving place start
     /// (docs/specs/catalog/items.md, item 44).
     pub new_item_places: BTreeMap<BranchId, SublocationId>,

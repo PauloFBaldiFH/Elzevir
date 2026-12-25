@@ -250,6 +250,7 @@ mod order_sheet_return;
 mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
+mod own_items;
 mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
@@ -758,6 +759,8 @@ struct Shared {
     desk_sounds: std::sync::atomic::AtomicBool,
     /// The day their weeks start on, 0 for Sunday.
     first_weekday: std::sync::atomic::AtomicU8,
+    /// Whether they see in the catalog only the Items of their branch.
+    own_branch_items: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -811,6 +814,7 @@ impl Shared {
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),
+            own_branch_items: std::sync::atomic::AtomicBool::new(false),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
@@ -2086,6 +2090,7 @@ fn staff_session_routes() -> Router<AppState> {
         .merge(service::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
+        .merge(own_items::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
