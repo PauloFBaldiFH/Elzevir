@@ -51,6 +51,10 @@ pub struct StaffOrderLineSearch<'a> {
     pub vendor: String,
     /// The basket typed.
     pub basket: String,
+    /// What was typed for the library's own fields of baskets.
+    pub own: String,
+    /// Whether there is a box for them.
+    pub own_fields: bool,
     /// The funds to choose, by budget, the chosen one selected.
     pub funds: Vec<FundGroup>,
     /// The statuses to choose, the chosen one selected.

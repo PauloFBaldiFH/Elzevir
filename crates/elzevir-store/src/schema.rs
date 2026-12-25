@@ -1485,6 +1485,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 368: the documents of a purchase (purchase-documents.md).
     include_str!("purchase_files.sql"),
+    // 369: the library's own fields on baskets and invoices (purchase-fields.md).
+    include_str!("purchase_fields.sql"),
 ];
 
 /// The migration that creates `match_keys`.

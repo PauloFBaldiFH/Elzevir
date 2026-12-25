@@ -1,3 +1,7 @@
+-- Undo migration 369 (the library's own fields on purchases).
+DROP TABLE purchase_field_values;
+DROP TABLE purchase_field_options;
+DROP TABLE purchase_fields;
 -- Undo migration 368 (the documents of purchases).
 DROP TABLE purchase_files;
 -- Undo migration 367 (its column goes with `catalog_settings` below).
