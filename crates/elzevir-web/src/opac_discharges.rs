@@ -253,6 +253,9 @@ fn row(t: &I18n, issued: &Discharge) -> OpacDischargeRow {
             |code| t.get_with("discharges-code", "code", &code.to_string()),
         ),
         reversed: issued.reversed.as_ref().map(|reversal| {
+            if crate::discharges::lifted_before(issued) {
+                return t.get("opac-discharge-lifted-before");
+            }
             t.get_with(
                 "opac-discharge-reversed",
                 "date",

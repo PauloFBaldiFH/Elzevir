@@ -92,6 +92,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::Discharge(command) => crate::discharges::apply(tx, command),
+        CirculationCommand::DischargeClass(command) => crate::discharges::class::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),

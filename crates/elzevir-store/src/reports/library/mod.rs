@@ -234,10 +234,18 @@ pub(crate) fn record_run(
     operator: StaffId,
     run: &elzevir_app::reports::studio::Run,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-    let rights = sharing::rights(tx.connection(), operator).map_err(StoreError::from)?;
-    if tx.actor() != Some(operator.0)
-        || !rights.is_some_and(|r| (!run.sql || r.sql) && (run.download.is_none() || r.export))
-    {
+    let db = tx.connection();
+    let may = match sharing::rights(db, operator).map_err(StoreError::from)? {
+        Some(rights) => (!run.sql || rights.sql) && (run.download.is_none() || rights.export),
+        // Without the Studio, only a saved report of the institution runs, and never in SQL.
+        None => match &run.saved {
+            Some(saved) if !run.sql => sharing::runner(db, operator, saved.report_id)
+                .map_err(StoreError::from)?
+                .is_some_and(|export| run.download.is_none() || export),
+            _ => false,
+        },
+    };
+    if tx.actor() != Some(operator.0) || !may {
         return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
     }
     Ok(WriteOutput::ReportRunRecorded)
@@ -250,7 +258,14 @@ pub(crate) fn apply_change(
     change: &LibraryChange,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let db = tx.connection();
-    let sql = report_access(db, owner)?;
+    let runner = || sharing::runner(db, owner, report_id).map_err(StoreError::from);
+    let sql = match change {
+        // The mark is of whoever runs the report, with the Studio or without.
+        LibraryChange::Favorite(_) if runner()?.is_some() => sharing::rights(db, owner)
+            .map_err(StoreError::from)?
+            .is_some_and(|rights| rights.sql),
+        _ => report_access(db, owner)?,
+    };
     let head = load(db, owner, report_id, None, sql)
         .map_err(StoreError::from)?
         .ok_or(CommandFailed::Rejected(WriteRefusal::ReportRevision))?;
