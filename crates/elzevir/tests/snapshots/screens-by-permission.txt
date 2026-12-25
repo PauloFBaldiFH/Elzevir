@@ -52,6 +52,7 @@
 /equipe/admin/regras/historico: circulation_policy money_policy
 /equipe/admin/saude: tasks
 /equipe/admin/servidores: catalog_servers
+/equipe/admin/servidores/descobrir: catalog_servers
 /equipe/admin/servidores/importar: catalog_servers
 /equipe/admin/servidores/novo: catalog_servers
 /equipe/admin/tarefas: tasks
@@ -83,6 +84,7 @@
 /equipe/aquisicao/notas-fiscais/nova: invoices
 /equipe/aquisicao/orcamentos: budgets funds all_funds
 /equipe/aquisicao/pedidos-atrasados: receive
+/equipe/aquisicao/pendencias: budgets funds all_funds orders all_orders
 /equipe/aquisicao/sugestoes: purchase_suggestions
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
 /equipe/circulacao/aguardando: holds
@@ -168,8 +170,10 @@
 /equipe/portal/buscas-sem-resultado: news_and_pages
 /equipe/preferencias: everyone
 /equipe/relatorios: everyone
+/equipe/relatorios/destinos: system
 /equipe/relatorios/devolucoes: operate_desk
 /equipe/relatorios/emprestimos: operate_desk
+/equipe/relatorios/entregas: run_reports report_studio
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio

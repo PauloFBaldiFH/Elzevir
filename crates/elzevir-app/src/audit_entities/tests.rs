@@ -50,7 +50,7 @@ fn entity_numbers_are_distinct_and_keep_the_catalog_ones() {
     numbers.sort_unstable();
     numbers.dedup();
     assert_eq!(numbers.len(), count);
-    assert_eq!(numbers, (1..=28).collect::<Vec<_>>());
+    assert_eq!(numbers, (1..=29).collect::<Vec<_>>());
     assert_eq!(AuditEntity::of_catalog(EntityKind::Hub).number(), 1);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Work).number(), 2);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Instance).number(), 3);

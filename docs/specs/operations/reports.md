@@ -1197,6 +1197,31 @@ The numbers of the month are asked for on its first day, by somebody who has to 
 | `/equipe/relatorios/estudio/{id}/agendas/{schedule}/pausar` | `POST` pauses or resumes it |
 | `/equipe/relatorios/estudio/{id}/agendas/{schedule}/apagar` | `POST` deletes it |
 
+## Delivery of a report
+
+> Status: `RS6-05`. Basis: `misc/cronjobs/runreport.pl` of Koha (`--email`, `--to`, `--from`, `--subject`, `--send_empty`, `--format`, `--attachment`, and the upload to a file server) and `tools/scheduler.pl`, which sends the address of the result or the text of it to any address typed on the page. Migration 378.
+
+A result that stays on a page is seen by whoever remembers to look. A schedule can also say who gets it, and Elzevir asks, when it is sent, whether each of them may still have it.
+
+1. **Who gets it.** A schedule names up to 10 accounts and up to 10 destinations. Without any, it keeps its result and nothing else changes. The result is delivered after it is [kept](#kept-results), and never without being kept: what was sent can be opened again while it is valid.
+2. **An account** finds the result under "Results sent to me", with the title, the day, the lines, and until when it is kept. One that no longer opens with the permissions and branches of the account says so and does not say how many lines there are. Any account that runs reports can be named for a report of the institution; a report of one's own has only its author to name. With an e-mail address, which each account sets for itself on that page, it also gets a message.
+3. **A destination** is an address outside the accounts, such as the secretary of a school or the office of the city: a name, an e-mail address, and whether it is marked for personal data. Only an administrator makes, changes, and deletes one. A deleted destination leaves the schedules that name it.
+4. **The permission is that of the moment.** Before each delivery Elzevir asks for the account what it asks when it opens the result: that it still enters and runs the report, sees the entity and the personal fields in it, and has the branches it was of. Otherwise nothing is delivered to that account, and the schedule says to whom and why.
+5. **A result with a patron** has something personal of theirs. By e-mail to an account it is only a link, which asks for the sign-in; no line, no answer, and no file goes in the message (Paulo, 2026-12-23). It goes to a destination only when that is marked for personal data (Paulo, 2026-12-23), and then as a file, since nobody there signs in; the page says so where the mark is put. Without the mark the delivery is refused, and the schedule says which destination and who can mark it.
+6. **A result without patrons** goes as a CSV file in the message, when the account of the schedule downloads reports and, for an account, when that one does too; otherwise as a link. A file over 5 MB is a link for an account, and is refused for a destination, with the limit.
+7. **The message** has the title of the report, the day, how many lines, and the link, which is of the public address of the server; without one it says where in Elzevir the result is. The title of a report is written by a person and goes in the message, so the page asks for none that names a patron.
+8. **An empty result** is kept and is delivered only if the schedule asks for it. By default it does not go.
+9. **When the e-mail does not go**, Elzevir tries again every round for a day, and then says so on the schedule. Without a mail server in the configuration the page offers no destination and says what is missing; the accounts still find their results.
+10. **What became of each delivery** is on the page of the schedule: to whom, when, and how, or why not. It stays with the kept result and goes with it.
+11. **History.** Each delivery is noted in the History of the report, to which account or destination, with the personal fields the result has. Destinations have their own History, with who marked them for personal data.
+12. **When a patron leaves**, a result that has something of theirs is emptied, here as on the page. A file already sent is out of the reach of Elzevir; the screen of a destination marked for personal data says so.
+13. **Differences from Koha.** Koha sends to any address typed on the page, with the patrons in it, as the user of the database. Here the address is of an account or of a destination an administrator made. Upload to a file server is not built: a result [by address](#reports-by-address) is what another system reads.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/entregas` | The results sent to the account, and its e-mail address |
+| `/equipe/relatorios/destinos` | The destinations of the institution |
+
 ## Reporting Studio • first analytical surface
 
 The fields and sources below are those of format version 1 and of the SQL

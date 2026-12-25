@@ -42,6 +42,7 @@ mod holds;
 mod lost_items;
 mod no_renewal;
 mod on_site;
+mod on_site_use;
 mod opac_account;
 mod other_copies;
 mod overdue_ends;

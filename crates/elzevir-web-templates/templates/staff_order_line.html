@@ -55,6 +55,12 @@
     <label class="currency-field vendor-notes-field"><span>{{ t.get("order-line-vendor-note") }}</span><textarea name="vendor_note" rows="3" maxlength="2000"{% if form.refused("vendor_note") %} aria-invalid="true"{% endif %}>{{ form.vendor_note }}</textarea></label>
   </div>
   <p class="form-hint">{{ t.get("order-line-prices-hint") }}</p>
+  {% if let Some(url) = form.fund_url %}
+  <section class="order-line-fund-view" aria-labelledby="order-line-fund-view-title">
+    <h3 id="order-line-fund-view-title">{{ t.get("fund-view-title") }}</h3>
+    <div aria-live="polite" hx-post="{{ url }}" hx-include="closest form" hx-trigger="input delay:400ms from:closest form" hx-select="#order-line-fund-figures" hx-sync="this:replace" hx-swap="innerHTML">{% if let Some(figures) = form.fund_in_view %}{{ figures|safe }}{% endif %}</div>
+  </section>
+  {% endif %}
   {% if let Some(items) = form.items %}{% include "staff_order_line_items.html" %}{% endif %}
   {% if form.confirmed %}<input type="hidden" name="confirmed" value="1">{% endif %}
   {% include "staff_order_line_duplicates.html" %}

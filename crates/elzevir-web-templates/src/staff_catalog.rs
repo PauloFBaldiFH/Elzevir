@@ -175,6 +175,17 @@ pub struct BatchChoices {
     pub current_list: Option<i64>,
 }
 
+/// The switch of the Items shown, a form of its own that goes back to the page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnItemsSwitch {
+    /// The session's token.
+    pub csrf: String,
+    /// The page to go back to.
+    pub back: String,
+    /// Whether only the Items of the session's branch are shown now.
+    pub on: bool,
+}
+
 /// The strip under the search: active filters as removable chips and a menu per facet.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FacetStrip {
@@ -187,6 +198,9 @@ pub struct FacetStrip {
     /// The same search as a list of Items, for who may see it
     /// (docs/specs/catalog/items-as-a-list.md, item 1).
     pub items_url: Option<String>,
+    /// The switch between the Items of every branch and those of the session's, in a library
+    /// with more than one (docs/specs/catalog/listing.md, item 23b).
+    pub own_items: Option<OwnItemsSwitch>,
     /// The change of a property in everything shown, for who may catalog
     /// (docs/specs/catalog/record-batches.md, item 26).
     pub batch_url: Option<String>,
@@ -697,6 +711,8 @@ pub struct InstanceLine {
     pub cover_sketch: Option<String>,
     /// Items in all.
     pub items: usize,
+    /// Items of other branches, where only those of one are shown (listing.md, item 23b).
+    pub elsewhere: usize,
     /// Whether its Work is a serial (`bf:Serial`), so it may be subscribed to
     /// (docs/specs/serials/subscriptions.md, item 22.4).
     pub serial: bool,
@@ -881,6 +897,15 @@ impl InstanceLine {
         )
     }
 
+    /// "+3 in other branches", for the Items of another branch.
+    #[must_use]
+    pub fn elsewhere_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-items-elsewhere",
+            &[("count", u64::try_from(self.elsewhere).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// "+N items", for the Items not shown.
     #[must_use]
     pub fn more_items_text(&self, t: &I18n) -> String {
@@ -1021,6 +1046,7 @@ mod tests {
             cover_image: None,
             cover_sketch: None,
             items: 7,
+            elsewhere: 0,
             serial: false,
             signals: Vec::new(),
             pills: (1..=5).map(pill).collect(),

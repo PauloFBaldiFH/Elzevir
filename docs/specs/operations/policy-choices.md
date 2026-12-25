@@ -468,6 +468,10 @@
     ([mistakes reported](../opac/record-reports.md), item 1), from Koha's
     `OpacCatalogConcerns`, nobody by default. The switch saves `patrons`
     where Koha had it on.
+    Its seventh is `catalog.portal.popular_titles` (item `W4-11`): whether the
+    OPAC has the page of the most borrowed and most held titles
+    ([showcases of use](../opac/showcases-of-use.md), item 5), from Koha's
+    `OpacTopissue`, off by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -1023,25 +1027,44 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-69. **On-site loans in the loan limit, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 378 adds
+69. **The Items of one's own branch, in the group "Staff interface"**
+    (evolution roadmap item `W4-08`). Migration 379 adds one column to
+    `staff_settings`, empty at first: `staff.interface.own_branch_items`
+    (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
+    61. Its effect is in [listing](../catalog/listing.md), item 23b.
+
+70. **Where a staff session starts, in the group "Staff and access"** (evolution
+    roadmap item `R-02`, third part). Migration 380 adds three columns to
+    `staff_settings`, empty at first:
+    - `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`, no);
+    - `staff.accounts.branch_by_network` (Koha: `StaffLoginLibraryBasedOnIP`,
+      yes);
+    - `staff.accounts.branch_only_from_network` (Koha:
+      `StaffLoginRestrictLibraryByIP`, no).
+
+    They need the system permission, have no key in the file, and are saved by
+    the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
+    items 57 to 60. With no network typed for any branch, nothing changes.
+
+71. **On-site loans in the loan limit, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 383 adds
     `circulation.loans.on_site_counts_in_limit` (Koha:
     `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on), empty at first. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [checkout](../circulation/checkout.md), item 4.
-70. **From on-site to regular in one step, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 378 also adds
+72. **From on-site to regular in one step, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 383 also adds
     `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23.
-71. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 379 adds
+73. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 384 adds
     `circulation.loans.on_site_when_blocked` (Koha: `OnSiteCheckoutsForce`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [checkout](../circulation/checkout.md), item
     23b.
-72. **The box of on-site loans kept, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 379 also adds
+74. **The box of on-site loans kept, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 384 also adds
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.

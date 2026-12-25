@@ -733,7 +733,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
+        ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),
+        ChoiceKey::BranchByNetwork => boolean(policies.staff.branch_by_network()),
+        ChoiceKey::BranchOnlyFromNetwork => boolean(policies.staff.branch_only_from_network()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
+        ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
         ChoiceKey::FirstWeekday => {
             named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
         }

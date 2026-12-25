@@ -242,22 +242,28 @@ fn sent(
 
 type Sheet = ReportFile<BufWriter<std::fs::File>>;
 
-/// A whole result as the JSON of a file, in memory: a kept result has a limit of bytes.
-pub(super) fn json(
+/// A whole result as a file, in memory: a kept result has a limit of bytes.
+pub(super) fn in_memory(
     t: &I18n,
     report: &Checked,
     title: &str,
+    format: FileFormat,
     (heads, lines, totals): (Heads, Vec<Vec<Option<Cell>>>, Option<Totals>),
 ) -> Result<Vec<u8>, FileError> {
     let columns = headings(t, report, &heads);
     let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
     let out = io::Cursor::new(Vec::new());
-    let mut file = ReportFile::new(out, FileFormat::Json, title, &names)?;
+    let mut file = ReportFile::new(out, format, title, &names)?;
     for line in lines {
         file.line(&cells(t, &columns, line))?;
     }
     if let Some(totals) = totals {
-        file.totals("", cells(t, &columns, totals))?;
+        // JSON has them apart, with no words.
+        let words = match format {
+            FileFormat::Json => String::new(),
+            _ => t.get("studio-run-totals"),
+        };
+        file.totals(&words, cells(t, &columns, totals))?;
     }
     Ok(file.finish()?.0.into_inner())
 }
@@ -383,7 +389,7 @@ fn cells(t: &I18n, columns: &[Heading], line: Vec<Option<Cell>>) -> Vec<FileCell
 }
 
 /// The title as a file name every system takes.
-fn file_name(title: &str) -> String {
+pub(super) fn file_name(title: &str) -> String {
     let name: String = title
         .chars()
         .take(NAME)

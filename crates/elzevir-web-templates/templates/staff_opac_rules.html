@@ -99,5 +99,23 @@
   <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
 </form>
 {% endif %}
+{% if let Some(popular) = popular %}
+<form method="post" action="/equipe/admin/visibilidade/populares" class="policy-choice" id="populares">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ popular.row_version }}">
+  <h2>{{ t.get("popular-title") }}</h2>
+  <fieldset aria-describedby="popular-choice-hint">
+    <legend>{{ t.get("choice-popular-titles") }}</legend>
+    <label><input type="radio" name="mostra" value="nao"{% if !popular.on %} checked{% endif %}> {{ t.get("popular-choice-no") }}</label>
+    <label><input type="radio" name="mostra" value="sim"{% if popular.on %} checked{% endif %}> {{ t.get("popular-choice-yes") }}</label>
+  </fieldset>
+  <p class="form-hint" id="popular-choice-hint">{{ popular.titles }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &popular.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
 </div>
 {% endblock %}

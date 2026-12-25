@@ -15,6 +15,7 @@ use crate::due_date::{DaysMode, HardDueDate, HardDueDateCompare, LengthUnit, Loa
 use crate::high_holds::HighHolds;
 use crate::patron::PatronCategoryId;
 use crate::policy::{Resolved, Source};
+use crate::repeated_reading::repeats;
 use crate::suspension::SuspensionEnd;
 
 /// One loan the patron has now, as the limits count it.
@@ -322,24 +323,22 @@ pub enum LoanHolder {
 }
 
 impl LoanHolder {
-    /// The Item the patron asking already has, lent on-site or not (`lent_on_site`), when the
-    /// new checkout is on-site or not (`on_site`), and the library `switches` on-site loans.
-    /// A reading that `repeats` the checkout that made the loan changes nothing: a reader
-    /// that beeped twice must not send the Item home.
+    /// The Item the patron asking already has, lent on site at `on_site_since` or for home
+    /// (`None`), when a checkout at `at` is `on_site` or not, and the library `switches`
+    /// on-site loans. A reading that repeats the checkout that made the loan changes nothing:
+    /// a reader that beeped twice must not send the Item home.
     ///
     /// Koha: `C4::Circulation::CanBookBeIssued` (`ONSITE_CHECKOUT_WILL_BE_SWITCHED`), which
     /// also "switches" an on-site loan to another on-site one.
     #[must_use]
-    pub const fn this_patron(
-        lent_on_site: bool,
-        on_site: bool,
+    pub fn this_patron(
+        on_site_since: Option<&jiff::Zoned>,
+        (at, on_site): (&jiff::Zoned, bool),
         switches: bool,
-        repeats: bool,
     ) -> Self {
-        if lent_on_site && switches && !on_site && !repeats {
-            Self::ThisPatronOnSite
-        } else {
-            Self::ThisPatron
+        match on_site_since {
+            Some(since) if switches && !on_site && !repeats(since, at) => Self::ThisPatronOnSite,
+            _ => Self::ThisPatron,
         }
     }
 }

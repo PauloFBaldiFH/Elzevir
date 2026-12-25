@@ -182,4 +182,4 @@ undone.**
    size of a part measured beside the desk, and the failure tests of 6c.
    Done: a part has 64 titles, with a checkout waiting 33 ms at the 95th
    percentile ([T-MED-01](../performance/t-med-01-writer-queue.md)).
-4. The same in Staff: progress, "Stop", going on and the final report.
+4. The same in Staff: progress, "Stop", going on and the final report. Done.

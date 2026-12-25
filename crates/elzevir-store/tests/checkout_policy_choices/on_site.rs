@@ -5,11 +5,11 @@
 use super::hold_end::choose;
 use super::*;
 
-const AT: &str = "2026-11-12T10:00:00-03:00";
+pub(super) const AT: &str = "2026-11-12T10:00:00-03:00";
 const LATER: &str = "2026-11-12T10:06:00-03:00";
 
 /// Three Items and a patron who may have `loans` loans and one on-site loan.
-fn reading_room(dir: &tempfile::TempDir, loans: &str) -> Library {
+pub(super) fn reading_room(dir: &tempfile::TempDir, loans: &str) -> Library {
     let library = library(dir);
     for barcode in ["0001", "0002", "0003"] {
         library.item(barcode, ItemStatus::default());
@@ -24,7 +24,7 @@ fn reading_room(dir: &tempfile::TempDir, loans: &str) -> Library {
     library
 }
 
-fn lend(
+pub(super) fn lend(
     library: &Library,
     barcode: &str,
     at: &str,
