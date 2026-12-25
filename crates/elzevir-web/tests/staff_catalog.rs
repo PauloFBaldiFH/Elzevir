@@ -2433,7 +2433,7 @@ impl DraftSource for Sources {
     }
 
     fn search_one(&self, server: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
-        let record = bibframe_to_marc(&stored(10).record, None);
+        let record = bibframe_to_marc(&stored(10).record, None).into();
         let (source, outcome) = match server {
             ServerId(0) => (
                 "Exemplo",

@@ -452,6 +452,10 @@
     ([orders](../acquisitions/orders.md), item 24a), from Koha's
     `OPACAcquisitionDetails`, off by default. The switch saves the value
     Koha had.
+    Its fourth is `catalog.portal.missed_search_days` (item `W4-09`): for
+    how many days the searches of the public without a result are kept
+    ([searches without a result](../opac/searches-without-result.md), items
+    19 to 22), 180 by default and none at 0. Koha has nothing like it.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -927,7 +931,7 @@
     [holds](../circulation/holds.md), item 7a; the staff write notes whatever
     it says.
 58. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-fourth group). Migration 354 adds
+    `W2-28`, thirty-fourth group). Migration 356 adds
     `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [holds](../circulation/holds.md), item 14b.

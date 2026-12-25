@@ -78,6 +78,7 @@ const fn place_key(place: BlockPlace) -> &'static str {
         BlockPlace::OpacHome => "contents-place-opac-home",
         BlockPlace::OpacFooter => "contents-place-opac-footer",
         BlockPlace::OpacSignIn => "contents-place-opac-sign-in",
+        BlockPlace::OpacNoResults => "contents-place-opac-no-results",
         BlockPlace::StaffHome => "contents-place-staff-home",
         BlockPlace::StaffSignIn => "contents-place-staff-sign-in",
         BlockPlace::RoutingSlip => "contents-place-routing-slip",

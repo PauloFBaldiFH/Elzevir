@@ -35,7 +35,7 @@ fn record(fields: &[&str]) -> Record {
 }
 
 fn found(server: i64, fields: &[&str]) -> LineRecord {
-    let record = record(fields);
+    let record = record(fields).into();
     let draft = Draft {
         origin: "sru:Exemplo".to_owned(),
         summary: DraftSummary::of(&record).unwrap(),

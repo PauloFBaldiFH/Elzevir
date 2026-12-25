@@ -101,7 +101,7 @@ async fn answer(state: &AppState, arguments: Vec<(String, String)>) -> Response 
     let worker = repository.clone();
     let finder = OpacFinder {
         index: Arc::clone(&state.inner.opac.index),
-        repository: state.repository.is_some(),
+        repository: state.modules.repository().is_some(),
     };
     let answered = tokio::task::spawn_blocking(move || {
         // A harvest under way goes on with the sets it started with.

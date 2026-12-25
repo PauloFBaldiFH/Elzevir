@@ -63,5 +63,23 @@
   <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
 </form>
 {% endif %}
+{% if let Some(missed) = missed_days %}
+<form method="post" action="/equipe/admin/visibilidade/buscas" class="policy-choice" id="buscas">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ missed.row_version }}">
+  <h2>{{ t.get("missed-title") }}</h2>
+  {% if let Some(text) = &missed.preview %}<p class="policy-choice-preview rules-answer rules-preview" role="status" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+  <p><label for="missed-days">{{ t.get("choice-missed-search-days") }}</label>
+  <input type="number" id="missed-days" name="dias" min="0" max="{{ missed.most }}" required value="{{ missed.days }}" aria-describedby="missed-days-hint"></p>
+  <p class="form-hint" id="missed-days-hint">{{ missed.source }} {{ t.get("missed-days-hint") }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="previa">{{ t.get("choices-preview") }}</button>
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+    {% if missed.saved %}<button type="submit" name="acao" value="padrao" formnovalidate>{{ t.get("missed-days-reset") }}</button>{% endif %}
+  </div>
+  {% if let Some(text) = &missed.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer" formnovalidate>{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
 </div>
 {% endblock %}

@@ -35,6 +35,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "rdf_xml"
+path = "fuzz_targets/rdf_xml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "import_detection"
 path = "fuzz_targets/import_detection.rs"
 test = false

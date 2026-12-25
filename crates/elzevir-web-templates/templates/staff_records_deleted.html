@@ -1,0 +1,10 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="report-studio delete-form">
+<h1>{{ heading }}</h1>
+<div role="status">{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>
+<p><a href="/equipe/acervo/lixeira" autofocus>{{ t.get("delete-records-bin") }}</a></p>
+{% include "staff_families_kept.html" %}
+</div>
+{% endblock %}

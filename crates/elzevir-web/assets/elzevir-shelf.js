@@ -41,12 +41,15 @@ function write(readings) {
 const sound = box?.querySelector(".shelf-sound");
 const SOUND_KEY = "elzevir.shelf.sound";
 
-/** Whether the person asked for the sound on this device (item 31). */
+/** Whether the person asked for the sound on this device (item 31), or else in their own
+    preferences (account-preferences.md, item 26). */
 function soundKept() {
+  const preferred = "sound" in document.documentElement.dataset;
   try {
-    return localStorage.getItem(SOUND_KEY) === "1";
+    const kept = localStorage.getItem(SOUND_KEY);
+    return kept === null ? preferred : kept === "1";
   } catch {
-    return false;
+    return preferred;
   }
 }
 
