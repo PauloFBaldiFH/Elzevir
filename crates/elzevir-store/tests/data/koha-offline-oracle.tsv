@@ -1,0 +1,36 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/offline_circulation.pl
+# way	case	line	answer	loan	began	due	renewals	closed	ended	owed	hold
+queue	new_monday	2026-12-07 10:30	Success.	A	2026-12-07 10:30	2026-12-21 23:59	0	-	-	0.00	-
+queue	new_saturday	2026-12-12 16:45	Success.	A	2026-12-12 16:45	2026-12-26 23:59	0	-	-	0.00	-
+queue	new_closed_day	2026-12-13 10:30	Success.	A	2026-12-13 10:30	2026-12-28 23:59	0	-	-	0.00	-
+queue	new_due_holiday	2026-12-10 09:00	Success.	A	2026-12-10 09:00	2026-12-26 23:59	0	-	-	0.00	-
+queue	new_due_sunday	2026-11-29 09:00	Success.	A	2026-11-29 09:00	2026-12-14 23:59	0	-	-	0.00	-
+queue	same_patron	2026-12-10 10:30	Success.	A	2026-12-01 10:00	2027-01-08 23:59	1	-	-	7.00	-
+queue	other_older	2026-12-10 10:30	Success.	A	2026-12-10 10:30	2026-12-26 23:59	0	B	2026-12-10 10:30	0.00	-
+queue	other_newer	2026-12-10 10:30	Success.	A	2026-12-10 10:30	2026-12-26 23:59	0	B	2026-12-10 10:30	0.00	-
+queue	set_aside	2026-12-10 10:30	Success.	A	2026-12-10 10:30	2026-12-26 23:59	0	-	-	0.00	queued
+queue	issue_twice	2026-12-10 10:30	Success.	A	2026-12-10 10:30	2026-12-26 23:59	0	-	-	0.00	-
+queue	issue_twice	2026-12-10 10:30	Success.	A	2026-12-10 10:30	2027-01-08 23:59	1	-	-	0.00	-
+queue	return	2026-12-18 12:00	Success.	-	-	-	-	A	2026-12-18 12:00	0.00	-
+queue	return_twice	2026-12-18 12:00	Success.	-	-	-	-	A	2026-12-18 12:00	0.00	-
+queue	return_twice	2026-12-18 12:00	Item not issued.	-	-	-	-	A	2026-12-18 12:00	0.00	-
+queue	return_not_lent	2026-12-18 12:00	Item not issued.	-	-	-	-	-	-	0.00	-
+queue	payment_twice	2026-12-10 10:30	Success.	-	-	-	-	-	-	7.00	-
+queue	payment_twice	2026-12-10 10:30	Success.	-	-	-	-	-	-	4.00	-
+file	new_monday	2026-12-07 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-07 00:00	2026-12-21 23:59	0	-	-	0.00	-
+file	new_saturday	2026-12-12 16:45	died: Can't call method "datetime" on unblessed reference	A	2026-12-12 00:00	2026-12-26 23:59	0	-	-	0.00	-
+file	new_closed_day	2026-12-13 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-13 00:00	2026-12-28 23:59	0	-	-	0.00	-
+file	new_due_holiday	2026-12-10 09:00	died: Can't call method "datetime" on unblessed reference	A	2026-12-10 00:00	2026-12-26 23:59	0	-	-	0.00	-
+file	new_due_sunday	2026-11-29 09:00	died: Can't call method "datetime" on unblessed reference	A	2026-11-29 00:00	2026-12-14 23:59	0	-	-	0.00	-
+file	same_patron	2026-12-10 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-01 10:00	2027-01-08 23:59	1	-	-	7.00	-
+file	other_older	2026-12-10 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-10 00:00	2026-12-26 23:59	0	B	now	0.00	-
+file	other_newer	2026-12-10 10:30	-	B	2026-12-20 10:00	2027-01-04 23:59	0	-	-	0.00	-
+file	set_aside	2026-12-10 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-10 00:00	2026-12-26 23:59	0	-	-	0.00	W
+file	issue_twice	2026-12-10 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-10 00:00	2026-12-26 23:59	0	-	-	0.00	-
+file	issue_twice	2026-12-10 10:30	died: Can't call method "datetime" on unblessed reference	A	2026-12-10 00:00	2027-01-08 23:59	1	-	-	0.00	-
+file	return	2026-12-18 12:00	return	-	-	-	-	A	2026-12-18 00:00	0.00	-
+file	return_twice	2026-12-18 12:00	return	-	-	-	-	A	2026-12-18 00:00	0.00	-
+file	return_twice	2026-12-18 12:00	ERROR_no_borrower_from_item	-	-	-	-	A	2026-12-18 00:00	0.00	-
+file	return_not_lent	2026-12-18 12:00	ERROR_no_borrower_from_item	-	-	-	-	-	-	0.00	-
+file	payment_twice	2026-12-10 10:30	payment	-	-	-	-	-	-	7.00	-
+file	payment_twice	2026-12-10 10:30	payment	-	-	-	-	-	-	4.00	-

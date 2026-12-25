@@ -1008,6 +1008,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::ConfirmIdentifier(_) => "catalog.confirm_identifier",
         CatalogCommand::UpdateInstance(_) => "catalog.update_instance",
         CatalogCommand::AddInstance(_) => "catalog.add_instance",
+        CatalogCommand::AddWork(_) => "catalog.add_work",
         CatalogCommand::AddExpression(_) => "catalog.add_expression",
         CatalogCommand::AddRelatedWork(_) => "catalog.add_related_work",
         CatalogCommand::SaveItems(_) => "catalog.save_items",

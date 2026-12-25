@@ -183,3 +183,10 @@ path = "fuzz_targets/guided_discovery.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "offline_file"
+path = "fuzz_targets/offline_file.rs"
+test = false
+doc = false
+bench = false
