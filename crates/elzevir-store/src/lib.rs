@@ -338,6 +338,7 @@ mod starting_rules;
 mod statements;
 mod subscription_batches;
 mod subscription_history;
+mod subscription_plans;
 mod subscription_reads;
 mod subscription_renewal;
 mod subscriptions;
