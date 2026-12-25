@@ -7244,7 +7244,9 @@ studio-library-skipped = Uma alteração adicional não foi enviada. Confira a l
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
 report-all-title = Relatórios da instituição
 report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-about-run = Quem pode executar relatórios abre estes. Cada conta vê só o que as próprias permissões deixam ver.
 report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-empty-run = A instituição ainda não tem relatório que você possa executar. Quem cria relatórios os coloca aqui.
 report-all-count = { $total ->
     [one] 1 relatório. Página { $page } de { $pages }.
    *[other] { $total } relatórios. Página { $page } de { $pages }.
@@ -9933,6 +9935,7 @@ staff-permission-edit_patrons = Cadastrar e editar leitores
 staff-permission-merge_patrons = Mesclar leitores (não pode ser desfeito)
 staff-permission-anonymize_patrons = Anonimizar e apagar leitores (não pode ser desfeito)
 staff-permission-patron_privacy = Privacidade do leitor: exportar os dados
+staff-permission-run_reports = Executar os relatórios da instituição
 staff-permission-report_studio = Estúdio de relatórios
 staff-permission-report_sql = SQL nos relatórios
 staff-permission-report_export = Exportar relatórios
@@ -10002,6 +10005,7 @@ staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categ
 staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
 staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística, ou apaga um cadastro feito por engano, com o qual nada aconteceu. Risco: os dados não podem ser recuperados.
 staff-permission-about-patron_privacy = Na edição do cadastro, baixa tudo o que a biblioteca guarda sobre a pessoa. Risco: o arquivo sai do sistema com dados pessoais.
+staff-permission-about-run_reports = Abre os relatórios da instituição, responde às perguntas deles e os executa, sem criar nem alterar nenhum. O estúdio também executa. Um relatório com leitores pede também a permissão de ver leitores.
 staff-permission-about-report_studio = Abre o Estúdio de relatórios e seus modelos, sobre o acervo de toda a instituição.
 staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consulta de um relatório em SQL. Só lê. Anda junto com o estúdio.
 staff-permission-about-report_export = No Estúdio de relatórios, baixa as linhas de um relatório em arquivo. Anda junto com o estúdio.

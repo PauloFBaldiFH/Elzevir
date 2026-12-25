@@ -333,6 +333,14 @@ fn task_command(at: &jiff::Zoned) -> WriteCommand {
     })
 }
 
+fn notice_text_command() -> WriteCommand {
+    WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
+        kind: NoticeTextKind::Hold,
+        language: None,
+        text: None,
+    })
+}
+
 fn routing_command() -> WriteCommand {
     WriteCommand::RoutingLists(elzevir_app::routing_lists::RoutingListCommand {
         subscription: SubscriptionId(1),
@@ -360,13 +368,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
         Permission::PrivacyPolicy => privacy_choice(),
-        Permission::NoticesPolicy => {
-            WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
-                kind: NoticeTextKind::Hold,
-                language: None,
-                text: None,
-            })
-        }
+        Permission::NoticesPolicy => notice_text_command(),
         Permission::StaffAccounts => profile_command(author),
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
@@ -437,6 +439,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // (staff-profiles.md, item 43b).
         Permission::SeePatrons
         | Permission::ReportSql
+        | Permission::RunReports
         | Permission::ReportExport
         | Permission::CheckExpiry
         | Permission::DeskException

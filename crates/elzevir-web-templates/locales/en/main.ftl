@@ -8834,7 +8834,9 @@ studio-library-skipped = An additional change was not sent. Check the list befor
 studio-library-error = Could not update the report. Please try again.
 report-all-title = Reports of the institution
 report-all-about = Everyone who opens the Report Studio opens, runs, and changes these reports. Each account still sees only what its own permissions let it see.
+report-all-about-run = Everyone who may run reports opens these. Each account sees only what its own permissions let it see.
 report-all-empty = The institution has no report yet. Give it one of yours, from its revision history, in the
+report-all-empty-run = The institution has no report you can run yet. Whoever writes reports adds them here.
 report-all-count = { $total ->
     [one] 1 report. Page { $page } of { $pages }.
    *[other] { $total } reports. Page { $page } of { $pages }.
@@ -9939,6 +9941,7 @@ staff-permission-edit_patrons = Register and edit patrons
 staff-permission-merge_patrons = Merge patrons (cannot be undone)
 staff-permission-anonymize_patrons = Anonymize and delete patrons (cannot be undone)
 staff-permission-patron_privacy = Patron privacy: export their data
+staff-permission-run_reports = Run the institution's reports
 staff-permission-report_studio = Report studio
 staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
@@ -10008,6 +10011,7 @@ staff-permission-about-edit_patrons = New patron, the edit form, Patron categori
 staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
 staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics, or deletes a record made by mistake, with which nothing ever happened. Risk: the data cannot be recovered.
 staff-permission-about-patron_privacy = On the patron's edit form, downloads everything the library keeps about the person. Risk: the file leaves the system with personal data.
+staff-permission-about-run_reports = Opens the reports of the institution, answers their questions, and runs them, without writing or changing any. The studio runs them too. A report with patrons asks as well for the permission to see patrons.
 staff-permission-about-report_studio = Opens Report Studio and its templates, over the whole institution's inventory.
 staff-permission-about-report_sql = In Report Studio, writes the query of a report in SQL. It only reads. Goes together with the studio.
 staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
