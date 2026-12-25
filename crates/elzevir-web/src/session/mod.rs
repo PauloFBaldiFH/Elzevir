@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_app::staff_preferences::{ListView, ListViews, Preferences};
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
@@ -282,6 +283,16 @@ impl Sessions {
                 session.preferences.clone_from(preferences);
             }
         }
+    }
+
+    /// The language the account of the open session `id` chose, without refreshing its idle
+    /// timer.
+    pub(crate) fn language(&self, id: &str) -> Option<Language> {
+        self.lock()
+            .get(id)
+            .filter(|session| session.last_seen.elapsed() < self.idle())?
+            .preferences
+            .language
     }
 
     /// Gives every open session of `staff` the lists the account changed.

@@ -161,6 +161,36 @@ impl MissedSearchBook for ElzevirStore {
             })
             .map_err(|error: rusqlite::Error| MissedSearchesError(error.to_string()))
     }
+
+    fn missed_before(&self, day: Date) -> Result<u64, MissedSearchesError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT count(*) FROM (SELECT term FROM missed_searches WHERE day < ?1
+                                           UNION SELECT term FROM missed_search_noise WHERE day < ?1)",
+                    [day.to_string()],
+                    |row| count(row, 0),
+                )
+            })
+            .map_err(|error: rusqlite::Error| MissedSearchesError(error.to_string()))
+    }
+}
+
+/// Adds how many days they are kept, empty until the library chooses (item 19).
+pub(crate) fn add_days_column(connection: &Connection) -> Result<(), StoreError> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('catalog_settings')
+                        WHERE name = 'missed_search_days')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(
+            "ALTER TABLE catalog_settings ADD COLUMN missed_search_days INTEGER
+                 CHECK (missed_search_days BETWEEN 0 AND 365);",
+        )?;
+    }
+    Ok(())
 }
 
 fn count(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<u64> {

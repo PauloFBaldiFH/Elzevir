@@ -13,7 +13,7 @@ use super::dump::{Row, Table};
 use super::{HtmlDropped, KohaHtml, KohaPlan, date, html_to_markdown, text};
 use crate::contents::{
     BlockPlace, ContentAudience, ContentDates, ContentText, ContentTitle, MAX_POSITION,
-    MAX_TITLE_CHARS, Position,
+    MAX_TITLE_CHARS, Position, SEARCHED_WORDS,
 };
 use crate::koha_languages::language_of;
 
@@ -264,6 +264,48 @@ impl KohaPlan {
         let mut batch = KohaContentsBatch { contents };
         read.blocks_placed = place_blocks(&mut batch.contents, &self.contents);
         (batch, read)
+    }
+}
+
+/// Koha's preference that holds what the OPAC says to who found nothing.
+pub const NO_RESULTS: &str = "OPACNoResultsFound";
+
+/// What Koha writes for the words searched there.
+const KOHA_WORDS: &str = "{QUERY_KW}";
+
+/// Koha's text for a search without a result as a block
+/// (docs/specs/opac/searches-without-result.md, item 26); `None` when it was empty or
+/// cannot be kept, which `read` then counts. It has no row in `additional_contents`, whose
+/// ids start at 1, so its Koha id is 0.
+///
+/// Koha: `opac-search.pl`, the `# no hits` branch.
+#[must_use]
+pub fn no_results_block(html: &str, read: &mut ContentsRead) -> Option<KohaContent> {
+    if html.trim().is_empty() {
+        return None;
+    }
+    let text = KohaContentText {
+        lang: "default".to_owned(),
+        title: String::new(),
+        html: html.replace(KOHA_WORDS, SEARCHED_WORDS),
+    };
+    match said(&text, read) {
+        Ok((title, text)) => Some(KohaContent {
+            koha_id: 0,
+            dates: ContentDates::Block(BlockPlace::OpacNoResults),
+            title,
+            text,
+            translations: Vec::new(),
+            audience: BlockPlace::OpacNoResults.audience(),
+            branch: None,
+            position: None,
+            author: None,
+        }),
+        Err(why) => {
+            let key = ("systempreferences".to_owned(), NO_RESULTS.to_owned(), why);
+            *read.left.entry(key).or_default() += 1;
+            None
+        }
     }
 }
 

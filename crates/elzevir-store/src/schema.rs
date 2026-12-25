@@ -1437,6 +1437,13 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 352: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
+    // 353: what the library says to who found nothing, and for how many days it keeps those
+    // searches (searches-without-result.md, items 19 and 23), a column added by
+    // `missed_searches::add_days_column` when missing.
+    include_str!("no_results_blocks.sql"),
+    // 354: the language and the sound of each staff account (account-preferences.md, items 25
+    // to 30), columns that `staff_preferences::add_language_and_sound` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1672,6 +1679,10 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
 const HOLD_PLACES_VERSION: i64 = 351;
+/// The migration of the period of the searches without a result (W4-09).
+const MISSED_DAYS_VERSION: i64 = 353;
+/// The migration of the language and the sound of each staff account (W4-08).
+const STAFF_LANGUAGE_VERSION: i64 = 354;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2050,6 +2061,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         HOLD_PLACES_VERSION => {
             crate::shelf_pickup::add_columns(connection)?;
             crate::circulation_settings::add_hold_note_columns(connection)?;
+        }
+        MISSED_DAYS_VERSION => crate::missed_searches::add_days_column(connection)?,
+        STAFF_LANGUAGE_VERSION => {
+            crate::staff_preferences::add_language_and_sound(connection)?;
         }
         _ => {}
     }

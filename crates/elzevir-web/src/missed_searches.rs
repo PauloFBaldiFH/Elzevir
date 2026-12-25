@@ -18,14 +18,15 @@ use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AgentChange, AgentUpdate, CatalogRefusal, SubjectUpdate};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::missed_searches::{
-    DAYS_KEPT, MissedSearchBook, MissedSearchFailed, MissedTerm, kept_form,
+    KeptDays, MissedSearchBook, MissedSearchFailed, MissedTerm, kept_form,
 };
 use elzevir_app::search::{SearchQuery, SearchScope};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{AgentId, SubjectId};
 use elzevir_web_templates::{
-    I18n, MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
-    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView, url_encode,
+    I18n, MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
+    MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
+    url_encode,
 };
 use jiff::Span;
 use serde::Deserialize;
@@ -47,8 +48,9 @@ const AUTHORITY: &str = "/equipe/portal/buscas-sem-resultado/autoridade";
 /// How many terms a page has.
 const PER_PAGE: usize = 50;
 
-/// The periods the list may show, in days; the second one opens.
-const PERIODS: [i32; 3] = [30, 90, DAYS_KEPT];
+/// The periods the list may show besides everything that is kept, in days, the one that
+/// opens last.
+const PERIODS: [u16; 2] = [30, 90];
 
 /// The addresses of the page and of its actions.
 pub(crate) fn routes() -> Router<AppState> {
@@ -106,11 +108,31 @@ fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
+/// The periods the list shows while the counts are kept for `kept` days.
+fn periods_of(kept: KeptDays) -> Vec<u16> {
+    PERIODS
+        .into_iter()
+        .filter(|days| *days < kept.get())
+        .chain([kept.get()])
+        .collect()
+}
+
+/// How many days the counts are kept, read where blocking is allowed; Elzevir's own number
+/// when it cannot be read.
+fn kept_days(state: &AppState) -> KeptDays {
+    state
+        .catalog_settings
+        .as_ref()
+        .and_then(|store| store.catalog_settings().ok())
+        .map(|settings| settings.missed_days_in_force())
+        .unwrap_or_default()
+}
+
 /// The period and the page asked for, and what the action that led here did.
 #[derive(Debug, Default, Deserialize)]
 struct ListQuery {
     #[serde(default)]
-    dias: Option<i32>,
+    dias: Option<u16>,
     #[serde(default)]
     pagina: Option<usize>,
     /// The term just marked as noise.
@@ -137,15 +159,17 @@ async fn list(
         Ok(admitted) => admitted,
         Err(refused) => return *refused,
     };
-    let days = query
-        .dias
-        .filter(|days| PERIODS.contains(days))
-        .unwrap_or(PERIODS[1]);
-    // The period includes today.
-    let since = today(&state).saturating_sub(Span::new().days(days - 1));
+    let today = today(&state);
     let index = Arc::clone(&state.inner.opac.index);
     let asked = query.pagina.unwrap_or(1).max(1);
+    let (asked_days, worker_state) = (query.dias, state.clone());
     let read = move || {
+        let kept = kept_days(&worker_state);
+        let days = asked_days
+            .filter(|days| periods_of(kept).contains(days))
+            .unwrap_or_else(|| kept.get().min(PERIODS[1]));
+        // The period includes today; a shorter one just chosen holds before its deletion.
+        let since = today.saturating_sub(Span::new().days(i32::from(days) - 1));
         let terms = |page: usize| {
             book.missed_terms(since, (page - 1).saturating_mul(PER_PAGE), PER_PAGE)
                 .ok()
@@ -163,9 +187,10 @@ async fn list(
                 (row, found.ok().map(|found| found.total))
             })
             .collect::<Vec<_>>();
-        Some((rows, total, page))
+        Some((rows, total, (page, days, kept)))
     };
-    let Ok(Some((rows, total, page))) = tokio::task::spawn_blocking(read).await else {
+    let Ok(Some((rows, total, (page, days, kept)))) = tokio::task::spawn_blocking(read).await
+    else {
         return unavailable();
     };
     let t = &state.inner.i18n;
@@ -175,7 +200,7 @@ async fn list(
     render(&MissedSearchesPage {
         t,
         csrf: &session.csrf,
-        periods: periods(t, days),
+        periods: periods(t, kept, days),
         days,
         page,
         total: t.get_numbers("missed-total", &[("count", count(total))]),
@@ -188,21 +213,36 @@ async fn list(
         next: (page.saturating_mul(PER_PAGE) < total).then(|| address(page + 1)),
         notice: notice(t, &query),
         marked: query.ruido,
+        kept: kept_text(&state, &session, kept),
     })
 }
 
-fn periods(t: &I18n, shown: i32) -> Vec<MissedPeriodView> {
-    PERIODS
-        .iter()
+fn periods(t: &I18n, kept: KeptDays, shown: u16) -> Vec<MissedPeriodView> {
+    periods_of(kept)
+        .into_iter()
+        .filter(|days| *days > 0)
         .map(|days| MissedPeriodView {
             href: format!("{PATH}?dias={days}"),
-            text: t.get_numbers(
-                "missed-period-days",
-                &[("days", u64::from(days.unsigned_abs()))],
-            ),
-            current: *days == shown,
+            text: t.get_numbers("missed-period-days", &[("days", u64::from(days))]),
+            current: days == shown,
         })
         .collect()
+}
+
+/// For how long the counts are kept, and the choice for whoever may change it (item 21).
+fn kept_text(state: &AppState, session: &ActiveSession, kept: KeptDays) -> MissedKeptView {
+    let t = &state.inner.i18n;
+    let key = if kept.get() == 0 {
+        "missed-kept-nothing"
+    } else {
+        "missed-kept"
+    };
+    MissedKeptView {
+        text: t.get_with(key, "value", &crate::missed_days::period_text(t, kept)),
+        choice: (state.catalog_settings.is_some()
+            && session.identity.can(Permission::CatalogPolicy))
+        .then(|| format!("{}#buscas", crate::opac_rules::PAGE)),
+    }
 }
 
 /// What the last action did, from the address it led to.
@@ -259,13 +299,20 @@ async fn noise_list(
         Ok(admitted) => admitted,
         Err(refused) => return *refused,
     };
-    let Ok(Ok(terms)) = tokio::task::spawn_blocking(move || book.noise_terms()).await else {
+    let worker_state = state.clone();
+    let read = move || Some((book.noise_terms().ok()?, kept_days(&worker_state)));
+    let Ok(Some((terms, kept))) = tokio::task::spawn_blocking(read).await else {
         return unavailable();
     };
     let t = &state.inner.i18n;
     render(&MissedNoisePage {
         t,
         csrf: &session.csrf,
+        intro: t.get_with(
+            "missed-noise-intro",
+            "value",
+            &crate::missed_days::period_text(t, kept),
+        ),
         total: t.get_numbers("missed-noise-total", &[("count", count(terms.len()))]),
         rows: terms
             .into_iter()
@@ -288,7 +335,7 @@ struct NoiseForm {
     #[serde(default)]
     contar: Option<String>,
     #[serde(default)]
-    dias: Option<i32>,
+    dias: Option<u16>,
     #[serde(default)]
     pagina: Option<usize>,
     #[serde(default)]
