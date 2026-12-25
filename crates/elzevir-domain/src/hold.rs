@@ -2,6 +2,8 @@
 //! Whether a patron may place a hold, and where it may be picked up
 //! (docs/specs/circulation/holds.md).
 
+use std::collections::BTreeSet;
+
 use elzevir_data::RuleKind;
 use jiff::civil::Date;
 
@@ -18,6 +20,15 @@ use crate::policy::HoldPlacer;
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
 pub struct HoldId(pub i64);
+
+/// Surrogate key of a request that any of several titles meets
+/// (docs/specs/circulation/any-edition.md).
+///
+/// Koha: `Koha::HoldGroup`
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub struct RequestId(pub i64);
 
 /// A hold set aside for its patron.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,8 +68,24 @@ pub enum QueueState {
     Suspended,
     /// Keeping its place, but its first day has not come (Koha: `reservedate` ahead).
     Later,
+    /// Keeping its place, but no Item fills it: another hold of the same request is set aside
+    /// (Koha: `Koha::HoldGroup::skip_non_target_holds_query`).
+    PassedOver,
     /// Set aside for its patron.
     Found(Found),
+}
+
+impl QueueState {
+    /// The state of a hold set aside as `found`, or else of one that stands as `in_queue`
+    /// ([`crate::hold_days::state_in_queue`]) and whose request may have another hold set aside.
+    #[must_use]
+    pub const fn of(found: Option<Found>, in_queue: Self, other_set_aside: bool) -> Self {
+        match (found, in_queue, other_set_aside) {
+            (Some(found), _, _) => Self::Found(found),
+            (None, Self::Queued, true) => Self::PassedOver,
+            (None, in_queue, _) => in_queue,
+        }
+    }
 }
 
 /// A hold in an Instance's queue, as `hold_for_item` sees it.
@@ -141,12 +168,13 @@ pub fn kept_from_holds(
 }
 
 /// The hold the Item answers, if any: a hold already set aside with it, or else the first
-/// hold in the queue the rules let it fill, passing over suspended holds, holds for a later day
-/// and holds picked up where it may not travel from where it is. `queue` holds the Instance's holds, and
-/// `kept_out` is [`kept_from_holds`] of the Item.
+/// hold in the queue the rules let it fill, passing over suspended holds, holds for a later day,
+/// holds whose request has another hold set aside, and holds picked up where it may not travel
+/// from where it is. `queue` holds the Instance's holds, and `kept_out` is [`kept_from_holds`]
+/// of the Item.
 ///
 /// Koha: `C4::Reserves::CheckReserves` and `_Findgroupreserve` (`suspend = 0`; without the
-/// holds queue, `LocalHoldsPriority`, item groups and hold groups; `TrapHoldsOnOrder` on).
+/// holds queue, `LocalHoldsPriority` and item groups; `TrapHoldsOnOrder` on).
 #[must_use]
 pub fn hold_for_item(
     rules: &[CirculationRule],
@@ -167,7 +195,10 @@ pub fn hold_for_item(
         match hold.state {
             QueueState::Found(Found::Waiting) => return Some(HoldMatch::Waiting(hold.id)),
             QueueState::Found(Found::InTransit) => return Some(HoldMatch::InTransit(hold.id)),
-            QueueState::Queued | QueueState::Suspended | QueueState::Later => {}
+            QueueState::Queued
+            | QueueState::Suspended
+            | QueueState::Later
+            | QueueState::PassedOver => {}
         }
     }
     candidates
@@ -462,6 +493,21 @@ pub struct CurrentHold {
     pub policy: Option<PolicyId>,
     /// The day it was placed.
     pub placed_on: Date,
+    /// The request for any of several titles it is part of.
+    pub request: Option<RequestId>,
+}
+
+/// How many holds `holds` are for the limits: those of one request are one
+/// (docs/specs/circulation/any-edition.md, item 6).
+///
+/// Koha: `Koha::Holds::count_holds`, the count of `CanItemBeReserved`.
+#[must_use]
+pub fn count_holds<'a>(holds: impl IntoIterator<Item = &'a CurrentHold>) -> usize {
+    let mut requests = BTreeSet::new();
+    holds
+        .into_iter()
+        .filter(|hold| hold.request.is_none_or(|request| requests.insert(request)))
+        .count()
 }
 
 /// An Item of the Instance asked for.
@@ -674,7 +720,7 @@ pub fn check_hold(
     if !serves {
         return Err(HoldRefusal::PickupNotValid);
     }
-    check_patron(facts.patron, facts.holds.len(), settings)?;
+    check_patron(facts.patron, count_holds(facts.holds), settings)?;
     if facts.closed.contains(&pickup) {
         return Err(HoldRefusal::TitleAtPickup);
     }
@@ -955,7 +1001,7 @@ pub(crate) fn may_answer(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) ->
 /// limits are not checked.
 ///
 /// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches` off,
-/// no age restriction, no recalls, no hold groups; every branch is a pickup location).
+/// no age restriction, no recalls; every branch is a pickup location).
 fn check_item(
     facts: &HoldRequestFacts<'_>,
     ShelvedItem {
@@ -983,18 +1029,12 @@ fn check_item(
         if perl_whole(per_record) == 0 {
             return Err(HoldRefusal::NoReservesAllowed);
         }
-        let on_record = holds
-            .iter()
-            .filter(|hold| hold.instance == facts.instance)
-            .count();
+        let on_record = count_holds(holds.iter().filter(|hold| hold.instance == facts.instance));
         if let Some(limit) = reaches(Some(per_record), on_record) {
             return Err(HoldRefusal::TooManyHoldsForThisRecord { limit });
         }
     }
-    let today = holds
-        .iter()
-        .filter(|hold| hold.placed_on == facts.today)
-        .count();
+    let today = count_holds(holds.iter().filter(|hold| hold.placed_on == facts.today));
     if let Some(limit) = reaches(
         rule_value(facts.rules, RuleKind::HoldsPerDay, &scope),
         today,
@@ -1009,10 +1049,11 @@ fn check_item(
             return Err(HoldRefusal::NoReservesAllowed);
         }
         let policy = allowed.and_then(|rule| rule.scope.policy);
-        let counted = holds
-            .iter()
-            .filter(|hold| policy.is_none() || hold.policy == policy)
-            .count();
+        let counted = count_holds(
+            holds
+                .iter()
+                .filter(|hold| policy.is_none() || hold.policy == policy),
+        );
         if let Some(limit) = reaches(Some(allowed_value), counted) {
             return Err(HoldRefusal::TooManyReserves { limit });
         }
@@ -1023,7 +1064,7 @@ fn check_item(
     };
     if let Some(limit) = reaches(
         rule_value(facts.rules, RuleKind::MaxHolds, &total_scope),
-        holds.len(),
+        count_holds(holds),
     ) {
         return Err(HoldRefusal::TooManyReserves { limit });
     }
@@ -1163,6 +1204,7 @@ mod tests {
             item: item.map(|(id, _)| ItemId(id)),
             policy: item.map(|(_, policy)| policy),
             placed_on,
+            request: None,
         }
     }
 
