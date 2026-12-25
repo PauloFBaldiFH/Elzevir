@@ -18,6 +18,7 @@ use elzevir_app::staff_preferences::{
     StoredPreferences, sound_in_force,
 };
 use elzevir_domain::language::Language;
+use elzevir_domain::staff_policy::FirstWeekday;
 use elzevir_web_templates::StaffPreferences;
 use serde::Deserialize;
 
@@ -109,6 +110,20 @@ pub(crate) fn sound(state: &AppState, preferences: &Preferences) -> Sound {
     sound_in_force(preferences.sound, with_sounds)
 }
 
+/// The day the library's calendars start the week on, for the accounts that chose nothing.
+fn library_weekday(state: &AppState) -> FirstWeekday {
+    let number = state.inner.first_weekday.load(Ordering::Relaxed);
+    let day = FirstWeekday::ALL.get(usize::from(number)).copied();
+    day.unwrap_or(FirstWeekday::Sunday)
+}
+
+/// The day the account's calendars start the week on (item 31).
+pub(crate) fn first_weekday(state: &AppState, preferences: &Preferences) -> FirstWeekday {
+    preferences
+        .first_weekday
+        .unwrap_or_else(|| library_weekday(state))
+}
+
 /// What the page's root element says for the style sheet (item 10) and for the sounds of
 /// the desk (item 25), with its leading space.
 pub(crate) fn root_attributes(preferences: &Preferences, sound: Sound) -> String {
@@ -189,6 +204,18 @@ fn drawn<'a>(
             .collect(),
         library_language: state.library_language().own_name(),
         sound: chosen.sound.map_or("", Sound::as_str),
+        weekdays: FirstWeekday::ALL
+            .into_iter()
+            .map(|day| {
+                let number = day.koha_name();
+                let name = t.get(&format!("calendar-weekday-{number}"));
+                (number, name, chosen.first_weekday == Some(day))
+            })
+            .collect(),
+        library_weekday: t.get(&format!(
+            "calendar-weekday-{}",
+            library_weekday(state).koha_name()
+        )),
         library_sounds: state.inner.desk_sounds.load(Ordering::Relaxed),
     }
 }
@@ -209,6 +236,8 @@ struct Sent {
     lingua: String,
     #[serde(default)]
     som: String,
+    #[serde(default)]
+    semana: String,
     /// Present on "Back to the standard".
     padrao: Option<String>,
 }
@@ -226,6 +255,7 @@ impl Sent {
             opening_view: chosen(&self.vista, OpeningView::parse)?,
             language: chosen(&self.lingua, Language::from_tag)?,
             sound: chosen(&self.som, Sound::parse)?,
+            first_weekday: chosen(&self.semana, FirstWeekday::from_koha)?,
         })
     }
 }
