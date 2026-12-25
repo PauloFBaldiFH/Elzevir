@@ -372,7 +372,7 @@ async fn answer(state: &AppState, reading: &Reading, typed: &Typed) -> Response 
         Ok(page) => page,
         Err(error) => return not_open(state, reading, error),
     };
-    let (view, page) = match view.within(page.result.lines) {
+    let (view, page) = match view.within(page.result.lines.unwrap_or(0)) {
         // Only a form written by hand asks for a page past the end.
         Some(last) => match reading.page(state, last.window()).await {
             Ok(page) => (last, page),
@@ -397,7 +397,7 @@ async fn answer(state: &AppState, reading: &Reading, typed: &Typed) -> Response 
             let whole = ReportPage {
                 heads: content.heads.clone(),
                 lines: content.lines.clone(),
-                total: page.result.lines,
+                total: page.result.lines.unwrap_or(0),
                 totals: content.totals.clone(),
                 drawn,
                 branches: content.branches.clone(),
