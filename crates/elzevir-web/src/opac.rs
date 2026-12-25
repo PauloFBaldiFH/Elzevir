@@ -645,6 +645,8 @@ pub(crate) struct BesideRows {
     covers: BTreeMap<InstanceId, ShownCover>,
     /// What it says of the copies on the way.
     on_the_way: BTreeMap<i64, String>,
+    /// The ways to the full text (docs/specs/opac/full-text.md, item 2).
+    full_text: Arc<elzevir_app::full_text::FullText>,
 }
 
 impl BesideRows {
@@ -655,6 +657,7 @@ impl BesideRows {
                 .and_then(|covers| covers.main_covers(instances).ok())
                 .unwrap_or_default(),
             on_the_way: crate::opac_on_order::texts(state, instances),
+            full_text: state.full_text(),
         }
     }
 }
@@ -673,7 +676,10 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
         call_number: row.hit.call_number.clone(),
         items: row.items,
         available: row.available,
-        online: row.online.clone(),
+        online: row.online.as_ref().map(|address| {
+            let proxy = beside.full_text.proxy.as_ref();
+            (proxy.and_then(|proxy| proxy.through(address))).unwrap_or_else(|| address.clone())
+        }),
         cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
         sketch: covers
             .get(&row.hit.instance)
@@ -865,6 +871,7 @@ pub(crate) async fn record_page(
             let origin = crate::catalog::request_origin(&state, headers);
             let page = render(&OpacRecord {
                 t,
+                resolver: state.resolver_link(t, &record.told),
                 told: record.told.at(origin.as_deref(), id, covers.first()),
                 title: &record.title,
                 work_id: record.work.0,
@@ -1138,14 +1145,19 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             .chain(instance.typed_notes.iter().map(String::as_str))
             .collect(),
         contents: notes(&instance.notes, |kind| kind == NoteKind::Contents),
-        online: online_links(&instance.electronic_locations, false),
-        related: online_links(&instance.electronic_locations, true),
+        online: online_links(state, &instance.electronic_locations, false),
+        related: online_links(state, &instance.electronic_locations, true),
     }
 }
 
 /// The electronic locations of `locations` that are related resources, or else those that
 /// are the resource itself, in order (search-and-record.md, items 22 and 23).
-fn online_links(locations: &[ElectronicLocation], related: bool) -> Vec<OnlineLink<'_>> {
+fn online_links<'a>(
+    state: &AppState,
+    locations: &'a [ElectronicLocation],
+    related: bool,
+) -> Vec<OnlineLink<'a>> {
+    let full_text = state.full_text();
     locations
         .iter()
         .filter_map(|location| {
@@ -1159,6 +1171,8 @@ fn online_links(locations: &[ElectronicLocation], related: bool) -> Vec<OnlineLi
             Some(OnlineLink {
                 address: &location.address,
                 link: location.is_link(),
+                through: (full_text.proxy.as_ref())
+                    .and_then(|proxy| proxy.through(&location.address)),
                 notes,
             })
         })

@@ -625,3 +625,37 @@ fn a_saved_carousel_stays_even_when_it_is_the_old_default() {
     upgrade(&db);
     assert_eq!(store.appearance().unwrap().carousel, old);
 }
+
+/// docs/specs/opac/full-text.md, item 10.
+#[test]
+fn the_ways_to_the_full_text_are_saved_over_the_version_read() {
+    use elzevir_app::full_text::{FullText, Proxy, Resolver};
+    use elzevir_app::material::ContentKind;
+
+    let (_dir, store, _db) = institution();
+    let before = store.appearance().unwrap();
+    assert_eq!(before.full_text, FullText::default());
+    let kinds = vec![ContentKind::Serial, ContentKind::Dataset];
+    let ways = FullText {
+        proxy: Proxy::typed("https://p.example/?u={url}", "a.example b.example").unwrap(),
+        resolver: Resolver::typed("https://r.example/", "Texto", kinds).unwrap(),
+    };
+    let save = |actor, full_text: &FullText, row_version| {
+        let full_text = full_text.clone();
+        let command = AppearanceCommand::FullText {
+            full_text,
+            row_version,
+        };
+        AppearanceSettings::change(&store, actor, command)
+    };
+    assert!(save(CLERK, &ways, before.row_version).is_err());
+    assert_eq!(
+        save(ADMIN, &ways, before.row_version),
+        Ok(AppearanceOutput::Done)
+    );
+    assert_eq!(store.appearance().unwrap().full_text, ways);
+    assert_eq!(
+        save(ADMIN, &FullText::default(), before.row_version),
+        Err(AppearanceError::Refused(AppearanceRefusal::Stale))
+    );
+}

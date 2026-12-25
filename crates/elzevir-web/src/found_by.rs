@@ -16,6 +16,7 @@ pub(crate) struct Told {
     schema: Map<String, Value>,
     description: String,
     coins: String,
+    content: Option<ContentKind>,
 }
 
 impl Told {
@@ -25,7 +26,18 @@ impl Told {
             schema: schema_org(instance),
             description: description(instance),
             coins: attribute(&Cited::of(instance)),
+            content: instance.material.content,
         }
+    }
+
+    /// What it says of itself to a link resolver.
+    pub(crate) fn keys(&self) -> &str {
+        &self.coins
+    }
+
+    /// Its kind of content.
+    pub(crate) const fn content(&self) -> Option<ContentKind> {
+        self.content
     }
 
     /// The same with the addresses of record `id` and of its `cover`, for a reader who

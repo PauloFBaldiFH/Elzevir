@@ -4,9 +4,10 @@
 //! (docs/specs/catalog/complete-bibframe.md, items 14 and 15).
 
 use elzevir_domain::statement::{Description, Value};
+use serde::{Deserialize, Serialize};
 
 /// The kind of content, after the Work's classes and `bf:content`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ContentKind {
     /// `bf:Text`, `txt`.
     Text,

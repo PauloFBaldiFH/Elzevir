@@ -1,3 +1,4 @@
+-- Undo migration 392 (the ways to the full text, whose columns go with `appearance` below).
 -- Undo migration 391 (what an account of some branches does not do for the others).
 ALTER TABLE staff_settings DROP COLUMN transfers_need_every_branch;
 ALTER TABLE staff_settings DROP COLUMN requests_of_own_branches;
