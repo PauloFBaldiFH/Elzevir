@@ -371,6 +371,7 @@ fn loan_line(
         on_site: loan.on_site,
         new: lent == Some(loan.barcode.as_str()),
         claimed: false,
+        offline: None,
     }
 }
 

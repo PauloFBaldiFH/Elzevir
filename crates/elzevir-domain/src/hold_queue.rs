@@ -2,6 +2,8 @@
 //! Moving a hold in the queue of its title (docs/specs/circulation/holds.md, items 55 to
 //! 58).
 
+use std::num::NonZeroU32;
+
 use crate::hold::HoldId;
 
 /// Why a hold does not move in the queue.
@@ -88,20 +90,40 @@ pub fn move_in_queue(
     Ok(QueueMoved { order, passed })
 }
 
-/// Holds for each Item in circulation above which a queue calls for more Items
-/// (docs/specs/circulation/holds.md, item 61). `W4-01` makes it a choice of the library.
+/// Holds for each Item in circulation above which a queue calls for more Items, as the
+/// library chose (docs/specs/circulation/holds.md, item 61). Never zero.
 ///
 /// Koha: `HoldRatioDefault`
-pub const HOLDS_PER_ITEM: u32 = 3;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HoldsPerItem(NonZeroU32);
+
+impl HoldsPerItem {
+    /// The number chosen; zero stands for one.
+    ///
+    /// Koha: `circ/reserveratios.pl` ("prevent division by zero")
+    #[must_use]
+    pub const fn chosen(number: u32) -> Self {
+        match NonZeroU32::new(number) {
+            Some(number) => Self(number),
+            None => Self(NonZeroU32::MIN),
+        }
+    }
+
+    /// The number.
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.0.get()
+    }
+}
 
 /// How many Items, besides the `copies` in circulation, bring a queue of `queued` holds
-/// down to [`HOLDS_PER_ITEM`] for each; `None` when it is there already.
+/// down to `limit` for each; `None` when it is there already.
 ///
 /// Koha: `circ/reserveratios.pl` (`copies_to_buy`)
 #[must_use]
-pub fn items_to_buy(queued: u32, copies: u32) -> Option<u32> {
+pub fn items_to_buy(queued: u32, copies: u32, limit: HoldsPerItem) -> Option<u32> {
     queued
-        .div_ceil(HOLDS_PER_ITEM)
+        .div_ceil(limit.get())
         .checked_sub(copies)
         .filter(|more| *more > 0)
 }
@@ -160,21 +182,46 @@ mod tests {
     }
 
     #[test]
-    fn a_queue_past_three_holds_for_each_item_calls_for_more() {
-        for (queued, copies, more) in [
-            (0, 0, None),
-            (1, 0, Some(1)),
-            (3, 1, None),
-            (4, 1, Some(1)),
-            (7, 1, Some(2)),
-            (6, 2, None),
-            (3, 5, None),
+    fn a_queue_past_the_number_chosen_for_each_item_calls_for_more() {
+        for (queued, copies, limit, more) in [
+            (0, 0, 3, None),
+            (1, 0, 3, Some(1)),
+            (3, 1, 3, None),
+            (4, 1, 3, Some(1)),
+            (7, 1, 3, Some(2)),
+            (6, 2, 3, None),
+            (3, 5, 3, None),
+            (4, 1, 5, None),
+            (2, 1, 1, Some(1)),
+            // Zero is read as one, as in Koha.
+            (2, 1, 0, Some(1)),
+            (2, 2, 0, None),
+            (u32::MAX, 0, u32::MAX, Some(1)),
         ] {
-            assert_eq!(items_to_buy(queued, copies), more, "{queued} for {copies}");
+            assert_eq!(
+                items_to_buy(queued, copies, HoldsPerItem::chosen(limit)),
+                more,
+                "{queued} for {copies}, up to {limit}"
+            );
         }
     }
 
     proptest! {
+        #[test]
+        fn the_items_to_buy_are_the_fewest_that_bring_the_queue_down(
+            queued in 0_u32..500, copies in 0_u32..50, limit in 0_u32..20,
+        ) {
+            let limit = HoldsPerItem::chosen(limit);
+            let enough = |items: u32| queued <= items * limit.get();
+            match items_to_buy(queued, copies, limit) {
+                None => prop_assert!(enough(copies)),
+                Some(more) => {
+                    prop_assert!(enough(copies + more));
+                    prop_assert!(!enough(copies + more - 1));
+                }
+            }
+        }
+
         #[test]
         fn a_move_keeps_every_hold_and_the_order_of_the_others(
             length in 1_u32..40, from in 1_u32..40, to in 0_u32..60,

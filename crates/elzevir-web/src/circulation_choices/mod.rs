@@ -301,6 +301,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::EnrolmentsEnding { now, after } => {
             return counts(t, "choice-preview-ending-soon", now, after, &shown_value);
         }
+        Impact::LongQueues { now, after } => {
+            return counts(t, "choice-preview-long-queues", now, after, &shown_value);
+        }
         Impact::LoansNotRenewing { now, after } => {
             return counts(t, "choice-preview-not-renewing", now, after, &shown_value);
         }
@@ -447,10 +450,15 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::AskBranch => rows.staff.ask_branch.is_some(),
         ChoiceKey::BranchByNetwork => rows.staff.branch_by_network.is_some(),
         ChoiceKey::BranchOnlyFromNetwork => rows.staff.branch_only_from_network.is_some(),
+        ChoiceKey::LoanRulesAtSessionBranch => rows.staff.loan_rules_at_session_branch.is_some(),
+        ChoiceKey::OverdueNoticesAtSessionBranch => {
+            rows.staff.overdue_notices_at_session_branch.is_some()
+        }
         ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
         ChoiceKey::OwnBranchItems => rows.staff.own_branch_items.is_some(),
+        ChoiceKey::PatronSuggestions => rows.staff.patron_suggestions.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
@@ -493,7 +501,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ConfirmRentalFee => row.confirm_rental_fee.is_some(),
         ChoiceKey::ListAsksDebtOnce => row.list_asks_debt_once.is_some(),
         ChoiceKey::TitleHoldFee => row.title_hold_fee.is_some(),
+        ChoiceKey::HoldsPerItem => row.holds_per_item.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
+        ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
+        ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
@@ -697,7 +708,8 @@ fn page(
     let t = &state.inner.i18n;
     let mut groups: Vec<ChoiceGroupShown> = Vec::new();
     let mut group_keys: Vec<&str> = Vec::new();
-    for choice in ChoiceKey::ALL {
+    let there = |choice: &ChoiceKey| state.modules.has_choice(choice.info().key);
+    for choice in ChoiceKey::ALL.into_iter().filter(there) {
         let group = choice.info().group;
         let one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),

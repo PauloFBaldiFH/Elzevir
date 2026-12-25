@@ -8,6 +8,7 @@ use elzevir_app::assistant::{
     ReportAsk, ReportEntry, ReportField, ReportId, ReportLink, ReportLook, ReportPrepared,
     ReportRows, ReportShape, ReportShelf, ReportShown,
 };
+use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::reports::compiler::Given;
 use elzevir_app::reports::definition::{self, Checked, Choice, Show};
 use elzevir_app::reports::model::EntityId;
@@ -28,6 +29,8 @@ pub(crate) struct Shelf<'a> {
     pub(crate) t: &'a I18n,
     pub(crate) reader: &'a dyn ReportReader,
     pub(crate) identity: &'a StaffIdentity,
+    /// The modules the library has: the fields of the others are not offered.
+    pub(crate) modules: ModuleSwitches,
 }
 
 impl Shelf<'_> {
@@ -93,7 +96,7 @@ impl ReportShelf for Shelf<'_> {
         let (t, entity) = (self.t, id.entity());
         let may = &self.identity.permissions;
         let fields: Vec<_> = (entity.fields.iter())
-            .filter(|field| vocabulary::visible(field, may))
+            .filter(|field| vocabulary::visible(field, may, &self.modules))
             .collect();
         let choices: Vec<_> = (fields.iter())
             .filter_map(|field| Choice::of(id, field.kind))

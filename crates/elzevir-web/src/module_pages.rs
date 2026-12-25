@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse,
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse,
     RepositoryUse,
 };
 use elzevir_app::staff::Permission;
@@ -64,6 +64,7 @@ fn unavailable() -> Response {
 const fn name_key(module: Module) -> &'static str {
     match module {
         Module::Repository => "module-repository",
+        Module::Offline => "module-offline",
     }
 }
 
@@ -71,17 +72,21 @@ const fn name_key(module: Module) -> &'static str {
 const fn about_key(module: Module) -> &'static str {
     match module {
         Module::Repository => "module-repository-about",
+        Module::Offline => "module-offline-about",
     }
 }
 
 /// What leaves the library's pages, or comes back to them, with the module (item 23).
 fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
-    let ModuleUse::Repository(RepositoryUse {
+    let RepositoryUse {
         published,
         drafts,
         files,
         only_for_deposit,
-    }) = *kept;
+    } = match *kept {
+        ModuleUse::Repository(kept) => kept,
+        ModuleUse::Offline(kept) => return offline_changes(t, kept, on),
+    };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
         either("module-repository-on", "module-repository-off"),
@@ -103,6 +108,36 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
     lines
 }
 
+/// The same for the offline desks (docs/specs/circulation/offline.md, item 27).
+fn offline_changes(t: &I18n, kept: OfflineUse, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-offline-on")];
+    }
+    let mut lines = vec![t.get_numbers("module-offline-off", &[("files", kept.files)])];
+    lines.extend(open_lines(t, kept.waiting, kept.received));
+    lines
+}
+
+/// The lines that keep the module from being switched off; `None` when there is none.
+fn open_lines(t: &I18n, waiting: u64, received: u64) -> Option<String> {
+    (waiting + received > 0).then(|| {
+        t.get_numbers(
+            "module-offline-open",
+            &[("waiting", waiting), ("received", received)],
+        )
+    })
+}
+
+/// The page where what keeps a module from being switched off is settled.
+fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
+    match kept {
+        ModuleUse::Offline(kept) if kept.waiting + kept.received > 0 => {
+            Some((crate::offline::PATH, t.get("module-offline-way")))
+        }
+        ModuleUse::Offline(_) | ModuleUse::Repository(_) => None,
+    }
+}
+
 /// A module as the page shows it; with what it keeps, the preview of switching it.
 fn view(t: &I18n, state: ModuleState, kept: Option<&ModuleUse>) -> ModuleView {
     let name = t.get(name_key(state.module));
@@ -118,6 +153,7 @@ fn view(t: &I18n, state: ModuleState, kept: Option<&ModuleUse>) -> ModuleView {
             lines: changes(t, kept, on),
             on,
             row_version: state.row_version,
+            way: way(t, kept).filter(|_| !on),
             button: t.get_with(either("modules-do-on", "modules-do-off"), "module", &name),
         }),
         name,
@@ -240,12 +276,15 @@ async fn change(
     match changed {
         Ok(Ok(())) => Redirect::to(&format!("{PAGE}?feito={}", module.info().key)).into_response(),
         Ok(Err(ModuleError::Refused(refusal))) => {
-            let key = match refusal {
-                ModuleRefusal::Stale => "modules-error-stale",
-                ModuleRefusal::Already { on: true } => "modules-error-already-on",
-                ModuleRefusal::Already { on: false } => "modules-error-already-off",
+            let t = &state.inner.i18n;
+            let said = match refusal {
+                ModuleRefusal::Stale => t.get("modules-error-stale"),
+                ModuleRefusal::Already { on: true } => t.get("modules-error-already-on"),
+                ModuleRefusal::Already { on: false } => t.get("modules-error-already-off"),
+                ModuleRefusal::OfflineLines { waiting, received } => {
+                    open_lines(t, waiting, received).unwrap_or_default()
+                }
             };
-            let said = state.inner.i18n.get(key);
             page(&state, &session, port, Some(module), None, Some(said)).await
         }
         Ok(Err(ModuleError::Denied)) => crate::refusal::lacks(&[Permission::System]),

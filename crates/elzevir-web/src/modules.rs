@@ -9,6 +9,7 @@ use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
+use elzevir_app::offline::OfflineDesk;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
 use elzevir_data::module::Module;
 
@@ -20,6 +21,7 @@ pub(crate) struct Modules {
     switches: ModuleSwitches,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
+    offline: Option<crate::offline::Desks>,
     /// Where the library switches them.
     pub(crate) settings: Option<Arc<dyn ModuleSettings>>,
 }
@@ -35,8 +37,24 @@ impl Modules {
         self.desk.as_ref().filter(|_| self.repository_is_on())
     }
 
+    /// What the desks did without the server.
+    pub(crate) fn offline(&self) -> Option<&crate::offline::Desks> {
+        let on = self.switches.is_on(Module::Offline);
+        self.offline.as_ref().filter(|_| on)
+    }
+
     fn repository_is_on(&self) -> bool {
         self.switches.is_on(Module::Repository)
+    }
+
+    /// Whether the choice `key` of the policy is there: the ones of a module go with it.
+    pub(crate) fn has_choice(&self, key: &str) -> bool {
+        Module::of_choice(key).is_none_or(|module| self.switches.is_on(module))
+    }
+
+    /// Whether the permission `name` may be given: the ones of a module go with it.
+    pub(crate) fn has_permission(&self, name: &str) -> bool {
+        Module::of_permission(name).is_none_or(|module| self.switches.is_on(module))
     }
 
     /// Whether the hub `key` is there: the hub of a module goes with it.
@@ -75,6 +93,14 @@ impl AppState {
     #[must_use]
     pub fn with_repository_desk(mut self, port: Arc<dyn RepositoryDesk>) -> Self {
         self.modules.desk = Some(repository_staff::Desk::new(port));
+        self
+    }
+
+    /// Lets the staff send what a desk did without the server
+    /// (docs/specs/circulation/offline.md, item 29).
+    #[must_use]
+    pub fn with_offline_desk(mut self, port: Arc<dyn OfflineDesk>) -> Self {
+        self.modules.offline = Some(crate::offline::Desks::new(port));
         self
     }
 

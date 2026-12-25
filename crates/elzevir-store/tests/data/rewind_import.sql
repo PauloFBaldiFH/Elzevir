@@ -1,7 +1,20 @@
--- Undo migration 384 (the choices about the fees of loans).
+-- Undo migration 388 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
+-- Undo migration 387 (the permission and the choices of the offline desks).
+DROP INDEX offline_lines_by_file;
+ALTER TABLE circulation_settings DROP COLUMN offline_payments;
+ALTER TABLE circulation_settings DROP COLUMN offline_oldest_days;
+DELETE FROM staff_permissions WHERE permission = 'offline_operations';
+DELETE FROM staff_profile_permissions WHERE permission = 'offline_operations';
+-- Undo migration 386 (the holds for each Item above which a queue is long).
+ALTER TABLE circulation_settings DROP COLUMN holds_per_item;
+-- Undo migration 385 (the suggestions in the search of patrons).
+ALTER TABLE staff_settings DROP COLUMN patron_suggestions;
+-- Undo migration 384 (which screens of rules open at the branch of the session).
+ALTER TABLE staff_settings DROP COLUMN overdue_notices_at_session_branch;
+ALTER TABLE staff_settings DROP COLUMN loan_rules_at_session_branch;
 -- Undo migration 383 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
