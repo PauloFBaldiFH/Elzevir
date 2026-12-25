@@ -10,6 +10,7 @@ use axum::extract::{Multipart, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::koha_migration::{ServerLeftOut, ServerNote};
+use elzevir_app::server_discovery::{Evidence, starting_list};
 use elzevir_app::source_servers::{
     ListFormat, ListLine, ListRead, ListUnreadable, MAX_LIST_BYTES, MAX_LIST_SERVERS,
     ServerCommand, ServerEntry, ServerOutput, SourceServer, Standing, compact, read_compact,
@@ -100,6 +101,27 @@ fn page(
     (status, body).into_response()
 }
 
+/// `GET /equipe/admin/servidores/lista-inicial`: the public servers that come with Elzevir,
+/// none of them ticked (item 40a).
+pub(super) async fn starting(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let (session, port) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let servers = match servers(&port).await {
+        Ok(servers) => servers,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    match starting_list() {
+        Ok(list) => {
+            let preview = previewed(t, &list.read, &servers, &list.evidence);
+            page(&state, &session, None, Some(preview))
+        }
+        Err(why) => page(&state, &session, Some(unreadable(t, &why)), None),
+    }
+}
+
 /// The token and the file of an upload; the file is `None` when it is too big.
 async fn sent(form: &mut Multipart) -> Option<(String, Option<Vec<u8>>)> {
     let mut token = String::new();
@@ -148,7 +170,7 @@ pub(super) async fn preview(
     let t = &state.inner.i18n;
     match read {
         Ok(read) => {
-            let preview = previewed(t, &read, &servers);
+            let preview = previewed(t, &read, &servers, &[]);
             page(&state, &session, None, Some(preview))
         }
         Err(why) => page(&state, &session, Some(unreadable(t, &why)), None),
@@ -193,7 +215,7 @@ pub(super) async fn confirm(
             Ok(servers) => servers,
             Err(response) => return *response,
         };
-        let preview = previewed(t, &read, &servers);
+        let preview = previewed(t, &read, &servers, &[]);
         let text = t.get("sources-import-none-chosen");
         return page(&state, &session, Some(text), Some(preview));
     };
@@ -209,12 +231,21 @@ pub(super) async fn confirm(
 }
 
 /// What the file brings, in words: the new servers, those already here and the problems.
-fn previewed(t: &I18n, read: &ListRead, servers: &[SourceServer]) -> ServerPreview {
+/// `evidence` is what the starting list knows of each line; any other file has none, and its
+/// servers come ticked.
+fn previewed(
+    t: &I18n,
+    read: &ListRead,
+    servers: &[SourceServer],
+    evidence: &[Evidence],
+) -> ServerPreview {
     let mut new: Vec<ImportedServer> = Vec::new();
     let mut entries: Vec<&ServerEntry> = Vec::new();
     let mut here = Vec::new();
     let mut problems = Vec::new();
-    for (line, standing) in read.lines.iter().zip(standings(&read.lines, servers)) {
+    let known = evidence.iter().map(Some).chain(std::iter::repeat(None));
+    let standings = standings(&read.lines, servers).into_iter().zip(known);
+    for (line, (standing, evidence)) in read.lines.iter().zip(standings) {
         let kept = |why| KeptServer {
             number: line.number,
             name: line.name.clone(),
@@ -223,7 +254,11 @@ fn previewed(t: &I18n, read: &ListRead, servers: &[SourceServer]) -> ServerPrevi
         match (standing, &line.entry) {
             (Standing::New(name), Ok(entry)) => {
                 entries.push(entry);
-                new.push(imported(t, entries.len(), line, entry, name));
+                let mut server = imported(t, entries.len(), line, entry, name);
+                server
+                    .notes
+                    .extend(evidence.map(|known| known_of(t, known)));
+                new.push(server);
             }
             (Standing::Listed(name), _) => {
                 here.push(kept(t.get_with("sources-import-listed", "name", &name)));
@@ -257,10 +292,22 @@ fn previewed(t: &I18n, read: &ListRead, servers: &[SourceServer]) -> ServerPrevi
         unread: (!unread.is_empty())
             .then(|| t.get_with("sources-import-unread", "fields", &unread.join(", "))),
         list: compact(&entries),
+        ticked: evidence.is_empty(),
         new,
         here,
         problems,
     }
+}
+
+/// Where a server of the starting list was published, and when it last answered.
+fn known_of(t: &I18n, known: &Evidence) -> String {
+    let host = known.published.trim_start_matches("https://");
+    let host = host.split('/').next().unwrap_or(host);
+    let day = known.checked.map(|day| crate::patrons::shown(t, day));
+    t.get_texts(
+        "sources-starting-known",
+        &[("place", host), ("day", day.as_deref().unwrap_or_default())],
+    )
 }
 
 /// A server that can enter, as the `place`th of the list the confirmation carries.
