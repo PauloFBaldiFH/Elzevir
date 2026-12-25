@@ -17,6 +17,8 @@ pub struct OpacRow {
     pub approve_details: Option<bool>,
     /// `opac.account.password_change` (Koha: `OpacPasswordChange`).
     pub password_change: Option<bool>,
+    /// `opac.portal.maintenance` (Koha: `OpacMaintenance`).
+    pub maintenance: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -27,6 +29,7 @@ impl OpacRow {
         patron_details: None,
         approve_details: None,
         password_change: None,
+        maintenance: None,
         row_version: 0,
     };
 
@@ -62,6 +65,7 @@ pub struct OpacPolicy {
     patron_details: Resolved<bool>,
     approve_details: Resolved<bool>,
     password_change: Resolved<bool>,
+    maintenance: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -87,6 +91,13 @@ impl OpacPolicy {
                 "[opac] password_change",
                 koha_boolean(ChoiceKey::PasswordChange),
             ),
+            maintenance: match row.saved(row.maintenance) {
+                Some(saved) => saved,
+                None => Resolved {
+                    value: koha_boolean(ChoiceKey::Maintenance),
+                    source: Source::KohaDefault,
+                },
+            },
         }
     }
 
@@ -120,6 +131,12 @@ impl OpacPolicy {
     #[must_use]
     pub const fn password_change(&self) -> Resolved<bool> {
         self.password_change
+    }
+
+    /// Whether the OPAC is closed for maintenance (Koha: `OpacMaintenance`, off).
+    #[must_use]
+    pub const fn maintenance(&self) -> Resolved<bool> {
+        self.maintenance
     }
 }
 

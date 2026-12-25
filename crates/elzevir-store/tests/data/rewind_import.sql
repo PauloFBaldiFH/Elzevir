@@ -1,4 +1,4 @@
--- Undo migration 353 (the Works with no Instance, in an index of their own).
+-- Undo migration 356 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
@@ -10,6 +10,12 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
+-- Undo migration 355 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- the rebuilt `contents` is dropped, below).
+-- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
+-- with `staff_preferences` below).
+-- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
+-- below).
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).

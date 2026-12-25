@@ -131,7 +131,7 @@ async fn list(
     let Some(items) = state.items_found.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let params = CatalogParams::from_pairs(&pairs);
+    let params = CatalogParams::from_pairs(&pairs, state.has_repository());
     let view = View::from_pairs(&pairs);
     let is_file = pairs
         .iter()
@@ -223,7 +223,9 @@ pub(crate) async fn batch(
         if picked.is_empty() {
             // A filter the database decides holds here too, or the batch would be wider
             // than the list it was asked from.
-            let params = CatalogParams::from_pairs(&pairs).narrowed(&reading).ok()?;
+            let params = CatalogParams::from_pairs(&pairs, reading.has_repository())
+                .narrowed(&reading)
+                .ok()?;
             let index = &*reading.inner.opac.index;
             let order = (view.order, view.descending);
             items_of(index, &*items, &params.asked(), order, part).ok()

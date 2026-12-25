@@ -20,6 +20,7 @@
 | `elzevir-cords.js` | Elzevir: canvas cords, shared by the staff listing and the OPAC record | GPL-3.0-or-later |
 | `elzevir-pile.js` | Elzevir: processing a pile of books, the mode and its strip (pile cataloging) | GPL-3.0-or-later |
 | `elzevir-suggest.js` | Elzevir: suggestions under the top bar's field (bar suggestions) | GPL-3.0-or-later |
+| `elzevir-sound.js` | Elzevir: the sounds of the desk, for the accounts that turned them on (account preferences, items 25 and 26) | GPL-3.0-or-later |
 | `elzevir-shelf.js` | Elzevir: the readings of a live inventory, kept on the device until the server answers (inventory) | GPL-3.0-or-later |
 | `elzevir-form.js` | Elzevir: index of a record form's groups and "go to field" (editing, items 64 to 68) | GPL-3.0-or-later |
 | `elzevir-print.js` | Elzevir: live preview of the sheet form (labels §2, item 23) | GPL-3.0-or-later |

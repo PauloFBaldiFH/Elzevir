@@ -3,13 +3,14 @@
 //! reproduces the state, rejected commands leave no trace, effects ride with their change.
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::time::Duration;
 
@@ -26,13 +27,15 @@ enum Command {
     WriteThenRefuse {
         key: String,
     },
-    /// Holds the writer until [`GATE`] opens.
-    WaitForGate,
+    /// Holds the writer until this one of [`GATES`] opens.
+    WaitForGate(usize),
+    /// Ends the writer thread.
+    Panic,
 }
 
-/// Opened by the test that fills the queue: until then, `WaitForGate` holds the writer, so
-/// the test does not depend on how fast the machine is.
-static GATE: AtomicBool = AtomicBool::new(false);
+/// One for each test that fills the queue, which opens it: until then, `WaitForGate` holds
+/// the writer, so the test does not depend on how fast the machine is.
+static GATES: [AtomicBool; 3] = [const { AtomicBool::new(false) }; 3];
 
 #[derive(Debug, PartialEq, Eq)]
 struct Refused;
@@ -48,7 +51,8 @@ impl CommandHandler for Counters {
         match command {
             Command::Add { .. } => "add",
             Command::WriteThenRefuse { .. } => "write_then_refuse",
-            Command::WaitForGate => "wait_for_gate",
+            Command::WaitForGate(_) => "wait_for_gate",
+            Command::Panic => "panic",
         }
     }
 
@@ -86,8 +90,9 @@ impl CommandHandler for Counters {
                 tx.emit_effect("counter_changed", key)?;
                 Err(CommandFailed::Rejected(Refused))
             }
-            Command::WaitForGate => {
-                while !GATE.load(Ordering::SeqCst) {
+            Command::Panic => panic!("a test ends the writer thread"),
+            Command::WaitForGate(gate) => {
+                while !GATES.get(*gate).unwrap().load(Ordering::SeqCst) {
                     std::thread::sleep(Duration::from_millis(1));
                 }
                 Ok(0)
@@ -318,17 +323,97 @@ fn a_full_queue_answers_busy_instead_of_blocking() {
     };
     let store = open(&dir.path().join("elzevir.db"), &config);
 
-    let results: Vec<_> = (0..3).map(|_| store.submit(Command::WaitForGate)).collect();
+    let results: Vec<_> = (0..3)
+        .map(|_| store.submit(Command::WaitForGate(0)))
+        .collect();
     // The writer holds at most one command and the queue one more: the third is refused
     // however slowly the submits run.
     assert!(
         results.iter().any(|r| matches!(r, Err(SubmitError::Busy))),
         "with one slot and a held writer, at least one submit must be refused"
     );
-    GATE.store(true, Ordering::SeqCst);
+    GATES[0].store(true, Ordering::SeqCst);
     for pending in results.into_iter().flatten() {
         assert_eq!(pending.wait(), Ok(0));
     }
+}
+
+/// A writer that holds its first command, so that what comes after stays in the queue.
+fn held(path: &Path, gate: usize, window: usize) -> Store<Counters> {
+    let config = StoreConfig {
+        bulk_window: NonZeroUsize::new(window).unwrap(),
+        max_batch: NonZeroUsize::MIN,
+        ..StoreConfig::default()
+    };
+    let store = open(path, &config);
+    drop(store.submit(Command::WaitForGate(gate)).unwrap());
+    store
+}
+
+#[test]
+fn a_desk_waits_behind_no_more_bulk_work_than_the_window() {
+    const WINDOW: usize = 8;
+    let dir = tempfile::tempdir().unwrap();
+    let store = held(&dir.path().join("elzevir.db"), 1, WINDOW);
+    let queued = AtomicUsize::new(0);
+    let add = |key: &str| Command::Add {
+        key: key.to_owned(),
+        by: 1,
+    };
+    std::thread::scope(|scope| {
+        // Two imports share the window.
+        let imports: Vec<_> = (0..2)
+            .map(|_| {
+                scope.spawn(|| {
+                    let pending: Vec<_> = (0..100)
+                        .map(|_| {
+                            let pending = store.submit_waiting(add("import")).unwrap();
+                            queued.fetch_add(1, Ordering::SeqCst);
+                            pending
+                        })
+                        .collect();
+                    pending.into_iter().all(|one| one.wait().is_ok())
+                })
+            })
+            .collect();
+        while queued.load(Ordering::SeqCst) < WINDOW {
+            std::thread::yield_now();
+        }
+        let desk = store.submit(add("desk")).unwrap();
+        GATES[1].store(true, Ordering::SeqCst);
+        assert_eq!(desk.wait(), Ok(1));
+        assert!(imports.into_iter().all(|import| import.join().unwrap()));
+    });
+    let before: i64 = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT count(*) FROM audit_log WHERE kind = 'add' AND seq <
+                 (SELECT seq FROM audit_log WHERE command LIKE '%desk%')",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(before, 8, "as many as the window");
+    assert_eq!(counters(&store)["import"], 200);
+}
+
+#[test]
+fn bulk_work_does_not_wait_for_a_writer_that_is_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = held(&dir.path().join("elzevir.db"), 2, 2);
+    std::thread::scope(|scope| {
+        let import = scope.spawn(|| {
+            drop(store.submit_waiting(Command::Panic).unwrap());
+            (0..100).find_map(|_| {
+                let key = "import".to_owned();
+                store.submit_waiting(Command::Add { key, by: 1 }).err()
+            })
+        });
+        GATES[2].store(true, Ordering::SeqCst);
+        assert_eq!(import.join().unwrap(), Some(SubmitError::Closed));
+    });
 }
 
 #[test]

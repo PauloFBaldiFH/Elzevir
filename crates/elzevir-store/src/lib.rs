@@ -352,6 +352,7 @@ mod vendors;
 mod versioned;
 mod waiting_holds;
 mod what_changed;
+mod window;
 mod worklist;
 mod write_refusals;
 mod writer;
@@ -398,6 +399,8 @@ pub struct Store<H: CommandHandler> {
     circulation: elzevir_domain::policy::CirculationFile,
     /// The file's values about the patron's account in the OPAC.
     opac: elzevir_domain::opac_policy::OpacFile,
+    /// Which modules are on, the same switches the writer asks.
+    modules: elzevir_app::modules::ModuleSwitches,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -418,6 +421,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_records: _,
             circulation: _,
             opac: _,
+            modules: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -445,6 +449,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
             opac: config.opac,
+            modules: config.modules.clone(),
         })
     }
 
@@ -468,8 +473,10 @@ impl<H: CommandHandler> Store<H> {
         self.writer.submit(Some(actor), command)
     }
 
-    /// Queues `command`, waiting while the queue is full. For batch work (an import) that
-    /// runs on its own thread and should slow down to the writer's pace instead of failing.
+    /// Queues `command`, waiting while [`StoreConfig::bulk_window`] such commands are in the
+    /// queue or while the queue is full. For batch work (an import) that runs on its own
+    /// thread and should slow down to the writer's pace instead of failing, and that leaves
+    /// the queue short for the desk.
     /// Must not be called from async code: it blocks the thread.
     ///
     /// # Errors
@@ -492,6 +499,13 @@ impl<H: CommandHandler> Store<H> {
     /// How the write queue has been since the store opened.
     pub(crate) fn queue(&self) -> &writer::QueueWatch {
         self.writer.watch()
+    }
+
+    /// Which modules are on: a copy reads the same switches as the writer
+    /// (docs/specs/operations/modules.md, item 7).
+    #[must_use]
+    pub fn module_switches(&self) -> elzevir_app::modules::ModuleSwitches {
+        self.modules.clone()
     }
 
     /// The read-only connection pool.

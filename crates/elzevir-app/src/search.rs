@@ -709,6 +709,12 @@ impl Facet {
         }
     }
 
+    /// Whether it asks about the deposits of the digital repository.
+    #[must_use]
+    pub fn is_of_repository(self) -> bool {
+        self == Self::Deposit || Self::REPOSITORY.contains(&self)
+    }
+
     /// The facet called `name`.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {

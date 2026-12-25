@@ -46,4 +46,5 @@
   </nav>
   {% endif %}
   {% if let Some(suggestion) = suggestion %}{% include "did_you_mean.html" %}{% endif %}
-</section>
+  {% for html in no_results %}<div class="content-body site-block no-results-block">{{ html|safe }}</div>
+  {% endfor %}</section>
