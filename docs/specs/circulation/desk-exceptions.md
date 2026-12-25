@@ -172,7 +172,8 @@ becomes data.
     exception, with a link to Staff profiles for an account that manages
     staff. The other rows of the matrix join it with `W2-28`. A patron
     younger than the audience of the work is a row of it too ([checkout](checkout.md),
-    items 23d to 23f).
+    items 23d to 23f), and so is a title the patron already borrowed (items 23g to
+    23i there).
 20. **What each permission opens, on record.** The test
     `entries::permissions` signs in one account per permission (with the
     staff interface only besides it) and opens every staff screen of the
