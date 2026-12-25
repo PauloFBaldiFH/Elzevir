@@ -1,0 +1,21 @@
+{# The OPAC closed for maintenance (docs/specs/opac/maintenance.md). Nothing here leads to a page that is closed too. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-maintenance-title") }}{% endblock %}
+{% block header %}<header class="topbar opac-bar" id="opac-bar">
+    <div class="top-row">
+      <div class="brand-side">
+        <span class="brand" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</span>
+        <span class="product-label tone-catalog">{{ t.get("opac-product") }}</span>
+      </div>
+      <div class="top-tools">
+        {% let bar_languages = t.languages_in_bar() %}{% if !bar_languages.is_empty() %}<form class="language-choice" method="post" action="/idioma" aria-label="{{ t.get("language-choice") }}">{% for language in bar_languages %}<button type="submit" class="icon-btn language-btn" name="idioma" value="{{ language.tag() }}" lang="{{ language.tag() }}">{{ language.own_name() }}</button>{% endfor %}</form>{% endif %}
+        <a class="icon-btn" href="/equipe" aria-label="{{ t.get("nav-to-staff") }}" title="{{ t.get("nav-to-staff") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#nav-staff"></use></svg></a>
+        <button type="button" class="icon-btn" data-theme-toggle hidden aria-label="{{ t.get("bar-theme") }}" title="{{ t.get("bar-theme") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-theme"></use></svg></button>
+      </div>
+    </div>
+  </header>{% endblock %}
+{% block content %}
+<h1>{{ t.get("opac-maintenance-title") }}</h1>
+{% let written = t.site_blocks().opac_maintenance %}{% if written.is_empty() %}<p>{{ t.get("opac-maintenance-text") }}</p>{% else %}{% for html in written %}<div class="content-body site-block">{{ html|safe }}</div>{% endfor %}{% endif %}
+{% endblock %}
+{% block footer %}{% let foot_languages = t.languages_in_footer() %}{% if !foot_languages.is_empty() %}<footer class="site-footer"><form class="language-choice" method="post" action="/idioma" aria-label="{{ t.get("language-choice") }}">{% for language in foot_languages %}<button type="submit" class="language-link" name="idioma" value="{{ language.tag() }}" lang="{{ language.tag() }}"{% if language == t.language() %} aria-current="true"{% endif %}>{{ language.own_name() }}</button>{% endfor %}</form></footer>{% endif %}{% endblock %}
