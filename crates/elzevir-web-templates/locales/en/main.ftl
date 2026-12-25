@@ -3227,7 +3227,6 @@ koha-left-topic-search-history = searches made
 koha-left-topic-last-borrowers = last borrowers of items
 koha-left-topic-pseudonymized-circulation = pseudonymized circulation events
 koha-left-topic-patron-consents = patron consents of a kind a plugin added
-koha-left-topic-discharges = patron discharges
 koha-left-topic-vendor-messages = EDIFACT messages
 koha-left-topic-link-clicks = clicks on OPAC links
 rules-error-unknown-branch = That branch no longer exists.
@@ -7197,6 +7196,9 @@ trail-circ-reverse-discharge = Discharge reversed
 trail-circ-ask-discharge = Discharge requested
 trail-circ-withdraw-discharge-request = Request for a discharge withdrawn by the patron
 trail-circ-decline-discharge-request = Request for a discharge declined
+trail-circ-issue-discharge-class = Discharge issued, with a class
+trail-circ-reverse-discharge-class = Discharge reversed, with its class
+trail-circ-open-discharge-class = Discharges for a class started
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -7710,6 +7712,7 @@ discharges-reverse = Reverse the statement
 discharges-reversed = Statement reversed.
 discharges-reversed-by = Reversed by { $login } on { $date }.
 discharges-reversed-on = Reversed on { $date }.
+discharges-lifted-before = It came from the previous system, where it no longer kept the record closed.
 discharges-reversed-already = It was already reversed, and nothing changed now.
 discharges-unknown = This statement no longer exists. Open the page again.
 discharges-reason-required = Write the reason: a statement is reversed only with one.
@@ -7772,6 +7775,67 @@ discharges-ask-hint = Your account does not issue discharges. Record the request
 discharges-ask-kind = Which statement
 discharges-ask-closing-hint = The patron is leaving the library. When it is issued, the holds are cancelled and the record is closed.
 discharges-ask = Record the request
+discharge-class-title = Discharges for a class
+discharge-class-hint = Issue the statement that they owe nothing to many patrons at once, such as a class that graduates. First you see who can have it and who cannot; nothing is issued before you confirm.
+discharge-class-on-date-hint = They go on using the library, and nothing else changes.
+discharge-class-closing-hint = They leave the library: the holds are cancelled, the record is restricted and the enrolment ends.
+discharge-class-leaving = All these patrons are leaving the library
+discharge-class-unconfirmed = Nothing changed. To close the records, check "All these patrons are leaving the library" and send it again.
+discharge-class-see = See who can have it
+discharge-class-preview = Nothing was issued yet
+discharge-class-count = { $count ->
+    [0] None of these patrons can have the statement now
+    [one] 1 patron can have the statement
+   *[other] { $count } patrons can have the statement
+}
+discharge-class-closes = Their records are closed: no more loans or holds until the closing is reversed
+discharge-class-holds = { $count ->
+    [one] 1 hold of theirs is cancelled
+   *[other] { $count } holds of theirs are cancelled
+}
+discharge-class-cannot = { $count ->
+    [one] 1 patron cannot have it; the reason is below
+   *[other] { $count } patrons cannot have it; the reasons are below
+}
+discharge-class-do = { $count ->
+    [one] Issue 1 discharge
+   *[other] Issue { $count } discharges
+}
+discharge-class-left = Left out, and why
+discharge-class-left-hint = The reason is the one of the day the statements were issued. Once it is solved, issue the statement on the page of the patron, or in another class.
+discharge-class-can = Who can have it
+discharge-class-empty = No patron was chosen. Type or scan the card numbers.
+discharge-class-long = { $count } card numbers were typed, and a class takes at most { $limit }. Split the list.
+discharge-class-moved = Nothing was issued. The preview said { $seen } patrons, and now { $now } can have the statement: something changed at another desk meanwhile. See the new preview and confirm again.
+discharge-class-stopped = It stopped before the end. The statements already issued stay, and are in the list of classes below.
+discharge-class-closed-before = The record was already closed
+discharge-class-before = Classes before
+discharge-class-none = No class yet.
+discharge-class-number = Class
+discharge-class-when = When
+discharge-class-result = Result
+discharge-class-one = Class { $class }
+discharge-class-state-done = { $issued } of { $asked } patrons have the statement
+discharge-class-state-stopped = Not finished: { $issued } of { $asked } patrons have the statement
+discharge-class-state-reversed = Reversed; { $issued } of { $asked } patrons had the statement
+discharge-class-done = Statements issued. Print each one below.
+discharge-class-reversed-now = The statements of the class were reversed.
+discharge-class-reversed = Reversed on { $about }
+discharge-class-paper = Paper
+discharge-class-print-of = Print the statement of { $name }
+discharge-class-is-reversed = Reversed
+discharge-class-nobody = No statement of this class is in the records.
+discharge-class-reverse = Reverse the whole class
+discharge-class-reversal-on-date = The codes are no longer valid. Nothing else changes.
+discharge-class-reversal-closing = The codes are no longer valid and the restrictions come off. Each enrolment ends again on the day it did before, unless it was renewed since. The cancelled holds do not come back.
+discharge-class-reverse-do = { $count ->
+    [one] Reverse 1 statement
+   *[other] Reverse { $count } statements
+}
+discharge-class-unknown = This class no longer exists. Open the list again.
+discharge-class-ended = This class has already ended. Issue the statements that are missing in another class.
+discharge-class-reversed-already = This class was already reversed, and nothing changed now.
+discharge-class-size = The number of patrons sent does not fit in one step. Open the page again and see the preview.
 discharge-requests-title = Requests for a discharge
 discharge-requests-hint = The patrons who asked for the statement that they owe nothing, the oldest first. Open the patron to issue it or to decline the request.
 discharge-requests-none = No request waits.
@@ -7803,6 +7867,7 @@ opac-discharge-refused = The request was not sent: you have a loan or a debt. Se
 opac-discharge-not-offered = The library does not issue discharges here now. Ask at the desk.
 opac-discharge-not-waiting = This request no longer waits: the library already answered it, or you withdrew it.
 opac-discharge-reversed = The library reversed this statement on { $date }, and its code no longer holds.
+opac-discharge-lifted-before = It came from the previous system, where it no longer held.
 discharge-check-title = Check a discharge
 discharge-check-hint = Type the code printed at the foot of the statement: 16 letters and digits.
 discharge-check-code = Code
@@ -9444,6 +9509,7 @@ studio-block-measure-average = mean
 studio-block-measure-least = least or earliest
 studio-block-measure-greatest = greatest or latest
 studio-block-kept = { $measure }: { $field }
+studio-block-counted = of the list { $many }, { $measure }: { $field }
 studio-block-question = ask for { $title }
 studio-block-test-equal = is
 studio-block-test-not-equal = is not

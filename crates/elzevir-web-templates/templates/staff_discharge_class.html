@@ -1,0 +1,49 @@
+{# One class of statements (docs/specs/circulation/discharge.md, items 24c and 24d). #}
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get_numbers("discharge-class-one", [("class", class.id as u64)]) }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p><a href="/equipe/leitores/quitacoes/turma">{{ t.get("discharge-class-title") }}</a></p>
+<h1 tabindex="-1"{% if typed.is_none() %} autofocus{% endif %}>{{ t.get_numbers("discharge-class-one", [("class", class.id as u64)]) }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p><strong>{{ class.kind }}</strong></p>
+<p class="muted">{{ class.about }}</p>
+<p>{{ class.state }}</p>
+{% if let Some(line) = reversed %}<p>{{ line }}</p>{% endif %}
+{% if !left_out.is_empty() %}
+<section aria-labelledby="class-left">
+  <h2 id="class-left">{{ t.get("discharge-class-left") }}</h2>
+  <p class="form-hint">{{ t.get("discharge-class-left-hint") }}</p>
+  {% let patrons = left_out.as_slice() %}{% let reasons = true %}{% include "discharge_class_patrons.html" %}
+</section>
+{% endif %}
+<section aria-labelledby="class-issued">
+  <h2 id="class-issued">{{ t.get("discharges-issued-title") }}</h2>
+  {% if statements.is_empty() %}<p class="muted">{{ t.get("discharge-class-nobody") }}</p>{% else %}
+  <table class="waiting-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("patron-name") }}</th>
+      <th scope="col">{{ t.get("patron-cardnumber") }}</th>
+      <th scope="col">{{ t.get("discharge-class-paper") }}</th>
+    </tr></thead>
+    <tbody>{% for statement in statements %}
+      <tr><td><a href="{{ statement.patron.url }}">{{ statement.patron.name }}</a></td><td>{{ statement.patron.cardnumber }}</td><td>{% if statement.reversed %}{{ t.get("discharge-class-is-reversed") }}{% else if let Some(url) = statement.paper %}<a href="{{ url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("discharge-class-print-of", "name", statement.patron.name) }}">{{ t.get("discharges-print") }}</a>{% endif %}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "patron_batch_pages.html" %}
+  {% endif %}
+</section>
+{% if to_reverse > 0 %}
+<details class="patron-batch-undo"{% if typed.is_some() %} open{% endif %}>
+  <summary>{{ t.get("discharge-class-reverse") }}</summary>
+  <p id="class-reversal">{% if closing %}{{ t.get("discharge-class-reversal-closing") }}{% else %}{{ t.get("discharge-class-reversal-on-date") }}{% endif %}</p>
+  <form method="post" action="/equipe/leitores/quitacoes/turma/{{ class.id }}/estorno" class="registry-form" data-warn-unsaved{% if typed.is_some() %}="typed"{% endif %}>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("discharges-reversal-reason") }} <input type="text" name="reason" maxlength="500" required autocomplete="off" aria-describedby="class-reversal"{% if let Some(typed) = typed %} value="{{ typed }}" autofocus{% endif %}></label>
+    <button type="submit">{{ t.get_numbers("discharge-class-reverse-do", [("count", to_reverse as u64)]) }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}
