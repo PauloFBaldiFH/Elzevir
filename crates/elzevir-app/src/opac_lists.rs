@@ -145,6 +145,24 @@ pub fn published_list<C: CatalogReader + ?Sized>(
     Ok(Some(page_of(index, catalog, shown, sort, page)?))
 }
 
+/// How many titles the page of the most used ones shows at most.
+const MOST_POPULAR: usize = 50;
+
+/// The first titles of `instances` that the OPAC shows, in their order, with their
+/// availability (docs/specs/opac/showcases-of-use.md, item 6).
+///
+/// # Errors
+///
+/// When the index or the catalog cannot be read.
+pub fn popular_rows<C: CatalogReader + ?Sized>(
+    index: &dyn SearchIndex,
+    catalog: &C,
+    instances: &[InstanceId],
+) -> Result<Vec<ResultRow>, OpacListError> {
+    let found = index.among(instances, SearchScope::Public, None, 0, MOST_POPULAR)?;
+    Ok(with_availability(catalog, found.hits, OpacSight::Public)?)
+}
+
 /// A list to show a page of: its number, name, own sort and Instances, the one added last
 /// first.
 struct Shelf<'a> {

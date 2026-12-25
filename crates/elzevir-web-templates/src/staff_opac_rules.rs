@@ -108,4 +108,6 @@ pub struct OpacRulesPage<'a> {
     pub missed_days: Option<MissedDaysView>,
     /// Who may report a mistake in a record, when reports are kept.
     pub who_reports: Option<crate::WhoReportsView>,
+    /// The page of the most used titles, when they are counted.
+    pub popular: Option<OnOrderView>,
 }

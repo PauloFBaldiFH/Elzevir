@@ -30,6 +30,7 @@
       </div>
       <div class="top-tools">
         {% if t.public_lists() %}<a class="icon-btn" href="/listas" aria-label="{{ t.get("opac-lists-title") }}" title="{{ t.get("opac-lists-title") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg></a>{% endif %}
+        {% if t.popular_page() %}<a class="icon-btn" href="/popular" aria-label="{{ t.get("popular-title") }}" title="{{ t.get("popular-title") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-on-hold"></use></svg></a>{% endif %}
         {# Each language by its own name, so whoever does not read this page finds theirs (docs/specs/opac/language.md, item 13). #}
         {% let bar_languages = t.languages_in_bar() %}{% if !bar_languages.is_empty() %}<form class="language-choice" method="post" action="/idioma" aria-label="{{ t.get("language-choice") }}">{% for language in bar_languages %}<button type="submit" class="icon-btn language-btn" name="idioma" value="{{ language.tag() }}" lang="{{ language.tag() }}">{{ language.own_name() }}</button>{% endfor %}</form>{% endif %}
         <a class="icon-btn" href="/equipe" aria-label="{{ t.get("nav-to-staff") }}" title="{{ t.get("nav-to-staff") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#nav-staff"></use></svg></a>
