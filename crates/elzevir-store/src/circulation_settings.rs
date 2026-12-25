@@ -594,6 +594,28 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
+/// For how long the results of reports are kept (reports.md, "Kept results", item 5), by the
+/// choices' own names; empty means the default.
+const KEPT_REPORT_COLUMNS: [(&str, &str); 2] = [
+    (
+        "kept_patron_reports",
+        "ALTER TABLE circulation_settings ADD COLUMN kept_patron_reports TEXT
+         CHECK (kept_patron_reports IN ('days_7', 'days_15', 'days_30', 'days_60', 'days_90',
+                                        'days_180', 'days_365'))",
+    ),
+    (
+        "kept_reports",
+        "ALTER TABLE circulation_settings ADD COLUMN kept_reports TEXT
+         CHECK (kept_reports IN ('no_limit', 'days_30', 'days_90', 'days_365', 'years_2',
+                                 'years_5'))",
+    ),
+];
+
+/// Adds the columns of those choices that the row lacks.
+pub(crate) fn add_kept_report_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &KEPT_REPORT_COLUMNS)
+}
+
 /// Adds whether a password the staff set has to be changed (patron-account.md, item 84) when
 /// the row lacks it (schema.rs, `STAFF_PASSWORDS_VERSION`).
 pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1284,6 +1306,15 @@ const fn table(domain: ChoiceDomain) -> &'static str {
     }
 }
 
+/// The column of one of the two choices of how long the results of reports stay.
+const fn kept_column(choice: ChoiceKey) -> &'static str {
+    if matches!(choice, ChoiceKey::KeptPatronReports) {
+        "kept_patron_reports"
+    } else {
+        "kept_reports"
+    }
+}
+
 /// The column that holds the choice in its domain's row.
 #[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn column(choice: ChoiceKey) -> &'static str {
@@ -1403,6 +1434,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
+        ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports => kept_column(choice),
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::LoanCountFields => "loan_count_fields",
@@ -1681,6 +1713,12 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports, ChoiceValue::Option(name)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let personal = choice == ChoiceKey::KeptPatronReports;
+                let today = at.date();
+                crate::reports::library::kept::impact(connection, &policy, personal, name.0, today)
             }
             (ChoiceKey::ClaimReturnedTermDays, ChoiceValue::WholeNumber(days)) => {
                 crate::return_claims::term_impact(connection, days, at.date())

@@ -93,6 +93,14 @@ pub enum WriteCommand {
         /// What changes.
         change: crate::reports::institution::GroupChange,
     },
+    /// `reports.keep`: the result of a report, as it was just read (reports.md, "Kept
+    /// results"). Prepared in process only.
+    #[serde(skip)]
+    KeepReportResult(StaffId, Box<crate::reports::kept::Keep>),
+    /// `reports.delete_result`: one result that was kept: who asks, the report it is of and
+    /// which one.
+    #[serde(skip)]
+    DeleteReportResult(StaffId, i64, crate::reports::kept::ResultId),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -325,6 +333,17 @@ enum AuditPayload<'a> {
         assistance: &'a crate::capture_confirmation::Assistance,
     },
     ReportRun(&'a crate::reports::studio::Run),
+    ReportKept {
+        report_id: i64,
+        revision: i64,
+        lines: usize,
+        #[serde(skip_serializing_if = "<[String]>::is_empty")]
+        patron_fields: &'a [String],
+    },
+    ReportResultDeleted {
+        report_id: i64,
+        result: i64,
+    },
     ReportShare {
         report_id: i64,
         revision: i64,
@@ -487,6 +506,8 @@ pub enum WriteOutput {
     KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// How many groups of reports the switch created.
     ReportGroupsBrought(usize),
+    /// A result was kept, with this number.
+    ReportResultKept(i64),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// What the switch did with each Koha card batch, in Koha's order.
@@ -1108,6 +1129,17 @@ impl WriteCommand {
                 removed: matches!(change, crate::reports::institution::GroupChange::Remove),
             },
             Self::RecordReportRun(_, run) => AuditPayload::ReportRun(run),
+            // Neither an answer nor a line: they may be of a patron.
+            Self::KeepReportResult(_, keep) => AuditPayload::ReportKept {
+                report_id: keep.report_id,
+                revision: keep.revision,
+                lines: keep.whole.lines.len(),
+                patron_fields: &keep.whole.personal,
+            },
+            Self::DeleteReportResult(_, report_id, result) => AuditPayload::ReportResultDeleted {
+                report_id: *report_id,
+                result: result.0,
+            },
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1246,6 +1278,8 @@ impl WriteCommand {
             Self::SaveReport(_, _) => "reports.save",
             Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ChangeReportGroup { .. } => "reports.group",
+            Self::KeepReportResult(..) => "reports.keep",
+            Self::DeleteReportResult(..) => "reports.delete_result",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1341,7 +1375,9 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs the
             // portal's permission (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::RecordReportRun(_, _) => Permission::RunReports,
+            Self::RecordReportRun(_, _)
+            | Self::KeepReportResult(..)
+            | Self::DeleteReportResult(..) => Permission::RunReports,
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
@@ -1609,6 +1645,8 @@ impl WriteCommand {
             // Whoever runs reports marks favorites too; the writer then checks that the report
             // is of the institution (reports.md, "Running apart from creating").
             Self::RecordReportRun(_, _)
+            | Self::KeepReportResult(..)
+            | Self::DeleteReportResult(..)
             | Self::ChangeReportLibrary {
                 change: LibraryChange::Favorite(_),
                 ..

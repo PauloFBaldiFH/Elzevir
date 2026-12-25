@@ -1910,6 +1910,29 @@ choice-preview-accounts-to-close = { $accounts ->
     [one] Uma conta seria encerrada na próxima execução, em até uma hora.
    *[other] { $accounts } contas seriam encerradas na próxima execução, em até uma hora.
 }
+choice-kept-patron-reports = Por quanto tempo fica guardado o resultado de um relatório que mostra leitores? Depois ele é apagado. Ele também é esvaziado quando um leitor que está nele é anonimizado.
+choice-kept-patron-reports-search = privacidade, relatório, resultado, guardado, guardar, dias, validade, leitor, apagar, LGPD
+choice-kept-patron-reports-no-origin = O Koha não tem preferência para isto: ele não sabe quais resultados mostram leitores.
+choice-kept-patron-reports-days_7 = 7 dias
+choice-kept-patron-reports-days_15 = 15 dias
+choice-kept-patron-reports-days_30 = 30 dias
+choice-kept-patron-reports-days_60 = 60 dias
+choice-kept-patron-reports-days_90 = 90 dias
+choice-kept-patron-reports-days_180 = 180 dias
+choice-kept-patron-reports-days_365 = 1 ano
+choice-kept-reports = Por quanto tempo fica guardado qualquer outro resultado de relatório?
+choice-kept-reports-search = relatório, resultado, guardado, guardar, estatística, dias, anos, validade, apagar
+choice-kept-reports-no_limit = Até alguém apagar
+choice-kept-reports-days_30 = 30 dias
+choice-kept-reports-days_90 = 90 dias
+choice-kept-reports-days_365 = 1 ano
+choice-kept-reports-years_2 = 2 anos
+choice-kept-reports-years_5 = 5 anos
+choice-preview-kept-reports = { $over ->
+    [0] Dos resultados guardados hoje ({ $now }), nenhum venceria.
+    [one] Dos resultados guardados hoje ({ $now }), um venceria: ele deixaria de abrir e seria apagado no dia seguinte.
+   *[other] Dos resultados guardados hoje ({ $now }), { $over } venceriam: eles deixariam de abrir e seriam apagados no dia seguinte.
+}
 choice-service-idle = Por quanto tempo um atendimento em andamento no balcão dura sem atividade? Depois disso, a volta ao leitor some e a carteirinha é lida de novo.
 choice-service-idle-search = privacidade, atendimento, balcão, tempo, inatividade, parado, minutos, leitor, tela, sessão
 choice-service-idle-no-origin = O Koha não tem preferência para isto: ele não guarda atendimento em andamento.
@@ -4485,6 +4508,9 @@ trail-reports-give = Entregue à instituição como “{ $name }”
 trail-reports-shelve = Posto em outro grupo
 trail-reports-remove = Apagado para todos: “{ $name }”
 trail-reports-group = Grupo de relatórios alterado
+trail-reports-keep = Guardou um resultado do relatório { $name }
+trail-reports-keep-patrons = Guardou o resultado com dados de leitores ({ $report }): { $fields }
+trail-reports-delete-result = Apagou um resultado guardado do relatório { $name }
 trail-report-about = Histórico do relatório “{ $name }”
 trail-report-gone = Histórico do relatório { $number }, que foi apagado
 trail-report-back = Voltar ao relatório
@@ -5156,6 +5182,7 @@ opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas c
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
 opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
+opac-privacy-kept-report-results = Resultados de relatórios da biblioteca em que você aparece
 opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
@@ -7402,6 +7429,40 @@ report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
 report-all-delete = Apagar este relatório
 report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
 report-all-delete-now = Apagar para todos
+report-kept-title = Resultado guardado
+report-kept-list = Resultados guardados
+report-kept-none = Nada foi guardado deste relatório. Execute-o e escolha “Guardar este resultado”.
+report-kept-keep = Guardar este resultado
+report-kept-keep-about = Executa de novo o relatório inteiro com as mesmas respostas e guarda o que ele der, como um registro de hoje.
+report-kept-when = Executado em
+report-kept-who = Executado por
+report-kept-size = Linhas
+report-kept-until = Guardado até
+report-kept-no-limit = Alguém apagar
+report-kept-is-emptied = Esvaziado: um leitor que estava nele foi anonimizado
+report-kept-about = Executado em { $when } por { $who }. Ele não muda e fica guardado até { $until }.
+report-kept-about-no-limit = Executado em { $when } por { $who }. Ele não muda e fica guardado até alguém apagar.
+report-kept-emptied = Executado em { $when } por { $who }. Um leitor que estava nele foi anonimizado, unificado com outro ou apagado, e por isso as linhas, os totais e as respostas não existem mais. Execute o relatório de novo para ter um resultado de hoje.
+report-kept-open-report = Abrir o relatório
+report-kept-answers = Respostas com que ele foi executado
+report-kept-run-again = Executar de novo com estas respostas
+report-kept-delete = Apagar este resultado guardado
+report-kept-delete-about = Ele deixa de existir para todos que executam este relatório. O relatório continua, e o Histórico continua dizendo que o resultado foi guardado.
+report-kept-delete-now = Apagar o resultado guardado
+report-kept-deleted = O resultado guardado foi apagado.
+report-kept-gone = Este resultado guardado não está aqui: ele foi apagado, o prazo dele acabou ou este relatório não está entre os que a sua conta executa. A página do relatório lista o que está guardado.
+report-kept-branches = Este resultado foi lido com unidades que não estão liberadas para a sua conta: { $branches }. Ele não pode aparecer em parte, porque os totais somam todas. Execute o relatório para ter um resultado das suas unidades, ou peça a um administrador que as libere.
+report-kept-funds = Este resultado foi lido com fundos que a sua conta não pode usar. Ele não pode aparecer em parte, porque os totais somam todos. Execute o relatório para ter um resultado dos seus fundos.
+report-kept-lines = Nada foi guardado: um resultado guardado tem até { $most } linhas, e este tem mais. Acrescente um filtro ao relatório ou leve o resultado como arquivo.
+report-kept-bytes = Nada foi guardado: o texto de um resultado guardado tem até { $most } MB, e o deste é maior. Tire uma coluna, acrescente um filtro ou leve o resultado como arquivo.
+report-kept-patrons = Nada foi guardado: um resultado guardado lê dados pessoais de até { $most } leitores, e este lê de mais. Acrescente um filtro ao relatório.
+report-kept-many = Nada foi guardado: este relatório já tem { $most } resultados guardados, o máximo. Apague um deles primeiro.
+report-kept-changed = Nada foi guardado: o relatório mudou, ou um leitor do resultado foi anonimizado, enquanto ele era executado. Execute-o de novo.
+report-kept-failed = Nada foi guardado, porque o banco de dados da biblioteca não respondeu. Tente de novo.
+report-all-delete-kept = { $kept ->
+    [one] 1 resultado guardado dele também some.
+   *[other] { $kept } resultados guardados dele também somem.
+}
 report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
 report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
 report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
@@ -7449,6 +7510,7 @@ studio-run-preview = Prévia
 studio-run-page = Página ao vivo
 studio-run-count = Contagem completa
 studio-run-full = Todas as linhas encontradas
+studio-run-kept = Resultado guardado
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.

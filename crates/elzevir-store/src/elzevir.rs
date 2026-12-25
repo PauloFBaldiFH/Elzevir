@@ -179,6 +179,10 @@ fn dispatch(
             reports::institution::change_group(tx, *by, *group, change)
         }
         WriteCommand::RecordReportRun(operator, run) => reports::record_run(tx, *operator, run),
+        WriteCommand::KeepReportResult(operator, keep) => reports::kept::keep(tx, *operator, keep),
+        WriteCommand::DeleteReportResult(by, report_id, result) => {
+            reports::kept::delete(tx, *by, *report_id, *result)
+        }
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
