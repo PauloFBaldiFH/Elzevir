@@ -160,11 +160,8 @@ macro_rules! in_sight {
     };
 }
 
-/// One patron the first step found, by row id: `?1` the id, `?2` the branches in sight.
-const EXACT_ROW: &str = search_row!(
-    concat!("p.id = ?1 AND ", in_sight!("p.branch_id", "?2")),
-    ""
-);
+/// One patron the first step found and the account sees, by row id.
+const EXACT_ROW: &str = search_row!("p.id = ?1", "");
 
 /// One page of the second step, when the first found nobody: the patrons whose words begin
 /// with the typed ones (item 52). `?1` the words for the text index, `?2` the most rows,
@@ -423,8 +420,8 @@ impl PatronDesk for ElzevirStore {
             .map(contains);
         self.readers()
             .read(|c| {
-                let sight = crate::patron_sight::sight(c, actor.0)?;
-                let sight = crate::patron_sight::branches(&sight);
+                let reach = crate::patron_sight::sight(c, actor.0)?;
+                let sight = crate::patron_sight::branches(&reach);
                 let sight = sight.as_deref();
                 let ids = c
                     .prepare_cached(EXACT_IDS)?
@@ -432,7 +429,9 @@ impl PatronDesk for ElzevirStore {
                     .collect::<rusqlite::Result<Vec<_>>>()?;
                 let mut exact = Vec::with_capacity(ids.len());
                 for id in ids {
-                    exact.extend(search_rows(c, EXACT_ROW, params![id, sight])?);
+                    if crate::patron_sight::out_of_sight(c, &reach, PatronId(id))?.is_none() {
+                        exact.extend(search_rows(c, EXACT_ROW, params![id])?);
+                    }
                 }
                 if !exact.is_empty() {
                     // The order the second step's `ORDER BY` gives: byte order of the
@@ -829,10 +828,7 @@ mod tests {
                 .collect::<Result<_, _>>()
                 .unwrap()
         };
-        for steps in [
-            plan(EXACT_IDS, &[&"V1", &"V1"]),
-            plan(EXACT_ROW, &[&1, &"[1]"]),
-        ] {
+        for steps in [plan(EXACT_IDS, &[&"V1", &"V1"]), plan(EXACT_ROW, &[&1])] {
             assert!(
                 steps.iter().all(|step| !step.starts_with("SCAN")),
                 "{steps:?}"
