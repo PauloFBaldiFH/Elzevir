@@ -956,6 +956,13 @@
     report ran, so a shorter time ends older results as well. The preview
     says how many results are kept and how many of them the time looked at
     would end.
+61. **The sounds of the desk, in the group "Staff interface"** (evolution
+    roadmap item `W4-08`). Migration 362 adds one column to `staff_settings`,
+    empty at first: `staff.interface.desk_sounds` (Koha: `AudioAlerts`, no).
+    It needs the system permission, has no key in the file, and is saved by
+    the switch from Koha. It holds for the accounts that chose nothing about
+    sounds. The web layer is given it as the values of item 48. Its effect is
+    in [account preferences](../interface/account-preferences.md), item 31.
 
 ## 2. Koha origins
 
