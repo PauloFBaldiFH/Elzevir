@@ -1,9 +1,12 @@
--- Undo migration 347 (the groups of the reports of the institution; its columns go with
+-- Undo migration 348 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 346 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 346 (how each staff account sees each list).
+DROP TABLE staff_list_hidden_columns;
+DROP TABLE staff_list_views;
 -- Undo migration 345 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
