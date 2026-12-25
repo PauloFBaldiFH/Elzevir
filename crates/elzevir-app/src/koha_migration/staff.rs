@@ -97,6 +97,7 @@ const REPORTS: u32 = 16;
 const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
+const CASH_MANAGEMENT: u32 = 25;
 
 /// The `borrowers` sub-permission to see the patrons of every library.
 const ANY_LIBRARY: &str = "view_borrower_infos_from_any_libraries";
@@ -117,6 +118,7 @@ pub fn koha_permissions(
     // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
     let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
     let patrons = |code: &str| sub(BORROWERS, code);
+    let settings = || sub(PARAMETERS, "manage_sysprefs");
     let desk = || sub(CIRCULATE, "circulate_remaining_permissions");
     Permission::ALL
         .into_iter()
@@ -136,19 +138,13 @@ pub fn koha_permissions(
                     && sub(PARAMETERS, "manage_transfers")
                     && sub(TOOLS, "edit_calendar")
             }
-            Permission::MoneyPolicy => {
-                sub(PARAMETERS, "manage_circ_rules") && sub(PARAMETERS, "manage_sysprefs")
-            }
+            Permission::MoneyPolicy => sub(PARAMETERS, "manage_circ_rules") && settings(),
             Permission::NoticesPolicy => {
                 sub(TOOLS, "edit_notices") && sub(TOOLS, "edit_notice_status_triggers")
             }
-            Permission::CatalogPolicy => {
-                sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
-            }
+            Permission::CatalogPolicy => settings() && sub(PARAMETERS, "manage_classifications"),
             Permission::CatalogServers => sub(PARAMETERS, "manage_search_targets"),
-            Permission::OpacAppearance | Permission::PrivacyPolicy => {
-                sub(PARAMETERS, "manage_sysprefs")
-            }
+            Permission::OpacAppearance | Permission::PrivacyPolicy => settings(),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),
@@ -210,6 +206,12 @@ pub fn koha_permissions(
             Permission::ManualCharges => account("manual_invoice") && account("manual_credit"),
             // The account page asks its own two permissions besides the action's.
             Permission::Discount => account("discount") && account("remaining_permissions"),
+            // Koha: `pos/register.pl`, where whoever counts one register counts them all.
+            Permission::CashSessions | Permission::CloseCashOfOthers => {
+                sub(CASH_MANAGEMENT, "cashup")
+            }
+            // Koha: `admin/cash_registers.pl`.
+            Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),

@@ -1160,8 +1160,20 @@
     marker refuses, and a marker with the override asks. Its effect is in
     [checkout](../circulation/checkout.md), items 23d to 23f, and it is a row of
     the [block matrix](../circulation/desk-exceptions.md).
-86. **The question of a title the patron already borrowed, in the group "Desk
-    blocks and exceptions"** (evolution roadmap item `W2-29`). Migration 398
+86. **The largest difference closed alone, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 398 adds
+    `circulation.cash.difference_closed_alone`, empty at first, which means no
+    limit. It is an amount, moves no money by itself, and Koha has no such
+    choice. It is on the page only while the module `cash` is on
+    ([modules](modules.md), item 19). Its effect is in [cash
+    register](../circulation/cash-register.md), item 33.
+87. **An open register for every payment, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 398 also adds
+    `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
+    off), empty at first and with the module too. The switch from Koha saves it.
+    Its effect is in [cash register](../circulation/cash-register.md), item 34.
+88. **The question of a title the patron already borrowed, in the group "Desk
+    blocks and exceptions"** (evolution roadmap item `W2-29`). Migration 399
     adds `circulation.desk_blocks.ask_previous_loan` (Koha: `CheckPrevCheckout`,
     `hardno`), empty at first: no, or yes of the patrons who keep a reading
     history. It has no key in the file. The switch from Koha brings `hardyes`
@@ -1169,8 +1181,8 @@
     the library to choose. Its effect is in
     [checkout](../circulation/checkout.md), items 23g to 23i, and it is a row of
     the [block matrix](../circulation/desk-exceptions.md).
-87. **How far back that question looks, in the same group** (evolution roadmap
-    item `W2-29`). Migration 398 also adds
+89. **How far back that question looks, in the same group** (evolution roadmap
+    item `W2-29`). Migration 399 also adds
     `circulation.desk_blocks.previous_loan_days` (Koha:
     `CheckPrevCheckoutDelay`, 0), empty at first, with no key in the file; the
     switch from Koha saves it. 0 looks at the whole history kept.

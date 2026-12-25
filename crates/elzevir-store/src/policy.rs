@@ -273,6 +273,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     on_site_when_blocked,
                     keep_on_site,
                     younger_than_audience,
+                    difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days
                FROM circulation_settings WHERE id = 1",
             [],
@@ -430,8 +431,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     on_site_when_blocked: flag(row, 135)?,
                     keep_on_site: flag(row, 136)?,
                     younger_than_audience: named(row, 137, YoungerThanAudience::from_name)?,
-                    ask_previous_loan: named(row, 138, AskPreviousLoan::from_name)?,
-                    previous_loan_days: whole(row, 139)?,
+                    difference_closed_alone: row.get::<_, Option<i64>>(138)?.map(money_limit),
+                    require_cash_session: flag(row, 139)?,
+                    ask_previous_loan: named(row, 140, AskPreviousLoan::from_name)?,
+                    previous_loan_days: whole(row, 141)?,
                 })
             },
         )

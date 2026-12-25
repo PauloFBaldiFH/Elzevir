@@ -27,7 +27,22 @@ fn register_of(row: &Row<'_>) -> rusqlite::Result<CashRegister> {
         archived: row.get(6)?,
         row_version: row.get(7)?,
         open: row.get::<_, Option<i64>>(8)?.map(CashSessionId),
+        waiting: Vec::new(),
     })
+}
+
+/// `register` with its sessions that wait for the reason of a difference.
+fn with_waiting(
+    connection: &Connection,
+    mut register: CashRegister,
+) -> rusqlite::Result<CashRegister> {
+    register.waiting = connection
+        .prepare_cached(
+            "SELECT id FROM cash_sessions WHERE register_id = ?1 AND state = 'counted' ORDER BY id",
+        )?
+        .query_map([register.id.0], |row| row.get(0).map(CashSessionId))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(register)
 }
 
 pub(super) fn register(
@@ -37,19 +52,24 @@ pub(super) fn register(
     connection
         .prepare_cached(&format!("{REGISTERS} WHERE r.id = ?1"))?
         .query_row([register.0], register_of)
-        .optional()
+        .optional()?
+        .map(|found| with_waiting(connection, found))
+        .transpose()
 }
 
 pub(super) fn registers(
     connection: &Connection,
     branch: Option<BranchId>,
 ) -> rusqlite::Result<Vec<CashRegister>> {
-    connection
+    let read = connection
         .prepare_cached(&format!(
             "{REGISTERS} JOIN branches b ON b.id = r.branch_id
              WHERE ?1 IS NULL OR r.branch_id = ?1 ORDER BY b.name, b.id, r.name, r.id"
         ))?
         .query_map([branch.map(|branch| branch.0)], register_of)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    read.into_iter()
+        .map(|register| with_waiting(connection, register))
         .collect()
 }
 

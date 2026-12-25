@@ -23,7 +23,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cash::lines as session_lines;
-use crate::cash::lines::{NoPlace, Place};
+use crate::cash::lines::{Demand, NoPlace, Place};
 use crate::catalog::exists;
 use crate::loss_settled::loss_settled;
 use crate::{CommandFailed, StoreError};
@@ -458,17 +458,20 @@ pub(crate) fn pay(
     connection: &Connection,
     request: &PaymentRequest,
     policy: &CirculationPolicy,
+    demand: Demand,
 ) -> Applied {
-    receive_payment(connection, request, policy, policy.require_payment_method())
+    let asks = (policy.require_payment_method(), demand);
+    receive_payment(connection, request, policy, asks)
 }
 
-/// [`pay`], with whether the payment must state its method: one received at a desk without a
-/// server does not (docs/specs/circulation/offline.md, item 20).
+/// [`pay`], with whether the payment must state its method and what it needs of a cash
+/// register: one received at a desk without a server states none and needs nothing
+/// (docs/specs/circulation/offline.md, item 20; cash-register.md, item 27).
 pub(crate) fn receive_payment(
     connection: &Connection,
     request: &PaymentRequest,
     policy: &CirculationPolicy,
-    method_required: Resolved<bool>,
+    (method_required, demand): (Resolved<bool>, Demand),
 ) -> Applied {
     let refused = refused_payment;
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
@@ -496,7 +499,12 @@ pub(crate) fn receive_payment(
     let place = if request.kind == PaymentKind::Payment {
         let is_cash = method.as_ref().map(|(_, is_cash)| *is_cash);
         placed(
-            session_lines::place(connection, (request.register, request.desk), is_cash),
+            session_lines::place(
+                connection,
+                (request.register, request.desk),
+                is_cash,
+                demand,
+            ),
             |refusal| refused(refusal.into()),
         )?
     } else {
@@ -776,11 +784,16 @@ fn voidable(
 /// (docs/specs/circulation/account.md, items 28 to 33).
 ///
 /// Koha: `Koha::Account::Line::void`.
-pub(crate) fn void(connection: &Connection, request: &VoidRequest) -> Applied {
+pub(crate) fn void(connection: &Connection, request: &VoidRequest, demand: Demand) -> Applied {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let credit_amount = voidable(connection, request)?;
     let place = placed(
-        session_lines::place_of_void(connection, request.line.0, (request.register, request.desk)),
+        session_lines::place_of_void(
+            connection,
+            request.line.0,
+            (request.register, request.desk),
+            demand,
+        ),
         |refusal| {
             CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Void(
                 refusal.into(),

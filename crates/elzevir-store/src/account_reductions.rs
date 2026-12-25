@@ -15,7 +15,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{owed, placed, recorded, settle};
 use crate::cash::lines as session_lines;
-use crate::cash::lines::Place;
+use crate::cash::lines::{Demand, Place};
 use crate::catalog::exists;
 use crate::{CommandFailed, StoreError};
 
@@ -166,10 +166,11 @@ pub(crate) fn reduce(
     connection: &Connection,
     request: &ReduceCharge,
     policy: &CirculationPolicy,
+    demand: Demand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let request = request.checked().map_err(refused)?;
     let charge = checked(connection, &request)?;
-    let handed = handed(connection, &request)?;
+    let handed = handed(connection, &request, demand)?;
     post(connection, &request, (charge, handed), policy)
         .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
         .map_err(|error| CommandFailed::from(StoreError::from(error)))
@@ -187,6 +188,7 @@ struct Handed {
 fn handed(
     connection: &Connection,
     request: &ReduceCharge,
+    demand: Demand,
 ) -> Result<Handed, CommandFailed<WriteRefusal>> {
     if request.reduction != Reduction::Refund(RefundTo::Patron) {
         return Ok(Handed::default());
@@ -201,7 +203,12 @@ fn handed(
         .transpose()?;
     let is_cash = method.as_ref().map(|(_, is_cash)| *is_cash);
     let place = placed(
-        session_lines::place(connection, (request.register, request.desk), is_cash),
+        session_lines::place(
+            connection,
+            (request.register, request.desk),
+            is_cash,
+            demand,
+        ),
         |refusal| refused(refusal.into()),
     )?;
     Ok(Handed {

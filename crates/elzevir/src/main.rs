@@ -1046,6 +1046,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_opac_rules(Arc::clone(store) as _)
         .with_oai_sets(Arc::clone(store) as _)
         .with_module_settings(Arc::clone(store) as _)
+        .with_cash_desk(Arc::clone(store) as _)
         .with_offline_desk(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)

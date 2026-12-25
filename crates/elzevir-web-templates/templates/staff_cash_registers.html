@@ -1,0 +1,46 @@
+{# The cash registers the library keeps (docs/specs/circulation/cash-register.md, item 37). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("cash-registers-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1>{{ t.get("cash-registers-title") }}</h1>
+<p class="form-hint">{{ t.get("cash-registers-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if branches.is_empty() %}<p>{{ t.get("staff-reach-nowhere") }}</p>
+{% else %}
+{% if branches.len() > 1 %}<form method="get" action="/equipe/admin/caixas" class="waiting-filter">
+  <label>{{ t.get("cash-branch") }} <select name="biblioteca">{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("cash-show") }}</button>
+</form>{% endif %}
+<p class="muted">{{ total }}</p>
+{% for row in rows %}
+<section class="cash-kept" aria-label="{{ row.name }}">
+<form method="post" action="/equipe/admin/caixas" class="registry-row" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="biblioteca" value="{{ branch }}">
+  <input type="hidden" name="caixa" value="{{ row.id }}">
+  <input type="hidden" name="versao" value="{{ row.row_version }}">
+  <label>{{ t.get("cash-registers-name") }} <input type="text" name="nome" value="{{ row.name }}" maxlength="100" required></label>
+  <label>{{ t.get("cash-registers-description") }} <input type="text" name="descricao" value="{{ row.description }}" maxlength="500"></label>
+  <label>{{ t.get("cash-registers-float") }} <input type="text" name="troco" value="{{ row.float }}" inputmode="decimal" maxlength="12"></label>
+  <button type="submit" name="acao" value="salvar">{{ t.get("cash-registers-save") }}</button>
+</form>
+<div class="registry-row">
+  {% if row.archived %}<span>{{ t.get("cash-registers-archived") }}</span> <form method="post" action="/equipe/admin/caixas"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ branch }}"><input type="hidden" name="caixa" value="{{ row.id }}"><input type="hidden" name="versao" value="{{ row.row_version }}"><button type="submit" name="acao" value="restaurar" class="quiet" aria-label="{{ t.get("cash-registers-restore") }}: {{ row.name }}">{{ t.get("cash-registers-restore") }}</button></form>
+  {% else %}{% if row.is_default %}<span>{{ t.get("cash-default") }}</span> <form method="post" action="/equipe/admin/caixas"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ branch }}"><input type="hidden" name="caixa" value="{{ row.id }}"><input type="hidden" name="versao" value="{{ row.row_version }}"><button type="submit" name="acao" value="comum" class="quiet" aria-label="{{ t.get("cash-registers-drop-default") }}: {{ row.name }}">{{ t.get("cash-registers-drop-default") }}</button></form>{% else %}<form method="post" action="/equipe/admin/caixas"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ branch }}"><input type="hidden" name="caixa" value="{{ row.id }}"><input type="hidden" name="versao" value="{{ row.row_version }}"><button type="submit" name="acao" value="padrao" class="quiet" aria-label="{{ t.get("cash-registers-make-default") }}: {{ row.name }}">{{ t.get("cash-registers-make-default") }}</button></form>{% endif %}
+  <form method="post" action="/equipe/admin/caixas"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ branch }}"><input type="hidden" name="caixa" value="{{ row.id }}"><input type="hidden" name="versao" value="{{ row.row_version }}"><button type="submit" name="acao" value="arquivar" class="quiet" aria-label="{{ t.get("cash-registers-archive") }}: {{ row.name }}">{{ t.get("cash-registers-archive") }}</button></form>{% endif %}
+</div>
+</section>
+{% endfor %}
+<form method="post" action="/equipe/admin/caixas" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="biblioteca" value="{{ branch }}">
+  <h2>{{ t.get("cash-registers-new") }}</h2>
+  <label>{{ t.get("cash-registers-name") }} <input type="text" name="nome" value="{{ typed.0 }}" maxlength="100" required autofocus></label>
+  <label>{{ t.get("cash-registers-description") }} <input type="text" name="descricao" value="{{ typed.1 }}" maxlength="500"></label>
+  <label>{{ t.get("cash-registers-float") }} <input type="text" name="troco" value="{{ typed.2 }}" inputmode="decimal" maxlength="12"></label>
+  <div class="form-actions"><button type="submit" name="acao" value="incluir">{{ t.get("cash-registers-add") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

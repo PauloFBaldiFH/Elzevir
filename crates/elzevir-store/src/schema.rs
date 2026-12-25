@@ -1571,8 +1571,11 @@ const MIGRATIONS: &[&str] = &[
     // 397: what the desk does with a Work for older people (policy-choices.md, item
     // 85), a column added by `circulation_settings::add_younger_than_audience_column`.
     "",
-    // 398: the question of a title the patron had before (policy-choices.md, items 86 and
-    // 87), columns added by `circulation_settings::add_previous_loan_columns`.
+    // 398: the permissions of the cash register (circulation/cash-register.md, item 32); its two
+    // choices are columns that `circulation_settings::add_cash_columns` adds when missing.
+    include_str!("cash_module.sql"),
+    // 399: the question of a title the patron had before (policy-choices.md, items 88 and
+    // 89), columns added by `circulation_settings::add_previous_loan_columns`.
     "",
 ];
 
@@ -1872,8 +1875,10 @@ const ON_SITE_USE_VERSION: i64 = 394;
 const CLOSED_CATALOG_VERSION: i64 = 395;
 /// The migration of the age the audience of a Work starts at (W2-29).
 const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
+/// The migration of the choices about the cash register.
+const CASH_CHOICES_VERSION: i64 = 398;
 /// The migration of the question of a title the patron had before (W2-29).
-const PREVIOUS_LOAN_VERSION: i64 = 398;
+const PREVIOUS_LOAN_VERSION: i64 = 399;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2371,6 +2376,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == CASH_REGISTERS_VERSION {
         crate::cash::add_columns(connection)?;
+    }
+    if version == CASH_CHOICES_VERSION {
+        crate::circulation_settings::add_cash_columns(connection)?;
     }
     Ok(())
 }

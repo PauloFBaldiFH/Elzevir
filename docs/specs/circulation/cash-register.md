@@ -2,13 +2,13 @@
 
 > Status: evolution roadmap card `W7-02`, under
 > [ADR 0043](../../adr/0043-cash-sessions-and-anonymous-sales.md). Pull request 1
-> (items 1 to 30) brings the registers, the sessions, the movements, the count, and
-> the link of each account line with its session, with no screen yet. Pull request 2
-> brings the module, its permissions, its choices, and the desk's screens (items 31
-> to 38). Pull request 3 brings the screens of the count, the printed summary, and
-> the History (items 39 to 42). Pull request 4 brings the report and the switch from
-> Koha (items 43 to 46). The card closes at N3 for the sum and at N2, awaiting N4, for
-> the rest.
+> (#2043, items 1 to 30) brought the registers, the sessions, the movements, the
+> count, and the link of each account line with its session. Pull request 2 brings the
+> module, its permissions, its choices, and the screens of the day, with the count and
+> the closing (items 31 to 39). Pull request 3 brings the printed summary, the past
+> sessions, and the History (items 40 to 42). Pull request 4 brings the report and the
+> switch from Koha (items 43 to 46). The card closes at N3 for the sum and at N2,
+> awaiting N4, for the rest.
 
 A library that takes money at the desk needs to know, at the end of the day, whether
 the drawer has what it should. A **register** is a drawer. A **session** is one use of
@@ -110,35 +110,65 @@ it, from the money put in at the start to the count at the end.
 29. **Parity with Koha** is of the sum of the lines at the register: on the same day of
     payments and a refund, the lines of the session add up to what `add_cashup` writes
     (`koha-cash-register-oracle.tsv`).
-30. **Two differences**, both written in [known deviations](../../known-deviations.md)
-    with the pull request that lets a library use the register:
+30. **Two differences**, written as DEV-0038 and DEV-0039 in
+    [known deviations](../../known-deviations.md):
     - Koha's void belongs to no register, so its cash-up still counts a payment that was
       voided five minutes later. Here the void takes it out.
     - Koha separates its cash-ups by the clock, with "later than". A payment in the same
       second as the cash-up, after it, enters neither the one before nor the one after,
       though the summary read back later shows it. Here it is in one session.
 
-## 7. What the next pull requests bring
+## 7. The module and its screens
 
-31. **The module** `cash` ([modules](../operations/modules.md)), off at first. It is not
-    switched off while a session takes money or waits for its reason.
-32. **Permissions:** to operate the register (open, count, move money); to close a session
-    that somebody else opened; to keep the registers. Taking a payment asks only what it
-    asks today.
-33. **A second person.** The library may choose the largest difference that the person who
-    counted closes alone. Above it, somebody else with the permission to close others'
-    sessions gives the reason. With nothing chosen there is no limit, since a small library
-    may have one person at the desk.
-34. **Requiring a session** for every payment, and not only in cash (Koha:
-    `RequireCashRegister`), a choice, off at first.
-35. **Which register.** The payment form says at which register the money enters: the one
-    the person last used in that session of the staff interface, or the default of the
-    branch, or its only one.
-36. **The day's page** of the register: open, put in and take out, count.
-37. **The registers' page**, in Administration.
-38. **The method of a payout**, asked for when a refund is handed to the patron, and the
-    mark of cash in the list of methods.
-39. **The count and the closing**, with the difference shown after the count.
+31. **The module** `cash` ([modules](../operations/modules.md), section 2) starts off.
+    While it is off its addresses, its permissions, and its choices are not there, no
+    payment asks for a register, and no line looks for a session. It is not switched off
+    while a session takes money or waits for its reason: the refusal says how many of
+    each there are and links to them.
+32. **Three permissions** ([staff profiles](../operations/staff-profiles.md), item 43o):
+    to operate the register (`cash_sessions`: open, count, move money), to close what
+    somebody else opened (`close_cash_of_others`), and to keep the list of registers
+    (`cash_registers`). Taking a payment asks only what it asks today. An account that
+    lacks the second and counts a session of somebody else is told who opened it, when,
+    and whom to ask.
+33. **A second person.** `circulation.cash.difference_closed_alone`
+    ([policy choices](../operations/policy-choices.md), item 86) is the largest
+    difference, missing or too much, that the person who counted closes alone. Above it,
+    somebody else who may close others' sessions gives the reason. With nothing chosen
+    there is no limit, since a small library may have one person at the desk. The refusal
+    states the difference, the limit, and where the limit comes from.
+34. **Requiring a session** for every payment, and not only in cash, is
+    `circulation.cash.require_cash_session` (item 87 there; Koha:
+    `RequireCashRegister`), off at first.
+35. **Which register.** On the patron's record, beside the account, a field says at which
+    register of the desk the money enters: the one the person last chose at that branch
+    in the same session of the staff interface, or else the default of the branch, or
+    else its only one. With several, no default, and none chosen before, the field starts
+    at "Choose the register", so that no money goes into a drawer by guess. Each name
+    says whether the register is open. The field goes with a payment and with a void. A
+    branch with no register shows no field. The last register chosen is kept in memory
+    only.
+36. **The day's page.** `GET /equipe/circulacao/caixa`, in the Circulation hub, lists the
+    registers of a branch the account works at, each with its state, who opened it and
+    when, and the counts that wait for a reason, which the hub counts too. The page of a
+    register opens it (the form starts at the usual change), records money put in and
+    taken out, and counts. Until the count, it says that what is expected is shown after
+    it, and shows no total.
+37. **The registers' page**, `/equipe/admin/caixas`, adds a register to a branch, changes
+    its name, description, and usual change, makes it the default, archives it, and
+    brings it back.
+38. **A refund handed to the patron** asks by which method the money is given back and
+    from which register. In the list of payment methods, each says whether it is cash and
+    may be marked or unmarked, while the module is on. Koha's `CASH` is marked from the
+    start.
+39. **The count and the closing.** The count leads to the page of the session, which says
+    whether it agrees and shows what is expected, the difference, what was received and
+    given back by each method, the movements, and every count. While a reason is owed, it
+    offers a second count and the reason. A form sent over a page that did not show the
+    last count is refused and keeps what was typed.
+
+## 8. What the next pull requests bring
+
 40. **The printed summary** of a session: by method, by kind of charge, the movements, the
     counts, and the difference, with no name of a patron, and the words that it is not a
     fiscal document.
@@ -151,7 +181,7 @@ it, from the money put in at the start to the count at the end.
 46. A SIP2 terminal that takes money has a register of its own once the server answers the
     message of payment (`37`, card `W4-16`).
 
-## 8. Origin in Koha
+## 9. Origin in Koha
 
 - `Koha::Cash::Register` (`outstanding_accountlines`, `add_cashup`, `make_default`),
   `Koha::Cash::Register::Cashup::summary`.
@@ -160,7 +190,7 @@ it, from the money put in at the start to the count at the end.
 - `admin/cash_registers.pl`, `pos/register.pl`, `pos/registers.pl`.
 - Tests: `t/db_dependent/Koha/Cash/Register.t`, `Register/Cashup.t`.
 
-## 9. Edge cases
+## 10. Edge cases
 
 1. A session with no line: the float is what is expected.
 2. More taken out than there should be: accepted, because the person has the money in hand
@@ -173,7 +203,7 @@ it, from the money put in at the start to the count at the end.
 6. Two people opening the same register at once: one opens, and the other reads who did.
 7. Two people counting at once: the second is refused and reads the first count.
 
-## 10. Out of scope
+## 11. Out of scope
 
 Sale to nobody and articles (`W7-03`), the fiscal document, card machines, payment by the
 internet, and change given back as credit.

@@ -162,6 +162,36 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/circulacao/caixa",
+        name_key: "cash-title",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "cash", "register", "drawer", "till", "money", "count", "caixa", "gaveta", "dinheiro",
+            "troco", "contagem",
+        ],
+        allowed: crate::cash::operates,
+    },
+    Screen {
+        route: "/equipe/circulacao/caixa/{register}",
+        name_key: "cash-title",
+        hub: "circulation",
+        kind: "record",
+        from: Some("/equipe/circulacao/caixa"),
+        words: &[],
+        allowed: crate::cash::operates,
+    },
+    Screen {
+        route: "/equipe/circulacao/caixa/sessoes/{session}",
+        name_key: "cash-title",
+        hub: "circulation",
+        kind: "record",
+        from: Some("/equipe/circulacao/caixa"),
+        words: &[],
+        allowed: crate::cash::operates,
+    },
+    Screen {
         route: "/equipe/circulacao/offline",
         name_key: "offline-title",
         hub: "circulation",
@@ -3055,6 +3085,17 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::opac_rules::offered,
     },
     Screen {
+        route: "/equipe/admin/caixas",
+        name_key: "cash-registers-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[
+            "cash", "register", "drawer", "till", "caixa", "gaveta", "dinheiro",
+        ],
+        allowed: crate::cash::keeps,
+    },
+    Screen {
         route: "/equipe/admin/modulos",
         name_key: "modules-title",
         hub: "administration",
@@ -4053,6 +4094,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "circulation",
         count: Count::LoanNotes,
         allowed: crate::staff_bar::backs_circulation,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/caixa",
+        text_key: "hub-pending-cash-counts",
+        hub: "circulation",
+        count: Count::CashCounts,
+        allowed: crate::cash::operates,
     },
     PendingEntry {
         route: "/equipe/circulacao/offline",

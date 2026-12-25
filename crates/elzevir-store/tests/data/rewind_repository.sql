@@ -1,6 +1,6 @@
--- Undo migration 398 (the question of a title the patron had before).
-ALTER TABLE circulation_settings DROP COLUMN previous_loan_days;
-ALTER TABLE circulation_settings DROP COLUMN ask_previous_loan;
+-- Undo migration 398 (the permissions and the choices of the cash register).
+ALTER TABLE circulation_settings DROP COLUMN require_cash_session;
+ALTER TABLE circulation_settings DROP COLUMN difference_closed_alone;
 -- Undo migration 397 (the age the audience of a Work starts at).
 ALTER TABLE circulation_settings DROP COLUMN younger_than_audience;
 -- Undo migration 396 (the Items a branch keeps to who works there).

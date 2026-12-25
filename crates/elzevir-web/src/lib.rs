@@ -69,6 +69,7 @@ mod card_print;
 mod card_print_defaults;
 mod card_summary;
 mod carousel_settings;
+mod cash;
 mod catalog;
 mod catalog_settings;
 mod category_ages;
@@ -2734,6 +2735,7 @@ fn block_routes() -> Router<AppState> {
         .merge(titles_to_catalog::routes())
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
+        .merge(cash::routes())
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())

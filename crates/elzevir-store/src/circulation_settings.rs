@@ -1503,8 +1503,8 @@ pub(crate) fn add_younger_than_audience_column(connection: &Connection) -> rusql
     add_missing(connection, &YOUNGER_THAN_AUDIENCE_COLUMN)
 }
 
-/// Whether a title the patron had before is asked about, and how long ago (migration 398;
-/// policy-choices.md, items 86 and 87), empty at first.
+/// Whether a title the patron had before is asked about, and how long ago (migration 399;
+/// policy-choices.md, items 88 and 89), empty at first.
 const PREVIOUS_LOAN_COLUMNS: [(&str, &str); 2] = [
     (
         "ask_previous_loan",
@@ -1518,7 +1518,7 @@ const PREVIOUS_LOAN_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 398: adds the columns above.
+/// Migration 399: adds the columns above.
 pub(crate) fn add_previous_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PREVIOUS_LOAN_COLUMNS)
 }
@@ -1631,6 +1631,26 @@ const CLOSED_CATALOG_COLUMNS: [(&str, &str); 2] = [
 /// Migration 395: adds the columns of the choices above.
 pub(crate) fn add_closed_catalog_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "opac_account_settings", &CLOSED_CATALOG_COLUMNS)
+}
+
+/// The choices about the cash register (migration 398; policy-choices.md, items 86 and 87),
+/// empty at first.
+const CASH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "difference_closed_alone",
+        "ALTER TABLE circulation_settings ADD COLUMN difference_closed_alone INTEGER
+             CHECK (difference_closed_alone >= -1)",
+    ),
+    (
+        "require_cash_session",
+        "ALTER TABLE circulation_settings ADD COLUMN require_cash_session INTEGER
+             CHECK (require_cash_session IN (0, 1))",
+    ),
+];
+
+/// Migration 398: adds the columns of the choices above.
+pub(crate) fn add_cash_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CASH_COLUMNS)
 }
 
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
@@ -1780,6 +1800,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
+        ChoiceKey::DifferenceClosedAlone => "difference_closed_alone",
+        ChoiceKey::RequireCashSession => "require_cash_session",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",
