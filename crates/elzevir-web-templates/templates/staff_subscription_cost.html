@@ -30,6 +30,6 @@
   </table></div>{% if !cost.years.is_empty() %}
   <h3 id="subscription-years-title">{{ t.get("subscription-cost-years") }}</h3>
   <p class="muted">{{ t.get("subscription-cost-years-how") }}</p>
-  <dl class="account-facts subscription-years">{% for (year, sum) in cost.years %}<dt>{{ year }}</dt><dd>{{ sum }}</dd>{% endfor %}</dl>{% endif %}{% endif %}
+  <dl class="account-facts subscription-years">{% for year in cost.years %}<dt>{{ year.year }}</dt><dd>{% call figures::figure(year.cost, year.rows, year.label, csrf, t) %}{% endcall %}</dd>{% endfor %}</dl>{% endif %}{% endif %}
   {% endmatch %}
 </section>
