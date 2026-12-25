@@ -117,7 +117,7 @@ pub fn rule_fee(
 /// one `title` picks among the Items that may answer it.
 ///
 /// Koha: `Koha::Hold::calculate_hold_fee`, which counts the hold itself against the limits
-/// of the patron and takes lost Items into account (`DEV-0034`).
+/// of the patron and takes lost Items into account (`DEV-0035`).
 #[must_use]
 pub fn hold_fee(
     facts: &HoldRequestFacts<'_>,

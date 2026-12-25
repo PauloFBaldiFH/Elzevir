@@ -108,6 +108,7 @@ pub fn koha_permissions(
     // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
     let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
     let patrons = |code: &str| sub(BORROWERS, code);
+    let desk = || sub(CIRCULATE, "circulate_remaining_permissions");
     Permission::ALL
         .into_iter()
         .filter(|permission| match permission {
@@ -176,9 +177,7 @@ pub fn koha_permissions(
             // Koha purges on the server, with no permission of its own (record-bin.md, item
             // 44): only who may do everything there may do it here.
             Permission::PurgeBin => flags & (1 << SUPERLIBRARIAN) != 0,
-            Permission::OperateDesk | Permission::CirculationBackOffice => {
-                sub(CIRCULATE, "circulate_remaining_permissions")
-            }
+            Permission::OperateDesk | Permission::CirculationBackOffice => desk(),
             // Whoever has `edit_catalogue` does the same with cataloguing (desk-record.md,
             // item 11).
             Permission::FastCataloging => sub(EDIT_CATALOGUE, "fast_cataloging"),
@@ -187,15 +186,11 @@ pub fn koha_permissions(
             // the two permissions of its own go past a suspension and a renewal limit
             // (docs/specs/circulation/desk-exceptions.md, item 2).
             Permission::DeskException => {
-                sub(CIRCULATE, "circulate_remaining_permissions")
-                    || sub(CIRCULATE, "force_checkout")
-                    || sub(CIRCULATE, "override_renewals")
+                desk() || sub(CIRCULATE, "force_checkout") || sub(CIRCULATE, "override_renewals")
             }
             // Koha gives it to every desk account while `SpecifyDueDate` is on
             // (staff-profiles.md, item 41).
-            Permission::ChooseDueDate => {
-                chooses_due_date && sub(CIRCULATE, "circulate_remaining_permissions")
-            }
+            Permission::ChooseDueDate => chooses_due_date && desk(),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => account("remaining_permissions"),
