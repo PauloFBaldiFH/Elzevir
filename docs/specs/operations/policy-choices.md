@@ -1067,6 +1067,26 @@
     is in [suggestions while typing](../interface/bar-suggestions.md), items
     16 to 19.
 
+74. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
+    `W4-01`). Migration 386 adds `circulation.holds.holds_per_item` (Koha:
+    `HoldRatioDefault`, 3), empty at first: past that many holds for each Item
+    in circulation, a queue calls for buying more. Zero counts as one. It has
+    no key in the file, and the switch from Koha saves it. Its preview counts
+    the titles whose queue is long now and with the number typed. Its effect is
+    in [holds](../circulation/holds.md), item 61.
+75. **How old an operation made without the server may be, in the group "Offline
+    operations"** (evolution roadmap item `W6-02`). Migration 387 adds two columns to
+    `circulation_settings`, empty at first. The first is
+    `circulation.offline.offline_oldest_days`, from 0 to 365 (30): a line older than
+    that waits for a person. Koha has no preference for it and takes a line of any age.
+    The group belongs to a module, so the page and the matrix show it only while the
+    module is on ([modules](modules.md), item 20). Its effect is in
+    [offline circulation](../circulation/offline.md), items 21 and 36.
+76. **Payments from a file, in the same group.** `circulation.offline.offline_payments`
+    (yes). With "no", a payment that a file brings waits for a person, who records it
+    or discards it. Koha has no preference for it and always records it. Its effect is
+    in [offline circulation](../circulation/offline.md), items 21 and 36.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

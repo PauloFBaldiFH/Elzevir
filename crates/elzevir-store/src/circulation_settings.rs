@@ -16,6 +16,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::hold_queue::HoldsPerItem;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -1467,6 +1468,38 @@ pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
+/// How many holds for each Item a queue has before it is long (migration 386; policy-choices.md, item 74), empty at first.
+const HOLDS_PER_ITEM_COLUMNS: [(&str, &str); 1] = [(
+    "holds_per_item",
+    "ALTER TABLE circulation_settings ADD COLUMN holds_per_item INTEGER
+         CHECK (holds_per_item BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 386: adds the column of the choice above.
+pub(crate) fn add_holds_per_item_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLDS_PER_ITEM_COLUMNS)
+}
+
+/// The choices about offline desks (migration 387; policy-choices.md, items 75 and 76), empty
+/// at first.
+const OFFLINE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "offline_oldest_days",
+        "ALTER TABLE circulation_settings ADD COLUMN offline_oldest_days INTEGER
+             CHECK (offline_oldest_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "offline_payments",
+        "ALTER TABLE circulation_settings ADD COLUMN offline_payments INTEGER
+             CHECK (offline_payments IN (0, 1))",
+    ),
+];
+
+/// Migration 387: adds the columns of the choices above.
+pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OFFLINE_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1595,7 +1628,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::HoldFeeMode => "hold_fee_mode",
         ChoiceKey::TitleHoldFee => "title_hold_fee",
+        ChoiceKey::HoldsPerItem => "holds_per_item",
         ChoiceKey::SeveralItems => "several_items",
+        ChoiceKey::OfflineOldestDays => "offline_oldest_days",
+        ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",
@@ -1961,6 +1997,11 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
                 crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::HoldsPerItem, ChoiceValue::WholeNumber(after)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let after = HoldsPerItem::chosen(after);
+                crate::hold_queue::impact(connection, policy.long_queue(), after).map(Some)
             }
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
                 departure_impact(connection, &self.circulation, at.date(), days).map(Some)

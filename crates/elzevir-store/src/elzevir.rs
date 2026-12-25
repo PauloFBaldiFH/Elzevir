@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
-use elzevir_data::module::Module;
 use rusqlite::{ErrorCode, OptionalExtension, params};
 
 use crate::purchase_suggestions;
@@ -81,7 +80,7 @@ impl CommandHandler for ElzevirHandler {
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         // Before anything is read: a command of a module that is off is refused to anyone
         // (docs/specs/operations/modules.md, item 15).
-        if let Some(module) = Module::of_command(command.kind())
+        if let Some(module) = command.module()
             && !tx.modules().is_on(module)
         {
             return Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(module)));

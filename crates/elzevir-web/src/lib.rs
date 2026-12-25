@@ -213,6 +213,7 @@ mod notice_center;
 mod notice_preview;
 mod notice_rules;
 mod oai;
+mod offline;
 mod opac;
 mod opac_account;
 mod opac_discharges;
@@ -2716,6 +2717,7 @@ fn block_routes() -> Router<AppState> {
         .merge(titles_to_catalog::routes())
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
+        .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
         .merge(module_pages::routes())

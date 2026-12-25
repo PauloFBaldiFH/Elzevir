@@ -17,10 +17,8 @@ use crate::holds::HoldId;
 use crate::loans::LoanId;
 use crate::staff::StaffId;
 
-/// The oldest a line may be, in days, before it waits for a person.
-pub const OLDEST_DAYS: i64 = 30;
-/// Days after which an applied line forgets its identity: by then no choice of the library
-/// lets a line of that age apply without a person.
+/// Days after which an applied line forgets its identity. However old the library lets a line
+/// be, one of that age waits for a person (item 36).
 pub const IDENTITY_DAYS: u32 = 365;
 /// Most characters of the reason to discard a line.
 pub const MAX_DISCARD_CHARS: usize = 500;
@@ -110,6 +108,8 @@ stored! {
         Future = "future",
         /// The line is older than the library takes without a person.
         TooOld = "too_old",
+        /// The library takes no payment from a file.
+        PaymentsOff = "payments_off",
         /// The desk's command refused it for another reason, such as no due date.
         Refused = "refused",
     }
@@ -127,6 +127,7 @@ impl WaitReason {
             | Self::LentSince
             | Self::SamePatron
             | Self::Future
+            | Self::PaymentsOff
             | Self::Refused => false,
         }
     }
@@ -289,6 +290,8 @@ pub enum OfflineCommand {
     Discard {
         /// Which line.
         line: OfflineLineId,
+        /// Where it was done.
+        desk: BranchId,
         /// Why.
         reason: String,
         /// When.
@@ -304,6 +307,16 @@ impl OfflineCommand {
             Self::Receive(_) => "offline.receive",
             Self::Apply(_) => "offline.apply",
             Self::Discard { .. } => "offline.discard",
+        }
+    }
+
+    /// The branch of the desk, which the account's reach must cover (item 28).
+    #[must_use]
+    pub const fn branch(&self) -> BranchId {
+        match self {
+            Self::Receive(file) => file.branch,
+            Self::Apply(line) => line.desk,
+            Self::Discard { desk, .. } => *desk,
         }
     }
 }
@@ -405,6 +418,82 @@ pub struct OfflineLineView {
     pub loan: Option<LoanId>,
     /// Why it was discarded.
     pub reason: String,
+    /// Who settled it, by the login; `None` while it waits.
+    pub settled_by: Option<String>,
+    /// When, as stored.
+    pub settled_at: Option<String>,
+}
+
+/// Which lines to read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinesAsked<'a> {
+    /// The branch where they were done; `None` for every branch.
+    pub branch: Option<BranchId>,
+    /// The file that brought them; `None` for every file.
+    pub file: Option<OfflineFileId>,
+    /// Where they are.
+    pub states: &'a [LineState],
+    /// How many to skip.
+    pub offset: usize,
+    /// How many to take at most.
+    pub most: usize,
+}
+
+/// A file as the staff see it (item 31).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfflineFileView {
+    /// Its number.
+    pub id: OfflineFileId,
+    /// Where the desk was.
+    pub branch: BranchId,
+    /// Who sent it, by the login.
+    pub sent_by: Option<String>,
+    /// When it was sent, as stored.
+    pub sent_at: String,
+    /// Lines read in it.
+    pub read: u64,
+    /// Lines the library did not have.
+    pub new: u64,
+    /// Lines that could not be read.
+    pub unread: u64,
+    /// How many of its new lines are in each state.
+    pub states: Vec<(LineState, u64)>,
+}
+
+impl OfflineFileView {
+    /// How many of its new lines are in `state`.
+    #[must_use]
+    pub fn count(&self, state: LineState) -> u64 {
+        self.states
+            .iter()
+            .filter(|(each, _)| *each == state)
+            .map(|(_, count)| count)
+            .sum()
+    }
+}
+
+/// A patron, to be named to who sees them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedPatron {
+    /// Which patron.
+    pub id: PatronId,
+    /// "Surname, Name".
+    pub name: String,
+}
+
+/// What the library knows now about a line that waits (item 32).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LineNow {
+    /// Whose card it is.
+    pub patron: Option<NamedPatron>,
+    /// What that patron owes, for a payment.
+    pub owed: Option<Money>,
+    /// The Item with the barcode, and its title.
+    pub item: Option<(ItemId, String)>,
+    /// Who has the Item, and since when, as stored.
+    pub loan: Option<(NamedPatron, String)>,
+    /// For whom the Item is set aside.
+    pub aside: Option<NamedPatron>,
 }
 
 /// How far the applying went.
@@ -462,14 +551,15 @@ pub trait OfflineDesk: Send + Sync {
     /// [`OfflineError`].
     fn receive(&self, actor: StaffId, file: SentFile) -> Result<ReceivedFile, OfflineError>;
 
-    /// Looks at the lines received, oldest moment first, at most `most` of them, each in its
-    /// own transaction.
+    /// Looks at the lines received from the desks of `branch`, oldest moment first, at most
+    /// `most` of them, each in its own transaction.
     ///
     /// # Errors
     /// [`OfflineError`]; the lines before the one that failed stay settled.
     fn apply_received(
         &self,
         actor: StaffId,
+        branch: BranchId,
         now: &Zoned,
         most: usize,
     ) -> Result<AppliedLines, OfflineError>;
@@ -486,17 +576,55 @@ pub trait OfflineDesk: Send + Sync {
         now: &Zoned,
     ) -> Result<LineResult, OfflineError>;
 
-    /// The lines in one of `states`, oldest moment first, skipping `offset` and taking at
-    /// most `most`, with how many there are.
+    /// The lines `asked` for, oldest moment first, with how many there are.
     ///
     /// # Errors
     /// [`OfflineError`].
     fn offline_lines(
         &self,
-        states: &[LineState],
+        asked: LinesAsked<'_>,
+    ) -> Result<(Vec<OfflineLineView>, usize), OfflineError>;
+
+    /// A line, with what the library knows now of who and what it names.
+    ///
+    /// # Errors
+    /// [`OfflineError`].
+    fn offline_line(
+        &self,
+        line: OfflineLineId,
+        now: &Zoned,
+    ) -> Result<Option<(OfflineLineView, LineNow)>, OfflineError>;
+
+    /// The line of the same branch that waits after `line` in the order of time, or else the
+    /// first one.
+    ///
+    /// # Errors
+    /// [`OfflineError`].
+    fn next_waiting(&self, line: OfflineLineId) -> Result<Option<OfflineLineId>, OfflineError>;
+
+    /// The files of `branch`, or of every one, the last sent first, with how many there are.
+    ///
+    /// # Errors
+    /// [`OfflineError`].
+    fn offline_files(
+        &self,
+        branch: Option<BranchId>,
         offset: usize,
         most: usize,
-    ) -> Result<(Vec<OfflineLineView>, usize), OfflineError>;
+    ) -> Result<(Vec<OfflineFileView>, usize), OfflineError>;
+
+    /// One file.
+    ///
+    /// # Errors
+    /// [`OfflineError`].
+    fn offline_file(&self, file: OfflineFileId) -> Result<Option<OfflineFileView>, OfflineError>;
+
+    /// The open loans of `patron` that an offline desk made, each with when its file was sent
+    /// (item 34).
+    ///
+    /// # Errors
+    /// [`OfflineError`].
+    fn made_offline(&self, patron: PatronId) -> Result<Vec<(ItemId, String)>, OfflineError>;
 }
 
 #[cfg(test)]

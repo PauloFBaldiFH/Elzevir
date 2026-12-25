@@ -1444,9 +1444,8 @@
       "nota": "`circulation.holds.hold_fee_mode` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 3), set under Administration."
     },
     "HoldRatioDefault": {
-      "destino": "planejada",
-      "item": "W4-01",
-      "nota": "There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_per_item` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 61), set under Administration."
     },
     "HoldsAutoFill": {
       "destino": "escolha",
