@@ -3312,6 +3312,9 @@ choice-approve-details-search = patron, account, details, approve, automatic, st
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
 
+choice-group-portal = OPAC
+choice-opac-maintenance = Is the OPAC closed for maintenance?
+choice-opac-maintenance-search = opac, closed, maintenance, update, offline, OpacMaintenance
 choice-group-staff-access = Staff and access
 choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
@@ -4340,6 +4343,12 @@ hub-pending-health-troubles = { $count ->
     [one] 1 part of the system needs attention
    *[other] { $count } parts of the system need attention
 }
+
+## The OPAC closed for maintenance (docs/specs/opac/maintenance.md)
+
+opac-maintenance-title = Closed for maintenance
+opac-maintenance-text = The library's catalog is closed for maintenance and comes back soon. Your loans and holds are not affected. If you need something now, talk to the library.
+home-opac-closed = The OPAC is closed
 
 ## What an update changed (docs/specs/operations/what-changed.md)
 
@@ -9806,6 +9815,7 @@ contents-place-hint = The footer, the sign-in places and the search without a re
 contents-place-opac-home = OPAC home, under the noticeboard
 contents-place-opac-footer = Foot of every OPAC page
 contents-place-opac-sign-in = OPAC patron sign-in
+contents-place-opac-maintenance = OPAC while closed for maintenance
 contents-place-opac-no-results = OPAC search without a result
 contents-place-staff-home = Staff home, under the noticeboard
 contents-place-staff-sign-in = Staff sign-in page
