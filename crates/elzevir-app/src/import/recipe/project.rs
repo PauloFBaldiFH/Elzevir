@@ -469,8 +469,8 @@ impl<'r> Projector<'r> {
         &self,
         rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
         committed: usize,
-        mut copies: impl FnMut(usize, u64) -> Result<Copies, ProjectionError>,
-        mut link_rows: impl FnMut(usize, u64) -> Result<LinkRows, ProjectionError>,
+        copies: impl FnMut(usize, u64) -> Result<Copies, ProjectionError>,
+        link_rows: impl FnMut(usize, u64) -> Result<LinkRows, ProjectionError>,
     ) -> Result<Window, ProjectionError> {
         let mut rows = rows.into_iter();
         let header = rows
@@ -478,17 +478,40 @@ impl<'r> Projector<'r> {
             .and_then(Result::ok)
             .ok_or(ProjectionError::Read { row: 1 })?;
         self.check_header(&header)?;
+        let window = self.window_from(0, rows, committed, copies, link_rows)?;
+        if window.total == 0 || committed >= window.total {
+            return Err(ProjectionError::Range);
+        }
+        Ok(window)
+    }
+
+    /// As [`Self::window_linked`], over the rows of a page alone: `rows` has
+    /// no header and starts at the 0-based data row `first`, at or before
+    /// `committed`. The window's `total` counts up to the last of `rows`, so
+    /// the caller, who knows how many the member has, replaces it.
+    /// # Errors
+    /// As [`Self::window_linked`], without the refusals of the header and of
+    /// a page after the last row.
+    pub fn window_from<E>(
+        &self,
+        first: usize,
+        rows: impl IntoIterator<Item = Result<Vec<String>, E>>,
+        committed: usize,
+        mut copies: impl FnMut(usize, u64) -> Result<Copies, ProjectionError>,
+        mut link_rows: impl FnMut(usize, u64) -> Result<LinkRows, ProjectionError>,
+    ) -> Result<Window, ProjectionError> {
         let end_limit = committed.saturating_add(PAGE_ROWS);
         let mut window = Window {
             committed,
             end: committed,
-            total: 0,
+            total: first,
             rows: Vec::new(),
             blank: 0,
             left_out_items: None,
         };
         let (mut items, mut links, mut ended) = (0_usize, 0_usize, false);
-        let mut row = 1_u64;
+        // Row 1 is the header.
+        let mut row = u64::try_from(first).unwrap_or(u64::MAX).saturating_add(1);
         for cells in rows {
             row = row.saturating_add(1);
             let cells = cells.map_err(|_| ProjectionError::Read { row })?;
@@ -546,9 +569,6 @@ impl<'r> Projector<'r> {
             links = links.saturating_add(projected.links);
             window.end = window.total;
             window.rows.push(projected);
-        }
-        if window.total == 0 || committed >= window.total {
-            return Err(ProjectionError::Range);
         }
         Ok(window)
     }
