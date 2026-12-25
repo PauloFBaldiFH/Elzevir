@@ -134,15 +134,17 @@ pub(super) async fn capture(
     }
 }
 
-pub(super) fn show_set(
+pub(super) async fn show_set(
     state: &AppState,
     session: &ImportSession,
     batch: BatchSummary,
     set: SourceSet,
+    dump: Option<String>,
     notice: Option<&'static str>,
 ) -> Response {
     let t = session.translations(state);
     let removal = super::removal_notice(state, t, batch.removal);
+    let dumps = super::dump_tables::sources(state, session, &set, dump).await;
     let members = set
         .members
         .into_iter()
@@ -173,6 +175,7 @@ pub(super) fn show_set(
             set.archive_sha256,
             members,
             removal,
+            dumps,
         ),
         StatusCode::OK,
         notice,

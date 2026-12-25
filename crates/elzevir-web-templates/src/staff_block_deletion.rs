@@ -166,3 +166,43 @@ pub struct FamiliesDeletedDialog<'a> {
     /// The families that stayed.
     pub kept: KeptFamilies,
 }
+
+/// The preview of deleting the records a report lists (item 34a).
+#[derive(Template)]
+#[template(path = "staff_record_deletion.html")]
+pub struct RecordDeletionPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// Where it is confirmed.
+    pub action: &'static str,
+    /// The deletions, as JSON, sent back with the answer.
+    pub records: String,
+    /// How many are not in the catalog any more, as a sentence.
+    pub gone: Option<String>,
+    /// What goes to the bin, one line each.
+    pub going: Vec<String>,
+    /// What the deletion does besides.
+    pub also: Vec<String>,
+    /// The question about the blocks left empty above.
+    pub question: Option<EmptiedQuestion>,
+    /// The records that stay.
+    pub kept: KeptFamilies,
+    /// The button that names the count, when something goes.
+    pub confirm: Option<String>,
+}
+
+/// What became of the records of a report (item 34a).
+#[derive(Template)]
+#[template(path = "staff_records_deleted.html")]
+pub struct RecordsDeletedPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// How many went.
+    pub heading: String,
+    /// What happened, one line each.
+    pub lines: Vec<String>,
+    /// The records that stayed.
+    pub kept: KeptFamilies,
+}
