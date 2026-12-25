@@ -10,7 +10,7 @@ use elzevir_app::import::recipe::{
     Column, Decision, Engine, ForeignKey, Format, ItemMapping, Mapping, Member, Reader, Recipe,
     Source, VERSION, VERSION_ITEMS,
     project::{Copies, ItemRow, PAGE_ITEMS, ProjectionError, Projector},
-    write::{Choice, OnMatch, Outcome, Refusal, Seen, classify},
+    write::{Choice, Earlier, OnMatch, Outcome, Refusal, Seen, classify},
 };
 
 fn member(digest: char, header: &[&str], primary_key: Vec<usize>) -> Member {
@@ -162,14 +162,26 @@ fn a_title_with_more_copies_than_a_page_is_refused_alone() {
         candidates: Vec::new(),
     };
     assert_eq!(
-        classify(crowded, &unbound, choice, projector.targets()),
+        classify(
+            crowded,
+            &unbound,
+            choice,
+            projector.targets(),
+            &Earlier::default()
+        ),
         Outcome::Refused {
             reason: Refusal::TooManyCopies,
             link: None,
         }
     );
     assert_eq!(
-        classify(&window.rows[1], &unbound, choice, projector.targets()),
+        classify(
+            &window.rows[1],
+            &unbound,
+            choice,
+            projector.targets(),
+            &Earlier::default()
+        ),
         Outcome::New
     );
 }
