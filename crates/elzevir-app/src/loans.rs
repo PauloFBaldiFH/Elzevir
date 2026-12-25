@@ -888,7 +888,7 @@ pub trait LoanDesk: Send + Sync {
     /// # Errors
     ///
     /// When storage fails.
-    fn queued_titles(&self) -> Result<Vec<crate::hold_queue::QueuedTitle>, CirculationDeskError>;
+    fn queued_titles(&self) -> Result<crate::hold_queue::QueuedTitles, CirculationDeskError>;
 
     /// The holds of a title and its Items; `None` when there is no such Instance
     /// (docs/specs/circulation/holds.md, items 53 and 54).

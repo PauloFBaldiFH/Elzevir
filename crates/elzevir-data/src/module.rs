@@ -13,12 +13,16 @@ pub struct ModuleInfo {
     pub key: &'static str,
     /// Whether a library that never chose has it on.
     pub starts_on: bool,
-    /// The hub of the staff interface that belongs to it alone.
-    pub hub: &'static str,
+    /// The hub of the staff interface that belongs to it alone, if any.
+    pub hub: Option<&'static str>,
     /// Its routes, as the router writes them.
     pub routes: &'static [&'static str],
     /// How the kinds of its commands in the audit log start.
     pub commands: &'static [&'static str],
+    /// How the keys of its policy choices start.
+    pub choices: &'static [&'static str],
+    /// The stored names of the permissions that are its alone.
+    pub permissions: &'static [&'static str],
 }
 
 impl Module {
@@ -49,12 +53,30 @@ impl Module {
             .map(|info| info.module)
     }
 
+    /// The module that the policy choice `key` belongs to.
+    #[must_use]
+    pub fn of_choice(key: &str) -> Option<Self> {
+        MODULES
+            .iter()
+            .find(|info| info.choices.iter().any(|start| key.starts_with(start)))
+            .map(|info| info.module)
+    }
+
+    /// The module that the permission stored as `name` belongs to.
+    #[must_use]
+    pub fn of_permission(name: &str) -> Option<Self> {
+        MODULES
+            .iter()
+            .find(|info| info.permissions.contains(&name))
+            .map(|info| info.module)
+    }
+
     /// The module that the hub `key` belongs to.
     #[must_use]
     pub fn of_hub(key: &str) -> Option<Self> {
         MODULES
             .iter()
-            .find(|info| info.hub == key)
+            .find(|info| info.hub == Some(key))
             .map(|info| info.module)
     }
 }

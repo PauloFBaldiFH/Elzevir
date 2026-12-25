@@ -53,6 +53,51 @@ const base = await new Promise((resolve, reject) => {
 
 const focused = (page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
 
+/** Names suggested while typing (docs/specs/interface/bar-suggestions.md, items 16 to 19). */
+async function suggestions(page, name) {
+  const options = page.locator("#bar-suggestions [role=option]");
+  const field = page.locator("#patron-query");
+  // The list below stays out of the way of the arrows while the suggestions are open.
+  await page.goto(`${base}/equipe/leitores?q=costa`);
+  await field.fill("");
+  await field.pressSequentially("costa 01", { delay: 20 });
+  await options.first().waitFor();
+  assert.equal(await options.count(), 10, name);
+  assert.match(await options.first().textContent(), /Costa, Leitor 010 *K10 · Leitor$/, name);
+  assert.equal(await field.getAttribute("role"), "combobox", name);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  assert.match(await page.locator('#bar-suggestions [aria-selected="true"]').textContent(), /Leitor 011/, name);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "patron-query", `${name}: the focus stays in the field`);
+  await page.keyboard.press("Escape");
+  assert.equal(await options.count(), 0, name);
+  assert.equal(await field.inputValue(), "costa 01", `${name}: Esc keeps the text`);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focused(page), "Costa, Leitor 001", `${name}: with the suggestions closed, Down goes to the list`);
+
+  // Enter with nothing marked sends the text; with a mark it opens the patron.
+  await field.fill("");
+  await field.pressSequentially("leitor 02", { delay: 20 });
+  await options.first().waitFor();
+  await Promise.all([page.waitForURL(/q=leitor\+02/), page.keyboard.press("Enter")]);
+  await field.fill("");
+  await field.pressSequentially("leitor 033", { delay: 20 });
+  await options.first().waitFor();
+  await page.keyboard.press("ArrowDown");
+  await Promise.all([page.waitForURL(/\/equipe\/leitores\/\d+$/), page.keyboard.press("Enter")]);
+  assert.match(await page.content(), /Leitor 033/, name);
+
+  // A card read over a marked suggestion is sent whole and opens its own patron.
+  await page.goto(`${base}/equipe/leitores`);
+  await field.pressSequentially("costa", { delay: 20 });
+  await options.first().waitFor();
+  await page.keyboard.press("ArrowDown");
+  await field.evaluate((input) => input.select());
+  await page.keyboard.type("K58");
+  await Promise.all([page.waitForURL(/\/equipe\/leitores\/\d+$/), page.keyboard.press("Enter")]);
+  assert.match(await page.content(), /Leitor 058/, `${name}: the reading is whole`);
+}
+
 async function check(browser, name) {
   const page = await browser.newPage();
   await page.goto(`${base}/equipe/login`);
@@ -61,6 +106,7 @@ async function check(browser, name) {
   await page.click("form.login button[type=submit]");
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
 
+  await suggestions(page, name);
   await page.goto(`${base}/equipe/leitores?q=costa`);
   await page.focus("#patron-query");
   assert.match(await page.textContent(".patron-toolbar [role=status]"), /1 to 50 of 60/, name);
