@@ -21,9 +21,8 @@
       "nota": "See docs/specs/acquisitions/orders.md, item 3."
     },
     "AcqEnableFiles": {
-      "destino": "planejada",
-      "item": "W4-14",
-      "nota": "Attaching the invoice and the papers of the purchase comes with the public-sector purchasing process, stored out of reach of any public address."
+      "destino": "interface",
+      "nota": "Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off."
     },
     "AcqItemSetSubfieldsWhenReceiptIsCancelled": {
       "destino": "config",
