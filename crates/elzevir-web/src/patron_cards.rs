@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::card_batches::{CardBatchCommand, CardBatchOutput};
 use elzevir_app::card_printing::cards_to_print;
 use elzevir_app::printing::{CardTexts, MAX_CARDS, PatronCard, PrintError};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::card_design::CardOrder;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
@@ -76,10 +77,17 @@ pub(crate) async fn print(
         expires: t.get("patron-cards-expires"),
     };
     let i18n = state.clone();
+    let actor = session.identity.id;
     let typeset = tokio::task::spawn_blocking(move || {
         let t = i18n.library_texts();
         let mut cards = Vec::new();
         for id in ids {
+            // One the account does not see gets no card, as one that is gone.
+            match desk.out_of_sight(actor, id) {
+                Ok(None) => {}
+                Ok(Some(_)) => continue,
+                Err(error) => return Err(Box::new(failed(&error))),
+            }
             match desk.patron(id) {
                 Ok(Some(patron)) => {
                     let expires = patron.fields.expires.map(|day| shown(t, day));
@@ -128,6 +136,7 @@ fn unavailable<E>(_: E) -> StatusCode {
 fn defaults_print(
     state: &AppState,
     t: &I18n,
+    actor: StaffId,
     ids: &[PatronId],
 ) -> Result<Option<(Print, elzevir_app::print_settings::CardDesignId)>, StatusCode> {
     let (Some(batches), Some(settings)) =
@@ -155,7 +164,7 @@ fn defaults_print(
             .unwrap_or(Adjustment::NONE),
         None => Adjustment::NONE,
     };
-    let read = batches.card_data(ids).map_err(unavailable)?;
+    let read = batches.card_data(actor, ids).map_err(unavailable)?;
     let front = design.fields.design;
     let language = front.date_language.resolve(printer_language(t));
     let cards = cards_to_print(&read, CardOrder::AsListed, language);
@@ -201,8 +210,9 @@ async fn through_defaults(
     };
     let reading = state.clone();
     let wanted = ids.to_vec();
+    let actor = session.identity.id;
     let read = tokio::task::spawn_blocking(move || {
-        defaults_print(&reading, reading.library_texts(), &wanted)
+        defaults_print(&reading, reading.library_texts(), actor, &wanted)
     })
     .await;
     let (print, design) = match read {

@@ -8,6 +8,7 @@ use elzevir_app::patron_batches::{
     PatronChange, PatronFilter, Preview, SAMPLE, SLICE, checked_new_value,
 };
 use elzevir_app::patrons::{PatronDeskError, PatronOutput, PatronRefusal};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::category_ages::{AgeRange, AgeSide};
 use elzevir_domain::enrolment_fee::EnrolmentCharge;
@@ -663,12 +664,13 @@ fn candidate(row: &Row<'_>, change: &PatronChange) -> rusqlite::Result<Candidate
 /// The patrons of a filter, by surname and first name, or how many when they are too many.
 fn filtered(
     connection: &Connection,
+    sight: Option<&str>,
     filter: &PatronFilter,
-    change: &PatronChange,
-    day: Date,
+    (change, day): (&PatronChange, Date),
 ) -> rusqlite::Result<Result<Vec<Candidate>, usize>> {
     let matches = format!(
-        " AND (:of IS NULL OR p.category_id = :of)
+        " AND (:sight IS NULL OR p.branch_id IN (SELECT value FROM json_each(:sight)))
+         AND (:of IS NULL OR p.category_id = :of)
          AND (:at IS NULL OR p.branch_id = :at)
          AND (:from IS NULL OR p.expires >= :from) AND (:to IS NULL OR p.expires <= :to)
          AND (:not IS NULL OR p.category_id IS :of OR p.category_id <> :not)
@@ -686,7 +688,8 @@ fn filtered(
         Some(AgeSide::Under) => 2,
     };
     let (year, rest) = (year(day), rest(day));
-    let values: [(&'static str, &dyn ToSql); 8] = [
+    let values: [(&'static str, &dyn ToSql); 9] = [
+        (":sight", &sight),
         (":of", &of),
         (":at", &branch),
         (":from", &from),
@@ -722,10 +725,12 @@ fn filtered(
 /// surname and first name, and the numbers that are nobody's (item 5).
 fn listed(
     connection: &Connection,
+    actor: StaffId,
     cards: &[String],
     change: &PatronChange,
-) -> rusqlite::Result<(Vec<Candidate>, Vec<String>)> {
+) -> Result<(Vec<Candidate>, Vec<String>), StoreError> {
     let found = crate::card_batch_reads::read_by_card(connection, cards)?;
+    let found = crate::patron_sight::only_seen(connection, actor, found)?;
     let mut not_found = Vec::new();
     let mut numbers = Vec::with_capacity(cards.len());
     for (card, id) in cards.iter().zip(found) {
@@ -766,26 +771,33 @@ fn sent(
 
 fn preview(
     connection: &Connection,
+    actor: StaffId,
     choice: &Choice,
-    change: &PatronChange,
-    day: Date,
-) -> rusqlite::Result<Result<Preview, ChoiceRefusal>> {
+    (change, day): (&PatronChange, Date),
+) -> Result<Result<Preview, ChoiceRefusal>, StoreError> {
+    let sight = crate::patron_sight::seen_by(connection, actor)?;
     let mut shown = Preview::default();
     let patrons = match choice {
         Choice::Cards(cards) => {
-            let (patrons, not_found) = listed(connection, cards, change)?;
+            let (patrons, not_found) = listed(connection, actor, cards, change)?;
             shown.not_found = not_found;
             patrons
         }
         Choice::Patrons(numbers) => {
-            let (patrons, gone) = sent(connection, numbers, change)?;
-            shown.gone = gone;
+            let asked = numbers.iter().copied().map(Some).collect();
+            let seen = crate::patron_sight::only_seen(connection, actor, asked)?;
+            let hidden = seen.iter().filter(|patron| patron.is_none()).count();
+            let seen: Vec<_> = seen.into_iter().flatten().collect();
+            let (patrons, gone) = sent(connection, &seen, change)?;
+            shown.gone = gone + hidden;
             patrons
         }
-        Choice::Filter(filter) => match filtered(connection, filter, change, day)? {
-            Ok(patrons) => patrons,
-            Err(total) => return Ok(Err(ChoiceRefusal::TooMany(total))),
-        },
+        Choice::Filter(filter) => {
+            match filtered(connection, sight.as_deref(), filter, (change, day))? {
+                Ok(patrons) => patrons,
+                Err(total) => return Ok(Err(ChoiceRefusal::TooMany(total))),
+            }
+        }
     };
     // Koha: the job that changes the category reads no age of the new one.
     let ages = match change {
@@ -935,12 +947,13 @@ fn unavailable(error: impl std::fmt::Display) -> PatronDeskError {
 impl PatronBatches for ElzevirStore {
     fn preview(
         &self,
+        actor: StaffId,
         choice: &Choice,
         change: &PatronChange,
         day: Date,
     ) -> Result<Result<Preview, ChoiceRefusal>, PatronDeskError> {
         self.readers()
-            .read(|c| preview(c, choice, change, day))
+            .read(|c| preview(c, actor, choice, (change, day)))
             .map_err(unavailable)
     }
 

@@ -12,6 +12,7 @@ use elzevir_app::discharge_classes::{
 };
 use elzevir_app::discharges::{DischargeId, DischargeRefusal, IssueDischarge, ReverseDischarge};
 use elzevir_app::patron_batches::{BATCH_PAGE, BatchId};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::discharge::DischargeKind;
 use elzevir_domain::patron::PatronId;
 use jiff::{Timestamp, Zoned};
@@ -276,10 +277,15 @@ fn patron(row: &Row<'_>, id: usize, column: usize) -> rusqlite::Result<ClassPatr
 }
 
 /// What a class would do with the patrons of `cards` (item 24a).
-pub(super) fn preview(connection: &Connection, cards: &[String]) -> rusqlite::Result<ClassPreview> {
+pub(super) fn preview(
+    connection: &Connection,
+    actor: StaffId,
+    cards: &[String],
+) -> Result<ClassPreview, StoreError> {
     let mut shown = ClassPreview::default();
     let mut patrons = BTreeSet::new();
     let found = crate::card_batch_reads::read_by_card(connection, cards)?;
+    let found = crate::patron_sight::only_seen(connection, actor, found)?;
     for (card, id) in cards.iter().zip(found) {
         match id {
             Some(id) => {

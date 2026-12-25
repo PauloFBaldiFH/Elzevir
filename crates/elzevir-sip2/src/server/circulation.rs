@@ -23,7 +23,7 @@ use elzevir_domain::renewal::RenewalRefusal;
 use jiff::Zoned;
 use jiff::civil::DateTime;
 
-use super::patron::{FoundPatron, find, shown};
+use super::patron::{FoundPatron, find, hidden, shown};
 use super::{Session, Unavailable};
 use crate::request::{Checkin, Checkout, ItemInformation, Renew, RenewAll};
 use crate::response::{
@@ -495,7 +495,10 @@ fn take_back(
             .self_check
             .hold_patron(hold.found.hold())
             .map_err(|_| Unavailable)?;
-        if let Some(holder) = holder {
+        // The hold is announced, never whose it is, when the account does not see them.
+        if let Some(holder) = holder
+            && !hidden(session, holder.id)?
+        {
             let contact = match (holder.email.as_deref(), holder.phone.as_deref()) {
                 (Some(email), Some(phone)) => format!(" ({email}, {phone})"),
                 (Some(one), None) | (None, Some(one)) => format!(" ({one})"),
@@ -517,7 +520,9 @@ fn take_back(
     match done.loan {
         LoanOutcome::Ended { .. } => {
             response.ok = true;
-            if let Some(patron) = done.patron {
+            if let Some(patron) = done.patron
+                && !hidden(session, patron)?
+            {
                 response.patron_id = session
                     .desk
                     .patrons

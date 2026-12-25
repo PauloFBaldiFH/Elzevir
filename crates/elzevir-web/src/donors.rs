@@ -25,7 +25,8 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
-use crate::patrons::{sees_patrons, shown, today};
+use crate::patron_sight::Elsewhere;
+use crate::patrons::{names_for, sees_patrons, shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -136,7 +137,7 @@ pub(crate) async fn list(
     let filter: String = params.busca.trim().chars().take(MAX_FILTER).collect();
     let mut query = DonorQuery {
         text: filter.clone(),
-        sees_patrons: sees_patrons(&session),
+        names_for: names_for(&session),
         page: params.pagina.unwrap_or(1).saturating_sub(1),
     };
     let read = tokio::task::spawn_blocking(move || {
@@ -301,11 +302,32 @@ fn blank<'a>(t: &'a I18n, session: &'a ActiveSession) -> StaffDonor<'a> {
     }
 }
 
+/// Whether the donor is a patron whom the account may not see, as one or because of their
+/// branch (item 9; staff-profiles.md, item 42c).
+pub(crate) async fn hides(
+    state: &AppState,
+    session: &ActiveSession,
+    stored: &StoredDonor,
+) -> Result<bool, Box<Response>> {
+    let StoredIdentity::Patron { patron, .. } = &stored.identity else {
+        return Ok(false);
+    };
+    if !sees_patrons(session) {
+        return Ok(true);
+    }
+    let patron = *patron;
+    match Elsewhere::among(state, session, vec![patron]).await {
+        Ok(elsewhere) => Ok(elsewhere.words(patron).is_some()),
+        Err(status) => Err(Box::new(status.into_response())),
+    }
+}
+
 /// The page of a donor as stored, with what the operator may see of a patron (item 9).
 fn stored_page<'a>(
     t: &'a I18n,
     session: &'a ActiveSession,
     stored: &StoredDonor,
+    hidden: bool,
 ) -> StaffDonor<'a> {
     let notes = stored.notes.clone();
     let empty = DonorFields {
@@ -330,7 +352,7 @@ fn stored_page<'a>(
             patron,
             cardnumber,
             details,
-        } if sees_patrons(session) => (
+        } if !hidden => (
             DonorName::Known(details.name.clone()),
             DonorState::Kept,
             Some(DonorPatron {
@@ -484,7 +506,11 @@ pub(crate) async fn show(
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
-    let mut page = stored_page(t, &session, &stored);
+    let hidden = match hides(&state, &session, &stored).await {
+        Ok(hidden) => hidden,
+        Err(response) => return *response,
+    };
+    let mut page = stored_page(t, &session, &stored, hidden);
     if params.apagados.is_some() && page.state == DonorState::Erased {
         page.notices.push(ok(t.get("donor-erased")));
     } else if params.salvo.is_some() {
@@ -515,8 +541,10 @@ pub(crate) async fn save(
         Ok(stored) => stored,
         Err(response) => return *response,
     };
-    let hidden =
-        matches!(stored.identity, StoredIdentity::Patron { .. }) && !sees_patrons(&session);
+    let hidden = match hides(&state, &session, &stored).await {
+        Ok(hidden) => hidden,
+        Err(response) => return *response,
+    };
     let edit = match posted.kind.as_deref().map(DonorKind::from_name) {
         // Only the notes are on the form of a patron the operator may not see; a whole form
         // read before the donor became one would write over who they are.
@@ -552,7 +580,7 @@ pub(crate) async fn save(
     match done {
         Ok(_) => saved(id),
         Err(refusal) => {
-            let mut page = stored_page(t, &session, &stored);
+            let mut page = stored_page(t, &session, &stored, hidden);
             // What was typed stays, with the version it was typed over, so sending it again
             // does not write over someone else's change (item 6).
             page.row_version = Some(row_version);
@@ -645,7 +673,10 @@ async fn remove(
         },
     };
     match read(donors, id).await {
-        Ok(stored) => refusing(stored_page(t, &session, &stored), refusal),
+        Ok(stored) => match hides(state, &session, &stored).await {
+            Ok(hidden) => refusing(stored_page(t, &session, &stored, hidden), refusal),
+            Err(response) => *response,
+        },
         Err(response) => *response,
     }
 }

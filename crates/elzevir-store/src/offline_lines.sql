@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS offline_lines (
     waits       TEXT NOT NULL DEFAULT '',
     passed      TEXT NOT NULL DEFAULT '',
     patron_id   INTEGER REFERENCES patrons (id) ON DELETE SET NULL,
-    item_id     INTEGER REFERENCES items (id) ON DELETE SET NULL,
+    -- No foreign key: history keeps the number of an Item in the bin.
+    item_id     INTEGER,
     loan_id     INTEGER,
     credit_id   INTEGER,
     settled_by  INTEGER,

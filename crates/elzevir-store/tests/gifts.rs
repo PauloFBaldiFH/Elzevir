@@ -143,7 +143,10 @@ impl Library {
     }
 
     fn entry(&self, id: GiftEntryId) -> StoredEntry {
-        self.store.gift_entry(id, true).unwrap().unwrap()
+        self.store
+            .gift_entry(id, Some(StaffId(0)))
+            .unwrap()
+            .unwrap()
     }
 
     fn stored_title(&self, entry: GiftEntryId, id: GiftTitleId) -> StoredTitle {
@@ -302,7 +305,7 @@ fn of_twenty_books_given_fifteen_stay_and_five_go_on() {
     assert_eq!(library.number("SELECT count(*) FROM baskets"), 0);
 
     let query = EntryQuery {
-        sees_patrons: true,
+        names_for: Some(StaffId(0)),
         ..EntryQuery::default()
     };
     let page = library.store.gift_entries(&query).unwrap();

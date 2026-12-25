@@ -84,7 +84,7 @@
     <tr>
       <td><input type="checkbox" name="entry" value="{{ entry.entry }}" id="card-entry-{{ entry.entry }}" aria-label="{{ entry.name }}"{% if entry.checked %} checked{% endif %}></td>
       <td class="currency-rate">{{ entry.position }}</td>
-      <th scope="row"><a href="{{ entry.url }}">{{ entry.name }}</a></th>
+      <th scope="row">{% if let Some(url) = entry.url %}<a href="{{ url }}">{{ entry.name }}</a>{% else %}{{ entry.name }}{% endif %}</th>
       <td>{{ entry.card_number }}</td>
       <td>{{ entry.category }}</td>
       <td>{{ entry.branch }}</td>
