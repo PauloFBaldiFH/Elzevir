@@ -46,5 +46,6 @@
   </nav>
   {% endif %}
   {% if let Some(suggestion) = suggestion %}{% include "did_you_mean.html" %}{% endif %}
+  {% if let Some(feed) = feed() %}<p class="muted search-feed"><a href="{{ feed }}" rel="nofollow">{{ t.get("opac-feed-follow") }}</a></p>{% endif %}
   {% for html in no_results %}<div class="content-body site-block no-results-block">{{ html|safe }}</div>
   {% endfor %}</section>
