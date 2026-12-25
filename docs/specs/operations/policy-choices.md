@@ -1135,6 +1135,18 @@
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.
+84. **The largest difference closed alone, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 395 adds
+    `circulation.cash.difference_closed_alone`, empty at first, which means no
+    limit. It is an amount, moves no money by itself, and Koha has no such
+    choice. It is on the page only while the module `cash` is on
+    ([modules](modules.md), item 19). Its effect is in [cash
+    register](../circulation/cash-register.md), item 33.
+85. **An open register for every payment, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 395 also adds
+    `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
+    off), empty at first and with the module too. The switch from Koha saves it.
+    Its effect is in [cash register](../circulation/cash-register.md), item 34.
 
 ## 2. Koha origins
 

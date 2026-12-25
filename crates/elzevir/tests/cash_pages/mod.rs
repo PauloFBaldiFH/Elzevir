@@ -253,8 +253,8 @@ fn the_registers_are_kept_by_who_may_and_only_while_the_module_is_on() {
     assert_status(&change(2, 2, "restaurar"), 303);
     says(&all.get(DESK), &["Infantil", "Shut"]);
     assert_status(&change(1, 2, "outra"), 400);
-    let forged = format!("csrf=x&biblioteca=1&acao=incluir&nome=Outra");
-    assert_status(&all.post(KEPT, &forged), 403);
+    let forged = "csrf=x&biblioteca=1&acao=incluir&nome=Outra";
+    assert_status(&all.post(KEPT, forged), 403);
     // The record offers both, starting with the default.
     says(
         &all.get(&record),

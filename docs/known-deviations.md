@@ -515,3 +515,29 @@ date: 2026-12-22
 ```
 
 Koha works out the fee of a hold on a title after placing it, from the Items the patron could still hold. The hold just placed counts against the patron's own limits, so with one hold allowed per record, Koha's default, or at the last hold the category allows, no Item is left and nothing is charged, though the portal had announced the fee. Koha also counts the Items that are lost. Elzevir works the fee out before placing the hold, from the Items that may answer it, and charges what it told the patron. These are 6 of the 120 recorded cases; the others are the same as Koha's ([hold fees](specs/circulation/hold-fees.md), item 7).
+
+## DEV-0038: A payment that was voided leaves the count of the cash register
+
+```deviation
+id: DEV-0038
+area: multas
+koha: Koha::Account::Line::void, Koha::Cash::Register::add_cashup
+scenarios: crates/elzevir-store/tests/data/koha-cash-register-oracle.tsv
+decided_by: Paulo
+date: 2026-12-25
+```
+
+In Koha the void of a payment belongs to no register, so the cash-up still adds up a payment that was voided five minutes after it was made, and the drawer is short by it with nobody at fault. In Elzevir the void belongs to the session of the payment while that one takes money, or else to the session open now at the desk, and takes the amount out of what is expected ([cash register](specs/circulation/cash-register.md), item 18).
+
+## DEV-0039: A payment at the second of the closing always belongs to one session
+
+```deviation
+id: DEV-0039
+area: multas
+koha: Koha::Cash::Register::outstanding_accountlines, Koha::Cash::Register::Cashup::summary
+scenarios: crates/elzevir-store/tests/data/koha-cash-register-oracle.tsv
+decided_by: Paulo
+date: 2026-12-25
+```
+
+Koha separates its cash-ups by the clock, with "later than". A payment made after the cash-up and in the same second enters neither the total of that cash-up nor the next one, though the summary read back later shows it. In Elzevir an account line keeps the number of the session that was open when it was written, so it is in one session and only in one ([cash register](specs/circulation/cash-register.md), items 14 and 21).
