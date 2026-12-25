@@ -195,6 +195,8 @@ pub struct StaffBasket<'a> {
     pub history: Option<String>,
     /// Its documents, once it exists (docs/specs/acquisitions/purchase-documents.md).
     pub documents: Option<PurchaseFilesLink>,
+    /// The link that fills the library's own fields, for who may.
+    pub fields: Option<PurchaseFilesLink>,
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,

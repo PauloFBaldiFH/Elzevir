@@ -10,6 +10,7 @@ use jiff::civil::Date;
 use super::tables::{Place, Table, place};
 use super::{LeftBehind, LeftLine, NoticeCounterpart, SavedReport, Topic, saved_sql};
 use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
+use crate::koha_migration::koha_field_place;
 use crate::koha_migration::policy_answers::PRIVACY_POLICY;
 
 /// Most names kept of each kind; Koha installations have tens or hundreds.
@@ -83,7 +84,8 @@ pub(super) struct LeftTables {
     notices: BTreeMap<(String, String), u64>,
     /// Values by category, those the switch reads included.
     categories: BTreeMap<String, u64>,
-    /// The categories patron attributes choose from, which the switch reads.
+    /// The categories patron attributes and the fields of purchases choose from, which the
+    /// switch reads.
     attribute_categories: BTreeSet<String>,
     /// Table and name by `additional_fields.id`.
     fields: BTreeMap<String, (String, String)>,
@@ -172,10 +174,15 @@ impl LeftTables {
                     .insert(cells.text("authorised_value_category"));
             }
             Table::AdditionalFields => {
-                self.fields.insert(
-                    cells.text("id"),
-                    (cells.text("tablename"), cells.text("name")),
-                );
+                let table = cells.text("tablename");
+                // Those of baskets and invoices come (purchase-fields.md, item 16).
+                if koha_field_place(&table).is_some() {
+                    self.attribute_categories
+                        .insert(cells.text("authorised_value_category"));
+                } else {
+                    self.fields
+                        .insert(cells.text("id"), (table, cells.text("name")));
+                }
             }
             Table::AdditionalFieldValues => add(&mut self.field_values, cells.text("field_id"))?,
             Table::Letters => {
@@ -469,7 +476,7 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::Reports => &["id", "report_name", "savedsql", "last_run"],
         Table::AuthorisedValues => &["category"],
         Table::AttributeTypes => &["authorised_value_category"],
-        Table::AdditionalFields => &["id", "tablename", "name"],
+        Table::AdditionalFields => &["id", "tablename", "name", "authorised_value_category"],
         Table::AdditionalFieldValues => &["field_id"],
         Table::Letters => &["module", "code"],
         Table::PluginData | Table::PluginMethods => &["plugin_class"],

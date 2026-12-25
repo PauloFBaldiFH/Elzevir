@@ -254,6 +254,10 @@ const FATES: &[(&str, Fate)] = &[
         "loan_notes",
         Elsewhere("what a patron said of an ended loan, which goes with the Item"),
     ),
+    (
+        "record_reports",
+        Elsewhere("what the public said of the record, which goes with it"),
+    ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
         "returned_loans",

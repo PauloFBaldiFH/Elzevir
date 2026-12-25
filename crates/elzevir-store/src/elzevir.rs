@@ -234,6 +234,7 @@ fn dispatch(
         WriteCommand::Board(command) => crate::board::apply(tx, command),
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
         WriteCommand::MissedSearches(command) => crate::missed_searches::apply(tx, command),
+        WriteCommand::RecordReports(command) => crate::record_reports::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
@@ -243,9 +244,7 @@ fn dispatch(
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
-        WriteCommand::CirculationSettings(command) => {
-            crate::circulation_settings::apply(tx, command)
-        }
+        WriteCommand::CirculationSettings(cmd) => crate::circulation_settings::apply(tx, cmd),
         WriteCommand::Cover(command) => crate::covers::apply(tx, command),
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
@@ -258,6 +257,7 @@ fn dispatch(
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::Invoices(command) => crate::invoices::apply(tx, command),
         WriteCommand::PurchaseFiles(command) => crate::purchase_files::apply(tx, command),
+        WriteCommand::PurchaseFields(command) => crate::purchase_fields::apply(tx, command),
         WriteCommand::LateOrders(command) => crate::late_orders::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),

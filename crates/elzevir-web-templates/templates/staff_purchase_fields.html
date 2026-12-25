@@ -1,0 +1,25 @@
+{# The library's own fields on purchases (docs/specs/acquisitions/purchase-fields.md, item 3). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("purchase-fields-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/cestas">{{ t.get("cancel-reasons-back") }}</a></p>
+<h1>{{ t.get("purchase-fields-title") }}</h1>
+<p class="form-hint">{{ t.get("purchase-fields-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert" role="status">{{ notice.text }}</p>{% endfor %}
+{% for section in sections %}
+<section aria-labelledby="fields-{{ section.place }}">
+<h2 id="fields-{{ section.place }}">{{ section.title }}</h2>
+<p><a class="tool-btn" href="{{ section.new }}">{{ t.get("purchase-field-new") }}<span class="visually-hidden"> {{ section.title }}</span></a></p>
+{% if section.rows.is_empty() %}<p class="currency-empty">{{ t.get("purchase-fields-none") }}</p>{% else %}
+<table class="currency-table">
+  <thead><tr><th scope="col">{{ t.get("purchase-field-name") }}</th><th scope="col">{{ t.get("purchase-field-kind") }}</th><th scope="col">{{ t.get("purchase-field-repeatable") }}</th><th scope="col">{{ t.get("purchase-field-searchable") }}</th><th scope="col" class="currency-rate">{{ t.get("purchase-field-used") }}</th></tr></thead>
+  <tbody>
+  {% for row in section.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td data-label="{{ t.get("purchase-field-kind") }}">{{ row.kind }}</td><td data-label="{{ t.get("purchase-field-repeatable") }}">{% if row.repeatable %}{{ t.get("adjustment-yes") }}{% else %}{{ t.get("adjustment-no") }}{% endif %}</td><td data-label="{{ t.get("purchase-field-searchable") }}">{% if row.searchable %}{{ t.get("adjustment-yes") }}{% else %}{{ t.get("adjustment-no") }}{% endif %}</td><td class="currency-rate" data-label="{{ t.get("purchase-field-used") }}">{{ row.used }}</td></tr>{% endfor %}
+  </tbody>
+</table>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% endblock %}

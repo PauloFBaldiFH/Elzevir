@@ -8,6 +8,7 @@ use std::time::Duration;
 use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use serde::{Deserialize, Serialize};
 
+use crate::item_fields::ItemFields;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
 
 /// The day a week starts on in the calendars (Koha: `CalendarFirstDayOfWeek`).
@@ -113,6 +114,9 @@ pub struct StaffRow {
     pub desk_sounds: Option<bool>,
     /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
     pub first_weekday: Option<FirstWeekday>,
+    /// `staff.accounts.limited_item_fields` (Koha: `SubfieldsToAllowForRestrictedBatchmod`,
+    /// `SubfieldsToAllowForRestrictedEditing`).
+    pub limited_item_fields: Option<ItemFields>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -126,6 +130,7 @@ impl StaffRow {
         session_minutes: None,
         desk_sounds: None,
         first_weekday: None,
+        limited_item_fields: None,
         row_version: 0,
     };
 
@@ -160,6 +165,7 @@ pub struct StaffPolicy {
     session_minutes: Resolved<u32>,
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
+    limited_item_fields: Resolved<ItemFields>,
 }
 
 impl StaffPolicy {
@@ -183,6 +189,7 @@ impl StaffPolicy {
             ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
+            limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
         }
     }
 
@@ -232,6 +239,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn first_weekday(&self) -> Resolved<FirstWeekday> {
         self.first_weekday
+    }
+
+    /// The fields of an Item that an account which changes only some of them may change;
+    /// none chosen limits nothing (Koha: `SubfieldsToAllowForRestrictedBatchmod`, empty).
+    #[must_use]
+    pub const fn limited_item_fields(&self) -> Resolved<ItemFields> {
+        self.limited_item_fields
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual

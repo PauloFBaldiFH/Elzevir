@@ -106,6 +106,11 @@ pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Cataloguing)
 }
 
+/// Who changes Items in batches: with cataloguing, or only some of their fields.
+pub(crate) fn changes_item_lists(_: &AppState, session: &ActiveSession) -> bool {
+    elzevir_app::item_list::may_change_lists(&session.identity.permissions)
+}
+
 pub(crate) fn repository_staff(state: &AppState, session: &ActiveSession) -> bool {
     state.modules.repository_desk().is_some() && catalogues(state, session)
 }

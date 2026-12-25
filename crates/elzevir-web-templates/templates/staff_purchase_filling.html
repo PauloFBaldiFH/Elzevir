@@ -1,0 +1,24 @@
+{# What fills the library's own fields on one basket or invoice (docs/specs/acquisitions/purchase-fields.md, items 6 to 9). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("purchase-filling-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="{{ page }}">{{ back }}</a></p>
+<h1>{{ t.get("purchase-filling-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert codes-refused" role="alert">{{ notice.text }}</p>{% endif %}
+{% if fields.is_empty() %}<p class="currency-empty">{{ t.get("purchase-filling-none") }}</p>{% else %}
+<form class="currency-form basket-form" method="post" action="{{ action }}" data-unsaved="{{ t.get("purchase-fields-unsaved") }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <p class="form-hint">{{ t.get("purchase-filling-hint") }}</p>
+  {% for field in fields %}{% let first = loop.first %}
+  <div class="currency-fields" role="group" aria-label="{{ field.name }}">
+    {% for one in field.boxes %}<label class="currency-field{% if field.kind == "text" %} vendor-notes-field{% endif %}"><span>{{ field.name }}{% if !loop.first %} ({{ loop.index }}){% endif %}</span>{% if field.kind == "list" %}<select name="{{ field.input }}"{% if field.refused %} aria-invalid="true"{% endif %}{% if loop.first && (field.refused || (first && notice.is_none())) %} autofocus{% endif %}><option value="">{{ t.get("purchase-filling-choose") }}</option>{% for choice in one.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>{% else %}<input type="{{ field.kind }}" name="{{ field.input }}" value="{{ one.value }}"{% if field.kind == "text" %} maxlength="255"{% endif %} autocomplete="off"{% if field.refused %} aria-invalid="true"{% endif %}{% if loop.first && (field.refused || (first && notice.is_none())) %} autofocus{% endif %}>{% endif %}</label>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}
