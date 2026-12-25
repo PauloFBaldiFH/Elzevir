@@ -10084,6 +10084,72 @@ staff-report-branches-saved = Report branches saved: { $granted } granted, { $re
 staff-report-branch-own = This account cannot grant a report branch to itself. Another account that manages staff accounts must do it.
 staff-report-branch-gone = A branch on the form no longer exists; the other changes were saved.
 
+## What the public searched for and did not find (docs/specs/opac/searches-without-result.md)
+missed-title = Searches without a result
+missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
+missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-period = Period
+missed-period-days = Last { $days } days
+missed-total = { $count ->
+    [0] No term was searched twice without a result in this period.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-term = What was searched
+missed-searches = Searches
+missed-days = On how many days
+missed-last = Last day
+missed-now = Finds today
+missed-now-count = { $count ->
+    [0] Nothing
+    [one] 1 record
+   *[other] { $count } records
+}
+missed-now-unknown = Could not check
+missed-actions = Actions
+missed-suggest = Suggest a purchase
+missed-suggest-of = Suggest a purchase: { $term }
+missed-authority = Lead to an authority
+missed-authority-of = Lead to an authority: { $term }
+missed-noise = Noise
+missed-noise-of = Noise: { $term }
+missed-noise-done = Marked as noise, and no longer counted: { $term }.
+missed-count-again = Count again
+missed-count-again-of = Count again: { $term }
+missed-counted-again = Counted again from now on: { $term }.
+missed-pages = Pages of the searches without a result
+missed-back = Searches without a result
+missed-noise-title = Terms marked as noise
+missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-total = { $count ->
+    [0] No term is marked as noise.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-marked = Marked on
+missed-authority-title = Lead a term to an authority
+missed-authority-intro = Who searches for “{ $term }” will find the records of the authority you choose. The term is added to its search terms and is not shown to the public.
+missed-authority-search = Start of the name of the subject, person or organization
+missed-authority-find = Find
+missed-authority-subjects = { $total ->
+    [0] No subject found
+   *[other] Subjects: { $shown } of { $total }
+}
+missed-authority-agents = { $total ->
+    [0] No person or organization found
+   *[other] People and organizations: { $shown } of { $total }
+}
+missed-authority-name = Name
+missed-authority-works = Works
+missed-authority-works-count = { $count }
+missed-authority-choose = Choose
+missed-authority-choose-of = Choose { $heading }
+missed-authority-done = Term added to the authority: { $term }. The search finds it in a few moments.
+missed-authority-known = Nothing changed: this authority already has this term. The search may need a few moments to find it.
+missed-authority-full = Nothing changed: this authority already has 50 search terms, the most it can have. Remove one in its record first.
+missed-authority-changed = Nothing changed: somebody edited this authority at the same moment. Choose it again.
+missed-authority-gone = Nothing changed: this authority is no longer in the catalog. Look for it again.
+
 ## Guarantors (docs/specs/circulation/guarantors.md)
 guarantors-title = Guarantors
 guarantors-hint = A guarantor answers for this patron. Type the card number of each guarantor who is a patron; a guarantor outside the library goes by name.
