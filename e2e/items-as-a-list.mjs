@@ -249,6 +249,8 @@ for (const name of browsers) {
     await page.keyboard.press("Enter");
     await page.waitForURL(/exemplares\?q=synthetic/);
     assert.match(await page.locator(".items-found-status").textContent(), /60 items · page 1 of 2/, name);
+    // The browser may give the autofocus a moment after the page has loaded.
+    await page.waitForFunction(() => document.activeElement?.getAttribute("name") === "q", null, { timeout: 10_000 }).catch(() => {});
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "q", `${name}: the words have the focus`);
     const toBatch = page.locator('.items-found-actions button[type="submit"]').first();
     assert.ok(await toBatch.isDisabled(), `${name}: nothing is picked yet`);

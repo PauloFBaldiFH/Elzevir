@@ -75,6 +75,7 @@ mod koha_overdue_rules_cli;
 mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
+mod koha_purchase_fields_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
@@ -1081,6 +1082,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_order_lines(Arc::clone(store) as _)
         .with_invoices(Arc::clone(store) as _)
         .with_late_orders(Arc::clone(store) as _)
+        .with_purchase_fields(Arc::clone(store) as _)
 }
 
 /// What the page of the system's health reads: the database and the indexes, the probe of a
