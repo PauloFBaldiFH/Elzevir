@@ -77,6 +77,8 @@ pub enum Task {
     RemoteCopy,
     /// The last backup opened aside, to prove that it can be restored (item 24).
     RestoreRehearsal,
+    /// The batches of subscriptions whose day came.
+    SubscriptionBatches,
     /// The reports on a schedule.
     ScheduledReports,
 }
@@ -95,6 +97,7 @@ impl Task {
         Self::LongOverdue,
         Self::ReturnClaims,
         Self::LateIssues,
+        Self::SubscriptionBatches,
         Self::AccountClosing,
         Self::AgeMoves,
         Self::Retention,
@@ -134,6 +137,7 @@ impl Task {
             Self::Backup => "backup",
             Self::RemoteCopy => "remote_copy",
             Self::RestoreRehearsal => "restore_rehearsal",
+            Self::SubscriptionBatches => "serials.batches",
             Self::ScheduledReports => "scheduled_reports",
         }
     }
@@ -169,7 +173,8 @@ impl Task {
             Self::AgeMoves => 19,
             Self::ReturnClaims => 20,
             Self::RestoreRehearsal => 21,
-            Self::ScheduledReports => 22,
+            Self::SubscriptionBatches => 22,
+            Self::ScheduledReports => 23,
         }
     }
 
@@ -195,6 +200,7 @@ impl Task {
             | Self::AccountClosing
             | Self::AgeMoves
             | Self::UnusedImages
+            | Self::SubscriptionBatches
             | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals
             | Self::OverdueNotices

@@ -39,6 +39,20 @@ A library that changes its vendor has to give the new one to 40 subscriptions, a
 14. **What changed since stays.** A subscription whose value is no longer the one the batch gave is left as it is, and so is one whose former vendor, branch, shelving place or collection no longer exists. The page says before undoing how many they are, and after it which.
 15. **The suggestion of a renewal** is deleted with the undoing while it is still pending. One that was already accepted, refused, ordered or archived stays, as it is somebody's decision.
 
+### Leaving it for a day
+
+> Item `W4-15`, part 2. No table: the batch waits in the register of item 11.
+
+16. **From the preview.** Besides the button that changes now, the preview offers a day: "Leave for this day". The day is after today and at most 366 days ahead. The batch gets its number at once and keeps what each subscription holds of what it changes; those already right or left alone in the preview do not enter. A subscription that moved since the preview refuses it, as in item 9. The renewal of January can be left ready in December.
+17. **While it waits** nothing changes. The list and the page of the batch say the day and how many wait, and the page lists them. Whoever has the permission of the change calls it off with one button; it stays in the list, with who and when.
+18. **On the day** the task `serials.batches` ([tasks](../operations/tasks.md), item 2) makes it, within the hour, or on the first hour the server is on again. Each subscription is decided again by the function of item 7, on that day. One leaves the batch, and the others change, when:
+    - what the batch changes in it is not what it was when the batch was left: someone gave it another vendor or place, or renewed it. Another change, such as an issue received, does not take it out;
+    - it was closed, or cannot be renewed any more;
+    - it was deleted.
+    The page of the batch says which and why, and the run counts them as left out. After it the batch is as any other, with its values before and after, and can be undone.
+19. **When it cannot be made.** The batch is made in the name of who left it, so the permission is asked again on the day. Without it, or without the account, nothing changes and the page says so. The same when the vendor is gone or inactive, or the branch, the shelving place, or the collection is gone. It is not tried again: a new batch is.
+20. **History.** The audit log has a line when it is left for the day, called off, made, and stopped (`subscriptions.plan_batch`, `subscriptions.call_off_batch`, `subscriptions.make_planned_batch`, `subscriptions.stop_planned_batch`). The History of each subscription shows the change on the day it is made, with who left the batch.
+
 ## 2. Origin in Koha
 
 - `serials/subscription-batchedit.pl`, permission `serials.edit_subscription`: subscriptions ticked in the search, a form with vendor, library, location, item type, public and staff notes, whether receiving adds Items, the end date and the additional fields. What is filled is written to all of them, closed ones too. It shows nothing before, keeps no batch and cannot be undone.
@@ -58,15 +72,19 @@ What a renewal gives a subscription is Koha's, proven in [renewal and expiry](re
 6. Two batches over the same subscriptions, and the first is undone: they hold the second's value, so they stay.
 7. Two people undo the same batch at once: the second is told that it was already undone.
 8. A subscription renewed by a batch and then closed: undoing gives its dates back and leaves it closed.
+9. A batch that waits is called off at the moment it is made: one of them happens, and the other is told that it does not wait any more.
+10. Two batches wait over the same subscriptions with the same value: the first is made, and the second leaves them all out.
 
 ## 5. Deviations
 
 - Koha's batch also writes the item type, the notes, whether receiving adds Items, the end date and the additional fields. Here a batch changes the things that change for many at once, as with patrons; the same note for 40 titles, or the same end date without a renewal, is an edit of each.
 - Koha changes closed subscriptions too.
+- Koha leaves nothing for a day.
 
 ## 6. Tests
 
 1. The rules of items 4 and 6, one by one, by the function that decides.
 2. A batch of each kind is written, shown and undone; a stale version writes nothing; what changed since stays; the suggestion of a renewal goes while pending and stays once decided.
 3. The pages: from the list and from the work list to the preview, the button, the page of the batch and the undoing, with a closed subscription in the middle; the refusals; the permissions.
-4. In a browser: 40 subscriptions change vendor and are undone, by keyboard and without scripts.
+4. A batch left for a day: nothing changes before it; on it, a subscription renewed, one closed, and one deleted meanwhile leave with the reason, and one with an issue received changes; a batch whose author lost the permission, or whose vendor is gone, stops; it is made once.
+5. In a browser: 40 subscriptions change vendor and are undone, by keyboard and without scripts.

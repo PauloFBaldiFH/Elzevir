@@ -656,6 +656,113 @@ fn the_vendor_and_the_place_of_what_the_list_found_change_together() {
 }
 
 #[test]
+fn a_change_left_for_a_day_is_made_by_the_server_and_says_what_it_left() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = || rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db().execute_batch(
+        "INSERT INTO vendors (id, name, active, notes) VALUES (5, 'Papelaria Aurora', 1, '');",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    let list = "/equipe/periodicos/assinaturas?situacao=all";
+    listed(address, &session, list, "Revista Futura");
+    let chosen = get(address, &session, &format!("{BATCH}?situacao=all"));
+    let token = csrf(&chosen);
+    let ticks = ["1", "2", "3"].map(|id| tick(&chosen, id));
+    let plan = |day: &str| {
+        let mut fields = vec![("csrf", token.as_str()), ("lista", "1,2,3")];
+        fields.extend(ticks.iter().map(|tick| ("assinatura", tick.as_str())));
+        fields.extend([("mudar", "fornecedor"), ("fornecedor", "5")]);
+        fields.extend([("dia", day), ("acao", "agendar")]);
+        post(address, &session, BATCH, &fields)
+    };
+    // A day that is no day, or that passed, is refused with the preview still there.
+    for day in ["", "amanha", "2020-01-01"] {
+        let refused = plan(day);
+        assert_status(&refused, 422);
+        assert!(refused.contains("Choose another day."), "{day}: {refused}");
+        assert!(refused.contains("Change 3 subscriptions"), "{refused}");
+    }
+    let day = jiff::Zoned::now()
+        .checked_add(jiff::Span::new().days(20))
+        .unwrap()
+        .date()
+        .to_string();
+    for number in ["1", "2", "3"] {
+        let planned = plan(&day);
+        assert_status(&planned, 303);
+        assert!(
+            planned.contains(&format!("{BATCHES}/{number}?")),
+            "{planned}"
+        );
+    }
+    let waiting = get(address, &session, &format!("{BATCHES}/1"));
+    assert!(waiting.contains(&format!("Waits for {day}")), "{waiting}");
+    assert!(waiting.contains("Boletim Antigo"), "{waiting}");
+    assert!(!waiting.contains("Undo it in"), "{waiting}");
+    let one = "/equipe/periodicos/assinaturas/1";
+    assert!(!get(address, &session, one).contains("Papelaria Aurora"));
+
+    // Called off, it is never made.
+    let call_off = format!("{BATCHES}/2/cancelar");
+    assert_status(&post(address, &session, &call_off, &[("csrf", "x")]), 403);
+    let renewer = sign_in(address, "prazos");
+    let other = csrf(&get(address, &renewer, BATCHES));
+    let refused = post(address, &renewer, &call_off, &[("csrf", &other)]);
+    assert_status(&refused, 403);
+    assert_status(
+        &post(address, &session, &call_off, &[("csrf", &token)]),
+        303,
+    );
+    let twice = post(address, &session, &call_off, &[("csrf", &token)]);
+    assert_status(&twice, 409);
+    assert!(twice.contains("does not wait any more"), "{twice}");
+    drop(server);
+
+    // The day comes: one was closed meanwhile, and who left the third batch is not known.
+    db().execute_batch(
+        "UPDATE operation_batches SET change = json_set(change, '$.on', '2026-01-01');
+         UPDATE operation_batches SET author_id = NULL WHERE id = 3;
+         UPDATE subscriptions SET closed = 1, row_version = row_version + 1 WHERE id = 2;
+         INSERT INTO staff_permissions SELECT id, 'tasks' FROM staff_accounts
+             WHERE login = 'editor';",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    // The task runs every hour; asked for here, it does the same now.
+    let tasks = "/equipe/admin/tarefas";
+    let token = csrf(&get(address, &session, tasks));
+    let ran = post(
+        address,
+        &session,
+        tasks,
+        &[("csrf", &token), ("tarefa", "22")],
+    );
+    assert!(
+        ran.contains("303 See Other") || ran.contains("200 OK"),
+        "{ran}"
+    );
+    let made = get(address, &session, &format!("{BATCHES}/1"));
+    assert!(made.contains("2 subscriptions changed"), "{made}");
+    assert!(made.contains("Boletim Antigo: it is closed."), "{made}");
+    assert!(made.contains("Undo it in 2 subscriptions"), "{made}");
+    let page = get(address, &session, one);
+    assert!(page.contains("Papelaria Aurora"), "{page}");
+    let stopped = get(address, &session, &format!("{BATCHES}/3"));
+    assert!(
+        stopped.contains("no longer has the permission"),
+        "{stopped}"
+    );
+    let off = get(address, &session, &format!("{BATCHES}/2"));
+    assert!(off.contains("Called off on"), "{off}");
+    let history = get(address, &session, &format!("{one}/alteracoes"));
+    assert!(history.contains("editor"), "{history}");
+}
+
+#[test]
 fn the_staff_home_counts_subscriptions_ending_soon_or_past() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
