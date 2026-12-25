@@ -1600,9 +1600,8 @@
       "nota": "Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30)."
     },
     "IndependentBranches": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
+      "destino": "escolha",
+      "nota": "`staff.accounts.branches_kept_apart` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 42e), set under Administration > Policy choices, for the Items. The reach of each account does the rest: in which branches it works, whose patrons it sees and which pending work it finds; the switch gives each account that is not a superlibrarian its home library when Koha had the preference on (item 42d)."
     },
     "IndependentBranchesPatronModifications": {
       "destino": "escolha",

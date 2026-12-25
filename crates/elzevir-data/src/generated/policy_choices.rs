@@ -3403,6 +3403,28 @@ const BRANCH_ONLY_FROM_NETWORK: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.branches_kept_apart`.
+const BRANCHES_KEPT_APART: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.branches_kept_apart",
+    domain: ChoiceDomain::Staff,
+    column: "branches_kept_apart",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IndependentBranches"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-branches-kept-apart",
+    search_words: "choice-branches-kept-apart-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.limited_item_fields`.
 const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.limited_item_fields",
@@ -3996,6 +4018,8 @@ pub enum ChoiceKey {
     BranchByNetwork,
     /// `staff.accounts.branch_only_from_network`.
     BranchOnlyFromNetwork,
+    /// `staff.accounts.branches_kept_apart`.
+    BranchesKeptApart,
     /// `staff.accounts.limited_item_fields`.
     LimitedItemFields,
     /// `staff.accounts.loan_rules_at_session_branch`.
@@ -4026,7 +4050,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 157] = [
+    pub const ALL: [Self; 158] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4171,6 +4195,7 @@ impl ChoiceKey {
         Self::AskBranch,
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
+        Self::BranchesKeptApart,
         Self::LimitedItemFields,
         Self::LoanRulesAtSessionBranch,
         Self::OverdueNoticesAtSessionBranch,
@@ -4337,6 +4362,7 @@ impl ChoiceKey {
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,
+            Self::BranchesKeptApart => &BRANCHES_KEPT_APART,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::LoanRulesAtSessionBranch => &LOAN_RULES_AT_SESSION_BRANCH,
             Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,

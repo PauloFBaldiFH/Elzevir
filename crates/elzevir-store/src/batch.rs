@@ -5,7 +5,7 @@
 use elzevir_app::batch::{ItemRefusal, ItemsChange, MAX_BATCH_ITEMS};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::items::ItemFields;
+use elzevir_app::items::{ItemColumn, ItemFields, RowProblem};
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId,
 };
@@ -57,9 +57,23 @@ pub(crate) fn change_items(
         }
     }
     let mut refusals = Vec::new();
+    let reach = crate::items_apart::kept_to(tx)?;
     for item in &mut items {
+        let theirs = !reach.covers(item.fields.home_branch);
         for set in &change.set {
             set.apply(&mut item.fields);
+        }
+        if theirs || !reach.covers(item.fields.home_branch) {
+            refusals.push(ItemRefusal {
+                item: item.id,
+                label: item.label.clone(),
+                column: if theirs {
+                    ItemColumn::Row
+                } else {
+                    ItemColumn::HomeBranch
+                },
+                problem: RowProblem::OtherBranch,
+            });
         }
         check_places(connection, &item.fields, |column, problem| {
             refusals.push(ItemRefusal {

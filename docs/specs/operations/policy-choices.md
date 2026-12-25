@@ -1135,8 +1135,15 @@
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.
-83. **The age the audience of a work starts at, in the group "Desk blocks and
-    exceptions"** (evolution roadmap item `W2-29`). Migration 395 adds
+83. **The Items of each branch, in the group "Staff and access"** (evolution
+    roadmap item `R-02`, third part). Migration 395 adds the column
+    `branches_kept_apart` to `staff_settings`, empty at first:
+    `staff.accounts.branches_kept_apart` (Koha: `IndependentBranches`, no).
+    It needs the system permission, has no key in the file, and is saved by
+    the switch from Koha. Its effect is in
+    [staff profiles](staff-profiles.md), item 42e.
+84. **The age the audience of a work starts at, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-29`). Migration 396 adds
     `circulation.desk_blocks.younger_than_audience` (Koha:
     `AgeRestrictionMarker`, empty, and `AgeRestrictionOverride`, off), empty at
     first: lend, ask to confirm, or refuse. It has no key in the file, and the

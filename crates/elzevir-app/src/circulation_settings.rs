@@ -756,6 +756,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::TransfersNeedEveryBranch => {
             boolean(policies.staff.transfers_need_every_branch())
         }
+        ChoiceKey::BranchesKeptApart => boolean(policies.staff.branches_kept_apart()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),

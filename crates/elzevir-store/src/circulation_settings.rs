@@ -1093,6 +1093,12 @@ pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Migration 395: whether the Items of a branch are changed only by who works there
+/// (staff-profiles.md, item 42e), empty at first, so nothing changes.
+pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["branches_kept_apart"])
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1484,15 +1490,15 @@ pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }
 
-/// What the desk does when the patron is younger than the Work's audience (migration 395;
-/// policy-choices.md, item 83), empty at first.
+/// What the desk does when the patron is younger than the Work's audience (migration 396;
+/// policy-choices.md, item 84), empty at first.
 const YOUNGER_THAN_AUDIENCE_COLUMN: [(&str, &str); 1] = [(
     "younger_than_audience",
     "ALTER TABLE circulation_settings ADD COLUMN younger_than_audience TEXT
          CHECK (younger_than_audience IN ('noblock', 'confirmation', 'block'))",
 )];
 
-/// Migration 395: adds the column of the choice above.
+/// Migration 396: adds the column of the choice above.
 pub(crate) fn add_younger_than_audience_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &YOUNGER_THAN_AUDIENCE_COLUMN)
 }
@@ -1755,6 +1761,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
         ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
         ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
+        ChoiceKey::BranchesKeptApart => "branches_kept_apart",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",

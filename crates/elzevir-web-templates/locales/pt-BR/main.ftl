@@ -544,6 +544,7 @@ past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que
 past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
 past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
 past-import-why-item-on-loan = Um exemplar está emprestado
+past-import-why-item-other-branch = Um exemplar é de uma unidade em que esta conta não trabalha
 past-import-why-item-fills-hold = Um exemplar está separado para uma reserva
 past-import-why-item-has-holds = Um exemplar tem reservas
 past-import-why-item-linked = Outra descrição cita um exemplar dele
@@ -1656,6 +1657,8 @@ choice-requests-of-own-branches = Uma conta que trabalha em algumas unidades enc
 choice-requests-of-own-branches-search = leitor, dados, mudança, pedido, aprovar, unidade, biblioteca, própria, IndependentBranchesPatronModifications
 choice-transfers-need-every-branch = Só uma conta que trabalha em todas as unidades pode enviar um exemplar a outra unidade? O que a devolução envia sozinha continua.
 choice-transfers-need-every-branch-search = transferência, enviar, exemplar, unidade, biblioteca, própria, IndependentBranchesTransfers
+choice-branches-kept-apart = Só uma conta que trabalha na unidade de um exemplar pode mudar ou apagar esse exemplar? A conta que trabalha em todas as unidades muda todos.
+choice-branches-kept-apart-search = exemplar, mudar, apagar, unidade, biblioteca, independente, própria, IndependentBranches
 choice-group-staff-interface = Interface da equipe
 choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
 choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
@@ -6767,6 +6770,7 @@ return-claim-error-settled = Esta alegação já foi encerrada enquanto isso. Ab
 item-status-error-unknown = Exemplar inexistente.
 item-status-error-stale = Alguém mudou esta situação enquanto isso; confira e tente de novo.
 item-status-error-number = Escolha uma situação da lista.
+item-status-error-other-branch = Este exemplar é de uma unidade em que esta conta não trabalha, e a biblioteca deixa os exemplares de cada unidade só para quem trabalha nela (Escolhas da política, Equipe e acesso). Próximo passo: peça a mudança a alguém dessa unidade.
 item-status-error-label = Um nome tem de 1 a 80 caracteres.
 item-status-error-taken = Outro número desta situação já tem este nome.
 item-status-error-withdraw-on-loan = Este exemplar está emprestado, e a biblioteca escolheu não retirar do acervo exemplares emprestados. Próximo passo: receba a devolução e depois retire o exemplar, ou mude a escolha em Administração.
@@ -10416,6 +10420,7 @@ items-error-barcode-taken = Outro exemplar já tem esse código de barras.
 items-error-unknown-item = Este exemplar não pertence a esta edição.
 items-error-no-barcode-prefix = A unidade desta linha não tem prefixo de código de barras, que os códigos automáticos usam. Digite um código ou dê um prefixo à unidade em Unidades e políticas.
 items-error-no-automatic-barcode = Não sobra código de barras automático para esta linha. Digite um código.
+items-error-other-branch = Esta conta não trabalha nessa unidade, e a biblioteca deixa os exemplares de cada unidade só para quem trabalha nela (Escolhas da política, Equipe e acesso). Peça a alguém dessa unidade.
 new-family = Nova família
 new-family-hint = N
 pile = Processar uma pilha
@@ -16903,11 +16908,17 @@ item-batches-not-found-count = { $count ->
 }
 item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
 item-batches-refusal-on-loan = Emprestado
+item-batches-refusal-other-branch = É de uma unidade em que esta conta não trabalha
 item-batches-refusal-fills-hold = Separado para uma reserva
 item-batches-refusal-has-holds = Uma reserva pede este exemplar
 item-batches-refusal-linked = Outra descrição aponta para este exemplar
 item-batches-refusal-last-item-for-hold = Último exemplar de um registro com reservas
 item-batches-refusal-in-transit = Em trânsito entre bibliotecas
+item-batches-refusals-other-branch = { $count ->
+    [0] 0 de outra unidade
+    [one] 1 de uma unidade em que esta conta não trabalha
+   *[other] { $count } de unidades em que esta conta não trabalha
+}
 item-batches-refusals-on-loan = { $count ->
     [0] 0 emprestados
     [one] 1 emprestado

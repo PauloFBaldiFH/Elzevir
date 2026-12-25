@@ -2508,6 +2508,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.accounts.branches_kept_apart",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IndependentBranches"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-branches-kept-apart",
+      "search_words": "choice-branches-kept-apart-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.interface.desk_sounds",
       "type": "boolean",
       "koha_default": false,
