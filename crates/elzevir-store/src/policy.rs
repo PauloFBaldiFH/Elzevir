@@ -25,6 +25,7 @@ use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::item_fields::ItemFields;
+use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
@@ -233,7 +234,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     count_days_ahead, later_day_blocks_renewal, expired_patron_may_not,
                     credits_lower_renewal_debt, staff_set_automatic_renewal,
                     renew_when_fine_is_paid, discharge_on_date_at_once, pickup_where_on_shelf,
-                    patron_notes, terminal_holds_wait, allow_hold_policy_override,
+                    patron_notes, terminal_holds_wait,
+                    kept_patron_reports, kept_reports, allow_hold_policy_override,
                     pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
                     hold_fee_mode, title_hold_fee, rental_skips_closed_days, confirm_rental_fee,
                     list_asks_debt_once
@@ -373,16 +375,18 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pickup_where_on_shelf: flag(row, 115)?,
                     patron_hold_notes: flag(row, 116)?,
                     terminal_holds_wait: flag(row, 117)?,
-                    allow_hold_policy_override: flag(row, 118)?,
-                    pass_expired_hold_on: flag(row, 119)?,
-                    print_slip_when_set_aside: flag(row, 120)?,
-                    several_titles: flag(row, 121)?,
-                    several_items: flag(row, 122)?,
-                    hold_fee_mode: named(row, 123, HoldFeeMoment::from_koha)?,
-                    title_hold_fee: named(row, 124, TitleHoldFee::from_koha)?,
-                    rental_skips_closed_days: flag(row, 125)?,
-                    confirm_rental_fee: flag(row, 126)?,
-                    list_asks_debt_once: flag(row, 127)?,
+                    kept_patron_reports: named(row, 118, KeptFor::from_name)?,
+                    kept_reports: named(row, 119, KeptFor::from_name)?,
+                    allow_hold_policy_override: flag(row, 120)?,
+                    pass_expired_hold_on: flag(row, 121)?,
+                    print_slip_when_set_aside: flag(row, 122)?,
+                    several_titles: flag(row, 123)?,
+                    several_items: flag(row, 124)?,
+                    hold_fee_mode: named(row, 125, HoldFeeMoment::from_koha)?,
+                    title_hold_fee: named(row, 126, TitleHoldFee::from_koha)?,
+                    rental_skips_closed_days: flag(row, 127)?,
+                    confirm_rental_fee: flag(row, 128)?,
+                    list_asks_debt_once: flag(row, 129)?,
                 })
             },
         )

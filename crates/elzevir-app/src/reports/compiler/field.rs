@@ -189,6 +189,7 @@ impl Builder<'_> {
     fn one(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
         self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
+        self.trace(from, &row, reach.field);
         self.of_row(&row, reach.field)
     }
 
