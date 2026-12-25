@@ -437,3 +437,16 @@ date: 2026-12-22
 ```
 
 With `OPACHoldsIfAvailableAtPickup` off, Koha's OPAC hold form does not let the patron choose a branch that has the title on the shelf. When the form is sent, `opac-reserve.pl` means to check it again, but it adds a set of Items where it meant to add their number, so the check never refuses and a request made by hand is accepted. Elzevir refuses it on the server, in the OPAC and in the API. The branches closed are the same as in Koha's form in all 40 recorded cases ([holds](specs/circulation/holds.md), item 4.10).
+
+## DEV-0032: Other catalogs do not receive what is the staff's in an Item
+
+```deviation
+id: DEV-0032
+area: z3950
+koha: Koha::Z3950Responder::Session::fetch_handler, Koha::Filter::MARC::ViewPolicy::filter
+scenarios: crates/elzevir-app/tests/data/koha-public-items-oracle.tsv
+decided_by: proposed, awaiting Paulo
+date: 2026-12-25
+```
+
+Koha's Z39.50 and SRU servers send the record as it is in the index, with every subfield of the `952`: the note only the staff reads (`$x`), the prices, who sold or gave the Item, its internal numbers and its circulation counts. The same record downloaded from the OPAC goes through `ViewPolicy`, which hides the staff note there. Both were recorded on the oracle (`tools/koha-parity/public_items.pl`). Elzevir sends the same closed list of subfields by every way out ([what the public does not see](specs/catalog/opac-visibility.md), item 11a). The barcode, the branches, the shelving place, the collection, the call number, the statuses and the public note go out as in Koha. The staff's exports keep everything. Paulo chose on 2026-12-25 that the prices and the origin never go to other catalogs, asked about OAI-PMH; hiding the staff note here is the safe side while the proposal waits for the answer.
