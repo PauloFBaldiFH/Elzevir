@@ -1425,7 +1425,9 @@ const MIGRATIONS: &[&str] = &[
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 348: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
+    // 348: the terms marked as noise (searches-without-result.md, item 17).
+    include_str!("missed_search_noise.sql"),
+    // 349: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
     include_str!("order_sheets.sql"),
 ];
 

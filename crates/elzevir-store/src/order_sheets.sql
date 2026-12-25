@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 348: the column models of the baskets' spreadsheets
+-- 349: the column models of the baskets' spreadsheets
 -- (docs/specs/acquisitions/order-sheets.md, items 7 and 8; Koha: `csv_profiles` used for
 -- `export_basket`). `columns` is the JSON list of columns with their headings, read and
 -- written whole. Created only if missing, so the step can run again.
