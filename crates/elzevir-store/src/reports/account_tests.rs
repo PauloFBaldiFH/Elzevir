@@ -8,6 +8,7 @@ use elzevir_app::reports::studio::Cell;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
+use super::corpus::ready;
 use super::patron_tests::{DESK, EAST, ask, library, lines, rows};
 
 /// Ada owes at both branches and has paid a part, Eva, of the second branch, owes at each, and
@@ -69,25 +70,11 @@ fn a_line_is_of_its_branch_and_of_the_one_of_the_patron() {
     );
 }
 
-/// Entry C-22 of the acceptance corpus: the 50 patrons who owe the most.
-fn c_22() -> Value {
-    json!({
-        "version": 2, "entity": "account_line",
-        "show": {"summary": {
-            "groups": [{"field": "patron.name"}, {"field": "patron.card_number"}],
-            "measures": [{"of": {"sum": "owed"}}],
-            "order": [{"by": {"measure": {"sum": "owed"}}, "descending": true}]
-        }},
-        "filter": {"where": {"field": "owed", "is": {"more": {"amount": 0}}}},
-        "limit": 50
-    })
-}
-
 /// In cents from the table to the report.
 #[test]
 fn the_patrons_who_owe_the_most_add_up_to_the_lines() {
     let (dir, db) = accounts();
-    let owing = |operator| lines(ask(&dir, operator, &c_22()).unwrap());
+    let owing = |operator| lines(ask(&dir, operator, &ready("patrons-who-owe")).unwrap());
     let of_east = [
         "Fictional, Ada | P1 | 3500",
         "Fictional | P3 | 105",
@@ -115,7 +102,7 @@ fn the_patrons_who_owe_the_most_add_up_to_the_lines() {
         [expected.map(|sql| Some(Cell::Integer(counted(sql))))]
     );
     // The names need the permission that sees patrons, the sums do not.
-    let refused = ask(&dir, DESK, &c_22()).unwrap_err();
+    let refused = ask(&dir, DESK, &ready("patrons-who-owe")).unwrap_err();
     assert!(matches!(refused, RunError::Refused(_)), "{refused:?}");
     assert_eq!(lines(ask(&dir, DESK, &total).unwrap()), ["3615 | 3385"]);
 }

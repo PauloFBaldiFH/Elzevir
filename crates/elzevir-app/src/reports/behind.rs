@@ -404,6 +404,16 @@ const MOVEMENT: &[&str] = &[
     "branch.name",
 ];
 
+/// What an exception of the desk is known by.
+const DESK_EXCEPTION: &[&str] = &[
+    "kind",
+    "opened_at",
+    "reason",
+    "item.barcode",
+    "item.instance.title",
+    "branch.name",
+];
+
 /// What a person knows a row by, in the order it is shown.
 const fn known_by(entity: EntityId) -> &'static [&'static str] {
     match entity {
@@ -501,6 +511,8 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         EntityId::Invoice => &["number", "vendor.name", "billed_on", "closed"],
         EntityId::Suggestion => &["title", "author", "status", "suggested_on", "branch.name"],
         EntityId::Movement => MOVEMENT,
+        EntityId::DeskException => DESK_EXCEPTION,
+        EntityId::OpacSignIns => &["day", "branch.name", "category", "sign_ins"],
         EntityId::PatronFieldValue => &["patron.name", "field", "value"],
     }
 }

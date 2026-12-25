@@ -273,6 +273,7 @@ fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowe
                 exception: None,
                 keep_loan_period: false,
                 chosen_due: None,
+                automatic_renewal: false,
                 at: local(at),
             })),
         )

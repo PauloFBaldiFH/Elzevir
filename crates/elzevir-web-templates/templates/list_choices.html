@@ -1,0 +1,15 @@
+{# The columns and the order of one list, for this account (docs/specs/interface/account-preferences.md). #}
+<details class="list-choices" id="colunas">
+  <summary>{% if columns.is_empty() %}{{ t.get("list-order-choice") }}{% else if hidden > 0 %}{{ t.get_numbers("list-columns-hidden", [("count", self.hidden)]) }}{% else %}{{ t.get("list-columns") }}{% endif %}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="lista" value="{{ list }}"><input type="hidden" name="volta" value="{{ back }}">
+    {% if !columns.is_empty() %}<fieldset><legend>{{ t.get("list-columns-show") }}</legend>
+      {% for column in columns %}<input type="hidden" name="oferecida" value="{{ column.key }}"><label><input type="checkbox" name="coluna" value="{{ column.key }}"{% if column.shown %} checked{% endif %}> {{ column.name }}</label>{% endfor %}
+    </fieldset>{% endif %}
+    {% if let Some((name, kept)) = order %}<label><input type="checkbox" name="ordem" value="{{ name }}"{% if kept %} checked{% endif %}> {{ t.get("list-order-keep") }}</label>{% endif %}
+    {% if let Some(name) = order_elsewhere %}<input type="hidden" name="guardada" value="{{ name }}">{% endif %}
+    <p class="form-hint">{{ t.get("list-choices-hint") }}</p>
+    <button type="submit">{{ t.get("list-choices-save") }}</button>
+    <button type="submit" name="padrao" value="1" class="tool-btn">{{ t.get("nav-reset") }}</button>
+  </form>
+</details>

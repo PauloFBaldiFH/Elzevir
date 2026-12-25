@@ -208,6 +208,25 @@ fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
 
     // The refusals told nobody; the change told Ana once (account-messages.md, item 4).
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    // A sign-in is counted for the day, the branch and the category, and neither the count
+    // nor the log says who (lgpd.md, item 33b).
+    let counted: Vec<(i64, i64, i64)> = db
+        .prepare("SELECT branch_id, category_id, sign_ins FROM opac_sign_ins")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(counted, [(1, 1, 2)]);
+    let logged: i64 = db
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'patrons.count_sign_in'
+              AND actor IS NULL AND command = '{\"rows\":1}'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(logged, 2);
     let told: String = db
         .query_row("SELECT group_concat(kind) FROM notices", [], |row| {
             row.get(0)

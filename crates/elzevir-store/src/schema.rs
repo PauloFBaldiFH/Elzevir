@@ -1404,7 +1404,28 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
-    // 341: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
+    // 341: the declared notation system of an author table version (call-number.md,
+    // section 20), a column added by `author_tables::add_system_column` when missing.
+    "SELECT 1;",
+    // 342: the sets offered for harvest and what is in each (oai-pmh.md, items 11 to 11h).
+    include_str!("oai_sets.sql"),
+    // 343: what the public searched for and did not find, by day
+    // (searches-without-result.md, item 8).
+    include_str!("missed_searches.sql"),
+    // 344: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
+    // `circulation_settings::add_staff_set_automatic_column`,
+    // `circulation_settings::add_renew_when_paid_column`.
+    "",
+    // 345: what each account saw of it (what-changed.md, items 12 and 13).
+    include_str!("changes_seen.sql"),
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
+    // 347: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // exceptions and OPAC sign-ins in a report"), the first filled in by
+    // `desk_exceptions::migrate`.
+    include_str!("desk_counts.sql"),
+    // 348: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
     include_str!("order_sheets.sql"),
 ];
 
@@ -1536,6 +1557,8 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
+/// The migration that keeps each desk exception (RS5-04).
+const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1630,6 +1653,11 @@ const WRITTEN_FORMS_VERSION: i64 = 335;
 const DISCHARGE_VERSION: i64 = 337;
 /// The migration that adds the days of a hold.
 const HOLD_DAYS_VERSION: i64 = 339;
+/// The migration that adds the declared system of author table versions (CN-05).
+pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
+
+/// The migration that adds the choices about an ended enrolment and about renewals.
+const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1878,6 +1906,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
+        DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
@@ -1988,6 +2017,12 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         HOLD_DAYS_VERSION => {
             crate::circulation_settings::add_hold_end_columns(connection)?;
             crate::circulation_settings::add_later_hold_columns(connection)?;
+        }
+        TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
+        RENEWAL_CHOICES_VERSION => {
+            crate::circulation_settings::add_expired_patron_columns(connection)?;
+            crate::circulation_settings::add_staff_set_automatic_column(connection)?;
+            crate::circulation_settings::add_renew_when_paid_column(connection)?;
         }
         _ => {}
     }

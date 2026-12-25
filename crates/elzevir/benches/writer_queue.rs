@@ -274,6 +274,7 @@ fn checkout(library: &Library, patron: PatronId, barcode: &str) -> WriteCommand 
         exception: None,
         keep_loan_period: false,
         chosen_due: None,
+        automatic_renewal: false,
         at: now(),
     }))
 }

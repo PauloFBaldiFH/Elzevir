@@ -228,6 +228,17 @@ prefs-first-refused = Sua primeira tela é “{ $screen }”, e sua conta não t
 prefs-first-closed = Sua primeira tela é “{ $screen }”, que sua conta não pode abrir agora. A tela inicial abriu no lugar. Fale com quem cuida das contas da equipe ou escolha outra primeira tela.
 prefs-first-gone = A primeira tela que você tinha escolhido não existe mais nesta versão. A tela inicial abriu no lugar. Escolha outra primeira tela.
 prefs-or = ou
+# The columns and the order of one list (account-preferences.md, items 16 to 24).
+list-columns = Colunas
+list-columns-hidden = { $count ->
+    [one] Colunas ({ $count } escondida)
+   *[other] Colunas ({ $count } escondidas)
+}
+list-columns-show = Mostrar estas colunas
+list-order-choice = Ordem da lista
+list-order-keep = Abrir esta lista sempre na ordem em que ela está agora
+list-choices-hint = Vale só para a sua conta, em qualquer computador. Um arquivo CSV continua trazendo todas as colunas.
+list-choices-save = Guardar minha escolha
 map-title = Mapa do sistema
 map-filter = Ache uma tela pelo nome ou pelo que ela faz
 map-filter-button = Procurar
@@ -1480,6 +1491,10 @@ choice-automatic-renewal-notices-preferences = Sim, como cada leitor escolheu
 choice-automatic-renewal-notices-never = Não, ninguém recebe
 choice-patrons-control-automatic-renewal = O leitor pode ligar e desligar a renovação automática dos próprios empréstimos na página da conta?
 choice-patrons-control-automatic-renewal-search = renovação automática, conta do leitor, desligar, AllowPatronToControlAutorenewal
+choice-staff-set-automatic-renewal = O balcão pode marcar um empréstimo para se renovar sozinho, quando a regra não marca?
+choice-staff-set-automatic-renewal-search = automática, renovação, renovar, marcar, empréstimo, balcão, AllowSetAutomaticRenewal
+choice-renew-when-fine-is-paid = Quando a multa de um empréstimo atrasado é paga por inteiro, o empréstimo é renovado?
+choice-renew-when-fine-is-paid-search = renovar, renovação, multa, pagar, pagamento, atraso, atrasado, perdoar, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da biblioteca, com devolução no mesmo dia?
 choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
 choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
@@ -1527,6 +1542,8 @@ choice-renewal-debt-limit = A partir de qual saldo devedor o leitor não pode re
 choice-renewal-debt-limit-search = dívida, renovação, renovar, limite, teto, deve, saldo, multas, FineNoRenewals
 choice-debt-blocks-automatic-renewal = A renovação automática recusa, antes de qualquer outra coisa, os empréstimos de quem deve mais que o limite para renovar? Com "Sim" e sem limite para renovar, qualquer dívida recusa. Com "Não", o limite continua valendo, depois da data e do número de renovações.
 choice-debt-blocks-automatic-renewal-search = dívida, multa, deve, limite, automática, renovação, renovar, impedimento, FineNoRenewalsBlockAutoRenew
+choice-credits-lower-renewal-debt = O crédito ainda não usado diminui a dívida que impede renovar? Com "Não", o que o leitor deve conta inteiro até o crédito ser usado.
+choice-credits-lower-renewal-debt-search = dívida, multa, crédito, saldo, deve, limite, renovação, renovar, FineNoRenewalsIncludeCredits
 choice-hold-debt-limit = A partir de qual dívida o leitor não pode fazer reservas no OPAC e na API?
 choice-hold-debt-limit-search = dívida, reserva, limite, teto, deve, saldo, OPAC, maxoutstanding
 choice-overdue-fine-cap = Qual é o máximo que um leitor pode dever em multas por atraso ao mesmo tempo?
@@ -1865,6 +1882,10 @@ choice-preview-next-services = Com { $value }: vale a partir da próxima ficha a
 choice-group-desk-search = Busca no balcão
 choice-item-barcode-fallback-search = Quando nenhum exemplar tem o código digitado para emprestar, procurar no catálogo e oferecer os exemplares encontrados?
 choice-item-barcode-fallback-search-search = código de barras, bipe, busca, catálogo, título, palavra, balcão, emprestar, itemBarcodeFallbackSearch
+choice-expired-patron-may-not = O que o leitor com a inscrição vencida deixa de fazer por conta própria? O balcão continua a atendê-lo.
+choice-expired-patron-may-not-search = inscrição, vencida, vencido, OPAC, reserva, renovar, renovação, impedimento, BlockExpiredPatronOpacActions
+choice-expired-patron-may-not-hold = Reservar
+choice-expired-patron-may-not-renew = Renovar empréstimos, também pela renovação automática
 choice-enrolment-renewal-base = A partir de quando a inscrição renovada conta o novo período?
 choice-enrolment-renewal-base-search = inscrição, validade, renovar, período, vencimento, BorrowerRenewalPeriodBase
 choice-enrolment-renewal-base-now = Do dia da renovação
@@ -2508,6 +2529,39 @@ hub-pending-health-troubles = { $count ->
    *[other] { $count } partes do sistema precisam de atenção
 }
 
+## O que uma atualização mudou (docs/specs/operations/what-changed.md)
+
+changes-title = O que mudou
+changes-intro = As telas da equipe e as escolhas da biblioteca que são diferentes entre duas versões do Elzevir. Uma escolha nova faz o que o valor dela diz, até alguém mudar.
+changes-first = Não há versão anterior para comparar. Depois da próxima atualização, esta página mostra o que mudou.
+changes-since = Comparar com a versão
+changes-compare = Comparar
+changes-between = Da versão { $since } para a versão { $version }, que está em uso agora.
+changes-none = As duas versões têm as mesmas telas e as mesmas escolhas.
+changes-name = Nome
+changes-place = Onde fica
+changes-factory = Valor com que veio
+changes-new-choices = Escolhas novas
+changes-other-factory = Escolhas que agora vêm com outro valor
+changes-new-screens = Telas novas
+changes-gone-choices = Escolhas que saíram
+changes-gone-screens = Telas que saíram
+changes-notice-title = O Elzevir foi atualizado para a versão { $version }
+changes-notice-screens = { $count ->
+    [one] 1 tela nova.
+   *[other] { $count } telas novas.
+}
+changes-notice-choices = { $count ->
+    [one] 1 escolha nova.
+   *[other] { $count } escolhas novas.
+}
+changes-notice-gone = { $count ->
+    [one] 1 tela ou escolha saiu.
+   *[other] { $count } telas ou escolhas saíram.
+}
+changes-notice-see = Ver o que mudou
+changes-notice-close = Fechar este aviso
+
 ## A saúde do sistema (docs/specs/operations/system-health.md)
 
 health-title = Saúde do sistema
@@ -2755,6 +2809,7 @@ renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-too-many = Este empréstimo não tem mais renovações.
 renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
+renew-error-expired = A inscrição venceu, e o leitor só renova no balcão.
 checkout-why-overdue = { $count ->
     [1] O leitor tem 1 empréstimo atrasado.
    *[other] O leitor tem { $count } empréstimos atrasados.
@@ -2768,6 +2823,10 @@ renew-error-too-much-owing = O leitor deve mais do que o limite para renovar.
 renew-error-on-hold = Alguém está esperando este exemplar; ele não pode ser renovado.
 renew-error-changed = Este empréstimo mudou depois que foi mostrado, então não foi renovado. Veja de novo os empréstimos do leitor.
 renewal-rehearsal-too-many = Entram mais de 50 empréstimos, e no máximo 50 são preparados de uma vez. Renove na ficha do leitor.
+renew-error-automatic-expired = Este empréstimo se renova sozinho, e a inscrição venceu.
+renew-error-automatic-too-late = Este empréstimo se renova sozinho, e o prazo para renovar acabou.
+renew-error-automatic-debt = Este empréstimo se renova sozinho, e o leitor deve mais que o limite.
+renew-why-automatic-debt = Este empréstimo se renova sozinho, e o leitor deve { $amount }, mais que o limite de { $limit }.
 renew-error-restricted = Leitor com restrição renova no balcão.
 renew-why-too-many = Este empréstimo foi renovado { $count } vezes; a regra permite { $max }.
 renew-why-too-much-owing = O leitor deve { $amount }; o limite para renovar é { $limit }.
@@ -3546,6 +3605,8 @@ checkout-barcode = Código de barras do exemplar
 checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
 loan-renews-from = renova a partir de { $date }
+checkout-automatic-renewal = Renovar automaticamente
+checkout-automatic-renewal-off = Renovar automaticamente (o leitor desligou)
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
 code-list-title = Emprestar uma lista
@@ -4351,6 +4412,7 @@ trail-staff-report-branch-granted = { $login } passa a ver os relatórios de emp
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
 trail-staff-navigation = Navegação própria alterada
 trail-staff-preferences = Preferências próprias alteradas
+trail-staff-list-view = Colunas e ordem próprias de uma lista alteradas
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
 trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
 trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
@@ -4533,6 +4595,7 @@ hold-error-unknown-branch = Unidade de retirada inexistente.
 hold-error-unknown-hold = Este leitor não tem essa reserva.
 hold-error-pickup = O exemplar não pode ser retirado nesta unidade.
 hold-error-restricted = O leitor está suspenso e não pode reservar.
+hold-error-expired = A inscrição venceu, e a biblioteca não aceita reserva feita pelo próprio leitor.
 hold-error-debt = O leitor deve mais que o limite para reservar.
 hold-error-hold-limit = O leitor já tem o máximo de reservas.
 hold-error-item-already = O leitor já reservou este exemplar.
@@ -4765,6 +4828,7 @@ notice-renewal-too-late = passou do prazo permitido para a renovação automáti
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
 notice-renewal-restricted = o seu cadastro está suspenso.
+notice-renewal-expired = a sua inscrição venceu.
 notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
@@ -5277,6 +5341,7 @@ opac-hold-last-day-hint = Se nenhum exemplar ficar livre até lá, a reserva se 
 opac-hold-last-day-past = O último dia já passou; escolha hoje ou um dia depois.
 opac-hold-unknown = Esta reserva não foi encontrada na sua conta.
 opac-hold-restricted = Enquanto houver uma suspensão, as reservas são feitas no balcão da biblioteca.
+opac-hold-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca para voltar a reservar por aqui.
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
 opac-hold-already-lent = Este título já está com você; é possível reservá-lo de novo depois de devolver.
@@ -5350,8 +5415,10 @@ opac-renew-overdue = Empréstimos em atraso bloqueiam a renovação; devolva-os.
 opac-renew-owing = Você deve mais do que o limite para renovar; pague no balcão da biblioteca.
 opac-renew-on-hold = Outra pessoa está esperando este exemplar, então ele não pode ser renovado.
 opac-renew-too-soon = Ainda é cedo para renovar este empréstimo.
+opac-renew-too-late = O prazo para renovar este empréstimo acabou; devolva-o ou fale com o balcão da biblioteca.
 opac-renew-no-due-date = A biblioteca não tem dia aberto para a nova devolução; pergunte no balcão.
 opac-renew-restricted = Enquanto houver restrição, a renovação é feita no balcão da biblioteca.
+opac-renew-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca para voltar a renovar por aqui.
 opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
@@ -5899,6 +5966,10 @@ checkin-lost-fine-restored = A multa interrompida pela perda volta a valer.
 found-item-came-back-late = Nenhum valor foi devolvido: o exemplar ficou perdido por { $days } dias, e a biblioteca não devolve nada a partir de { $limit } dias (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga há { $days } dias, e a biblioteca só devolve até { $limit } dias depois do pagamento (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
+credits-renewed-loans = { $count ->
+    [one] Isso pagou a multa de um empréstimo atrasado, e ele foi renovado.
+   *[other] Isso pagou a multa de { $count } empréstimos atrasados, e eles foram renovados.
+}
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
 import-postgres-file = Dump do PostgreSQL (texto ou formato custom)
@@ -6671,6 +6742,8 @@ studio-field-anonymized = Anonimizado
 studio-relation-loan-branch = Unidade do empréstimo
 studio-relation-return-branch = Unidade da devolução
 studio-entity-movement = Movimento de circulação
+studio-entity-desk-exception = Exceção do balcão
+studio-entity-opac-sign-ins = Entradas no OPAC
 studio-many-movements = Movimentos de circulação
 studio-many-patrons = Leitores
 studio-field-branch-granted = É uma das minhas unidades de relatório
@@ -6680,6 +6753,15 @@ studio-field-happened-on = Aconteceu em
 studio-field-happened-at = Aconteceu em, com a hora
 studio-field-happened-hour = Hora em que aconteceu
 studio-field-renewed-by = Renovado por
+studio-field-exception-kind = Exceção em
+studio-field-exception-on = Aberta em
+studio-field-exception-at = Aberta em (com a hora)
+studio-field-exception-reason = Motivo da exceção
+studio-field-exception-staff = Conta da equipe que abriu
+studio-relation-exception-branch = Unidade da exceção
+studio-field-sign-ins-day = Dia das entradas
+studio-field-sign-ins-category = Categoria dos leitores que entraram
+studio-field-sign-ins = Entradas
 studio-relation-movement-branch = Unidade do movimento
 studio-movement-checkout = Empréstimo
 studio-movement-return = Devolução
@@ -7374,12 +7456,47 @@ studio-ready-authors = Títulos por autor
 studio-ready-publishers = Editoras com mais títulos
 studio-ready-circulation = Empréstimos, devoluções, renovações e usos locais por unidade
 studio-ready-patrons = Leitores cadastrados e ativos por categoria
+studio-ready-lost = Exemplares perdidos e o custo de repor
+studio-ready-exceptions = Exceções do balcão por motivo
+studio-ready-sign-ins = Entradas no OPAC por categoria
 studio-ready-from = De
 studio-ready-to = Até
 studio-ready-branches = Unidades
 studio-ready-since = Ativo se fez empréstimo desde
 studio-ready-registered = Leitores cadastrados
 studio-ready-active = Leitores ativos
+studio-ready-group-catalog = Catálogo
+studio-ready-group-items = Exemplares
+studio-ready-group-loans = Empréstimos
+studio-ready-group-loans-patrons = Empréstimos, com o leitor
+studio-ready-group-patrons = Leitores
+studio-ready-works-by-number = Obras em um intervalo de números
+studio-ready-publication-years = Publicações entre dois anos
+studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
+studio-ready-items-in-full = Todos os exemplares, com todos os dados
+studio-ready-items-on-the-shelf = Exemplares entre dois números de chamada
+studio-ready-items-without-barcode = Exemplares sem código de barras
+studio-ready-items-not-seen = Exemplares não vistos desde um dia
+studio-ready-withdrawn-items = Exemplares baixados
+studio-ready-checkouts-by-day = Empréstimos de cada dia, de segunda a sexta
+studio-ready-titles-by-loans = Títulos por empréstimos devolvidos
+studio-ready-titles-on-loan = Os 20 títulos mais emprestados agora
+studio-ready-titles-on-loan-with-author = Os 50 títulos mais emprestados agora, com o autor
+studio-ready-open-loans = Empréstimos abertos
+studio-ready-open-loans-with-field = Empréstimos abertos, com um campo adicional do leitor
+studio-ready-overdue-loans = Empréstimos atrasados, do maior atraso ao menor
+studio-ready-due-today = Empréstimos que vencem hoje
+studio-ready-lent-today = Empréstimos feitos hoje
+studio-ready-lent-today-by-material = Empréstimos feitos hoje, de um material
+studio-ready-returned-loans = Empréstimos devolvidos, do mais recente ao mais antigo
+studio-ready-loan-history = Todos os empréstimos, abertos e devolvidos
+studio-ready-latest-renewals = As 200 renovações mais recentes
+studio-ready-patrons-by-enrolment = Leitores por dia de cadastro
+studio-ready-patrons-by-loans = Os 10 leitores com mais empréstimos devolvidos
+studio-ready-patrons-who-owe = Os 50 leitores que mais devem
+studio-ready-holds-from-patrons = Reservas feitas pelos próprios leitores
+studio-ready-not-seen-since = Não visto desde
+studio-ready-additional = Campo adicional
 studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
@@ -15021,6 +15138,8 @@ inspect-next = Próxima página
 inspect-failure = Não foi possível consultar a tabela. Tente novamente ou confira sua sessão.
 inspect-origin-file = Origem: arquivo de inicialização. Os números de linha se referem a esse arquivo.
 inspect-origin-managed = Origem: versão salva { $version } (revisão { $revision }), { $source }, edição { $edition }. Os números de linha se referem à versão salva.
+inspect-origin-system = Sistema de notação: { $system }, declarado pela biblioteca.
+inspect-origin-no-system = A biblioteca não declarou um sistema de notação para esta versão.
 inspect-origin-shadow = Esta versão salva substitui a seção de mesmo nome do arquivo de inicialização, que a geração não lê mais.
 inspect-unverified = A versão salva selecionada falhou na verificação. A geração recusa os perfis que usam esta seção. Peça a um administrador que confira o histórico da tabela de autores.
 author-table-default-section = a seção padrão
@@ -15084,6 +15203,11 @@ tp-publication = Publicar como versão
 tp-publication-help = Publicar salva o arquivo como nova versão da seção escolhida, que a geração passa a ler. As versões anteriores continuam salvas e podem ser selecionadas de novo. Os exemplares salvos mantêm o número de chamada.
 tp-source = Fonte da tabela
 tp-edition = Edição ou revisão local
+table-system-none = Não declarado
+table-system-pha = PHA (Heloísa de Almeida Prado)
+table-system-cutter-sanborn = Cutter-Sanborn
+tp-system = Sistema de notação
+tp-system-hint = Diga qual sistema a sua cópia segue. O Elzevir registra o que você declara e não confere a tabela com a edição impressa.
 tp-review = Revisar para publicar
 tp-publish = Publicar esta versão
 tp-publish-confirm = Publicar o arquivo revisado na seção indicada? A geração passa a lê-lo na hora, prévias feitas antes são recusadas ao aplicar, e os exemplares salvos mantêm o número de chamada.
@@ -15094,6 +15218,7 @@ versions-revision = revisão
 versions-version = Versão
 versions-source = Fonte
 versions-edition = Edição
+versions-system = Sistema de notação
 versions-digest = Impressão digital
 versions-state = Em uso
 versions-baseline = arquivo de inicialização antes da substituição
