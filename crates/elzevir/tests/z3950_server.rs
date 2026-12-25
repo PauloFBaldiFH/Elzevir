@@ -12,6 +12,8 @@
 #[path = "common/bin.rs"]
 mod bin;
 mod common;
+#[path = "common/staff_side.rs"]
+mod staff_side;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
@@ -513,6 +515,39 @@ impl Drop for Process {
     fn drop(&mut self) {
         drop(self.0.kill());
         drop(self.0.wait());
+    }
+}
+
+/// docs/specs/catalog/opac-visibility.md, item 11a; DEV-0032.
+#[test]
+fn what_is_the_staffs_in_an_item_is_never_sent() {
+    let catalog = Catalog::new();
+    let (_, barcode, kept) = staff_side::record_with_staff_side(&catalog.store);
+    catalog.reindex();
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    assert_eq!(total(&client.search("biblios", 1028, barcode)), 1);
+    for (syntax, elements) in [(&USMARC[..], "F"), (&MARCXML[..], "marcxml")] {
+        let (answer, bytes) = client.ask(&present_request(1, 1, syntax, elements));
+        assert!(contains(&bytes, barcode.as_bytes()) && contains(&bytes, b"Com encarte"));
+        for text in &kept {
+            assert!(!contains(&bytes, text.as_bytes()), "{elements}, {text}");
+        }
+        let Pdu::PresentResponse { records, .. } = answer else {
+            panic!("{answer:?}");
+        };
+        if let PresentRecord::Marc(sent) = &records[0] {
+            let limits = elzevir_marc::Limits::default();
+            let record = elzevir_marc::RecordRef::parse(sent, &limits).unwrap();
+            for field in elzevir_marc::Record::from_ref(&record).fields {
+                if let elzevir_marc::Field::Data { tag, subfields, .. } = field
+                    && tag.to_string() == "952"
+                {
+                    let staffs = |code| staff_side::STAFFS.contains(&code);
+                    assert!(!subfields.iter().any(|subfield| staffs(subfield.code)));
+                }
+            }
+        }
     }
 }
 
