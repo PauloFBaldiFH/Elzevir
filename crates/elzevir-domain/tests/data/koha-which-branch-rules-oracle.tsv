@@ -1,0 +1,424 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/which_branch_rules.pl
+# question	preferences	case	answer
+loan_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	desk	home
+loan_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	desk	holding
+loan_period	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	desk	patron
+loan_period	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	desk	patron
+loan_period	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	desk	desk
+loan_period	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	desk	desk
+renewal_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	desk	home
+renewals_allowed	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	desk	home
+fine	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	desk	home	line of home
+suspension	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	desk	home
+renewal_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	desk	holding
+renewals_allowed	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	desk	holding
+fine	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	desk	holding	line of holding
+suspension	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	desk	holding
+renewal_period	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	desk	patron
+renewals_allowed	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	desk	patron
+fine	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	desk	patron	line of patron
+suspension	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	desk	patron
+renewal_period	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	desk	patron
+renewals_allowed	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	desk	patron
+fine	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	desk	patron	line of patron
+suspension	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	desk	patron
+renewal_period	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	desk	desk
+renewals_allowed	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	desk	desk
+fine	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	desk	loan	line of loan
+suspension	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	desk	desk
+renewal_period	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	desk	desk
+renewals_allowed	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	desk	desk
+fine	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	desk	loan	line of loan
+suspension	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	desk	desk
+renewal_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	opac	home
+renewals_allowed	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	opac	home
+fine	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	opac	home	line of home
+suspension	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	opac	home
+renewal_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	opac	holding
+renewals_allowed	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	opac	holding
+fine	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	opac	holding	line of holding
+suspension	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	opac	holding
+renewal_period	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	opac	patron
+renewals_allowed	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	opac	patron
+fine	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	opac	patron	line of patron
+suspension	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	opac	patron
+renewal_period	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron
+renewals_allowed	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron
+fine	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron	line of patron
+suspension	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron
+renewal_period	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	opac	patron
+renewals_allowed	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	opac	patron
+fine	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	opac	loan	line of loan
+suspension	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	opac	patron
+renewal_period	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron
+renewals_allowed	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron
+fine	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	opac	loan	line of loan
+suspension	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	opac	patron
+renewal_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	job	home
+renewals_allowed	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	job	home
+fine	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	job	home	line of home
+suspension	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	job	home
+renewal_period	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	job	holding
+renewals_allowed	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	job	holding
+fine	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	job	holding	line of holding
+suspension	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	job	holding
+renewal_period	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	job	patron
+renewals_allowed	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	job	patron
+fine	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	job	patron	line of patron
+suspension	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	job	patron
+renewal_period	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	job	patron
+renewals_allowed	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	job	patron
+fine	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	job	patron	line of patron
+suspension	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	job	patron
+renewal_period	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	job	home
+renewals_allowed	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	job	home
+fine	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	job	loan	line of loan
+suspension	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	job	home
+renewal_period	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	job	holding
+renewals_allowed	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	job	holding
+fine	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	job	loan	line of loan
+suspension	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	job	holding
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of loan holding	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of loan holding	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of loan loan	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of loan loan	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of home loan	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of home loan	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of loan loan	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of loan loan	free
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of home loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=ItemHomeLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PatronLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of home loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of holding loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of patron loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of home loan	free
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of loan holding	free
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of desk loan at loan of an Item of loan loan	free
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=homebranch	rule of every loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of home loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of holding loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of patron loan at loan of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of home loan	free
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of loan holding	free
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of desk loan at loan of an Item of loan loan	free
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of home loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of loan holding	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at desk of an Item of loan loan	counted
+loan_limit	CircControl=PickupLibrary,HomeOrHoldingBranch=holdingbranch	rule of every loan at loan of an Item of loan loan	counted
+lend_apart	HomeOrHoldingBranch=homebranch,IndependentBranches=1	home	lent
+lend_apart	HomeOrHoldingBranch=homebranch,IndependentBranches=1	holding	refused, Item of home
+lend_apart	HomeOrHoldingBranch=homebranch,IndependentBranches=1	desk	refused, Item of home
+lend_apart	HomeOrHoldingBranch=holdingbranch,IndependentBranches=1	home	refused, Item of holding
+lend_apart	HomeOrHoldingBranch=holdingbranch,IndependentBranches=1	holding	lent
+lend_apart	HomeOrHoldingBranch=holdingbranch,IndependentBranches=1	desk	refused, Item of holding
+hold	ReservesControlBranch=PatronLibrary	holdallowed refuses at home	OK
+hold	ReservesControlBranch=PatronLibrary	holdallowed refuses at holding	OK
+hold	ReservesControlBranch=PatronLibrary	holdallowed refuses at patron	notReservable
+hold	ReservesControlBranch=PatronLibrary	holdallowed refuses at desk	OK
+hold	ReservesControlBranch=PatronLibrary	holdallowed refuses at loan	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_day refuses at home	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_day refuses at holding	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_day refuses at patron	tooManyReservesToday
+hold	ReservesControlBranch=PatronLibrary	holds_per_day refuses at desk	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_day refuses at loan	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_record refuses at home	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_record refuses at holding	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_record refuses at patron	noReservesAllowed
+hold	ReservesControlBranch=PatronLibrary	holds_per_record refuses at desk	OK
+hold	ReservesControlBranch=PatronLibrary	holds_per_record refuses at loan	OK
+hold	ReservesControlBranch=PatronLibrary	max_holds refuses at home	OK
+hold	ReservesControlBranch=PatronLibrary	max_holds refuses at holding	OK
+hold	ReservesControlBranch=PatronLibrary	max_holds refuses at patron	tooManyReserves
+hold	ReservesControlBranch=PatronLibrary	max_holds refuses at desk	OK
+hold	ReservesControlBranch=PatronLibrary	max_holds refuses at loan	OK
+hold	ReservesControlBranch=PatronLibrary	reservesallowed refuses at home	OK
+hold	ReservesControlBranch=PatronLibrary	reservesallowed refuses at holding	OK
+hold	ReservesControlBranch=PatronLibrary	reservesallowed refuses at patron	noReservesAllowed
+hold	ReservesControlBranch=PatronLibrary	reservesallowed refuses at desk	OK
+hold	ReservesControlBranch=PatronLibrary	reservesallowed refuses at loan	OK
+hold_caught	ReservesControlBranch=PatronLibrary	holdallowed refuses at home	caught
+hold_caught	ReservesControlBranch=PatronLibrary	holdallowed refuses at holding	caught
+hold_caught	ReservesControlBranch=PatronLibrary	holdallowed refuses at patron	passed
+hold_caught	ReservesControlBranch=PatronLibrary	holdallowed refuses at desk	caught
+hold_caught	ReservesControlBranch=PatronLibrary	holdallowed refuses at loan	caught
+hold_fee	ReservesControlBranch=PatronLibrary	desk	patron
+opacitemholds	ReservesControlBranch=PatronLibrary	desk	home
+onshelfholds	ReservesControlBranch=PatronLibrary	desk	holding
+hold_limit	ReservesControlBranch=PatronLibrary	hold of an Item of home	tooManyReserves
+hold_limit	ReservesControlBranch=PatronLibrary	hold of any Item of the record of home	tooManyReserves
+hold_limit	ReservesControlBranch=PatronLibrary	hold of an Item of loan	tooManyReserves
+hold_limit	ReservesControlBranch=PatronLibrary	hold of any Item of the record of loan	tooManyReserves
+hold	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at home	notReservable
+hold	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at holding	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at patron	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at desk	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at loan	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_day refuses at home	tooManyReservesToday
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_day refuses at holding	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_day refuses at patron	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_day refuses at desk	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_day refuses at loan	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_record refuses at home	noReservesAllowed
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_record refuses at holding	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_record refuses at patron	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_record refuses at desk	OK
+hold	ReservesControlBranch=ItemHomeLibrary	holds_per_record refuses at loan	OK
+hold	ReservesControlBranch=ItemHomeLibrary	max_holds refuses at home	tooManyReserves
+hold	ReservesControlBranch=ItemHomeLibrary	max_holds refuses at holding	OK
+hold	ReservesControlBranch=ItemHomeLibrary	max_holds refuses at patron	OK
+hold	ReservesControlBranch=ItemHomeLibrary	max_holds refuses at desk	OK
+hold	ReservesControlBranch=ItemHomeLibrary	max_holds refuses at loan	OK
+hold	ReservesControlBranch=ItemHomeLibrary	reservesallowed refuses at home	noReservesAllowed
+hold	ReservesControlBranch=ItemHomeLibrary	reservesallowed refuses at holding	OK
+hold	ReservesControlBranch=ItemHomeLibrary	reservesallowed refuses at patron	OK
+hold	ReservesControlBranch=ItemHomeLibrary	reservesallowed refuses at desk	OK
+hold	ReservesControlBranch=ItemHomeLibrary	reservesallowed refuses at loan	OK
+hold_caught	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at home	passed
+hold_caught	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at holding	caught
+hold_caught	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at patron	caught
+hold_caught	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at desk	caught
+hold_caught	ReservesControlBranch=ItemHomeLibrary	holdallowed refuses at loan	caught
+hold_fee	ReservesControlBranch=ItemHomeLibrary	desk	home
+opacitemholds	ReservesControlBranch=ItemHomeLibrary	desk	home
+onshelfholds	ReservesControlBranch=ItemHomeLibrary	desk	holding
+hold_limit	ReservesControlBranch=ItemHomeLibrary	hold of an Item of home	tooManyReserves
+hold_limit	ReservesControlBranch=ItemHomeLibrary	hold of any Item of the record of home	tooManyReserves
+hold_limit	ReservesControlBranch=ItemHomeLibrary	hold of an Item of loan	OK
+hold_limit	ReservesControlBranch=ItemHomeLibrary	hold of any Item of the record of loan	tooManyReserves
+hold_apart	IndependentBranches=0,canreservefromotherbranches=0	desk	OK
+hold_apart	IndependentBranches=0,canreservefromotherbranches=1	desk	OK
+hold_apart	IndependentBranches=1,canreservefromotherbranches=0	desk	cannotReserveFromOtherBranches
+hold_apart	IndependentBranches=1,canreservefromotherbranches=1	desk	OK
+return_taken	AllowReturnToBranch=anywhere	home	taken
+return_taken	AllowReturnToBranch=anywhere	holding	taken
+return_taken	AllowReturnToBranch=anywhere	desk	taken
+return_taken	AllowReturnToBranch=homebranch	home	taken
+return_taken	AllowReturnToBranch=homebranch	holding	refused, right branch home
+return_taken	AllowReturnToBranch=homebranch	desk	refused, right branch home
+return_taken	AllowReturnToBranch=holdingbranch	home	refused, right branch holding
+return_taken	AllowReturnToBranch=holdingbranch	holding	taken
+return_taken	AllowReturnToBranch=holdingbranch	desk	refused, right branch holding
+return_taken	AllowReturnToBranch=homeorholdingbranch	home	taken
+return_taken	AllowReturnToBranch=homeorholdingbranch	holding	taken
+return_taken	AllowReturnToBranch=homeorholdingbranch	desk	refused, right branch home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of home	stays
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of home	stays
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of holding	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of holding	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of patron	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of patron	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of desk	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of desk	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of loan	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHomeLibrary	stays by the rule of loan	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of home	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of home	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of holding	stays
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of holding	stays
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of patron	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of patron	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of desk	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of desk	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of loan	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=ItemHoldingLibrary	stays by the rule of loan	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=CheckInLibrary	stays by the rule of home	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=CheckInLibrary	stays by the rule of home	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=CheckInLibrary	stays by the rule of holding	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=CheckInLibrary	stays by the rule of holding	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=CheckInLibrary	stays by the rule of patron	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=CheckInLibrary	stays by the rule of patron	asked to send to home
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=CheckInLibrary	stays by the rule of desk	stays
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=CheckInLibrary	stays by the rule of desk	stays
+return_to	AutomaticItemReturn=1,CircControlReturnsBranch=CheckInLibrary	stays by the rule of loan	sent to home
+return_to	AutomaticItemReturn=0,CircControlReturnsBranch=CheckInLibrary	stays by the rule of loan	asked to send to home
+lost_fee	HomeOrHoldingBranch=homebranch,LostChargesControl=ItemHomeLibrary	desk	home	line of home
+lost_fee	HomeOrHoldingBranch=homebranch,LostChargesControl=ItemHomeLibrary	job	home	line of home
+lost_fee	HomeOrHoldingBranch=holdingbranch,LostChargesControl=ItemHomeLibrary	desk	holding	line of holding
+lost_fee	HomeOrHoldingBranch=holdingbranch,LostChargesControl=ItemHomeLibrary	job	holding	line of holding
+lost_fee	HomeOrHoldingBranch=homebranch,LostChargesControl=PatronLibrary	desk	patron	line of patron
+lost_fee	HomeOrHoldingBranch=homebranch,LostChargesControl=PatronLibrary	job	patron	line of patron
+lost_fee	HomeOrHoldingBranch=holdingbranch,LostChargesControl=PatronLibrary	desk	patron	line of patron
+lost_fee	HomeOrHoldingBranch=holdingbranch,LostChargesControl=PatronLibrary	job	patron	line of patron
+lost_fee	HomeOrHoldingBranch=homebranch,LostChargesControl=PickupLibrary	desk	desk	line of desk
+lost_fee	HomeOrHoldingBranch=homebranch,LostChargesControl=PickupLibrary	job	every	line of -
+lost_fee	HomeOrHoldingBranch=holdingbranch,LostChargesControl=PickupLibrary	desk	desk	line of desk
+lost_fee	HomeOrHoldingBranch=holdingbranch,LostChargesControl=PickupLibrary	job	every	line of -
+lost_refund	RefundLostOnReturnControl=CheckinLibrary	refused at home	refund
+lost_refund	RefundLostOnReturnControl=CheckinLibrary	refused at holding	refund
+lost_refund	RefundLostOnReturnControl=CheckinLibrary	refused at patron	refund
+lost_refund	RefundLostOnReturnControl=CheckinLibrary	refused at desk	no refund
+lost_refund	RefundLostOnReturnControl=CheckinLibrary	refused at loan	refund
+lost_refund	RefundLostOnReturnControl=ItemHomeBranch	refused at home	no refund
+lost_refund	RefundLostOnReturnControl=ItemHomeBranch	refused at holding	refund
+lost_refund	RefundLostOnReturnControl=ItemHomeBranch	refused at patron	refund
+lost_refund	RefundLostOnReturnControl=ItemHomeBranch	refused at desk	refund
+lost_refund	RefundLostOnReturnControl=ItemHomeBranch	refused at loan	refund
+lost_refund	RefundLostOnReturnControl=ItemHoldingBranch	refused at home	refund
+lost_refund	RefundLostOnReturnControl=ItemHoldingBranch	refused at holding	no refund
+lost_refund	RefundLostOnReturnControl=ItemHoldingBranch	refused at patron	refund
+lost_refund	RefundLostOnReturnControl=ItemHoldingBranch	refused at desk	refund
+lost_refund	RefundLostOnReturnControl=ItemHoldingBranch	refused at loan	refund
+renewal_counted	OpacRenewalBranch=opacrenew	opac	OPACRenew
+renewal_counted	OpacRenewalBranch=itemhomebranch	opac	home
+renewal_counted	OpacRenewalBranch=patronhomebranch	opac	patron
+renewal_counted	OpacRenewalBranch=checkoutbranch	opac	loan
+renewal_counted	OpacRenewalBranch=none	opac	-
+renewal_counted	RESTAPIRenewalBranch=apirenew	api	APIRenew
+renewal_counted	RESTAPIRenewalBranch=itemhomebranch	api	home
+renewal_counted	RESTAPIRenewalBranch=patronhomebranch	api	patron
+renewal_counted	RESTAPIRenewalBranch=checkoutbranch	api	loan
+renewal_counted	RESTAPIRenewalBranch=apiuserbranch	api	desk
+renewal_counted	RESTAPIRenewalBranch=none	api	-
