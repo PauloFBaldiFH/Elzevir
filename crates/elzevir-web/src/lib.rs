@@ -183,6 +183,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod list_views;
 mod loan_counts;
 mod loan_notes;
 mod loan_ports;
@@ -2028,6 +2029,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
         .merge(staff_preferences::routes())
+        .merge(list_views::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
