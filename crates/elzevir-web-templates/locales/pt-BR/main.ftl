@@ -1980,7 +1980,7 @@ choice-preview-catalog-closes = { $patrons ->
 } { $others ->
     [one] Um leitor não tem senha e precisaria de uma.
    *[other] { $others } não têm senha e precisariam de uma.
-} A API, o SRU, o Z39.50, o OAI-PMH e as capas fecham junto com as páginas. Se o OPAC não tiver contas de leitores, só a equipe entra.
+} A API, o SRU, o Z39.50, a coleta por outros catálogos e as capas fecham junto com as páginas. Se o OPAC não tiver contas de leitores, só a equipe entra.
 choice-preview-accounts-end = { $patrons ->
     [one] Um leitor tem senha e não poderia mais entrar no OPAC para ver empréstimos, renovar ou reservar.
    *[other] { $patrons } leitores têm senha e não poderiam mais entrar no OPAC para ver empréstimos, renovar ou reservar.

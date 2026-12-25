@@ -3785,7 +3785,7 @@ choice-preview-catalog-closes = { $patrons ->
 } { $others ->
     [one] One patron has none and would need to get one.
    *[other] { $others } have none and would need to get one.
-} The API, SRU, Z39.50, OAI-PMH and the covers close with the pages. If the OPAC has no patron accounts, only the staff gets in.
+} The API, SRU, Z39.50, the harvesting by other catalogs and the covers close with the pages. If the OPAC has no patron accounts, only the staff gets in.
 choice-preview-accounts-end = { $patrons ->
     [one] One patron has a password and could no longer sign in to the OPAC to see loans, renew or place holds.
    *[other] { $patrons } patrons have a password and could no longer sign in to the OPAC to see loans, renew or place holds.
