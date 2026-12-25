@@ -119,8 +119,8 @@ pub struct ReportOfAll<'a> {
     pub saved: String,
     /// Whether it opens on the page that runs it.
     pub runs: bool,
-    /// How many results are kept of it, in words, when any is.
-    pub kept: Option<String>,
+    /// How many kept results and schedules go with it, in words, when there are any.
+    pub goes: Vec<String>,
     /// Where it stands.
     pub shelf: ReportShelf,
     /// What it says of its address, unless it is written in SQL.

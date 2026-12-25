@@ -107,6 +107,12 @@ pub enum WriteCommand {
     /// A change to what answers by address, and the keys (reports.md, "Reports by address").
     #[serde(skip)]
     ChangeReportAddress(StaffId, AddressChange),
+    /// A change to the schedules of a report (reports.md, "Reports on a schedule").
+    #[serde(skip)]
+    ChangeReportSchedule(StaffId, crate::reports::schedule::ChangeSchedule),
+    /// `reports.scheduled_run`: what the server did of the run of a day.
+    #[serde(skip)]
+    NoteReportSchedule(crate::reports::schedule::NoteSchedule),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -362,6 +368,17 @@ enum AuditPayload<'a> {
     },
     ReportKey {
         name: &'a str,
+    },
+    ReportSchedule {
+        report_id: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+    },
+    ReportScheduledRun {
+        schedule: i64,
+        day: jiff::civil::Date,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stopped: Option<&'static str>,
     },
     ReportShare {
         report_id: i64,
@@ -1189,6 +1206,11 @@ impl WriteCommand {
                 result: result.0,
             },
             Self::ChangeReportAddress(_, change) => address_audit(change),
+            Self::ChangeReportSchedule(_, changed) => AuditPayload::ReportSchedule {
+                report_id: changed.report_id,
+                name: changed.change.name(),
+            },
+            Self::NoteReportSchedule(note) => scheduled_audit(note),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1330,6 +1352,8 @@ impl WriteCommand {
             Self::KeepReportResult(..) => "reports.keep",
             Self::DeleteReportResult(..) => "reports.delete_result",
             Self::ChangeReportAddress(_, change) => change.kind(),
+            Self::ChangeReportSchedule(_, changed) => changed.change.kind(),
+            Self::NoteReportSchedule(_) => "reports.scheduled_run",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1429,7 +1453,9 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult(..) => Permission::RunReports,
+            | Self::DeleteReportResult(..)
+            | Self::ChangeReportSchedule(..)
+            | Self::NoteReportSchedule(_) => Permission::RunReports,
             Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
@@ -1708,6 +1734,8 @@ impl WriteCommand {
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
+            | Self::ChangeReportSchedule(..)
+            | Self::NoteReportSchedule(_)
             | Self::ChangeReportAddress(
                 _,
                 AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
@@ -1798,6 +1826,19 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         },
         _ => return None,
     })
+}
+
+/// Payload of what the server did of the run of a schedule on a day.
+fn scheduled_audit(note: &crate::reports::schedule::NoteSchedule) -> AuditPayload<'_> {
+    use crate::reports::schedule::ScheduleRun;
+    AuditPayload::ReportScheduledRun {
+        schedule: note.schedule.0,
+        day: note.day,
+        stopped: match &note.run {
+            ScheduleRun::Claim => None,
+            ScheduleRun::Stopped(why) => Some(why.code()),
+        },
+    }
 }
 
 /// Payload of what is done to the address of a report and to the keys that open it; never the

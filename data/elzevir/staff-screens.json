@@ -200,6 +200,8 @@
     { "route": "/equipe/relatorios/estudio/{id}/sql", "patron_data": true, "hub": "reports", "kind": "operation", "access": "report_studio::writes_sql", "name": "studio-sql-title", "from": "/equipe/relatorios/estudio" },
     { "route": "/equipe/relatorios/estudio/{id}/rodar", "patron_data": true, "hub": "reports", "kind": "operation", "access": "report_studio::runs_reports", "name": "studio-run-report", "from": "/equipe/relatorios/instituicao" },
     { "route": "/equipe/relatorios/estudio/{id}/guardados/{result}", "patron_data": true, "hub": "reports", "kind": "record", "access": "report_studio::runs_reports", "name": "report-kept-title", "from": "/equipe/relatorios/instituicao" },
+    { "route": "/equipe/relatorios/estudio/{id}/agendas", "hub": "reports", "kind": "register", "access": "report_studio::runs_reports", "name": "report-schedules-title", "from": "/equipe/relatorios/instituicao" },
+    { "route": "/equipe/relatorios/estudio/{id}/agendas/{schedule}", "hub": "reports", "kind": "operation", "access": "report_studio::runs_reports", "name": "report-schedule-change", "from": "/equipe/relatorios/instituicao" },
     { "route": "/equipe/relatorios/estudio/{id}/historico", "hub": "reports", "kind": "record", "access": "report_studio::uses_studio", "name": "history-heading" },
     { "route": "/equipe/relatorios/estudio/{id}/alteracoes", "hub": "reports", "kind": "record", "access": "report_studio::uses_studio", "name": "history-heading", "from": "/equipe/relatorios/estudio" },
     { "route": "/equipe/relatorios/estudio/{id}/instituicao", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "report-give-title", "from": "/equipe/relatorios/estudio" },
