@@ -312,6 +312,7 @@
   ],
   "support": [
     { "route": "/equipe/admin/servidores/exportar", "serves": "/equipe/admin/servidores" },
+    { "route": "/equipe/admin/servidores/lista-inicial", "serves": "/equipe/admin/servidores" },
     { "route": "/equipe/acervo/autoridades/exportar/arquivo", "serves": "/equipe/acervo/autoridades/exportar" },
     { "route": "/equipe/barra", "serves": "/equipe" },
     { "route": "/equipe/barra/sugestoes", "serves": "/equipe" },

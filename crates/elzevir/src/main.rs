@@ -134,6 +134,7 @@ mod shutdown;
 mod sip2_server;
 mod source_directory;
 mod sru_config;
+mod starting_servers_cli;
 mod status;
 mod stoppable;
 mod suggestions_config;
@@ -251,6 +252,9 @@ enum Command {
         #[arg(long)]
         tsv: bool,
     },
+    /// Writes the starting list of servers records are copied from. For development.
+    #[command(hide = true)]
+    StartingServers(starting_servers_cli::StartingServersArgs),
     /// Exports the catalog as MARC21 (ISO 2709, UTF-8).
     Export(catalog_cli::ExportArgs),
     /// Exports the authority file as MARC21 authority records (ISO 2709 or MARCXML).
@@ -408,6 +412,7 @@ fn main() -> ExitCode {
         ),
         Command::Import(args) => import_batch_cli::run(args),
         Command::ImportModel { tsv } => import_batch_cli::model(tsv),
+        Command::StartingServers(args) => starting_servers_cli::run(args),
         Command::Export(args) => catalog_cli::export(&args),
         Command::ExportAuthorities(args) => authority_export_cli::run(&args),
         Command::KohaCodes(args) => koha_codes::koha_codes(&args),
