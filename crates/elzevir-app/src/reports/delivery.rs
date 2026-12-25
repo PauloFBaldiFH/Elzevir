@@ -368,6 +368,16 @@ pub enum DeliveryCommand {
 }
 
 impl DeliveryCommand {
+    /// The permission to submit it: who runs reports sends and says its own address, and the
+    /// destinations are the administrator's.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Note(_) | Self::Address(..) => Permission::RunReports,
+            Self::Change(..) => Permission::System,
+        }
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
