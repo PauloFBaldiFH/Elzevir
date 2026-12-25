@@ -255,6 +255,50 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.cash.difference_closed_alone`.
+const DIFFERENCE_CLOSED_ALONE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.cash.difference_closed_alone",
+    domain: ChoiceDomain::Circulation,
+    column: "difference_closed_alone",
+    value: ChoiceType::MoneyLimit {
+        koha_default_cents: None,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-difference-closed-alone-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cash",
+    question: "choice-difference-closed-alone",
+    search_words: "choice-difference-closed-alone-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.cash.require_cash_session`.
+const REQUIRE_CASH_SESSION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.cash.require_cash_session",
+    domain: ChoiceDomain::Circulation,
+    column: "require_cash_session",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RequireCashRegister"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cash",
+    question: "choice-require-cash-session",
+    search_words: "choice-require-cash-session-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.closed_days.charge_fines_on_closed_days`.
 const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     key: "circulation.closed_days.charge_fines_on_closed_days",
@@ -3647,6 +3691,10 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.cash.difference_closed_alone`.
+    DifferenceClosedAlone,
+    /// `circulation.cash.require_cash_session`.
+    RequireCashSession,
     /// `circulation.closed_days.charge_fines_on_closed_days`.
     ChargeFinesOnClosedDays,
     /// `circulation.closed_days.cumulative_restriction_periods`.
@@ -3953,10 +4001,12 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 154] = [
+    pub const ALL: [Self; 156] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::DifferenceClosedAlone,
+        Self::RequireCashSession,
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
         Self::ExpireHoldsOnClosedDays,
@@ -4118,6 +4168,8 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
+            Self::RequireCashSession => &REQUIRE_CASH_SESSION,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
             Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
             Self::ExpireHoldsOnClosedDays => &EXPIRE_HOLDS_ON_CLOSED_DAYS,

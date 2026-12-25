@@ -97,6 +97,7 @@ const REPORTS: u32 = 16;
 const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
+const CASH_MANAGEMENT: u32 = 25;
 
 /// The `borrowers` sub-permission to see the patrons of every library.
 const ANY_LIBRARY: &str = "view_borrower_infos_from_any_libraries";
@@ -210,6 +211,12 @@ pub fn koha_permissions(
             Permission::ManualCharges => account("manual_invoice") && account("manual_credit"),
             // The account page asks its own two permissions besides the action's.
             Permission::Discount => account("discount") && account("remaining_permissions"),
+            // Koha: `pos/register.pl`, where whoever counts one register counts them all.
+            Permission::CashSessions | Permission::CloseCashOfOthers => {
+                sub(CASH_MANAGEMENT, "cashup")
+            }
+            // Koha: `admin/cash_registers.pl`.
+            Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),

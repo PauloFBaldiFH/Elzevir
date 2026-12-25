@@ -3094,9 +3094,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RequireCashRegister": {
-      "destino": "planejada",
-      "item": "W7-02",
-      "nota": "Whether a payment needs an open session comes with the cash register (ADR 0043)."
+      "destino": "escolha",
+      "nota": "`circulation.cash.require_cash_session` of data/elzevir/policy-choices.json, in the group \"Cash register\" (docs/specs/circulation/cash-register.md, item 34), set under Administration > Policy choices while the module is on; the switch saves the value Koha had."
     },
     "RequireChoosingExistingAuthority": {
       "destino": "planejada",

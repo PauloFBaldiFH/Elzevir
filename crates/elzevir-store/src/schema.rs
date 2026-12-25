@@ -1558,6 +1558,9 @@ const MIGRATIONS: &[&str] = &[
     // 393: the cash registers and their sessions (circulation/cash-register.md, items 1 to 27);
     // which payment methods are cash is a column that `cash::add_columns` adds when missing.
     include_str!("cash_registers.sql"),
+    // 394: the permissions of the cash register (circulation/cash-register.md, item 32); its two
+    // choices are columns that `circulation_settings::add_cash_columns` adds when missing.
+    include_str!("cash_module.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1848,6 +1851,8 @@ const ON_SITE_LOANS_VERSION: i64 = 390;
 const FULL_TEXT_VERSION: i64 = 392;
 /// The migration of the cash registers (W7-02).
 const CASH_REGISTERS_VERSION: i64 = 393;
+/// The migration of the choices about the cash register.
+const CASH_CHOICES_VERSION: i64 = 394;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2331,6 +2336,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == CASH_REGISTERS_VERSION {
         crate::cash::add_columns(connection)?;
+    }
+    if version == CASH_CHOICES_VERSION {
+        crate::circulation_settings::add_cash_columns(connection)?;
     }
     Ok(())
 }

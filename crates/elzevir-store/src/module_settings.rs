@@ -6,8 +6,8 @@ use std::sync::PoisonError;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::{
-    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleSwitches,
-    ModuleUse, OfflineUse, RepositoryUse,
+    CashUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
+    ModuleSwitches, ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_data::module::{MODULES, Module};
@@ -72,6 +72,15 @@ pub(crate) fn apply(
             });
         }
     }
+    if module == Module::Cash && !on {
+        let kept = cash(connection).map_err(StoreError::from)?;
+        if kept.open + kept.waiting > 0 {
+            return refused(ModuleRefusal::CashSessions {
+                open: kept.open,
+                waiting: kept.waiting,
+            });
+        }
+    }
     let write = || {
         connection.execute(
             "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
@@ -81,7 +90,7 @@ pub(crate) fn apply(
         )
     };
     match module {
-        Module::Offline => write(),
+        Module::Offline | Module::Cash => write(),
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).
@@ -154,6 +163,23 @@ fn offline(connection: &Connection) -> rusqlite::Result<OfflineUse> {
     )
 }
 
+/// What the library keeps of its cash registers.
+fn cash(connection: &Connection) -> rusqlite::Result<CashUse> {
+    connection.query_row(
+        "SELECT (SELECT count(*) FROM cash_registers WHERE is_archived = 0),
+                (SELECT count(*) FROM cash_sessions WHERE state = 'open'),
+                (SELECT count(*) FROM cash_sessions WHERE state = 'counted')",
+        [],
+        |row| {
+            Ok(CashUse {
+                registers: counted(row, 0)?,
+                open: counted(row, 1)?,
+                waiting: counted(row, 2)?,
+            })
+        },
+    )
+}
+
 fn unavailable(error: &rusqlite::Error) -> ModuleError {
     ModuleError::Unavailable(error.to_string())
 }
@@ -168,6 +194,7 @@ impl ModuleSettings for ElzevirStore {
             .read(|connection| match module {
                 Module::Repository => repository(connection).map(ModuleUse::Repository),
                 Module::Offline => offline(connection).map(ModuleUse::Offline),
+                Module::Cash => cash(connection).map(ModuleUse::Cash),
             })
             .map_err(|e| unavailable(&e))
     }

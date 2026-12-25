@@ -3,6 +3,7 @@
 //! to the count at the end (docs/specs/circulation/cash-register.md, items 1 to 30).
 
 use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::policy::{MoneyLimit, Source};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::SendId;
@@ -190,14 +191,13 @@ impl CashCommand {
         }
     }
 
-    /// The permission it needs. The registers are of who keeps what the library charges, and
-    /// their sessions of who receives payments, until the module brings its own
-    /// (docs/specs/circulation/cash-register.md, item 32).
+    /// The permission it needs (docs/specs/circulation/cash-register.md, item 32). The writer
+    /// asks for one more to close what somebody else opened.
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
-            Self::AddRegister { .. } | Self::ChangeRegister { .. } => Permission::MoneyPolicy,
-            _ => Permission::ReceivePayments,
+            Self::AddRegister { .. } | Self::ChangeRegister { .. } => Permission::CashRegisters,
+            _ => Permission::CashSessions,
         }
     }
 
@@ -328,6 +328,20 @@ pub enum CashRefusal {
     /// Nothing, or less than nothing.
     #[error("the amount must be more than zero")]
     NotPositive,
+    /// Somebody else opened the session, and the account does not close others' (item 32).
+    #[error("somebody else opened the session")]
+    OpenedByOther(Box<ByAt>),
+    /// The difference is larger than one person closes alone, so somebody else who closes
+    /// others' sessions gives the reason (item 33).
+    #[error("a difference of {} needs a second person", difference.0)]
+    SecondPerson {
+        /// The last count less what was expected.
+        difference: Money,
+        /// The largest that who counted closes alone.
+        limit: Money,
+        /// Where the limit comes from.
+        origin: Source,
+    },
     /// The reason is missing or too long.
     #[error("the reason needs 1 to {MAX_TEXT_CHARS} characters")]
     Reason,
@@ -342,6 +356,13 @@ pub enum NoCashSession {
     /// Money in cash needs an open session, and the register has none.
     #[error("the register is not open")]
     NotOpen,
+    /// Money in cash needs an open session, and no register was chosen.
+    #[error("money in cash needs a register")]
+    NoRegister,
+    /// The library requires an open session for every payment, from where that was decided
+    /// (item 34).
+    #[error("every payment needs an open session")]
+    Required(Source),
 }
 
 impl NoCashSession {
@@ -351,6 +372,8 @@ impl NoCashSession {
         match self {
             Self::UnknownRegister => "cash-error-unknown-register",
             Self::NotOpen => "cash-error-not-open",
+            Self::NoRegister => "cash-error-no-register",
+            Self::Required(_) => "cash-error-required",
         }
     }
 }
@@ -372,6 +395,8 @@ pub struct CashRegister {
     pub row_version: i64,
     /// The session that takes money now.
     pub open: Option<CashSessionId>,
+    /// The sessions counted that wait for the reason of a difference, the first one first.
+    pub waiting: Vec<CashSessionId>,
 }
 
 /// Where a session is.
@@ -495,6 +520,15 @@ pub enum CashError {
     Unavailable(String),
 }
 
+/// Whether who counted a session closes it alone with this `difference` (item 33).
+#[must_use]
+pub const fn closes_alone(difference: Money, limit: MoneyLimit) -> bool {
+    match limit {
+        MoneyLimit::NoLimit => true,
+        MoneyLimit::Above(limit) => difference.0.unsigned_abs() <= limit.0.unsigned_abs(),
+    }
+}
+
 /// Port: the cash registers. The store implements it.
 pub trait CashDesk: Send + Sync {
     /// The registers of `branch`, or of every branch, by branch and name; the archived ones
@@ -567,8 +601,8 @@ mod tests {
             float: Money(0),
         });
         for (command, needed) in [
-            (&add, Permission::MoneyPolicy),
-            (&open, Permission::ReceivePayments),
+            (&add, Permission::CashRegisters),
+            (&open, Permission::CashSessions),
         ] {
             assert_eq!(command.branch(), Some(BranchId(7)));
             for permission in Permission::ALL {
@@ -576,6 +610,16 @@ mod tests {
                 assert_eq!(command.allowed(&granted), permission == needed);
             }
         }
+    }
+
+    #[test]
+    fn a_large_difference_either_way_needs_a_second_person() {
+        let limit = MoneyLimit::Above(Money(500));
+        for (difference, alone) in [(500, true), (-500, true), (501, false), (-501, false)] {
+            assert_eq!(closes_alone(Money(difference), limit), alone);
+            assert!(closes_alone(Money(difference), MoneyLimit::NoLimit));
+        }
+        assert!(!closes_alone(Money(1), MoneyLimit::Above(Money(0))));
     }
 
     #[test]

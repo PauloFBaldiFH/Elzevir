@@ -826,6 +826,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
+        ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),
+        ChoiceKey::RequireCashSession => boolean(policy.require_cash_session()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),

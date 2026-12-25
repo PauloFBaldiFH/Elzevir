@@ -1738,6 +1738,37 @@
       "consumers": ["desk", "opac"]
     },
     {
+      "key": "circulation.cash.difference_closed_alone",
+      "type": "money_limit",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-difference-closed-alone-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cash",
+      "question": "choice-difference-closed-alone",
+      "search_words": "choice-difference-closed-alone-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.cash.require_cash_session",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RequireCashRegister"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cash",
+      "question": "choice-require-cash-session",
+      "search_words": "choice-require-cash-session-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.account_messages.password_change_email",
       "type": "boolean",
       "koha_default": true,
