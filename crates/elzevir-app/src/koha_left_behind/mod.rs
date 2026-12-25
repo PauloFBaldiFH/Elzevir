@@ -6,6 +6,7 @@
 
 mod reader;
 mod required;
+mod saved_sql;
 mod tables;
 
 use std::io::BufRead;
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::import::koha_sql::{self, DumpError};
 
 pub use required::RequiredFields;
+pub use saved_sql::{Destination, NoSource};
 pub use tables::{Group, Topic};
 
 /// What Elzevir has in the place of a Koha notice text (item 11).
@@ -45,6 +47,12 @@ pub enum LeftLine {
         name: String,
         /// The day of `last_run`, when it ran at least once.
         last_run: Option<Date>,
+        /// `id`, the number Koha shows; zero in a list recorded before it was read.
+        #[serde(default)]
+        number: u64,
+        /// Where it goes; nothing in a list recorded before this was read.
+        #[serde(default)]
+        destination: Option<Destination>,
     },
     /// The texts of one notice (`letter`).
     Notice {
@@ -134,6 +142,23 @@ impl LeftBehind {
 /// A located, value-free grammar or budget failure.
 pub fn read_left_behind(input: impl BufRead) -> Result<LeftBehind, DumpError> {
     Ok(koha_sql::read(input, reader::LeftTables::default())?.into_report())
+}
+
+/// A saved report with its text, for the terminal of whoever has the dump. Never recorded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedReport {
+    /// Its line in the list.
+    pub line: LeftLine,
+    /// `savedsql`, as Koha kept it.
+    pub sql: String,
+}
+
+/// Reads the saved reports of a dump with their texts, in the order of the list.
+///
+/// # Errors
+/// A located, value-free grammar or budget failure.
+pub fn read_saved_reports(input: impl BufRead) -> Result<Vec<SavedReport>, DumpError> {
+    Ok(koha_sql::read(input, reader::SavedTexts::default())?.into_reports())
 }
 
 #[cfg(test)]
