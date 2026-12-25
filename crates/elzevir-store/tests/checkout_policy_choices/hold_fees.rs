@@ -280,7 +280,7 @@ fn shown(Money(cents): Money) -> String {
     format!("{}.{:02}", cents / 100, cents % 100)
 }
 
-/// Every recorded hold is charged as in Koha but the ones of DEV-0035: Koha leaves out the
+/// Every recorded hold is charged as in Koha but the ones of DEV-0036: Koha leaves out the
 /// title's fee when the hold itself reaches a limit of the patron, and counts a lost Item.
 #[test]
 fn a_hold_is_charged_as_koha_charges_it() {

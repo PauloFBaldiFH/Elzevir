@@ -99,7 +99,7 @@ fn place(library: &Library, patron: PatronId, name: &str) {
     }
 }
 
-/// Every recorded case answers as Koha, but the three of DEV-0034: the Item that is lost or
+/// Every recorded case answers as Koha, but the three of DEV-0035: the Item that is lost or
 /// withdrawn, and the next hold that is past its own day too.
 #[test]
 fn the_item_goes_where_koha_sends_it() {
