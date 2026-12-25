@@ -150,7 +150,7 @@ pub enum BlockPlace {
 
 impl BlockPlace {
     /// Every place, in the order the form offers them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::OpacHome,
         Self::OpacFooter,
         Self::OpacSignIn,
