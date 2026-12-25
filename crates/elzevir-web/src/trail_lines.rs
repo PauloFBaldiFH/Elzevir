@@ -70,6 +70,9 @@ fn catalog_choice(t: &I18n, what: &What) -> String {
         What::RecordDefaults { content, removed } => {
             crate::record_defaults::said(t, content, *removed)
         }
+        What::HarvestSet { done, name, left } => {
+            crate::harvest_sets::said(t, *done, name, left.as_ref())
+        }
         _ => String::new(),
     }
 }
@@ -220,7 +223,8 @@ impl<'a> Words<'a> {
             }
             what @ (What::HidFromPublic { .. }
             | What::Expects { .. }
-            | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
+            | What::RecordDefaults { .. }
+            | What::HarvestSet { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
                 self.of_batch(number, undone),

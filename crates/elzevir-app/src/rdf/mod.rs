@@ -7,6 +7,7 @@
 
 mod authority;
 mod deposit;
+mod foreign;
 mod holdings;
 mod items;
 mod mads;
@@ -17,8 +18,9 @@ mod turtle;
 mod xml;
 
 pub use authority::authority_graph;
+pub use foreign::{ForeignRecord, foreign_record};
 pub use items::HeldItem;
-pub use parse::{RdfReadError, read_turtle};
+pub use parse::{MAX_XML_BYTES, RdfReadError, read_rdf_xml, read_turtle};
 pub use read::{ReadRecord, records_from};
 pub use record::{foreign_terms, record_graph};
 pub use turtle::write_turtle;

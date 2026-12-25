@@ -279,6 +279,19 @@ const OPAC_RULES: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i), one entity.
+const HARVEST_SETS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::harvest_sets::offered,
+    scope: "",
+    page: |_| crate::harvest_sets::LIST.to_owned(),
+    address: |_| format!("{}/historico", crate::harvest_sets::LIST),
+    about: "trail-harvest-sets-about",
+    gone: "trail-harvest-sets-about",
+    list: crate::harvest_sets::LIST,
+    back: "harvest-sets-back",
+};
+
 /// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
 const SOURCE_SERVER: Kept = Kept {
     entity: AuditEntity::SourceServer,
@@ -480,6 +493,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &HARVEST_SETS,
+        Some(elzevir_app::audit_entities::OAI_SETS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
     ),
@@ -577,6 +595,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/valores-padrao/historico",
             get(record_defaults),
         )
+        .route("/equipe/admin/coleta/historico", get(harvest_sets))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
         .route("/equipe/admin/ia/historico", get(ai_center))
@@ -745,6 +764,12 @@ one!(
     record_defaults,
     RECORD_DEFAULTS,
     elzevir_app::audit_entities::RECORD_DEFAULTS
+);
+one!(
+    /// `GET /equipe/admin/coleta/historico`: the History of the sets offered for harvest.
+    harvest_sets,
+    HARVEST_SETS,
+    elzevir_app::audit_entities::OAI_SETS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.

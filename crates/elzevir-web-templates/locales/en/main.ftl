@@ -2100,6 +2100,7 @@ draft-tie-title = Same title only:
 draft-bring-instance = Only the Instance, in this Work
 draft-bring-expression = As another Work of this family
 draft-under-work = New Instance of the Work “{ $work }”, which does not change.
+draft-left-out = Not brought, because this catalog has no place for it: { $properties }. The record as received is kept.
 draft-keys = Arrows walk the records. 1 brings the Work and the Instance, 2 only the Instance into the Work this catalog has.
 draft-compare = Compare and complete
 draft-beside = The two records side by side
@@ -6260,6 +6261,10 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-harvest-sets-about = Harvest by other catalogs
+trail-harvest-sets-added = Set “{ $name }” ({ $spec }) added, with the search { $search }
+trail-harvest-sets-changed = Set “{ $name }” ({ $spec }) saved, with the search { $search }
+trail-harvest-sets-deleted = Set “{ $name }” deleted
 trail-opac-rules-about = What the public does not see
 trail-opac-rules-back = Back to the rules
 trail-opac-rules-save = { $count ->
@@ -11546,6 +11551,7 @@ sources-charset-hint = Change it only when accents come out wrong.
 sources-url = Address
 sources-version = SRU version
 sources-schema = Record schema
+sources-schema-hint = “marcxml” is the usual one. For records in BIBFRAME, write the name this server gives, such as “bibframe2” or “lc_bf_instance”.
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
 sources-attributes = Search attributes
@@ -12249,6 +12255,58 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Harvest by other catalogs
+harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.
+harvest-sets-address = Other catalogs harvest from this address:
+harvest-sets-off = Nobody can harvest now: the harvest server is off in the server's configuration (the [oai] section of elzevir.toml). The sets are kept and start to be offered when it is turned on.
+harvest-sets-total = { $count ->
+        [0] No set yet. Without sets, only the whole catalog is offered.
+        [one] { $count } set
+       *[other] { $count } sets
+    }
+harvest-sets-new = New set
+harvest-sets-one = Set { $name }
+harvest-sets-back = Back to the sets
+harvest-sets-name = Name
+harvest-sets-spec = Code of the set (setSpec)
+harvest-sets-spec-hint = The other catalogs ask for the set by this code. Use letters without accents, digits, hyphen and underscore; a colon puts one set inside another, as in theses:law. Changing it interrupts whoever already harvests the set.
+harvest-sets-source = What is in it
+harvest-sets-other = Another search, written in the next field
+harvest-sets-source-saved = Saved searches
+harvest-sets-search = Another search of the OPAC
+harvest-sets-source-hint = Choose from the list, or leave “Another search” and paste the address of a search made in the OPAC. A saved search that the OPAC cannot make whole is not in the list.
+harvest-sets-description = Description (optional)
+harvest-sets-description-hint = For whoever harvests: what the set has and for whom it is.
+harvest-sets-now = Records now
+harvest-sets-count = { $count ->
+        [0] No record
+        [one] { $count } record
+       *[other] { $count } records
+    }
+harvest-sets-stopped = The OPAC no longer makes this search whole, so the set stopped following the catalog. Open it and choose again.
+harvest-sets-preview = See how many records
+harvest-sets-previewed = { $count ->
+        [0] Not saved yet. No record would be in this set now.
+        [one] Not saved yet. { $count } record would be in this set now.
+       *[other] Not saved yet. { $count } records would be in this set now.
+    }
+harvest-sets-see = See them in the OPAC
+harvest-sets-saved = Set saved. The next harvest already has it.
+harvest-sets-deleted = Set deleted. Its records stay in the catalog.
+harvest-sets-delete = Delete this set
+harvest-sets-delete-warning = The other catalogs can no longer ask for this set, and the protocol has no way to tell them. No record is deleted from the catalog.
+harvest-sets-delete-confirm = Delete the set
+harvest-sets-error-spec = Nothing was saved: the code has 1 to { $limit } characters, only letters without accents, digits and - _ . ! ~ * ' ( ), with a colon between levels.
+harvest-sets-error-taken = Nothing was saved: another set already has the code { $spec }. Choose another.
+harvest-sets-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+harvest-sets-error-description = Nothing was saved: the description has { $given } characters, and the most is { $limit }.
+harvest-sets-error-empty = Nothing was saved: say what is in the set. Choose from the list, or write another search.
+harvest-sets-error-search = Nothing was saved: the OPAC would not make this search whole, or it finds the entire catalog, so the set would have more than you chose. Choose from the list, or make the search in the OPAC and paste its address.
+harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
+harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
+harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see

@@ -448,11 +448,32 @@ pub enum What {
         /// Whether they were removed.
         removed: bool,
     },
+    /// A set offered for harvest was added, changed or deleted (docs/specs/opac/oai-pmh.md,
+    /// item 11i).
+    HarvestSet {
+        /// What was done.
+        done: SetDone,
+        /// Its name, as it was left.
+        name: String,
+        /// Its `setSpec` and its search, as they were left; `None` for one deleted.
+        left: Option<(String, String)>,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority was edited in its block.
     Authority(AuthorityEdited),
+}
+
+/// What was done to a set offered for harvest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetDone {
+    /// It is new.
+    Added,
+    /// It is said another way.
+    Changed,
+    /// It is gone.
+    Deleted,
 }
 
 /// What an edit of an authority left; each part is `None` when the edit did not touch it.
@@ -594,8 +615,31 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
                 removed: matches!(command, Defaults::Remove { .. }),
             })
         }
+        WriteCommand::OaiSets(command) => harvest_set(command),
         _ => None,
     }
+}
+
+/// The line of a change of the sets offered for harvest; `None` for what the server reads.
+fn harvest_set(command: &crate::oai::OaiSetCommand) -> Option<What> {
+    use crate::oai::OaiSetCommand;
+    let (done, fields) = match command {
+        OaiSetCommand::Add(fields) => (SetDone::Added, fields),
+        OaiSetCommand::Change { fields, .. } => (SetDone::Changed, fields),
+        OaiSetCommand::Delete { name, .. } => {
+            return Some(What::HarvestSet {
+                done: SetDone::Deleted,
+                name: name.clone(),
+                left: None,
+            });
+        }
+        OaiSetCommand::Refresh(_) => return None,
+    };
+    Some(What::HarvestSet {
+        done,
+        name: fields.name.trim().to_owned(),
+        left: Some((fields.spec.trim().to_owned(), fields.search.clone())),
+    })
 }
 
 /// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
