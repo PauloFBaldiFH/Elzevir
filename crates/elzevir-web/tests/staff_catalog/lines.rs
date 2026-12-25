@@ -61,7 +61,7 @@ impl DraftSource for Casmurro {
         "Dom Casmurro".clone_into(&mut found.instance.title);
         "Dom Casmurro".clone_into(&mut found.work_title);
         found.languages = vec![self.0.to_owned()];
-        let record = bibframe_to_marc(&found, None);
+        let record = bibframe_to_marc(&found, None).into();
         Some(SourceResult {
             source: "Exemplo".to_owned(),
             outcome: SourceOutcome::Found {
