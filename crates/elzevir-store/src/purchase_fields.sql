@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 369: the library's own fields on baskets and invoices, and what fills them
+-- 375: the library's own fields on baskets and invoices, and what fills them
 -- (docs/specs/acquisitions/purchase-fields.md; Koha: `additional_fields` and
 -- `additional_field_values` of `aqbasket` and `aqinvoices`). A value is an option of a
 -- list, or a text (a date in ISO form) otherwise, and goes with its basket or invoice; it

@@ -429,6 +429,7 @@ fn hold_routes() -> axum::Router<AppState> {
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .merge(crate::hold_queue::routes())
+        .merge(crate::title_holds::routes())
 }
 
 /// The statuses of an Item, their names and what the desk changes by itself.

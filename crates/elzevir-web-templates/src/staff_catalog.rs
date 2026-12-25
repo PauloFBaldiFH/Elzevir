@@ -6,6 +6,7 @@ use askama::Template;
 use crate::advanced_panel::AdvancedPanel;
 use crate::{
     Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, SourceSlot, Suggestion,
+    TitleHolding,
 };
 
 /// The listing page, or only its rows for the next page.
@@ -37,6 +38,9 @@ pub struct StaffCatalog<'a> {
     /// Whether an Instance's card leads to the subjects read from a photograph
     /// (docs/specs/catalog/ai-proposals.md).
     pub photo_subjects: PhotoSubjects,
+    /// Whether the person places holds from an Instance's card or the selection
+    /// (docs/specs/circulation/holds.md, item 62).
+    pub title_holding: TitleHolding,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.

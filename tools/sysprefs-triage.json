@@ -632,9 +632,8 @@
       "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "CalendarFirstDayOfWeek": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person."
+      "destino": "escolha",
+      "nota": "`staff.interface.first_weekday` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another day."
     },
     "CancelOrdersInClosedBaskets": {
       "destino": "fixo",
@@ -1014,14 +1013,12 @@
       "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
     },
     "DisplayMultiItemHolds": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.several_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 67), set under Administration."
     },
     "DisplayMultiPlaceHold": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Holds are placed title by title. Several titles from the results in one step becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration."
     },
     "DisplayOPACiconsXSLT": {
       "destino": "interface",
@@ -2234,9 +2231,8 @@
       "nota": "The mode \"browse\" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58)."
     },
     "OpacCatalogConcerns": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger."
+      "destino": "escolha",
+      "nota": "`catalog.portal.record_reports` of data/elzevir/policy-choices.json (docs/specs/opac/record-reports.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on."
     },
     "OpacCloud": {
       "destino": "interface",

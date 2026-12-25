@@ -137,6 +137,22 @@
     </div>
   </form>
 </section>
+<section class="appearance-languages" aria-labelledby="appearance-discovery-title">
+  <h2 id="appearance-discovery-title">{{ t.get("appearance-discovery") }}</h2>
+  <p class="muted">{{ t.get("appearance-discovery-intro") }}</p>
+  <form method="post" action="/equipe/admin/aparencia/buscadores" id="appearance-discovery-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <label class="check-line"><input type="checkbox" name="engines" value="1"{% if discovery.engines %} checked{% endif %} aria-describedby="appearance-discovery-engines-hint"> {{ t.get("appearance-discovery-engines") }}</label>
+    <p class="form-hint" id="appearance-discovery-engines-hint">{{ t.get("appearance-discovery-engines-hint") }}</p>
+    <label for="appearance-discovery-description">{{ t.get("appearance-discovery-description") }}</label>
+    <textarea id="appearance-discovery-description" name="description" rows="3" maxlength="{{ discovery.most }}" aria-describedby="appearance-discovery-description-hint">{{ discovery.description }}</textarea>
+    <p class="form-hint" id="appearance-discovery-description-hint">{{ t.get("appearance-discovery-description-hint") }}</p>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-discovery-save") }}</button>
+    </div>
+  </form>
+</section>
 <section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>

@@ -8,6 +8,7 @@
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
 /equipe/acervo/duplicados: merge_records
+/equipe/acervo/erros-apontados: cataloguing
 /equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
 /equipe/acervo/exemplares/numeros: cataloguing
@@ -99,6 +100,7 @@
 /equipe/circulacao/notas: circulation_back_office
 /equipe/circulacao/registro-minimo: cataloguing fast_cataloging
 /equipe/circulacao/renovacao: operate_desk
+/equipe/circulacao/reservar: none
 /equipe/circulacao/restricoes: circulation_back_office
 /equipe/circulacao/separar: circulation_back_office
 /equipe/circulacao/situacoes: circulation_back_office

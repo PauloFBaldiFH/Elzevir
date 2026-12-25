@@ -44,6 +44,11 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 The same steps on the command line are `elzevir import stage-set`,
 `tables`, `table-set`, `propose` and `recipe`; `--help` shows the options.
 
+For a large source, `elzevir import recipe --write --all` first reviews every
+title that is left, in one go, and writes nothing. It counts what is new,
+repeated or refused in the whole source and lists each refused title by its
+row, so that none turns up when half of the catalog is already written.
+
 ## When something goes wrong
 
 | What happened | What to do |

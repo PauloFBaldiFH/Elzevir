@@ -10,14 +10,107 @@ use elzevir_app::{
         recipe::{
             Recipe,
             item_write::ItemChoice,
-            project::Projector,
+            project::{Projector, Window},
+            whole::{Whole, WholeReview},
             write::{
                 Choice, Lineage, Page as WritePage, PageReview, Review, WriteRequest, Written,
             },
         },
     },
 };
-use std::path::Path;
+use elzevir_store::RecipeReviewer;
+use std::path::{Path, PathBuf};
+
+/// What a request asks, read from its recipe and its choices.
+struct Asked<'a> {
+    actor: i64,
+    id: String,
+    projector: Projector<'a>,
+    choice: Choice,
+    items: Option<ItemChoice>,
+    /// Names the batch, the recipe and the matching in the page cursor.
+    selection: String,
+    /// Data rows written already.
+    committed: usize,
+    db: PathBuf,
+}
+
+impl<'a> Asked<'a> {
+    fn of(
+        data: &Path,
+        operator: u64,
+        batch: &Batch,
+        request: &'a WriteRequest,
+    ) -> Result<Self, BatchError> {
+        // A catalog recipe never reads a set captured for patrons or authorities.
+        if batch.class.is_some() {
+            return Err(BatchError::Missing("inaccessible batch".into()));
+        }
+        let actor =
+            i64::try_from(operator).map_err(|_| BatchError::Invalid("invalid operator".into()))?;
+        let projector = Projector::new(&request.recipe)
+            .map_err(|error| BatchError::Invalid(error.to_string()))?;
+        let choice = Choice::picked(
+            request.matching,
+            request.on_match,
+            projector.targets().iter().map(String::as_str),
+        );
+        let id = batch.summary().id;
+        let selection = fingerprint(&(
+            "recipe-catalog-cursor-v1",
+            &id,
+            projector.recipe_sha256(),
+            choice,
+        ))
+        .map_err(|_| BatchError::Invalid("invalid recipe selection".into()))?;
+        let db = data.join("elzevir.db");
+        let committed = elzevir_store::catalog_cursor(&db, actor, &id, &selection)
+            .map_err(BatchError::Conflict)?;
+        let mapped = projector.item_fields();
+        let items = (!mapped.is_empty()).then(|| ItemChoice {
+            mapped,
+            allow_missing_barcode: request.allow_missing_barcode,
+            member_sha256: projector
+                .item_member()
+                .map(|member| member.member().sha256.clone()),
+        });
+        Ok(Self {
+            actor,
+            id,
+            projector,
+            choice,
+            items,
+            selection,
+            committed,
+            db,
+        })
+    }
+
+    fn checkpoint(&self, window: &Window) -> Checkpoint {
+        Checkpoint {
+            batch: self.id.clone(),
+            selection: self.selection.clone(),
+            page: Page {
+                committed: window.committed,
+                end: window.end,
+                total: window.total,
+                source_without_barcode: None,
+            },
+        }
+    }
+
+    /// Adds to a page's review what its rows do not say: the rows and the
+    /// columns that write nothing.
+    fn complete(&self, review: &mut Review, window: &Window) {
+        review.counts.blank = u64::try_from(window.blank).unwrap_or(u64::MAX);
+        if let Some(items) = review.items.as_mut() {
+            items.left_out.clone_from(&window.left_out_items);
+        }
+        review.counts.preserved_columns = self.projector.preserved_columns();
+        review.list_preserved(&self.projector.preserved_headers());
+        review.counts.other_members = self.projector.other_members();
+    }
+}
 
 /// Reads the next page of the recipe's subject member and reviews it, or,
 /// with an approval, writes it.
@@ -29,77 +122,35 @@ pub(super) fn run(
     batch: Batch,
     request: &WriteRequest,
 ) -> Result<BatchReply, BatchError> {
-    // A catalog recipe never reads a set captured for patrons or authorities.
-    if batch.class.is_some() {
-        return Err(BatchError::Missing("inaccessible batch".into()));
-    }
-    let actor =
-        i64::try_from(operator).map_err(|_| BatchError::Invalid("invalid operator".into()))?;
-    let projector =
-        Projector::new(&request.recipe).map_err(|error| BatchError::Invalid(error.to_string()))?;
-    let targets = projector.targets().to_vec();
-    let choice = Choice::picked(
-        request.matching,
-        request.on_match,
-        targets.iter().map(String::as_str),
-    );
-    let id = batch.summary().id;
-    let selection = fingerprint(&(
-        "recipe-catalog-cursor-v1",
-        &id,
-        projector.recipe_sha256(),
-        choice,
-    ))
-    .map_err(|_| BatchError::Invalid("invalid recipe selection".into()))?;
-    let db = data.join("elzevir.db");
-    let committed =
-        elzevir_store::catalog_cursor(&db, actor, &id, &selection).map_err(BatchError::Conflict)?;
+    let asked = Asked::of(data, operator, &batch, request)?;
+    let (actor, projector) = (asked.actor, &asked.projector);
     let prepared = batches
-        .recipe_window(batch, &projector, &request.recipe, committed)
+        .recipe_window(batch, projector, &request.recipe, asked.committed)
         .map_err(BatchError::Invalid)?;
     let origin = prepared.sources.origin.clone();
     let mut window = prepared.report;
-    let left_out_items = window.left_out_items.take();
-    let page = Page {
-        committed: window.committed,
-        end: window.end,
-        total: window.total,
-        source_without_barcode: None,
-    };
-    let checkpoint = Checkpoint {
-        batch: id.clone(),
-        selection,
-        page,
-    };
-    let mapped = projector.item_fields();
-    let items = (!mapped.is_empty()).then(|| ItemChoice {
-        mapped,
-        allow_missing_barcode: request.allow_missing_barcode,
-        member_sha256: projector
-            .item_member()
-            .map(|member| member.member().sha256.clone()),
-    });
+    let checkpoint = asked.checkpoint(&window);
+    let end = window.end;
+    let rows = std::mem::take(&mut window.rows);
     let (mut review, command) = elzevir_store::review_recipe_page(
-        &db,
+        &asked.db,
         actor,
         &origin,
-        (choice, targets, items),
-        window.rows,
+        (
+            asked.choice,
+            projector.targets().to_vec(),
+            asked.items.clone(),
+        ),
+        rows,
         checkpoint,
-        lineage(&projector, &request.recipe)?,
+        lineage(projector, &request.recipe)?,
     )
     .map_err(BatchError::Conflict)?;
-    review.counts.blank = u64::try_from(window.blank).unwrap_or(u64::MAX);
-    if let Some(items) = review.items.as_mut() {
-        items.left_out = left_out_items;
-    }
-    review.counts.preserved_columns = projector.preserved_columns();
-    review.list_preserved(&projector.preserved_headers());
-    review.counts.other_members = projector.other_members();
+    asked.complete(&mut review, &window);
     let stamp = fingerprint(&(
         "recipe-catalog-page-v1",
         actor,
-        &id,
+        &asked.id,
         prepared.revision,
         projector.recipe_sha256(),
         &projector.subject().sha256,
@@ -109,7 +160,7 @@ pub(super) fn run(
     let (batches, mut current) = registration::checked_batch(
         data,
         operator,
-        &id,
+        &asked.id,
         prepared.revision,
         &origin,
         request.approval.as_deref(),
@@ -117,7 +168,7 @@ pub(super) fn run(
     )?;
     let written = if request.approval.is_some() {
         let written = confirm(data, live, actor, &review, command)?;
-        review.page.committed = page.end;
+        review.page.committed = end;
         Some(written)
     } else {
         current.preview_sha256 = Some(stamp.clone());
@@ -130,6 +181,86 @@ pub(super) fn run(
         stamp,
         written,
     })))
+}
+
+/// Reviews every row that is still to be written, or, with `from`, shows more
+/// of the rows the last review of the same question listed (ADR 0048).
+pub(super) fn whole(
+    data: &Path,
+    operator: u64,
+    batches: Batches,
+    batch: Batch,
+    request: &WriteRequest,
+    from: u64,
+) -> Result<BatchReply, BatchError> {
+    let asked = Asked::of(data, operator, &batch, request)?;
+    let (actor, projector) = (asked.actor, &asked.projector);
+    let question = fingerprint(&(
+        "recipe-catalog-whole-v1",
+        actor,
+        (&asked.id, batch.revision),
+        projector.recipe_sha256(),
+        &projector.subject().sha256,
+        (asked.choice, &asked.items),
+        asked.committed,
+    ))
+    .map_err(|_| BatchError::Invalid("invalid recipe review".into()))?;
+    let stamp = |digest: &str| {
+        fingerprint(&(&question, digest))
+            .map_err(|_| BatchError::Invalid("invalid recipe review".into()))
+    };
+    let reply = |review: Whole, stamp: String| {
+        BatchReply::RecipeWhole(Box::new(WholeReview {
+            review,
+            recipe_sha256: projector.recipe_sha256().to_owned(),
+            stamp,
+        }))
+    };
+    if from > 0 {
+        let (review, digest) = batches
+            .kept_whole(&batch, &question, from)
+            .map_err(BatchError::Unavailable)?
+            .ok_or_else(|| {
+                BatchError::Conflict("review everything before listing more of its rows".into())
+            })?;
+        return Ok(reply(review, stamp(&digest)?));
+    }
+    let origin = batch
+        .sources
+        .as_ref()
+        .map(|sources| sources.origin.clone())
+        .ok_or_else(|| BatchError::Missing("inaccessible batch".into()))?;
+    let targets = projector.targets().to_vec();
+    let choices = (asked.choice, targets, asked.items.clone());
+    let mut reviewer = RecipeReviewer::open(&asked.db, actor, &origin, choices)
+        .map_err(BatchError::Unavailable)?;
+    let prepared = batches
+        .recipe_whole(
+            batch,
+            (projector, &request.recipe),
+            asked.committed,
+            &question,
+            |window| {
+                let mut page = reviewer.page(&window.rows, &asked.checkpoint(window))?;
+                asked.complete(&mut page.review, window);
+                Ok(page)
+            },
+        )
+        .map_err(BatchError::Invalid)?;
+    let (review, digest) = prepared.report;
+    let stamp = stamp(&digest)?;
+    let (batches, mut current) = registration::checked_batch(
+        data,
+        operator,
+        &asked.id,
+        prepared.revision,
+        &origin,
+        None,
+        &stamp,
+    )?;
+    current.preview_sha256 = Some(stamp.clone());
+    batches.save(&current).map_err(BatchError::Unavailable)?;
+    Ok(reply(review, stamp))
 }
 
 /// What a written page records about its import (spec `import-recipe.md`,

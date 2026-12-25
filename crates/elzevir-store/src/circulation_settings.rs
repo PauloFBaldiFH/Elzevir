@@ -1076,6 +1076,33 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// The day the calendars start their weeks on, of the library and of each account (migration
+/// 371; policy-choices.md, item 67), empty at first.
+pub(crate) fn add_first_weekday_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, sql) in [
+        (
+            "staff_settings",
+            "ALTER TABLE staff_settings ADD COLUMN first_weekday TEXT
+                 CHECK (first_weekday IN ('0', '1', '2', '3', '4', '5', '6'))",
+        ),
+        (
+            "staff_preferences",
+            "ALTER TABLE staff_preferences ADD COLUMN first_weekday TEXT
+                 CHECK (first_weekday IN ('0', '1', '2', '3', '4', '5', '6'))",
+        ),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'first_weekday')",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
@@ -1290,6 +1317,30 @@ pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PRINT_SLIP_COLUMNS)
 }
 
+/// Whether holds are placed on several titles in one step (migration 370; policy-choices.md, item 65), empty at first.
+const SEVERAL_TITLES_COLUMNS: [(&str, &str); 1] = [(
+    "several_titles",
+    "ALTER TABLE circulation_settings ADD COLUMN several_titles INTEGER
+         CHECK (several_titles IN (0, 1))",
+)];
+
+/// Migration 370: adds the column of the choice above.
+pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SEVERAL_TITLES_COLUMNS)
+}
+
+/// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
+const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
+    "several_items",
+    "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
+         CHECK (several_items IN (0, 1))",
+)];
+
+/// Migration 370: adds the column of the choice above.
+pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1416,6 +1467,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::SeveralItems => "several_items",
+        ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",
         ChoiceKey::TerminalHoldsWait => "terminal_holds_wait",
@@ -1438,6 +1491,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
         ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::DeskSounds => "desk_sounds",
+        ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",

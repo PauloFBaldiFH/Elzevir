@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Holds on several titles in one step, from the OPAC's results or a list
+//! (docs/specs/opac/patron-account.md, item 23b). Each title is held by itself, under the
+//! same rules as the hold page of one title; the ones refused stay on the page with why.
+
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use axum::{Form, Router};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationRefusal,
+};
+use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::opac;
+use elzevir_app::patron_account::PatronIdentity;
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::hold_days::HoldDaysRules;
+use elzevir_domain::policy::HoldPlacer;
+use elzevir_web_templates::{HoldDayField, HoldTitle, OpacSeveralHolds, PickupChoice};
+
+use crate::circulation::now;
+use crate::opac_holds::{Typed, refusal_key};
+use crate::own_list_adding::{Records, records};
+use crate::patron_login::{current_patron, no_store, sign_in_then};
+use crate::security::tokens_match;
+use crate::session::Live;
+use crate::{AppState, render};
+
+/// Where several titles are held.
+const HOLDING: &str = "/conta/reservar";
+
+/// The page of holds on several titles.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route(HOLDING, get(form).post(place))
+}
+
+/// Whether the pages of titles offer it: patrons sign in, the server lends, and the
+/// library did not choose otherwise. A choice that cannot be read offers nothing.
+pub(crate) async fn offered(state: &AppState) -> bool {
+    state.accounts.is_some()
+        && state.loans.is_some()
+        && crate::policy_in_force::read(state)
+            .await
+            .is_ok_and(|policy| policy.several_titles().value)
+}
+
+/// What the library lets and makes the patron say of a hold.
+#[derive(Clone, Copy)]
+struct Asks {
+    days: HoldDaysRules,
+    notes: bool,
+}
+
+/// A title asked for: its Instance, its title and the barcode its holds are placed through.
+struct AskedTitle {
+    instance: InstanceId,
+    title: String,
+    barcode: Option<String>,
+}
+
+/// The library's answer to the request before any title is read: 404 while the library
+/// does not offer it.
+async fn asks(state: &AppState) -> Result<Asks, StatusCode> {
+    let policy = crate::policy_in_force::read(state).await?;
+    if !policy.several_titles().value || state.loans.is_none() || state.accounts.is_none() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Asks {
+        days: policy.hold_days(HoldPlacer::Patron),
+        notes: policy.patron_hold_notes().value,
+    })
+}
+
+/// The titles of `asked` and the pickup branches with the patron's own chosen, or 404 when
+/// one of the records is unknown or hidden from the OPAC.
+async fn read(
+    state: &AppState,
+    patron: &PatronIdentity,
+    asked: Vec<InstanceId>,
+) -> Result<(Vec<AskedTitle>, Vec<PickupChoice>), StatusCode> {
+    let worker = state.clone();
+    let patron = patron.id;
+    tokio::task::spawn_blocking(move || {
+        let catalog = &*worker.inner.opac.catalog;
+        let sight = crate::opac_rules::sight_of(&worker, Some(patron));
+        let mut titles = Vec::with_capacity(asked.len());
+        for instance in asked {
+            let page = opac::record(catalog, instance, sight)
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+                .ok_or(StatusCode::NOT_FOUND)?;
+            titles.push(AskedTitle {
+                instance,
+                title: page.instance.title,
+                barcode: page.items.into_iter().find_map(|item| item.barcode),
+            });
+        }
+        let home = worker
+            .accounts
+            .as_ref()
+            .and_then(|accounts| accounts.account(patron).ok().flatten())
+            .map(|account| account.branch_name);
+        let codes = catalog
+            .codes()
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let pickups = codes
+            .branches
+            .into_iter()
+            .map(|branch| PickupChoice {
+                selected: home.as_deref() == Some(branch.name.as_str()),
+                closed: false,
+                id: branch.id.0,
+                name: branch.name,
+            })
+            .collect();
+        Ok((titles, pickups))
+    })
+    .await
+    .unwrap_or(Err(StatusCode::SERVICE_UNAVAILABLE))
+}
+
+/// The page with nothing to hold, for a reader who selected no title.
+fn nothing_selected(state: &AppState) -> Response {
+    let t = &state.inner.i18n;
+    let mut page = render(&OpacSeveralHolds {
+        t,
+        csrf: "",
+        titles: Vec::new(),
+        placed: None,
+        error: Some(t.get("opac-holds-none-picked")),
+        pickups: Vec::new(),
+        today: String::new(),
+        first_day: None,
+        last_day: HoldDayField {
+            required: false,
+            typed: String::new(),
+        },
+        note: None,
+    });
+    *page.status_mut() = StatusCode::BAD_REQUEST;
+    no_store(page)
+}
+
+/// The page for `titles`, with what the patron typed.
+fn page(
+    state: &AppState,
+    session: &Live<PatronIdentity>,
+    asks: Asks,
+    (titles, pickups): (Vec<HoldTitle>, Vec<PickupChoice>),
+    (typed, placed): (Typed, Option<String>),
+) -> Response {
+    no_store(render(&OpacSeveralHolds {
+        t: &state.inner.i18n,
+        csrf: &session.csrf,
+        titles,
+        placed,
+        error: None,
+        pickups,
+        today: now(state).date().to_string(),
+        first_day: asks.days.may_start_later.then_some(HoldDayField {
+            required: asks.days.start_required,
+            typed: typed.first,
+        }),
+        last_day: HoldDayField {
+            required: asks.days.end_required,
+            typed: typed.last,
+        },
+        note: asks.notes.then_some(typed.note),
+    }))
+}
+
+/// This page for `asked`, where the sign-in leads back to.
+fn address(asked: &[InstanceId]) -> String {
+    let pairs: Vec<(&str, i64)> = asked.iter().map(|record| ("registro", record.0)).collect();
+    let query = serde_urlencoded::to_string(pairs).unwrap_or_default();
+    format!("{HOLDING}?{query}")
+}
+
+/// `GET /conta/reservar?registro=...`: the titles selected and what the holds ask for.
+async fn form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let asks = match asks(&state).await {
+        Ok(asks) => asks,
+        Err(status) => return status.into_response(),
+    };
+    let asked = match records(&pairs) {
+        Records::Asked(asked) => asked,
+        Records::Nothing => return nothing_selected(&state),
+        Records::Malformed => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return sign_in_then(&address(&asked));
+    };
+    match read(&state, &session.identity, asked).await {
+        Ok((titles, pickups)) => {
+            let titles = titles.into_iter().map(|title| shown(title, None)).collect();
+            page(
+                &state,
+                &session,
+                asks,
+                (titles, pickups),
+                (Typed::default(), None),
+            )
+        }
+        Err(status) => status.into_response(),
+    }
+}
+
+fn shown(title: AskedTitle, why: Option<String>) -> HoldTitle {
+    HoldTitle {
+        instance: title.instance.0,
+        title: title.title,
+        why,
+    }
+}
+
+/// What the patron asked of every title: the pickup branch, the days and the note.
+struct Wanted {
+    pickup: BranchId,
+    typed: Typed,
+}
+
+/// Reads the posted form but its titles; `None` for one no page sends.
+fn wanted(pairs: &[(String, String)]) -> Option<Wanted> {
+    let field = |wanted: &str| {
+        pairs
+            .iter()
+            .find(|(name, _)| name == wanted)
+            .map_or("", |(_, value)| value.as_str())
+    };
+    Some(Wanted {
+        pickup: BranchId(field("pickup").parse().ok()?),
+        typed: Typed {
+            first: field("first_day").trim().to_owned(),
+            last: field("last_day").trim().to_owned(),
+            note: field("note").to_owned(),
+        },
+    })
+}
+
+/// `POST /conta/reservar`: one hold on each title, in the order selected. The titles held
+/// leave the page; the others stay with why, to try again.
+///
+/// Koha: `opac/opac-reserve.pl`, `cud-place_reserve` with several titles
+async fn place(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let asks = match asks(&state).await {
+        Ok(asks) => asks,
+        Err(status) => return status.into_response(),
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let sent = pairs.iter().find(|(name, _)| name == "csrf");
+    if !sent.is_some_and(|(_, token)| tokens_match(&session.csrf, token)) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let (Records::Asked(asked), Some(Wanted { pickup, typed })) = (records(&pairs), wanted(&pairs))
+    else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some((from, until)) = typed.read() else {
+        return (StatusCode::BAD_REQUEST, "invalid date").into_response();
+    };
+    let (titles, mut pickups) = match read(&state, &session.identity, asked).await {
+        Ok(read) => read,
+        Err(status) => return status.into_response(),
+    };
+    let patron = session.identity.id;
+    let count = titles.len();
+    let mut left = Vec::new();
+    for title in titles {
+        let request = |barcode: String| HoldRequest {
+            exception: None,
+            patron,
+            barcode,
+            level: HoldLevel::Record,
+            pickup,
+            from,
+            until,
+            note: Some(typed.note.clone()),
+            at: now(&state),
+            by_patron: true,
+        };
+        if let Err(why) = placed(&state, title.barcode.clone().map(request)).await {
+            left.push(shown(title, Some(state.inner.i18n.get(why))));
+        }
+    }
+    if left.is_empty() {
+        return Redirect::to("/conta?aviso=reservas#holds-title").into_response();
+    }
+    for choice in &mut pickups {
+        choice.selected = choice.id == pickup.0;
+    }
+    let done = u64::try_from(count - left.len()).unwrap_or(u64::MAX);
+    let said = state
+        .inner
+        .i18n
+        .get_numbers("opac-holds-placed", &[("count", done)]);
+    let mut answer = page(&state, &session, asks, (left, pickups), (typed, Some(said)));
+    *answer.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    answer
+}
+
+/// Places the hold of `request`, or the text that tells the patron why not; a title
+/// without an Item to name it by has none.
+pub(crate) async fn placed(
+    state: &AppState,
+    request: Option<HoldRequest>,
+) -> Result<(), &'static str> {
+    let (Some(desk), Some(request)) = (state.loans.clone(), request) else {
+        return Err("opac-hold-unavailable");
+    };
+    let command = CirculationCommand::PlaceHold(request);
+    match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
+            Err(refusal_key(&refusal))
+        }
+        Ok(Err(_)) | Err(_) => Err("opac-holds-not-now"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_form_reads_what_is_wanted_of_every_title() {
+        let pairs = |fields: &[(&str, &str)]| -> Vec<(String, String)> {
+            fields
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect()
+        };
+        let read = wanted(&pairs(&[
+            ("pickup", "2"),
+            ("last_day", " 2027-01-31 "),
+            ("note", " volume 2 "),
+        ]))
+        .unwrap();
+        assert_eq!(read.pickup, BranchId(2));
+        assert_eq!(read.typed.last, "2027-01-31");
+        assert_eq!(read.typed.note, " volume 2 ");
+        assert!(read.typed.first.is_empty());
+        assert!(wanted(&pairs(&[("registro", "1")])).is_none());
+        assert_eq!(
+            address(&[InstanceId(3), InstanceId(1)]),
+            "/conta/reservar?registro=3&registro=1"
+        );
+    }
+}

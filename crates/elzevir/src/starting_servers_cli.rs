@@ -2,13 +2,16 @@
 //! `elzevir starting-servers`: the development command that writes the starting list of
 //! servers (docs/specs/catalog/copy-cataloging.md, item 40). It opens no database.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::time::Duration;
 
 use clap::{Args, Subcommand};
 use elzevir_app::server_discovery::{
-    Evidence, Published, ServerDirectory, StartingList, check, directory_pages, gather,
-    read_starting_list, starting_list, write_starting_list,
+    Asked, Evidence, MOST_MISSED, Published, Refreshed, ServerDirectory, StartingList, Verdict,
+    check, directory_pages, gather, read_starting_list, refresh, server_key, starting_list,
+    write_starting_list,
 };
 use elzevir_app::source_servers::ServerEntry;
 use elzevir_sources::WebDirectories;
@@ -54,6 +57,49 @@ enum Action {
         #[arg(long)]
         day: jiff::civil::Date,
     },
+    /// Asks the servers of the starting list and some candidates, and writes the list as it
+    /// comes out: the round of each month.
+    Refresh {
+        /// The starting list, which is written again.
+        list: PathBuf,
+        /// A file written by `collect`: the servers that may enter.
+        #[arg(long)]
+        candidates: Option<PathBuf>,
+        /// The part of the candidates to ask this time, as 2/6.
+        #[arg(long, default_value = "1/1")]
+        part: Part,
+        /// The day of the round, as 2026-12-23.
+        #[arg(long)]
+        day: jiff::civil::Date,
+        /// Where to write what changed, in Markdown.
+        #[arg(long)]
+        report: PathBuf,
+    },
+}
+
+/// One part of a list, as "2/6": the second of six.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Part {
+    nth: usize,
+    of: usize,
+}
+
+impl Part {
+    fn holds(self, at: usize) -> bool {
+        at.checked_rem(self.of) == self.nth.checked_sub(1)
+    }
+}
+
+impl FromStr for Part {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        text.split_once('/')
+            .and_then(|(nth, of)| Some((nth.parse().ok()?, of.parse().ok()?)))
+            .filter(|(nth, of)| (1..=*of).contains(nth))
+            .map(|(nth, of)| Self { nth, of })
+            .ok_or_else(|| format!("{text}: a part is written as 2/6"))
+    }
 }
 
 /// Runs the command.
@@ -69,6 +115,24 @@ pub(crate) fn run(args: StartingServersArgs) -> Result<(), String> {
             output,
             day,
         } => check_all(&candidates, &output, day),
+        Action::Refresh {
+            list,
+            candidates,
+            part,
+            day,
+            report,
+        } => {
+            let known = read(&list)?;
+            let candidates = match candidates {
+                Some(file) => read(&file)?,
+                None => Vec::new(),
+            };
+            let candidates = this_time(candidates, &known, part);
+            let new = refresh(day, ask(known)?, ask(candidates)?).map_err(|why| why.to_string())?;
+            write(&list, &new.servers)?;
+            std::fs::write(&report, reported(&new))
+                .map_err(|error| format!("{}: {error}", report.display()))
+        }
     }
 }
 
@@ -103,33 +167,80 @@ fn collect(output: &Path, lists: &[PathBuf], offline: bool) -> Result<(), String
         .into_iter()
         .filter_map(|one| {
             let published = one.places.into_iter().next()?;
-            let checked = None;
-            Some((one.entry, Evidence { published, checked }))
+            let evidence = Evidence {
+                published,
+                checked: None,
+                added: None,
+                missed: Vec::new(),
+            };
+            Some((one.entry, evidence))
         })
         .collect();
     write(output, &servers)
 }
 
-fn check_all(candidates: &Path, output: &Path, day: jiff::civil::Date) -> Result<(), String> {
+/// The candidates of `part` that the list does not have.
+fn this_time(candidates: Vec<Known>, list: &[Known], part: Part) -> Vec<Known> {
+    let known: BTreeSet<String> = list.iter().map(|(entry, _)| server_key(entry)).collect();
+    candidates
+        .into_iter()
+        .enumerate()
+        .filter(|(at, (entry, _))| part.holds(*at) && !known.contains(&server_key(entry)))
+        .map(|(_, one)| one)
+        .collect()
+}
+
+/// Asks each of `servers`, one at a time.
+fn ask(servers: Vec<Known>) -> Result<Vec<Asked>, String> {
     // The passwords of a library have no part here.
     let nowhere = tempfile::tempdir().map_err(|error| error.to_string())?;
     let tester = Tester::new(nowhere.path())?;
-    let mut usable: Vec<Known> = Vec::new();
-    for (entry, evidence) in read(candidates)? {
+    let asked = servers.into_iter().map(|(entry, evidence)| {
         let verdict = check(&tester, &entry, || std::thread::sleep(PAUSE));
         println!("{}: {verdict:?}", entry.name);
         std::thread::sleep(PAUSE);
-        if verdict.is_usable() {
-            let name = entry.free_name(|name| usable.iter().any(|(one, _)| one.name == name));
-            let evidence = Evidence {
-                checked: Some(day),
-                ..evidence
-            };
-            usable.push((ServerEntry { name, ..entry }, evidence));
+        Asked {
+            entry,
+            evidence,
+            verdict,
         }
-    }
-    println!("{} servers", usable.len());
-    write(output, &usable)
+    });
+    Ok(asked.collect())
+}
+
+fn check_all(candidates: &Path, output: &Path, day: jiff::civil::Date) -> Result<(), String> {
+    let new = refresh(day, Vec::new(), ask(read(candidates)?)?).map_err(|why| why.to_string())?;
+    println!("{} servers", new.servers.len());
+    write(output, &new.servers)
+}
+
+/// What a round changed, for whoever reviews it.
+fn reported(new: &Refreshed) -> String {
+    let mut lines = vec![format!(
+        "{} servers in the list: {} entered, {} left, {} did not answer and stay for now.",
+        new.servers.len(),
+        new.entered.len(),
+        new.left.len(),
+        new.missed.len(),
+    )];
+    let mut part = |title: &str, names: Vec<String>| {
+        if !names.is_empty() {
+            lines.push(format!("\n## {title}\n"));
+            lines.extend(names.into_iter().map(|name| format!("- {name}")));
+        }
+    };
+    let with_reason = |servers: &[Asked]| -> Vec<String> {
+        // A refusal has the words of the server, which stay inside the code marks.
+        let why = |verdict: &Verdict| format!("{verdict:?}").replace('`', "'");
+        let one = |one: &Asked| format!("{}: `{}`", one.entry.name, why(&one.verdict));
+        servers.iter().map(one).collect()
+    };
+    part("Entered", new.entered.clone());
+    let left = format!("Left, after {MOST_MISSED} months without an answer");
+    part(&left, with_reason(&new.left));
+    part("Did not answer this time", with_reason(&new.missed));
+    lines.push(String::new());
+    lines.join("\n")
 }
 
 /// The servers of a file this command wrote.
@@ -148,4 +259,28 @@ fn entries(list: StartingList) -> impl Iterator<Item = Known> {
 fn write(output: &Path, servers: &[Known]) -> Result<(), String> {
     std::fs::write(output, write_starting_list(servers))
         .map_err(|error| format!("{}: {error}", output.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Item 40d.
+    #[test]
+    fn the_parts_ask_each_candidate_once_and_none_of_the_list() {
+        let all: Vec<Known> = entries(starting_list().unwrap()).take(20).collect();
+        let list = &all[..5];
+        let mut asked = Vec::new();
+        for part in ["1/3", "2/3", "3/3"] {
+            asked.extend(this_time(all.clone(), list, part.parse().unwrap()));
+        }
+        let keys = |servers: &[Known]| -> BTreeSet<String> {
+            servers.iter().map(|(entry, _)| server_key(entry)).collect()
+        };
+        assert_eq!(asked.len(), 15);
+        assert_eq!(keys(&asked), keys(&all[5..]));
+        for wrong in ["0/3", "4/3", "1", "1/0", "a/b"] {
+            assert!(wrong.parse::<Part>().is_err(), "{wrong}");
+        }
+    }
 }

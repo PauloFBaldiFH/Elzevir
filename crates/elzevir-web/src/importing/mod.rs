@@ -848,6 +848,7 @@ async fn change(
             | BatchReply::DumpTables(_)
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
+            | BatchReply::RecipeWhole(_)
             | BatchReply::PatronRecipe(_)
             | BatchReply::Proposal(_)
             | BatchReply::PatronWrite(_)

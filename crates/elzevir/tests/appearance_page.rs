@@ -397,6 +397,100 @@ fn the_logo_is_checked_by_its_bytes_and_becomes_the_bar_and_tab_image() {
     assert!(!home.contains("brand-logo"), "{home}");
 }
 
+/// docs/specs/opac/found-by-search-engines.md, items 10 to 17.
+#[test]
+fn the_library_decides_what_search_engines_are_told() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let token = csrf(&request(address, "GET", PAGE, &admin, ""));
+    let told = |version: &str, engines: &[(&str, &str)], description: &str| {
+        let fields = [
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("description", description),
+        ];
+        let fields = [&fields, engines].concat();
+        post(
+            address,
+            &admin,
+            "/equipe/admin/aparencia/buscadores",
+            &fields,
+        )
+    };
+    let read = |path: &str| request(address, "GET", path, "", "");
+    let home = read("/");
+    assert!(!home.contains("noindex"), "{home}");
+    assert!(!home.contains("<meta name=\"description\""), "{home}");
+    assert!(home.contains("href=\"/opensearch.xml\""), "{home}");
+
+    // Found, as every library starts.
+    let robots = read("/robots.txt");
+    assert_status(&robots, 200);
+    assert!(robots.contains("\r\n\r\nUser-agent: *\n"), "{robots}");
+    assert!(robots.contains("Disallow: /equipe\n"), "{robots}");
+    assert!(robots.contains("/sitemap.xml\n"), "{robots}");
+    let map = read("/sitemap.xml");
+    assert_status(&map, 200);
+    assert!(map.contains("content-type: application/xml"), "{map}");
+    assert!(map.contains("<sitemapindex"), "{map}");
+    for none in ["/sitemap/99", "/sitemap/0", "/sitemap/-1"] {
+        assert_status(&read(none), 404);
+    }
+
+    // Too long: what was typed stays, with the choice.
+    let long = "é".repeat(301);
+    let refused = told("1", &[], &long);
+    assert_status(&refused, 422);
+    assert!(refused.contains("longer than 300 characters"), "{refused}");
+    assert!(refused.contains(&long));
+    assert!(
+        !refused.contains("name=\"engines\" value=\"1\" checked"),
+        "{refused}"
+    );
+
+    let words = "Livros & <b>histórias</b>\r\nno bairro.";
+    let saved = told("1", &[("engines", "1")], words);
+    assert_status(&saved, 303);
+    let home = read("/");
+    let escaped = "content=\"Livros &#38; &#60;b&#62;histórias&#60;/b&#62; no bairro.\"";
+    assert_eq!(home.matches(escaped).count(), 2, "{home}");
+
+    // Not found: each page says so, and the list of records is not given. The addresses
+    // stay open to the engines, which must read a page to be asked to leave it out.
+    let hidden = told("2", &[], words);
+    assert_status(&hidden, 303);
+    for page in ["/", "/search?q=x", "/news"] {
+        let page = read(page);
+        assert!(
+            page.contains("<meta name=\"robots\" content=\"noindex,nofollow\">"),
+            "{page}"
+        );
+    }
+    let robots = read("/robots.txt");
+    assert!(!robots.contains("Sitemap"), "{robots}");
+    assert!(!robots.contains("Disallow: /\n"), "{robots}");
+    assert_status(&read("/sitemap.xml"), 404);
+    assert_status(&read("/sitemap/1"), 404);
+    let stale = told("1", &[("engines", "1")], words);
+    assert_status(&stale, 422);
+
+    // The search box of the browser, by the library's own name.
+    let named = save(address, &admin, &token, "3", "Biblioteca & Arquivo", "teal");
+    assert_status(&named, 303);
+    let search = read("/opensearch.xml");
+    assert!(
+        search.contains("application/opensearchdescription+xml"),
+        "{search}"
+    );
+    assert!(
+        search.contains("<ShortName>Biblioteca &#38; Arq</ShortName>"),
+        "{search}"
+    );
+    assert!(search.contains("/search?q={searchTerms}\""), "{search}");
+}
+
 /// Library list 1 published and list 2 not (docs/specs/opac/cover-carousel.md, item 14).
 fn lists(data: &Path) {
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();

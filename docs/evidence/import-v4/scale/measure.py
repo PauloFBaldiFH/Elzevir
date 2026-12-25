@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Times a recipe at scale: staging, the proposal, the rehearsal and the pages of its write.
+"""Times a recipe at scale: staging, the proposal, the rehearsal, the review of every title
+and the pages of its write.
 
 Usage: python3 -I measure.py ELZEVIR WORK ROWS [--copies N | --patrons]
                              [--pages N | --all]
@@ -226,6 +227,8 @@ def main():
     path.write_text(json.dumps(made))
     write = ["recipe", "--write", *([] if options.patrons else ["--without-barcode"])]
     run.step("rehearse", 0, options.rows, run.owned("recipe", batch, "1", str(path)))
+    if not options.patrons:
+        run.step("whole", 0, options.rows, run.owned(*write, "--all", batch, "1", str(path)))
     pages = -(-options.rows // PAGE)
     for page in range(1, (pages if options.all else min(pages, options.pages)) + 1):
         rows = min(PAGE, options.rows - (page - 1) * PAGE)

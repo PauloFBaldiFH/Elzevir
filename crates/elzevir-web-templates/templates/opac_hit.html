@@ -1,6 +1,6 @@
 {# One OPAC result: the results page and a list page (docs/specs/opac/lists.md, item 6). #}
-<li class="result opac-hit{% if row.saving %} has-pick{% endif %}">
-  {% if row.saving %}<input class="opac-hit-pick" type="checkbox" name="registro" value="{{ row.instance }}" form="opac-save-selected" aria-label="{{ t.get_with("opac-list-pick", "title", row.title) }}">{% endif %}
+<li class="result opac-hit{% if row.picking %} has-pick{% endif %}">
+  {% if row.picking %}<input class="opac-hit-pick" type="checkbox" name="registro" value="{{ row.instance }}" form="opac-picked" aria-label="{{ t.get_with("opac-list-pick", "title", row.title) }}">{% endif %}
   <span class="cover-stack opac-hit-cover result-cover{% if row.sketched() %} has-sketch{% endif %}"><span class="book-cover" aria-hidden="true">{{ row.drawn()|safe }}<span>{{ row.title }}</span></span>{% if let Some(src) = row.cover %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
   <div class="opac-hit-body">
     <span class="Z3988" title="{{ row.coins }}"></span>

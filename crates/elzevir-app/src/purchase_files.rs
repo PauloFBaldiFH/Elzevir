@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::baskets::BasketId;
 use crate::invoices::InvoiceId;
 use crate::repository::{InstalledObject, ObjectInfo, ObjectStore, RepositoryError};
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most bytes of a document (item 4).
 pub const MAX_DOCUMENT_BYTES: usize = 20 * 1024 * 1024;
@@ -215,6 +215,16 @@ impl PurchaseFileCommand {
     pub const fn owner(&self) -> PurchaseOwner {
         match self {
             Self::Attach { owner, .. } | Self::Detach { owner, .. } => *owner,
+        }
+    }
+
+    /// Who may change the purchase may change its documents (purchase-documents.md, item 2).
+    /// Koha: any acquisitions permission, on `invoice-files.pl`.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self.owner() {
+            PurchaseOwner::Basket(_) => Permission::Orders,
+            PurchaseOwner::Invoice(_) => Permission::Invoices,
         }
     }
 

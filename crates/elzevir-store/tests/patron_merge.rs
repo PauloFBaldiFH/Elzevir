@@ -291,6 +291,15 @@ fn fixtures(library: &Library, keeper: PatronId, merged: PatronId, child: Patron
         [merged.0],
     )
     .unwrap();
+    db.execute_batch(&format!(
+        "INSERT INTO offline_files (branch_id, sent_at, digest, lines_read, lines_new, unread)
+         VALUES ({branch}, '{AT}', 'd', 1, 1, 0);
+         INSERT INTO offline_lines (file_id, branch_id, made_at, act, is_repeat, state, patron_id)
+         VALUES (1, {branch}, '2026-12-01T10:00:00', 'payment', 0, 'applied', {patron});",
+        branch = library.central.0,
+        patron = merged.0,
+    ))
+    .unwrap();
     db.execute(
         "INSERT INTO koha_keys (kind, koha_key, local_id) VALUES (2, '5318', ?1)",
         [merged.0],
@@ -326,6 +335,10 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
     assert_eq!(of("SELECT count(*) FROM holds WHERE patron_id = ?1"), 1);
     assert_eq!(
         of("SELECT count(*) FROM suggestions WHERE patron_id = ?1"),
+        1
+    );
+    assert_eq!(
+        of("SELECT count(*) FROM offline_lines WHERE patron_id = ?1"),
         1
     );
     assert_eq!(

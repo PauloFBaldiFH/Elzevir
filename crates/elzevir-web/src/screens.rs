@@ -146,6 +146,8 @@ pub(crate) enum Count {
     IncompleteRecords,
     /// Catalog: titles received on an order that wait for cataloging.
     TitlesToCatalog,
+    /// Catalog: mistakes the public reported that wait.
+    RecordReports,
     /// Catalog: minimal records of the desk that wait for a review.
     DeskRecords,
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with

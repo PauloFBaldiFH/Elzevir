@@ -19,6 +19,7 @@
 </div>
 <section id="results">
 {% if rows.is_empty() %}<p class="muted">{{ t.get("opac-list-empty") }}</p>{% else %}
+{% include "opac_picked.html" %}
 <ol class="results opac-cards">
   {% for row in rows %}{% include "opac_hit.html" %}{% endfor %}
 </ol>

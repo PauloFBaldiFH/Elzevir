@@ -2,6 +2,7 @@
 //! The library's name, logo, accent color, background and browser icon
 //! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
 
+use elzevir_domain::discovery::Discovery;
 use elzevir_domain::language::{LanguageSelector, OpacLanguages};
 use elzevir_domain::written_forms::WrittenForms;
 use serde::{Deserialize, Serialize};
@@ -250,6 +251,9 @@ pub struct Appearance {
     pub language_selector: LanguageSelector,
     /// How dates, times and amounts are written (docs/specs/opac/written-forms.md).
     pub forms: WrittenForms,
+    /// What the library tells search engines
+    /// (docs/specs/opac/found-by-search-engines.md, items 10 to 12).
+    pub discovery: Discovery,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -332,6 +336,14 @@ pub enum AppearanceCommand {
         /// The version the person edited.
         row_version: i64,
     },
+    /// What the library tells search engines, with the version the person read
+    /// (docs/specs/opac/found-by-search-engines.md, item 12).
+    Discovery {
+        /// The choice and the description.
+        discovery: Discovery,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
@@ -353,6 +365,7 @@ impl AppearanceCommand {
             Self::Carousel { .. } => "appearance.carousel",
             Self::Languages { .. } => "appearance.languages",
             Self::Forms { .. } => "appearance.forms",
+            Self::Discovery { .. } => "appearance.discovery",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -372,6 +385,7 @@ impl AppearanceCommand {
             | Self::Carousel { .. }
             | Self::Languages { .. }
             | Self::Forms { .. }
+            | Self::Discovery { .. }
             | Self::MigrateKohaName(_) => None,
         }
     }

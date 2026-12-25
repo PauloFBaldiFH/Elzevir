@@ -112,6 +112,7 @@ mod discharge_check;
 mod discharge_class;
 mod discharge_requests;
 mod discharges;
+mod discovery;
 mod donors;
 mod draft_address;
 mod draft_comparing;
@@ -228,6 +229,7 @@ mod opac_reading_history;
 mod opac_rules;
 mod opac_search_suggestions;
 mod opac_self_renewal;
+mod opac_several_holds;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -312,6 +314,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_reports;
 mod record_templates;
 mod record_unmerging;
 mod record_use;
@@ -320,6 +323,7 @@ mod registries;
 mod relation_map;
 mod release_inventory;
 mod renewal_desk;
+mod report_choice;
 mod report_download;
 mod report_studio;
 mod reports;
@@ -360,6 +364,7 @@ mod suspension_reason;
 mod system_health;
 mod system_map;
 mod tasks;
+mod title_holds;
 mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
@@ -394,6 +399,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::{notice_text, overdue_report_text};
 pub use release_inventory::release_inventory;
+pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -751,6 +757,8 @@ struct Shared {
     staff_sign_ins: staff_sign_in::SignInGuard,
     /// Whether accounts that chose nothing hear the sounds of the desk.
     desk_sounds: std::sync::atomic::AtomicBool,
+    /// The day their weeks start on, 0 for Sunday.
+    first_weekday: std::sync::atomic::AtomicU8,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -759,6 +767,8 @@ struct Shared {
     missed: Arc<elzevir_app::missed_searches::MissedSearches>,
     /// What the server wrote of it, once connected.
     missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
+    /// The mistakes the public reports in the records, when they are connected.
+    record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
 }
 
@@ -801,9 +811,11 @@ impl Shared {
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
+            first_weekday: std::sync::atomic::AtomicU8::new(0),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
+            record_reports: OnceLock::new(),
             config,
         }
     }
@@ -2324,10 +2336,9 @@ fn appearance_routes() -> Router<AppState> {
         )
         .merge(language_settings::routes())
         .merge(form_settings::routes())
-        .route(
-            "/equipe/admin/aparencia/carrossel",
-            post(carousel_settings::save),
-        )
+        .merge(discovery::routes())
+        .merge(record_reports::routes())
+        .merge(carousel_settings::routes())
 }
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
@@ -2596,6 +2607,7 @@ fn content_routes() -> Router<AppState> {
         .merge(library_lists::routes())
         .merge(own_lists::routes())
         .merge(own_list_adding::routes())
+        .merge(opac_several_holds::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .merge(cite_page::routes())

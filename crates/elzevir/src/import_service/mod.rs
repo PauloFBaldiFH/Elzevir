@@ -134,6 +134,7 @@ pub(crate) fn execute(
                 | BatchCommand::RegisterBoth(..)
                 | BatchCommand::Movements(..)
                 | BatchCommand::RecipeWrite(..)
+                | BatchCommand::RecipeWhole(..)
         )
         || matches!(&command, BatchCommand::PatronWrite(_, _, request)
             if matches!(request.document, Document::Catalog(_))))
@@ -218,6 +219,10 @@ fn execute_batch(
         BatchCommand::RecipeWrite(id, revision, request) => {
             let batch = load_revision(&id, revision)?;
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
+        }
+        BatchCommand::RecipeWhole(id, revision, request, from) => {
+            let batch = load_revision(&id, revision)?;
+            recipe_write::whole(data_dir, operator, batches, batch, &request, from)
         }
         command @ (BatchCommand::PatronRecipe(..)
         | BatchCommand::PatronPropose(..)

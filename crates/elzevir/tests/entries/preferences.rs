@@ -311,11 +311,21 @@ fn each_account_reads_its_own_language() {
     drop(server);
 }
 
+/// Saves the first choice of the library about its staff interface.
+fn choose(address: SocketAddr, cookie: &str, choice: &str, value: &str) {
+    const CHOICES: &str = "/equipe/admin/escolhas";
+    let page = request(address, "GET", CHOICES, cookie, "");
+    let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page);
+    let body = format!("csrf={token}&row_version=1&choice={choice}&action=save&value={value}");
+    let chose = request(address, "POST", CHOICES, &headers, &body);
+    assert_eq!(status(&chose), "303", "{chose}");
+}
+
 /// The library's choice of sounds holds for the accounts that chose nothing, from their next
 /// page on, and what an account chose wins, silence included (item 31).
 #[test]
 fn the_library_chooses_the_sounds_its_accounts_start_with() {
-    const CHOICES: &str = "/equipe/admin/escolhas";
     const NO_SOUND: &str = "As the library chose (no sound)";
     let data = tempfile::tempdir().unwrap();
     with_accounts(data.path());
@@ -331,14 +341,7 @@ fn the_library_chooses_the_sounds_its_accounts_start_with() {
     assert!(page.contains(NO_SOUND), "{page}");
     assert!(!hears(&adm) && !hears(&new));
 
-    let page = request(address, "GET", CHOICES, &adm, "");
-    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
-    let body = format!(
-        "csrf={}&row_version=1&choice=staff.interface.desk_sounds&action=save&value=yes",
-        csrf(&page)
-    );
-    let chose = request(address, "POST", CHOICES, &headers, &body);
-    assert_eq!(status(&chose), "303", "{chose}");
+    choose(address, &adm, "staff.interface.desk_sounds", "yes");
     assert!(hears(&adm) && hears(&new));
     let page = request(address, "GET", PAGE, &new, "");
     assert!(
@@ -360,5 +363,41 @@ fn the_library_chooses_the_sounds_its_accounts_start_with() {
         request(address, "GET", "/equipe", account, "").contains("elzevir-sound.js")
     };
     assert!(after(&adm) && !after(&new));
+    drop(server);
+}
+
+/// The weeks of the calendar start where the account chose, or else the library, and each
+/// weekday keeps the number its forms send (item 31).
+#[test]
+fn the_calendar_starts_its_weeks_where_the_account_reads_them() {
+    /// The first heading of the grid, then the first weekday of the list and of the hours.
+    fn starts(page: &str) -> [&str; 3] {
+        [
+            "<th scope=\"col\">",
+            "<select name=\"weekday\">",
+            "name=\"opens_",
+        ]
+        .map(|mark| {
+            let rest = page.split_once(mark).unwrap().1;
+            let rest = rest.strip_prefix("<option value=\"").unwrap_or(rest);
+            rest.split(['<', '"']).next().unwrap()
+        })
+    }
+    const CALENDAR: &str = "/equipe/admin/calendario";
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let calendar = || request(address, "GET", CALENDAR, &adm, "");
+    assert_eq!(starts(&calendar()), ["Sunday", "0", "0"]);
+
+    choose(address, &adm, "staff.interface.first_weekday", "1");
+    assert_eq!(starts(&calendar()), ["Monday", "1", "1"]);
+    let page = request(address, "GET", PAGE, &adm, "");
+    assert!(page.contains("As the library chose (Monday)"), "{page}");
+
+    assert_eq!(status(&save(address, &adm, "semana=7")), "400");
+    assert_eq!(status(&save(address, &adm, "semana=6")), "303");
+    assert_eq!(starts(&calendar()), ["Saturday", "6", "6"]);
     drop(server);
 }

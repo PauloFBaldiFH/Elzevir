@@ -6,6 +6,23 @@ use askama::Template;
 
 use crate::{I18n, ListSortChoice, Notice, ResultLine};
 
+/// What a page of titles does with the ones a reader selects.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PickedTitles {
+    /// They go to one of the patron's lists (docs/specs/opac/lists.md, item 19).
+    pub saving: bool,
+    /// Holds are placed on them (docs/specs/opac/patron-account.md, item 23b).
+    pub holding: bool,
+}
+
+impl PickedTitles {
+    /// Whether there is anything to do with a selection, so the rows have checkboxes.
+    #[must_use]
+    pub const fn any(self) -> bool {
+        self.saving || self.holding
+    }
+}
+
 /// One published list on the OPAC's page of lists.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpacListLink {
@@ -31,6 +48,8 @@ pub struct OpacLists<'a> {
 #[derive(Template)]
 #[template(path = "opac_list.html")]
 pub struct OpacList<'a> {
+    /// What the page does with the rows selected.
+    pub picked: PickedTitles,
     /// Interface texts.
     pub t: &'a I18n,
     /// The list's name.
@@ -107,6 +126,8 @@ pub struct RemovableTitle {
 #[derive(Template)]
 #[template(path = "opac_own_list.html")]
 pub struct OpacOwnList<'a> {
+    /// What the page does with the rows selected.
+    pub picked: PickedTitles,
     /// Interface texts.
     pub t: &'a I18n,
     /// The account's form token.

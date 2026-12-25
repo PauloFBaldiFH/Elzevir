@@ -20,6 +20,8 @@ const MONTHLY_SLACK: i32 = 2;
 /// How often a task runs while the server is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cadence {
+    /// Looked at every minute. A round that finds nothing to do leaves no line in the history.
+    EachMinute,
     /// Every hour, since running again changes only what is new.
     Hourly,
     /// Once a day in the library's time zone, tried every hour until it is done.
@@ -77,6 +79,8 @@ pub enum Task {
     RestoreRehearsal,
     /// The batches of subscriptions whose day came.
     SubscriptionBatches,
+    /// The reports on a schedule.
+    ScheduledReports,
 }
 
 impl Task {
@@ -104,6 +108,7 @@ impl Task {
         Self::Backup,
         Self::RemoteCopy,
         Self::RestoreRehearsal,
+        Self::ScheduledReports,
     ];
 
     /// The stable name, stored in `task_runs` and, by the tasks that claim their day in the
@@ -133,6 +138,7 @@ impl Task {
             Self::RemoteCopy => "remote_copy",
             Self::RestoreRehearsal => "restore_rehearsal",
             Self::SubscriptionBatches => "serials.batches",
+            Self::ScheduledReports => "scheduled_reports",
         }
     }
 
@@ -168,6 +174,7 @@ impl Task {
             Self::ReturnClaims => 20,
             Self::RestoreRehearsal => 21,
             Self::SubscriptionBatches => 22,
+            Self::ScheduledReports => 23,
         }
     }
 
@@ -184,6 +191,7 @@ impl Task {
     #[must_use]
     pub const fn cadence(self) -> Cadence {
         match self {
+            Self::ScheduledReports => Cadence::EachMinute,
             Self::Fines
             | Self::ExpiredHolds
             | Self::SuspendedHolds
@@ -554,7 +562,8 @@ pub enum Behind {
 }
 
 /// Whether a task needs attention at `now`, the moment in the library's time zone (item 19).
-/// A task that is off never does, nor one the history knows nothing of.
+/// A task that is off never does, nor one the history knows nothing of. One that writes only
+/// the rounds that found something is never late, since a quiet week is no delay.
 #[must_use]
 pub fn behind(
     task: Task,
@@ -585,7 +594,7 @@ pub fn behind(
         now.date().yesterday().ok()?
     };
     past.last_done
-        .filter(|day| up && *day < expected)
+        .filter(|day| up && *day < expected && task.cadence() != Cadence::EachMinute)
         .map(Behind::Since)
 }
 
@@ -633,8 +642,8 @@ mod tests {
     fn every_task_is_listed_once_with_a_name_of_its_own() {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
-        // The last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::SubscriptionBatches as usize + 1);
+        // `ScheduledReports` is the last variant: a task added after it has to be listed.
+        assert_eq!(Task::ALL.len(), Task::ScheduledReports as usize + 1);
     }
 
     #[test]
@@ -673,22 +682,32 @@ mod tests {
         let up = up_since("2026-12-20T08:00:00[America/Sao_Paulo]");
         let now = at("2026-12-23T00:10:00[America/Sao_Paulo]");
         let on = TaskSwitch::On;
-        let behind =
-            |switch, up, past: &TaskPast, now: &Zoned| behind(Task::Fines, switch, up, past, now);
         // Yesterday's is done; today's has the whole day.
-        assert_eq!(behind(on, up, &done("2026-12-22"), &now), None);
+        assert_eq!(behind(Task::Fines, on, up, &done("2026-12-22"), &now), None);
         let late = Some(Behind::Since(jiff::civil::date(2026, 12, 21)));
-        assert_eq!(behind(on, up, &done("2026-12-21"), &now), late);
+        assert_eq!(behind(Task::Fines, on, up, &done("2026-12-21"), &now), late);
         // Off is not late, and neither is what the history does not know.
-        assert_eq!(behind(TaskSwitch::Off, up, &done("2026-12-01"), &now), None);
-        assert_eq!(behind(on, up, &TaskPast::default(), &now), None);
+        assert_eq!(
+            behind(Task::Fines, TaskSwitch::Off, up, &done("2026-12-01"), &now),
+            None
+        );
+        assert_eq!(
+            behind(Task::Fines, on, up, &TaskPast::default(), &now),
+            None
+        );
         // The server was off for days and has just started: its loops have an hour.
         let started = up_since("2026-12-22T23:30:00[America/Sao_Paulo]");
-        assert_eq!(behind(on, started, &done("2026-12-19"), &now), None);
+        assert_eq!(
+            behind(Task::Fines, on, started, &done("2026-12-19"), &now),
+            None
+        );
         let later = at("2026-12-23T00:30:00[America/Sao_Paulo]");
-        assert!(behind(on, started, &done("2026-12-19"), &later).is_some());
+        assert!(behind(Task::Fines, on, started, &done("2026-12-19"), &later).is_some());
+        // One that writes only the rounds with something to do is not late after a quiet week.
+        let reports = Task::ScheduledReports;
+        assert_eq!(behind(reports, on, up, &done("2026-12-01"), &now), None);
         // The clock was days ahead and was corrected.
-        assert_eq!(behind(on, up, &done("2026-12-30"), &now), None);
+        assert_eq!(behind(Task::Fines, on, up, &done("2026-12-30"), &now), None);
     }
 
     #[test]

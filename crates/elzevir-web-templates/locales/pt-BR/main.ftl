@@ -223,6 +223,9 @@ prefs-view-full = Abrir completas
 prefs-language = Língua da área da equipe
 prefs-language-library = A da biblioteca ({ $language })
 prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e fornecedores, em papel ou por e-mail, continua na língua da biblioteca.
+prefs-week = Primeiro dia da semana
+prefs-week-library = Como a biblioteca escolheu ({ $day })
+prefs-week-hint = Onde começam as semanas do calendário da biblioteca. Não muda nenhum dia fechado nem prazo.
 prefs-sound = Sons do balcão
 prefs-sound-library-none = Como a biblioteca escolheu (sem som)
 prefs-sound-library-every = Como a biblioteca escolheu (com sons)
@@ -1621,6 +1624,15 @@ choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe
 choice-group-staff-interface = Interface da equipe
 choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
 choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
+choice-first-weekday = Em que dia começam as semanas do calendário, para as contas que não escolheram nada sobre isso?
+choice-first-weekday-search = calendário, semana, primeiro dia, domingo, segunda-feira, CalendarFirstDayOfWeek
+choice-first-weekday-0 = Domingo
+choice-first-weekday-1 = Segunda-feira
+choice-first-weekday-2 = Terça-feira
+choice-first-weekday-3 = Quarta-feira
+choice-first-weekday-4 = Quinta-feira
+choice-first-weekday-5 = Sexta-feira
+choice-first-weekday-6 = Sábado
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -1831,6 +1843,10 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
+choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
+choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
+choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
 choice-print-slip-when-set-aside-search = reserva, papeleta, imprimir, impressora, devolução, separar, automático, HoldsAutoFillPrintSlip
 choice-pass-expired-hold-on = Quando uma reserva que esperava a retirada é cancelada por ter passado do último dia, o exemplar passa na hora para a próxima reserva da fila?
@@ -2559,10 +2575,16 @@ tasks-task = Tarefa
 tasks-last = Última vez
 tasks-next = Próxima vez
 tasks-run-now = Executar agora
+tasks-reports = Relatórios com programação
+tasks-reports-about = Cada relatório é executado com o que a conta dele pode ver. Quem fez a programação a altera na página do relatório. O nome de um relatório só aparece aqui quando a sua conta pode abri-lo.
+tasks-reports-none = Nenhum relatório tem programação. Ela é feita na página do relatório, em “Execuções programadas”.
+tasks-report = Relatório
+tasks-report-closed = Um relatório que a sua conta não abre
 task-hourly = A cada hora
 task-daily = Uma vez por dia
 task-monthly = Uma vez a cada 30 dias
 task-scheduled = Nos dias que a biblioteca escolheu
+task-each-minute = Verificada a cada minuto; o histórico guarda só as vezes em que um relatório foi executado
 task-next-soon = Em poucos minutos
 task-next-remote-copy = Depois da próxima cópia de segurança, ou no horário escolhido para ela
 task-never = Ainda não rodou desde que o histórico começou.
@@ -2809,6 +2831,8 @@ task-index-waiting = { $count ->
 }
 task-index-unread = Não foi possível ler a situação do índice.
 task-index-behind = A última tentativa falhou, por isso o que mudou há pouco pode não aparecer na busca; o balcão continua funcionando pelo código de barras. O servidor tenta de novo a cada segundo. Próximo passo: se isto continuar aqui em alguns minutos, mostre a quem cuida do servidor.
+task-name-scheduled-reports = Relatórios com programação
+task-about-scheduled-reports = Executa os relatórios cujo dia e hora chegaram, cada um com o que a conta dele pode ver.
 patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
@@ -4364,6 +4388,10 @@ trail-return-date-terminal = com a data de devolução enviada pelo autoatendime
 trail-circ-renew = Renovado { $barcode }
 trail-circ-rehearse-renewals = Renovação dos empréstimos preparada, ainda sem renovar nada
 trail-circ-pay = Pagamento recebido
+trail-offline-checkout = Emprestado { $barcode } sem o servidor em { $date }, lançado pelo arquivo do balcão
+trail-offline-return = Devolvido { $barcode } sem o servidor em { $date }, lançado pelo arquivo do balcão
+trail-offline-payment = Pagamento de { $amount } recebido sem o servidor em { $date }, lançado pelo arquivo do balcão
+trail-offline-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa sem o servidor
 trail-circ-void = Crédito anulado
 trail-circ-manual-charge = Cobrança manual lançada
 trail-circ-manual-credit = Crédito manual lançado
@@ -4565,6 +4593,12 @@ trail-reports-public = O relatório ficou público por endereço
 trail-reports-public-off = O relatório deixou de ser público por endereço
 trail-reports-new-key = Criou a chave de relatórios “{ $name }”
 trail-reports-delete-key = Apagou a chave de relatórios “{ $name }”
+trail-reports-schedule = Criou a programação “{ $name }”
+trail-reports-change-schedule = Alterou a programação “{ $name }”
+trail-reports-pause-schedule = Pausou uma programação
+trail-reports-resume-schedule = Retomou uma programação
+trail-reports-delete-schedule = Apagou uma programação
+trail-reports-scheduled-run = O servidor executou um relatório na hora programada
 trail-report-about = Histórico do relatório “{ $name }”
 trail-report-gone = Histórico do relatório { $number }, que foi apagado
 trail-report-back = Voltar ao relatório
@@ -4654,6 +4688,7 @@ trail-appearance-remove-icon = Ícone da aba do navegador apagado
 trail-appearance-carousel = Carrossel alterado
 trail-appearance-languages = Idiomas do OPAC alterados
 trail-appearance-forms = Forma de datas, horas e valores alterada
+trail-appearance-discovery = Opções dos buscadores alteradas
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
@@ -4733,6 +4768,33 @@ holds-note-of = Observação: { $note }
 holds-starts = a partir de { $date }
 holds-ends = até { $date }
 holds-place = Reservar
+title-holds = Reservar títulos
+title-holds-back = Voltar ao acervo
+title-holds-none = Selecione os títulos no acervo ou em uma lista da biblioteca e escolha “Reservar os selecionados”.
+title-holds-titles = Títulos
+title-holds-patron = Leitor
+title-holds-patron-hint = Número do cartão, CPF ou nome.
+title-holds-for = Para quem são as reservas?
+title-holds-place = Fazer as reservas
+title-holds-selection = Reservar os selecionados
+title-holds-one = Reservar
+title-holds-one-label = Reservar esta instância para um leitor
+title-holds-record = Abrir a ficha do leitor, nas reservas
+title-holds-placed = { $count ->
+    [one] { $count } reserva feita.
+   *[other] { $count } reservas feitas.
+}
+title-holds-some = { $count ->
+    [0] Nenhuma reserva foi feita. Veja o motivo ao lado de cada título.
+    [one] { $count } reserva feita. Os títulos abaixo ficaram de fora; veja o motivo ao lado de cada um.
+   *[other] { $count } reservas feitas. Os títulos abaixo ficaram de fora; veja o motivo ao lado de cada um.
+}
+title-holds-pick = Escolha para qual leitor são as reservas.
+title-holds-patron-missing = Digite o número do cartão ou o nome do leitor.
+title-holds-patron-unknown = Nenhum leitor foi encontrado com essas palavras. Confira o que digitou ou procure na página Leitores.
+title-holds-no-item = Este título não tem exemplar com código de barras, então não há o que reservar.
+title-holds-one-at-a-time = A biblioteca escolheu reservar um título por vez, em “Reservas”, na página Escolhas de política. Abra cada título e faça a reserva ali.
+title-holds-too-many = Selecione no máximo { $most } títulos por vez.
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
 checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
@@ -5224,6 +5286,7 @@ opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
 opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
 opac-privacy-kept-return-claims = Livros que você disse já ter devolvido
+opac-privacy-kept-offline-lines = O que você fez no balcão enquanto o sistema estava fora do ar
 opac-privacy-kept-discharges = Declarações de que você nada devia
 opac-privacy-kept-restrictions = Suspensões e bloqueios
 opac-privacy-kept-notices = Avisos enviados a você
@@ -5239,6 +5302,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
@@ -5405,6 +5469,14 @@ opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na b
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
 opac-hold-next-available = O próximo exemplar disponível
+opac-hold-which-several = Quais exemplares
+opac-hold-none-is-next = Deixe todos desmarcados para o próximo exemplar disponível.
+opac-hold-items-choose = Marque ao menos um exemplar.
+opac-hold-items-placed = { $count ->
+    [0] Nenhuma reserva foi feita. Veja o motivo ao lado de cada exemplar.
+    [one] { $count } reserva feita; os exemplares marcados ficaram de fora.
+   *[other] { $count } reservas feitas; os exemplares marcados ficaram de fora.
+}
 opac-hold-item-due = devolução em { $date }
 opac-hold-confirm = Confirmar reserva
 opac-hold-back = Voltar ao registro
@@ -5536,6 +5608,21 @@ opac-hold-not-allowed = As regras da biblioteca não permitem reservar este regi
 opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
 opac-hold-item-not-allowed = As regras da biblioteca aceitam reserva deste registro só para o próximo exemplar disponível; escolha essa opção.
 opac-hold-item-required = As regras da biblioteca pedem que você escolha o exemplar; escolha um da lista.
+opac-holds-selected = Reservar os selecionados
+opac-holds-several = Reservar vários títulos
+opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando ele estiver esperando.
+opac-holds-confirm = Confirmar as reservas
+opac-holds-none-picked = Marque ao menos um título antes.
+opac-holds-all-placed = Reservas feitas. Avisamos quando cada exemplar estiver esperando.
+opac-holds-placed = { $count ->
+    [0] Nenhuma reserva foi feita.
+    [one] { $count } reserva feita; os títulos abaixo ficaram de fora.
+   *[other] { $count } reservas feitas; os títulos abaixo ficaram de fora.
+}
+opac-holds-mine = Ver suas reservas
+opac-holds-alone = Reservar só este título
+opac-holds-alone-of = Reservar só “{ $title }”
+opac-holds-not-now = A biblioteca não conseguiu responder sobre este título; tente de novo.
 opac-history-title = Histórico de leitura
 opac-history-kept = A biblioteca guarda o registro dos exemplares que você devolve, como você autorizou.
 opac-history-not-kept = A biblioteca não guarda o registro dos exemplares que você devolve.
@@ -7501,6 +7588,7 @@ report-kept-keep-about = Executa de novo o relatório inteiro com as mesmas resp
 report-kept-when = Executado em
 report-kept-who = Executado por
 report-kept-by-address = { $who }, por endereço
+report-kept-by-schedule = { $who }, programação “{ $name }”
 report-kept-size = Linhas
 report-kept-until = Guardado até
 report-kept-no-limit = Alguém apagar
@@ -7528,6 +7616,10 @@ report-kept-failed = Nada foi guardado, porque o banco de dados da biblioteca n�
 report-all-delete-kept = { $kept ->
     [one] 1 resultado guardado dele também some.
    *[other] { $kept } resultados guardados dele também somem.
+}
+report-all-delete-schedules = { $schedules ->
+    [one] Uma programação vai junto.
+   *[other] { $schedules } programações vão junto.
 }
 report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
 report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
@@ -7580,6 +7672,71 @@ report-key-many = Nenhuma chave foi criada: a sua conta já tem { $most }, o má
 report-key-delete = Apagar
 report-key-delete-about = O que usa esta chave para de ler os relatórios na mesma hora.
 report-key-delete-now = Apagar a chave
+
+# Reports on a schedule (reports.md, "Reports on a schedule").
+report-schedules-title = Execuções programadas
+report-schedule-about = O relatório é executado sozinho nos dias e na hora que você escolher, com o que a sua conta pode ver, e o resultado fica na página do relatório. Cada programação guarda os últimos { $results } resultados.
+report-schedule-name = Nome da programação
+report-schedule-when = Quando
+report-schedule-last = Última execução
+report-schedule-next = Próxima execução
+report-schedule-account = Conta
+report-schedule-never = Ainda não foi executada
+report-schedule-is-paused = Pausada
+report-schedule-unfinished = Começou e não terminou: o servidor parou. A próxima execução segue a programação.
+report-schedule-daily = Todos os dias, às { $time }
+report-schedule-weekly = { $days }, às { $time }
+report-schedule-monthly = Dia { $day } do mês, às { $time }
+report-schedule-pause = Pausar
+report-schedule-resume = Retomar
+report-schedule-delete = Apagar
+report-schedule-delete-about = O relatório deixa de ser executado sozinho nesses dias. Os resultados que ele deu ficam até o fim da validade.
+report-schedule-delete-now = Apagar a programação
+report-schedule-new = Nova programação
+report-schedule-change = Alterar a programação
+report-schedule-days = Dias
+report-schedule-of-week = Em dias da semana
+report-schedule-of-month = Em um dia do mês
+report-schedule-month-day = Dia
+report-schedule-month-hint = No mês que não tem esse dia, ele é executado no último.
+report-schedule-time = Hora
+report-schedule-answers = O que ele pergunta
+report-schedule-answers-hint = Um dia dito pelo seu lugar é lido de novo em cada execução: “primeiro dia do mês passado” é sempre o do mês anterior.
+report-schedule-make = Criar a programação
+report-schedule-save = Salvar a programação
+report-schedule-the-day = O dia
+report-schedule-place-day = O dia escrito ao lado
+report-schedule-place-today = Hoje
+report-schedule-place-yesterday = Ontem
+report-schedule-place-month-start = Primeiro dia deste mês
+report-schedule-place-last-month-start = Primeiro dia do mês passado
+report-schedule-place-last-month-end = Último dia do mês passado
+report-schedule-place-year-start = Primeiro dia deste ano
+report-schedule-place-last-year-start = Primeiro dia do ano passado
+report-schedule-place-last-year-end = Último dia do ano passado
+report-schedule-made = A programação foi criada.
+report-schedule-changed = A programação foi salva.
+report-schedule-paused = A programação está pausada.
+report-schedule-resumed = A programação volta a valer a partir de agora.
+report-schedule-deleted = A programação foi apagada.
+report-schedule-gone = Nada mudou: esta programação foi alterada ou apagada em outra janela, ou você não executa mais este relatório. A lista acima está atualizada.
+report-schedule-no-name = Escreva um nome para a programação, com até { $most } caracteres.
+report-schedule-no-day = Escolha pelo menos um dia.
+report-schedule-no-time = Escreva a hora, com horas e minutos.
+report-schedule-many = Este relatório já tem { $most } programações, o máximo. Apague uma delas para criar outra.
+report-schedule-names-somebody = Este relatório não pode ter programação: “{ $question }” pede algo que diz quem é um leitor, e a programação guardaria a resposta.
+report-schedule-sql = Um relatório escrito em SQL não tem programação, porque o Elzevir não guarda os resultados dele. O resultado pode ser baixado em arquivo. Escrito em blocos, ele pode ter uma.
+report-schedule-stopped-account = Sem resultado: a conta não entra mais ou não executa mais este relatório. Quem o executa pode criar outra programação.
+report-schedule-stopped-permission = Sem resultado: o relatório lê algo que a conta não tem permissão para ver. Peça a permissão a um administrador ou apague a programação.
+report-schedule-stopped-questions = Sem resultado: o relatório mudou e pergunta outra coisa. Abra a programação e responda de novo.
+report-schedule-stopped-slow = Sem resultado: o relatório demorou demais. Peça menos, como um período mais curto.
+report-schedule-stopped-large = Sem resultado: ele é maior do que o que se guarda. Peça menos, como um período mais curto.
+report-schedule-stopped-failed = Sem resultado: o servidor falhou ou algo do resultado mudou durante a execução. A próxima execução segue a programação.
+report-schedule-gave = Deu um resultado
+report-schedule-lines = { $lines ->
+    [one] { $lines } linha
+   *[other] { $lines } linhas
+}
 report-key-deleted = A chave foi apagada.
 report-key-gone = Esta chave já tinha sido apagada.
 report-shelf-title = Onde ele fica
@@ -9346,6 +9503,9 @@ history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
+history-mistake-reported = O público apontou um erro
+history-report-solved = Um erro apontado pelo público foi marcado como resolvido
+history-report-reopened = Um erro apontado pelo público foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
@@ -12598,6 +12758,64 @@ opac-on-the-way = { $count ->
 }
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
+opac-report-link = Apontar um erro
+opac-report-title = Apontar um erro neste registro
+opac-report-intro = Alguma coisa está errada nesta página, como o autor, o título, o assunto ou a descrição? Conte para a biblioteca, e quem cuida do catálogo vai conferir.
+opac-report-label = O que está errado?
+opac-report-hint = Até { $most } caracteres. Diga o que está errado e, se souber, o que é o certo. Não escreva dados pessoais, como telefone ou documento.
+opac-report-named = Dizer à biblioteca quem eu sou, para ela poder me perguntar
+opac-report-send = Enviar
+opac-report-sent = Obrigado. A biblioteca recebeu a sua mensagem e vai conferir o registro.
+opac-report-back = Voltar ao registro
+opac-report-error-off = Nada foi enviado: a biblioteca não recebe mais estas mensagens por aqui. Fale no balcão.
+opac-report-error-record = Nada foi enviado: este registro não está mais no catálogo.
+opac-report-error-short = Nada foi enviado: escreva pelo menos { $least } caracteres.
+opac-report-error-long = Nada foi enviado: o texto passa de { $most } caracteres. Encurte e envie de novo.
+opac-report-error-record-full = Nada foi enviado: várias pessoas já apontaram erros neste registro, e a biblioteca ainda vai conferir. Obrigado por avisar.
+opac-report-error-too-many = Nada foi enviado: há mensagens demais esperando a biblioteca. Tente de novo em alguns dias, ou avise no balcão.
+record-reports-title = Erros apontados pelo público
+record-reports-intro = O que visitantes e leitores disseram que está errado em um registro, do mais antigo ao mais novo. Abra o registro, corrija o que for preciso e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
+record-reports-off = Ninguém pode apontar um erro agora: a escolha está desligada.
+record-reports-choice = Mudar quem pode apontar
+record-reports-total = { $count ->
+        [0] Nenhum erro esperando
+        [one] 1 erro esperando
+       *[other] { $count } erros esperando
+    }
+record-reports-total-all = { $count ->
+        [0] Nenhum erro apontado
+        [one] 1 erro apontado, contando os resolvidos
+       *[other] { $count } erros apontados, contando os resolvidos
+    }
+record-reports-show-all = Mostrar também os resolvidos
+record-reports-show-waiting = Mostrar só os que esperam
+record-reports-record = Registro
+record-reports-text = O que a pessoa escreveu
+record-reports-sent = Enviado em
+record-reports-action = Ação
+record-reports-named = Enviado por um leitor que se identificou. Quem trabalha com leitores pode ver quem é.
+record-reports-named-open = Abrir a ficha do leitor que enviou
+record-reports-solved-on = Resolvido em { $day }
+record-reports-solve = Resolvido
+record-reports-solve-of = Resolvido: { $title }
+record-reports-reopen = Reabrir
+record-reports-reopen-of = Reabrir: { $title }
+record-reports-solved-done = Marcado como resolvido.
+record-reports-reopened-done = Voltou a esperar na lista.
+record-reports-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes, ou o registro foi apagado.
+record-reports-pages = Páginas dos erros apontados
+choice-record-reports = Quem pode apontar um erro em um registro do OPAC?
+choice-record-reports-search = opac, portal, erro, errado, apontar, correção, registro, mensagem, OpacCatalogConcerns
+record-reports-option-nobody = Ninguém: o OPAC não oferece
+record-reports-option-patrons = Leitores que entraram na conta
+record-reports-option-anyone = Qualquer pessoa que lê o registro, sem entrar na conta. Um campo escondido e limites barram os programas
+record-reports-value-nobody = ninguém
+record-reports-value-patrons = leitores que entraram na conta
+record-reports-value-anyone = qualquer pessoa
+hub-pending-record-reports = { $count ->
+        [one] 1 erro apontado pelo público
+       *[other] { $count } erros apontados pelo público
+    }
 to-catalog-title = Títulos recebidos a catalogar
 to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
 to-catalog-total = { $count ->
@@ -12816,6 +13034,16 @@ appearance-forms-hint = O sinal antes dos centavos é também o que a equipe usa
 appearance-forms-save = Salvar datas, horas e valores
 appearance-forms-saved = Datas, horas e valores salvos.
 appearance-forms-error = Escolha uma das formas da lista.
+appearance-discovery = Buscadores da internet
+appearance-discovery-intro = Como quem não conhece a biblioteca encontra ela e os livros dela no Google, no Bing e em outros buscadores.
+appearance-discovery-engines = Deixar os buscadores mostrarem o OPAC
+appearance-discovery-engines-hint = Eles recebem a lista dos registros que todos veem. Registros ocultos, as páginas da equipe e as contas dos leitores nunca entram nela. Com a opção desligada, cada página pede aos buscadores que a deixem de fora, o que pode levar algumas semanas.
+appearance-discovery-description = A biblioteca em uma ou duas frases
+appearance-discovery-description-hint = Até 300 caracteres; os buscadores costumam mostrar os primeiros 160. Aparece embaixo do nome da biblioteca nos resultados e na prévia de um link compartilhado.
+appearance-discovery-save = Salvar buscadores
+appearance-discovery-saved = Opções dos buscadores salvas.
+appearance-discovery-error = A descrição passa de 300 caracteres. Encurte e salve de novo.
+opac-opensearch-description = Pesquisar no catálogo de { $name }
 appearance-background-image-saved = Imagem de fundo salva e em uso.
 appearance-background-image-removed = Imagem de fundo apagada. O desenho escolhido antes está em uso.
 appearance-error-background = Escolha um fundo da lista.
