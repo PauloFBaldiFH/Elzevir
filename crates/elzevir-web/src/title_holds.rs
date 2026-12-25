@@ -10,13 +10,14 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::batch::{instances_of, selection};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::opac_lists::MAX_ADDING;
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronQuery};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
+use elzevir_domain::hold_fee::HoldFeeDue;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{
@@ -25,6 +26,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 
 use crate::circulation::{desk_at, desks, now, ok, open, refusal_notices, refused};
+use crate::hold_fee_texts::{self, Reader};
 use crate::opac_holds::item_label;
 use crate::own_list_adding::{Records, records};
 use crate::patron_holds::{Pickup, pickup_of_item};
@@ -119,6 +121,8 @@ impl Typed {
 struct AskedTitle {
     instance: InstanceId,
     title: String,
+    /// What a hold on it costs the patron being served, when it does.
+    fee: Option<String>,
     /// The Items with a barcode.
     items: Vec<Copy>,
 }
@@ -136,6 +140,7 @@ impl AskedTitle {
         HoldTitle {
             instance: self.instance.0,
             title: self.title,
+            fee: self.fee,
             why,
         }
     }
@@ -189,6 +194,7 @@ async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<AskedTit
             titles.push(AskedTitle {
                 instance,
                 title: view.title,
+                fee: None,
                 items: items
                     .into_iter()
                     .filter_map(|item| {
@@ -388,7 +394,7 @@ async fn form(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let (session, patrons, _) = match open(&state, &headers) {
+    let (session, patrons, loans) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -407,14 +413,66 @@ async fn form(
             .inner
             .i18n
             .get_numbers("title-holds-placed", &count)));
+        if let Some(charged) = number("tarifa").filter(|cents| *cents > 0) {
+            let t = &state.inner.i18n;
+            let charged = (HoldFeeDue::Now, Money(i64::from(charged)));
+            shown.notices.push(ok(hold_fee_texts::placed(t, charged)));
+        }
     }
-    choose(&state, (session, patrons), &pairs, shown).await
+    choose(&state, (session, patrons, loans), &pairs, shown).await
+}
+
+/// Says on each title what a hold costs the patron.
+async fn tell_fees(
+    state: &AppState,
+    loans: Arc<dyn LoanDesk>,
+    patron: PatronId,
+    titles: &mut [AskedTitle],
+) {
+    let instances: Vec<InstanceId> = titles.iter().map(|title| title.instance).collect();
+    let (worker, today) = (state.clone(), now(state).date());
+    let read = tokio::task::spawn_blocking(move || {
+        let who = (Reader::Staff, patron, today);
+        hold_fee_texts::of_titles(&worker.inner.i18n, &*loans, who, &instances)
+    });
+    // The fee is told again with the answer to the hold.
+    let fees = read.await.unwrap_or_default();
+    for (title, fee) in titles.iter_mut().zip(fees) {
+        title.fee = fee;
+    }
+}
+
+/// The holds placed by one request.
+#[derive(Clone, Copy)]
+struct Done {
+    holds: usize,
+    /// The fees charged as they were placed.
+    charged: Money,
+}
+
+impl Done {
+    const NONE: Self = Self {
+        holds: 0,
+        charged: Money(0),
+    };
+
+    /// One more hold, with its fee.
+    const fn and(self, fee: Option<(HoldFeeDue, Money)>) -> Self {
+        let now = match fee {
+            Some((HoldFeeDue::Now, Money(cents))) => cents,
+            Some((HoldFeeDue::AtPickup, _)) | None => 0,
+        };
+        Self {
+            holds: self.holds + 1,
+            charged: Money(self.charged.0 + now),
+        }
+    }
 }
 
 /// The page to choose the patron for the titles of `pairs`.
 async fn choose(
     state: &AppState,
-    (session, patrons): (ActiveSession, Arc<dyn PatronDesk>),
+    (session, patrons, loans): (ActiveSession, Arc<dyn PatronDesk>, Arc<dyn LoanDesk>),
     pairs: &[(String, String)],
     mut shown: Shown,
 ) -> Response {
@@ -434,6 +492,9 @@ async fn choose(
     let refusal = shown.notices.iter().any(|notice| notice.refused);
     if !titles.is_empty() {
         shown.picks = served(&session, patrons).await;
+        if let [patron] = shown.picks.as_slice() {
+            tell_fees(state, loans, PatronId(patron.id), &mut titles).await;
+        }
         shown.items = choosable(&titles, &[]);
     }
     let titles = titles.into_iter().map(|title| title.shown(None)).collect();
@@ -482,7 +543,7 @@ async fn place(
         return StatusCode::FORBIDDEN.into_response();
     }
     if named("op").is_none_or(|(_, op)| op != "place") {
-        return choose(&state, (session, patrons), &pairs, Shown::default()).await;
+        return choose(&state, (session, patrons, loans), &pairs, Shown::default()).await;
     }
     let read = async {
         let policy = crate::policy_in_force::read(&state).await?;
@@ -527,26 +588,30 @@ async fn place(
         desk,
     };
     let by = (&session, &loans);
-    let (mut left, mut done) = (Vec::new(), 0_usize);
+    let (mut left, mut done) = (Vec::new(), Done::NONE);
     for title in titles {
         if on_items {
             done = on_each_item(&state, by, &wanted, (&title, &typed.items), &mut items).await;
-            if done < typed.items.len() {
+            if done.holds < typed.items.len() {
                 left.push(title.shown(None));
             }
             continue;
         }
         let through = title.items.first().map(|item| item.barcode.clone());
         match placed(&state, by, &wanted, (through, HoldLevel::Record)).await {
-            Ok(()) => done += 1,
+            Ok(fee) => done = done.and(fee),
             Err(why) => left.push(title.shown(Some(why))),
         }
     }
     if left.is_empty() {
-        let address = format!("{HOLDING}?feitas={done}&leitor={}", patron.0);
+        let (holds, charged) = (done.holds, done.charged.0);
+        let address = format!(
+            "{HOLDING}?feitas={holds}&tarifa={charged}&leitor={}",
+            patron.0
+        );
         return Redirect::to(&address).into_response();
     }
-    let numbers = [("count", u64::try_from(done).unwrap_or(u64::MAX))];
+    let numbers = [("count", u64::try_from(done.holds).unwrap_or(u64::MAX))];
     let said = if on_items {
         shown.items = items;
         "opac-hold-items-placed"
@@ -554,6 +619,10 @@ async fn place(
         "title-holds-some"
     };
     shown.notices.push(refused(t.get_numbers(said, &numbers)));
+    if done.charged.0 > 0 {
+        let charged = (HoldFeeDue::Now, done.charged);
+        shown.notices.push(ok(hold_fee_texts::placed(t, charged)));
+    }
     shown.held_for = Some(patron);
     unplaced(&state, &session, &policy, (left, shown), typed).await
 }
@@ -582,7 +651,7 @@ struct Wanted {
     desk: Option<BranchId>,
 }
 
-/// One Item-level hold on each Item `chosen` of `title`, in order; how many were placed. The
+/// One Item-level hold on each Item `chosen` of `title`, in order; what was placed. The
 /// Items held leave `items`, and the others stay chosen, each with why.
 ///
 /// Koha: `reserve/placerequest.pl` with several `checkitem`
@@ -592,14 +661,14 @@ async fn on_each_item(
     wanted: &Wanted,
     (title, chosen): (&AskedTitle, &[ItemId]),
     items: &mut Vec<HoldItemChoice>,
-) -> usize {
-    let mut done = 0;
+) -> Done {
+    let mut done = Done::NONE;
     for id in chosen {
         let through = title.items.iter().find(|item| item.id == *id);
         let through = through.map(|item| item.barcode.clone());
         match placed(state, by, wanted, (through, HoldLevel::Item)).await {
-            Ok(()) => {
-                done += 1;
+            Ok(fee) => {
+                done = done.and(fee);
                 items.retain(|item| item.id != id.0);
             }
             Err(why) => {
@@ -612,14 +681,14 @@ async fn on_each_item(
     done
 }
 
-/// Places one hold through the barcode given, or says why not; a title without an Item to
+/// Places one hold through the barcode given and gives its fee, or says why not; a title without an Item to
 /// name it by takes none.
 async fn placed(
     state: &AppState,
     (session, loans): (&ActiveSession, &Arc<dyn LoanDesk>),
     wanted: &Wanted,
     (barcode, level): (Option<String>, HoldLevel),
-) -> Result<(), String> {
+) -> Result<Option<(HoldFeeDue, Money)>, String> {
     let t = &state.inner.i18n;
     let Some(barcode) = barcode else {
         return Err(t.get("title-holds-no-item"));
@@ -642,7 +711,8 @@ async fn placed(
     });
     let (actor, loans) = (session.identity.id, Arc::clone(loans));
     match tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await {
-        Ok(Ok(_)) => Ok(()),
+        Ok(Ok(CirculationOutput::HoldPlaced(placed))) => Ok(placed.fee),
+        Ok(Ok(_)) => Ok(None),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             let said: Vec<String> = refusal_notices(t, &refusal)
                 .into_iter()

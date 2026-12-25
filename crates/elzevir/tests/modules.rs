@@ -17,12 +17,15 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use elzevir_app::catalog::CatalogReader as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::modules::ModuleSwitches;
+use elzevir_app::offline::{OfflineDesk as _, SentFile, file_digest};
 use elzevir_app::repository as r;
-use elzevir_app::staff::{Permission, StaffDirectory as _, StaffIdentity, hash_password};
+use elzevir_app::staff::{Permission, StaffDirectory as _, StaffId, StaffIdentity, hash_password};
 use elzevir_data::module::{MODULES, Module};
+use elzevir_domain::offline::{OfflineAct, OfflineLine, identified};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
 use elzevir_web_templates::I18n;
@@ -137,6 +140,9 @@ fn built() -> Site {
         permissions: account.permissions.clone(),
     };
     let instance = publish(&*desk, &identity);
+    let modules = store.module_switches();
+    modules.set(Module::Offline, true);
+    receive_offline(&store, account.id);
     let state = AppState::new(
         Arc::clone(&store) as _,
         Arc::new(NoCounters),
@@ -168,8 +174,9 @@ fn built() -> Site {
     .with_cords(Arc::clone(&store) as _)
     .with_pending(Arc::clone(&store) as _)
     .with_trail(Arc::clone(&store) as _)
-    .with_module_settings(Arc::clone(&store) as _);
-    let modules = store.module_switches();
+    .with_module_settings(Arc::clone(&store) as _)
+    .with_circulation_settings(Arc::clone(&store) as _)
+    .with_offline_desk(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
         app: router(state),
@@ -179,6 +186,26 @@ fn built() -> Site {
         instance,
         _dir: dir,
     }
+}
+
+/// Receives a file of an offline desk with one line, so that both have an address.
+fn receive_offline(store: &ElzevirStore, actor: StaffId) {
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    let line = OfflineLine {
+        at: jiff::civil::date(2026, 12, 1).at(10, 0, 0, 0),
+        act: OfflineAct::Return {
+            barcode: "not-there".to_owned(),
+        },
+    };
+    let file = SentFile {
+        branch,
+        digest: file_digest(b"fictional"),
+        lines: identified(branch, vec![line]),
+        read: 1,
+        unread: 0,
+        at: jiff::Zoned::now(),
+    };
+    store.receive(actor, file).unwrap();
 }
 
 /// Publishes a deposit of the first record and gives the number of its Instance.
@@ -253,6 +280,9 @@ impl Site {
 
     /// An address of `route`, with the numbers of what the library has.
     fn address(&self, route: &str) -> String {
+        if route.starts_with("/equipe/circulacao/offline") {
+            return route.replace("{file}", "1").replace("{line}", "1");
+        }
         let hex = |id: u128| format!("{id:032x}");
         let address = route
             .replace("{instance}", &self.instance.to_string())
@@ -308,9 +338,9 @@ async fn each_address_of_a_module_that_is_off_never_existed() {
     }
     for info in MODULES {
         site.modules.set(info.module, false);
-        let hub = hub_page(info.hub);
+        let hub = info.hub.map(hub_page);
         let addresses = info.routes.iter().map(|route| site.address(route));
-        for address in addresses.chain([hub]) {
+        for address in addresses.chain(hub) {
             for who in [site.admin.as_str(), ""] {
                 for method in ["GET", "HEAD", "POST", "DELETE"] {
                     let answer = site.send(method, &address, who, "").await;
@@ -347,6 +377,34 @@ fn hub_page(key: &str) -> String {
         .find(|hub| hub.get("key").unwrap() == key)
         .unwrap();
     hub.get("route").unwrap().as_str().unwrap().to_owned()
+}
+
+/// What only the offline desks put in a page.
+const OFFLINE_MARKS: [&str; 3] = [
+    "/equipe/circulacao/offline",
+    "offline_operations",
+    "offline_oldest_days",
+];
+
+/// The pages that would name the offline desks say nothing of them while they are off
+/// (docs/specs/circulation/offline.md, item 27).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_other_pages_say_nothing_of_offline_desks_that_are_off() {
+    let site = site().await;
+    let pages = [
+        ("/equipe/modulo/circulacao", 0),
+        ("/equipe/admin/perfis", 1),
+        ("/equipe/admin/escolhas", 2),
+    ];
+    for on in [false, true] {
+        site.modules.set(Module::Offline, on);
+        for (page, mark) in pages {
+            let answer = site.get(page).await;
+            assert_eq!(answer.status, StatusCode::OK, "{page}");
+            let mark = OFFLINE_MARKS.get(mark).unwrap();
+            assert_eq!(answer.body.contains(mark), on, "{mark} in {page}");
+        }
+    }
 }
 
 /// What only the repository puts in a page.

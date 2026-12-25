@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Suggestions while someone types (docs/specs/interface/bar-suggestions.md), under any field
-// that says where to ask for them in `data-suggest`: the top bar's and the OPAC's.
+// that says where to ask for them in `data-suggest`: the top bar's, the OPAC's and the search of patrons.
 // They never touch the text, the focus or what Enter does: only an arrow key marks a
 // suggestion, and any other key of the text takes the mark away, so a barcode reader, which
 // types and presses Enter, always sends its reading.
@@ -17,7 +17,7 @@
 
   const suggests = (target) => target instanceof HTMLInputElement && target.dataset.suggest !== undefined;
   const field = () => current;
-  const holderOf = (input) => input?.closest(".search-field");
+  const holderOf = (input) => input?.closest(".search-field, .suggest-box");
   const list = () => document.getElementById("bar-suggestions");
   const options = () => [...(list()?.querySelectorAll('[role="option"]') ?? [])];
   const scope = () => document.querySelector('.topbar input[name="escopo"]:checked')?.value ?? "";
@@ -131,7 +131,7 @@
       const found = options();
       if (found.length === 0 || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        // The arrows may also belong to a list of the page, which waits while this one is open.
+        // The arrows also walk the list of patrons below, which waits while this one is open.
         event.preventDefault();
         event.stopImmediatePropagation();
         // The place after the last is the text itself, with nothing marked.

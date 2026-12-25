@@ -190,9 +190,10 @@ pub(crate) struct RulesParams {
 }
 
 impl RulesParams {
-    fn scope(&self) -> RuleScopeKey {
+    /// The scope asked for, at the branch the page opens at.
+    fn scope(&self, branch: Option<BranchId>) -> RuleScopeKey {
         RuleScopeKey {
-            branch: chosen(self.branch).map(BranchId),
+            branch,
             category: chosen(self.category).map(PatronCategoryId),
             policy: chosen(self.policy).map(PolicyId),
         }
@@ -217,8 +218,13 @@ pub(crate) async fn rules(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, book)) => {
+            let branch =
+                crate::active_branch::rules_open_at(&state, &session, params.branch, |policy| {
+                    policy.loan_rules_at_session_branch().value
+                })
+                .await;
             let shown = Shown {
-                scope: params.scope(),
+                scope: params.scope(branch),
                 typed: None,
                 loss: None,
                 saved: params.saved.is_some(),

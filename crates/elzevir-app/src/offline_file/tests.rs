@@ -316,3 +316,30 @@ proptest! {
         }
     }
 }
+
+/// Item 33: the spreadsheet handed out is one the reader takes, with nothing in it.
+#[test]
+fn the_blank_spreadsheet_is_read_back() {
+    let blank = BlankSheet {
+        name: "Balcão & rede".to_owned(),
+        headings: ["Horário", "Operação", "Cartão", "Código ou valor"].map(str::to_owned),
+        acts: ["Empréstimo", "Devolução", "Pagamento"].map(str::to_owned),
+    };
+    let book = blank.xlsx().unwrap();
+    assert_eq!(
+        read(&book, &words(), DateForm::DayMonthYear),
+        Err(FileRefusal::Empty)
+    );
+    let mut zip = zip::ZipArchive::new(Cursor::new(book)).unwrap();
+    let mut part = |name: &str| {
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut zip.by_name(name).unwrap(), &mut text).unwrap();
+        text
+    };
+    let sheet = part("xl/worksheets/sheet1.xml");
+    // Text in every cell of the four columns keeps the zeros of a barcode.
+    assert!(sheet.contains(r#"<col min="1" max="4" width="24" style="1""#));
+    assert!(part("xl/styles.xml").contains(r#"<xf numFmtId="49" fontId="0""#));
+    assert!(sheet.contains(r#"<formula1>"Empréstimo,Devolução,Pagamento"</formula1>"#));
+    assert!(part("xl/workbook.xml").contains("Balcão &amp; rede"));
+}

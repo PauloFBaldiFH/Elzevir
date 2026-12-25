@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The session's active branch, with two fictional branches (interface §22 item 2;
-//! docs/specs/operations/staff-profiles.md, items 50 to 60; evolution roadmap
+//! docs/specs/operations/staff-profiles.md, items 50 to 61; evolution roadmap
 //! items W2-02 and R-02).
 
 use std::net::SocketAddr;
@@ -318,5 +318,65 @@ fn a_session_starts_by_the_network_of_the_computer_or_at_the_branch_asked_for() 
         .and_then(|cookie| cookie.split(';').next())
         .unwrap();
     assert_eq!(started(&format!("Cookie: {cookie}\r\n")), first);
+    drop(server);
+}
+
+#[test]
+fn the_rules_open_at_the_branch_of_the_session_when_the_library_chooses() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "adm".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out(
+                [
+                    Permission::StaffInterface,
+                    Permission::System,
+                    Permission::CirculationPolicy,
+                    Permission::NoticesPolicy,
+                ]
+                .into(),
+            ),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let bar = request(address, "GET", "/equipe/barra?escopo=", &adm, "");
+    let here = branch_id(&bar, header_branch(&bar)).to_owned();
+    // The branch each page has open, in its own list of branches.
+    let opened = |path: &str| {
+        let page = request(address, "GET", path, &adm, "");
+        assert_status(&page, 200);
+        let (_, list) = page.split_once(r#"name="branch""#).unwrap();
+        let (list, _) = list.split_once("</select>").unwrap();
+        list.split("<option ")
+            .find(|option| option.contains(" selected"))
+            .and_then(|option| option.split_once("value=\""))
+            .and_then(|(_, rest)| rest.split('"').next())
+            .unwrap_or("0")
+            .to_owned()
+    };
+    let screens = [
+        (
+            "/equipe/admin/regras",
+            "staff.accounts.loan_rules_at_session_branch",
+        ),
+        (
+            "/equipe/admin/avisos",
+            "staff.accounts.overdue_notices_at_session_branch",
+        ),
+    ];
+    for (path, choice) in screens {
+        assert_eq!(opened(path), "0", "{path}");
+        save_choice(address, &adm, choice, "yes");
+        assert_eq!(opened(path), here, "{path}");
+        // An address that says every branch is followed as it is.
+        assert_eq!(opened(&format!("{path}?branch=0")), "0", "{path}");
+    }
     drop(server);
 }

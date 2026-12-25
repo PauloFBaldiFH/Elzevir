@@ -178,8 +178,13 @@ pub(crate) async fn notices(
 ) -> Response {
     match open(&state, &headers) {
         Ok((session, book)) => {
+            let branch =
+                crate::active_branch::rules_open_at(&state, &session, params.branch, |policy| {
+                    policy.overdue_notices_at_session_branch().value
+                })
+                .await;
             let shown = Shown {
-                branch: chosen(params.branch).map(BranchId),
+                branch,
                 category: chosen(params.category).map(PatronCategoryId),
                 typed: None,
                 typed_text: None,

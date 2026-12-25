@@ -151,6 +151,7 @@ impl RunTools for Tools {
                     t: &state.inner.i18n,
                     reader,
                     identity: &session.identity,
+                    modules: state.module_switches(),
                 });
                 let mut references = lock(&references);
                 Toolbox {

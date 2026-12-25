@@ -52,6 +52,15 @@ fn staff_links(page: &str) -> Vec<String> {
     links
 }
 
+/// Switches on every module, so that the screens of each one are there to be read.
+fn every_module_on(data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    for info in elzevir_data::module::MODULES {
+        db.execute("INSERT INTO module_settings VALUES (?1, 1, 1)", [info.key])
+            .unwrap();
+    }
+}
+
 /// The library of the other tests, an account with every permission and one that may only
 /// sign in.
 fn with_accounts(data: &Path) {

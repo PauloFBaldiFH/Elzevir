@@ -1,0 +1,45 @@
+{# One line that waits for a person (docs/specs/circulation/offline.md, item 32). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries offline">
+<h1 tabindex="-1"{% if decision.is_none() %} autofocus{% endif %}>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<section aria-labelledby="offline-wrote">
+<h2 id="offline-wrote">{{ t.get("offline-wrote") }}</h2>
+<dl class="card-summary">{% for fact in wrote %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{% if let Some(url) = fact.url %}<a href="{{ url }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd></div>{% endfor %}</dl>
+</section>
+<section aria-labelledby="offline-why">
+<h2 id="offline-why">{% if decision.is_some() %}{{ t.get("offline-why") }}{% else %}{{ t.get("offline-state") }}{% endif %}</h2>
+<ul>{% for line in why %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+{% if !now.is_empty() %}
+<section aria-labelledby="offline-now">
+<h2 id="offline-now">{{ t.get("offline-now") }}</h2>
+<dl class="card-summary">{% for fact in now %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{% if let Some(url) = fact.url %}<a href="{{ url }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd></div>{% endfor %}</dl>
+</section>
+{% endif %}
+{% if let Some(decision) = decision %}
+<form method="post" action="{{ url }}" class="content-form" data-unsaved autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="aplicar">
+  <h2>{{ t.get("offline-apply-title") }}</h2>
+  {% if let Some(card) = decision.card %}<label>{{ t.get("offline-card") }} <input type="text" name="cartao" value="{{ card.value }}" maxlength="32"{% if card.wrong %} aria-invalid="true" autofocus{% endif %}></label>{% endif %}
+  {% if let Some(barcode) = decision.barcode %}<label>{{ t.get("offline-barcode") }} <input type="text" name="codigo" value="{{ barcode.value }}" maxlength="64"{% if barcode.wrong %} aria-invalid="true" autofocus{% endif %}></label>{% endif %}
+  {% if !decision.accepts.is_empty() %}<fieldset><legend>{{ t.get("offline-accept") }}</legend>
+  {% for accept in decision.accepts %}<label><input type="checkbox" name="aceito" value="{{ accept.key }}"{% if accept.ticked %} checked{% endif %}{% if loop.first && !decision.has_wrong_field() %} autofocus{% endif %}> {{ accept.label }}</label>{% endfor %}
+  </fieldset>{% endif %}
+  <div class="form-actions"><button type="submit"{% if decision.accepts.is_empty() && !decision.has_wrong_field() %} autofocus{% endif %}>{{ t.get("offline-apply") }}</button></div>
+</form>
+<form method="post" action="{{ url }}" class="content-form" data-unsaved autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="encerrar">
+  <h2>{{ t.get("offline-close-title") }}</h2>
+  <p class="form-hint" id="offline-close-hint">{{ t.get("offline-close-hint") }}</p>
+  <label>{{ t.get("offline-reason") }} <textarea name="motivo" rows="2" maxlength="500" required aria-describedby="offline-close-hint"{% if decision.reason_wrong %} aria-invalid="true"{% endif %}>{{ decision.reason }}</textarea></label>
+  <div class="form-actions"><button type="submit" class="quiet">{{ t.get("offline-close") }}</button></div>
+</form>
+{% endif %}
+<p><a href="{{ list_url }}">{{ t.get("offline-title") }}</a> · <a href="{{ file_url }}">{{ t.get("offline-see-file") }}</a></p>
+</div>
+{% endblock %}

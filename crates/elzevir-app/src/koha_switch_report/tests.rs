@@ -143,7 +143,7 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         rules: vec![
             rule(1, "maxissueqty", "5"),
             rule(2, "note", "Fictional note"),
-            rule(3, "hold_fee", "1.50"),
+            rule(3, "rentaldiscount", "10"),
             rule(4, "recalls_allowed", "2"),
             rule(6, "maxissueqty", "3"),
         ],

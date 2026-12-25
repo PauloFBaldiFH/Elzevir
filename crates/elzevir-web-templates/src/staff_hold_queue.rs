@@ -14,6 +14,8 @@ pub struct StaffHoldQueues<'a> {
     pub t: &'a I18n,
     /// How many titles have a queue, in one sentence.
     pub summary: String,
+    /// The way to the long queues alone, or back to every one; none when no queue is long.
+    pub long: Option<QueuesShown>,
     /// "Titles 1 to 50 of 120", when there is any.
     pub range: Option<String>,
     /// The orders offered: address, name, and whether it is the one shown.
@@ -24,6 +26,15 @@ pub struct StaffHoldQueues<'a> {
     pub previous_url: Option<String>,
     /// The next page, when there is one.
     pub next_url: Option<String>,
+}
+
+/// A link to the other set of queues: the long ones, or every one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuesShown {
+    /// Its address.
+    pub url: String,
+    /// What it shows.
+    pub text: String,
 }
 
 /// A title with a queue.
@@ -39,6 +50,8 @@ pub struct QueuedTitleView {
     pub queued: u32,
     /// Items in circulation.
     pub copies: u32,
+    /// How many more Items a long queue asks for.
+    pub to_buy: Option<u32>,
     /// The day the oldest hold was placed, as shown.
     pub oldest: String,
 }

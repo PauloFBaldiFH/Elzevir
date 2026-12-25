@@ -4,6 +4,7 @@
 
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldId};
+use elzevir_domain::hold_queue::{HoldsPerItem, items_to_buy};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,45 @@ pub struct QueuedTitle {
     pub copies: u32,
     /// The day the oldest hold of the queue was placed.
     pub oldest: Date,
+}
+
+impl QueuedTitle {
+    /// How many more Items would bring the queue down to `long_past` holds for each; `None`
+    /// when it is not long (item 61).
+    #[must_use]
+    pub fn to_buy(&self, long_past: HoldsPerItem) -> Option<u32> {
+        items_to_buy(self.queued, self.copies, long_past)
+    }
+}
+
+/// Every title with holds in its queue, read together with the number that calls one long.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedTitles {
+    /// The titles.
+    pub titles: Vec<QueuedTitle>,
+    /// The holds for each Item above which the library calls a queue long (item 61).
+    pub long_past: HoldsPerItem,
+}
+
+impl QueuedTitles {
+    /// How many of the queues are long.
+    #[must_use]
+    pub fn long(&self) -> usize {
+        self.titles
+            .iter()
+            .filter(|title| title.to_buy(self.long_past).is_some())
+            .count()
+    }
+
+    /// The titles, or only those whose queue is long.
+    #[must_use]
+    pub fn kept(self, only_long: bool) -> Vec<QueuedTitle> {
+        let long_past = self.long_past;
+        self.titles
+            .into_iter()
+            .filter(|title| !only_long || title.to_buy(long_past).is_some())
+            .collect()
+    }
 }
 
 /// The order of the titles.
@@ -167,6 +207,8 @@ pub struct TitleQueue {
     pub set_aside: Vec<TitleHold>,
     /// The queue, in order.
     pub queue: Vec<TitleHold>,
+    /// The holds for each Item above which the library calls a queue long (item 61).
+    pub long_past: HoldsPerItem,
 }
 
 impl TitleQueue {
@@ -180,6 +222,13 @@ impl TitleQueue {
     #[must_use]
     pub fn queued(&self) -> u32 {
         u32::try_from(self.queue.len()).unwrap_or(u32::MAX)
+    }
+
+    /// How many more Items would bring the queue down to [`Self::long_past`] holds for each;
+    /// `None` when it is not long (item 61).
+    #[must_use]
+    pub fn to_buy(&self) -> Option<u32> {
+        items_to_buy(self.queued(), self.in_circulation(), self.long_past)
     }
 
     /// Page `asked` of the queue, of every pickup branch or of `pickup` alone; each hold
@@ -293,6 +342,24 @@ mod tests {
     }
 
     #[test]
+    fn the_number_chosen_says_which_queues_are_long() {
+        let read = |limit| QueuedTitles {
+            titles: vec![title(1, 4, 4, 9), title(2, 3, 1, 3), title(3, 1, 0, 20)],
+            long_past: HoldsPerItem::chosen(limit),
+        };
+        let long = |limit| {
+            read(limit)
+                .kept(true)
+                .iter()
+                .map(|title| title.instance.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!((long(3), read(3).long()), (vec![3], 1));
+        assert_eq!((long(2), read(2).long()), (vec![2, 3], 2));
+        assert_eq!(read(2).kept(false).len(), 3);
+    }
+
+    #[test]
     fn a_page_past_the_end_is_the_last_one() {
         let titles: Vec<_> = (1..=51).map(|id| title(id, 1, 1, 1)).collect();
         let last = titles_page(titles.clone(), TitleOrder::Longest, 9);
@@ -327,6 +394,7 @@ mod tests {
             author: None,
             copies: Vec::new(),
             set_aside: Vec::new(),
+            long_past: HoldsPerItem::chosen(3),
             queue: (1..=120)
                 .map(|n| hold(i64::from(n), n, i64::from(2 - n % 2)))
                 .collect(),
