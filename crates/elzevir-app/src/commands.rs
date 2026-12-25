@@ -1524,22 +1524,14 @@ impl WriteCommand {
             Self::Invoices(command) => invoice_permission(command),
             Self::PurchaseFiles(command) => command.permission(),
             Self::PurchaseFields(command) => command.permission(),
-            // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
-            // then checks the basket (late-orders.md, item 6).
-            Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
-            // Koha: `acquisition.order_receive`, which `lateorders.pl` asks
-            // (late-orders.md, item 8).
-            Self::LateOrders(_) => Permission::ReceiveOrders,
+            Self::LateOrders(command) => command.permission(),
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             // The switch runs with no staff member, as the rest of the switch does.
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             Self::Catalog(command) => catalog_permission(command),
-            // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
-            Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
-            // Koha: `acquisition.period_manage` (budgets.md, item 15).
-            Self::Budgets(_) => Permission::Budgets,
+            Self::Budgets(command) => command.permission(),
             Self::Subscriptions(command) => subscription_permission(command),
             // Koha: `serials.routing` (routing-lists.md, item 6).
             Self::RoutingLists(_) => Permission::RoutingLists,
@@ -1579,11 +1571,7 @@ impl WriteCommand {
             Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
             Self::Offline(_) => Permission::OfflineOperations,
-            // The registers are of who keeps what the library charges, and their sessions of
-            // who receives payments, until the module brings its own (cash-register.md,
-            // item 32).
-            Self::Cash(command) if command.keeps_registers() => Permission::MoneyPolicy,
-            Self::Cash(_) => Permission::ReceivePayments,
+            Self::Cash(command) => command.permission(),
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,

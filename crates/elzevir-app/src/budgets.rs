@@ -158,6 +158,19 @@ impl BudgetCommand {
             Self::AddFund { .. } | Self::EditFund { .. } | Self::DeleteFund { .. }
         )
     }
+
+    /// The permission it needs (budgets.md, item 15).
+    ///
+    /// Koha: `acquisition.budget_manage` and `budget_manage_all` for a fund,
+    /// `acquisition.period_manage` for the rest.
+    #[must_use]
+    pub const fn permission(&self) -> crate::staff::Permission {
+        if self.changes_a_fund() {
+            crate::staff::Permission::Funds
+        } else {
+            crate::staff::Permission::Budgets
+        }
+    }
 }
 
 /// What a budget write did.

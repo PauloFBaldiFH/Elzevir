@@ -6,7 +6,7 @@ use elzevir_domain::catalog::{BranchId, Money};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::SendId;
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most characters of a register's name.
 pub const MAX_NAME_CHARS: usize = 100;
@@ -190,10 +190,15 @@ impl CashCommand {
         }
     }
 
-    /// Whether it changes the list of registers, and not a session.
+    /// The permission it needs. The registers are of who keeps what the library charges, and
+    /// their sessions of who receives payments, until the module brings its own
+    /// (docs/specs/circulation/cash-register.md, item 32).
     #[must_use]
-    pub const fn keeps_registers(&self) -> bool {
-        matches!(self, Self::AddRegister { .. } | Self::ChangeRegister { .. })
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::AddRegister { .. } | Self::ChangeRegister { .. } => Permission::MoneyPolicy,
+            _ => Permission::ReceivePayments,
+        }
     }
 
     /// The command as stored: its texts trimmed and its amounts checked.
@@ -551,7 +556,6 @@ mod tests {
         use std::collections::BTreeSet;
 
         use crate::commands::WriteCommand;
-        use crate::staff::Permission;
 
         let add = WriteCommand::Cash(CashCommand::AddRegister {
             desk: BranchId(7),
