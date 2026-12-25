@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_domain::language::Language;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{StaffDirectoryError, StaffId};
@@ -72,6 +73,36 @@ impl OpeningView {
     }
 }
 
+/// What the desk says by sound, besides in words (item 25).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sound {
+    /// Only what needs attention: a refusal, a hold to set aside.
+    Attention,
+    /// That, and another sound for what went well.
+    Every,
+}
+
+impl Sound {
+    /// Every choice an account may make in place of silence.
+    pub const ALL: [Self; 2] = [Self::Attention, Self::Every];
+
+    /// Its stored name, which is also the name the pages use.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Attention => "attention",
+            Self::Every => "every",
+        }
+    }
+
+    /// The choice stored as `name`.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|sound| sound.as_str() == name)
+    }
+}
+
 /// An account's preferences, whole: saving replaces what was stored. What is `None` was not
 /// chosen and follows the standard.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +113,12 @@ pub struct Preferences {
     pub density: Option<Density>,
     /// The view of the screens that have two.
     pub opening_view: Option<OpeningView>,
+    /// The language of the staff interface; the library's when not chosen.
+    #[serde(default)]
+    pub language: Option<Language>,
+    /// What the desk says by sound; nothing when not chosen.
+    #[serde(default)]
+    pub sound: Option<Sound>,
 }
 
 /// What is stored for an account.
@@ -182,6 +219,10 @@ mod tests {
         for view in OpeningView::ALL {
             assert_eq!(OpeningView::parse(view.as_str()), Some(view));
         }
+        for sound in Sound::ALL {
+            assert_eq!(Sound::parse(sound.as_str()), Some(sound));
+        }
+        assert_eq!(Sound::parse("none"), None);
         assert_eq!(Density::parse("full"), None);
         assert_eq!(OpeningView::parse(""), None);
     }

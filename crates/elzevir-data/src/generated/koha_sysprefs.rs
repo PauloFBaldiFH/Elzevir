@@ -5122,14 +5122,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "en",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "StaffLangSelectorMode",
         default: "footer",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "StaffLoginLibraryBasedOnIP",

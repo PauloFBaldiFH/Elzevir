@@ -1441,7 +1441,10 @@ const MIGRATIONS: &[&str] = &[
     // searches (searches-without-result.md, items 19 and 23), a column added by
     // `missed_searches::add_days_column` when missing.
     include_str!("no_results_blocks.sql"),
-    // 354: the place of the blocks of the closed OPAC, and whether it is closed
+    // 354: the language and the sound of each staff account (account-preferences.md, items 25
+    // to 30), columns that `staff_preferences::add_language_and_sound` adds when missing.
+    "SELECT 1;",
+    // 355: the place of the blocks of the closed OPAC, and whether it is closed
     // (maintenance.md, items 1 and 3), a column added by
     // `circulation_settings::add_maintenance_column`.
     include_str!("maintenance_blocks.sql"),
@@ -1651,7 +1654,7 @@ const RENEWED_NOTICE_VERSION: i64 = 312;
 const OPAC_LANGUAGES_VERSION: i64 = 313;
 
 /// The migration that adds whether the OPAC is closed for maintenance.
-const OPAC_MAINTENANCE_VERSION: i64 = 354;
+const OPAC_MAINTENANCE_VERSION: i64 = 355;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
@@ -1685,6 +1688,8 @@ const RENEWAL_CHOICES_VERSION: i64 = 344;
 const HOLD_PLACES_VERSION: i64 = 351;
 /// The migration of the period of the searches without a result (W4-09).
 const MISSED_DAYS_VERSION: i64 = 353;
+/// The migration of the language and the sound of each staff account (W4-08).
+const STAFF_LANGUAGE_VERSION: i64 = 354;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2068,6 +2073,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_hold_note_columns(connection)?;
         }
         MISSED_DAYS_VERSION => crate::missed_searches::add_days_column(connection)?,
+        STAFF_LANGUAGE_VERSION => {
+            crate::staff_preferences::add_language_and_sound(connection)?;
+        }
         _ => {}
     }
     Ok(())

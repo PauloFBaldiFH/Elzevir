@@ -438,6 +438,13 @@ fn library_notes(state: &AppState, drafts: &Drafts, record: &LineRecord) -> Vec<
 
 fn library_note(found: InLibrary) -> LibraryNote {
     let work = found.work.id.0;
+    let beside = format!("/equipe/acervo/instancia/{}/comparar", found.instance.0);
+    let comparison = match found.tie {
+        Tie::SameInstance => Some(beside),
+        // Another Instance of the same Work: only the Work is one with it.
+        Tie::SameWork | Tie::LanguageUnsaid | Tie::TitleOnly => Some(format!("{beside}?so=obra")),
+        Tie::OtherLanguage => None,
+    };
     let (why_key, offer) = match found.tie {
         Tie::SameInstance => ("draft-tie-instance", None),
         Tie::SameWork => (
@@ -475,6 +482,7 @@ fn library_note(found: InLibrary) -> LibraryNote {
             .join(" · "),
         page: family_page(found.work.family),
         offer,
+        comparison,
     }
 }
 

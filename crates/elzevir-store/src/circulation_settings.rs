@@ -860,7 +860,7 @@ pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
 
-/// Migration 354: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
+/// Migration 355: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
 /// the row of the OPAC, when it lacks the column.
 pub(crate) fn add_maintenance_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(

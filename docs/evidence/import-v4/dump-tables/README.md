@@ -8,7 +8,7 @@ Exit class N2. Every dump here is fictional.
 | File | Dump it reads | Independent reader |
 | --- | --- | --- |
 | `tramavelho-q7.tsv` | `tools/schema-discovery/tramavelho-q7/input/dump.sql`, 9 tables, 7,150 rows | [`mysql_to_csv.py`](../holdout/mysql_to_csv.py) |
-| `synthetic.tsv` | `stored.dump`, `zlib.dump` and `piped.dump` of [step 5c](../pgdmp/README.md), 4 tables, 703 rows | `pg_restore -f` 17.10 |
+| `synthetic.tsv` | `stored.dump`, `zlib.dump`, `piped.dump` and, since 6a.3, `restored.sql` of [step 5c](../pgdmp/README.md), 4 tables, 703 rows | `pg_restore -f` 17.10 |
 | `biblivre_teste.tsv` | `samples-import-tool/biblivre-lab/biblivre_teste.dump`, 61 tables, 11,868 rows | `pg_restore -f` 17.10 |
 
 `oracle.py` writes one line per table: its columns, its rows and the SHA-256

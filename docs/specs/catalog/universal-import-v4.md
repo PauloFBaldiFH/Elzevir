@@ -139,10 +139,45 @@ per COPY. It accepts simple ASCII identifiers, including quoted and
 schema-qualified ones. It validates column count and order in each block.
 It accepts UTF-8 headers and explicit UTF-8 declarations, LF/CRLF, tab
 delimiters, and textual escapes in values, including literal backslash and a
-tab encoded as `\t`. Multiline SQL literals, functions, modified layouts,
-CSV/binary data, and physical continuations require another reader or export.
-DDL statements are structural evidence. The inventory disregards recognized
-auxiliary pg_dump metadata.
+tab encoded as `\t`. Modified layouts, CSV/binary data, and physical
+continuations require another reader or export. DDL statements are structural
+evidence. Every other statement is stepped over, as the next section says.
+
+### Text of a current `pg_dump` (6a.3)
+
+[ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md), decision 7
+(Paulo, 2026-12-25). The same reader takes the whole text that `pg_dump` and
+`pg_restore -f` write, functions, triggers, views and settings included, and
+gives the same rows as the custom archive. It reads table declarations and
+COPY blocks, and never runs anything.
+
+1. **Where a statement ends.** At a `;`, as `psql` finds it: one inside
+   `'...'`, `E'...'` with its backslashes, `"..."`, a dollar-quoted body, a
+   `--` or nested `/* */` comment, parentheses, or the `BEGIN ATOMIC ... END`
+   body of a function ends nothing. Text in there that looks like a COPY
+   block is not one.
+2. **Stepped over whole:** every statement that is not named below, of any
+   length, and the `\restrict` and `\unrestrict` lines between statements,
+   which `pg_dump` writes since August 2025. Large objects are counted by the
+   call that creates them, as in the archive.
+3. **Refused by name, with the line,** because the rows would read
+   differently: an encoding other than UTF-8, `standard_conforming_strings`
+   off, a `search_path` other than the empty one, `RESET`, and a rename or a
+   change of schema of a table.
+4. **Refused by name, with the line,** because rows would be missing or
+   wrong without a word: `INSERT` (`pg_dump --inserts`), `UPDATE`, `DELETE`,
+   `MERGE`, `TRUNCATE`, `WITH`, `DO`, `CALL`, `EXECUTE` and `ROLLBACK`, a
+   `DROP` after a table, `CREATE TABLE ... AS`, a query that calls anything
+   outside `pg_catalog`, and every other `psql` command, such as `\connect`.
+   Changes to `pg_catalog` itself, which `pg_dump` writes for statistics, are
+   stepped over.
+5. **Declarations.** The name counts, with its schema; `UNLOGGED`,
+   `INHERITS`, `PARTITION BY` and options after the columns are taken. The
+   columns come from the COPY block. A declaration or COPY header over 64 KiB
+   is refused.
+6. **Not covered.** `pg_dump` before March 2018 names tables without their
+   schema after a `SET search_path`, and is refused by point 3. A table
+   without any column has no column list in its COPY and is refused.
 
 ## PostgreSQL custom archive (5c)
 
@@ -245,7 +280,8 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
 
 1. **Which dumps.** The PostgreSQL archive of 5c, the text COPY subset the
    inventory accepts, and the SQL VALUES files the structural inventory
-   accepts (`mysqldump`). The archive is known by its first bytes; a text
+   accepts (`mysqldump`). The text of a current `pg_dump` is one of the COPY
+   dumps since 6a.3. The archive is known by its first bytes; a text
    dump is read as COPY when its first 64 KiB have a line that starts with
    `COPY ` or name a PostgreSQL dump, and as SQL VALUES otherwise. The
    answer names the reader used.
@@ -286,6 +322,26 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
    staging quota, and removed when the set is ready or fails; the set is
    limited to 512 MiB like any other. The dump is not changed and keeps its
    own removal date.
+9. **On the staff screen (6a.2).** A set whose files may hold a dump (their
+   format was not recognized as records or a table) offers **See the tables
+   of the dump**, `GET /equipe/acervo/importar/{id}/tabelas?member=N`. The
+   page lists every table with its rows, how many there are in all, and its
+   columns folded under each one; the operator marks tables, and the columns
+   that stay out. A table without column names has no mark, and a column that
+   some rows do not state says that it has to stay out. The same address by
+   `POST` stages the set as the command does, byte for byte, with the page's
+   revision. A refusal (nothing marked, more than 64 tables, or what points
+   3 and 6 refuse) makes no set, says why and what to do next, and gives the
+   page back with everything that was marked.
+10. **Deleting the dump.** The new set opens with an offer to delete the set
+    that holds the dump, naming every file that goes with it and the day the
+    daily removal would delete it. Only the set whose member has the dump's
+    SHA-256 can be deleted from there, and only that one: the chosen tables
+    stay. The offer is made once, when the set is made; the dump's own page
+    can delete it at any time.
+11. **Tables of a dump captured for patrons or authorities** stay in a set of
+    that class, and the page goes on to that class's import. As on the command
+    line, this needs the permissions of a source set.
 
 ## Integration with native authorities
 
