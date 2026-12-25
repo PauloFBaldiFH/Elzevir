@@ -48,10 +48,10 @@ impl Library {
              INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
              VALUES (1, {}, 1, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]',
                      '2026-12-15T23:59:00-03:00[America/Sao_Paulo]', 0)",
-            patrons[4].0
+            patrons.get(4).unwrap().0
         ));
-        self.owes(patrons[9], 350, ManualKind::Charge);
-        self.close(patrons[20], 5).unwrap();
+        self.owes(*patrons.get(9).unwrap(), 350, ManualKind::Charge);
+        self.close(*patrons.get(20).unwrap(), 5).unwrap();
         (cards, patrons)
     }
 }

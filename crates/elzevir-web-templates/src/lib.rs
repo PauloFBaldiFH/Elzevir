@@ -18,6 +18,10 @@ mod staff_repository;
 pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
+pub use staff_discharge_class::{
+    DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
+    StaffDischargeClass, StaffDischargeClassNew,
+};
 pub use staff_discharge_requests::{DischargeRequestRow, StaffDischargeRequests};
 pub use staff_discharges::{
     DischargeRequested, DischargeRow, DischargeWork, StaffDischarges, StoppedBy,
@@ -128,6 +132,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharge_class;
 mod staff_discharge_requests;
 mod staff_discharges;
 mod staff_enrolments_ending;

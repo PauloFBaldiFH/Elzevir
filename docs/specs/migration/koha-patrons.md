@@ -83,5 +83,5 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 
 ## 5. Deviations
 
-- `MANUAL` and `DISCHARGE` become suspensions (item 14). Koha's discharge (`DISCHARGE`) blocks the patron after they return everything. In Elzevir the patron remains suspended until staff lift it, with the same effect at the desk. The discharge itself is reopened by decisions E9 and F-15 (roadmap item `Q-01`); until that item is delivered, the switch brings the restriction and not the statement.
+- `MANUAL` and `DISCHARGE` become restrictions the staff placed (item 14). Koha's `DISCHARGE` blocks the patron after they return everything; here it comes with the statement that placed it, and leaves by the reversal of that statement ([discharge](../circulation/discharge.md), items 25 and 25a).
 - `privacy = 1` (the Koha default, which retains history) becomes "do not retain" because Elzevir keeps history only with consent.

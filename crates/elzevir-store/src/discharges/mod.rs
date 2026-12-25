@@ -20,6 +20,7 @@ use elzevir_app::discharges::{
     IssueDischarge, PatronRequests, Reversal, ReverseDischarge, WaitingDischarges,
 };
 use elzevir_app::holds::{HoldCancellation, HoldId};
+use elzevir_app::koha_migration::KohaDischarge;
 use elzevir_app::patron_batches::BatchId;
 use elzevir_app::restrictions::RestrictionId;
 use elzevir_domain::catalog::Money;
@@ -360,6 +361,32 @@ fn reopen(connection: &Connection, patron: PatronId, found: &Issued) -> rusqlite
         )?;
     }
     Ok(())
+}
+
+/// The rows of a patron who comes from Koha, all closings and with no code; `closing` is the
+/// restriction of the one still in force (items 25 and 25a).
+pub(crate) fn migrate(
+    connection: &Connection,
+    patron: PatronId,
+    rows: &[KohaDischarge],
+    closing: Option<i64>,
+) -> rusqlite::Result<usize> {
+    let mut insert = connection.prepare_cached(
+        "INSERT INTO patron_discharges
+             (patron_id, kind, requested_at, issued_at, reversed_at, restriction_id)
+         VALUES (?1, 'closing', ?2, ?3, ?4, ?5)",
+    )?;
+    for row in rows {
+        let holds = row.issued.is_some() && row.reversed.is_none();
+        insert.execute(params![
+            patron.0,
+            row.asked,
+            row.issued,
+            row.reversed,
+            closing.filter(|_| holds)
+        ])?;
+    }
+    Ok(rows.len())
 }
 
 /// Anonymizing the patron takes the reasons of the reversals and of the requests declined out
