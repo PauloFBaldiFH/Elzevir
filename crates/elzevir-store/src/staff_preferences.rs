@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Each staff account's interface preferences on SQLite
-//! (docs/specs/interface/account-preferences.md, items 2 and 3).
+//! (docs/specs/interface/account-preferences.md, items 2, 3 and 20).
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{StaffDirectoryError, StaffId};
 use elzevir_app::staff_preferences::{
-    Density, OpeningView, Preferences, PreferencesError, PreferencesSaved, StaffPreferences,
-    StoredPreferences,
+    Density, ListView, ListViewSaved, ListViews, OpeningView, Preferences, PreferencesError,
+    PreferencesSaved, StaffPreferences, StoredPreferences,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -44,6 +44,57 @@ pub(crate) fn save(
         )
         .map_err(StoreError::from)?;
     Ok(WriteOutput::PreferencesSaved)
+}
+
+/// Replaces how the account sees one list; a list seen as everyone sees it keeps no row.
+pub(crate) fn save_list(
+    tx: &WriteTx<'_>,
+    saved: &ListViewSaved,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    replace_list(tx.connection(), saved).map_err(StoreError::from)?;
+    Ok(WriteOutput::PreferencesSaved)
+}
+
+fn replace_list(connection: &Connection, saved: &ListViewSaved) -> Result<(), rusqlite::Error> {
+    let of_list = params![saved.staff.0, saved.list];
+    // Its columns go with it.
+    connection.execute(
+        "DELETE FROM staff_list_views WHERE staff_id = ?1 AND list = ?2",
+        of_list,
+    )?;
+    if saved.view == ListView::default() {
+        return Ok(());
+    }
+    connection.execute(
+        "INSERT INTO staff_list_views (staff_id, list, opens_in) VALUES (?1, ?2, ?3)",
+        params![saved.staff.0, saved.list, saved.view.order],
+    )?;
+    let mut hide = connection.prepare_cached(
+        "INSERT INTO staff_list_hidden_columns (staff_id, list, column_key) VALUES (?1, ?2, ?3)",
+    )?;
+    for column in &saved.view.hidden {
+        hide.execute(params![saved.staff.0, saved.list, column])?;
+    }
+    Ok(())
+}
+
+/// Every list the account changed.
+fn lists(connection: &Connection, staff: i64) -> Result<ListViews, rusqlite::Error> {
+    let mut views = ListViews::new();
+    let mut read = connection.prepare_cached(
+        "SELECT view.list, view.opens_in, hidden.column_key
+         FROM staff_list_views AS view
+         LEFT JOIN staff_list_hidden_columns AS hidden
+             ON hidden.staff_id = view.staff_id AND hidden.list = view.list
+         WHERE view.staff_id = ?1",
+    )?;
+    let mut rows = read.query([staff])?;
+    while let Some(row) = rows.next()? {
+        let view = views.entry(row.get(0)?).or_default();
+        view.order = row.get(1)?;
+        view.hidden.extend(row.get::<_, Option<String>>(2)?);
+    }
+    Ok(views)
 }
 
 /// The account's row; the default when it never saved one.
@@ -92,5 +143,22 @@ impl StaffPreferences for ElzevirStore {
             }
             Err(failure) => Err(StaffDirectoryError(failure.to_string()).into()),
         }
+    }
+    fn list_views(&self, staff: StaffId) -> Result<ListViews, StaffDirectoryError> {
+        self.readers()
+            .read(|connection| lists(connection, staff.0).map_err(StoreError::from))
+            .map_err(|error| StaffDirectoryError(error.to_string()))
+    }
+
+    fn save_list_view(&self, saved: ListViewSaved) -> Result<(), StaffDirectoryError> {
+        let failed = |error: String| StaffDirectoryError(error);
+        self.submit_as(
+            saved.staff.0,
+            WriteCommand::Staff(StaffCommand::ListView(saved)),
+        )
+        .map_err(|error| failed(error.to_string()))?
+        .wait()
+        .map(|_recorded| ())
+        .map_err(|error| failed(error.to_string()))
     }
 }

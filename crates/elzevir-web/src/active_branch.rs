@@ -259,7 +259,7 @@ fn refusal_page(
 
 /// The staff screen to go back to: `volta` when it is a staff address of this server, and
 /// otherwise the home, so the form can never send the operator elsewhere.
-fn back_to(volta: &str) -> &str {
+pub(crate) fn back_to(volta: &str) -> &str {
     let staff =
         volta == "/equipe" || volta.starts_with("/equipe/") || volta.starts_with("/equipe?");
     let plain = !volta.contains(['\\', '\r', '\n']) && !volta.starts_with("//");

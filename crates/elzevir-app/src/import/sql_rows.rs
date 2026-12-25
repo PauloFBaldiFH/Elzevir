@@ -77,6 +77,7 @@ impl CopyColumns {
         })
         .map_err(|e| refusal.unwrap_or_else(|| e.to_string()))?;
         if inventory
+            .tables
             .get(&self.table)
             .is_none_or(|table| table.columns != self.columns)
         {

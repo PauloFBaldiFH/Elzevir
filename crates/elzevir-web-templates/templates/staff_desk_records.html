@@ -9,13 +9,14 @@
 {% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}</p>{% endif %}
 <p class="muted">{{ total }}</p>
 {% if !rows.is_empty() %}
+<div data-list-choices></div>
 <table class="bin-table">
   <thead><tr>
     <th scope="col">{{ t.get("to-catalog-what") }}</th>
     <th scope="col">{{ t.get("desk-record-barcode") }}</th>
-    <th scope="col">{{ t.get("desk-records-since") }}</th>
-    <th scope="col">{{ t.get("desk-records-by") }}</th>
-    {% if expects %}<th scope="col">{{ t.get("to-catalog-missing") }}</th>{% endif %}
+    <th scope="col" data-col="desk-records-since">{{ t.get("desk-records-since") }}</th>
+    <th scope="col" data-col="desk-records-by">{{ t.get("desk-records-by") }}</th>
+    {% if expects %}<th scope="col" data-col="to-catalog-missing">{{ t.get("to-catalog-missing") }}</th>{% endif %}
     <th scope="col"><span class="visually-hidden">{{ t.get("desk-records-review") }}</span></th>
   </tr></thead>
   <tbody>
