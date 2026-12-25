@@ -552,6 +552,7 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         | InvoiceChangeRefusal::MergeStates
         | InvoiceChangeRefusal::HasLines(_)
         | InvoiceChangeRefusal::HasDocuments(_)
+        | InvoiceChangeRefusal::FieldsDiffer
         | InvoiceChangeRefusal::UnknownLine(_)
         | InvoiceChangeRefusal::LineStale
         | InvoiceChangeRefusal::AlreadyReceived
@@ -591,6 +592,7 @@ struct Parts {
     adjustments: Option<AdjustmentsView>,
     lines: Option<InvoiceLinesView>,
     documents: Option<PurchaseFilesLink>,
+    own: crate::purchase_fields::OnPage,
 }
 
 /// The parts of `stored`, none for a new invoice; `typed` is an adjustment's form shown
@@ -609,6 +611,12 @@ async fn parts(
         adjustments: Some(crate::invoice_adjustments::view(state, opened, stored, typed).await?),
         lines: Some(crate::invoice_lines::view(state, opened, stored).await?),
         documents: crate::purchase_files::link(state, owner).await?,
+        own: crate::purchase_fields::on_page(
+            state,
+            owner,
+            opened.session.identity.can(Permission::Invoices),
+        )
+        .await?,
     })
 }
 
@@ -678,7 +686,10 @@ pub(crate) async fn page(
         notices: page.notices.clone(),
         facts: stored
             .map(|stored| facts(t, stored, &vendor_name(stored.vendor), &funds))
-            .unwrap_or_default(),
+            .into_iter()
+            .flatten()
+            .chain(parts.own.facts)
+            .collect(),
         form,
         close: stored
             .filter(|_| is_open && identity.can(Permission::Invoices))
@@ -695,6 +706,7 @@ pub(crate) async fn page(
             .map(|stored| button("apagar", stored)),
         history: stored.map(|stored| format!("{}/historico", invoice_page(stored.id))),
         documents: parts.documents,
+        fields: parts.own.link,
         adjustments: parts.adjustments,
         lines: parts.lines,
         receive: stored

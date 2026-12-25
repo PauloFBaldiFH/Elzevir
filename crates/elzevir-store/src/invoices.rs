@@ -313,6 +313,7 @@ fn merge(
     for other in others.keys() {
         crate::order_receipts::move_lines(connection, *other, id)?;
         crate::purchase_files::move_to_invoice(connection, *other, id).map_err(storage)?;
+        crate::purchase_fields::join_invoice(connection, *other, id)?;
         connection
             .execute(
                 "UPDATE invoice_adjustments SET invoice_id = ?1, row_version = row_version + 1

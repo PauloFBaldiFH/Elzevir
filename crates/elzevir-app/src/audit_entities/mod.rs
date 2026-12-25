@@ -369,7 +369,9 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
         | WriteCommand::PreviousCopyPutBack(_)
-        | WriteCommand::RestoreLeftoversRemoved(_) => Touched::Nothing(Untouched::Internal),
+        | WriteCommand::RestoreLeftoversRemoved(_)
+        // The result it keeps, or why there is none, shows on the page of the report.
+        | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);
@@ -388,6 +390,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
             }
         }
+        WriteCommand::ChangeReportSchedule(staff, changed) => of_report(*staff, changed.report_id),
         WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
@@ -460,11 +463,14 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             }
         },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
+        WriteCommand::RecordReports(_) => as_variant!(output, WriteOutput::RecordReported)
+            .map_or(Touched::Nothing(Untouched::Run), |instance| one(E::Instance, instance.0)),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
+        WriteCommand::Offline(_) => offline(output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -482,6 +488,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::PurchaseFiles(command) => families::purchase_file(command),
+        WriteCommand::PurchaseFields(command) => families::purchase_field(command),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
         // The run is in the history of its task (tasks.md, item 5).
@@ -860,6 +867,35 @@ fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched 
         .ids(AuditEntity::Patron, returned_from)
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
+        .or(Untouched::Run)
+}
+
+/// The Item, the patrons, and the hold of a line that an offline desk made, once applied.
+fn offline(output: &WriteOutput) -> Touched {
+    let line = as_variant!(output, WriteOutput::Offline)
+        .and_then(|output| as_variant!(output, crate::offline::OfflineOutput::Line))
+        .filter(|line| line.state == Some(crate::offline::LineState::Applied));
+    let patrons = [
+        line.and_then(|line| line.patron),
+        line.and_then(|line| line.returned_from),
+    ];
+    Touches::default()
+        .ids(
+            AuditEntity::Patron,
+            patrons.into_iter().flatten().map(|p| p.0),
+        )
+        .maybe(
+            AuditEntity::Item,
+            line.and_then(|line| line.item).map(|item| item.0),
+        )
+        .maybe(
+            AuditEntity::Hold,
+            line.and_then(|line| line.hold).map(|hold| hold.0),
+        )
+        .maybe(
+            AuditEntity::AccountLine,
+            line.and_then(|line| line.credit).map(|credit| credit.0),
+        )
         .or(Untouched::Run)
 }
 

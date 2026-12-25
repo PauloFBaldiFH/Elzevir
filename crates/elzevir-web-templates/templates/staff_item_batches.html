@@ -122,7 +122,8 @@
 {% if let Some(form) = change %}
 <section class="currency-form item-batch-change" id="item-batch-change" aria-labelledby="item-batch-change-title">
   <h2 id="item-batch-change-title">{{ t.get("item-batches-change") }}</h2>
-  <p class="form-hint">{{ t.get("item-batches-change-hint") }}</p>
+  {% if form.offers() %}
+  <p class="form-hint">{{ t.get("item-batches-change-hint") }}{% if form.limited %} {{ t.get("item-batches-limited") }}{% endif %}</p>
   <form method="post" action="/equipe/acervo/exemplares/lote/alteracao">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
@@ -148,6 +149,7 @@
       </div>
     {% endfor %}
     </div>
+    {% if !form.notes.is_empty() %}
     <fieldset class="item-batch-notes">
       <legend>{{ t.get("item-batches-notes") }}</legend>
       <p class="form-hint">{{ t.get("item-batches-notes-hint") }}</p>
@@ -166,6 +168,7 @@
       {% endfor %}
       </div>
     </fieldset>
+    {% endif %}
     {% if form.offers_returns %}
     <fieldset class="item-batch-statuses">
       <legend>{{ t.get("item-batches-statuses") }}</legend>
@@ -186,6 +189,9 @@
     {% endif %}
     <div class="currency-buttons"><button type="submit">{{ t.get("item-batches-apply") }}</button></div>
   </form>
+  {% else %}
+  <p class="form-hint">{{ t.get("item-batches-limited-none") }}</p>
+  {% endif %}
 </section>
 {% endif %}
 {% if let Some(form) = deletion %}

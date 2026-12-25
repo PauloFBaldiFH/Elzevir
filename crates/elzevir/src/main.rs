@@ -75,6 +75,7 @@ mod koha_overdue_rules_cli;
 mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
+mod koha_purchase_fields_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
@@ -121,6 +122,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
@@ -1017,6 +1019,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_public_records(Arc::clone(store) as _)
+        .with_record_reports(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_oai_sets(Arc::clone(store) as _)
@@ -1079,6 +1082,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_order_lines(Arc::clone(store) as _)
         .with_invoices(Arc::clone(store) as _)
         .with_late_orders(Arc::clone(store) as _)
+        .with_purchase_fields(Arc::clone(store) as _)
 }
 
 /// What the page of the system's health reads: the database and the indexes, the probe of a
@@ -1540,9 +1544,9 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
+        works.reports_by(Some(app.state.clone()));
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
         let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
-        drop(works);
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
@@ -1552,6 +1556,9 @@ fn serve_controlled(
             Arc::clone(&probe),
             operations.client(),
         ));
+        // The interface holds the tasks, and they hold it.
+        works.reports_by(None);
+        drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
         drop(indexer);

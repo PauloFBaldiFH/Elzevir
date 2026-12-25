@@ -56,9 +56,14 @@ impl TrailEntry {
         // Read by field and not as a whole command: the line of an ended loan or hold lost its
         // patron and keeps its desk (docs/specs/circulation/lgpd.md, item 36).
         let command: Value = serde_json::from_str(&self.command).ok()?;
-        let (name, request) = command.get("Circulation")?.as_object()?.iter().next()?;
+        let family = command
+            .get("Circulation")
+            .or_else(|| command.get("Offline"))?;
+        let (name, request) = family.as_object()?.iter().next()?;
         let field = match name.as_str() {
-            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" => "desk",
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" | "Apply" => {
+                "desk"
+            }
             "Transfer" => "from",
             _ => return None,
         };
@@ -309,6 +314,18 @@ pub enum What {
         /// How much.
         amount: elzevir_domain::catalog::Money,
     },
+    /// What a desk did while the server was out was recorded later, from its file
+    /// (docs/specs/circulation/offline.md, item 29).
+    Offline {
+        /// What was done.
+        act: crate::offline::ActKind,
+        /// The Item's barcode, empty for a payment.
+        barcode: String,
+        /// How much was paid, for a payment.
+        amount: Option<elzevir_domain::catalog::Money>,
+        /// When it was done.
+        moment: jiff::Zoned,
+    },
     /// The staff restricted the patron, or lifted a restriction they had placed
     /// (docs/specs/circulation/suspension.md, item 20).
     Restricted {
@@ -508,6 +525,18 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
+        WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line)) => {
+            // The store says so of the patron whose loan the checkout ended.
+            if entry.kind == "offline.returned_at_checkout" {
+                return done(Some(&line.barcode));
+            }
+            What::Offline {
+                act: line.act,
+                barcode: line.barcode.clone(),
+                amount: line.amount,
+                moment: line.moment.clone(),
+            }
+        }
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             reading_history, ..
         }) => What::Turned {
@@ -708,7 +737,10 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
-    if matches!(&*entry.kind, "reports.new_key" | "reports.delete_key") {
+    if matches!(
+        &*entry.kind,
+        "reports.new_key" | "reports.delete_key" | "reports.schedule" | "reports.change_schedule"
+    ) {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         return Some(What::Named {
             kind: entry.kind.clone(),

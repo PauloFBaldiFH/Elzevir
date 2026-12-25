@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 20] = [
+const MOVED: [&str; 22] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -24,6 +24,7 @@ const MOVED: [&str; 20] = [
     "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE record_reports SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",
     // One request for a discharge waits at a time: the kept record's stays (discharge.md,
     // edge case 3a).
@@ -31,6 +32,7 @@ const MOVED: [&str; 20] = [
      WHERE patron_id = ?2 AND issued_at IS NULL AND closed_at IS NULL
        AND EXISTS (SELECT 1 FROM patron_discharges
                    WHERE patron_id = ?1 AND issued_at IS NULL AND closed_at IS NULL)",
+    "UPDATE offline_lines SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_discharges SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).

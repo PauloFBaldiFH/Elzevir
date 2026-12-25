@@ -24,5 +24,22 @@
   </tbody>
 </table>
 </form>
+<h2 id="reports">{{ t.get("tasks-reports") }}</h2>
+{% if schedules.is_empty() %}<p>{{ t.get("tasks-reports-none") }}</p>
+{% else %}<p class="form-hint">{{ t.get("tasks-reports-about") }}</p>
+<table class="notice-table" aria-labelledby="reports">
+  <thead><tr>
+    <th scope="col">{{ t.get("tasks-report") }}</th>
+    <th scope="col">{{ t.get("report-schedule-when") }}</th>
+    <th scope="col">{{ t.get("report-schedule-last") }}</th>
+    <th scope="col">{{ t.get("report-schedule-next") }}</th>
+    <th scope="col">{{ t.get("report-schedule-account") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for (report, row) in schedules %}
+    <tr><th scope="row">{% if let Some(report) = report %}{% if row.mine %}<a href="{{ row.address }}">{{ report }}</a>{% else %}{{ report }}{% endif %}<br><span class="form-hint">{{ row.name }}</span>{% else %}{{ t.get("tasks-report-closed") }}{% endif %}</th><td>{{ row.when }}</td><td>{% if let Some((at, ended, _)) = row.last %}{{ at }} · {{ ended }}{% else %}{{ t.get("report-schedule-never") }}{% endif %}</td><td>{% if row.paused %}{{ t.get("report-schedule-is-paused") }}{% else if let Some(next) = row.next %}{{ next }}{% endif %}</td><td>{{ row.login }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>{% endif %}
 </div>
 {% endblock %}

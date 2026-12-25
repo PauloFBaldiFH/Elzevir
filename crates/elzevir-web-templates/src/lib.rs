@@ -13,6 +13,7 @@ mod report_editor;
 mod report_institution;
 mod report_kept;
 mod report_run;
+mod report_schedules;
 mod report_statement;
 mod self_renewal;
 mod staff_invoices;
@@ -129,12 +130,14 @@ mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
 mod staff_order_sheets;
+mod staff_purchase_fields;
 mod staff_purchase_files;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod opac_discharges;
 mod patron_sections;
+mod record_reports;
 mod relation_map;
 mod staff_account;
 mod staff_call_audit;
@@ -283,6 +286,9 @@ pub use purchase_suggestions::{
     SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
     WorklistTab,
 };
+pub use record_reports::{
+    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, WhoReportsView,
+};
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
@@ -297,6 +303,7 @@ pub use report_run::{
     ReportCell, ReportHeading, ReportPanel, ReportQuestion, ReportRun, ReportRunChart,
     ReportRunLines, ReportSend, ReportSendPart, ReportSent,
 };
+pub use report_schedules::{ReportSchedules, ScheduleForm, ScheduleRow};
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
@@ -512,6 +519,10 @@ pub use staff_print_settings::{
 };
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
+};
+pub use staff_purchase_fields::{
+    FieldBox, FilledField, PurchaseFieldRow, PurchaseFieldSection, StaffPurchaseField,
+    StaffPurchaseFields, StaffPurchaseFilling,
 };
 pub use staff_purchase_files::{PurchaseFileRow, PurchaseFilesLink, StaffPurchaseFiles};
 pub use staff_quality_rules::{
@@ -1653,6 +1664,9 @@ pub struct OpacRecord<'a> {
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
+    /// The form that reports a mistake in the record, while the library takes reports
+    /// (docs/specs/opac/record-reports.md, item 2).
+    pub report_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
     /// Public Works of the family the canvas leaves out.

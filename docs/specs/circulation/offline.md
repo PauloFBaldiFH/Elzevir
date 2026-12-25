@@ -5,8 +5,9 @@
 > (items 1 to 16) reads both files and gives each line its identity. Pull
 > request 2 (items 17 to 26) receives and applies the lines and holds the
 > contradictions. Pull request 3 (items 27 to 32) brings the module, the
-> screens, and the choices. Items of pull requests 2 and 3 are the plan until
-> each is on `main`.
+> screens, and the choices, and is the plan until it is on `main`. Until then
+> nothing in the interface reaches items 17 to 26, which are the server's port
+> `OfflineDesk`.
 
 When the server or the network stops, people still leave with books. The desk
 notes what was done, in Koha's desk tool or in a spreadsheet, and hands the file
@@ -70,56 +71,76 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
 ## 3. Receiving and applying (pull request 2)
 
 17. **Receiving** keeps each line under its identity, by a unique key. A line
-    already there is answered "already applied", or as it stands. The file itself is
-    not kept: only who sent it, when, its hash, and its counts.
+    already there is counted as known and is not touched. The file itself is not
+    kept: only who sent it, when, its hash, and its counts. Sending the very same
+    file again says when it was last sent.
 18. **One transaction a line** writes the operation and its mark together. A stop
-    halfway leaves no line half done, and sending again goes on from there.
+    halfway leaves no line half done, and going on starts at the first line not
+    looked at. When the desk's command refuses a line for a reason not foreseen
+    here, what it had written goes back and the line waits.
 19. **By the desk's own commands**, with the line's moment as "now". The due date
     counts from it, and a fine from the return's.
 20. **A fact beats a rule.** The person has already left with the book. A debt, a
     limit, or an expired card does not refuse the line: the loan is recorded, and
-    the rule is written on it as a desk exception
-    ([desk exceptions](desk-exceptions.md)).
+    each rule it went past is written on the line. So is a payment method that the
+    library requires, since no file states one.
 21. **Only a contradiction waits for a person:**
 
-    | # | Situation | What happens |
+    | # | Situation | What the person can do |
     |---|---|---|
-    | a | Card unknown | Waits: give the right one, or discard with a reason |
-    | b | Barcode unknown | Waits, in the same way |
-    | c | The Item was lent to somebody else after the line's moment | Waits, showing both |
-    | d | The Item is set aside for somebody else | Waits |
-    | e | A payment of more than is owed | Waits |
-    | f | A payment equal to another of the same file | Waits (item 4) |
-    | g | A moment in the future | Waits |
-    | h | A moment older than the library's choice | Waits |
+    | a | Card unknown | Give the right one, or discard with a reason |
+    | b | Barcode unknown | The same |
+    | c | The Item was lent, or its loan renewed, after the line's moment | Discard, or first settle the loan at the desk |
+    | d | The Item is set aside for somebody else, or on its way to them | Apply it: the hold goes back to the queue, as in Koha |
+    | e | A payment of more than is owed | Apply it: it pays all that is owed. With nothing owed, it goes on waiting |
+    | f | A payment equal to another of the same file | Apply it (item 4) |
+    | g | A moment in the future | Discard, and send the file with the right moment |
+    | h | A moment more than 30 days ago | Apply it |
+    | i | For a checkout, the Item is on the shelf but passed a desk or an inventory after the line's moment | Apply it |
+    | j | The same patron already has the Item (item 23) | Discard |
 
+    A line that waits is looked at again whole each time a person decides, so
+    accepting one reason never hides another. Somebody merely in the queue for the
+    title is a rule of the desk (item 20), not a contradiction.
 22. **Lent to somebody else before the line's moment:** that loan is returned at
-    the line's moment and the new one is recorded, as in Koha. Both are listed.
+    the line's moment and the new one is recorded, as in Koha. The History of that
+    patron shows the return, and not who took the Item.
 23. **Already lent to the same patron** since before the line's moment: Koha renews
     the loan, and charges the fine of an overdue one. The line is a checkout and
     not a renewal, so it waits, showing the loan, unless the loan began at that very
     moment, when it is the same act and the line is already applied.
 24. **A return of an Item not on loan** is recorded as seen, and goes on to holds
-    and transfers. **Of an Item somebody waits for:** applied, and the Item is set
-    aside for them, with "separate this book" in the result.
+    and transfers. When the library has seen the Item since, nothing is left to do,
+    and the line is already applied. **Of an Item somebody waits for:** the hold is
+    filled now, and not at the line's moment, when the library fills holds at the
+    check-in ([check-in](check-in.md)); else it stays in the queue and the Item
+    shows among the holds to pull.
 25. **Nothing leaves the list without an end:** applied, already applied, or
-    discarded, with who and why.
-26. **Personal data.** An applied line loses its card number when its loan loses
-    its patron ([LGPD](lgpd.md)).
+    discarded, with who and when, and why when discarded.
+26. **Personal data** ([LGPD](lgpd.md)). The card stays only while the line has not
+    been applied: then the line names the patron by number, as a loan does. The
+    audit log never has the card nor the lines of a file. Once the loan has ended,
+    the line and its log entry lose the patron with the other lines of the loan (items 35 to 37
+    there); a payment stays with the account. Erasing a patron takes them, and
+    their card, off every line. After 365 days a settled line loses what is left of
+    the card and its identity, which is a hash: by then the same line sent again is
+    too old to apply without a person.
 
 ## 4. Module, screens, and choices (pull request 3)
 
 27. **The module** `offline` starts off ([modules](../operations/modules.md)). It
     is not switched off while a line waits for a person.
-28. **The permission** "send and decide offline operations".
-29. **Surfaces.** "Offline operations" in the Circulation hub, with the count of
+28. **The permission** "send and decide offline operations". Until it exists, the
+    server asks for the one of the desk exceptions.
+29. **Surfaces.** The History of the Item and of the patron says what was done without
+    the server and when, since pull request 2. "Offline operations" in the Circulation hub, with the count of
     what waits; the loan on the patron record says "made offline, sent on…"; a
     column of origin in the reports of loans; the History of the Item, the patron,
     and the file. The spreadsheet to fill in is handed out there, with its cells as
     text, so that a barcode keeps its zeros. OPAC, API, and SIP2 gain nothing, and
     [SIP2](sip2.md) goes on refusing offline transactions (item 29 there).
-30. **Choices of the library:** how old a line may be, and whether a file may bring
-    payments.
+30. **Choices of the library:** how old a line may be (30 days until then, item 21h),
+    and whether a file may bring payments.
 31. **The switch from Koha** brings nothing. It says how many lines wait in
     `pending_offline_operations` and asks for them to be processed there first.
 32. **No list of patrons goes out.** Koha exports every patron, with name, address,
@@ -155,6 +176,10 @@ of day: a loan of 10:30 begins at 00:00. Neither is reproduced.
 - `elzevir-domain`, `offline`: identity, order, and two properties: a file sent any
   number of times, whole or cut, is received once; joined to another file or to
   itself, it brings no other line that applies without a person.
+- `elzevir-store`, `tests/offline.rs`: the cases of section 5 by the queue, read from
+  the recording, with the due dates compared one by one; the 200 lines of the card's
+  criterion; each reason of item 21 and what accepting it does; the rules passed; the
+  History; and what erasing and the daily run leave.
 - `elzevir-app`, `offline_file`: both files, both languages, the faults of a line,
   the refusals of a file, the limits, and two properties: a file cut at any byte
   invents no line, and no bytes stop the reader.

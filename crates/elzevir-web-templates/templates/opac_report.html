@@ -1,0 +1,30 @@
+{# A mistake in a record, reported by the public (docs/specs/opac/record-reports.md, items 3 to 6). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-report-title") }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="report-title">
+  <p class="eyebrow">{{ t.get("opac-report-title") }}</p>
+  <h1 id="report-title" class="hold-record-title">{{ title }}</h1>
+  {% match step %}
+  {% when OpacReportStep::Form with { csrf, text, least, most, signed_in, named, error } %}
+  <p class="muted">{{ t.get("opac-report-intro") }}</p>
+  {% if let Some(error) = error %}<p class="login-error" id="report-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/record/{{ record }}/report" class="patron-login-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="report-text">{{ t.get("opac-report-label") }}</label>
+    <textarea id="report-text" name="erro" rows="6" required minlength="{{ least }}" maxlength="{{ most }}" autofocus aria-describedby="report-hint{% if error.is_some() %} report-error{% endif %}">{{ text }}</textarea>
+    <p class="form-hint" id="report-hint">{{ t.get_with("opac-report-hint", "most", most.to_string().as_str()) }}</p>
+    {% if *signed_in %}<label class="check-line"><input type="checkbox" name="nome" value="1"{% if *named %} checked{% endif %}> {{ t.get("opac-report-named") }}</label>{% endif %}
+    {# Left empty by people, who do not see it; filled in by programs (item 6). #}
+    <div class="visually-hidden" aria-hidden="true"><input type="text" name="site" value="" tabindex="-1" autocomplete="off"></div>
+    <button type="submit">{{ t.get("opac-report-send") }}</button>
+  </form>
+  {% when OpacReportStep::Sent %}
+  <p role="status">{{ t.get("opac-report-sent") }}</p>
+  {% endmatch %}
+  <p><a href="/record/{{ record }}">{{ t.get("opac-report-back") }}</a></p>
+</section>
+</div>
+{% endblock %}

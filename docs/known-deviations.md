@@ -489,3 +489,16 @@ date: 2026-12-22
 ```
 
 With `ExpireReservesAutoFill`, Koha gives the Item of an expired hold to the next hold in the queue even when the Item is marked lost or withdrawn, and tells the patron it is ready. It also cancels the holds one by one, so an Item can go to a hold that is past its own day too: its patron is told to come, and the same run cancels the hold a moment later. In Elzevir a lost or withdrawn Item stays as it is, and the run ends every hold past its day before passing any Item on. These are 3 of the 26 recorded cases; the other 23 are the same as Koha's ([holds](specs/circulation/holds.md), item 18b).
+
+## DEV-0036: What an offline desk did waits for a person when it contradicts the library
+
+```deviation
+id: DEV-0036
+area: circulacao
+koha: C4::Circulation::ProcessOfflineOperation
+scenarios: crates/elzevir-store/tests/data/koha-offline-oracle.tsv
+decided_by: Paulo
+date: 2026-12-24
+```
+
+Koha applies every line of an offline desk over what it finds: it lends an Item that was lent to somebody else since, ending the newer loan before it began; it takes away what was set aside for another patron; it renews when the patron already has the Item; and the same line sent twice renews or pays twice. In Elzevir each of these waits in a list for a person, and a line sent again does nothing. These are 5 of the 14 recorded cases; the due dates, the loan of somebody else ended at the line's moment, and the return are the same as Koha's ([offline circulation](specs/circulation/offline.md), item 21).
