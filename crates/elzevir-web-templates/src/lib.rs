@@ -110,6 +110,7 @@ mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
 mod staff_order_sheets;
+mod staff_purchase_files;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -472,6 +473,7 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_purchase_files::{PurchaseFileRow, PurchaseFilesLink, StaffPurchaseFiles};
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,

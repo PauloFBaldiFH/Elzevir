@@ -1,3 +1,5 @@
+-- Undo migration 349 (the documents of purchases).
+DROP TABLE purchase_files;
 -- Undo migration 348 (the column models of the baskets' spreadsheets).
 DROP TABLE order_sheet_models;
 -- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).

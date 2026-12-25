@@ -230,6 +230,7 @@ fn dispatch(
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::Invoices(command) => crate::invoices::apply(tx, command),
+        WriteCommand::PurchaseFiles(command) => crate::purchase_files::apply(tx, command),
         WriteCommand::LateOrders(command) => crate::late_orders::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),

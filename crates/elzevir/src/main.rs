@@ -946,6 +946,25 @@ fn repository_desk(
     )))
 }
 
+/// The documents of the purchases, with their bytes among the repository's in `data_dir`
+/// (docs/specs/acquisitions/purchase-documents.md, item 10).
+fn purchase_files(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    lock: Arc<InstitutionLock>,
+) -> Result<Arc<dyn elzevir_app::purchase_files::PurchaseFiles>, String> {
+    let objects = repository_fs::FsObjectStore::new(
+        data_dir,
+        lock,
+        elzevir_app::purchase_files::MAX_DOCUMENT_BYTES as u64,
+        repository_fs::MIN_FREE,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(Arc::new(
+        elzevir_app::purchase_files::KeptPurchaseFiles::new(Arc::clone(store), objects),
+    ))
+}
+
 /// The covers, the hosts and parts, the relations and the appearance, which the
 /// catalog's pages draw.
 fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
@@ -1102,6 +1121,7 @@ fn web_app(
     )
     .with_imports(web_imports(data_dir, store, zone, kept))
     .map_err(|error| error.to_string())?
+    .with_purchase_files(purchase_files(store, data_dir, Arc::clone(&lock))?)
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
         Arc::clone(store),

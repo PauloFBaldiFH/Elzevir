@@ -1427,6 +1427,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("desk_counts.sql"),
     // 348: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
     include_str!("order_sheets.sql"),
+    // 349: the documents of a purchase (purchase-documents.md).
+    include_str!("purchase_files.sql"),
 ];
 
 /// The migration that creates `match_keys`.
