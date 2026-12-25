@@ -504,8 +504,8 @@ pub use staff_serials::{
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
-    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
-    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
+    FigureRows, SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
+    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SubscriptionYear, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,

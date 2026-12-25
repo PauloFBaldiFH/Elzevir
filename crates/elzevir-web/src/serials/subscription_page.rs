@@ -25,6 +25,7 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, number_of, open, state_chip};
+use super::figures::Opened;
 use super::{history, issues, panel, relations, renewal, titles};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -444,8 +445,9 @@ async fn shown_page(
     let (issues, more) = preview(t, &found, passed);
     let alerts = super::staff_alerts::subscription_block(state, session, subscription).await;
     let routing = super::routing::subscription_link(state, session, id).await;
-    let cost = crate::subscription_order_lines::cost(state, session, id).await;
-    let panel = panel::drawn(state, session, &found, &all_issues, today(state));
+    let opened = Opened::read(state, session, subscription, &found.line.title).await;
+    let cost = crate::subscription_order_lines::cost(state, session, id, &opened).await;
+    let panel = panel::drawn(state, session, &found, &all_issues, &opened, today(state));
     let code = if refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {

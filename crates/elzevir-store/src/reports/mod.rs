@@ -263,6 +263,13 @@ impl ReportReader for ElzevirStore {
         .map_err(failed)
     }
 
+    fn granted_branches(&self, operator: StaffId) -> Result<Vec<BranchId>, ReportError> {
+        self.readers()
+            .read(|db| circulation::assigned_to(db, operator))
+            .map(|of| of.into_iter().map(|(branch, _)| branch).collect())
+            .map_err(failed)
+    }
+
     fn circulation_branches(
         &self,
         operator: StaffId,
