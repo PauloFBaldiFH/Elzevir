@@ -1076,7 +1076,7 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// Migration 370: the fields of an Item that a limited account changes (policy-choices.md,
+/// Migration 371: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 67), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1308,26 +1308,26 @@ pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PRINT_SLIP_COLUMNS)
 }
 
-/// Whether holds are placed on several titles in one step (migration 369; policy-choices.md, item 65), empty at first.
+/// Whether holds are placed on several titles in one step (migration 370; policy-choices.md, item 65), empty at first.
 const SEVERAL_TITLES_COLUMNS: [(&str, &str); 1] = [(
     "several_titles",
     "ALTER TABLE circulation_settings ADD COLUMN several_titles INTEGER
          CHECK (several_titles IN (0, 1))",
 )];
 
-/// Migration 369: adds the column of the choice above.
+/// Migration 370: adds the column of the choice above.
 pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// Whether holds are placed on several Items of a title in one step (migration 369; policy-choices.md, item 66), empty at first.
+/// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
     "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
          CHECK (several_items IN (0, 1))",
 )];
 
-/// Migration 369: adds the column of the choice above.
+/// Migration 370: adds the column of the choice above.
 pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }

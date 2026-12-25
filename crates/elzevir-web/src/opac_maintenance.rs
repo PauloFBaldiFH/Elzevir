@@ -79,7 +79,16 @@ mod tests {
 
     #[test]
     fn only_the_pages_for_readers_close() {
-        for path in ["/", "/search", "/record/1", "/conta", "/listas", "/equipes"] {
+        for path in [
+            "/",
+            "/search",
+            "/record/1",
+            "/conta",
+            "/listas",
+            "/equipes",
+            "/robots.txt",
+            "/sitemap.xml",
+        ] {
             assert!(for_readers(path), "{path}");
         }
         for path in [

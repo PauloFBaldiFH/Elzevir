@@ -991,13 +991,13 @@
     Items aside by itself. Its effect is in
     [holds](../circulation/holds.md), item 50a.
 65. **Holds on several titles at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-ninth group). Migration 369 adds
+    `W2-28`, thirty-ninth group). Migration 370 adds
     `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`, on),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [the patron's account](../opac/patron-account.md),
     item 23b, and in [holds](../circulation/holds.md), items 62 to 66.
 66. **Holds on several Items at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, forty-first group). Migration 369 adds
+    `W2-28`, forty-first group). Migration 370 adds
     `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`, off),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in
