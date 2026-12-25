@@ -1,0 +1,37 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("report-panel-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio report-panel">
+<nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a>
+<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></nav>
+<h1>{{ t.get("report-panel-title") }}</h1>
+<p class="form-hint">{{ t.get("report-panel-intro") }}</p>
+{% if let Some(refused) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refused }}</p>{% endif %}
+{% if let Some(said) = said %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ said }}</p>{% endif %}
+{% if let Some(branches) = branches %}<p>{{ branches }}</p>{% endif %}
+<ul class="panel-cards">
+{% for card in cards %}<li aria-labelledby="panel-{{ loop.index }}">
+<h2 id="panel-{{ loop.index }}">{{ card.name }}</h2>
+{% if !card.figures.is_empty() %}<dl>{% for (name, number) in card.figures %}<div><dt>{{ name }}</dt><dd>{{ number }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if let Some(note) = card.note %}<p>{{ note }}</p>{% endif %}
+{% if let Some(definition) = card.definition %}<form method="post" action="{{ opens }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ card.name }}"><input type="hidden" name="definition" value="{{ definition }}">
+<button aria-describedby="panel-{{ loop.index }}">{{ t.get("report-panel-open") }}</button></form>{% endif %}
+</li>{% endfor %}
+</ul>
+{% if !unseen.is_empty() %}<section aria-labelledby="panel-unseen"><h2 id="panel-unseen">{{ t.get("report-panel-unseen") }}</h2>
+<ul>{% for (name, why) in unseen %}<li><strong>{{ name }}</strong>: {{ why }}</li>{% endfor %}</ul></section>{% endif %}
+{% if chooses %}<section aria-labelledby="panel-choice"><h2 id="panel-choice">{{ t.get("report-panel-choice") }}</h2>
+<p class="form-hint" id="panel-hint">{{ most }}</p>
+{% if full %}<p>{{ t.get("report-panel-full") }}</p>{% endif %}
+{% if offered.is_empty() %}<p>{{ t.get("report-panel-none-offered") }}</p>
+{% else %}<form method="post" action="{{ address }}" class="studio-bar"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="panel-pin">{{ t.get("report-panel-pin-label") }}</label>
+<select id="panel-pin" name="pin" aria-describedby="panel-hint">{% for (value, name) in offered %}<option value="{{ value }}">{{ name }}</option>{% endfor %}</select>
+<button>{{ t.get("report-panel-pin") }}</button></form>{% endif %}
+{% if !pinned.is_empty() %}<h3>{{ t.get("report-panel-on-page") }}</h3>
+<ul>{% for (id, name) in pinned %}<li><form method="post" action="{{ address }}" class="studio-bar"><input type="hidden" name="csrf" value="{{ csrf }}">
+<span id="pin-{{ id }}">{{ name }}</span> <button name="remove" value="{{ id }}" aria-describedby="pin-{{ id }}">{{ t.get("report-panel-remove") }}</button></form></li>{% endfor %}</ul>{% endif %}
+</section>{% endif %}
+</div>
+{% endblock %}

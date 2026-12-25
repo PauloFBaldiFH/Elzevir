@@ -166,24 +166,35 @@ impl Ready {
     /// # Errors
     /// Returns an error if the definition is not JSON, which a test makes sure of.
     pub fn written(self, word: impl Fn(&str) -> String) -> serde_json::Result<String> {
-        fn titled(part: &mut Value, word: &impl Fn(&str) -> String) {
-            match part {
-                Value::Object(parts) => {
-                    for (name, part) in parts {
-                        match part {
-                            Value::String(key) if name == "title" => *key = word(key),
-                            part => titled(part, word),
-                        }
+        written(self.definition(), word)
+    }
+}
+
+/// A definition with each title, the key of an interface text, replaced by its words.
+///
+/// # Errors
+/// Returns an error if the definition is not JSON.
+pub(super) fn written(
+    definition: &str,
+    word: impl Fn(&str) -> String,
+) -> serde_json::Result<String> {
+    fn titled(part: &mut Value, word: &impl Fn(&str) -> String) {
+        match part {
+            Value::Object(parts) => {
+                for (name, part) in parts {
+                    match part {
+                        Value::String(key) if name == "title" => *key = word(key),
+                        part => titled(part, word),
                     }
                 }
-                Value::Array(parts) => parts.iter_mut().for_each(|part| titled(part, word)),
-                _ => {}
             }
+            Value::Array(parts) => parts.iter_mut().for_each(|part| titled(part, word)),
+            _ => {}
         }
-        let mut definition = serde_json::from_str(self.definition())?;
-        titled(&mut definition, &word);
-        serde_json::to_string(&definition)
     }
+    let mut definition = serde_json::from_str(definition)?;
+    titled(&mut definition, &word);
+    serde_json::to_string(&definition)
 }
 
 #[cfg(test)]

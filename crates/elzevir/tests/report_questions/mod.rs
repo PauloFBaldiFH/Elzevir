@@ -7,6 +7,7 @@ mod editor;
 mod files;
 mod loans;
 mod numbers;
+mod panel;
 mod patrons;
 mod pressed;
 mod sending;

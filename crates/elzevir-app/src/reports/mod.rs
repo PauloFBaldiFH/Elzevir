@@ -10,6 +10,7 @@ pub mod explanation;
 pub mod file;
 pub mod guided;
 pub mod model;
+pub mod panel;
 pub mod projections;
 pub mod questions;
 pub mod ready;
@@ -337,6 +338,22 @@ pub trait ReportReader: Send + Sync {
         definition: &studio::Definition,
         amount: elzevir_domain::acquisitions::amount::Amount,
     ) -> Result<Option<catalog::FundOrders<studio::Preview>>, ReportError>;
+
+    /// The reports pinned to the manager's page, by name, whoever pinned them.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn pinned_reports(&self) -> Result<Vec<panel::Pinned>, ReportError>;
+
+    /// The reports of this operator that the manager's page can show and does not show at
+    /// their current revision, by name.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn reports_to_pin(
+        &self,
+        owner: crate::staff::StaffId,
+    ) -> Result<Vec<panel::Offered>, ReportError>;
 
     /// Assigned circulation desks available to this Studio operator.
     ///

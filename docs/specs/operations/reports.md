@@ -717,6 +717,39 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
 8. **From Koha.** Koha offers its batch tools when a column of an SQL report is called `itemnumber`, `biblionumber`, `borrowernumber`, or `cardnumber` (`reports/guided_reports.pl`, the template's "Batch operations with visible records"), with the lines on the page unless the page is made larger. Here what the report lists decides it, and the whole result goes.
 9. **Proof.** Tests compare what the tool reads with the lines of the report, with an order over a column that reads a list, with first lines kept, and with 2,300 Items in three parts. A browser script sends a report to both tools with the keyboard, from a saved report and from the blocks.
 
+## Manager's page
+
+> Status: `RS5-05` (`W4-04`), awaiting N4. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 6.
+
+`/equipe/relatorios/painel`, in the hub of reports, for whoever may use the Studio.
+
+1. **What it is.** The numbers the library follows, each one the total of a report, with a button that opens that report. The page counts nothing by itself: it runs each report as "Report run" does and shows what the whole of it comes to, so the number on the page and the total of the report it opens are the same by construction, and a test compares each.
+2. **Numbers of the product**, in this order. Each is a definition of version 2 that asks nothing; a month is counted from the day of the page.
+
+   | Number | What it counts | By |
+   |---|---|---|
+   | Items in the collection | Items not withdrawn | home branch |
+   | Titles in the catalog | Instances | kind of content |
+   | Checkouts this month | checkouts since the first day of the month | branch |
+   | Open loans | loans not returned | branch |
+   | Overdue loans | open loans past due | branch |
+   | Holds in progress | active holds | pickup branch |
+   | Holds ready for pickup | active holds waiting on the shelf | pickup branch |
+   | Registered patrons | patrons not anonymized | patron category |
+   | Owed by patrons | the sum of "Owed" ("Accounts in a report", item 4) | branch that made the line |
+
+3. **What a report shows here.** Of a summary with totals, the total of each measure; of a summary without groups, its one line; of rows, how many lines there are and the columns added up; of any other summary, how many lines there are. No line of a report is shown, only what it comes to.
+4. **Pinned by the library.** Whoever has the permission to configure the system pins one of their own saved reports to the page, up to 12, and removes any that is pinned. Everyone who opens the page sees the pinned ones after those of the product, by name. The choice is of the institution, so it asks for the permission of the other choices of the institution, besides the Studio.
+   - The pin holds the revision that was pinned. A later revision does not change the page; pinning the report again takes the page to its current revision.
+   - The pin does not depend on its author any more. When the author changes the report, the page stays at the revision pinned; when the account of the author is disabled, the report stays on the page and still opens; and whoever has the permission can remove it, author or not. A saved report cannot be deleted today; if one is, its pin goes with it.
+   - Everyone who opens the page sees the title of a pinned report and can open it and read its blocks. Pinning says so. Each person's own permissions and report branches still decide what the numbers count, so two people can read different numbers.
+   - Removing one changes no report: it is still saved in the library of its author.
+5. **What cannot be pinned**, with the reason: a report that asks something when it runs, because nobody is there to answer (a relative day, such as "the first day of this month", does it without asking); a report that reads personal data of a patron in any way, even in a filter; a statement in SQL; and a report that runs only in the form of before. It is checked where the report is offered, when it is pinned, in the writer, and again when the page is read, so a field that becomes personal later leaves the page.
+6. **No patron data.** Only totals, of reports that read no personal field. The route is not one of those that show patrons, and the boundary test opens it with a patron on loan. For the same reason a run for this page writes no line in the History; opening a report from it does, as any run.
+7. **What an account does not see.** A number about something the account may not read is not on the page; a list at the end says which and the permission it needs. The numbers of loans, movements, holds, patrons, and accounts are of the account's [report branches](#report-branches), which the page names once.
+8. **Cost.** The reports run one after the other in one of the two places for running reports. Once 5 seconds have passed no other starts: those left say so and can still be opened. A report that stops at its own deadline says why. When both places are taken, the page says so and keeps every button.
+9. **History.** Pinning and removing are lines of the History of the staff account, with the number and the revision of the report.
+
 ## Report files
 
 > Status: `RS1-06`.

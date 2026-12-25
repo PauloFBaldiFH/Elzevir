@@ -17,6 +17,7 @@ mod library_words;
 mod lines;
 #[cfg(test)]
 mod model_tests;
+mod panel;
 mod questions;
 mod runs;
 #[cfg(test)]
@@ -1068,6 +1069,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(super::reports::daily_returns),
         )
         .route("/equipe/relatorios", get(super::reports::page))
+        .route(panel::PANEL, get(panel::page).post(panel::change))
         .route(
             "/equipe/relatorios/estudio",
             get(page)

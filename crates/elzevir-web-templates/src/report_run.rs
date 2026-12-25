@@ -38,6 +38,52 @@ pub struct ReportRun<'a> {
     pub result: Option<ReportRunLines>,
 }
 
+/// The manager's page: what the reports the library follows come to.
+#[derive(Template)]
+#[template(path = "report_panel.html")]
+pub struct ReportPanel<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session token of the forms.
+    pub csrf: &'a str,
+    /// Where a report opens.
+    pub opens: &'a str,
+    /// Where the page itself is.
+    pub address: &'a str,
+    /// Its reports, those of the product first.
+    pub cards: Vec<PanelCard>,
+    /// The reports the account may not read, and why.
+    pub unseen: Vec<(String, String)>,
+    /// Which branches the numbers are of, when some are of branches.
+    pub branches: Option<String>,
+    /// Whether the operator chooses what is pinned.
+    pub chooses: bool,
+    /// What pinning does and how many reports can be.
+    pub most: String,
+    /// Whether no other can be pinned.
+    pub full: bool,
+    /// What the operator can pin: the report with its revision, and its title.
+    pub offered: Vec<(String, String)>,
+    /// What is pinned: the report and its title.
+    pub pinned: Vec<(i64, String)>,
+    /// What was just done.
+    pub said: Option<String>,
+    /// Why what was asked was not done.
+    pub refused: Option<String>,
+}
+
+/// One report of the manager's page.
+pub struct PanelCard {
+    /// Its title.
+    pub name: String,
+    /// The report itself, for the button that opens it. Nothing when it cannot be opened here.
+    pub definition: Option<String>,
+    /// What it comes to: each number, after what it is of.
+    pub figures: Vec<(String, String)>,
+    /// Why there is no number.
+    pub note: Option<String>,
+}
+
 /// One question with what was answered so far.
 pub struct ReportQuestion {
     /// Name in the definition: lower-case letters, digits, and `_`.

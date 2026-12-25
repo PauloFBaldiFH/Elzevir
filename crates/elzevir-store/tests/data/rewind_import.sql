@@ -1,3 +1,5 @@
+-- Undo migration 341 (the reports on the manager's page).
+DROP TABLE report_pins;
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;

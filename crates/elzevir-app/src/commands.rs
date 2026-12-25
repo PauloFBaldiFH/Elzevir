@@ -303,6 +303,11 @@ enum AuditPayload<'a> {
         report_id: i64,
         favorite: bool,
     },
+    ReportPin {
+        report_id: i64,
+        revision: i64,
+        pinned: bool,
+    },
     Report {
         report_id: i64,
         previous_revision: i64,
@@ -988,6 +993,15 @@ impl WriteCommand {
             } => AuditPayload::ReportFavorite {
                 report_id: *report_id,
                 favorite: *favorite,
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Pin { revision, pinned },
+                ..
+            } => AuditPayload::ReportPin {
+                report_id: *report_id,
+                revision: *revision,
+                pinned: *pinned,
             },
             Self::RecordReportRun(_, run) => AuditPayload::ReportRun(run),
             Self::SaveReport(_, draft) => AuditPayload::Report {

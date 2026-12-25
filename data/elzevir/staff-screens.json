@@ -180,6 +180,7 @@
     { "route": "/equipe/listas/{id}", "hub": "catalog", "kind": "record", "access": "library_lists::keeps_library_lists", "name": "library-lists-title" },
     { "route": "/equipe/relatorios/devolucoes", "hub": "reports", "kind": "worklist", "access": "reports::reads_circulation", "name": "reports-daily-returns" },
     { "route": "/equipe/relatorios/emprestimos", "hub": "reports", "kind": "worklist", "access": "reports::reads_circulation", "name": "reports-open-loans" },
+    { "route": "/equipe/relatorios/painel", "hub": "reports", "kind": "worklist", "access": "report_studio::uses_studio", "name": "report-panel-title", "words": ["manager", "indicators", "totals", "gestor", "indicadores", "totais"] },
     { "route": "/equipe/relatorios/estudio", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "studio-title" },
     { "route": "/equipe/relatorios/estudio/modelos", "hub": "reports", "kind": "register", "access": "report_studio::uses_studio", "name": "studio-templates" },
     { "route": "/equipe/relatorios/estudio/modelo", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "studio-title", "from": "/equipe/relatorios/estudio/modelos" },

@@ -4,7 +4,8 @@
 // what is not finished or is behind another revision is not saved and not lost. What is missing
 // is said on its block, and the blocks run beside themselves without being saved. A report of the
 // form editor opens as blocks, and runs with scripts off. A number of a report opens its rows,
-// and what a report lists goes to the tools that work on many Items, patrons, and records.
+// and what a report lists goes to the tools that work on many Items, patrons, and records. The
+// manager's page shows what reports come to, and has one pinned and taken off.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -108,6 +109,40 @@ const missing = (page) =>
   });
 const NONE = { warned: [], listed: [] };
 const inBoard = (page) => page.evaluate(() => document.getElementById("report-board").contains(document.activeElement));
+
+/** The manager's page: reached and used with keys, it opens a report, and one is pinned and taken off. */
+async function panel(name, page) {
+  await page.goto(`${base}/equipe/relatorios`);
+  await page.locator("main").getByRole("link", { name: "Library numbers" }).press("Enter");
+  await page.waitForURL(/\/relatorios\/painel$/);
+  const card = (title) => page.getByRole("listitem", { name: title, exact: true });
+  const number = (title) => card(title).locator("dd").allTextContents();
+  assert.deepEqual(await number("Items in the collection"), ["3"], name);
+  assert.deepEqual(await number("Registered patrons"), ["2"], name);
+  const choice = page.getByLabel("Report", { exact: true });
+  await choice.focus();
+  await page.keyboard.type("Copies");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\?pinned=/);
+  const focused = () => page.evaluate(() => document.activeElement.textContent);
+  assert.equal(await focused(), "“Copies by branch” is on this page now.", name);
+  assert.deepEqual(await number("Copies by branch"), ["1"], name);
+  await card("Copies by branch").getByRole("button", { name: "Open the report" }).press("Enter");
+  await page.waitForURL(/\/estudio\/lista$/);
+  assert.equal(await page.locator("h1").textContent(), "Copies by branch");
+  await page.getByText("1 line in the whole report").waitFor();
+  await page.goBack();
+  // It fits a narrow window, which is also a page at 400%.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the page scrolls sideways`);
+  await page.setViewportSize(size);
+  await page.getByRole("button", { name: "Remove from this page" }).press("Enter");
+  await page.waitForURL(/\?removed=true$/);
+  assert.equal(await focused(), "The report left this page. It is still saved in the reports of its author.", name);
+  assert.equal(await card("Copies by branch").count(), 0);
+}
 
 /** A report of the form editor opens as blocks, is saved as such, and runs with scripts off. */
 async function old(name, page, browser) {
@@ -435,6 +470,7 @@ async function run(name) {
     await charts(name, page);
     await numbers(name, page);
     await sends(name, page);
+    await panel(name, page);
     await old(name, page, browser);
     await context.close();
     return wrong;

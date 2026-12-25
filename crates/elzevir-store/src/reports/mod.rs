@@ -222,6 +222,19 @@ impl ReportReader for ElzevirStore {
         run::visit(&mut reader, operator, filled, EXPORT_DEADLINE, visit)
     }
 
+    fn pinned_reports(&self) -> Result<Vec<elzevir_app::reports::panel::Pinned>, ReportError> {
+        self.readers().read(library::pins::pinned).map_err(failed)
+    }
+
+    fn reports_to_pin(
+        &self,
+        owner: StaffId,
+    ) -> Result<Vec<elzevir_app::reports::panel::Offered>, ReportError> {
+        self.readers()
+            .read(|db| library::pins::offered(db, owner))
+            .map_err(failed)
+    }
+
     fn list_choices(
         &self,
         lists: Vec<elzevir_app::reports::model::CodeList>,

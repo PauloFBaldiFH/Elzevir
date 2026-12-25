@@ -1404,6 +1404,12 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
+    // 341: the reports on the manager's page (reports.md, "Manager's page", item 4).
+    "CREATE TABLE IF NOT EXISTS report_pins (
+         report_id INTEGER PRIMARY KEY,
+         revision INTEGER NOT NULL,
+         FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.

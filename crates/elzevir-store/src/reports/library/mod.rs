@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Owner-scoped definitions and optimistic revision history on the single writer.
 
+pub(super) mod pins;
 pub(super) mod sharing;
 
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -195,6 +196,9 @@ pub(crate) fn apply_change(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let db = tx.connection();
     let sql = report_access(db, owner)?;
+    if let LibraryChange::Pin { revision, pinned } = change {
+        return pins::set(tx, owner, report_id, pinned.then_some(*revision));
+    }
     let head = load(db, owner, report_id, None, sql)
         .map_err(StoreError::from)?
         .ok_or(CommandFailed::Rejected(WriteRefusal::ReportRevision))?;
@@ -229,6 +233,7 @@ pub(crate) fn apply_change(
             "DELETE FROM report_categories WHERE report_id=?1",
             [report_id],
         ),
+        LibraryChange::Pin { .. } => Ok(0),
         LibraryChange::Category(name) => db.execute(
             "INSERT INTO report_categories(report_id,name) VALUES (?1,?2)
              ON CONFLICT(report_id) DO UPDATE SET name=excluded.name",
