@@ -3,12 +3,12 @@
 use super::{
     Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RECIPE, RECIPE_NEXT,
     RELATION_LOCK, SOURCE, State, create_file, io_error, item_index, link_index, load_json,
-    lock_file, read_file, remove_if_present, scratch, source_set, sync_dir,
+    lock_file, read_file, remove_if_present, row_index, scratch, source_set, sync_dir,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
     CatalogProposal, InspectedMember, PatronProposalNotes, PatronRecipeReview, ProposeRequest,
-    RecipeReview, RelationPreview, SourceReview, SourceSet,
+    RecipeReview, RelationPreview, SourceMember, SourceReview, SourceSet,
 };
 use elzevir_app::import::declared_keys::MemberReference;
 use elzevir_app::import::evidence::keys::pass;
@@ -17,7 +17,7 @@ use elzevir_app::import::recipe::convert::Staged;
 use elzevir_app::import::recipe::link_values::LinkRows;
 use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
 use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
-use elzevir_app::import::recipe::project::{Copies, Projector, Window};
+use elzevir_app::import::recipe::project::{Copies, ProjectionError, Projector, Window};
 use elzevir_app::import::recipe::propose::{Declared, propose_declared};
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
 use elzevir_app::import::recipe::{
@@ -109,17 +109,25 @@ pub(super) fn member_bytes<'a>(
         .and_then(|i| sources.members.get(i))
         .filter(|m| m.position == position)
         .ok_or("unknown source member")?;
-    let reader = ActiveSource::open(directory, member.offset)?;
+    checked_bytes(directory, member.offset, member.bytes, &member.sha256)
+}
+
+/// `bytes` bytes of the source from `offset`, whose digest is checked where
+/// they end.
+fn checked_bytes<'a>(
+    directory: &'a Dir,
+    offset: u64,
+    bytes: u64,
+    expected: &'a str,
+) -> Result<BufReader<MemberBytes<'a>>, String> {
+    let reader = ActiveSource::open(directory, offset)?;
     Ok(BufReader::new(MemberBytes {
-        source: HashInput::new(reader.take(member.bytes)),
-        expected: &member.sha256,
+        source: HashInput::new(reader.take(bytes)),
+        expected,
     }))
 }
 
-fn unique_member<'a>(
-    sources: &'a SourceSet,
-    digest: &str,
-) -> Result<&'a elzevir_app::import::batches::SourceMember, String> {
+fn unique_member<'a>(sources: &'a SourceSet, digest: &str) -> Result<&'a SourceMember, String> {
     let mut candidates = sources.members.iter().filter(|m| m.sha256 == digest);
     let member = candidates.next().ok_or("selected digest absent")?;
     if candidates.next().is_some() {
@@ -352,9 +360,10 @@ impl Batches {
         })
     }
 
-    /// Rehearses a complete recipe again and, when it is offerable, reads
-    /// the window of its subject member that starts at `committed`.
-    /// Nothing is stored.
+    /// Reads the window of a complete recipe's subject member that starts at
+    /// `committed`. The first window reads the whole set, rehearses the
+    /// recipe, refuses one that is not offerable and keeps where each page
+    /// starts beside the batch; a later one reads its own page alone.
     /// A recipe whose Items are in a member of their own reads each title's
     /// copies from the index beside the batch, built first when it is
     /// missing or was built from another recipe or member (spec
@@ -369,11 +378,25 @@ impl Batches {
         committed: usize,
     ) -> Result<Box<SourceReview<Window>>, String> {
         let limit = self.spill_limit()?;
-        self.review_sources(batch, |directory, sources| {
-            if !rehearse_members(recipe, directory, sources)?.offerable() {
-                return Err("the recipe is not offerable for writing".into());
+        let set_sha256 = batch.sha256.clone();
+        self.review_unread(batch, |directory, sources| {
+            let subject = RecipeRows::new(
+                sources,
+                (&set_sha256, projector.recipe_sha256(), &recipe.engine),
+                projector.subject(),
+            )?;
+            let index = subject.index(directory, row_index::CATALOG, limit, || {
+                source_set::verify(sources, ActiveSource::open(directory, 0)?)?;
+                if rehearse_members(recipe, directory, sources)?.offerable() {
+                    Ok(None)
+                } else {
+                    Err("the recipe is not offerable for writing".into())
+                }
+            })?;
+            if committed >= index.rows {
+                return Err(ProjectionError::Range.to_string());
             }
-            let mut limit = limit;
+            let mut limit = limit.saturating_sub(row_index::size(directory, row_index::CATALOG)?);
             let mut copies = match projector.item_member() {
                 Some(item) => {
                     if !item_index::current(directory, projector)? {
@@ -410,9 +433,11 @@ impl Batches {
             } else {
                 None
             };
+            let (first, rows) = subject.page(directory, &index, committed)?;
             projector
-                .window_linked(
-                    member_rows(directory, sources, projector.subject())?,
+                .window_from(
+                    first,
+                    rows,
                     committed,
                     |index, row| match copies.as_mut() {
                         Some((item, page)) => page.copies(item, index, row),
@@ -425,6 +450,7 @@ impl Batches {
                     },
                 )
                 .map(|window| Window {
+                    total: index.rows,
                     left_out_items,
                     ..window
                 })
@@ -456,9 +482,10 @@ impl Batches {
         })
     }
 
-    /// Rehearses a complete recipe again and, when it is offerable, reads
-    /// the page of its patron member that starts after `committed` rows
-    /// ("Writing patrons", point 7). Nothing is stored.
+    /// Reads the page of a complete recipe's patron member that starts after
+    /// `committed` rows ("Writing patrons", point 7). As with
+    /// [`Self::recipe_window`], only the first page reads the whole set and
+    /// rehearses the recipe.
     pub(crate) fn patron_window(
         self,
         batch: Batch,
@@ -466,35 +493,51 @@ impl Batches {
         committed: usize,
     ) -> Result<Box<SourceReview<PatronWindow>>, String> {
         let not_offerable = || "the recipe is not offerable for writing".to_owned();
-        self.review_sources(batch, |directory, sources| {
-            let (mapping, members, total, catalog_total) = match document {
-                Document::Patrons(recipe) => {
-                    let rehearsal = rehearse_patron_member(recipe, directory, sources)?;
-                    if !rehearsal.offerable() {
-                        return Err(not_offerable());
-                    }
-                    let rows = rehearsal.patrons.rows;
-                    (&recipe.mapping.patrons, &recipe.source.members, rows, None)
-                }
-                Document::Catalog(recipe) => {
-                    let mapping = recipe.mapping.patrons.as_ref().ok_or_else(not_offerable)?;
-                    let rehearsal = rehearse_members(recipe, directory, sources)?;
-                    let rows = rehearsal.patrons.as_ref().map(|count| count.rows);
-                    if !rehearsal.offerable() {
-                        return Err(not_offerable());
-                    }
-                    let subject = rehearsal.valid + rehearsal.invalid + rehearsal.blank;
-                    let rows = rows.ok_or_else(not_offerable)?;
-                    (mapping, &recipe.source.members, rows, Some(subject))
-                }
-            };
+        let limit = self.spill_limit()?;
+        let set_sha256 = batch.sha256.clone();
+        let (mapping, members, engine, recipe_sha256) = match document {
+            Document::Patrons(recipe) => (
+                &recipe.mapping.patrons,
+                &recipe.source.members,
+                &recipe.engine,
+                recipe.recipe_sha256(),
+            ),
+            Document::Catalog(recipe) => (
+                recipe.mapping.patrons.as_ref().ok_or_else(not_offerable)?,
+                &recipe.source.members,
+                &recipe.engine,
+                recipe.recipe_sha256(),
+            ),
+        };
+        let recipe_sha256 = recipe_sha256.map_err(|error| error.to_string())?;
+        self.review_unread(batch, |directory, sources| {
             let member = mapping
                 .member
                 .checked_sub(1)
                 .and_then(|index| members.get(index))
                 .ok_or("the recipe names a member it does not have")?;
+            let subject = RecipeRows::new(sources, (&set_sha256, &recipe_sha256, engine), member)?;
+            let index = subject.index(directory, row_index::PATRONS, limit, || {
+                source_set::verify(sources, ActiveSource::open(directory, 0)?)?;
+                let (offerable, catalog_rows) = match document {
+                    Document::Patrons(recipe) => {
+                        let rehearsal = rehearse_patron_member(recipe, directory, sources)?;
+                        (rehearsal.offerable(), None)
+                    }
+                    Document::Catalog(recipe) => {
+                        let rehearsal = rehearse_members(recipe, directory, sources)?;
+                        let rows = rehearsal.valid + rehearsal.invalid + rehearsal.blank;
+                        (rehearsal.offerable(), usize::try_from(rows).ok())
+                    }
+                };
+                if offerable {
+                    Ok(catalog_rows)
+                } else {
+                    Err(not_offerable())
+                }
+            })?;
             let projector = PatronProjector::new(mapping, member).ok_or_else(not_offerable)?;
-            let total = usize::try_from(total).map_err(|_| "patron member too large")?;
+            let total = index.rows;
             let end = total.min(committed.saturating_add(PAGE_ROWS));
             let mut window = PatronWindow {
                 rows: Vec::new(),
@@ -502,15 +545,17 @@ impl Batches {
                 committed,
                 end,
                 total,
-                catalog_total: catalog_total.and_then(|rows| usize::try_from(rows).ok()),
+                catalog_total: index.catalog_rows,
             };
+            let (first, rows) = subject.page(directory, &index, committed)?;
             // Row 1 is the header; data row n is logical row n + 1.
-            let rows = member_rows(directory, sources, member)?
-                .zip(1_u64..)
-                .skip(committed.saturating_add(1))
-                .take(end.saturating_sub(committed));
-            for (cells, row) in rows {
+            for (cells, index) in rows.zip(first..) {
                 let cells = cells.map_err(|error| error.to_string())?;
+                if index < committed || index >= end {
+                    // Read to its end, where the block's digest is checked.
+                    continue;
+                }
+                let row = u64::try_from(index).unwrap_or(u64::MAX).saturating_add(2);
                 match projector.project(row, &cells) {
                     PatronRow::Blank => window.blank += 1,
                     PatronRow::Patron(patron) => window.rows.push(*patron),
@@ -553,10 +598,7 @@ impl Batches {
         self,
         batch: Batch,
         digest: &str,
-        analyze: impl FnOnce(
-            &elzevir_app::import::batches::SourceMember,
-            &mut dyn io::BufRead,
-        ) -> Result<T, String>,
+        analyze: impl FnOnce(&SourceMember, &mut dyn io::BufRead) -> Result<T, String>,
     ) -> Result<Box<SourceReview<T>>, String> {
         self.review_sources(batch, |directory, sources| {
             let member = unique_member(sources, digest)?;
@@ -589,7 +631,21 @@ impl Batches {
         Ok(Some(bytes))
     }
 
+    /// Analyzes a set whose bytes are first all read and checked.
     pub(super) fn review_sources<T>(
+        self,
+        batch: Batch,
+        analyze: impl FnOnce(&Dir, &SourceSet) -> Result<T, String>,
+    ) -> Result<Box<SourceReview<T>>, String> {
+        self.review_unread(batch, |directory, sources| {
+            source_set::verify(sources, ActiveSource::open(directory, 0)?)?;
+            analyze(directory, sources)
+        })
+    }
+
+    /// As [`Self::review_sources`], for an analysis that checks by itself
+    /// the bytes it reads.
+    fn review_unread<T>(
         self,
         mut batch: Batch,
         analyze: impl FnOnce(&Dir, &SourceSet) -> Result<T, String>,
@@ -605,7 +661,6 @@ impl Batches {
         let files = ReviewFiles::open(self.batch_dir(&batch.id)?)?;
         let directory = &files.directory;
         drop(self); // An operator can cancel or manage other batches during a large scan.
-        source_set::verify(&sources, ActiveSource::open(directory, 0)?)?;
         let report = analyze(directory, &sources)?;
         let current: Batch = load_json(read_file(directory, MANIFEST)?)?;
         if directory.try_exists(CANCEL_READ).map_err(io_error)?
@@ -827,6 +882,106 @@ fn member_rows<'a>(
 ) -> Result<impl Iterator<Item = Result<Vec<String>, TableError>> + 'a, String> {
     let (position, delimiter) = recipe_member(sources, &member.sha256, member.reader)?;
     table_rows(directory, sources, position, delimiter)
+}
+
+/// The rows of the member a complete recipe writes, one page at a time.
+struct RecipeRows<'a> {
+    member: &'a SourceMember,
+    delimiter: Delimiter,
+    subject: row_index::Subject,
+}
+
+impl<'a> RecipeRows<'a> {
+    /// The rows of `member` in the set and for the recipe with these
+    /// digests. A recipe of another engine is refused, also when its
+    /// rehearsal is kept.
+    fn new(
+        sources: &'a SourceSet,
+        (set_sha256, recipe_sha256, engine): (&str, &str, &Engine),
+        member: &elzevir_app::import::recipe::Member,
+    ) -> Result<Self, String> {
+        if *engine != Engine::current() {
+            return Err(RecipeError::Engine.to_string());
+        }
+        let (position, delimiter) = recipe_member(sources, &member.sha256, member.reader)?;
+        let staged = sources
+            .members
+            .iter()
+            .find(|staged| staged.position == position)
+            .ok_or("unknown source member")?;
+        Ok(Self {
+            member: staged,
+            delimiter,
+            subject: row_index::Subject::new(set_sha256, recipe_sha256, &member.sha256),
+        })
+    }
+
+    /// The index `name` kept beside the batch, built first when there is
+    /// none for this recipe. `rehearse` then reads the whole set, refuses a
+    /// recipe that is not offerable, and gives the rows of the catalog
+    /// subject on a mixed set.
+    fn index(
+        &self,
+        directory: &Dir,
+        name: &str,
+        limit: u64,
+        rehearse: impl FnOnce() -> Result<Option<usize>, String>,
+    ) -> Result<row_index::RowIndex, String> {
+        if let Some(index) = row_index::load(directory, name, &self.subject)? {
+            return Ok(index);
+        }
+        let catalog_rows = rehearse()?;
+        let rows = TableReader::new(self.bytes(directory)?, self.delimiter, Encoding::Utf8)
+            .map_err(|error| error.to_string())?;
+        row_index::build(
+            directory,
+            name,
+            limit,
+            (self.subject.clone(), self.member),
+            catalog_rows,
+            rows,
+            self.bytes(directory)?,
+        )
+    }
+
+    fn bytes(&self, directory: &'a Dir) -> Result<BufReader<MemberBytes<'a>>, String> {
+        checked_bytes(
+            directory,
+            self.member.offset,
+            self.member.bytes,
+            &self.member.sha256,
+        )
+    }
+
+    /// The decoded rows of the page after `committed` data rows and the
+    /// 0-based data row they start at, at or before `committed`. The digest
+    /// of each block is checked where it ends, so a caller reads them all.
+    fn page<'b>(
+        &self,
+        directory: &'b Dir,
+        index: &'b row_index::RowIndex,
+        committed: usize,
+    ) -> Result<
+        (
+            usize,
+            impl Iterator<Item = Result<Vec<String>, TableError>> + 'b,
+        ),
+        String,
+    > {
+        let (first, blocks) = index.page(committed);
+        // The reader takes one byte order mark off the start of its input.
+        // Giving it one keeps a row that begins with that character whole.
+        let mut bytes: Box<dyn Read + 'b> = Box::new(io::Cursor::new("\u{feff}"));
+        for block in blocks {
+            let offset = self.member.offset.saturating_add(block.offset);
+            let block = checked_bytes(directory, offset, block.bytes, &block.sha256)?;
+            bytes = Box::new(bytes.chain(block));
+        }
+        let rows = TableReader::new(BufReader::new(bytes), self.delimiter, Encoding::Utf8)
+            .map_err(|error| error.to_string())?
+            .map(|row| row.map(|row| row.cells));
+        Ok((first, rows))
+    }
 }
 
 /// The staged position and delimiter of the member with `sha256`.
