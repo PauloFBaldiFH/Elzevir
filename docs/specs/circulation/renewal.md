@@ -48,11 +48,22 @@
 | Reason | Fact and value | Source | Next step |
 |---|---|---|---|
 | `onsite_checkout` | An on-site loan is due today | On-site checkout (item 22 of checkout) | Return it at the end of the day |
+| `item_denied_renewal` | The library does not renew Items like this one | The list of what is not renewed (item 9b), with the condition the Item meets | Return it by the due date |
 | `too_many` | Renewed N times; the rule allows M | The `renewalsallowed` rule's scope, or no rule (0 renewals) | Return the Item and lend it again if no hold waits, or change the rule (checkout, item 28) |
 | `overdue` | An overdue loan blocks renewals | The choice of renewals with overdue loans, from its source | Return the overdue loans, or renew through a desk exception ([desk exceptions](desk-exceptions.md), item 17) |
 | `too_much_owing` | Owes the amount; the limit is the amount | The choice of the renewal debt limit (Koha's default 100.00), from its source | Receive a payment, or renew with the limit override |
 | `on_reserve` | Another patron's hold waits for the Item (never named) | The hold queue | Return the Item so it can fill the hold |
 | `too_soon` | Renewals open on the date, N days (or hours) before the due date | The `norenewalbefore` rule's scope | Renew from that date, or with the limit override |
+
+### Items whose loans are not renewed (item `W2-28`)
+
+9b. The library lists what an Item has when its loan is not renewed, on the page of the Item statuses (`/equipe/circulacao/situacoes`): a location, a collection, no location or no collection, a circulation policy, or a status (lost, damaged, withdrawn, or "not for loan", on order included). One is enough. An example is the collection of new books, so that each goes around sooner. The list starts empty, and then only the circulation rules decide.
+   - The refusal is `item_denied_renewal`. It comes after the on-site loan and before everything else, and neither the limit override nor a desk exception passes over it: the library takes the condition out of the list instead (Koha: `C4::Circulation::CanBookBeRenewed`).
+   - The desk, the renewal by barcode, the patron account, `/api/v1` (`left_out`), SIP2 ("Item renewal is not allowed", the text of `C4::SIP::ILS::Transaction::Renew`) and the automatic renewal give the same answer. The automatic renewal notice says why.
+   - Changing the list needs the permission of the circulation policy and shows in the History of the circulation rules. A location, a collection or a policy in the list is in use, so it cannot be removed from the registries. A status number that no Item takes, zero, is refused.
+   - The switch reads `ItemsDeniedRenewal`: `location`, `ccode`, `itype`, `itemlost`, `damaged`, `withdrawn` and `notforloan`, with the values on one line or one on each. A code is every record of that code, in each branch. The report counts what names a code the library does not have and what it could not bring: another column of `items`, or a line that is not a list.
+   - `null` and `~` are an Item without one. `NULL`, as the help of the preference in Koha writes it, is read by Koha as a code of that name and denies nothing, so the switch counts it as unknown and the library's renewals do not change.
+   - Koha: `Koha::Item::is_denied_renewal` and `CanBookBeRenewed`, recorded by `tools/koha-parity/no_renewal.pl` (116 cases) and replayed by `crates/elzevir-domain/tests/no_renewal_oracle.rs`, with no difference.
 
 ### Renewal by barcode (item `W1-6`)
 

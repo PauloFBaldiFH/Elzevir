@@ -1475,9 +1475,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "HoldsNeedProcessingSIP": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration."
     },
     "HoldsQueueParallelLoopsCount": {
       "destino": "plataforma",
@@ -1735,9 +1734,8 @@
       "nota": "The call number is suggested from the classification and the author of the record (call-number.md), and the import reads it from the item itself."
     },
     "ItemsDeniedRenewal": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group \"Loan and due date\"."
+      "destino": "regra",
+      "nota": "The list of what is not renewed, on the page of the Item statuses, by location, collection, circulation policy or status (docs/specs/circulation/renewal.md, item 9b); the switch brings it."
     },
     "JobsNotificationMethod": {
       "destino": "plataforma",
@@ -3815,14 +3813,12 @@
       "nota": "`circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLocationOnCheckin": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The library writes, on the page of the status names, where the items of each branch go when returned (lost-items.md, item 2b), also in passing, as Koha's cart. The switch brings the rules and what is on the cart or in processing."
     },
     "UpdateItemLocationOnCheckout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The same rules, for an item that is lent (lost-items.md, item 2b). A lent item always leaves a location it only passes through."
     },
     "UpdateItemLostStatusWhenPaid": {
       "destino": "escolha",

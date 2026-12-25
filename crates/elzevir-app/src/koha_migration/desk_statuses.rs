@@ -60,7 +60,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 }
 
 /// The lines of the YAML mapping, without comments.
-fn lines(written: &str) -> impl Iterator<Item = &str> {
+pub(super) fn lines(written: &str) -> impl Iterator<Item = &str> {
     written.lines().filter(|line| {
         let line = line.trim();
         !(line.is_empty() || line.starts_with('#') || line == "---")
@@ -68,7 +68,7 @@ fn lines(written: &str) -> impl Iterator<Item = &str> {
 }
 
 /// `name: value`, each without quotes.
-fn pair(line: &str) -> Option<(&str, &str)> {
+pub(super) fn pair(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.split_once(':')?;
     Some((bare(name), bare(value)))
 }

@@ -423,8 +423,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
-    StaffStatusNames, StatusForm, StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, NoRenewalPart, ShelfRuleLine, ShelfRulePart,
+    StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
@@ -538,12 +538,13 @@ pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRouti
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,
-    DeleteConfirm, ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
-    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
-    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
-    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
+    DeleteConfirm, ExpiryWarning, FigureRows, GenerateFields, IssueRow, PartBody, PatternPart,
+    ReceiveBlock, ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving,
+    StaffSerialClaims, StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows,
+    StaffSubscription, StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost,
+    SubscriptionFact, SubscriptionFigure, SubscriptionIssue, SubscriptionLink,
+    SubscriptionOrderRow, SubscriptionPanel, SubscriptionRow, SubscriptionSituation,
+    SubscriptionYear, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
