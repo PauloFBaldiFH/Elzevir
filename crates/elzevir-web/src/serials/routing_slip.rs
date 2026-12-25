@@ -21,6 +21,7 @@ use super::issues::{day, issue_number, read_issues};
 use super::routing::{opened, refused_page, routing_url};
 use super::subscription_page::Read;
 use crate::circulation::now;
+use crate::patron_sight::Elsewhere;
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
@@ -194,7 +195,7 @@ pub(crate) async fn slip(
     Path(id): Path<String>,
     Query(params): Query<SlipParams>,
 ) -> Response {
-    let (_session, found, lists) = match opened(&state, &headers, &id).await {
+    let (session, found, lists) = match opened(&state, &headers, &id).await {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -213,6 +214,11 @@ pub(crate) async fn slip(
     .await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let named = list.patrons.iter().map(|patron| patron.patron).collect();
+    let elsewhere = match Elsewhere::among(&state, &session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
     };
     let t = &state.inner.i18n;
     let branch_name = found
@@ -234,9 +240,9 @@ pub(crate) async fn slip(
             .patrons
             .iter()
             .map(|patron| {
-                format!("{} {}", patron.given_names, patron.surname)
-                    .trim()
-                    .to_owned()
+                let name = format!("{} {}", patron.given_names, patron.surname);
+                (elsewhere.words(patron.patron))
+                    .map_or_else(|| name.trim().to_owned(), str::to_owned)
             })
             .collect(),
         blocks,
