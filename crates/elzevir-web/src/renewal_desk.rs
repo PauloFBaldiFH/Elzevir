@@ -134,6 +134,8 @@ pub(crate) async fn renewed(
                 &[("barcode", &barcode), ("date", &due_text(t, &renewed.due))],
             )));
             answer.notices.extend(fined(t, renewed.fine));
+            let fee = crate::rental_fee_texts::renewed(t, renewed.rental.total());
+            answer.notices.extend(fee);
             answer
         }
         Ok(Ok(_)) => Answer::default(),

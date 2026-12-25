@@ -592,6 +592,13 @@ pub enum Confirm {
     },
     /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
     TooYoung(TooYoung),
+    /// The loan has a fee (`RENTALCHARGE`; docs/specs/circulation/rental-fees.md, item 11).
+    RentalFee {
+        /// How much it is in all.
+        amount: Money,
+        /// Where `RentalFeesCheckoutConfirmation`, which asks to confirm, comes from.
+        origin: Source,
+    },
 }
 
 impl Confirm {
@@ -616,7 +623,8 @@ impl Confirm {
             | Self::Held(_)
             | Self::HighHolds { .. }
             | Self::TitleOnLoan { .. }
-            | Self::TooYoung(_) => false,
+            | Self::TooYoung(_)
+            | Self::RentalFee { .. } => false,
         }
     }
 
@@ -653,6 +661,7 @@ impl Confirm {
             Self::Lost { .. } => "ITEM_LOST",
             Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
             Self::TooYoung(_) => "AGE_RESTRICTION",
+            Self::RentalFee { .. } => "RENTALCHARGE",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
             Self::DuePast(_) => "INVALID_DATE",

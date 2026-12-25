@@ -320,6 +320,10 @@ struct LoanJson {
     due_at: String,
     renewals: u32,
     renewals_left: u32,
+    /// What renewing it would cost, in cents; absent when nothing
+    /// (docs/specs/circulation/rental-fees.md, item 10).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    renewal_fee: Option<i64>,
     on_site: bool,
     note: Option<NoteJson>,
 }
@@ -348,6 +352,7 @@ fn loan_json(loan: PatronLoan, notes: &[(ItemId, LoanNote)]) -> LoanJson {
         due_at: loan.due.timestamp().to_string(),
         renewals: loan.renewals,
         renewals_left: loan.renewals_left,
+        renewal_fee: loan.renewal_fee.map(|fee| fee.0),
         on_site: loan.on_site,
     }
 }
@@ -355,6 +360,7 @@ fn loan_json(loan: PatronLoan, notes: &[(ItemId, LoanNote)]) -> LoanJson {
 /// `GET /api/v1/patron/loans` (item 15).
 pub(crate) async fn loans(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let notes = state.loan_words.notes.clone();
+    let at = now(&state);
     read_own(
         &state,
         &headers,
@@ -363,7 +369,7 @@ pub(crate) async fn loans(State(state): State<AppState>, headers: HeaderMap) -> 
                 Some(notes) if notes.taken()? => notes.of_patron(patron)?,
                 _ => Vec::new(),
             };
-            let loans = desk.loans(patron)?;
+            let loans = desk.loans_with_fees(patron, None, &at)?;
             Ok(loans
                 .into_iter()
                 .map(|loan| loan_json(loan, &written))
@@ -746,6 +752,9 @@ struct RenewedJson {
     due: String,
     due_at: String,
     renewals: u32,
+    /// What it cost, in cents; absent when nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fee: Option<i64>,
 }
 
 /// `POST /api/v1/patron/loans/{item}/renewal` (item 17): only a loan of the patron's own,
@@ -791,6 +800,7 @@ pub(crate) async fn renew(
                 due: renewed.due.date().to_string(),
                 due_at: renewed.due.timestamp().to_string(),
                 renewals: renewed.renewals,
+                fee: renewed.rental.total().map(|fee| fee.0),
             },
         ),
         Ok(Ok(None)) => error(StatusCode::NOT_FOUND, "not_found"),

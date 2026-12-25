@@ -7,6 +7,7 @@ use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
+use elzevir_domain::rental_fee::RentalFees;
 use jiff::Zoned;
 use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
@@ -60,6 +61,10 @@ pub struct CheckoutRequest {
     /// OPAC never send it (docs/specs/circulation/automatic-renewal.md, item 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub automatic_renewal: bool,
+    /// A code of the same list was lent before this one, in the same request (Koha:
+    /// `inprocess`; docs/specs/circulation/rental-fees.md, item 12).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub later_in_list: bool,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -80,6 +85,8 @@ pub struct CheckedOut {
     pub returned_from: Option<PatronId>,
     /// The fee of the hold this checkout answered, charged now (hold-fees.md, item 6).
     pub hold_fee: Option<Money>,
+    /// The fees of the loan, charged now (rental-fees.md, item 6).
+    pub rental: RentalFees,
 }
 
 /// Why a checkout did not happen.
@@ -301,9 +308,10 @@ pub struct RenewRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
     /// The branch the renewal was made at: the session's active branch at a staff desk
-    /// (Koha: the `branch` of `AddRenewal`, which its statistics keep). It records where
-    /// the renewal happened and nothing more: the rules stay those of the Item's holding
-    /// branch. `None` on the OPAC, by SIP2 and in the API.
+    /// or the terminal's (Koha: the `branch` of `AddRenewal`, which its statistics keep). It
+    /// records where the renewal happened and gives the discount of its fee
+    /// (docs/specs/circulation/rental-fees.md, item 3): the other rules stay those of the
+    /// Item's holding branch. `None` on the OPAC and in the API.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub desk: Option<BranchId>,
     /// When, in the library's time zone.
@@ -426,6 +434,8 @@ pub struct Renewed {
     pub renewals: u32,
     /// The overdue fine of the loan up to the renewal, when it was late.
     pub fine: Option<Money>,
+    /// The fees of the renewal, charged now (rental-fees.md, item 7).
+    pub rental: RentalFees,
 }
 
 /// Why a renewal did not happen.
@@ -522,6 +532,9 @@ pub struct PatronLoan {
     pub renewals: u32,
     /// How many more renewals the rules allow (Koha: `GetRenewCount`, `renewsleft`).
     pub renewals_left: u32,
+    /// What the next renewal would cost, as [`LoanDesk::loans_with_fees`] fills it
+    /// (docs/specs/circulation/rental-fees.md, item 10).
+    pub renewal_fee: Option<Money>,
     /// The soonest it may be renewed, when a rule sets one (Koha: `GetSoonestRenewDate`).
     pub renewable_from: Option<Zoned>,
     /// A loan to be used inside the library.
@@ -604,6 +617,8 @@ pub struct DuePreview {
     pub policy: String,
     /// The due date.
     pub due: Zoned,
+    /// What the loan would cost (rental-fees.md, item 9).
+    pub rental: RentalFees,
 }
 
 /// The circulation desk: the patron's loans and suspension, and the circulation commands
@@ -620,6 +635,20 @@ pub trait LoanDesk: Send + Sync {
         patron: PatronId,
         now: &Zoned,
     ) -> Result<Vec<ItemId>, CirculationDeskError>;
+
+    /// What renewing each loan of the patron would cost at `now`, for the loans that cost
+    /// something (docs/specs/circulation/rental-fees.md, item 10): at the `desk`, or in the
+    /// portal, where the discount is the one of the patron's branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
+    fn renewal_fees(
+        &self,
+        patron: PatronId,
+        desk: Option<BranchId>,
+        now: &Zoned,
+    ) -> Result<Vec<(ItemId, Money)>, CirculationDeskError>;
 
     /// The patron's loan of the Item with `barcode`, when it was made so shortly before
     /// `now` that reading the Item again repeats that checkout
@@ -641,6 +670,29 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// When storage fails.
     fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError>;
+
+    /// The same loans with what renewing each one would cost, while it has a renewal left:
+    /// at the `desk`, or in the portal without one.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn loans_with_fees(
+        &self,
+        patron: PatronId,
+        desk: Option<BranchId>,
+        now: &Zoned,
+    ) -> Result<Vec<PatronLoan>, CirculationDeskError> {
+        let mut loans = self.loans(patron)?;
+        for (item, fee) in self.renewal_fees(patron, desk, now)? {
+            for loan in &mut loans {
+                if loan.item == item && loan.renewals_left > 0 {
+                    loan.renewal_fee = Some(fee);
+                }
+            }
+        }
+        Ok(loans)
+    }
 
     /// The patron's restrictions that hold on `today`: the ones of the rules by kind, then
     /// the staff's, oldest first.
@@ -1001,6 +1053,7 @@ mod tests {
             renewed: None,
             renewals: 0,
             renewals_left: 0,
+            renewal_fee: None,
             renewable_from: None,
             on_site: false,
             auto_renewal: None,

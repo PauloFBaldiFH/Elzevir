@@ -1696,9 +1696,8 @@
       "nota": "`circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "IssuingInProcess": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card."
+      "destino": "escolha",
+      "nota": "`circulation.debt.list_asks_debt_once` of data/elzevir/policy-choices.json (docs/specs/circulation/rental-fees.md, item 12), set under Administration."
     },
     "item-level_itypes": {
       "destino": "fixo",
@@ -2533,9 +2532,8 @@
       "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "OPACShelfBrowser": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "OPACShibOnly": {
       "destino": "planejada",
@@ -3074,9 +3072,8 @@
       "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
     },
     "RentalFeesCheckoutConfirmation": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Rental fees come with this card, which states the fee before charging it."
+      "destino": "escolha",
+      "nota": "`circulation.debt.confirm_rental_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/rental-fees.md, item 11), set under Administration."
     },
     "ReplytoDefault": {
       "destino": "config",
@@ -3348,19 +3345,16 @@
       "nota": "It chooses among storage programs for the sessions of Koha. Elzevir keeps them in the server itself."
     },
     "ShelfBrowserUsesCcode": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShelfBrowserUsesHomeBranch": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShelfBrowserUsesLocation": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShowAllCheckins": {
       "destino": "interface",

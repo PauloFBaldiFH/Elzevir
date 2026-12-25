@@ -3,6 +3,8 @@
 //! others that differ from Koha's default go to `[koha_legacy]` for review
 //! (docs/specs/migration/koha-preferences.md).
 
+mod order_files;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::BufRead;
@@ -261,6 +263,9 @@ pub struct PrefsReport {
     /// Whether the OPAC has the page of the most used titles, from Koha's `OpacTopissue`,
     /// when the dump has it (docs/specs/opac/showcases-of-use.md, item 11).
     pub popular_titles: Option<bool>,
+    /// The next shelf, from Koha's `OPACShelfBrowser` and the three `ShelfBrowserUses…`, when
+    /// the dump has the first (docs/specs/opac/next-shelf.md, item 8).
+    pub next_shelf: Option<crate::next_shelf::NextShelf>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -770,120 +775,6 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
     settings
 }
 
-/// `[acquisitions]` and its MARC file mappings, each when it has something.
-fn acquisition_sections(values: &mut Values) -> Vec<Section> {
-    let order = marc_order(values, "MarcFieldsToOrder", MARC_ORDER_NAMES);
-    let items = marc_order(values, "MarcItemFieldsToOrder", MARC_ITEM_NAMES);
-    [
-        ("acquisitions", acquisitions(values)),
-        ("acquisitions.marc_order", order),
-        ("acquisitions.marc_order.items", items),
-    ]
-    .into_iter()
-    .filter(|(_, settings)| !settings.is_empty())
-    .map(|(name, settings)| Section::new(name, settings))
-    .collect()
-}
-
-/// What Koha's `MarcFieldsToOrder` names that `[acquisitions.marc_order]` keeps, and the
-/// names it leaves (orders.md, item 15).
-const MARC_ORDER_NAMES: &[(&str, Option<&str>)] = &[
-    ("price", Some("price")),
-    ("replacementprice", Some("replacement_price")),
-    ("quantity", Some("quantity")),
-    ("budget_code", Some("fund")),
-    ("discount", Some("discount")),
-    ("sort1", None),
-    ("sort2", None),
-];
-
-/// The same for `MarcItemFieldsToOrder` and `[acquisitions.marc_order.items]`; Koha
-/// reads `loc` and `location` alike.
-const MARC_ITEM_NAMES: &[(&str, Option<&str>)] = &[
-    ("homebranch", Some("home_branch")),
-    ("holdingbranch", Some("holding_branch")),
-    ("itype", Some("policy")),
-    ("loc", Some("location")),
-    ("location", Some("location")),
-    ("ccode", Some("collection")),
-    ("itemcallnumber", Some("call_number")),
-    ("barcode", Some("barcode")),
-    ("copyno", Some("copy_number")),
-    ("price", Some("price")),
-    ("quantity", Some("quantity")),
-    ("budget_code", Some("fund")),
-    ("nonpublic_note", None),
-    ("public_note", None),
-    ("notforloan", None),
-    ("uri", None),
-    ("replacementprice", None),
-    ("coded_location_qualifier", None),
-    ("enumchron", None),
-];
-
-/// The mapped places of Koha's `name` (a YAML mapping of names to `tag$code|...`), as
-/// settings named by `names`. The preference is placed only when every name it maps is
-/// kept and readable; otherwise it also stays in `[koha_legacy]` for review.
-fn marc_order(
-    values: &mut Values,
-    name: &str,
-    names: &[(&str, Option<&'static str>)],
-) -> Vec<(&'static str, Setting)> {
-    let Some(pairs) = simple_yaml(values.get(name)) else {
-        return Vec::new();
-    };
-    let mut settings: Vec<(&'static str, Setting)> = Vec::new();
-    let mut whole = !pairs.is_empty();
-    for (koha, text) in pairs {
-        let kept = names
-            .iter()
-            .find(|(known, _)| *known == koha)
-            .and_then(|(_, ours)| *ours);
-        let places = text.parse::<crate::order_file::Places>().ok();
-        match (kept, places) {
-            (Some(ours), Some(places)) if !settings.iter().any(|(set, _)| *set == ours) => {
-                settings.push((ours, Setting::Text(places.to_string())));
-            }
-            _ => whole = false,
-        }
-    }
-    if whole {
-        values.place(name);
-    }
-    settings
-}
-
-/// The `name: value` lines of a flat YAML mapping, blank lines and comments skipped;
-/// `None` when a line is anything else.
-fn simple_yaml(text: &str) -> Option<Vec<(&str, &str)>> {
-    let mut pairs = Vec::new();
-    for line in text.lines() {
-        let line = line.trim_end();
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        let (name, value) = line.split_once(':')?;
-        let named = !name.is_empty()
-            && name
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
-        if !named {
-            return None;
-        }
-        let value = value.trim();
-        let value = ['"', '\'']
-            .iter()
-            .find_map(|quote| {
-                value
-                    .strip_prefix(*quote)
-                    .and_then(|rest| rest.strip_suffix(*quote))
-            })
-            .unwrap_or(value);
-        pairs.push((name, value));
-    }
-    Some(pairs)
-}
-
 /// `[serials]`: only what differs from the Elzevir's defaults is written.
 /// The catalog settings' format of Koha's `autoBarcode` (automatic-barcodes.md, item 20):
 /// `OFF` too, as the switch writes the row whatever the default.
@@ -1003,7 +894,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if !serials.is_empty() {
         sections.push(Section::new("serials", serials));
     }
-    sections.extend(acquisition_sections(&mut values));
+    sections.extend(order_files::acquisition_sections(&mut values));
     sections.extend(notices(&mut values));
     let privacy = privacy(&mut values);
     if !privacy.is_empty() {
@@ -1047,6 +938,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         opac_on_order: opac_on_order(&values),
         record_reports: record_reports(&values),
         popular_titles: popular_titles(&values),
+        next_shelf: next_shelf(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1118,6 +1010,26 @@ fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
 fn opac_on_order(values: &Values) -> Option<bool> {
     let name = "OPACAcquisitionDetails";
     values.has(name).then(|| koha_yes(values.get(name)))
+}
+
+/// Koha's shelf browser and what it stays within; a preference the dump does not have is as
+/// Koha installs it, on.
+fn next_shelf(values: &Values) -> Option<crate::next_shelf::NextShelf> {
+    use crate::next_shelf::{NextShelf, ShelfPart};
+    let on = |name: &str| !values.has(name) || koha_yes(values.get(name));
+    values.has("OPACShelfBrowser").then(|| {
+        NextShelf::of(
+            [
+                (ShelfPart::Shown, "OPACShelfBrowser"),
+                (ShelfPart::Branch, "ShelfBrowserUsesHomeBranch"),
+                (ShelfPart::Location, "ShelfBrowserUsesLocation"),
+                (ShelfPart::Collection, "ShelfBrowserUsesCcode"),
+            ]
+            .into_iter()
+            .filter(|(_, name)| on(name))
+            .map(|(part, _)| part),
+        )
+    })
 }
 
 /// Whether Koha's OPAC had the page of the most borrowed titles.

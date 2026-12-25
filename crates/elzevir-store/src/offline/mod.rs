@@ -391,6 +391,7 @@ fn checkout(
         keep_loan_period: true,
         chosen_due: None,
         automatic_renewal: false,
+        later_in_list: false,
         at: asked.moment.clone(),
     };
     let mut passed = Vec::new();
