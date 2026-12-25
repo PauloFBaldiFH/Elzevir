@@ -237,12 +237,15 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 /// among them.
 fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
-    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
+    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`),
+    // a weekday's being its number.
     let named = |name: &&str| {
-        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        let word = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
             && name
                 .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let number = !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
+        word || number
     };
     let mut unique = values.clone();
     unique.sort_unstable();
@@ -906,6 +909,8 @@ mod tests {
         // Koha's own names, such as `noFinesWhenClosed`, are words of letters and digits.
         assert!(with(json!(["allow", "block it"]), "allow").is_err());
         assert!(with(json!(["allow", "2block"]), "allow").is_err());
+        // A whole number is a name too, as Koha's of each weekday.
+        assert!(with(json!(["allow", "0", "1"]), "allow").is_ok());
         assert!(with(json!(["block", "blockitem"]), "allow").is_err());
         assert!(matches!(
             with(json!(["allow", "block"]), "block"),

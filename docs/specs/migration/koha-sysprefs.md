@@ -550,7 +550,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AddressFormat` | `us` | Planned choice (`R-05`): The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch. |
-| `CalendarFirstDayOfWeek` | `0` | Planned choice (`W4-08`): The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person. |
+| `CalendarFirstDayOfWeek` | `0` | Policy choice: `staff.interface.first_weekday` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another day. |
 | `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
 | `OPACLanguages` | `en` | Interface: The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23). |
 | `StaffInterfaceLanguages` | `en` | Interface: Each account reads the staff interface in the language it chooses on "My preferences", among all those the interface is written in, and starts in the library's, the one of elzevir.toml (docs/specs/interface/account-preferences.md, items 27 to 29). |
