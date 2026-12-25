@@ -12,12 +12,16 @@ use elzevir_app::source_search::{
     AT_ONCE, AT_ONCE_OF_A_PROVIDER, Stop, TOGETHER_TO_A_HOST, TOGETHER_TO_A_PROVIDER,
 };
 
+use crate::last_resort;
+
 /// What the searches of the whole program are asking now, so that several people searching
 /// at the same time are still courteous to each server (item 13b).
 #[derive(Default)]
 pub struct Pace {
     asked: Mutex<Vec<Place>>,
     ended: Condvar,
+    /// The turns of the services asked last.
+    pub(crate) last_resorts: last_resort::Turns,
 }
 
 impl Pace {

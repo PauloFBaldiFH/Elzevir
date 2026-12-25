@@ -7,6 +7,7 @@ use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Field, Record, WriteError};
 use jiff::Timestamp;
 
+use crate::basic_records::{BasicAnswers, BasicIsbn};
 use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
 use crate::rdf::ForeignRecord;
@@ -447,6 +448,13 @@ pub trait DraftSource: Send + Sync {
     fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
         let _ = address;
         None
+    }
+
+    /// What the services asked last know of `isbn`, when no server had it (item 35 there).
+    /// Nothing when this source asks none.
+    fn basic_records(&self, isbn: &BasicIsbn) -> BasicAnswers {
+        let _ = isbn;
+        BasicAnswers::new()
     }
 
     /// Asks every server in use for page `page` of `query`, and tells `hear` each answer as
