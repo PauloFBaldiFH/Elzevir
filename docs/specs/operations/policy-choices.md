@@ -941,20 +941,34 @@
     `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
-59. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
+60. **How long the results of reports are kept** (evolution roadmap item
+    `RS6-03`; [report studio](reports.md#kept-results), item 5), two
+    choices in the group "Privacy", for whoever keeps the **privacy
+    policy**, without a reason. `kept_patron_reports` is for a result with
+    something personal of a patron: 7, 15, **30** (the default), 60, 90,
+    180, or 365 days. Koha deletes such results only by a job nobody has to
+    schedule, and tells neither kind apart, so this choice has no origin
+    there and says why. It has no option without a limit on purpose.
+    `kept_reports` is for the others: **without limit** (the default), 30,
+    90, or 365 days, 2 or 5 years; its origin is the job
+    `cleanup_database.pl --reports`. The validity counts from the day the
+    report ran, so a shorter time ends older results as well. The preview
+    says how many results are kept and how many of them the time looked at
+    would end.
+61. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
     (evolution roadmap item `W2-28`, thirty-sixth group). Migration 360 adds
     `circulation.desk_blocks.allow_hold_policy_override` (Koha:
     `AllowHoldPolicyOverride`, off), empty at first. It has no key in the
     file, a change needs its reason, and the switch from Koha saves it. Its
     effect and its proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
-60. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
+62. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
     `W2-28`, thirty-seventh group). Migration 360 adds
     `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`,
     off), empty at first, and to each hold the day it was passed on. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [holds](../circulation/holds.md), item 18b.
-61. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
+63. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
     `W2-28`, thirty-eighth group). Migration 360 adds
     `circulation.holds.print_slip_when_set_aside` (Koha:
     `HoldsAutoFillPrintSlip`, off), empty at first. It has no key in the file,
@@ -981,21 +995,6 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-
-60. **How long the results of reports are kept** (evolution roadmap item
-    `RS6-03`; [report studio](reports.md#kept-results), item 5), two
-    choices in the group "Privacy", for whoever keeps the **privacy
-    policy**, without a reason. `kept_patron_reports` is for a result with
-    something personal of a patron: 7, 15, **30** (the default), 60, 90,
-    180, or 365 days. Koha deletes such results only by a job nobody has to
-    schedule, and tells neither kind apart, so this choice has no origin
-    there and says why. It has no option without a limit on purpose.
-    `kept_reports` is for the others: **without limit** (the default), 30,
-    90, or 365 days, 2 or 5 years; its origin is the job
-    `cleanup_database.pl --reports`. The validity counts from the day the
-    report ran, so a shorter time ends older results as well. The preview
-    says how many results are kept and how many of them the time looked at
-    would end.
 
 ## 2. Koha origins
 
