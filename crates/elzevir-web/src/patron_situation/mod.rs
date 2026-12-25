@@ -64,6 +64,15 @@ pub(crate) fn restriction_rows(
                 ),
                 detail: Some(placed_text(t, placed)),
             },
+            RestrictionCause::Closing(closing) => RestrictionRow {
+                lift: RestrictionLift::Reversal(closing.discharge.0),
+                text: t.get("patron-restricted-closing"),
+                detail: Some(crate::discharges::closed_text(
+                    t,
+                    closing.since,
+                    closing.by.as_deref(),
+                )),
+            },
         })
         .collect()
 }

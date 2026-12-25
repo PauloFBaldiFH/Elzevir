@@ -36,7 +36,7 @@ impl Library {
             .into_iter()
             .map(|held| match held.cause {
                 RestrictionCause::Rule(made) => (made.kind, held.end),
-                RestrictionCause::Staff(placed) => panic!("{placed:?}"),
+                other => panic!("{other:?}"),
             })
             .collect()
     }
