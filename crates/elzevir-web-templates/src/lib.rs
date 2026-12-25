@@ -70,6 +70,7 @@ mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+mod opac_cite;
 mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
@@ -234,6 +235,7 @@ pub use opac_account::{
     OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
     PrivacyMonth, RegistrationStep, RegistrationValues,
 };
+pub use opac_cite::{CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
@@ -316,7 +318,8 @@ pub use staff_bin::{
 pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
-    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
+    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
+    RecordsDeletedPage,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -387,14 +390,14 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    AlternativeOption, AlternativesView, BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice,
-    ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
-    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
-    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
-    SourceMemberRow,
+    AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
+    DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
+    ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview,
+    ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
+    LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
+    PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -503,12 +506,12 @@ pub use staff_record_duplicates::{
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
-    AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
-    DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, LibraryNote, LibraryOffer,
-    NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
-    StartOption,
+    AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
+    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
+    FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
+    IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
+    JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
+    RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};

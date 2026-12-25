@@ -25,6 +25,7 @@
     {% for isbn in draft.duplicates %}
     <p class="draft-duplicate">{{ t.get("draft-duplicate") }} {{ isbn }}. <a href="/equipe/acervo?q={{ isbn }}">{{ t.get("draft-duplicate-open") }}</a></p>
     {% endfor %}
+    <label><input type="checkbox" name="draft-items"> {{ t.get("draft-items") }}</label>
   </div>
   {% endif %}
   {% if let Some(station) = station %}

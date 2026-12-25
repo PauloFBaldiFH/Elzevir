@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "entity": "instance",
+  "show": {
+    "summary": {
+      "groups": [{"field": "content"}],
+      "measures": [{"of": {"count": "id"}}],
+      "totals": true
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "work.thesis", "is": "no"}},
+      {"where": {"field": "carrier", "is": {"equal": {"number": 2}}}}
+    ]
+  }
+}

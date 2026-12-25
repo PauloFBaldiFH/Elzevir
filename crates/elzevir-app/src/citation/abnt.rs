@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The reference of a book in the ABNT format, NBR 6023 (docs/specs/catalog/catalog-card.md,
-//! items 4 to 14), from the MARC21 record the export writes.
+//! The reference of a book, an academic work or a serial in the ABNT format, NBR 6023
+//! (docs/specs/catalog/catalog-card.md, items 4 to 14e), from the MARC21 record the export
+//! writes.
 
 use elzevir_marc::Record;
+use jiff::civil::Date;
 
 use super::{DataField, chop, control, fields, fields_of, first_field};
+use crate::description::is_link_address;
 
 /// A reference in three parts, so that the title can be set in bold.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -24,21 +27,86 @@ impl Reference {
     pub fn text(&self) -> String {
         format!("{}{}{}", self.before, self.title, self.after)
     }
+
+    /// What the reference is filed under in a list (item 14e; NBR 6023, 9.1): lower case, without
+    /// accents, and with a name before the longer names that begin with it (`LEMOS, Ana`
+    /// before `LEMOS FILHO, José`).
+    #[must_use]
+    pub fn filing_key(&self) -> String {
+        crate::authority_duplicates::folded(&self.text())
+            .replace([',', '.', ':', ';'], "\u{1}")
+            .replace("\u{1} ", "\u{1}")
+    }
 }
 
 /// The ISBD punctuation that ends a title or a subtitle (item 8).
 const TITLE_END: &str = " /:;=,.";
 
-/// The ABNT reference of `record` (items 4 to 13).
+/// The ABNT reference of `record` as it was read on `accessed`: that of [`abnt`], and,
+/// for what is read online, the address and the day (item 14d). The address is the
+/// record's own, else `deposit`, that of the Instance's published deposit.
+#[must_use]
+pub fn abnt_read_on(record: &Record, deposit: Option<&str>, accessed: Date) -> Reference {
+    let mut reference = abnt(record);
+    if let Some(address) = online_address(record).as_deref().or(deposit) {
+        reference.after = format!(
+            "{} Disponível em: {address}. Acesso em: {}.",
+            reference.after,
+            day(accessed)
+        );
+    }
+    reference
+}
+
+/// The address of the resource itself: the first `856 $u` that may be a link and is not
+/// that of a related resource (second indicator `2`).
+fn online_address(record: &Record) -> Option<String> {
+    fields(record, *b"856")
+        .filter(|field| field.indicators[1] != b'2')
+        .flat_map(|field| field.all(b'u').collect::<Vec<_>>())
+        .map(|address| address.trim().to_owned())
+        .find(|address| is_link_address(address))
+}
+
+/// A day as NBR 6023 writes it: `4 set. 2009`, `7 maio 2010`. The words are part of the
+/// format, so they are Portuguese whatever the page's language.
+fn day(date: Date) -> String {
+    let month = match date.month() {
+        1 => "jan.",
+        2 => "fev.",
+        3 => "mar.",
+        4 => "abr.",
+        5 => "maio",
+        6 => "jun.",
+        7 => "jul.",
+        8 => "ago.",
+        9 => "set.",
+        10 => "out.",
+        11 => "nov.",
+        _ => "dez.",
+    };
+    format!("{} {month} {}", date.day(), date.year())
+}
+
+/// The ABNT reference of `record` (items 4 to 14c): that of a serial, of an academic work,
+/// or of a book.
 #[must_use]
 pub fn abnt(record: &Record) -> Reference {
+    if record.leader.get(7) == Some(&b's') {
+        return serial(record);
+    }
     let (title, subtitle) = title(record);
-    let subtitle = subtitle.map(|text| format!(": {text}")).unwrap_or_default();
     let mut rest = vec![sentence(&subtitle)];
-    rest.extend(edition(record).map(|edition| sentence(&edition)));
-    rest.push(sentence(&publication(record)));
-    rest.extend(pages(record).map(|pages| sentence(&pages)));
-    rest.extend(series(record).map(|series| sentence(&series)));
+    if let Some(work) = academic_work(record) {
+        rest.push(sentence(&bare_year(record)));
+        rest.extend(pages(record).map(|pages| sentence(&pages)));
+        rest.push(sentence(&work));
+    } else {
+        rest.extend(edition(record).map(|edition| sentence(&edition)));
+        rest.push(sentence(&publication(record)));
+        rest.extend(pages(record).map(|pages| sentence(&pages)));
+        rest.extend(series(record).map(|series| sentence(&series)));
+    }
     // The subtitle's sentence holds the full stop that ends the title.
     let first = rest.remove(0);
     let first = if first.is_empty() {
@@ -64,6 +132,107 @@ pub fn abnt(record: &Record) -> Reference {
     }
 }
 
+/// A serial as a whole (item 14b): it always starts with its title, all in capitals (NBR
+/// 6023, 7.7.1 and 8.2.4).
+fn serial(record: &Record) -> Reference {
+    let (title, subtitle) = title(record);
+    let mut parts = vec![sentence(&subtitle)];
+    let (source, _) = source_and_date(record);
+    let years = years(record);
+    // A serial still published ends its years with a hyphen and a space: `1939- .`
+    parts.push(if years.ends_with('-') {
+        format!("{source}, {years} .")
+    } else {
+        sentence(&format!("{source}, {years}"))
+    });
+    parts.extend(
+        first_field(record, *b"022")
+            .and_then(|field| field.first(b'a'))
+            .map(|issn| chop(issn.trim(), " :;,."))
+            .filter(|issn| !issn.is_empty())
+            .map(|issn| sentence(&format!("ISSN {issn}"))),
+    );
+    let first = parts.remove(0);
+    let first = if first.is_empty() {
+        ".".to_owned()
+    } else {
+        first
+    };
+    Reference {
+        before: title.to_uppercase(),
+        title: String::new(),
+        after: std::iter::once(first)
+            .chain(parts.into_iter().map(|part| format!(" {part}")))
+            .collect(),
+    }
+}
+
+/// The years a serial was published: as recorded when the record gives a range, else from
+/// `008`, else the date recorded.
+fn years(record: &Record) -> String {
+    let (_, recorded) = source_and_date(record);
+    if recorded.contains('-') && recorded.contains(|c: char| c.is_ascii_digit()) {
+        return recorded;
+    }
+    let coded: Vec<char> = control(record, *b"008")
+        .map(|value| value.chars().collect())
+        .unwrap_or_default();
+    let year = |from: usize| -> Option<String> {
+        let year: String = coded.get(from..from + 4)?.iter().collect();
+        year.chars().all(|c| c.is_ascii_digit()).then_some(year)
+    };
+    // The kind of date: `c` for a serial still published, `d` for one that ended.
+    match (coded.get(6), year(7), year(11)) {
+        (Some('c'), Some(first), _) => format!("{first}-"),
+        (Some('d'), Some(first), Some(last)) => format!("{first}-{last}"),
+        _ => recorded,
+    }
+}
+
+/// How the dissertation note of an academic work starts.
+const ACADEMIC_WORK: [&str; 7] = [
+    "tese",
+    "dissertação",
+    "dissertacao",
+    "trabalho de conclusão",
+    "trabalho de conclusao",
+    "monografia",
+    "tcc",
+];
+
+/// The kind of academic work with its degree, institution, place and year, when the record
+/// is of the work itself and not of a book made from it (item 14a).
+fn academic_work(record: &Record) -> Option<String> {
+    let note = first_field(record, *b"502")?;
+    let text = chop(note.value(b'a').trim(), " .;,");
+    let lower = text.to_lowercase();
+    if !ACADEMIC_WORK.iter().any(|kind| lower.starts_with(kind)) {
+        return None;
+    }
+    // A publisher that is not the institution published a book.
+    let publisher = publication_part(record, b'b')
+        .map(|name| name.to_lowercase())
+        .filter(|name| !lower.contains(name.as_str()));
+    if publisher.is_some() {
+        return None;
+    }
+    let text = text.replace(" - ", " – ").replace(" — ", " – ");
+    let ends_with_year = {
+        let digits = text.chars().rev().take_while(char::is_ascii_digit).count();
+        digits == 4
+    };
+    Some(if ends_with_year {
+        text
+    } else {
+        format!("{text}, {}", bare_year(record))
+    })
+}
+
+/// The year of an academic work, as recorded.
+fn bare_year(record: &Record) -> String {
+    source_and_date(record).1
+}
+
 /// `text` ending with one full stop.
 fn sentence(text: &str) -> String {
     if text.is_empty() || text.ends_with('.') {
@@ -73,18 +242,26 @@ fn sentence(text: &str) -> String {
     }
 }
 
-/// The title proper (`$a`, `$n`, `$p`) and the subtitle (`$b`), without their ISBD
-/// punctuation (item 8).
-fn title(record: &Record) -> (String, Option<String>) {
+/// The title proper (`$a`, `$n`, `$p`), and the subtitle (`$b`) after a colon, or after an
+/// equals sign when it is the title in another language (NBR 6023, 8.2.3); both without
+/// their ISBD punctuation (item 8).
+fn title(record: &Record) -> (String, String) {
     let Some(field) = first_field(record, *b"245") else {
-        return (String::new(), None);
+        return (String::new(), String::new());
     };
-    let proper = chop(field.select(b"anp").trim(), TITLE_END);
+    let recorded = field.select(b"anp");
+    let parallel = recorded.trim_end().ends_with('=');
     let subtitle = field
         .first(b'b')
         .map(|text| chop(text.trim(), TITLE_END))
-        .filter(|text| !text.is_empty());
-    (proper, subtitle)
+        .filter(|text| !text.is_empty())
+        .map(|text| match (parallel, text.strip_prefix('=')) {
+            (_, Some(other)) => format!(" = {}", other.trim_start()),
+            (true, None) => format!(" = {text}"),
+            (false, None) => format!(": {text}"),
+        })
+        .unwrap_or_default();
+    (chop(recorded.trim(), TITLE_END), subtitle)
 }
 
 /// How many characters of the title an article takes (the second indicator of `245`).
@@ -259,23 +436,36 @@ fn edition(record: &Record) -> Option<String> {
 
 /// `Place: Publisher, date`, with `[S. l.]` and `[s. n.]` for what is unknown (item 10).
 fn publication(record: &Record) -> String {
-    let field = fields(record, *b"264")
+    let (source, date) = source_and_date(record);
+    format!("{source}, {date}")
+}
+
+/// One part of the publication without its punctuation, unless it is unknown: the place
+/// (`a`) or the publisher (`b`).
+fn publication_part(record: &Record, code: u8) -> Option<String> {
+    let text = publication_field(record)
+        .and_then(|field| field.first(code))
+        .map(|text| chop(text.trim(), " :;,/"))
+        .unwrap_or_default();
+    unknown(&text, if code == b'a' { "s.l." } else { "s.n." })
+}
+
+/// The field that gives the publication: the first `264` of a publication, else `260`.
+fn publication_field(record: &Record) -> Option<DataField<'_>> {
+    fields(record, *b"264")
         .find(|field| field.indicators[1] == b'1')
-        .or_else(|| first_field(record, *b"260"));
-    let first = |code: u8, end: &str| {
-        field
-            .and_then(|field| field.first(code))
-            .map(|text| chop(text.trim(), end))
-            .unwrap_or_default()
-    };
-    let place = unknown(&first(b'a', " :;,/"), "s.l.");
-    let publisher = unknown(&first(b'b', " :;,/"), "s.n.");
-    let date = first(b'c', " .;,:");
-    let date = if date.is_empty() {
-        coded_date(record)
-    } else {
-        date
-    };
+        .or_else(|| first_field(record, *b"260"))
+}
+
+/// `Place: Publisher`, and the date.
+fn source_and_date(record: &Record) -> (String, String) {
+    let date = publication_field(record)
+        .and_then(|field| field.first(b'c'))
+        .map(|text| chop(text.trim(), " .;,:"))
+        .filter(|date| !date.is_empty())
+        .unwrap_or_else(|| coded_date(record));
+    let place = publication_part(record, b'a');
+    let publisher = publication_part(record, b'b');
     let source = match (place, publisher) {
         (None, None) => "[S. l.: s. n.]".to_owned(),
         (place, publisher) => format!(
@@ -284,7 +474,7 @@ fn publication(record: &Record) -> String {
             publisher.unwrap_or_else(|| "[s. n.]".to_owned())
         ),
     };
-    format!("{source}, {date}")
+    (source, date)
 }
 
 /// `text`, unless it is empty or the record's own way of saying it is unknown.
