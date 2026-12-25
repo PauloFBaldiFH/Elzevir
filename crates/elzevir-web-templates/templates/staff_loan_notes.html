@@ -13,6 +13,7 @@
 </form>
 <p class="muted">{{ status }}</p>
 {% if !rows.is_empty() %}
+<div data-list-choices></div>
 <form method="post" action="{{ path }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% if all %}<input type="hidden" name="mostrar" value="todas">{% endif %}
@@ -25,8 +26,8 @@
     <th scope="col">{{ t.get("loan-notes-item") }}</th>
     <th scope="col">{{ t.get("loan-notes-note") }}</th>
     <th scope="col">{{ t.get("loan-notes-patron") }}</th>
-    <th scope="col">{{ t.get("loan-notes-loan-branch") }}</th>
-    <th scope="col">{{ t.get("loan-notes-state") }}</th>
+    <th scope="col" data-col="loan-notes-loan-branch">{{ t.get("loan-notes-loan-branch") }}</th>
+    <th scope="col" data-col="loan-notes-state">{{ t.get("loan-notes-state") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}

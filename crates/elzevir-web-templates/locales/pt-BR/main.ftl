@@ -228,6 +228,17 @@ prefs-first-refused = Sua primeira tela é “{ $screen }”, e sua conta não t
 prefs-first-closed = Sua primeira tela é “{ $screen }”, que sua conta não pode abrir agora. A tela inicial abriu no lugar. Fale com quem cuida das contas da equipe ou escolha outra primeira tela.
 prefs-first-gone = A primeira tela que você tinha escolhido não existe mais nesta versão. A tela inicial abriu no lugar. Escolha outra primeira tela.
 prefs-or = ou
+# The columns and the order of one list (account-preferences.md, items 16 to 24).
+list-columns = Colunas
+list-columns-hidden = { $count ->
+    [one] Colunas ({ $count } escondida)
+   *[other] Colunas ({ $count } escondidas)
+}
+list-columns-show = Mostrar estas colunas
+list-order-choice = Ordem da lista
+list-order-keep = Abrir esta lista sempre na ordem em que ela está agora
+list-choices-hint = Vale só para a sua conta, em qualquer computador. Um arquivo CSV continua trazendo todas as colunas.
+list-choices-save = Guardar minha escolha
 map-title = Mapa do sistema
 map-filter = Ache uma tela pelo nome ou pelo que ela faz
 map-filter-button = Procurar
@@ -4424,6 +4435,7 @@ trail-staff-report-branch-granted = { $login } passa a ver os relatórios de emp
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
 trail-staff-navigation = Navegação própria alterada
 trail-staff-preferences = Preferências próprias alteradas
+trail-staff-list-view = Colunas e ordem próprias de uma lista alteradas
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
 trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
 trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
