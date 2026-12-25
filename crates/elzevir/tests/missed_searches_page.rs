@@ -289,3 +289,99 @@ fn a_term_led_to_a_subject_finds_its_records() {
     );
     assert!(gone.contains("no longer in the catalog"), "{gone}");
 }
+
+/// Items 19 to 26: the period the library chooses, and what it says to who found nothing.
+#[test]
+fn the_library_chooses_the_period_and_what_to_say() {
+    let portal = Portal::open();
+    let ana = sign_in(portal.address, "ana", PASSWORD);
+    let rules = "/equipe/admin/visibilidade";
+    let choice = "/equipe/admin/visibilidade/buscas";
+    let version = |page: &str| {
+        let (_, form) = page.split_once("id=\"buscas\"").unwrap();
+        between(form, "name=\"row_version\" value=\"", '"').to_owned()
+    };
+    let page = portal.get(rules, &ana.0);
+    assert!(page.contains("In force: 180 days, from Elzevir."), "{page}");
+    assert!(!page.contains("Go back to 180 days"));
+    let first = version(&page);
+    let send = |version: &str, action: &str, days: &str| {
+        let body = format!("row_version={version}&acao={action}&dias={days}");
+        portal.post(choice, &ana, &body)
+    };
+    // The preview says what goes and changes nothing.
+    let preview = send(&first, "previa", "50");
+    assert!(
+        preview.contains("50 days: 1 term has searches or a mark past that period"),
+        "{preview}"
+    );
+    assert!(preview.contains("In force: 180 days, from Elzevir."));
+    for days in ["366", "-1", "", "muitos"] {
+        let refused = send(&first, "salvar", days);
+        assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+        assert!(refused.contains("type a number of days from 0 to 365"));
+    }
+    let saved = send(&first, "salvar", "50");
+    assert!(
+        saved.contains("Saved. The list already follows it"),
+        "{saved}"
+    );
+    assert!(saved.contains("In force: 50 days, saved by the library."));
+    let stale = send(&first, "salvar", "10");
+    assert!(stale.starts_with("HTTP/1.0 422 "), "{stale}");
+    // The list follows at once: the period is one of its own, and an older day is gone.
+    let list = portal.get(PAGE, &ana.0);
+    assert!(list.contains("Everything is kept for 50 days"), "{list}");
+    assert!(list.contains("?dias=50\" aria-current=\"page\""), "{list}");
+    assert!(!list.contains("?dias=90\"") && !list.contains("zzantigo"));
+    assert!(list.contains("/equipe/admin/visibilidade#buscas"));
+    let eva = sign_in(portal.address, "eva", PASSWORD);
+    assert!(!portal.get(PAGE, &eva.0).contains("visibilidade#buscas"));
+    let refused = portal.post(choice, &eva, "acao=salvar&dias=5&row_version=1");
+    assert!(refused.starts_with("HTTP/1.0 403 "), "{refused}");
+    let none = send(&version(&saved), "salvar", "0");
+    assert!(
+        none.contains("In force: no days, nothing counted"),
+        "{none}"
+    );
+    let list = portal.get(PAGE, &ana.0);
+    assert!(list.contains("The library chose not to keep these searches"));
+    assert!(
+        list.contains("No term was searched twice") && !list.contains("zzquimera"),
+        "{list}"
+    );
+    let undone = send(&version(&none), "desfazer", "");
+    assert!(undone.contains("In force: 50 days"), "{undone}");
+    let back = send(&version(&undone), "padrao", "");
+    assert!(back.contains("In force: 180 days, from Elzevir."), "{back}");
+}
+
+#[test]
+fn who_found_nothing_reads_what_the_library_says() {
+    let portal = Portal::open();
+    let eva = sign_in(portal.address, "eva", PASSWORD);
+    let missed = "/search?q=zzquimera+%3Cb%3E";
+    assert!(!portal.get(missed, "").contains("no-results-block"));
+    let form = portal.get("/equipe/conteudo/nova?kind=block", &eva.0);
+    assert!(form.contains("OPAC search without a result"), "{form}");
+    let created = portal.post(
+        "/equipe/conteudo",
+        &eva,
+        "kind=block&title=Nada&place=opac_no_results&format=markdown\
+         &text=Ask+us+for+*%7Bwords%7D*+or+%5Blook+elsewhere%5D(https%3A%2F%2Fexample.org%2Fs%3Fq%3D%7Bwords%7D).",
+    );
+    assert!(created.starts_with("HTTP/1.0 200 "), "{created}");
+    let page = portal.get(missed, "");
+    assert!(
+        page.contains(
+            "Ask us for <em>zzquimera &lt;b&gt;</em> or \
+             <a href=\"https://example.org/s?q=zzquimera%20%3Cb%3E\">look elsewhere</a>."
+        ),
+        "{page}"
+    );
+    // Only for who searched and found nothing.
+    portal.soon("/search?q=anuario+estatistico", "", "/record/");
+    for path in ["/search?q=anuario+estatistico", "/search", "/"] {
+        assert!(!portal.get(path, "").contains("no-results-block"), "{path}");
+    }
+}

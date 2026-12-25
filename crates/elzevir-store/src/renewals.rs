@@ -256,6 +256,7 @@ fn facts<'a>(
             owed(connection, loan.patron)?,
         ),
         on_hold: on_hold(connection, rules, loan, (now, policy))?,
+        left_out: crate::no_renewal::stops(connection, loan.item.0)?,
         now: now.clone(),
     })
 }

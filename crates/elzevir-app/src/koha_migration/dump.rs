@@ -810,6 +810,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UpdateNotForLoanStatusOnCheckin",
     "UpdateNotForLoanStatusOnCheckout",
     "SkipHoldTrapOnNotForLoanValue",
+    "UpdateItemLocationOnCheckin",
+    "UpdateItemLocationOnCheckout",
+    "ItemsDeniedRenewal",
 ];
 
 impl Table {
@@ -864,6 +867,8 @@ impl Table {
                 "withdrawn_on",
                 "localuse",
                 "cn_source",
+                "location",
+                "permanent_location",
             ],
             Self::Issues => &[
                 "issue_id",

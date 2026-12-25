@@ -1920,6 +1920,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
         | CirculationCommand::ChangeDeskStatus(_)
+        | CirculationCommand::ChangeShelfRule(_)
+        | CirculationCommand::ChangeNoRenewal(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }

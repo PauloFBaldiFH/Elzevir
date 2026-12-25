@@ -90,6 +90,33 @@ pub fn read_rdf_xml(xml: &[u8]) -> Result<Vec<Node>, RdfReadError> {
     )
 }
 
+/// Whether `document` is written in XML, and not in Turtle.
+pub(crate) fn is_xml(document: &[u8]) -> bool {
+    let start = document.strip_prefix(b"\xef\xbb\xbf").unwrap_or(document);
+    // Turtle may start with an address between angle brackets, never with these.
+    let start = start.trim_ascii_start();
+    start.strip_prefix(b"<").is_some_and(|rest| {
+        let name: Vec<u8> = rest
+            .iter()
+            .copied()
+            .take_while(|byte| !matches!(byte, b'>' | b' ' | b'/' | b'\n' | b'\r' | b'\t'))
+            .collect();
+        name.starts_with(b"?") || name.starts_with(b"!") || !name.ends_with(b":")
+    })
+}
+
+/// The resources of a `document` of another catalog, in RDF/XML or Turtle; `None` when it is
+/// neither, or goes over a limit.
+pub(crate) fn foreign_nodes(document: &[u8]) -> Option<Vec<Node>> {
+    if is_xml(document) {
+        return read_rdf_xml(document).ok();
+    }
+    if document.len() > MAX_XML_BYTES {
+        return None;
+    }
+    read_turtle(std::str::from_utf8(document).ok()?).ok()
+}
+
 /// Reads the elements alone, to count them before anything is built from them.
 fn within_limits(xml: &[u8]) -> Result<(), RdfReadError> {
     if xml.len() > MAX_XML_BYTES {

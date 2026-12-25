@@ -5,7 +5,7 @@
 <div class="registries bin-page">
 <p><a href="/equipe/portal/buscas-sem-resultado">{{ t.get("missed-back") }}</a></p>
 <h1>{{ t.get("missed-noise-title") }}</h1>
-<p class="form-hint">{{ t.get("missed-noise-intro") }}</p>
+<p class="form-hint">{{ intro }}</p>
 {% if let Some(notice) = notice %}<p class="codes-alert codes-saved" role="status">{{ notice }}</p>{% endif %}
 <p class="muted">{{ total }}</p>
 {% if !rows.is_empty() %}
