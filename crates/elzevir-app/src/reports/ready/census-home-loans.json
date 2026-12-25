@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {
+    "summary": {
+      "groups": [{"field": "branch.name"}],
+      "measures": [{"of": {"count": "id"}}],
+      "totals": true
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "issued_on", "is": {"at_least": {"question": "from"}}}},
+      {"where": {"field": "issued_on", "is": {"at_most": {"question": "to"}}}},
+      {"where": {"field": "on_site", "is": "no"}},
+      {"where": {"field": "branch.granted", "is": "yes"}}
+    ]
+  }
+}

@@ -13,6 +13,8 @@ mod card;
 mod card_tests;
 mod cataloguer;
 mod mods;
+#[cfg(test)]
+mod reference_tests;
 mod ris;
 #[cfg(test)]
 mod tests;
@@ -22,7 +24,7 @@ use elzevir_marc::{Field, Record, Subfield, Tag};
 
 use crate::oai::{DcElement, dc_element, dublin_core};
 
-pub use abnt::{Reference, abnt};
+pub use abnt::{Reference, abnt, abnt_read_on};
 pub use card::{CatalogCard, catalog_card};
 pub use cataloguer::{Cataloguer, CataloguerError, CataloguerSetting, MAX_CATALOGUER_TEXT};
 
@@ -132,7 +134,8 @@ pub fn cite_all(cited: &[String], format: CitationFormat) -> String {
 
 /// The catalog card and the ABNT reference of `instance`, from the MARC21 record the
 /// export writes (docs/specs/catalog/catalog-card.md); `None` when there is no such
-/// Instance.
+/// Instance. The reference is as of `accessed`, with the address of the Instance's
+/// published deposit when the record has none of its own.
 ///
 /// # Errors
 ///
@@ -141,9 +144,16 @@ pub fn card_and_reference<S: crate::export::RecordSource + ?Sized>(
     source: &S,
     instance: InstanceId,
     limits: &elzevir_marc::Limits,
+    (deposit, accessed): (Option<&str>, jiff::civil::Date),
 ) -> Result<Option<(CatalogCard, Reference)>, crate::export::RecordExportError> {
-    Ok(crate::export::marc_record(source, instance, limits)?
-        .map(|record| (catalog_card(&record), abnt(&record))))
+    Ok(
+        crate::export::marc_record(source, instance, limits)?.map(|record| {
+            (
+                catalog_card(&record),
+                abnt_read_on(&record, deposit, accessed),
+            )
+        }),
+    )
 }
 
 /// One data field: its indicators and subfields.

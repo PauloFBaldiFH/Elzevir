@@ -158,3 +158,39 @@ fn a_refused_row_stops_the_reading_with_its_reason() {
     .to_string();
     assert!(error.contains("refused here"), "{error}");
 }
+
+/// The text that `pg_restore` writes from an archive: its `statements`, with
+/// the rows of `archive` back in their empty COPY blocks.
+fn restored(statements: &str, archive: &[u8]) -> Vec<u8> {
+    let mut blocks: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    scan(archive, MAX_IMPORT_FILE_BYTES, |table, _, line| {
+        let block = blocks.entry(table.to_owned()).or_default();
+        block.extend_from_slice(line);
+        block.push(b'\n');
+        Ok(())
+    })
+    .unwrap();
+    let mut text = Vec::new();
+    for line in statements.split_inclusive('\n') {
+        text.extend_from_slice(line.as_bytes());
+        if let Some(header) = line.strip_prefix("COPY ") {
+            let table = header.split(" (").next().unwrap().replace('"', "");
+            text.extend(blocks.remove(&table).unwrap_or_default());
+        }
+    }
+    assert!(blocks.is_empty());
+    text
+}
+
+#[test]
+fn the_text_of_an_archive_reads_as_the_archive() {
+    let text = fixture("restored.sql");
+    assert_eq!(reading(&text), oracle("synthetic.tsv"));
+    assert_eq!(read(&text).unwrap().large_objects, 3);
+
+    let archive = root().join("samples-import-tool/biblivre-lab/biblivre_teste.dump");
+    let statements = String::from_utf8(fixture("biblivre-statements.sql")).unwrap();
+    let text = restored(&statements, &std::fs::read(archive).unwrap());
+    assert_eq!(reading(&text), oracle("biblivre_teste.tsv"));
+    assert_eq!(read(&text).unwrap().tables.len(), 61);
+}

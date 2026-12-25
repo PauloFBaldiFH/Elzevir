@@ -281,3 +281,26 @@ fn a_page_of_megabytes_is_read_whole() {
     );
     assert_eq!(read.left.get(&why), Some(&1));
 }
+
+/// docs/specs/opac/searches-without-result.md, item 26.
+#[test]
+fn what_koha_said_to_who_found_nothing_is_a_block() {
+    let mut read = ContentsRead::default();
+    let block = no_results_block(
+        "<p>Nada para {QUERY_KW}. <a href=\"https://example.org/search?q={QUERY_KW}\">Procure \
+         noutro catálogo</a>.</p><script>x()</script>",
+        &mut read,
+    )
+    .unwrap();
+    assert_eq!(block.dates, ContentDates::Block(BlockPlace::OpacNoResults));
+    assert_eq!((block.koha_id, block.branch), (0, None));
+    assert_eq!(
+        block.text.markdown(&[]),
+        "Nada para {words}. [Procure noutro catálogo](https://example.org/search?q={words})."
+    );
+    assert_eq!(read.dropped.get(&HtmlDropped::Script), Some(&1));
+    assert_eq!(no_results_block("  ", &mut read), None);
+    assert!(read.left.is_empty(), "an empty one was never written");
+    assert_eq!(no_results_block("<p> </p>", &mut read), None);
+    assert_eq!(read.left.values().sum::<usize>(), 1);
+}

@@ -428,3 +428,39 @@ document.addEventListener("change", (event) => {
   icon.hidden = !symbol;
   icon.querySelector("use")?.setAttribute("href", `/static/elzevir-icons.svg#${symbol}`);
 });
+
+// "Copy" beside text the reader takes away (citation-and-interchange.md, item 15): as
+// formatted text too, so the title stays bold in a word processor. The button shows only
+// where the browser can copy.
+function bindCopy() {
+  "use strict";
+  document.querySelectorAll("button[data-copy]").forEach((button) => {
+    const source = document.getElementById(button.dataset.copy);
+    const status = button.parentElement?.querySelector("[data-copied]");
+    if (!source || !navigator.clipboard || !button.hidden) return;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      const paragraphs = [...source.querySelectorAll("p")];
+      const text = paragraphs.map((line) => line.textContent.trim()).join("\n\n");
+      const html = paragraphs.map((line) => `<p>${line.innerHTML}</p>`).join("");
+      let said = "copied";
+      try {
+        if (window.ClipboardItem) {
+          await navigator.clipboard.write([
+            new ClipboardItem({
+              "text/html": new Blob([html], { type: "text/html" }),
+              "text/plain": new Blob([text], { type: "text/plain" }),
+            }),
+          ]);
+        } else {
+          await navigator.clipboard.writeText(text);
+        }
+      } catch {
+        said = "failed";
+      }
+      if (status) status.textContent = status.dataset[said] ?? "";
+    });
+  });
+}
+bindCopy();
+document.addEventListener("elzevir:navigate", bindCopy);

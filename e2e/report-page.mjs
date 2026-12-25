@@ -239,6 +239,15 @@ async function sends(name, page) {
   await records.getByRole("button", { name: "Change 1 record" }).waitFor();
   await records.close();
 
+  // Records go to their deletion, which shows a preview and goes no further without an answer.
+  const going = await press(page.getByRole("button", { name: "Delete records in batch" }), "1 record of the report is ready to go.");
+  await going.getByRole("button", { name: "Delete 1 record" }).waitFor();
+  assert.equal(await going.evaluate(() => document.activeElement.name), "emptied");
+  await going.keyboard.press("Enter");
+  assert.equal(await going.locator("[name=emptied]:checked").count(), 0);
+  await going.getByRole("heading", { name: "Delete the records of the report" }).waitFor();
+  await going.close();
+
   // Titles go to a list of the library, made on the way.
   const listed = await press(page.getByRole("button", { name: "Add to a library list" }), "1 record of the report is ready to go.");
   await listed.getByText("1 title", { exact: true }).waitFor();

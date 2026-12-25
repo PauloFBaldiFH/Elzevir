@@ -145,6 +145,8 @@ pub struct ReportTemplates<'a> {
 pub struct ReadyGroup {
     /// The key of its name.
     pub title: &'static str,
+    /// The key of what an operator has to know before using them.
+    pub note: Option<&'static str>,
     /// The name and the key of the title of each.
     pub reports: Vec<(&'static str, &'static str)>,
 }
