@@ -29,7 +29,7 @@ use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::donors::{called, kind_text};
-use crate::patrons::{sees_patrons, shown, today};
+use crate::patrons::{names_for, shown, today};
 use crate::security::tokens_match;
 use crate::serials::subscription_form::branches;
 use crate::session::ActiveSession;
@@ -112,8 +112,8 @@ impl Opened {
     /// Reads one entry; the answer that ends the request when it is unknown.
     pub(crate) async fn entry(&self, id: GiftEntryId) -> Result<StoredEntry, Box<Response>> {
         let gifts = Arc::clone(&self.gifts);
-        let sees = sees_patrons(&self.session);
-        blocking(move || gifts.gift_entry(id, sees))
+        let names_for = names_for(&self.session);
+        blocking(move || gifts.gift_entry(id, names_for))
             .await?
             .ok_or_else(|| Box::new(StatusCode::NOT_FOUND.into_response()))
     }
@@ -149,7 +149,7 @@ impl Opened {
         let donors = Arc::clone(&self.donors);
         let query = DonorQuery {
             text,
-            sees_patrons: sees_patrons(&self.session),
+            names_for: names_for(&self.session),
             page: 0,
         };
         Ok(blocking(move || donors.donors(&query)).await?.lines)
@@ -318,7 +318,7 @@ async fn list_page(
     let mut query = EntryQuery {
         waiting: !all,
         donor,
-        sees_patrons: sees_patrons(&opened.session),
+        names_for: names_for(&opened.session),
         page: params.pagina.unwrap_or(1).saturating_sub(1),
     };
     let gifts = Arc::clone(&opened.gifts);
@@ -536,7 +536,7 @@ fn stored_page<'a>(
                 ..GiftTitleFields::default()
             },
         }),
-        papers: Some(gift_papers::offered(t, session, stored)),
+        papers: Some(gift_papers::offered(t, stored)),
         ..blank(t, session, fields)
     }
 }
