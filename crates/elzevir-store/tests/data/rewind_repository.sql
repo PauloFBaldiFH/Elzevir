@@ -1,5 +1,8 @@
--- Undo migration 374 (the fields of an Item a limited account changes).
+-- Undo migration 375 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
+-- Undo migration 374 (the mistakes the public reports; the choice's column goes with
+-- `catalog_settings` below).
+DROP TABLE record_reports;
 -- Undo migration 373 (what the desks did while the server was out).
 DROP TABLE offline_lines;
 DROP TABLE offline_files;

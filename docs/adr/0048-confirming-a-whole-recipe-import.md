@@ -177,7 +177,8 @@ undone.**
 
 1. Rows of the source compared with each other (item 4), page by page. Done:
    the script now gives one record in the three lines of the table.
-2. The review of everything, on the command line and in Staff.
+2. The review of everything, on the command line and in Staff. The command
+   line is done; Staff is next.
 3. The confirmation and the writing in parts on the command line, with the
    size of a part measured beside the desk, and the failure tests of 6c.
 4. The same in Staff: progress, "Stop", going on and the final report.

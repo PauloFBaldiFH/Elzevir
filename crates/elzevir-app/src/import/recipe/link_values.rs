@@ -7,7 +7,7 @@
 //! link into a contribution, a subject or a place as MARC import reads a
 //! heading. Nothing here reads the catalog.
 use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::links::{
     LinkKind, LinkMapping, LinkRelator, LinkRole, agent_kind, is_relator, subject_kind,
@@ -24,7 +24,7 @@ pub const MAX_CONTROL_NUMBER_CHARS: usize = 64;
 pub const MAX_TITLE_LINKS: usize = 512;
 
 /// Why a link row is refused.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum LinkRefusal {
     /// A `kind` value the recipe's map lacks, or no value at all.
