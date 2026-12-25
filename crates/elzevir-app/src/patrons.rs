@@ -55,6 +55,15 @@ pub enum PatronCommand {
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
+    /// Counts one sign-in to the OPAC on this day, for the home branch and the category of the
+    /// patron. Neither the count nor the audit log says who
+    /// (docs/specs/circulation/lgpd.md, item 33b).
+    CountSignIn {
+        /// Who signed in.
+        patron: PatronId,
+        /// The day in the library.
+        day: Date,
+    },
     /// Records that a staff member opened the list of holds waiting for pickup; changes
     /// nothing else (docs/specs/circulation/holds.md, item 30).
     ViewWaitingHolds {
@@ -518,6 +527,8 @@ pub enum PatronOutput {
     Updated(PatronId),
     /// The opening of the record was logged.
     Viewed(PatronId),
+    /// The sign-in to the OPAC was counted.
+    SignInCounted,
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
     /// The opening of a title's hold queue was recorded.

@@ -1421,10 +1421,14 @@ const MIGRATIONS: &[&str] = &[
     include_str!("changes_seen.sql"),
     // 346: how each staff account sees each list (account-preferences.md, item 20).
     include_str!("staff_list_views.sql"),
-    // 347: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 347: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // exceptions and OPAC sign-ins in a report"), the first filled in by
+    // `desk_exceptions::migrate`.
+    include_str!("desk_counts.sql"),
+    // 348: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 348: the statuses whose Items fill no hold (holds.md, item 13).
+    // 349: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
 ];
 
@@ -1556,6 +1560,8 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
+/// The migration that keeps each desk exception (RS5-04).
+const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1656,7 +1662,7 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// The migration that adds the choices about an ended enrolment and about renewals.
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 347;
+const HOLD_PLACES_VERSION: i64 = 348;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1912,6 +1918,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
+        DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

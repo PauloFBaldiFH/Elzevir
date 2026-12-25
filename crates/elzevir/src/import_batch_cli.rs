@@ -8,6 +8,8 @@ use elzevir_app::import::batches::BatchPreview;
 use elzevir_app::import::batches::{
     BatchCommand, BatchReply, FormatChoice, ProposeRequest, SourceInput,
 };
+use elzevir_app::import::dump_tables::TableChoice;
+use elzevir_app::import::independent::Class;
 use elzevir_app::import::recipe::propose::Choice;
 use elzevir_app::import_detection::ImportFormat;
 
@@ -46,7 +48,7 @@ enum Step {
         origin: String,
         /// Scope private source access to patrons or authorities.
         #[arg(long)]
-        class: Option<elzevir_app::import::independent::Class>,
+        class: Option<Class>,
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
@@ -61,6 +63,10 @@ enum Step {
         #[arg(required = true)]
         members: Vec<usize>,
     },
+    /// List the tables of a database dump in a private set, without any value.
+    Tables(DumpArgs),
+    /// Create a private set from tables of a database dump in another set.
+    TableSet(TableSetArgs),
     /// Explain links between source records in a private set.
     Relations {
         #[command(flatten)]
@@ -178,10 +184,7 @@ impl MappedMember {
         ))
     }
 
-    fn registration(
-        self,
-        class: elzevir_app::import::independent::Class,
-    ) -> Result<(Owner, BatchCommand), String> {
+    fn registration(self, class: Class) -> Result<(Owner, BatchCommand), String> {
         let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.plan)?)?;
         let plan = class.parse(&bytes)?;
         Ok((
@@ -200,11 +203,7 @@ pub(crate) fn run(args: ImportCommand) -> Result<(), String> {
     }
 }
 
-fn stage_files(
-    origin: String,
-    files: Vec<PathBuf>,
-    class: Option<elzevir_app::import::independent::Class>,
-) -> BatchCommand {
+fn stage_files(origin: String, files: Vec<PathBuf>, class: Option<Class>) -> BatchCommand {
     BatchCommand::StageSet(
         origin,
         Box::new(files.into_iter().map(|file| source_input(&file))),
@@ -213,7 +212,6 @@ fn stage_files(
 }
 
 fn run_step(step: Step) -> Result<(), String> {
-    use elzevir_app::import::independent::Class;
     let (owner, command) = match step {
         Step::StageSet {
             owner,
@@ -231,6 +229,8 @@ fn run_step(step: Step) -> Result<(), String> {
             owner,
             BatchCommand::ArchiveSet(id, revision, origin, members),
         ),
+        Step::Tables(dump) => dump.command(),
+        Step::TableSet(tables) => tables.command()?,
         Step::Relations {
             owner,
             id,
@@ -495,6 +495,64 @@ impl MixedReview {
     }
 }
 
+/// A database dump that is a member of a private set.
+#[derive(Args)]
+struct DumpArgs {
+    #[command(flatten)]
+    owner: Owner,
+    /// Position of the dump in the set; not needed when the set has one member.
+    #[arg(long)]
+    member: Option<usize>,
+    id: String,
+    revision: u64,
+}
+
+impl DumpArgs {
+    fn command(self) -> (Owner, BatchCommand) {
+        let command = BatchCommand::DumpTables(self.id, self.revision, self.member);
+        (self.owner, command)
+    }
+}
+
+/// Arguments of `elzevir import table-set`.
+#[derive(Args)]
+struct TableSetArgs {
+    #[command(flatten)]
+    dump: DumpArgs,
+    /// Leave a column out, as `TABLE.COLUMN`; repeat it for more.
+    #[arg(long = "leave-out")]
+    leave_out: Vec<String>,
+    /// Tables, by the names `elzevir import tables` prints.
+    #[arg(required = true)]
+    tables: Vec<String>,
+}
+
+impl TableSetArgs {
+    fn command(self) -> Result<(Owner, BatchCommand), String> {
+        let mut choices: Vec<_> = self
+            .tables
+            .into_iter()
+            .map(|table| TableChoice {
+                table,
+                leave_out: Vec::new(),
+            })
+            .collect();
+        for text in &self.leave_out {
+            let (table, column) = text
+                .rsplit_once('.')
+                .ok_or_else(|| format!("--leave-out {text:?}: use TABLE.COLUMN"))?;
+            let choice = choices
+                .iter_mut()
+                .find(|choice| choice.table == table)
+                .ok_or_else(|| format!("--leave-out {text:?}: the table is not chosen"))?;
+            choice.leave_out.push(column.to_owned());
+        }
+        let dump = self.dump;
+        let command = BatchCommand::TableSet(dump.id, dump.revision, dump.member, choices);
+        Ok((dump.owner, command))
+    }
+}
+
 fn inventory(file: &Path) -> Result<(), String> {
     let reader = std::io::BufReader::new(open_path(file)?);
     let report =
@@ -614,6 +672,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         }
         BatchReply::Inspection(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
+        }
+        BatchReply::DumpTables(tables) => {
+            serde_json::to_writer(std::io::stdout().lock(), &tables).map_err(|e| e.to_string())
         }
         BatchReply::Relations(preview) => serde_json::to_writer(std::io::stdout().lock(), &preview)
             .map_err(|error| error.to_string()),

@@ -808,6 +808,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Consult(_) => "patrons.consult",
         PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::CountSignIn { .. } => "patrons.count_sign_in",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
@@ -1072,11 +1073,6 @@ impl WriteCommand {
             Self::CancelImportBatch(removed) => AuditPayload::ImportBatch(removed),
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
-            },
-            // The patrons and their password hashes stay out of the audit log: only how many
-            // lines (patron-sheet.md, item 14).
-            Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
-                rows: import.lines.len() + import.refused.len(),
             },
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
@@ -1547,10 +1543,16 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 _ => None,
             },
         },
-        // Neither the person's data nor the password hash (patron-account.md, item 38).
-        PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
-            AuditPayload::Registration { rows: 1 }
-        }
+        // Neither the person's data nor the password hash (patron-account.md, item 38), nor
+        // whoever signed in (lgpd.md, item 33b).
+        PatronCommand::SelfRegister(_)
+        | PatronCommand::RegistrationRequest(_)
+        | PatronCommand::CountSignIn { .. } => AuditPayload::Registration { rows: 1 },
+        // The patrons and their password hashes stay out of the audit log: only how many
+        // lines (patron-sheet.md, item 14).
+        PatronCommand::ImportSheet(import) => AuditPayload::Registration {
+            rows: import.lines.len() + import.refused.len(),
+        },
         // The fields, never their values (patron-account.md, item 52).
         PatronCommand::Details(command) => {
             let (patron, fields) = command.audited();

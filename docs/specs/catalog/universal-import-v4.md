@@ -234,6 +234,59 @@ the exact end of the original. The set remains available for review and
 cancellation. Discovery does not authorize catalog editing or confirmation.
 Links between files can be checked in the [1c relationship preview](cross-source-relationships.md).
 
+## Tables of a dump as members (6a)
+
+[ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo,
+2026-12-25). A database dump is a container of tables. The operator picks
+tables of a dump that is a member of a source set, and each becomes one
+CSV member of a new set, which the rest of the tool reads like any table.
+Delivery 6a.1 is the command line; 6a.2 brings the same to Staff, 6a.3 the
+text of a current `pg_dump`, and 6a.4 the keys the dump declares.
+
+1. **Which dumps.** The PostgreSQL archive of 5c, the text COPY subset the
+   inventory accepts, and the SQL VALUES files the structural inventory
+   accepts (`mysqldump`). The archive is known by its first bytes; a text
+   dump is read as COPY when its first 64 KiB have a line that starts with
+   `COPY ` or name a PostgreSQL dump, and as SQL VALUES otherwise. The
+   answer names the reader used.
+2. **Listing.** `elzevir import tables --data-dir DIR --operator ID BATCH
+   REVISION [--member N]` prints, for each table, its name, its columns in
+   dump order and its rows, and the number of large objects of an archive.
+   No value is printed. `--member` can be left out when the set has one
+   member.
+3. **Extracting.** `elzevir import table-set --data-dir DIR --operator ID
+   BATCH REVISION [--member N] [--leave-out TABLE.COLUMN]... TABLE...`
+   creates another set with 1 to 64 tables, in the order given. Table names
+   are the ones the listing prints. An unknown table or column, a repeated
+   table, or a table with every column left out refuses the whole request
+   before anything is staged.
+4. **The member.** UTF-8 CSV with commas, `\n` line ends and the kept
+   columns' names as header. A cell is quoted only when it holds a comma, a
+   quote or a line break; a row of one blank cell is `""`, since an empty
+   line is no row. The member is named `TABLE.csv`. The same dump and
+   choices give the same bytes and so the same SHA-256.
+5. **Values.** COPY escapes and SQL literals are decoded. Every other value
+   keeps its text. NULL and an empty text both become a blank cell, and the
+   manifest counts them apart for each table.
+6. **Refused, naming the table, the column and the row** when a kept column
+   has it: a value that is not UTF-8 or holds a zero byte, a cell over
+   64 KiB, a row over 1 MiB, and an expression that would have to be
+   evaluated, such as `NOW()`. A table is refused by name when it has more
+   than 999,999 rows, when an `INSERT` gives it no column names, or when an
+   `INSERT` does not list a kept column, whose value would be the default
+   of the source system. Leaving the column out is the way past a refusal
+   that names one. `INSERT IGNORE` is refused, since it can drop rows.
+7. **What the new set keeps.** The origin and the class of the set it came
+   from, so a row keeps its identity. The dump's SHA-256 as the container,
+   the dump's name and the table as the member's path, and, for each
+   member, the reader, its version, the columns left out, the rows and the
+   two counts of point 5.
+8. **Limits and privacy.** The permissions of a source set. Only the chosen tables and columns are written.
+   The tables are written once to the batch's private scratch, under the
+   staging quota, and removed when the set is ready or fails; the set is
+   limited to 512 MiB like any other. The dump is not changed and keeps its
+   own removal date.
+
 ## Integration with native authorities
 
 On `main` a0be08ba, `elzevir-app/src/authorities.rs` provides

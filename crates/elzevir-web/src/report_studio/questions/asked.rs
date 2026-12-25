@@ -2,11 +2,14 @@
 //! The questions of a report, whatever it is written in: what each offers, how the page shows
 //! it, and what was answered (docs/specs/operations/reports.md, "Report questions").
 
+use std::collections::BTreeSet;
+
 use elzevir_app::reports::compiler::Given;
-use elzevir_app::reports::definition::{self, Answer, Checked, Choice, Question};
+use elzevir_app::reports::definition::{Answer, Asked, Checked, Choice, Question};
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::{ReportError, ReportReader, sql};
+use elzevir_app::staff::Permission;
 use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion};
 
 use super::super::lines;
@@ -30,11 +33,13 @@ struct Asking {
 }
 
 impl Questions {
-    /// Those of this report, with the lists of the library as they are now.
+    /// Those of this report, with the lists of the library as they are now, of those an account
+    /// with these permissions sees.
     pub(in super::super) fn load(
         t: &I18n,
         reader: &dyn ReportReader,
         report: &Runs,
+        permissions: &BTreeSet<Permission>,
     ) -> Result<Self, ReportError> {
         let lists = |named: Vec<CodeList>| {
             if named.is_empty() {
@@ -45,7 +50,12 @@ impl Questions {
         };
         let questions = match report {
             Runs::Blocks(report) => {
-                let offered = offers(t, report, lists(lists_of(report))?);
+                let offered = offers(
+                    t,
+                    report,
+                    lists(lists_of(report, permissions))?,
+                    permissions,
+                );
                 (report.questions().zip(offered))
                     .map(|((question, asked), offered)| Asking {
                         name: question.name.clone(),
@@ -58,7 +68,7 @@ impl Questions {
                     .collect()
             }
             Runs::Sql(query) => {
-                let choices = || query.questions.iter().map(sql::Question::choice);
+                let choices = || (query.questions.iter()).map(|asks| picks(asks, permissions));
                 let offered = offering(t, choices(), lists(named(choices()))?);
                 (query.questions.iter().zip(offered))
                     .map(|(question, offered)| Asking {
@@ -176,9 +186,16 @@ impl Asking {
     }
 }
 
-/// The lists of the library that the questions of a report of blocks pick from, in order.
-pub(in super::super) fn lists_of(report: &Checked) -> Vec<CodeList> {
-    named(report.questions().map(|(_, asked)| asked.choice))
+/// What a question picks from, and whether an account sees the names in it.
+type Picks = Option<(Choice, bool)>;
+
+/// The lists of the library that the questions of a report of blocks pick from, in order, of
+/// those the account sees.
+pub(in super::super) fn lists_of(
+    report: &Checked,
+    permissions: &BTreeSet<Permission>,
+) -> Vec<CodeList> {
+    named((report.questions()).map(|(_, asked)| of_blocks(&asked, permissions)))
 }
 
 /// What each question offers to pick from, with what the lists of [`lists_of`] have.
@@ -186,14 +203,28 @@ pub(in super::super) fn offers(
     t: &I18n,
     report: &Checked,
     lists: Vec<Offer>,
+    permissions: &BTreeSet<Permission>,
 ) -> Vec<Option<Offer>> {
-    offering(t, report.questions().map(|(_, asked)| asked.choice), lists)
+    let choices = (report.questions()).map(|(_, asked)| of_blocks(&asked, permissions));
+    offering(t, choices, lists)
 }
 
-fn named(choices: impl Iterator<Item = Option<Choice>>) -> Vec<CodeList> {
+/// Where the field is not for an account, its list is not shown to it, and the report is
+/// refused when it runs.
+fn of_blocks(asked: &Asked, permissions: &BTreeSet<Permission>) -> Picks {
+    let seen = asked.field.exposure.open_to(permissions);
+    asked.choice.map(|choice| (choice, seen))
+}
+
+/// The same for a question of a statement, whose column it names.
+fn picks(question: &sql::Question, permissions: &BTreeSet<Permission>) -> Picks {
+    (question.listed()).map(|list| (list.choice, list.field.exposure.open_to(permissions)))
+}
+
+fn named(choices: impl Iterator<Item = Picks>) -> Vec<CodeList> {
     choices
         .filter_map(|choice| match choice {
-            Some(Choice::Named(list)) => Some(list),
+            Some((Choice::Named(list), true)) => Some(list),
             _ => None,
         })
         .collect()
@@ -201,15 +232,16 @@ fn named(choices: impl Iterator<Item = Option<Choice>>) -> Vec<CodeList> {
 
 fn offering(
     t: &I18n,
-    choices: impl Iterator<Item = Option<Choice>>,
+    choices: impl Iterator<Item = Picks>,
     lists: Vec<Offer>,
 ) -> Vec<Option<Offer>> {
     let mut lists = lists.into_iter();
     choices
         .map(|choice| match choice? {
-            Choice::Named(_) => lists.next(),
-            Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(lines::yes_or_no(t)),
+            (Choice::Named(_), true) => lists.next(),
+            (Choice::Named(_), false) => None,
+            (Choice::Fixed(list), _) => Some(lines::fixed(t, list)),
+            (Choice::YesNo, _) => Some(lines::yes_or_no(t)),
         })
         .collect()
 }
@@ -224,7 +256,7 @@ fn field(name: &str) -> String {
 }
 
 /// The words of a question whose author gave none.
-pub(in super::super) fn label(t: &I18n, asked: definition::Asked) -> String {
+pub(in super::super) fn label(t: &I18n, asked: Asked) -> String {
     match (asked.choice, asked.through) {
         // A branch is asked for by what it is to the Item, not by its number.
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {

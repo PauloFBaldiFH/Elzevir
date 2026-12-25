@@ -50,6 +50,16 @@ const fn named_rows(table: &'static str) -> Kind {
     })
 }
 
+/// A staff account, by its login.
+const STAFF: Kind = Kind::Coded(CodeList {
+    table: "staff_accounts",
+    key: "id",
+    label: "login",
+    only: None,
+    zero_is_missing: false,
+    like: None,
+});
+
 /// The names the library gives one kind of Item status. Zero is no status.
 const fn status(kind: &'static str) -> Kind {
     Kind::Coded(CodeList {
@@ -736,6 +746,89 @@ pub(super) static BRANCH: Entity = Entity {
 };
 
 /// The categories the library gives its patrons, with the patrons of each.
+pub(super) static DESK_EXCEPTION: Entity = Entity {
+    name: "desk_exception",
+    label: "studio-entity-desk-exception",
+    owner: Owner::Circulation,
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: &[Permission::OperateDesk],
+    stored: Stored::Table("desk_exceptions"),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        // A checkout or a renewal: nothing else opens one.
+        Field::new(
+            "kind",
+            "studio-field-exception-kind",
+            Kind::Fixed(FixedList::MovementKind),
+        ),
+        Field::new("opened_on", "studio-field-exception-on", Kind::Date).clock("opened_at"),
+        Field::new("opened_at", "studio-field-exception-at", Kind::Moment).clock("opened_at"),
+        // While the register offers no reason, the desk writes one, which is not offered.
+        Field::new(
+            "reason",
+            "studio-field-exception-reason",
+            named_rows("desk_exception_reasons"),
+        )
+        .column("reason_id")
+        .optional(),
+        // What each colleague did is for whoever looks after their accounts.
+        Field {
+            exposure: Exposure::Restricted(Permission::StaffAccounts),
+            ..Field::new("staff", "studio-field-exception-staff", STAFF)
+        }
+        .column("staff_id")
+        .optional(),
+    ],
+    relations: &[
+        // An Item can leave the catalog afterwards.
+        Relation {
+            name: "item",
+            label: "studio-entity-item",
+            link: Link::Column("item_id"),
+            target: EntityId::Item,
+            optional: true,
+            whole: false,
+        },
+        Relation {
+            name: "branch",
+            label: "studio-relation-exception-branch",
+            link: Link::Column("branch_id"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+    ],
+    many: &[],
+};
+
+pub(super) static OPAC_SIGN_INS: Entity = Entity {
+    name: "opac_sign_ins",
+    label: "studio-entity-opac-sign-ins",
+    owner: Owner::Patrons,
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: &[Permission::OperateDesk],
+    stored: Stored::Table("opac_sign_ins"),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("day", "studio-field-sign-ins-day", Kind::Date),
+        Field::new("category", "studio-field-sign-ins-category", CATEGORIES)
+            .column("category_id")
+            .optional(),
+        Field::new("sign_ins", "studio-field-sign-ins", Kind::Number),
+    ],
+    relations: &[Relation {
+        name: "branch",
+        label: "patron-branch",
+        link: Link::Column("branch_id"),
+        target: EntityId::Branch,
+        optional: true,
+        whole: false,
+    }],
+    many: &[],
+};
+
 pub(super) static PATRON_CATEGORY: Entity = Entity {
     name: "patron_category",
     label: "patron-category",

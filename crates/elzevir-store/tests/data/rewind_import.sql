@@ -1,10 +1,13 @@
--- Undo migration 348 (the statuses whose Items fill no hold).
+-- Undo migration 349 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
--- Undo migration 347 (where a hold is picked up and its note).
+-- Undo migration 348 (where a hold is picked up and its note).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
+DROP TABLE opac_sign_ins;
+DROP TABLE desk_exceptions;
 -- Undo migration 346 (how each staff account sees each list).
 DROP TABLE staff_list_hidden_columns;
 DROP TABLE staff_list_views;

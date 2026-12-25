@@ -277,7 +277,7 @@ fn catalog_with_record() -> common::Catalog {
         subject_variants: Vec::new(),
         identifiers: Vec::new(),
         notes: Vec::new(),
-        languages: Vec::new(),
+        languages: vec!["por".to_owned()],
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
