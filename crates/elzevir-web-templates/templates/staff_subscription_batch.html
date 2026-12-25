@@ -21,6 +21,16 @@
   </form>
 </details>
 {% endif %}
-{% if rows.is_empty() %}<p class="muted">{{ t.get("subscription-batch-none-left") }}</p>{% else %}{% let values = rows.as_slice() %}{% include "subscription_batch_values.html" %}{% endif %}
+{% if call_off %}
+<form method="post" action="/equipe/periodicos/assinaturas/lotes/{{ batch.id }}/cancelar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p id="batch-call-off-hint" class="muted">{{ t.get("subscription-batch-call-off-hint") }}</p>
+  <button type="submit" class="tool-btn" aria-describedby="batch-call-off-hint">{{ t.get("subscription-batch-call-off") }}</button>
+</form>
+{% endif %}
+{% if !left.is_empty() %}<h2>{{ t.get("subscription-batch-left-title") }}</h2>
+<ul>{% for line in left %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+{% if !waiting.is_empty() %}<h2>{{ t.get("subscription-batch-waiting-title") }}</h2>
+<ul>{% for (url, title) in waiting %}<li><a href="{{ url }}">{{ title }}</a></li>{% endfor %}</ul>{% else if rows.is_empty() %}<p class="muted">{{ t.get("subscription-batch-none-left") }}</p>{% else %}{% let values = rows.as_slice() %}{% include "subscription_batch_values.html" %}{% endif %}
 </div>
 {% endblock %}

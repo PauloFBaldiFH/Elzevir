@@ -342,6 +342,9 @@ fn migrate_files(
     let groups = crate::koha_report_groups_cli::migrate(store, plan)
         .map_err(|e| format!("groups of reports: {e}"))?;
     report.push(groups);
+    let sets = crate::koha_oai_sets_cli::migrate(store, plan)
+        .map_err(|e| format!("sets for harvest: {e}"))?;
+    report.push(crate::koha_oai_sets_cli::report(&sets));
 
     let servers = crate::koha_source_servers_cli::migrate(store, plan)
         .map_err(|e| format!("servers to copy records from: {e}"))?;
