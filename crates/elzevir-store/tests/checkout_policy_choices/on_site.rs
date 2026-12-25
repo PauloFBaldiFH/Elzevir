@@ -40,6 +40,7 @@ fn lend(
         keep_loan_period: false,
         chosen_due: None,
         automatic_renewal: false,
+        later_in_list: false,
         at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
     };
     match submit(
