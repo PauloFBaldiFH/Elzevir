@@ -80,6 +80,7 @@ pub use harvest_sets::{
     HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+mod found_by;
 mod opac_cite;
 mod opac_lists;
 mod opac_routing_lists;
@@ -238,6 +239,7 @@ pub use contents::{
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
+pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
@@ -593,6 +595,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
 use askama::Template;
+use elzevir_domain::discovery::Discovery;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
@@ -639,6 +642,8 @@ struct Site {
     languages: RwLock<LanguagesOffered>,
     // How the library writes dates, times and amounts (docs/specs/opac/written-forms.md).
     forms: RwLock<WrittenForms>,
+    // What it tells search engines (docs/specs/opac/found-by-search-engines.md, item 10).
+    discovery: RwLock<Discovery>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
@@ -658,6 +663,7 @@ impl Site {
                 selector: LanguageSelector::default(),
             }),
             forms: RwLock::default(),
+            discovery: RwLock::default(),
             brand: RwLock::default(),
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
@@ -960,6 +966,27 @@ impl I18n {
             .forms
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = forms;
+    }
+
+    /// What the library tells search engines now.
+    #[must_use]
+    pub fn discovery(&self) -> Discovery {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site
+            .discovery
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Tells search engines what `discovery` says from now on, on every page
+    /// (docs/specs/opac/found-by-search-engines.md, item 10).
+    pub fn set_discovery(&self, discovery: Discovery) {
+        *self
+            .site
+            .discovery
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = discovery;
     }
 
     /// The library's form of a date for the scripts, which write some in the browser; none

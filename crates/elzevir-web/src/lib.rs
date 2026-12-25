@@ -112,6 +112,7 @@ mod discharge_check;
 mod discharge_class;
 mod discharge_requests;
 mod discharges;
+mod discovery;
 mod donors;
 mod draft_address;
 mod draft_comparing;
@@ -2321,6 +2322,7 @@ fn appearance_routes() -> Router<AppState> {
         )
         .merge(language_settings::routes())
         .merge(form_settings::routes())
+        .merge(discovery::routes())
         .route(
             "/equipe/admin/aparencia/carrossel",
             post(carousel_settings::save),

@@ -486,6 +486,7 @@ fn kept(
                     ran_on: TODAY,
                     answered: Answered::default(),
                     whole,
+                    by_address: None,
                 };
                 let id = store.keep_result(BOTH, keep).unwrap();
                 let listed = store.kept_results(account, report, TODAY).unwrap();
