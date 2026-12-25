@@ -130,7 +130,8 @@ pub(crate) async fn register_and_lend(
                 form.codes,
                 (form.due, form.keep_due),
             );
-            circulation::operate(&state, &headers, opened, (patron, None), &loan, said).await
+            let asked = (&loan, None);
+            circulation::operate(&state, &headers, opened, (patron, None), asked, said).await
         }
         Err(Stopped::Said(said)) => {
             let Some(offer) = returned(&state, typed, *said).await else {

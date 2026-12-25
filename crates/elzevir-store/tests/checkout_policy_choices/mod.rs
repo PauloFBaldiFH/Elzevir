@@ -15,6 +15,7 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod authorized_exceptions;
 mod auto_return;
 mod automatic_by_hand;
 mod barcode_filter;

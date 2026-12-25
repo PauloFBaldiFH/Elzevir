@@ -51,8 +51,13 @@ pub(super) fn account(library: &Library, login: &str, more: &[Permission]) -> i6
     }
 }
 
+/// Lets a debt over the limit pass through an exception.
+pub(super) fn allow_debts(library: &Library) {
+    turn(library, ALLOW, true);
+}
+
 /// A confirmed checkout of `barcode` by `actor` with `exception`.
-fn lend_as(
+pub(super) fn lend_as(
     library: &Library,
     actor: Option<i64>,
     barcode: &str,
@@ -88,6 +93,7 @@ pub(super) fn written(note: &str) -> DeskException {
     DeskException {
         reason: None,
         note: note.to_owned(),
+        authorized_by: None,
     }
 }
 
@@ -98,6 +104,7 @@ pub(super) fn chosen(id: i64, name: &str) -> DeskException {
             name: name.to_owned(),
         }),
         note: String::new(),
+        authorized_by: None,
     }
 }
 
