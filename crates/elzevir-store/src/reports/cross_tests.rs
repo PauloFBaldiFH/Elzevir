@@ -9,7 +9,6 @@ use elzevir_app::description::concept;
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::compiler::{Filled, MAX_ACROSS};
 use elzevir_app::reports::definition::{Checked, open};
-use elzevir_app::reports::ready::Ready;
 use elzevir_app::reports::run::{Asked, DEADLINE, Heads, ReportPage, RunError};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
@@ -114,7 +113,7 @@ fn a_cross_of_class_by_content_has_the_cells_of_the_fixed_report() {
         .collect();
     // Four classes, one of them none, by four contents, without the music about music.
     assert_eq!(fixed.len(), 15, "{fixed:?}");
-    let ready: Value = serde_json::from_str(Ready::Collection.definition()).unwrap();
+    let ready: Value = super::corpus::ready("collection");
     let page = run(&mut db, &ready).unwrap();
     let mut cross = BTreeMap::new();
     for line in &page.lines {

@@ -450,6 +450,11 @@ fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
             Some(text) => format!("{} {text}", suspended()),
             None => suspended(),
         },
+        RestrictionCause::Closing(closing) => t.get_with(
+            "opac-restricted-closing",
+            "date",
+            &crate::patrons::shown(t, closing.since),
+        ),
     }
 }
 

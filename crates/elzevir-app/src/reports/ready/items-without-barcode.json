@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "entity": "item",
+  "show": {
+    "rows": {
+      "columns": [{"field": "id"}, {"field": "instance.title"}, {"field": "call_number"}],
+      "order": [{"by": "call_number"}]
+    }
+  },
+  "filter": {"where": {"field": "barcode", "is": "missing"}}
+}

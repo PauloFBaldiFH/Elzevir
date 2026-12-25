@@ -12,6 +12,7 @@ use elzevir_app::import::past::{
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::undoing::ImportObstacle;
 use elzevir_domain::catalog::{BatchId, InstanceId};
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::cached::CachedStatements;
@@ -46,6 +47,26 @@ impl PastImportReader for ElzevirStore {
             })
             .map_err(unread)
     }
+
+    fn kept_imports(&self, until: Date) -> Result<Vec<BatchId>, CatalogReadError> {
+        self.readers().read(|c| kept(c, until)).map_err(unread)
+    }
+}
+
+/// The imports that began up to the day `until` and were not emptied, but for the ones undone
+/// that keep no image: nothing of theirs is left to take.
+fn kept(connection: &Connection, until: Date) -> Result<Vec<BatchId>, StoreError> {
+    Ok(connection
+        .prepare_cached(
+            "SELECT i.batch_id FROM import_batches i JOIN operation_batches b ON b.id = i.batch_id
+             WHERE date(b.started_at, 'unixepoch') <= ?1
+               AND CASE WHEN b.undone_at IS NULL AND i.emptied_at IS NULL THEN 1
+                        ELSE EXISTS (SELECT 1 FROM import_batch_rows r
+                                     WHERE r.batch_id = i.batch_id AND r.before IS NOT NULL) END
+             ORDER BY i.batch_id",
+        )?
+        .query_map([until.to_string()], |row| Ok(BatchId(row.get(0)?)))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 /// The columns [`stored`] reads.
