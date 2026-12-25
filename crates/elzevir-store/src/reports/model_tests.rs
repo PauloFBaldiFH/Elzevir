@@ -311,6 +311,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "what was written with the hold, in free words",
     ),
     (
+        "holds",
+        "passed_on",
+        "tells the desk the hold took over the Item of an expired one",
+    ),
+    (
         "loans",
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",

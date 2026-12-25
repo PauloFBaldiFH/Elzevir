@@ -231,6 +231,8 @@ prefs-language = Language of the staff interface
 prefs-language-library = The library's ({ $language })
 prefs-language-hint = It changes only what your account reads. What goes to patrons and vendors, on paper or by e-mail, stays in the library's language.
 prefs-sound = Sounds of the desk
+prefs-sound-library-none = As the library chose (no sound)
+prefs-sound-library-every = As the library chose (with sounds)
 prefs-sound-none = No sound
 prefs-sound-attention = Only for what needs attention
 prefs-sound-every = For what needs attention, and another for what went well
@@ -1151,6 +1153,11 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+lone-works-found = { $count ->
+    [one] One Work with no Instance yet
+   *[other] { $count } Works with no Instance yet
+}
+lone-works-more = Type more words to see the others.
 see-reference = You searched for “{ $typed }”; see
 see-reference-adopted = “{ $typed }” is also a heading of its own:
 see-reference-agent = ({ $count ->
@@ -2828,6 +2835,12 @@ patron-error-external-id-taken = Another patron already has this external identi
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.
 patron-error-unknown = That patron no longer exists.
+patron-error-other-branch = This account does not see the patrons of that branch. Choose one of its own branches, or ask for the permission "See patrons of other branches".
+patron-sight-only = This account sees only the patrons of: { $branches }. Patrons of other branches do not show in the search.
+patron-sight-nobody = This account works at no branch, so it sees no patrons. Ask who manages staff accounts to choose where it works.
+patron-sight-refused-title = A patron of another branch
+patron-sight-refused = This patron is enrolled at { $branch }, and this account does not see the patrons of that branch. Nothing was opened or changed.
+patron-sight-next = Ask someone at that branch to serve the patron, or ask who manages staff accounts for the permission "See patrons of other branches".
 patron-error-stale = Someone changed this patron while you were editing. Open it again.
 patron-error-has-loans = The patron still has items on loan. Check them in first.
 patron-error-has-holds = The patron still has holds. Cancel them first.
@@ -3341,6 +3354,9 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-group-staff-interface = Staff interface
+choice-desk-sounds = Does the desk answer each reading with a sound, for the accounts that chose nothing about it?
+choice-desk-sounds-search = sound, audio, alert, beep, silence, barcode, desk, AudioAlerts
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
@@ -3363,6 +3379,8 @@ choice-allow-too-many-override = When the patron already has as many loans as th
 choice-allow-too-many-override-search = loan, limit, maximum, exception, override, block, desk, matrix, AllowTooManyOverride
 choice-allow-not-for-loan-override = May an account with the Desk exceptions permission lend an item that is not for loan, giving a reason?
 choice-allow-not-for-loan-override-search = not for loan, reference, item, exception, override, block, desk, matrix, AllowNotForLoanOverride
+choice-allow-hold-policy-override = May an account with the Desk exceptions permission place a hold that the rules refuse, giving a reason?
+choice-allow-hold-policy-override-search = hold, rule, limit, exception, override, block, desk, matrix, AllowHoldPolicyOverride
 choice-lost-item-checkout = What does the desk do when it lends an item marked as lost?
 choice-lost-item-checkout-search = lost, item, found, confirm, warn, desk, matrix, IssueLostItem
 choice-lost-item-checkout-confirm = Asks to confirm before lending
@@ -3547,6 +3565,10 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
+choice-print-slip-when-set-aside-search = hold, slip, print, printer, return desk, set aside, automatic, HoldsAutoFillPrintSlip
+choice-pass-expired-hold-on = When a hold waiting for pickup is cancelled for being past its last day, does its Item go at once to the next hold in the queue?
+choice-pass-expired-hold-on-search = hold, expire, next, queue, pickup, pass on, waiting, last day, ExpireReservesAutoFill, ExpireReservesAutoFillEmail
 choice-terminal-holds-wait = When an Item with a hold comes back at a self-service terminal, does it wait for the staff to read it in before it is set aside and the patron is told?
 choice-terminal-holds-wait-search = hold, terminal, self-service, return, set aside, notice, SIP2, HoldsNeedProcessingSIP
 choice-renew-when-copies-fill-holds = Can a loan be renewed when other copies on the shelf are enough for everyone waiting for the title? With "No", any hold the item could fill stops the renewal.
@@ -3826,6 +3848,7 @@ block-matrix-withdrawn-return = Returning an item withdrawn from the collection
 block-matrix-lost-return = Returning an item marked as lost
 block-matrix-withdraw-on-loan = Withdrawing an item that is on loan
 block-matrix-withdraw-in-transit = Withdrawing an item in transit to another branch
+block-matrix-hold-refused = Placing a hold that the rules refuse
 block-matrix-answer-blocks = Blocks
 block-matrix-answer-needs-exception = Needs an exception
 block-matrix-answer-asks-to-confirm = Asks to confirm
@@ -4009,6 +4032,14 @@ waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
 waiting-asked = Patron asked to cancel, to collect ({ $count })
 waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
+waiting-passed-on = Passed to the next hold ({ $count })
+waiting-passed-on-hint = The hold before ended for being past its last day, and the Item went by itself to the next in the queue. Read its barcode at the return page, change the slip, and it leaves this part of the list.
+waiting-passed-on-to = Now for
+waiting-passed-on-at = On the hold shelf of
+waiting-passed-on-next = What to do
+waiting-passed-on-shelf = Keep it on the hold shelf with a new slip.
+waiting-passed-on-send = Send it to { $branch }.
+waiting-passed-on-since = Passed on
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -4421,6 +4452,7 @@ health-search-late = The search is behind, and may not find what was changed lat
 health-index = What the search holds
 health-index-about = What each search has, against what the database has.
 health-index-records = Records
+health-index-lone-works = Works with no Instance
 health-index-authorities = Authorities
 health-index-subscriptions = Subscriptions
 health-index-acquisitions = Acquisitions
@@ -5445,6 +5477,9 @@ desk-exception-note = Note (optional)
 desk-exception-note-required = Reason (the library has no list of reasons yet, so write one)
 desk-exception-open = Open the exception and lend
 desk-exception-renew = Open the exception and renew
+desk-exception-hold = Open the exception and place the hold
+hold-exception-next = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: give the reason in the hold section, below.
+hold-exception-ask = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: ask someone with the Desk exceptions permission to open one.
 desk-exception-error-reason = Choose one of the library's reasons for the exception.
 desk-exception-error-unknown = That reason is no longer offered; choose one from the list again.
 desk-exception-error-note = Write the reason for the exception.
@@ -6098,6 +6133,7 @@ trail-item-circ-renew = Renewed
 trail-item-circ-place-hold = Hold placed by { $patron }
 trail-item-inventory-read = Read at the shelf, in an inventory session
 trail-circ-set-hold-aside = Set aside for a hold
+trail-circ-expire-holds = Set aside by itself, when the hold before it ended
 trail-circ-transfer = Sent to another branch
 trail-catalog-add-item = Item added
 trail-catalog-save-items = Changed in the Items grid
@@ -6244,6 +6280,7 @@ trail-staff-set-reach-everywhere = Permissions hold at every branch
 trail-reports-category = Report category updated
 trail-reports-share = Report sharing updated
 trail-reports-favorite = Report favorite updated
+trail-reports-pin = Reports on the page of library numbers changed
 trail-reports-run = Report response prepared
 trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
 trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
@@ -9743,6 +9780,48 @@ studio-ready-holds-from-patrons = Holds patrons placed themselves
 studio-ready-not-seen-since = Not seen since
 studio-ready-additional = Additional field
 studio-ready-not-saved = The report was not saved. My reports already has one with this title, which you can open there, or already has 100 reports, the most it holds.
+report-panel-title = Library numbers
+report-panel-intro = What the library follows. Each number is the total of a report: open the report to see how it is made up.
+report-panel-open = Open the report
+report-panel-lines = Lines
+report-panel-items = Items in the collection
+report-panel-titles = Titles in the catalog
+report-panel-checkouts = Checkouts this month
+report-panel-loans = Open loans
+report-panel-overdue = Overdue loans
+report-panel-holds = Holds in progress
+report-panel-pickups = Holds ready for pickup
+report-panel-patrons = Registered patrons
+report-panel-owed = Owed by patrons
+report-panel-count-items = Items
+report-panel-count-titles = Titles
+report-panel-count-checkouts = Checkouts
+report-panel-count-loans = Loans
+report-panel-count-holds = Holds
+report-panel-count-patrons = Patrons
+report-panel-count-owed = Amount owed
+report-panel-branches = The numbers of loans, holds, patrons, and accounts are of your report branches: { $branches }. Whoever manages staff accounts grants them.
+report-panel-no-branches = Your account has no report branches, so the numbers of loans, holds, patrons, and accounts are zero. Whoever manages staff accounts grants them on the account's page, under Staff profiles.
+report-panel-late = There was no time to count this one: the reports before it took too long. Open the report to see it.
+report-panel-only-runs = Your account opens the reports of the institution pinned here. To open the other numbers it needs the permission “{ $permission }”. Ask whoever keeps the staff accounts for it.
+report-panel-before = This number is of an earlier revision: the report was changed after it was pinned, and it opens as it is now.
+report-panel-unseen = Numbers your account does not see
+report-panel-choice = Reports pinned to this page
+report-panel-pin-hint = Pin reports of the institution, up to { $most } in all. To pin one of yours, first give it to the institution, from its revision history. Everyone who opens this page sees the title and can open the report; each person's permissions still decide what it counts. A report that asks something when it runs, that reads patron data, or that is written in SQL cannot be pinned.
+report-panel-pin-label = Report
+report-panel-pin = Pin to this page
+report-panel-again = { $name } (saved again after it was pinned)
+report-panel-none-offered = The institution has no other report that can be pinned.
+report-panel-on-page = On this page now
+report-panel-remove = Remove from this page
+report-panel-pinned = “{ $name }” is on this page now.
+report-panel-removed = The report left this page. It is still among the reports of the institution.
+report-panel-full = This page already has all the pinned reports it holds. Remove one to pin another.
+report-panel-asks = This report asks something each time it runs, and nobody is here to answer. Replace the question with a fixed value or a relative date, such as the first day of this month, and save it.
+report-panel-personal = This report reads personal data of patrons, which this page never does. Take those fields out of its columns, groups, order, and filter, and save it.
+report-panel-not-blocks = This report is written in SQL or in a form this page does not run. Build it with blocks to have it here.
+report-panel-not-of-all = The report was not pinned: only a report of the institution can be. If it is yours, first give it to the institution, from its revision history.
+report-panel-changed = The report was not pinned: it was saved again after this page opened. Choose it again.
 studio-templates = Report templates
 studio-patrons = Registered and active patrons
 studio-fund-editor = Edit fund balances
@@ -10282,6 +10361,7 @@ staff-permission-circulation_back_office = Circulation back office: transfers, h
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
 staff-permission-choose_due_date = Choose the due date: lend with a due date other than the loan period's; after it, a desk exception is also needed
 staff-permission-see_patrons = See patrons: find them and open their records
+staff-permission-see_other_branch_patrons = See patrons of other branches: those enrolled outside the branches where the account works
 staff-permission-edit_patrons = Register and edit patrons
 staff-permission-merge_patrons = Merge patrons (cannot be undone)
 staff-permission-anonymize_patrons = Anonymize and delete patrons (cannot be undone)
@@ -10352,6 +10432,7 @@ staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers,
 staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
 staff-permission-about-choose_due_date = At checkout, chooses a due date other than the loan period's. A date after the loan period also needs desk exception. Each choice is logged.
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
+staff-permission-about-see_other_branch_patrons = Changes nothing for an account that works at every branch. Without it, an account limited to some branches finds and opens only their patrons.
 staff-permission-about-edit_patrons = New patron, the edit form, Patron categories, Additional patron fields, the spreadsheet import, enrolment renewal and the requests waiting for staff. Shows and changes personal data.
 staff-permission-about-merge_patrons = On the patron's record, joins two records of the same person into one. Risk: it cannot be undone.
 staff-permission-about-anonymize_patrons = On the patron's edit form, erases who the person is and keeps only numbers for statistics, or deletes a record made by mistake, with which nothing ever happened. Risk: the data cannot be recovered.
@@ -11628,7 +11709,7 @@ sources-hidden = { $count ->
 }
 sources-seconds = { $count } s
 sources-too-many = { $count } servers are in use, and a search asks at most { $limit }: those from number { $next } on are left out. Each server costs time to every search. Next step: stop asking the ones that seldom help.
-sources-empty = No server yet. Next step: use “New server” with the address the other library publishes for Z39.50 or SRU.
+sources-empty = No server yet. Next step: “Import a list” shows public servers to choose from, and “New server” takes the address another library publishes for Z39.50 or SRU.
 sources-empty-filtered = No server matches these filters. Next step: remove a filter above.
 sources-pages = Pages of the list
 sources-page = Page { $page } of { $pages }
@@ -11800,6 +11881,11 @@ sources-choice-failed = The choice was not kept, because the system did not answ
 sources-import = Import a list
 sources-export-json = Export the list (JSON)
 sources-export-csv = Export for a spreadsheet (CSV)
+sources-starting-title = Public servers
+sources-starting-about = Elzevir comes with a list of libraries that let others copy their records. None of them is in use: you see the list and choose.
+sources-starting-see = See the public servers
+sources-starting-hint = Tick the ones the library wants, starting with those of its own country and language. They enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
+sources-starting-known = Published at { $place }. Last answered on { $day }.
 sources-import-title = Import a list of servers
 sources-import-file = The file
 sources-import-other = Read another file
@@ -12378,6 +12464,57 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# The modules (docs/specs/operations/modules.md, items 21 to 26).
+modules-title = Modules
+modules-intro = A module is a part of the system that a library may not want. Switched off, it leaves every menu, page and address, as if it had never been here. Nothing is deleted: switched on again, it shows what it had.
+modules-back = Back to the modules
+modules-is-on = On
+modules-is-off = Off
+modules-never-changed = As every library starts.
+modules-chosen = Chosen by the library.
+modules-ask-off = Switch off…
+modules-ask-on = Switch on…
+modules-do-off = Switch off: { $module }
+modules-do-on = Switch on: { $module }
+modules-cancel = Cancel
+modules-heading-off = Before switching off
+modules-heading-on = Before switching on
+modules-kept = Nothing is deleted. Backups, and the rules about how long data is kept, go on as before.
+modules-switched-off = The module “{ $module }” is off.
+modules-switched-on = The module “{ $module }” is on.
+modules-error-stale = Someone switched this module after you opened the page. Read how it is now and decide again.
+modules-error-already-on = This module was already on.
+modules-error-already-off = This module was already off.
+trail-modules-off = Module “{ $module }” switched off
+trail-modules-on = Module “{ $module }” switched on
+module-repository = Digital repository
+module-repository-about = The files the library keeps or publishes, such as theses, photographs and documents.
+module-repository-off = { $published ->
+        [0] No published deposit leaves the portal.
+        [one] 1 published deposit leaves the portal, with its files, and its address stops answering.
+       *[other] { $published } published deposits leave the portal, with their files, and their addresses stop answering.
+    }
+module-repository-on = { $published ->
+        [0] There is no published deposit to show in the portal.
+        [one] 1 published deposit comes back to the portal, with its files, at the address it had.
+       *[other] { $published } published deposits come back to the portal, with their files, at the addresses they had.
+    }
+module-repository-holds = In all, the repository keeps { $drafts ->
+        [one] 1 draft
+       *[other] { $drafts } drafts
+    } and { $files ->
+        [one] 1 file
+       *[other] { $files } files
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 record leaves the portal too, because the public has nothing else to use in it.
+       *[other] { $records } records leave the portal too, because the public has nothing else to use in them.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 record comes back to the portal with its deposit.
+       *[other] { $records } records come back to the portal with their deposits.
+    }
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs

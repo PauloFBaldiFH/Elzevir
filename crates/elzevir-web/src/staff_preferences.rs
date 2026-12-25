@@ -5,6 +5,7 @@
 //! screen passes its own access test at each sign-in.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -13,7 +14,8 @@ use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::staff::StaffId;
 use elzevir_app::staff_preferences::{
-    Density, OpeningView, Preferences, PreferencesError, PreferencesSaved, Sound, StoredPreferences,
+    Density, OpeningView, Preferences, PreferencesError, PreferencesSaved, Sound,
+    StoredPreferences, sound_in_force,
 };
 use elzevir_domain::language::Language;
 use elzevir_web_templates::StaffPreferences;
@@ -101,26 +103,35 @@ pub(crate) fn language_of(state: &AppState, headers: &HeaderMap) -> Option<Langu
     state.inner.sessions.language(&id)
 }
 
+/// What the desk says by sound to the account (items 25 and 31).
+pub(crate) fn sound(state: &AppState, preferences: &Preferences) -> Sound {
+    let with_sounds = state.inner.desk_sounds.load(Ordering::Relaxed);
+    sound_in_force(preferences.sound, with_sounds)
+}
+
 /// What the page's root element says for the style sheet (item 10) and for the sounds of
 /// the desk (item 25), with its leading space.
-pub(crate) fn root_attributes(preferences: &Preferences) -> String {
+pub(crate) fn root_attributes(preferences: &Preferences, sound: Sound) -> String {
     let density = match preferences.density {
         Some(Density::Compact) => r#" data-density="compact""#,
         Some(Density::Roomy) => r#" data-density="roomy""#,
         None => "",
     };
-    preferences.sound.map_or_else(
-        || density.to_owned(),
-        |sound| format!(r#"{density} data-sound="{}""#, sound.as_str()),
-    )
+    match sound {
+        Sound::Silence => density.to_owned(),
+        Sound::Attention | Sound::Every => {
+            format!(r#"{density} data-sound="{}""#, sound.as_str())
+        }
+    }
 }
 
-/// The script of the sounds, for the pages of an account that turned them on.
-pub(crate) const fn sound_script(preferences: &Preferences) -> &'static str {
-    if preferences.sound.is_some() {
-        r#"<script type="module" src="/static/elzevir-sound.js"></script>"#
-    } else {
-        ""
+/// The script of the sounds, for the pages of an account that hears them.
+pub(crate) const fn sound_script(sound: Sound) -> &'static str {
+    match sound {
+        Sound::Silence => "",
+        Sound::Attention | Sound::Every => {
+            r#"<script type="module" src="/static/elzevir-sound.js"></script>"#
+        }
     }
 }
 
@@ -178,6 +189,7 @@ fn drawn<'a>(
             .collect(),
         library_language: state.library_language().own_name(),
         sound: chosen.sound.map_or("", Sound::as_str),
+        library_sounds: state.inner.desk_sounds.load(Ordering::Relaxed),
     }
 }
 

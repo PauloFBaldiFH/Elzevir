@@ -228,6 +228,9 @@ jobs:
       - name: Check that a hold moves in the queue of its title by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run hold-queue -- ../target/debug/elzevir chromium firefox
+      - name: Check that the slip of a hold is printed once, in the order of the readings, in Chromium
+        working-directory: e2e
+        run: npm run hold-slip-print -- ../target/debug/elzevir chromium
       - name: Check that a variant form in the OPAC search names the heading in Chromium and Firefox
         working-directory: e2e
         run: npm run see-references -- ../target/debug/elzevir chromium firefox
@@ -243,6 +246,9 @@ jobs:
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
+      - name: Check the page that switches the modules in Chromium and Firefox
+        working-directory: e2e
+        run: npm run modules -- ../target/debug/elzevir chromium firefox
       - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
         working-directory: e2e
         run: npm run quality-marks -- ../target/debug/elzevir chromium firefox

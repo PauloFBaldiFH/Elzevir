@@ -46,6 +46,9 @@ pub enum Effect {
     /// Rebuild (or remove) this agent's or subject's document in the authorities' index
     /// (docs/specs/catalog/editing.md, item 45a); the catalog skips it.
     ReindexAuthority(crate::authority_unlink::LinkedAuthority),
+    /// Read this Work again in the index of the Works with no Instance
+    /// (docs/specs/catalog/moving.md, item 28); the catalog skips it.
+    ReindexLoneWork(WorkId),
     /// Rebuild the pages' index from the stored pages
     /// (docs/specs/interface/page-builder.md, item 34); the catalog skips it.
     ReindexPages,
@@ -1327,6 +1330,7 @@ where
                 | Effect::ReindexOrderLine(_)
                 | Effect::ReindexInvoice(_)
                 | Effect::ReindexAuthority(_)
+                | Effect::ReindexLoneWork(_)
                 | Effect::ReindexPages
                 | Effect::Other => None,
             })
@@ -1565,44 +1569,11 @@ mod tests {
         fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError> {
             Ok(self.existing.contains(&id).then(|| InstanceView {
                 id,
-                version: 1,
                 work: WorkId(id.0),
-                work_version: 1,
                 work_title: format!("Work {}", id.0),
                 title_key: format!("work {}", id.0),
-                hub: None,
-                material: Material::default(),
-                relations: Vec::new(),
                 title: format!("Title {}", id.0),
-                other_titles: Vec::new(),
-                chain_titles: Vec::new(),
-                series: None,
-                series_titles: Vec::new(),
-                edition: None,
-                extent: None,
-                place: None,
-                typed_notes: Vec::new(),
-                publisher: None,
-                date: None,
-                classification: None,
-                summary: None,
-                audience: None,
-                genres: Vec::new(),
-                audience_codes: Vec::new(),
-                supplements: Vec::new(),
-                original_languages: Vec::new(),
-                contributors: Vec::new(),
-                subjects: Vec::new(),
-                contributor_variants: Vec::new(),
-                subject_variants: Vec::new(),
-                identifiers: Vec::new(),
-                notes: Vec::new(),
-                languages: Vec::new(),
-                hosts: crate::host_view::IndexedHosts::default(),
-                electronic_locations: Vec::new(),
-                opac_hidden: false,
-                hidden_by_rule: false,
-                cover: None,
+                ..crate::catalog::tests_support::plain_instance()
             }))
         }
 

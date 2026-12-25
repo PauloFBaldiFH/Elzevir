@@ -1,0 +1,6 @@
+{# Works with no Instance that the search found (docs/specs/catalog/moving.md, item 29). #}
+<div class="lone-works">
+  <p>{{ lone.heading }}</p>
+  <ul>{% for work in lone.works %}<li><a href="{{ work.url }}">{{ work.title }}</a>{% if let Some(agent) = work.agent %} · {{ agent }}{% endif %}</li>{% endfor %}</ul>
+  {% if lone.more %}<p class="muted">{{ t.get("lone-works-more") }}</p>{% endif %}
+</div>

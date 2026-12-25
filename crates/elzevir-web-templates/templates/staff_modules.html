@@ -1,0 +1,39 @@
+{# The modules the library switches (docs/specs/operations/modules.md, items 21 to 26). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("modules-title") }}{% endblock %}
+{% block content %}
+<div class="content-form policy-choices">
+<h1>{{ t.get("modules-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/modulos/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("modules-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert rules-answer" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused rules-answer" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% for module in modules %}
+<section class="policy-choice" id="{{ module.key }}" aria-labelledby="{{ module.key }}-name">
+  <h2 id="{{ module.key }}-name">{{ module.name }}</h2>
+  <p>{{ module.about }}</p>
+  <p><strong>{% if module.on %}{{ t.get("modules-is-on") }}{% else %}{{ t.get("modules-is-off") }}{% endif %}</strong> <span class="muted">{% if module.chosen %}{{ t.get("modules-chosen") }}{% else %}{{ t.get("modules-never-changed") }}{% endif %}</span></p>
+  {% if let Some(form) = &module.form %}
+  <form method="post" action="/equipe/admin/modulos">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="modulo" value="{{ module.key }}">
+    <input type="hidden" name="row_version" value="{{ form.row_version }}">
+    <input type="hidden" name="ligar" value="{% if form.on %}sim{% else %}nao{% endif %}">
+    <div class="policy-choice-preview rules-answer" role="group" aria-labelledby="{{ module.key }}-before" tabindex="-1"{% if refused.is_none() %} autofocus{% endif %}>
+      <h3 id="{{ module.key }}-before">{{ form.heading }}</h3>
+      {% for line in form.lines %}<p>{{ line }}</p>{% endfor %}
+      <p>{{ t.get("modules-kept") }}</p>
+    </div>
+    <div class="form-actions">
+      <button type="submit">{{ form.button }}</button>
+      <a href="/equipe/admin/modulos">{{ t.get("modules-cancel") }}</a>
+    </div>
+  </form>
+  {% else %}
+  <p><a href="/equipe/admin/modulos?modulo={{ module.key }}">{% if module.on %}{{ t.get("modules-ask-off") }}{% else %}{{ t.get("modules-ask-on") }}{% endif %}<span class="visually-hidden"> {{ module.name }}</span></a></p>
+  {% endif %}
+</section>
+{% endfor %}
+</div>
+{% endblock %}

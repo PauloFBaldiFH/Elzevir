@@ -19,6 +19,7 @@ mod library_words;
 mod lines;
 #[cfg(test)]
 mod model_tests;
+mod panel;
 mod questions;
 pub(crate) use questions::address::report as by_address;
 pub use questions::scheduled::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
@@ -1103,6 +1104,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(super::reports::daily_returns),
         )
         .route("/equipe/relatorios", get(super::reports::page))
+        .route(panel::PANEL, get(panel::page).post(panel::change))
         .route(
             "/equipe/relatorios/estudio",
             get(page)

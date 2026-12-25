@@ -12,6 +12,7 @@ use elzevir_app::catalog::{CatalogReadError, CatalogReader};
 use elzevir_app::editing::Edit;
 use elzevir_app::instance_move::{self, EmptiedWork, InstanceMove, MoveWork, MovingInstance};
 use elzevir_app::listing::CatalogListing;
+use elzevir_app::lone_works::LoneWorkIndex;
 use elzevir_app::search::SearchIndex;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_web_templates::{InstanceMoveDialog, MoveChoice, MoveWorkView};
@@ -63,9 +64,11 @@ pub(crate) async fn dialog(
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let listing = Arc::clone(&state.inner.staff_ports.listing);
     let index = Arc::clone(&state.inner.opac.index);
+    let lone = state.lone_works.clone();
     let text = query.clone();
     let read = tokio::task::spawn_blocking(move || {
-        read_move(&*catalog, &*listing, &*index, InstanceId(id), &text)
+        let index = (&*index, lone.as_deref());
+        read_move(&*catalog, &*listing, index, InstanceId(id), &text)
     })
     .await;
     let Ok(Ok(read)) = read else {
@@ -124,7 +127,7 @@ pub(crate) async fn dialog(
 fn read_move(
     catalog: &dyn CatalogReader,
     listing: &dyn CatalogListing,
-    index: &dyn SearchIndex,
+    (index, lone): (&dyn SearchIndex, Option<&dyn LoneWorkIndex>),
     instance: InstanceId,
     query: &str,
 ) -> Result<Option<Read>, CatalogReadError> {
@@ -140,7 +143,8 @@ fn read_move(
         }
     };
     let choices = if to.is_none() && !query.is_empty() {
-        choices(catalog, index, query, moving.from.id)?
+        let found = choices(catalog, index, query, moving.from.id)?;
+        crate::lone_works::beside(lone, catalog, query, MAX_CHOICES, found)?
     } else {
         Vec::new()
     };

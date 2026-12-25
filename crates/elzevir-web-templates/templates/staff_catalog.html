@@ -145,6 +145,7 @@
   {% if list_empty() %}<p class="muted count">{{ t.get("list-empty") }}</p>{% endif %}
   {% if let Some(text) = count_text() %}<p class="muted count">{{ text }}</p>{% endif %}
   {% if let Some(suggestion) = suggestion %}{% include "did_you_mean.html" %}{% endif %}
+  {% if let Some(lone) = lone %}{% include "lone_works.html" %}{% endif %}
   <ol class="families">
   {% block rows %}
   {% for family in rows %}

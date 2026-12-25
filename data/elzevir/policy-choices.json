@@ -383,6 +383,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.allow_hold_policy_override",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldPolicyOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-hold-policy-override",
+      "search_words": "choice-allow-hold-policy-override-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.desk_blocks.lost_item_checkout",
       "type": "options",
       "options": ["confirm", "alert", "nothing"],
@@ -1147,6 +1162,36 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["opac", "api"]
+    },
+    {
+      "key": "circulation.holds.print_slip_when_set_aside",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsAutoFillPrintSlip"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-print-slip-when-set-aside",
+      "search_words": "choice-print-slip-when-set-aside-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.holds.pass_expired_hold_on",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ExpireReservesAutoFill"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-pass-expired-hold-on",
+      "search_words": "choice-pass-expired-hold-on-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
     },
     {
       "key": "circulation.holds.terminal_holds_wait",
@@ -2048,6 +2093,21 @@
       "group": "choice-group-staff-access",
       "question": "choice-session-minutes",
       "search_words": "choice-session-minutes-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.interface.desk_sounds",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AudioAlerts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-desk-sounds",
+      "search_words": "choice-desk-sounds-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

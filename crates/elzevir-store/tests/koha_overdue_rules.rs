@@ -283,7 +283,10 @@ fn add_item(store: &ElzevirStore, instance: InstanceId, barcode: &str, branch: &
 
 fn patron_id(store: &ElzevirStore, cardnumber: &str) -> PatronId {
     store
-        .search(&PatronQuery::parse(cardnumber).unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse(cardnumber).unwrap(),
+        )
         .unwrap()
         .into_iter()
         .find(|patron| patron.cardnumber == cardnumber)

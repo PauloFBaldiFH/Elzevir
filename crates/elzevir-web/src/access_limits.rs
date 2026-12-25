@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The library's choices about signing in, handed to what counts refusals and keeps sessions
-//! in memory (docs/specs/operations/policy-choices.md, item 48).
+//! The library's choices about its staff accounts, handed to what counts refusals, keeps
+//! sessions and draws pages in memory (docs/specs/operations/policy-choices.md, items 48 and
+//! 61).
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use elzevir_domain::staff_policy::StaffPolicy;
 
 use crate::AppState;
 
-/// Puts the limits of `policy` in force, for the open sessions and the running counts too.
+/// Puts `policy` in force, for the open sessions and the running counts too.
 pub(crate) fn set(state: &AppState, policy: &StaffPolicy) {
     let wrong = policy.wrong_passwords();
     state.inner.staff_sign_ins.wait_after(wrong);
     state.inner.attempts.wait_after(wrong);
     state.inner.sessions.last_for(policy.session_length());
+    let sounds = policy.desk_sounds().value;
+    state.inner.desk_sounds.store(sounds, Ordering::Relaxed);
 }
 
 /// Reads the choices again, after a change of them and at each staff sign-in that works,

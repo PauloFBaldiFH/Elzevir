@@ -12,22 +12,32 @@ pub enum Module {
     Repository,
 }
 
+impl Module {
+    /// What the registry declares of it.
+    #[must_use]
+    pub const fn info(self) -> &'static ModuleInfo {
+        match self {
+            Self::Repository => &ModuleInfo {
+                module: Self::Repository,
+                key: "repository",
+                starts_on: true,
+                hub: "repository",
+                routes: &[
+                    "/equipe/acervo/instancia/{instance}/deposito",
+                    "/equipe/acervo/instancia/{instance}/deposito/arquivos",
+                    "/equipe/repositorio",
+                    "/equipe/repositorio/{deposit}",
+                    "/equipe/repositorio/{deposit}/files/{file}/download",
+                    "/equipe/repositorio/{deposit}/files/{file}/upload",
+                    "/repository",
+                    "/repository/{deposit}",
+                    "/repository/{deposit}/files/{file}/versions/{seq}",
+                ],
+                commands: &["repository."],
+            },
+        }
+    }
+}
+
 /// Every module, in the order of the registry.
-pub static MODULES: &[ModuleInfo] = &[ModuleInfo {
-    module: Module::Repository,
-    key: "repository",
-    starts_on: true,
-    hub: "repository",
-    routes: &[
-        "/equipe/acervo/instancia/{instance}/deposito",
-        "/equipe/acervo/instancia/{instance}/deposito/arquivos",
-        "/equipe/repositorio",
-        "/equipe/repositorio/{deposit}",
-        "/equipe/repositorio/{deposit}/files/{file}/download",
-        "/equipe/repositorio/{deposit}/files/{file}/upload",
-        "/repository",
-        "/repository/{deposit}",
-        "/repository/{deposit}/files/{file}/versions/{seq}",
-    ],
-    commands: &["repository."],
-}];
+pub static MODULES: &[ModuleInfo] = &[*Module::Repository.info()];

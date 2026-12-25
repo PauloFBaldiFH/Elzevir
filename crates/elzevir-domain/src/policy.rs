@@ -174,6 +174,9 @@ pub struct CirculationRow {
     pub all_fines_need_override: Option<bool>,
     /// `circulation.desk_blocks.allow_too_many_override` (Koha: `AllowTooManyOverride`).
     pub allow_too_many_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_hold_policy_override` (Koha:
+    /// `AllowHoldPolicyOverride`).
+    pub allow_hold_policy_override: Option<bool>,
     /// `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
     /// `AllowNotForLoanOverride`).
     pub allow_not_for_loan_override: Option<bool>,
@@ -231,6 +234,10 @@ pub struct CirculationRow {
     pub patron_hold_notes: Option<bool>,
     /// `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`).
     pub terminal_holds_wait: Option<bool>,
+    /// `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`).
+    pub pass_expired_hold_on: Option<bool>,
+    /// `circulation.holds.print_slip_when_set_aside` (Koha: `HoldsAutoFillPrintSlip`).
+    pub print_slip_when_set_aside: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -461,6 +468,7 @@ impl CirculationRow {
         allow_fine_override: None,
         all_fines_need_override: None,
         allow_too_many_override: None,
+        allow_hold_policy_override: None,
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
         auto_return_checked_out: None,
@@ -486,6 +494,8 @@ impl CirculationRow {
         holds_for_later_day: None,
         patron_hold_notes: None,
         terminal_holds_wait: None,
+        pass_expired_hold_on: None,
+        print_slip_when_set_aside: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -637,6 +647,7 @@ pub struct CirculationPolicy {
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
     allow_too_many_override: Resolved<bool>,
+    allow_hold_policy_override: Resolved<bool>,
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
     auto_return_checked_out: Resolved<bool>,
@@ -660,6 +671,8 @@ pub struct CirculationPolicy {
     holds_for_later_day: Resolved<bool>,
     patron_hold_notes: Resolved<bool>,
     terminal_holds_wait: Resolved<bool>,
+    pass_expired_hold_on: Resolved<bool>,
+    print_slip_when_set_aside: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1319,6 +1332,10 @@ impl CirculationPolicy {
                 row.saved(row.allow_too_many_override),
                 koha_boolean(ChoiceKey::AllowTooManyOverride),
             ),
+            allow_hold_policy_override: saved_or_koha(
+                row.saved(row.allow_hold_policy_override),
+                koha_boolean(ChoiceKey::AllowHoldPolicyOverride),
+            ),
             allow_not_for_loan_override: saved_or_koha(
                 row.saved(row.allow_not_for_loan_override),
                 koha_boolean(ChoiceKey::AllowNotForLoanOverride),
@@ -1432,6 +1449,14 @@ impl CirculationPolicy {
             terminal_holds_wait: saved_or_koha(
                 row.saved(row.terminal_holds_wait),
                 koha_boolean(ChoiceKey::TerminalHoldsWait),
+            ),
+            pass_expired_hold_on: saved_or_koha(
+                row.saved(row.pass_expired_hold_on),
+                koha_boolean(ChoiceKey::PassExpiredHoldOn),
+            ),
+            print_slip_when_set_aside: saved_or_koha(
+                row.saved(row.print_slip_when_set_aside),
+                koha_boolean(ChoiceKey::PrintSlipWhenSetAside),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -1723,6 +1748,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn allow_too_many_override(&self) -> Resolved<bool> {
         self.allow_too_many_override
+    }
+
+    /// Whether the staff may place, through an exception, a hold the rules refuse (Koha:
+    /// `AllowHoldPolicyOverride`, off).
+    #[must_use]
+    pub const fn allow_hold_policy_override(&self) -> Resolved<bool> {
+        self.allow_hold_policy_override
     }
 
     /// Whether the desk may lend an Item not for loan through an exception (Koha:
@@ -2471,6 +2503,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn terminal_holds_wait(&self) -> Resolved<bool> {
         self.terminal_holds_wait
+    }
+
+    /// Whether the Item of a waiting hold cancelled for being past its last day goes at once
+    /// to the next hold in the queue (Koha: `ExpireReservesAutoFill`, off).
+    #[must_use]
+    pub const fn pass_expired_hold_on(&self) -> Resolved<bool> {
+        self.pass_expired_hold_on
+    }
+
+    /// Whether the slip of a hold is printed at once when the check-in itself sets the Item
+    /// aside (Koha: `HoldsAutoFillPrintSlip`, off).
+    #[must_use]
+    pub const fn print_slip_when_set_aside(&self) -> Resolved<bool> {
+        self.print_slip_when_set_aside
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

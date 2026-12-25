@@ -71,6 +71,16 @@ Koha has no Work: a biblio is one record, and "the same book under another autho
 26. A refusal is shown in the dialog in words. Readers without the cataloguing permission see no drag handle and no "Move to…" button, and the routes answer 403.
 27. **"+ Instance" on a Work with no Instance.** A Work block with no Instance shows "No Instance yet" and a "+ Instance" button that opens the new Instance form for that Work (record-creation.md, item 1).
 
+## 5a. Finding a Work with no Instance
+
+The catalog's search has one document per Instance, so a Work with none is not in it. Such a Work comes from `Keep` (item 15), from the deletion of its last Instance ([record bin](record-bin.md)), or from a record brought from another catalog before the book arrives ([copy cataloging](copy-cataloging.md), item 27).
+
+28. These Works have an index of their own, `index/lone_works`, with one document each: the title and the names of its contributors. It follows the effect outbox as the other indexes do ([search](search.md)). A Work enters it when it is left, or stored, without an Instance, and leaves it with its first Instance or when it is deleted. A new title or a corrected name is read again. An import that creates a Work together with its Instance writes nothing there.
+29. **The staff search.** On the first page of a search by words, without filters, the listing says above the results which Works with no Instance match every word, by title, at most eight, and how many there are in all. Each one opens its family, where "+ Instance" is (item 27).
+30. **The move dialogs.** The dialog of an Instance (item 24) lists these Works after those of the Instances found, inside the same limit of eight, so that an Instance can be moved to a Work brought before it.
+31. **Creating and copying.** The warning of [record creation](record-creation.md), item 31, and the suggestions of [copy cataloging](copy-cataloging.md), item 26a, read them too: a Work with no Instance and the same title and main contributor is offered to receive the new Instance.
+32. The OPAC does not show them: there is nothing to borrow or to read yet.
+
 ## 6. Out of scope (6b)
 
 - Moving several Instances at once.
