@@ -30,6 +30,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 mod choice;
+mod discover;
 mod form;
 mod health;
 mod list;
@@ -52,8 +53,12 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/servidores/novo", get(new).post(add))
         .route("/equipe/admin/servidores/exportar", get(transfer::export))
         .route(
+            "/equipe/admin/servidores/descobrir",
+            get(discover::page).post(discover::act),
+        )
+        .route(
             "/equipe/admin/servidores/lista-inicial",
-            get(transfer::starting),
+            get(transfer::starting).post(transfer::latest),
         )
         .route(
             "/equipe/admin/servidores/importar",
@@ -78,7 +83,7 @@ pub(crate) fn page_of(id: ServerId) -> String {
 
 /// Whether the operator keeps the list.
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.source_servers.is_some() && session.identity.can(Permission::CatalogServers)
+    state.copying.servers.is_some() && session.identity.can(Permission::CatalogServers)
 }
 
 type Port = Arc<dyn SourceServers>;
@@ -88,7 +93,7 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Port), 
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    let Some(port) = state.source_servers.clone() else {
+    let Some(port) = state.copying.servers.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !session.identity.can(Permission::CatalogServers) {
@@ -206,7 +211,7 @@ fn page(
             || said.unsaved
             || said.tested.as_ref().is_some_and(|tested| tested.unsaved),
         tested: said.tested,
-        can_test: state.server_tester.is_some(),
+        can_test: state.copying.tester.is_some(),
         remove: stored.map(|server| format!("{}/remover", page_of(server.id))),
     });
     let status = if refused {
@@ -327,7 +332,8 @@ async fn edit(
 /// The tester, when the button pressed was **Test**.
 fn tester(state: &AppState, typed: &Typed) -> Option<Arc<dyn ServerTester>> {
     state
-        .server_tester
+        .copying
+        .tester
         .clone()
         .filter(|_| !typed.testar.is_empty())
 }

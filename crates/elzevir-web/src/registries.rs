@@ -77,6 +77,7 @@ pub(crate) struct RegistryForm {
     url: Option<String>,
     #[serde(default)]
     barcode_prefix: Option<String>,
+    network: Option<String>,
     /// The shelving place where new Items start, empty for none.
     #[serde(default)]
     new_item_place: String,
@@ -123,6 +124,10 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
             branch: BranchId(form.id?),
             prefix: form.barcode_prefix,
         }),
+        "network" if form.list == "branches" => Some(RegistryChange::WorkNetwork {
+            branch: BranchId(form.id?),
+            network: form.network,
+        }),
         "new-item-place" if form.list == "branches" => Some(RegistryChange::NewItemPlace {
             branch: BranchId(form.id?),
             place: match form.new_item_place.as_str() {
@@ -143,6 +148,7 @@ fn anchor(change: &RegistryChange) -> String {
         }
         | RegistryChange::Contact { branch, .. }
         | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::WorkNetwork { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. } => format!("branch-{}", branch.0),
         RegistryChange::Rename {
             entry: RegistryEntry::Policy(_),
@@ -205,7 +211,9 @@ pub(crate) async fn change_registry(
 
 const fn status_of(refusal: RegistryRefusal) -> StatusCode {
     match refusal {
-        RegistryRefusal::BadName | RegistryRefusal::BadPrefix => StatusCode::UNPROCESSABLE_ENTITY,
+        RegistryRefusal::BadName | RegistryRefusal::BadPrefix | RegistryRefusal::BadNetwork => {
+            StatusCode::UNPROCESSABLE_ENTITY
+        }
         RegistryRefusal::NameTaken | RegistryRefusal::InUse | RegistryRefusal::PrefixTaken => {
             StatusCode::CONFLICT
         }
@@ -286,6 +294,11 @@ fn branches(codes: &CodeLists) -> Vec<BranchPart> {
                     .iter()
                     .find(|(id, _)| *id == branch.id)
                     .map(|(_, prefix)| prefix.as_str().to_owned())
+                    .unwrap_or_default(),
+                network: codes
+                    .work_networks
+                    .get(&branch.id)
+                    .map(ToString::to_string)
                     .unwrap_or_default(),
                 new_item_place: codes
                     .new_item_places
