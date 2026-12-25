@@ -1,18 +1,22 @@
--- Undo migration 357 (holds on several titles or Items in one step).
+-- Undo migration 359 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
--- Undo migration 356 (the choices about holds at the desk).
+-- Undo migration 358 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
--- Undo migration 355 (what an Item has when its loan is not renewed).
+-- Undo migration 357 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
--- Undo migration 354 (whether a hold filled at a terminal waits for the staff).
+-- Undo migration 356 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
--- Undo migration 353 (where an Item is kept once it passes the desk).
+-- Undo migration 355 (where an Item is kept once it passes the desk).
 DROP TABLE items_in_passing;
 DROP TABLE shelf_rules;
+-- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
+-- with `staff_preferences` below).
+-- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
+-- below).
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).

@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The modules of this server and the only way to their ports
+//! (docs/specs/operations/modules.md, items 7 to 10).
+
+use std::sync::Arc;
+
+use axum::extract::{MatchedPath, Request, State};
+use axum::http::{StatusCode, header};
+use axum::middleware::Next;
+use axum::response::{IntoResponse as _, Response};
+use elzevir_app::modules::ModuleSwitches;
+use elzevir_app::repository::{PublicRepository, RepositoryDesk};
+use elzevir_data::module::Module;
+
+use crate::{AppState, repository, repository_staff};
+
+/// The switches, and the ports of each module, which answer only while it is on.
+#[derive(Clone, Default)]
+pub(crate) struct Modules {
+    switches: ModuleSwitches,
+    repository: Option<repository::Access>,
+    desk: Option<repository_staff::Desk>,
+}
+
+impl Modules {
+    /// The public side of the repository.
+    pub(crate) fn repository(&self) -> Option<&repository::Access> {
+        self.repository.as_ref().filter(|_| self.repository_is_on())
+    }
+
+    /// The staff side of the repository.
+    pub(crate) fn repository_desk(&self) -> Option<&repository_staff::Desk> {
+        self.desk.as_ref().filter(|_| self.repository_is_on())
+    }
+
+    fn repository_is_on(&self) -> bool {
+        self.switches.is_on(Module::Repository)
+    }
+
+    /// Whether the hub `key` is there: the hub of a module goes with it.
+    pub(crate) fn has_hub(&self, key: &str) -> bool {
+        Module::of_hub(key).is_none_or(|module| self.switches.is_on(module))
+    }
+}
+
+impl AppState {
+    /// The switches of this server, shared with every copy of the state.
+    #[must_use]
+    pub fn module_switches(&self) -> ModuleSwitches {
+        self.modules.switches.clone()
+    }
+
+    /// Attach staff repository operations to the institution's existing writer.
+    #[must_use]
+    pub fn with_repository_desk(mut self, port: Arc<dyn RepositoryDesk>) -> Self {
+        self.modules.desk = Some(repository_staff::Desk::new(port));
+        self
+    }
+
+    /// Connect public deposit pages and downloads for this institution.
+    #[must_use]
+    pub fn with_repository(mut self, port: Arc<dyn PublicRepository>) -> Self {
+        self.modules.repository = Some(repository::Access::new(port));
+        self
+    }
+}
+
+/// Takes the `Allow` header away from an answer that says nothing is there: the router
+/// writes it after every layer, for a method the address does not have, and it would tell
+/// that the address of a module that is off exists (item 9).
+pub(crate) fn without_methods(mut response: Response) -> Response {
+    if response.status() == StatusCode::NOT_FOUND {
+        response.headers_mut().remove(header::ALLOW);
+    }
+    response
+}
+
+/// Answers an address of a module that is off as one that never existed (item 9), and
+/// keeps the scopes of the OPAC bar in step with the repository.
+pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let absent = request
+        .extensions()
+        .get::<MatchedPath>()
+        .and_then(|route| Module::of_route(route.as_str()))
+        .is_some_and(|module| !state.modules.switches.is_on(module));
+    if absent {
+        // Not kept, as for any other address that is not there: the module may come back.
+        return (StatusCode::NOT_FOUND, [(header::CACHE_CONTROL, "no-store")]).into_response();
+    }
+    state
+        .inner
+        .i18n
+        .set_repository(state.modules.repository().is_some());
+    next.run(request).await
+}

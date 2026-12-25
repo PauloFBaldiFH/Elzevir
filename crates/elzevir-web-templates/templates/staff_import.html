@@ -33,6 +33,20 @@
           <td>{% if let Some(header) = column.header %}{{ header }}{% endif %}</td><td>{% if let Some(target) = column.target %}{{ target }}{% else %}{{ t.get("import-recipe-column-key") }}{% endif %}</td><td>{{ column.values }}</td>
           <td>{% if !column.findings.is_empty() %}<ul>{% for (key, count, first) in column.findings %}<li>{{ t.get(key) }}: {{ count }} ({{ t.get("import-recipe-column-first") }} {{ first }})</li>{% endfor %}</ul>{% endif %}</td>
           <td><select id="clean-{{ column.member }}-{{ column.position }}" name="clean-{{ column.member }}-{{ column.position }}">{% for step in column.steps %}<option value="{{ step.name }}"{% if step.declared %} selected{% endif %}>{{ t.get(step.label) }}{% if let Some(left) = step.left %} · {{ t.get("import-recipe-step-left") }} {{ left }}{% endif %}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody></table></section>{% endif %}{% endmacro %}
+{% macro reference_option(field, option) %}<label><input type="radio" name="{{ field }}" value="{{ option.value }}"{% if option.chosen %} checked{% endif %}> {{ option.parent }} · {% if option.declared %}{{ t.get("import-propose-declared") }}{% else %}{{ t.get("import-propose-matched") }} {{ option.matched }} · {{ t.get("import-propose-orphans") }} {{ option.orphans }} · {{ t.get("import-propose-weight") }} {{ option.weight }}{% if option.competing %} · {{ t.get("import-propose-competing") }}{% endif %}{% endif %}</label>{% endmacro %}
+{% macro dump_sources(id, dumps) %}{% if let Some(dump) = dumps.offer %}<form method="post" action="/equipe/acervo/importar/{{ id }}/tabelas/apagar-dump">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="dump" value="{{ dump.batch }}"><input type="hidden" name="revision" value="{{ dump.revision }}">
+      <h2>{{ t.get("import-dump-kept") }}</h2>
+      <p>{{ t.get("import-dump-kept-help") }}</p>
+      <ul>{% for file in dump.files %}<li>{{ file }}</li>{% endfor %}</ul>{% if let Some(removal) = dump.removal %}
+      <p>{{ removal }}</p>{% endif %}
+      <button>{{ t.get("import-dump-remove") }}</button>
+    </form>{% endif %}{% if !dumps.candidates.is_empty() %}<form method="get" action="/equipe/acervo/importar/{{ id }}/tabelas">
+      <p>{{ t.get("import-dump-help") }}</p>
+      <label for="dump-member">{{ t.get("import-dump-file") }}</label>
+      <select id="dump-member" name="member">{% for (position, name) in dumps.candidates %}<option value="{{ position }}">{{ position }} · {{ name }}</option>{% endfor %}</select>
+      <button>{{ t.get("import-dump-open") }}</button>
+    </form>{% endif %}{% endmacro %}
 {% block title %}{{ t.get("import-title") }}{% endblock %}
 {% block head %}<script src="/static/elzevir-import.js" defer></script>{% endblock %}
 {% block content %}
@@ -49,9 +63,10 @@
       <label>{{ t.get("import-file") }} <input type="file" name="file" required multiple></label>
       <button>{{ t.get("import-upload") }}</button></form>
     <ul>{% for id in batches %}<li><a href="{{ root }}/{{ id }}">{{ id }}</a></li>{% endfor %}</ul>
-  {% when ImportView::ClassMember with (root, id, revision, members) %}
+  {% when ImportView::ClassMember with (root, id, revision, members, dumps) %}
     <p><a href="{{ root }}">{{ t.get("import-source-set") }}</a></p>
     <ul>{% for (name, digest) in members %}<li>{{ name }} · <code>{{ digest }}</code></li>{% endfor %}</ul>
+    {% call dump_sources(id, dumps) %}{% endcall %}
     <form method="post" action="{{ root }}/{{ id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
     <label>{% if root.ends_with("leitores") %}{{ t.get("import-patron-plan") }}{% else %}{{ t.get("import-authority-plan") }}{% endif %}<textarea name="plan" required></textarea></label>
     <button>{{ t.get("import-preview") }}</button></form>
@@ -113,7 +128,7 @@
           <td>{% if row.removable %}<form method="post" action="/equipe/acervo/importar/todos/{{ row.id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ row.revision }}"><button>{{ t.get("import-cancel") }}</button></form>{% else %}{{ t.get("import-library-interrupted") }}{% endif %}</td></tr>{% endfor %}
       </tbody>
     </table>{% endif %}
-  {% when ImportView::Sources with (id, revision, origin, archive_sha256, members, removal) %}
+  {% when ImportView::Sources with (id, revision, origin, archive_sha256, members, removal, dumps) %}
     {% if let Some(removal) = removal %}<p>{{ removal }}</p>{% endif %}
     {% if let Some(digest) = archive_sha256 %}<p>{{ t.get("import-source-parent") }} · <code>{{ digest }}</code></p>{% endif %}
     <table>
@@ -121,6 +136,7 @@
       <thead><tr><th>{{ t.get("import-source-position") }}</th><th>{{ t.get("import-file") }}</th><th>{{ t.get("import-source-hint") }}</th><th>{{ t.get("import-source-bytes") }}</th><th>SHA-256</th><th>{{ t.get("import-source-duplicate") }}</th></tr></thead>
       <tbody>{% for member in members %}<tr><th scope="row">{{ member.position }}</th><td>{{ member.name }}</td><td>{{ member.format }}</td><td>{{ member.bytes }}</td><td>{{ member.sha256 }}</td><td>{% if let Some(pos) = member.duplicate_of %}{{ pos }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table>
+    {% call dump_sources(id, dumps) %}{% endcall %}
     <form method="post" action="/equipe/acervo/importar/{{ id }}/inspecionar">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <label for="inspect-source">{{ t.get("import-file") }}</label>
@@ -213,16 +229,22 @@
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ proposal.revision }}">
       <label for="proposal-subject">{{ t.get("import-propose-subject") }}</label>
       <select id="proposal-subject" name="subject">{% for (number, position, file) in proposal.members %}<option value="{{ number }}"{% if *number == proposal.subject %} selected{% endif %}>{{ number }} · {{ file }} ({{ t.get("import-source-position") }} {{ position }})</option>{% endfor %}</select>
+      {% if !proposal.primary.is_empty() %}<h3>{{ t.get("import-propose-primary") }}</h3><ul>{% for key in proposal.primary %}<li>{{ key }}</li>{% endfor %}</ul>{% endif %}
       {% if !proposal.written.is_empty() %}<table><caption>{{ t.get("import-propose-written") }}</caption>
       <thead><tr><th scope="col">{{ t.get("import-propose-child") }}</th><th scope="col">{{ t.get("import-propose-parent") }}</th><th scope="col">{{ t.get("import-propose-by") }}</th></tr></thead>
-      <tbody>{% for (child, parent, chosen) in proposal.written %}<tr><th scope="row">{{ child }}</th><td>{{ parent }}</td><td>{% if chosen %}{{ t.get("import-propose-by-you") }}{% else %}{{ t.get("import-propose-by-values") }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+      <tbody>{% for (child, parent, by) in proposal.written %}<tr><th scope="row">{{ child }}</th><td>{{ parent }}</td><td>{{ t.get(by) }}</td></tr>{% endfor %}</tbody></table>{% endif %}
       {% if !proposal.with_orphans.is_empty() %}<table><caption>{{ t.get("import-propose-with-orphans") }}</caption>
       <thead><tr><th scope="col">{{ t.get("import-propose-child") }}</th><th scope="col">{{ t.get("import-propose-parent") }}</th><th scope="col">{{ t.get("import-propose-orphans") }}</th><th scope="col">{{ t.get("import-propose-orphan-values") }}</th></tr></thead>
       <tbody>{% for (child, parent, orphans, values) in proposal.with_orphans %}<tr><th scope="row">{{ child }}</th><td>{{ parent }}</td><td>{{ orphans }}</td><td>{{ values }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+      {% if !proposal.disagreements.is_empty() %}<h3>{{ t.get("import-propose-disagreements") }}</h3><p>{{ t.get("import-propose-disagreements-help") }}</p>
+      {% for key in proposal.disagreements %}<fieldset><legend>{{ key.child }}</legend>
+        <label><input type="radio" name="{{ key.field }}" value=""{% if key.undecided %} checked{% endif %}> {{ t.get("import-propose-none") }}</label>
+        {% for option in key.options %}{% call reference_option(key.field, option) %}{% endcall %}{% endfor %}
+      </fieldset>{% endfor %}{% endif %}
       {% if !proposal.alternatives.is_empty() %}<h3>{{ t.get("import-propose-alternatives") }}</h3><p>{{ t.get("import-propose-alternatives-help") }}</p>
       {% for key in proposal.alternatives %}<fieldset><legend>{{ key.child }} · {{ t.get("import-propose-rows") }} {{ key.nonblank }} · {{ t.get("import-propose-distinct") }} {{ key.distinct }}</legend>
         <label><input type="radio" name="{{ key.field }}" value=""{% if key.undecided %} checked{% endif %}> {{ t.get("import-propose-none") }}</label>
-        {% for option in key.options %}<label><input type="radio" name="{{ key.field }}" value="{{ option.value }}"{% if option.chosen %} checked{% endif %}> {{ option.parent }} · {{ t.get("import-propose-matched") }} {{ option.matched }} · {{ t.get("import-propose-orphans") }} {{ option.orphans }} · {{ t.get("import-propose-weight") }} {{ option.weight }}{% if option.competing %} · {{ t.get("import-propose-competing") }}{% endif %}</label>{% endfor %}
+        {% for option in key.options %}{% call reference_option(key.field, option) %}{% endcall %}{% endfor %}
       </fieldset>{% endfor %}{% endif %}
       <button type="submit">{{ t.get("import-propose-again") }}</button>
     </form>
@@ -826,6 +848,27 @@
     {% if receipt.more %}<p>{{ t.get("import-more-refusals") }}</p>{% endif %}
     <p><a data-no-prefetch href="{{ receipt.download }}">{{ t.get("import-download") }}</a></p>
     <p><a href="/equipe/acervo/importar">{{ t.get("import-drafts-back") }}</a></p>
+  {% when ImportView::DumpUnread with (back) %}
+    <p><a href="{{ back }}">{{ t.get("import-source-set") }}</a></p>
+  {% when ImportView::DumpTables with (dump) %}
+    <p><a href="{{ dump.back }}">{{ t.get("import-source-set") }}</a> · {{ dump.name }}</p>
+    <h2>{{ t.get("import-dump-title") }}</h2>
+    <p>{{ t.get("import-dump-choose-help") }}</p>
+    {% if dump.large_objects > 0 %}<p role="note">{{ t.get("import-pg-large-objects") }}: {{ dump.large_objects }}. {{ t.get("import-pg-large-objects-help") }}</p>{% endif %}
+    {% if dump.tables.is_empty() %}<p>{{ t.get("import-dump-empty") }}</p>{% else %}
+    <form method="post" action="{{ dump.action }}" data-warn-unsaved{% if dump.typed %}="typed"{% endif %}>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ dump.revision }}"><input type="hidden" name="member" value="{{ dump.member }}">
+      <table>
+        <caption>{{ t.get_with("import-dump-total", "count", &dump.tables.len().to_string()) }}</caption>
+        <thead><tr><th scope="col">{{ t.get("import-pg-table") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th><th scope="col">{{ t.get("import-dump-leave-out") }}</th></tr></thead>
+        <tbody>{% for table in dump.tables %}<tr>
+          <th scope="row">{% if table.unnamed %}{{ table.name }}{% else %}<label><input type="checkbox" name="table" value="{{ table.name }}"{% if table.chosen %} checked{% endif %}> {{ table.name }}</label>{% endif %}</th>
+          <td>{{ table.rows }}</td>
+          <td>{% if table.unnamed %}{{ t.get("import-dump-unnamed") }}{% else %}<details{% if table.left_out > 0 %} open{% endif %}><summary>{{ t.get_with("import-dump-columns", "count", &table.columns.len().to_string()) }}<span class="visually-hidden"> · {{ table.name }}</span></summary>
+            <ul>{% for column in table.columns %}<li><label><input type="checkbox" name="{{ table.field }}" value="{{ column.name }}"{% if column.left_out %} checked{% endif %}> {{ column.name }}{% if column.partial %} · {{ t.get("import-dump-partial") }}{% endif %}</label></li>{% endfor %}</ul></details>{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      <button>{{ t.get("import-dump-stage") }}</button>
+    </form>{% endif %}
   {% when ImportView::Error %}
     <p><a href="/equipe/acervo/importar">{{ t.get("import-drafts-back") }}</a></p>
   {% endmatch %}

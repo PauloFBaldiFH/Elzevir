@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Incremental inventory: only identifiers, tuple coordinates and counts survive a row.
+use crate::import::declared_keys::DeclaredKeys;
 use crate::import::koha_sql::{DumpError, DumpProblem, MAX_SQL_COLUMNS};
 use crate::import::preview::MAX_IMPORT_FILE_BYTES;
 use crate::import::sql_lexer::Lexer;
@@ -19,6 +20,9 @@ pub(crate) use tables::{SelectedTable, dump_tables, write_tables};
 /// Rows and distinct layouts observed in one source table.
 pub struct Table {
     declared_columns: Option<Vec<String>>,
+    /// Keys of its declaration.
+    #[serde(skip)]
+    keys: DeclaredKeys,
     /// Complete tuples across observed layouts.
     pub rows: u64,
     /// Observed tuple layouts in order of first appearance.
@@ -94,7 +98,7 @@ fn scan(
                 lex.word("table")?;
                 let name = conditional_name(&mut lex, true)?;
                 lex.expect(b'(', "expected table columns")?;
-                let columns = lex.column_names(true)?;
+                let (columns, keys) = lex.table_definition()?;
                 columns_left = columns_left
                     .checked_sub(columns.len())
                     .ok_or_else(|| lex.error(DumpProblem::Limit("column metadata")))?;
@@ -103,6 +107,7 @@ fn scan(
                     return Err(lex.syntax("conflicting table declaration"));
                 }
                 table.declared_columns = Some(columns);
+                table.keys = keys;
                 lex.options(true)?;
             }
             "drop" => {
@@ -120,21 +125,22 @@ fn scan(
             "alter" => {
                 lex.word("table")?;
                 let name = table_name(&mut lex)?;
-                let columns = tables
-                    .get(&name)
-                    .and_then(|t| t.declared_columns.as_ref())
+                let table = tables
+                    .get_mut(&name)
+                    .ok_or_else(|| lex.syntax("undeclared table"))?;
+                let columns = table
+                    .declared_columns
+                    .as_ref()
                     .ok_or_else(|| lex.syntax("undeclared table"))?;
                 for word in ["add", "primary", "key"] {
                     lex.word(word)?;
                 }
                 lex.expect(b'(', "expected primary key columns")?;
-                if lex
-                    .column_names(false)?
-                    .iter()
-                    .any(|c| !columns.contains(c))
-                {
+                let key = lex.column_names(false)?;
+                if key.iter().any(|c| !columns.contains(c)) {
                     return Err(lex.syntax("unknown primary key column"));
                 }
+                table.keys.primary = Some(key);
             }
             _ => return Err(lex.error(DumpProblem::Unsupported)),
         }

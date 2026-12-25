@@ -107,7 +107,7 @@ pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
 }
 
 pub(crate) fn repository_staff(state: &AppState, session: &ActiveSession) -> bool {
-    state.desk.is_some() && catalogues(state, session)
+    state.modules.repository_desk().is_some() && catalogues(state, session)
 }
 
 pub(crate) fn imports(state: &AppState, session: &ActiveSession) -> bool {
@@ -246,11 +246,12 @@ fn new_entries(
     (links(here, state, session), links(others, state, session))
 }
 
-/// The hub whose work the screen at `path` is; `None` on the home and on an address no
-/// screen covers.
-fn hub_at(path: &str) -> Option<&'static HubEntry> {
+/// The hub whose work the screen at `path` is; `None` on the home, on an address no
+/// screen covers, and on one of a module that is off.
+fn hub_at(state: &AppState, path: &str) -> Option<&'static HubEntry> {
     let hub = closest_screen(path)?.hub;
-    HUBS.iter().find(|entry| entry.key == hub)
+    HUBS.iter()
+        .find(|entry| entry.key == hub && state.modules.has_hub(hub))
 }
 
 /// The hubs of the home and the menu for this operator (§22 items 11 and 18), in the order
@@ -419,7 +420,7 @@ fn header_of<'a>(
         returns,
         personal,
     } = around;
-    let hub = page.path.and_then(hub_at);
+    let hub = page.path.and_then(|path| hub_at(state, path));
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()
@@ -623,6 +624,9 @@ pub(crate) fn opens_new(state: &AppState, session: &ActiveSession) -> bool {
 const SHORT_HEADER_OPEN: &str =
     r#"<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?"#;
 
+/// Where the page's head ends.
+const HEAD_END: &str = "</head>";
+
 /// How the page's root element opens, before its attributes.
 const ROOT_ELEMENT: &str = "<html";
 
@@ -724,10 +728,15 @@ fn with_header(
     let header = header_of(state, session, &pairs, at, around)
         .render()
         .ok()?;
-    let mut drawn = String::with_capacity(page.len() + attributes.len() + header.len());
+    let sounds = crate::staff_preferences::sound_script(&session.preferences);
+    let size = page.len() + attributes.len() + sounds.len() + header.len();
+    let mut drawn = String::with_capacity(size);
     drawn.push_str(page.get(..root)?);
-    drawn.push_str(attributes);
-    drawn.push_str(page.get(root..start)?);
+    drawn.push_str(&attributes);
+    let (head, body) = page.get(root..start)?.split_once(HEAD_END)?;
+    for part in [head, sounds, HEAD_END, body] {
+        drawn.push_str(part);
+    }
     drawn.push_str(&header);
     drawn.push_str(page.get(end..)?);
     Some(drawn)

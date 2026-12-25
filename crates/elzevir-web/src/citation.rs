@@ -3,15 +3,13 @@
 //! (docs/specs/catalog/citation-and-interchange.md, items 1 to 5), and its catalog card
 //! and ABNT reference (docs/specs/catalog/catalog-card.md).
 
-use std::sync::Arc;
-
 use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::citation::{CatalogCard, CitationFormat, Reference, card_and_reference, cite};
 use elzevir_app::export::{
-    ExportOptions, RecordExportError, RecordSource, marc_record, public_marc_record,
+    ExportOptions, MarcRecord, RecordExportError, marc_record, public_marc_record,
 };
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
@@ -28,7 +26,7 @@ pub(crate) struct FormatParams {
 }
 
 /// Why the record did not come out.
-enum Refusal {
+pub(crate) enum Refusal {
     /// The Instance does not exist, or the OPAC does not show it.
     Missing,
     /// The record cannot be written as MARC, with the reason.
@@ -82,7 +80,7 @@ pub(crate) async fn card_dialog(
     if current_session(&state, &headers).is_none() {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let (card, reference) = match card_of(&state, InstanceId(id)).await {
+    let (card, reference) = match card_of(&state, &headers, InstanceId(id)).await {
         Ok(both) => both,
         Err(refusal) => return staff_refusal(refusal),
     };
@@ -125,7 +123,7 @@ pub(crate) async fn card_pdf(
     let Some(printer) = state.printer.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let card = match card_of(&state, InstanceId(id)).await {
+    let card = match card_of(&state, &headers, InstanceId(id)).await {
         Ok((card, _)) => card,
         Err(refusal) => return staff_refusal(refusal),
     };
@@ -166,10 +164,19 @@ fn prepared_by_parts(
 
 /// The catalog card, with the line naming the library's cataloguer (item 19), and the
 /// ABNT reference of an Instance, from its staff MARC record.
-async fn card_of(state: &AppState, id: InstanceId) -> Result<(CatalogCard, Reference), Refusal> {
-    let records: Arc<dyn RecordSource + Send + Sync> = Arc::clone(&state.inner.staff_ports.records);
+async fn card_of(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: InstanceId,
+) -> Result<(CatalogCard, Reference), Refusal> {
+    let origin = crate::catalog::request_origin(state, headers);
+    let accessed = crate::patrons::today(state);
+    let worker = state.clone();
     let (mut card, reference) = tokio::task::spawn_blocking(move || {
-        match card_and_reference(&*records, id, &ExportOptions::default().limits) {
+        let deposit = origin.and_then(|origin| deposit_url(&worker, id, &origin));
+        let records = &*worker.inner.staff_ports.records;
+        let limits = &ExportOptions::default().limits;
+        match card_and_reference(records, id, limits, (deposit.as_deref(), accessed)) {
             Ok(Some(both)) => Ok(both),
             Ok(None) => Err(Refusal::Missing),
             Err(error) => Err(export_refusal(error)),
@@ -225,7 +232,8 @@ pub(crate) async fn opac(
 }
 
 /// Who asks for a record's citation.
-enum Reader {
+#[derive(Clone, Copy)]
+pub(crate) enum Reader {
     /// The staff, for any record.
     Staff,
     /// The OPAC, with the patron signed in, if any: only what it shows them.
@@ -240,32 +248,10 @@ async fn written(
     format: CitationFormat,
     reader: Reader,
 ) -> Result<String, Refusal> {
-    let records: Arc<dyn RecordSource + Send + Sync> = Arc::clone(&state.inner.staff_ports.records);
     let origin = crate::catalog::request_origin(state, headers);
     let worker_state = state.clone();
     tokio::task::spawn_blocking(move || {
-        let limits = &ExportOptions::default().limits;
-        let read = if let Reader::Opac(patron) = reader {
-            let sight = crate::opac_rules::sight_of(&worker_state, patron);
-            let visible = worker_state
-                .inner
-                .opac
-                .catalog
-                .instance(id)
-                .map_err(|_| Refusal::Unavailable)?
-                .is_some_and(|instance| instance.is_seen(sight));
-            if !visible {
-                return Err(Refusal::Missing);
-            }
-            public_marc_record(&*records, id, limits)
-        } else {
-            marc_record(&*records, id, limits)
-        };
-        let record = match read {
-            Ok(Some(record)) => record,
-            Ok(None) => return Err(Refusal::Missing),
-            Err(error) => return Err(export_refusal(error)),
-        };
+        let record = record_for(&worker_state, id, reader)?;
         let deposit = origin.and_then(|origin| deposit_url(&worker_state, id, &origin));
         Ok(cite(&record, id, deposit.as_deref(), format))
     })
@@ -273,12 +259,40 @@ async fn written(
     .unwrap_or(Err(Refusal::Unavailable))
 }
 
+/// The MARC21 record of `id`, when `reader` sees it: for the OPAC, only what it shows. It
+/// reads the catalog, so it runs on a blocking thread.
+pub(crate) fn record_for(
+    state: &AppState,
+    id: InstanceId,
+    reader: Reader,
+) -> Result<MarcRecord, Refusal> {
+    let records = &*state.inner.staff_ports.records;
+    let limits = &ExportOptions::default().limits;
+    let read = if let Reader::Opac(patron) = reader {
+        let sight = crate::opac_rules::sight_of(state, patron);
+        let visible = state
+            .inner
+            .opac
+            .catalog
+            .instance(id)
+            .map_err(|_| Refusal::Unavailable)?
+            .is_some_and(|instance| instance.is_seen(sight));
+        if !visible {
+            return Err(Refusal::Missing);
+        }
+        public_marc_record(records, id, limits)
+    } else {
+        marc_record(records, id, limits)
+    };
+    read.map_err(export_refusal)?.ok_or(Refusal::Missing)
+}
+
 /// The address of the Instance's published deposit, when it has one (item 5). A
 /// repository that cannot answer leaves it out rather than failing the export.
 pub(crate) fn deposit_url(state: &AppState, id: InstanceId, origin: &str) -> Option<String> {
     let deposit = state
-        .repository
-        .as_ref()?
+        .modules
+        .repository()?
         .port
         .for_instance(id)
         .ok()

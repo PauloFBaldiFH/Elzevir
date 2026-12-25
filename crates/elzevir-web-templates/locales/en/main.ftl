@@ -227,6 +227,17 @@ prefs-view-hint = The patron record, the patron list and the catalog. Alt+Z stil
 prefs-view-standard = Each screen as usual
 prefs-view-compact = Open compact
 prefs-view-full = Open full
+prefs-language = Language of the staff interface
+prefs-language-library = The library's ({ $language })
+prefs-language-hint = It changes only what your account reads. What goes to patrons and vendors, on paper or by e-mail, stays in the library's language.
+prefs-sound = Sounds of the desk
+prefs-sound-none = No sound
+prefs-sound-attention = Only for what needs attention
+prefs-sound-every = For what needs attention, and another for what went well
+prefs-sound-hint = For who reads barcodes without looking at the screen. What a sound says is always written too.
+prefs-sound-try = Try the sounds
+prefs-sound-played = First the one for what went well, then the one for attention. If you heard nothing, check the volume of this computer.
+prefs-sound-blocked = This browser did not let the page make a sound. Allow sound for this address in the browser's settings.
 prefs-save = Save my preferences
 prefs-saved = Your preferences were saved.
 prefs-changed = Your preferences were saved in another window or on another computer after this page opened. What you chose is still here: save again to put it in place of the other.
@@ -2100,7 +2111,31 @@ draft-tie-title = Same title only:
 draft-bring-instance = Only the Instance, in this Work
 draft-bring-expression = As another Work of this family
 draft-under-work = New Instance of the Work “{ $work }”, which does not change.
+draft-left-out = Not brought, because this catalog has no place for it: { $properties }. The record as received is kept.
 draft-keys = Arrows walk the records. 1 brings the Work and the Instance, 2 only the Instance into the Work this catalog has.
+draft-compare = Compare and complete
+draft-beside = The two records side by side
+draft-beside-work = Work
+draft-beside-instance = Instance
+draft-beside-stored = This catalog
+draft-beside-found = Record found
+draft-beside-standing = Comparison
+draft-beside-equal = Equal
+draft-beside-here = Only in this catalog
+draft-beside-there = Only in the record found
+draft-beside-different = Different
+draft-beside-adds = can be added
+draft-beside-nothing = The record found has nothing to add here.
+draft-mark-all = Mark everything that can be added
+draft-complete-work = Add the marked parts to the Work
+draft-complete-instance = Add the marked parts to the Instance
+draft-complete-done = Added. What was stored before is still there.
+draft-complete-none = No part is marked. Next step: mark at least one box in this table.
+draft-complete-nothing = The marked parts have nothing to add. Next step: compare again.
+draft-complete-stale = Someone changed this record in the meantime, and nothing was added. The table now shows it as it is. Next step: mark the parts again.
+draft-complete-failed = The system did not answer, and nothing was added. Next step: try again.
+draft-complete-unsaved = Some marked parts were not added yet. Press Esc again to close without adding them.
+draft-items = Open its Items next, ready to read a barcode
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
 draft-duplicate-open = Open its items
@@ -6216,6 +6251,10 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-harvest-sets-about = Harvest by other catalogs
+trail-harvest-sets-added = Set “{ $name }” ({ $spec }) added, with the search { $search }
+trail-harvest-sets-changed = Set “{ $name }” ({ $spec }) saved, with the search { $search }
+trail-harvest-sets-deleted = Set “{ $name }” deleted
 trail-opac-rules-about = What the public does not see
 trail-opac-rules-back = Back to the rules
 trail-opac-rules-save = { $count ->
@@ -7022,6 +7061,19 @@ opac-self-renewal-debt = You cannot renew your enrolment here: { $owed } is owed
 opac-self-renewal-no-later-day = Renewing now would not give your enrolment more time. Please talk to the library.
 opac-hold-place = Place a hold
 opac-save-record = Save record
+opac-cite = Cite
+opac-cite-list = Cite these titles
+opac-cite-title = Cite
+opac-cite-back = Back to the record
+opac-cite-back-list = Back to the list
+opac-cite-copy-all = Copy all
+opac-cite-copy-failed = The browser did not let the text be copied. Select it and copy it by hand.
+opac-cite-check = Made from the library's record. Check it against the work before you hand in your text.
+opac-cite-files = Files for reference managers
+opac-cite-left-out = { $count ->
+    [one] 1 title of the list has no reference, because its record is incomplete.
+   *[other] { $count } titles of the list have no reference, because their records are incomplete.
+}
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
 opac-hold-which = Which item
@@ -7867,6 +7919,26 @@ import-pg-empty = Empty fields
 import-pg-large-objects = Large objects not read
 import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
+import-dump-file = Database dump
+import-dump-open = See the tables of the dump
+import-dump-help = A database dump has many tables in one file. Choose the tables that a recipe will read. Only names and row counts are shown, never what is in the rows.
+import-dump-title = Tables of the dump
+import-dump-choose-help = Mark the tables you want. Under each one, mark the columns that should stay out, such as passwords and images. The chosen tables become a new source set, and the dump stays as it is.
+import-dump-total = Tables in the dump: { $count }
+import-dump-leave-out = Columns to leave out
+import-dump-columns = Columns: { $count }
+import-dump-partial = missing in some rows, so it has to stay out
+import-dump-unnamed = The dump does not say the names of its columns, so it cannot be used.
+import-dump-empty = This dump has no table.
+import-dump-stage = Make a source set with these tables
+import-dump-choose = No table was marked. Mark at least one.
+import-dump-too-many = A source set takes up to 64 tables. Mark fewer, and make another set with the rest.
+import-dump-refused = The set was not made, and what you marked is still here. The details say which table, column and row were refused. Next: mark that column to stay out, or take the table off.
+import-dump-unread = The tables of this file could not be read. The details say where the reading stopped. Next: check that the file is a PostgreSQL or MySQL dump, and bring it again if it is cut short.
+import-dump-kept = The dump is still stored
+import-dump-kept-help = Its chosen tables are in this set now. If you need no other table, you can delete the set that holds the dump, with these files:
+import-dump-remove = Delete the dump
+
 import-source-set = Source set
 import-source-files = Files from the same source installation
 import-source-stage = Stage source set
@@ -7919,6 +7991,11 @@ import-propose-parent = Refers to
 import-propose-by = Decided by
 import-propose-by-you = You
 import-propose-by-values = The values
+import-propose-by-source = The dump
+import-propose-primary = Primary keys declared by the dump
+import-propose-declared = declared by the dump
+import-propose-disagreements = The dump and the values disagree
+import-propose-disagreements-help = The dump declares that these columns refer to one table, and their values point to another. Choose the right one, or leave it undecided.
 import-propose-with-orphans = References with rows that match nothing. Declare them in the recipe text if you confirm them.
 import-propose-orphans = Rows that match nothing
 import-propose-orphan-values = Values that match nothing
@@ -8587,6 +8664,7 @@ studio-relation-related-work = Related Work
 studio-many-instances = Instances
 studio-many-assignments = Works with this subject
 studio-field-has-items = Has Items
+studio-field-thesis = Thesis or course completion paper
 studio-field-has-works = Has Works
 studio-field-has-contributions = Credited on a Work
 studio-field-has-assignments = Used on a Work
@@ -9003,6 +9081,7 @@ studio-send-none-holds = Elzevir has no tool yet that changes many holds at once
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-record-batch = Change records in batch
 studio-send-library-list = Add to a library list
+studio-send-record-deletion = Delete records in batch
 studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
@@ -9406,6 +9485,15 @@ studio-ready-group-items = Items
 studio-ready-group-loans = Loans
 studio-ready-group-loans-patrons = Loans, with the patron
 studio-ready-group-patrons = Patrons
+studio-ready-group-census = Census of Higher Education (Inep, Brazil), library
+studio-ready-group-census-note = They follow the 2025 manual of the institution module. Answer the day with December 31 of the year of the Census, and the loans with January 1 and December 31. First run the titles to check: what is there is in none of the counts. Seats, trained patrons, loans between libraries, and copies of documents are not recorded in Elzevir: fill them in by hand.
+studio-ready-census-day = Day of reference
+studio-ready-census-printed-books = Census: titles of printed books
+studio-ready-census-printed-serials = Census: titles of printed serials
+studio-ready-census-other-titles = Census: titles of other materials
+studio-ready-census-online-titles = Census: electronic titles
+studio-ready-census-home-loans = Census: loans to take home
+studio-ready-census-titles-to-check = Census: titles to check before counting
 studio-ready-works-by-number = Works in a range of numbers
 studio-ready-publication-years = Publications between two years
 studio-ready-items = Every Item, newest accession first
@@ -9668,10 +9756,11 @@ contents-none-areas = No area entries yet. An area entry is a text shown in a fi
 contents-new-block-title = New area entry
 contents-edit-block-title = Edit area entry
 contents-field-place = Place
-contents-place-hint = The footer and the sign-in places show only blocks for every branch.
+contents-place-hint = The footer, the sign-in places and the search without a result show only blocks for every branch. In a block for the search without a result, {"{words}"} becomes what the visitor searched, in the text or in the address of a link.
 contents-place-opac-home = OPAC home, under the noticeboard
 contents-place-opac-footer = Foot of every OPAC page
 contents-place-opac-sign-in = OPAC patron sign-in
+contents-place-opac-no-results = OPAC search without a result
 contents-place-staff-home = Staff home, under the noticeboard
 contents-place-staff-sign-in = Staff sign-in page
 contents-place-routing-slip = Routing slip of serials
@@ -10164,6 +10253,25 @@ staff-report-branch-gone = A branch on the form no longer exists; the other chan
 missed-title = Searches without a result
 missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
 missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-kept = Everything is kept for { $value } and then deleted.
+missed-kept-nothing = The library chose not to keep these searches: nothing is counted.
+missed-kept-change = Change the period
+choice-missed-search-days = For how many days are the searches of the public without a result kept?
+choice-missed-search-days-search = opac, portal, search, nothing found, no result, terms, days, period, keep, retention, privacy
+choice-missed-search-days-no-origin = Koha has no preference for this: it does not count the searches that find nothing.
+missed-days-hint = From 0 to 365. Zero counts nothing and deletes what there was. The terms marked as noise are forgotten in the same period.
+missed-days-none = no days, nothing counted
+missed-days-unsaved = nothing saved (180 days, from Elzevir)
+missed-days-source-default = In force: { $value }, from Elzevir. The library saved no period.
+missed-days-source-library = In force: { $value }, saved by the library.
+missed-days-preview = { $count ->
+    [0] nothing kept today is past that period.
+    [one] 1 term has searches or a mark past that period, which would be deleted.
+   *[other] { $count } terms have searches or a mark past that period, which would be deleted.
+}
+missed-days-saved = Saved. The list already follows it, and what is past the period is deleted within a quarter of an hour.
+missed-days-reset = Go back to 180 days
+missed-days-error-days = Nothing was saved: type a number of days from 0 to { $most }.
 missed-period = Period
 missed-period-days = Last { $days } days
 missed-total = { $count ->
@@ -10196,7 +10304,7 @@ missed-counted-again = Counted again from now on: { $term }.
 missed-pages = Pages of the searches without a result
 missed-back = Searches without a result
 missed-noise-title = Terms marked as noise
-missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-intro = These terms are not counted. Each mark is kept for { $value } at most, because a term may be somebody’s name; if it is still searched, it comes back to the list.
 missed-noise-total = { $count ->
     [0] No term is marked as noise.
     [one] 1 term
@@ -10497,6 +10605,41 @@ delete-selection-left = { $count ->
     [one] The catalog stopped answering: 1 family was not tried, and is still selected.
    *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
 }
+delete-records-title = Delete the records of the report
+delete-records-confirm = { $count ->
+    [one] Delete 1 record
+   *[other] Delete { $count } records
+}
+delete-records-kept = { $count ->
+    [one] 1 record stays
+   *[other] { $count } records stay
+}
+delete-records-gone = { $count ->
+    [one] 1 record of the report is no longer in the catalog.
+   *[other] { $count } records of the report are no longer in the catalog.
+}
+delete-records-done = { $count ->
+    [0] No record was deleted
+    [one] 1 record sent to the bin
+   *[other] { $count } records sent to the bin
+}
+delete-records-stayed = { $count ->
+    [one] 1 record stayed
+   *[other] { $count } records stayed
+}
+delete-records-left = { $count ->
+    [one] The catalog stopped answering: 1 record was not tried. Run the report again to send it.
+   *[other] The catalog stopped answering: { $count } records were not tried. Run the report again to send them.
+}
+delete-records-changed = It changed since the preview. Run the report again before you delete it.
+delete-records-work-question = If a Work is left without Instances, what happens to it?
+delete-records-work-stays = It stays, without Instances
+delete-records-work-goes = It goes too, and its Hub stays
+delete-records-work-and-hub-go = It goes too, and so does a Hub left without Works
+delete-records-hub-question = If a Hub is left without Works, what happens to it?
+delete-records-hub-stays = It stays, without Works
+delete-records-hub-goes = It goes too
+delete-records-bin = Open the bin
 history-block-deleted = Deleted: { $block }
 
 # Undoing a change (docs/specs/catalog/undo.md)
@@ -11307,6 +11450,7 @@ sources-charset-hint = Change it only when accents come out wrong.
 sources-url = Address
 sources-version = SRU version
 sources-schema = Record schema
+sources-schema-hint = “marcxml” is the usual one. For records in BIBFRAME, write the name this server gives, such as “bibframe2” or “lc_bf_instance”.
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
 sources-attributes = Search attributes
@@ -12010,6 +12154,58 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Harvest by other catalogs
+harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.
+harvest-sets-address = Other catalogs harvest from this address:
+harvest-sets-off = Nobody can harvest now: the harvest server is off in the server's configuration (the [oai] section of elzevir.toml). The sets are kept and start to be offered when it is turned on.
+harvest-sets-total = { $count ->
+        [0] No set yet. Without sets, only the whole catalog is offered.
+        [one] { $count } set
+       *[other] { $count } sets
+    }
+harvest-sets-new = New set
+harvest-sets-one = Set { $name }
+harvest-sets-back = Back to the sets
+harvest-sets-name = Name
+harvest-sets-spec = Code of the set (setSpec)
+harvest-sets-spec-hint = The other catalogs ask for the set by this code. Use letters without accents, digits, hyphen and underscore; a colon puts one set inside another, as in theses:law. Changing it interrupts whoever already harvests the set.
+harvest-sets-source = What is in it
+harvest-sets-other = Another search, written in the next field
+harvest-sets-source-saved = Saved searches
+harvest-sets-search = Another search of the OPAC
+harvest-sets-source-hint = Choose from the list, or leave “Another search” and paste the address of a search made in the OPAC. A saved search that the OPAC cannot make whole is not in the list.
+harvest-sets-description = Description (optional)
+harvest-sets-description-hint = For whoever harvests: what the set has and for whom it is.
+harvest-sets-now = Records now
+harvest-sets-count = { $count ->
+        [0] No record
+        [one] { $count } record
+       *[other] { $count } records
+    }
+harvest-sets-stopped = The OPAC no longer makes this search whole, so the set stopped following the catalog. Open it and choose again.
+harvest-sets-preview = See how many records
+harvest-sets-previewed = { $count ->
+        [0] Not saved yet. No record would be in this set now.
+        [one] Not saved yet. { $count } record would be in this set now.
+       *[other] Not saved yet. { $count } records would be in this set now.
+    }
+harvest-sets-see = See them in the OPAC
+harvest-sets-saved = Set saved. The next harvest already has it.
+harvest-sets-deleted = Set deleted. Its records stay in the catalog.
+harvest-sets-delete = Delete this set
+harvest-sets-delete-warning = The other catalogs can no longer ask for this set, and the protocol has no way to tell them. No record is deleted from the catalog.
+harvest-sets-delete-confirm = Delete the set
+harvest-sets-error-spec = Nothing was saved: the code has 1 to { $limit } characters, only letters without accents, digits and - _ . ! ~ * ' ( ), with a colon between levels.
+harvest-sets-error-taken = Nothing was saved: another set already has the code { $spec }. Choose another.
+harvest-sets-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+harvest-sets-error-description = Nothing was saved: the description has { $given } characters, and the most is { $limit }.
+harvest-sets-error-empty = Nothing was saved: say what is in the set. Choose from the list, or write another search.
+harvest-sets-error-search = Nothing was saved: the OPAC would not make this search whole, or it finds the entire catalog, so the set would have more than you chose. Choose from the list, or make the search in the OPAC and paste its address.
+harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
+harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
+harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see

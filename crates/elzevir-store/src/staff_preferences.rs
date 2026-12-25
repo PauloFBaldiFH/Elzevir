@@ -6,12 +6,40 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::staff::{StaffDirectoryError, StaffId};
 use elzevir_app::staff_preferences::{
     Density, ListView, ListViewSaved, ListViews, OpeningView, Preferences, PreferencesError,
-    PreferencesSaved, StaffPreferences, StoredPreferences,
+    PreferencesSaved, Sound, StaffPreferences, StoredPreferences,
 };
+use elzevir_domain::language::Language;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
+
+/// Adds the columns of the language and the sound, each when the table lacks it, so that a
+/// step run again changes nothing. The column takes silence too, for an account that wants it in a
+/// library whose accounts start with sounds.
+pub(crate) fn add_language_and_sound(connection: &Connection) -> rusqlite::Result<()> {
+    for (column, sql) in [
+        (
+            "language",
+            "ALTER TABLE staff_preferences ADD COLUMN language TEXT",
+        ),
+        (
+            "sound",
+            "ALTER TABLE staff_preferences ADD COLUMN sound TEXT
+                 CHECK (sound IN ('silence', 'attention', 'every'))",
+        ),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_preferences') WHERE name = ?1)",
+            [column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
 
 /// Replaces the account's preferences, when the form was drawn from the ones stored now.
 pub(crate) fn save(
@@ -27,19 +55,23 @@ pub(crate) fn save(
     connection
         .execute(
             "INSERT INTO staff_preferences
-                 (staff_id, revision, first_screen, density, opening_view)
-             VALUES (?1, ?2, ?3, ?4, ?5)
+                 (staff_id, revision, first_screen, density, opening_view, language, sound)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT (staff_id) DO UPDATE SET
                  revision = excluded.revision,
                  first_screen = excluded.first_screen,
                  density = excluded.density,
-                 opening_view = excluded.opening_view",
+                 opening_view = excluded.opening_view,
+                 language = excluded.language,
+                 sound = excluded.sound",
             params![
                 saved.staff.0,
                 stored.revision + 1,
                 chosen.first_screen,
                 chosen.density.map(Density::as_str),
                 chosen.opening_view.map(OpeningView::as_str),
+                chosen.language.map(Language::tag),
+                chosen.sound.map(Sound::as_str),
             ],
         )
         .map_err(StoreError::from)?;
@@ -101,7 +133,7 @@ fn lists(connection: &Connection, staff: i64) -> Result<ListViews, rusqlite::Err
 fn stored(connection: &Connection, staff: i64) -> Result<StoredPreferences, rusqlite::Error> {
     connection
         .query_row_cached(
-            "SELECT revision, first_screen, density, opening_view
+            "SELECT revision, first_screen, density, opening_view, language, sound
              FROM staff_preferences WHERE staff_id = ?1",
             [staff],
             |row| {
@@ -113,6 +145,9 @@ fn stored(connection: &Connection, staff: i64) -> Result<StoredPreferences, rusq
                         first_screen: named(1)?,
                         density: named(2)?.as_deref().and_then(Density::parse),
                         opening_view: named(3)?.as_deref().and_then(OpeningView::parse),
+                        // A language that a later version no longer has is the library's.
+                        language: named(4)?.as_deref().and_then(Language::from_tag),
+                        sound: named(5)?.as_deref().and_then(Sound::parse),
                     },
                 })
             },
