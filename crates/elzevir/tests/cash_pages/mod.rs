@@ -273,6 +273,82 @@ fn the_registers_are_kept_by_who_may_and_only_while_the_module_is_on() {
     );
 }
 
+/// While the use takes money, nothing says what the count should find.
+#[track_caller]
+fn no_summary_yet(desk: &Person, (open, session): (&str, &str)) {
+    never(open, &["Summary to print", "What the money was for"]);
+    let early = desk.get(&format!("{session}/resumo"));
+    assert_status(&early, 303);
+    says(
+        &desk.get(&location(&early)),
+        &["exists only after the count"],
+    );
+}
+
+/// The count that does not agree is on the list of the desk and in the hub.
+#[track_caller]
+fn waits_for_a_reason(desk: &Person, session: &str) {
+    says(&desk.get(DESK), &["Shut", session]);
+    says(
+        &desk.get("/equipe/modulo/circulacao"),
+        &["1 count of a cash register"],
+    );
+}
+
+/// What stays of the closed use: the summary, the list, and both Histories.
+#[track_caller]
+fn told_afterwards(desk: &Person, (register, session): (&str, &str)) {
+    // The summary to print: every figure of the page, and no patron.
+    let summary = desk.get(&format!("{session}/resumo"));
+    says(
+        &summary,
+        &[
+            "This is not a fiscal document",
+            "Expected in the drawer",
+            "1.00 missing",
+            "Troco errado",
+            "Banco",
+            "Dinheiro",
+            "What the money was for",
+            "Use 1 of Balcão",
+        ],
+    );
+    never(
+        &summary,
+        &["Fict", "<form method=\"post\" action=\"/equipe/circ"],
+    );
+    // The uses, and what was done at each one and at the register.
+    let uses = desk.get(&format!("{register}/usos"));
+    says(
+        &uses,
+        &["Uses of Balcão", "1 use,", session, "24.00", "1.00 missing"],
+    );
+    let history = desk.get(&format!("{session}/historico"));
+    says(
+        &history,
+        &[
+            "Use 1 of Balcão",
+            "Opened with 20.00",
+            "5.00 taken out: Banco",
+            "Counted 24.00",
+            "Closed with the difference: Troco errado",
+            "history-desk",
+            session,
+        ],
+    );
+    never(&history, &["Other change"]);
+    let history = desk.get(&format!("{register}/historico"));
+    says(
+        &history,
+        &[
+            "Cash register Balcão",
+            "Added as Balcão, with 20.00",
+            "Opened with 20.00",
+        ],
+    );
+    never(&history, &["Other change"]);
+}
+
 #[test]
 fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
     let data = tempfile::tempdir().unwrap();
@@ -346,13 +422,7 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
     let open = desk.get(session);
     says(&open, &["Open: it takes payments"]);
     never(&open, &["Received and given back", "name=\"contado\""]);
-    never(&open, &["Summary to print", "What the money was for"]);
-    let early = desk.get(&format!("{session}/resumo"));
-    assert_status(&early, 303);
-    says(
-        &desk.get(&location(&early)),
-        &["exists only after the count"],
-    );
+    no_summary_yet(&desk, (&open, session));
     let page = desk.done(
         register,
         &format!("csrf={token}&acao=contar&sessao=1&contado=24"),
@@ -368,11 +438,7 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
             "name=\"depois\" value=\"1\"",
         ],
     );
-    says(&desk.get(DESK), &["Shut", session]);
-    says(
-        &desk.get("/equipe/modulo/circulacao"),
-        &["1 count of a cash register"],
-    );
+    waits_for_a_reason(&desk, session);
     // Who opened it another time does not see it as over; the reason closes it.
     let stale = act(&desk, session, "acao=explicar&depois=0&motivo=Troco");
     assert_status(&stale, 422);
@@ -389,55 +455,7 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
     never(&page, &["name=\"contado\""]);
     says(&page, &["What the money was for", "Manual"]);
 
-    // The summary to print: every figure of the page, and no patron.
-    let summary = desk.get(&format!("{session}/resumo"));
-    says(
-        &summary,
-        &[
-            "This is not a fiscal document",
-            "Expected in the drawer",
-            "1.00 missing",
-            "Troco errado",
-            "Banco",
-            "Dinheiro",
-            "What the money was for",
-            "Use 1 of Balcão",
-        ],
-    );
-    never(
-        &summary,
-        &["Fict", "<form method=\"post\" action=\"/equipe/circ"],
-    );
-    // The uses, and what was done at each one and at the register.
-    let uses = desk.get(&format!("{register}/usos"));
-    says(
-        &uses,
-        &["Uses of Balcão", "1 use,", session, "24.00", "1.00 missing"],
-    );
-    let history = desk.get(&format!("{session}/historico"));
-    says(
-        &history,
-        &[
-            "Use 1 of Balcão",
-            "Opened with 20.00",
-            "5.00 taken out: Banco",
-            "Counted 24.00",
-            "Closed with the difference: Troco errado",
-            "history-desk",
-            session,
-        ],
-    );
-    never(&history, &["Other change"]);
-    let history = desk.get(&format!("{register}/historico"));
-    says(
-        &history,
-        &[
-            "Cash register Balcão",
-            "Added as Balcão, with 20.00",
-            "Opened with 20.00",
-        ],
-    );
-    never(&history, &["Other change"]);
+    told_afterwards(&desk, (register, session));
     assert_status(&all.switch(false), 303);
     assert_status(&all.get(&format!("{session}/resumo")), 404);
     assert_status(&all.get(DESK), 404);

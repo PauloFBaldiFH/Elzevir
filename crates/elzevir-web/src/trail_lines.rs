@@ -227,10 +227,9 @@ impl<'a> Words<'a> {
             ),
             What::ChangedWhole => {
                 let whole = key.as_deref().map(|key| format!("{key}-whole"));
-                match whole.filter(|whole| t.has(whole)) {
-                    Some(whole) => (t.get(&whole), Vec::new()),
-                    None => (said(&[]), Vec::new()),
-                }
+                let whole = whole.filter(|whole| t.has(whole));
+                let line = whole.map_or_else(|| said(&[]), |whole| t.get(&whole));
+                (line, Vec::new())
             }
             what @ (What::HidFromPublic { .. }
             | What::Expects { .. }

@@ -167,13 +167,34 @@ it, from the money put in at the start to the count at the end.
     offers a second count and the reason. A form sent over a page that did not show the
     last count is refused and keeps what was typed.
 
-## 8. What the next pull requests bring
+40. **The printed summary.** `GET /equipe/circulacao/caixa/sessoes/{session}/resumo`, linked
+    from the page of a session that was counted, is that page made for paper: the branch,
+    who opened and who closed, the count, what was expected, the difference and its reason,
+    what came in and went back by method and by **kind of charge**, the movements, and the
+    counts. It names no patron and says that it is not a fiscal document.
+    - While the session takes money there is no summary, because it would say what the
+      count should find. Its address goes back to the session's page and says why.
+    - A payment is divided among the charges it paid when it was received, so what happens
+      to the account later changes no closed session. A void takes back that same division.
+      A payout is of the charge that was refunded. Money that paid no charge has its own
+      line. By method or by kind of charge, the totals are the same.
+    - Koha: `Koha::Cash::Register::Cashup::summary`, which divides by the movements the
+      account has when the summary is read.
+41. **The uses of before.** `GET /equipe/circulacao/caixa/{register}/usos` lists the
+    sessions of a register, the latest first, 50 a page with the total: when each was
+    opened and closed and by whom, the count, and the difference. The page of the register
+    leads there, and so does the list of registers in Administration, archived ones too.
+42. **The History** ([history](../catalog/history.md)) of a register
+    (`/equipe/circulacao/caixa/{register}/historico`) says how it was added, changed,
+    archived, and opened. That of a session
+    (`/equipe/circulacao/caixa/sessoes/{session}/historico`) says how it was opened, each
+    movement with its amount and reason, each count, and the reason of the difference. The
+    payments are on the History of each account line, because these pages name no patron.
+    Both are for who works at the register's branch with `cash_sessions`. They are not among
+    the recent records of the hub, which does not ask the branch.
 
-40. **The printed summary** of a session: by method, by kind of charge, the movements, the
-    counts, and the difference, with no name of a patron, and the words that it is not a
-    fiscal document.
-41. **The sessions of before**, by register.
-42. **The History** of a register and of a session.
+## 8. What the next pull request brings
+
 43. **The report** of what was received, by session.
 44. **From Koha:** the registers; each cash-up as a closed session marked "not counted",
     because Koha never asked; and the register of each account line.
