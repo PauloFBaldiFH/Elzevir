@@ -117,6 +117,8 @@ pub struct StaffRow {
     /// `staff.accounts.limited_item_fields` (Koha: `SubfieldsToAllowForRestrictedBatchmod`,
     /// `SubfieldsToAllowForRestrictedEditing`).
     pub limited_item_fields: Option<ItemFields>,
+    /// `staff.interface.own_branch_items` (Koha: `FilterSearchResultsByLoggedInBranch`).
+    pub own_branch_items: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -131,6 +133,7 @@ impl StaffRow {
         desk_sounds: None,
         first_weekday: None,
         limited_item_fields: None,
+        own_branch_items: None,
         row_version: 0,
     };
 
@@ -166,6 +169,7 @@ pub struct StaffPolicy {
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
+    own_branch_items: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -190,6 +194,10 @@ impl StaffPolicy {
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
             limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
+            own_branch_items: row.saved_or(
+                row.own_branch_items,
+                koha_boolean(ChoiceKey::OwnBranchItems),
+            ),
         }
     }
 
@@ -248,6 +256,14 @@ impl StaffPolicy {
         self.limited_item_fields
     }
 
+    /// Whether the catalog shows only the Items of the branch the session is at, for the
+    /// accounts that chose nothing (docs/specs/catalog/listing.md, item 23b; Koha:
+    /// `FilterSearchResultsByLoggedInBranch`, no).
+    #[must_use]
+    pub const fn own_branch_items(&self) -> Resolved<bool> {
+        self.own_branch_items
+    }
+
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
     /// number holds: a door that never slows a guess is not offered.
     #[must_use]
@@ -283,6 +299,7 @@ mod tests {
         );
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
         assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
+        assert_eq!(policy.own_branch_items(), Resolved::koha_default(false));
     }
 
     #[test]

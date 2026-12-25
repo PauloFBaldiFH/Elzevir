@@ -1,3 +1,6 @@
+-- Undo migration 378 (the Items of one's own branch in the catalog; the accounts' column
+-- goes with `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN own_branch_items;
 -- Undo migration 377 (who gets the results of a schedule).
 DROP TABLE report_deliveries;
 DROP TABLE report_sent_empty;

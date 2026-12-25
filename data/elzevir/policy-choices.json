@@ -2206,6 +2206,21 @@
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "staff.interface.own_branch_items",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["FilterSearchResultsByLoggedInBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-own-branch-items",
+      "search_words": "choice-own-branch-items-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

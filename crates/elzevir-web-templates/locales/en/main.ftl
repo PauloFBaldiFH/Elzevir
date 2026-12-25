@@ -233,6 +233,12 @@ prefs-language-hint = It changes only what your account reads. What goes to patr
 prefs-week = First day of the week
 prefs-week-library = As the library chose ({ $day })
 prefs-week-hint = Where the weeks of the library's calendar start. It changes no closed day and no due date.
+prefs-items = Items shown in the catalog
+prefs-items-library-all = As the library chose (of every branch)
+prefs-items-library-own = As the library chose (only of your branch)
+prefs-items-all = Of every branch
+prefs-items-own = Only of the branch you are at
+prefs-items-hint = No title is left out: each one says how many items it has in other branches. A barcode you read shows its item, whatever its branch.
 prefs-sound = Sounds of the desk
 prefs-sound-library-none = As the library chose (no sound)
 prefs-sound-library-every = As the library chose (with sounds)
@@ -1966,6 +1972,13 @@ items-column-price = Price
 items-found = Items as a list
 items-found-hint = One line for each item, with the same words and filters as the catalog. The numbers in the menus count titles.
 items-found-as-items = See as items
+own-items-only = Show only the items of my branch
+own-items-all = Show the items of every branch
+staff-items-none-here = None in your branch
+staff-items-elsewhere = { $count ->
+    [one] +1 in another branch
+   *[other] +{ $count } in other branches
+}
 items-found-as-titles = See as titles
 items-found-words = Words
 items-found-acquired-from = Acquired from
@@ -3395,6 +3408,8 @@ choice-limited-item-fields-not_for_loan = Not for loan
 choice-limited-item-fields-restricted = Restricted
 choice-limited-item-fields-public_note = Public note
 choice-limited-item-fields-staff_note = Staff note
+choice-own-branch-items = Does the catalog show only the items of the branch where the person is, for the accounts that chose nothing about it?
+choice-own-branch-items-search = catalog, search, results, items, branch, local, own, FilterSearchResultsByLoggedInBranch
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
