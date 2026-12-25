@@ -1430,6 +1430,8 @@ const MIGRATIONS: &[&str] = &[
     // 349: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
+    // 350: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
+    include_str!("order_sheets.sql"),
 ];
 
 /// The migration that creates `match_keys`.

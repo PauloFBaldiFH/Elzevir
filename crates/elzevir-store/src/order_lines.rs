@@ -133,6 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
         LineCommand::ChangeCancelReason(change) => {
             crate::order_cancellations::change(connection, change)?
         }
+        LineCommand::ChangeSheetModel(change) => crate::order_sheets::change(connection, change)?,
         LineCommand::Transfer(asked) => LineOutput::Transferred(crate::order_transfers::transfer(
             tx,
             manager.as_ref(),
@@ -739,7 +740,7 @@ fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
     })
 }
 
-fn read_lines(
+pub(crate) fn read_lines(
     connection: &Connection,
     basket: BasketId,
 ) -> Result<Vec<StoredLine>, rusqlite::Error> {
@@ -923,6 +924,21 @@ impl OrderLines for ElzevirStore {
     ) -> Result<Vec<elzevir_app::order_cancellations::CancelReason>, LinesError> {
         self.readers()
             .read(crate::order_cancellations::read)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn sheet_models(&self) -> Result<Vec<elzevir_app::order_sheets::StoredSheetModel>, LinesError> {
+        self.readers()
+            .read(crate::order_sheets::models)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn sheet_lines(
+        &self,
+        baskets: &[BasketId],
+    ) -> Result<Vec<elzevir_app::order_sheets::SheetLine>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_sheets::lines(connection, baskets))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
