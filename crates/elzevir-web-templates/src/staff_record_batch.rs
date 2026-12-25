@@ -45,6 +45,8 @@ pub struct RecordBatchPage<'a> {
     pub csrf: &'a str,
     /// Which records, as the address said it.
     pub which: String,
+    /// Whether it goes in a form that is posted, being too long for an address.
+    pub posts: bool,
     /// Whether it names none.
     pub empty: bool,
     /// "12 Works".
