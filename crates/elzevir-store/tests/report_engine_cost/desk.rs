@@ -20,6 +20,7 @@ use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::compiler::Filled;
 use elzevir_app::reports::definition::{Checked, open};
+use elzevir_app::reports::delivery::Recipients;
 use elzevir_app::reports::file::{FileCell, FileFormat, ReportFile};
 use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_LINES, Origin};
 use elzevir_app::reports::run::{Asked, Piece};
@@ -354,6 +355,7 @@ fn scheduled(store: &ElzevirStore, name: &str, body: &Value) -> Scheduled {
             at: time(3, 0, 0, 0),
         },
         typed: Vec::new(),
+        to: Recipients::default(),
     };
     let new = ScheduleChange::Make(plan);
     let at = now().timestamp();

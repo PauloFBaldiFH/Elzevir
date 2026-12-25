@@ -2210,17 +2210,15 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 /// items 57 to 60).
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == SESSION_BRANCH_VERSION {
-        return crate::circulation_settings::add_session_branch_columns(connection);
+        crate::circulation_settings::add_session_branch_columns(connection)?;
     }
     add_portal_columns(connection, version)
 }
 
-/// The columns of what the public sees and does (docs/specs/opac/), one arm for each
-/// migration, in order.
+/// The columns of what the public sees and does (docs/specs/opac/).
 fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    match version {
-        POPULAR_VERSION => crate::popular::add_choice(connection)?,
-        _ => {}
+    if version == POPULAR_VERSION {
+        crate::popular::add_choice(connection)?;
     }
     Ok(())
 }

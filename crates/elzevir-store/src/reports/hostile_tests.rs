@@ -623,6 +623,7 @@ fn scheduled(
                 at: jiff::civil::time(6, 0, 0, 0),
             },
             typed: Vec::new(),
+            to: elzevir_app::reports::delivery::Recipients::default(),
         };
         let new = ScheduleChange::Make(plan);
         store
