@@ -955,6 +955,12 @@ pub fn pickup_locations(
     }
 }
 
+/// Whether the Item may answer a hold of the patron on the title: it circulates, and the
+/// rules let the patron hold it.
+pub(crate) fn may_answer(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) -> bool {
+    shelved.shelf != HoldShelf::OutOfCirculation && check_item(facts, shelved, None).is_ok()
+}
+
 /// Whether the rules let the patron hold the Item; without a pickup branch, the transfer
 /// limits are not checked.
 ///

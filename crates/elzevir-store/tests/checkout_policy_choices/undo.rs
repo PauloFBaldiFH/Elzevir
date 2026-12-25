@@ -521,3 +521,25 @@ fn the_snapshot_of_a_hold_knows_every_column() {
          waiting_since wanted_until"
     );
 }
+
+/// A checkout that charged the fee of the hold it answered is not undone: the debit is in the
+/// account, and may be paid already.
+#[test]
+fn a_checkout_that_charged_the_fee_of_a_hold_is_not_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    library.rules(&[("reservesallowed", "5"), ("hold_fee", "1.50")]);
+    hold_fees::option(&library, ChoiceKey::HoldFeeMode, "any_time_is_collected");
+    let ana = library.patron;
+    library
+        .hold(ana, "0001", HoldLevel::Record, library.annex)
+        .unwrap();
+    let lent = lend_as(&library, None, (ana, "0001"));
+    assert_eq!(lent.hold_fee, Some(Money(150)));
+    let before = everything(&dir);
+    assert_eq!(
+        undo(&library, (ana, "0001"), &lent),
+        Err(UndoRefusal::Happened(HappenedSince::Charged))
+    );
+    assert_eq!(differences(&before, &everything(&dir)), NOTHING);
+}

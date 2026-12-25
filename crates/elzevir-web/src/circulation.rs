@@ -940,6 +940,7 @@ async fn beside(
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
+    let loans = crate::offline::on_record(state, id, loans).await;
     let send = crate::security::random_token()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
     Ok(Beside {
@@ -1331,7 +1332,10 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
             Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
         })
     });
-    std::iter::once(done).chain(alerts).collect()
+    let fee = lent
+        .hold_fee
+        .map(|fee| ok(t.get_with("checkout-hold-fee", "amount", &money(t, fee))));
+    std::iter::once(done).chain(alerts).chain(fee).collect()
 }
 
 /// Whether nothing in the collection has the code read, so it may be a patron's card.

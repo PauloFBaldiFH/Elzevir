@@ -5,12 +5,15 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::hold_queue::{CopiesAt, HoldMove, HoldMoved, QueuedTitle, TitleHold, TitleQueue};
+use elzevir_app::hold_queue::{
+    CopiesAt, HoldMove, HoldMoved, QueuedTitle, QueuedTitles, TitleHold, TitleQueue,
+};
 use elzevir_app::holds::HoldRefused;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldId, HoldShelf};
-use elzevir_domain::hold_queue::{QueueMoveRefusal, move_in_queue};
+use elzevir_domain::hold_queue::{HoldsPerItem, QueueMoveRefusal, move_in_queue};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -32,11 +35,15 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// Every title with holds in its queue.
+/// Every title with holds in its queue, where one past `long_past` holds for each Item is
+/// long.
 ///
 /// Koha: `circ/reserveratios.pl` counts the holds of each record and its Items in
 /// circulation; it leaves out the records with none and the damaged Items.
-pub(crate) fn queued_titles(connection: &Connection) -> rusqlite::Result<Vec<QueuedTitle>> {
+pub(crate) fn queued_titles(
+    connection: &Connection,
+    long_past: HoldsPerItem,
+) -> rusqlite::Result<QueuedTitles> {
     let mut statement = connection.prepare_cached(&format!(
         "SELECT n.id, n.title, {AUTHOR}, q.queued, q.oldest,
                 (SELECT count(*) FROM items i
@@ -46,7 +53,7 @@ pub(crate) fn queued_titles(connection: &Connection) -> rusqlite::Result<Vec<Que
                FROM holds WHERE found IS NULL GROUP BY instance_id) q
          JOIN instances n ON n.id = q.instance_id"
     ))?;
-    statement
+    let titles = statement
         .query_map([], |row| {
             let oldest: String = row.get(4)?;
             Ok(QueuedTitle {
@@ -58,7 +65,28 @@ pub(crate) fn queued_titles(connection: &Connection) -> rusqlite::Result<Vec<Que
                 oldest: date(&oldest, 4)?,
             })
         })?
-        .collect()
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(QueuedTitles { titles, long_past })
+}
+
+/// The titles whose queue is long with `in_force` and with the number previewed, `after`
+/// (holds.md, item 61).
+pub(crate) fn impact(
+    connection: &Connection,
+    in_force: HoldsPerItem,
+    after: HoldsPerItem,
+) -> rusqlite::Result<Impact> {
+    let mut read = queued_titles(connection, in_force)?;
+    let now = number(read.long());
+    read.long_past = after;
+    Ok(Impact::LongQueues {
+        now,
+        after: number(read.long()),
+    })
+}
+
+fn number(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
 }
 
 /// The holds of `instance` and its Items; `None` when there is no such Instance.
@@ -88,6 +116,7 @@ pub(crate) fn title_queue(
         copies: copies(connection, instance, policy)?,
         set_aside,
         queue,
+        long_past: policy.long_queue(),
     }))
 }
 

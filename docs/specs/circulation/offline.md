@@ -4,10 +4,9 @@
 > [ADR 0041](../../adr/0041-offline-circulation-by-file.md). Pull request 1
 > (items 1 to 16) reads both files and gives each line its identity. Pull
 > request 2 (items 17 to 26) receives and applies the lines and holds the
-> contradictions. Pull request 3 (items 27 to 32) brings the module, the
-> screens, and the choices, and is the plan until it is on `main`. Until then
-> nothing in the interface reaches items 17 to 26, which are the server's port
-> `OfflineDesk`.
+> contradictions. Pull request 3 (items 27 to 38) brings the module, the
+> screens, and the choices. The card closes at N3 for the due date of a past
+> checkout and at N2, awaiting N4, for the rest.
 
 When the server or the network stops, people still leave with books. The desk
 notes what was done, in Koha's desk tool or in a spreadsheet, and hands the file
@@ -50,7 +49,8 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
    **card**, and **barcode or amount**. Other columns are ignored. A column
    missing, or named twice, refuses the file and says which.
 10. **Words.** The names of the columns and of the acts are those of the interface
-    in each of its languages, without regard to case, accents, or signs.
+    in each of its languages, or another common word for the same, without regard to
+    case, accents, or signs.
 11. **The moment** is `2026-12-07 10:30`, with or without seconds, with a space or
     a `T` between the two; or the date as the library writes it
     (`07/12/2026`, `07.12.2026`, `12/07/2026`); or the number by which a workbook
@@ -95,9 +95,10 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
     | e | A payment of more than is owed | Apply it: it pays all that is owed. With nothing owed, it goes on waiting |
     | f | A payment equal to another of the same file | Apply it (item 4) |
     | g | A moment in the future | Discard, and send the file with the right moment |
-    | h | A moment more than 30 days ago | Apply it |
+    | h | A moment older than the library takes (30 days at first, item 36) | Apply it |
     | i | For a checkout, the Item is on the shelf but passed a desk or an inventory after the line's moment | Apply it |
     | j | The same patron already has the Item (item 23) | Discard |
+    | k | A payment, when the library takes none from a file (item 36) | Record it on the account, and discard |
 
     A line that waits is looked at again whole each time a person decides, so
     accepting one reason never hides another. Somebody merely in the queue for the
@@ -128,23 +129,64 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
 
 ## 4. Module, screens, and choices (pull request 3)
 
-27. **The module** `offline` starts off ([modules](../operations/modules.md)). It
-    is not switched off while a line waits for a person.
-28. **The permission** "send and decide offline operations". Until it exists, the
-    server asks for the one of the desk exceptions.
-29. **Surfaces.** The History of the Item and of the patron says what was done without
-    the server and when, since pull request 2. "Offline operations" in the Circulation hub, with the count of
-    what waits; the loan on the patron record says "made offline, sent on…"; a
-    column of origin in the reports of loans; the History of the Item, the patron,
-    and the file. The spreadsheet to fill in is handed out there, with its cells as
-    text, so that a barcode keeps its zeros. OPAC, API, and SIP2 gain nothing, and
-    [SIP2](sip2.md) goes on refusing offline transactions (item 29 there).
-30. **Choices of the library:** how old a line may be (30 days until then, item 21h),
-    and whether a file may bring payments.
-31. **The switch from Koha** brings nothing. It says how many lines wait in
-    `pending_offline_operations` and asks for them to be processed there first.
-32. **No list of patrons goes out.** Koha exports every patron, with name, address,
-    and date of birth, to the desk tool. That is left out, for privacy.
+27. **The module** `offline` starts off ([modules](../operations/modules.md)). While
+    it is off, its addresses, its line in the Circulation hub, its two choices, its
+    permission in the staff profiles, the mark on the loan, and its field of the
+    reports are not there. What it recorded stays in the History, since it happened.
+    It is **not switched off while a line has no end** (item 25): the refusal says how
+    many wait for a person and how many were not looked at, with the way to them.
+28. **The permission** `offline_operations`, "send and decide offline operations", is
+    asked for by the three commands and by every page. It covers the loans, returns,
+    and payments that a file brings, as in Koha, where
+    `circulate.circulate_remaining_permissions` covers them. The migration gives it to
+    every account and profile that has the desk exceptions, which was the permission
+    asked for before it; the switch from Koha gives it to who has Koha's.
+29. **Sending** (`/equipe/circulacao/offline`, in the Circulation hub). The person picks
+    the branch where the desk was, among those where the account works, and the file.
+    **Nothing is written before the preview is confirmed.** The preview says how many
+    checkouts, returns, and payments were read, with the sum of the payments, the first
+    and the last moment, and each line that could not be read, with its number and what is
+    wrong. The server keeps the file read only in memory, for the account that sent it,
+    for 30 minutes and for the last 8 files; after that, or after a restart, the file is
+    sent again.
+30. **Applying** goes on in the server whether or not the browser waits. The page of the
+    file shows how far it is, and offers to go on when it stopped halfway.
+31. **The page of a file** (`/equipe/circulacao/offline/arquivos/{n}`) is its History:
+    who sent it, when, from which branch, how many lines were new, already there, or not
+    read, and each of its new lines with what became of it, the rules it went past
+    (item 20), and why it was discarded, by whom, and when.
+32. **What waits** is on the first page, by the branch where it was done, as the other
+    work lists are ([staff profiles](../operations/staff-profiles.md), item 42c): an
+    account that does not see every branch gets the lines, the files, and the applying of
+    its own. They come oldest moment first, 50 a page, with the total,
+    and its count is in the hub under "Pending". Each line opens its own page
+    (`/equipe/circulacao/offline/linhas/{n}`), which says what the desk wrote, why it
+    waits, and **what the library knows now**: whose card it is, which book has the
+    barcode, who has it and since when, for whom it is set aside, and how much is owed.
+    From there the person applies it, correcting the card or the barcode and ticking
+    each reason that may be accepted, or discards it with a reason. The page then goes to
+    the next line of that branch that waits. A patron whom the account does not see
+    ([staff profiles](../operations/staff-profiles.md), item 42b) has their branch in
+    the place of the name.
+33. **The spreadsheet to fill in** is handed out on the first page: an `.xlsx` with the
+    four columns in the language of the interface, every cell as text, so that a barcode
+    keeps its zeros. It has no list of patrons (item 38).
+34. **The loan on the patron record** says "made without the server, sent on…".
+35. **The reports of loans** have the field "Made without the server". A report that already uses it
+    goes on working with the module off.
+36. **Choices of the library**, in the group "Offline operations"
+    ([policy choices](../operations/policy-choices.md)): `circulation.offline.offline_oldest_days`,
+    how old a line may be before it waits (30; from 0 to 365, as the identity is kept no
+    longer than that, item 26), and `circulation.offline.offline_payments`, whether a file may
+    bring payments (yes). With "no", a payment waits, for a person to record it on the
+    account or to discard it. It never disappears. Koha has no preference for either.
+37. **The switch from Koha** brings nothing, and never switches the module on. The report
+    says how many lines wait in `pending_offline_operations` and asks for them to be
+    processed there first.
+38. **No list of patrons goes out.** Koha exports every patron, with name, address, and
+    date of birth, to the desk tool. That is left out, for privacy. OPAC, API, and SIP2
+    gain nothing, and [SIP2](sip2.md) goes on refusing offline transactions (item 29
+    there).
 
 ## 5. What Koha does, recorded
 
@@ -182,5 +224,11 @@ of day: a loan of 10:30 begins at 00:00. Neither is reproduced.
   History; and what erasing and the daily run leave.
 - `elzevir-app`, `offline_file`: both files, both languages, the faults of a line,
   the refusals of a file, the limits, and two properties: a file cut at any byte
-  invents no line, and no bytes stop the reader.
+  invents no line, and no bytes stop the reader. The spreadsheet to fill in is read back.
+- `elzevir`, `tests/offline_pages.rs`: on the running server, the module off and on; a
+  file refused, read, confirmed twice, and sent again; a line corrected, accepted, and
+  discarded; a line already decided; and the module that is not switched off meanwhile.
+- `elzevir`, `tests/modules.rs`: the addresses and the commands of the module, and what
+  the other pages say of it, on and off.
+- `e2e/offline.mjs`: the desk's whole way by keyboard, in Chromium and Firefox.
 - `fuzz/fuzz_targets/offline_file.rs`: the reader against arbitrary bytes.

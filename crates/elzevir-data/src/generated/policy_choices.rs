@@ -1975,6 +1975,29 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_fee_mode`.
+const HOLD_FEE_MODE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_fee_mode",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_fee_mode",
+    value: ChoiceType::Options {
+        values: &["not_always", "any_time_is_placed", "any_time_is_collected"],
+        koha_default: "not_always",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldFeeMode"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-fee-mode",
+    search_words: "choice-hold-fee-mode-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.holds.hold_for_suggester`.
 const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.hold_for_suggester",
@@ -2035,6 +2058,26 @@ const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.holds_per_item`.
+const HOLDS_PER_ITEM: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_per_item",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_per_item",
+    value: ChoiceType::WholeNumber { koha_default: 3 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldRatioDefault"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-per-item",
+    search_words: "choice-holds-per-item-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.holds.later_day`.
@@ -2345,6 +2388,29 @@ const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Sip2],
+};
+
+/// `circulation.holds.title_hold_fee`.
+const TITLE_HOLD_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.title_hold_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "title_hold_fee",
+    value: ChoiceType::Options {
+        values: &["highest", "lowest", "most_common"],
+        koha_default: "highest",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["TitleHoldFeeStrategy"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-title-hold-fee",
+    search_words: "choice-title-hold-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
 /// `circulation.holds.total_holds_limit`.
@@ -2753,6 +2819,46 @@ const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
     group: "choice-group-lost-items",
     question: "choice-lost-status-when-writeoff",
     search_words: "choice-lost-status-when-writeoff-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.offline.offline_oldest_days`.
+const OFFLINE_OLDEST_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.offline.offline_oldest_days",
+    domain: ChoiceDomain::Circulation,
+    column: "offline_oldest_days",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-offline-oldest-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-offline",
+    question: "choice-offline-oldest-days",
+    search_words: "choice-offline-oldest-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.offline.offline_payments`.
+const OFFLINE_PAYMENTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.offline.offline_payments",
+    domain: ChoiceDomain::Circulation,
+    column: "offline_payments",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-offline-payments-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-offline",
+    question: "choice-offline-payments",
+    search_words: "choice-offline-payments-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3244,6 +3350,50 @@ const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.loan_rules_at_session_branch`.
+const LOAN_RULES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.loan_rules_at_session_branch",
+    domain: ChoiceDomain::Staff,
+    column: "loan_rules_at_session_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultToLoggedInLibraryCircRules"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-loan-rules-at-session-branch",
+    search_words: "choice-loan-rules-at-session-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.overdue_notices_at_session_branch`.
+const OVERDUE_NOTICES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.overdue_notices_at_session_branch",
+    domain: ChoiceDomain::Staff,
+    column: "overdue_notices_at_session_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultToLoggedInLibraryOverdueTriggers"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-overdue-notices-at-session-branch",
+    search_words: "choice-overdue-notices-at-session-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.protect_system_accounts`.
 const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.protect_system_accounts",
@@ -3388,6 +3538,26 @@ const OWN_BRANCH_ITEMS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-interface",
     question: "choice-own-branch-items",
     search_words: "choice-own-branch-items-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.interface.patron_suggestions`.
+const PATRON_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.patron_suggestions",
+    domain: ChoiceDomain::Staff,
+    column: "patron_suggestions",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronAutoComplete"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-patron-suggestions",
+    search_words: "choice-patron-suggestions-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3556,12 +3726,16 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.hold_fee_mode`.
+    HoldFeeMode,
     /// `circulation.holds.hold_for_suggester`.
     HoldForSuggester,
     /// `circulation.holds.holds_on_damaged_items`.
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
     HoldsOnOwnLoans,
+    /// `circulation.holds.holds_per_item`.
+    HoldsPerItem,
     /// `circulation.holds.later_day`.
     LaterDay,
     /// `circulation.holds.later_day_blocks_renewal`.
@@ -3590,6 +3764,8 @@ pub enum ChoiceKey {
     SeveralTitles,
     /// `circulation.holds.terminal_holds_wait`.
     TerminalHoldsWait,
+    /// `circulation.holds.title_hold_fee`.
+    TitleHoldFee,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.holds.update_item_when_lost_from_hold_list`.
@@ -3628,6 +3804,10 @@ pub enum ChoiceKey {
     UpdateItemLostStatusWhenPaid,
     /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
     UpdateItemLostStatusWhenWriteoff,
+    /// `circulation.offline.offline_oldest_days`.
+    OfflineOldestDays,
+    /// `circulation.offline.offline_payments`.
+    OfflinePayments,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -3670,6 +3850,10 @@ pub enum ChoiceKey {
     BranchOnlyFromNetwork,
     /// `staff.accounts.limited_item_fields`.
     LimitedItemFields,
+    /// `staff.accounts.loan_rules_at_session_branch`.
+    LoanRulesAtSessionBranch,
+    /// `staff.accounts.overdue_notices_at_session_branch`.
+    OverdueNoticesAtSessionBranch,
     /// `staff.accounts.protect_system_accounts`.
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
@@ -3684,11 +3868,13 @@ pub enum ChoiceKey {
     FirstWeekday,
     /// `staff.interface.own_branch_items`.
     OwnBranchItems,
+    /// `staff.interface.patron_suggestions`.
+    PatronSuggestions,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 144] = [
+    pub const ALL: [Self; 149] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3769,9 +3955,11 @@ impl ChoiceKey {
         Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldFeeMode,
         Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
+        Self::HoldsPerItem,
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
         Self::PassExpiredHoldOn,
@@ -3786,6 +3974,7 @@ impl ChoiceKey {
         Self::SeveralItems,
         Self::SeveralTitles,
         Self::TerminalHoldsWait,
+        Self::TitleHoldFee,
         Self::TotalHoldsLimit,
         Self::UpdateItemWhenLostFromHoldList,
         Self::AutomaticRenewalBase,
@@ -3805,6 +3994,8 @@ impl ChoiceKey {
         Self::SwitchOnSite,
         Self::UpdateItemLostStatusWhenPaid,
         Self::UpdateItemLostStatusWhenWriteoff,
+        Self::OfflineOldestDays,
+        Self::OfflinePayments,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::KeptPatronReports,
@@ -3826,6 +4017,8 @@ impl ChoiceKey {
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
         Self::LimitedItemFields,
+        Self::LoanRulesAtSessionBranch,
+        Self::OverdueNoticesAtSessionBranch,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
         Self::SessionMinutes,
@@ -3833,6 +4026,7 @@ impl ChoiceKey {
         Self::DeskSounds,
         Self::FirstWeekday,
         Self::OwnBranchItems,
+        Self::PatronSuggestions,
     ];
 
     /// What the registry declares about this choice.
@@ -3922,9 +4116,11 @@ impl ChoiceKey {
             Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldFeeMode => &HOLD_FEE_MODE,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
+            Self::HoldsPerItem => &HOLDS_PER_ITEM,
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PassExpiredHoldOn => &PASS_EXPIRED_HOLD_ON,
@@ -3939,6 +4135,7 @@ impl ChoiceKey {
             Self::SeveralItems => &SEVERAL_ITEMS,
             Self::SeveralTitles => &SEVERAL_TITLES,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
+            Self::TitleHoldFee => &TITLE_HOLD_FEE,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
@@ -3958,6 +4155,8 @@ impl ChoiceKey {
             Self::SwitchOnSite => &SWITCH_ON_SITE,
             Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
+            Self::OfflineOldestDays => &OFFLINE_OLDEST_DAYS,
+            Self::OfflinePayments => &OFFLINE_PAYMENTS,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::KeptPatronReports => &KEPT_PATRON_REPORTS,
@@ -3979,6 +4178,8 @@ impl ChoiceKey {
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
+            Self::LoanRulesAtSessionBranch => &LOAN_RULES_AT_SESSION_BRANCH,
+            Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::SessionMinutes => &SESSION_MINUTES,
@@ -3986,6 +4187,7 @@ impl ChoiceKey {
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
+            Self::PatronSuggestions => &PATRON_SUGGESTIONS,
         }
     }
 

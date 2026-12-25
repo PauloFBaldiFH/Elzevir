@@ -179,6 +179,7 @@ mod staff_modules;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
+mod staff_offline;
 mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
@@ -414,8 +415,8 @@ pub use staff_gifts::{
 };
 pub use staff_health::{HealthPart, StaffHealth};
 pub use staff_hold_queue::{
-    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
-    StaffHoldQueues,
+    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, QueuesShown,
+    StaffHoldQueue, StaffHoldQueues,
 };
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
@@ -481,6 +482,10 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
+};
+pub use staff_offline::{
+    OfflineAccept, OfflineDecision, OfflineDoneRow, OfflineFact, OfflineField, OfflineFilePage,
+    OfflineFileRow, OfflineLinePage, OfflinePage, OfflinePreview, OfflineTurn, OfflineWaitingRow,
 };
 pub use staff_opac_rules::{
     MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,

@@ -32,6 +32,7 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::now;
+use crate::hold_fee_texts::{Reader, of_title, with_fee};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -179,6 +180,8 @@ struct Record {
     items: Vec<HoldItemChoice>,
     /// Whether the patron may choose several of them.
     several_items: bool,
+    /// What a hold on the title costs, when it does.
+    fee: Option<String>,
     /// Each Item of the record with its barcode, to place an Item hold.
     barcodes: Vec<(ItemId, Option<String>)>,
     /// What the library lets and makes the patron say about the days.
@@ -215,11 +218,13 @@ fn read_record(
         .as_ref()
         .and_then(|accounts| accounts.account(patron.id).ok().flatten())
         .map(|account| account.branch_name);
-    let choices = match &state.loans {
-        Some(desk) => desk
-            .hold_choices(patron.id, id, now(state).date())
-            .map_err(drop)?,
-        None => None,
+    let today = now(state).date();
+    let (choices, fees) = match &state.loans {
+        Some(desk) => (
+            desk.hold_choices(patron.id, id, today).map_err(drop)?,
+            desk.hold_fees(patron.id, id, today).map_err(drop)?,
+        ),
+        None => (None, None),
     };
     let (any_item, chosen, closed) = choices.map_or_else(
         || (true, Vec::new(), Vec::new()),
@@ -237,12 +242,15 @@ fn read_record(
             .filter(|item| chosen.contains(&item.id))
             .map(|item| HoldItemChoice {
                 id: item.id.0,
-                label: item_label(t, &codes, item),
+                label: with_fee(t, item_label(t, &codes, item), item.id, fees.as_ref()),
                 chosen: false,
                 why: None,
             })
             .collect(),
         several_items: false,
+        fee: any_item
+            .then(|| of_title(t, Reader::Patron, fees.as_ref()))
+            .flatten(),
         any_item,
         barcodes: page
             .items
@@ -296,9 +304,9 @@ pub(crate) fn suggested_record(
     if holds.iter().any(|hold| hold.instance == id) {
         return Ok(Some(SuggestedRecord::Waiting));
     }
-    // One press names no day, so a library that asks for one has the form instead.
-    let asks_day = days.start_required || days.end_required;
-    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_day;
+    // One press names no day and shows no fee: with either, the form has the hold instead.
+    let asks_more = days.start_required || days.end_required || record.fee.is_some();
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_more;
     let own = record.pickups.into_iter().find(|pickup| pickup.selected);
     Ok(Some(match own.filter(|_| open) {
         Some(pickup) => SuggestedRecord::MayHold(pickup),
@@ -351,6 +359,7 @@ fn form_page(
         any_item: record.any_item,
         items: record.items,
         several_items: record.several_items,
+        fee: record.fee,
         error,
         today: now(state).date().to_string(),
         first_day: record.days.may_start_later.then_some(HoldDayField {

@@ -1032,7 +1032,6 @@
     `staff_settings`, empty at first: `staff.interface.own_branch_items`
     (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
     61. Its effect is in [listing](../catalog/listing.md), item 23b.
-
 70. **Where a staff session starts, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 380 adds three columns to
     `staff_settings`, empty at first:
@@ -1045,31 +1044,72 @@
     They need the system permission, have no key in the file, and are saved by
     the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
     items 57 to 60. With no network typed for any branch, nothing changes.
+71. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+    `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
+    when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
+    `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
+    title has. The amount is the circulation rule `hold_fee`, so with no such
+    rule neither changes anything. Both move money, so a change states its
+    reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
+    to 7.
+72. **The branch the screens of rules open at, in the group "Staff and access"**
+    (evolution roadmap item `R-02`, third part). Migration 384 adds two columns
+    to `staff_settings`, empty at first: `staff.accounts.loan_rules_at_session_branch`
+    (Koha: `DefaultToLoggedInLibraryCircRules`, no) and
+    `staff.accounts.overdue_notices_at_session_branch` (Koha:
+    `DefaultToLoggedInLibraryOverdueTriggers`, no). They need the system
+    permission, have no key in the file, and are saved by the switch from Koha.
+    Their effect is in [staff profiles](staff-profiles.md), item 61.
+73. **Suggestions in the search of patrons, in the group "Staff interface"**
+    (evolution roadmap item `W4-20`). Migration 385 adds one column to
+    `staff_settings`, empty at first: `staff.interface.patron_suggestions`
+    (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
+    is in [suggestions while typing](../interface/bar-suggestions.md), items
+    16 to 19.
 
-71. **On-site loans in the loan limit, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 383 adds
+74. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
+    `W4-01`). Migration 386 adds `circulation.holds.holds_per_item` (Koha:
+    `HoldRatioDefault`, 3), empty at first: past that many holds for each Item
+    in circulation, a queue calls for buying more. Zero counts as one. It has
+    no key in the file, and the switch from Koha saves it. Its preview counts
+    the titles whose queue is long now and with the number typed. Its effect is
+    in [holds](../circulation/holds.md), item 61.
+75. **How old an operation made without the server may be, in the group "Offline
+    operations"** (evolution roadmap item `W6-02`). Migration 387 adds two columns to
+    `circulation_settings`, empty at first. The first is
+    `circulation.offline.offline_oldest_days`, from 0 to 365 (30): a line older than
+    that waits for a person. Koha has no preference for it and takes a line of any age.
+    The group belongs to a module, so the page and the matrix show it only while the
+    module is on ([modules](modules.md), item 20). Its effect is in
+    [offline circulation](../circulation/offline.md), items 21 and 36.
+76. **Payments from a file, in the same group.** `circulation.offline.offline_payments`
+    (yes). With "no", a payment that a file brings waits for a person, who records it
+    or discards it. Koha has no preference for it and always records it. Its effect is
+    in [offline circulation](../circulation/offline.md), items 21 and 36.
+77. **On-site loans in the loan limit, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 388 adds
     `circulation.loans.on_site_counts_in_limit` (Koha:
     `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on), empty at first. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [checkout](../circulation/checkout.md), item 4.
-72. **From on-site to regular in one step, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 383 also adds
+78. **From on-site to regular in one step, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 388 also adds
     `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23.
-73. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 384 adds
+79. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 389 adds
     `circulation.loans.on_site_when_blocked` (Koha: `OnSiteCheckoutsForce`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [checkout](../circulation/checkout.md), item
     23b.
-74. **The box of on-site loans kept, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 384 also adds
+80. **The box of on-site loans kept, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 389 also adds
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.
-75. **The age the audience of a work starts at, in the group "Desk blocks and
-    exceptions"** (evolution roadmap item `W2-29`). Migration 385 adds
+81. **The age the audience of a work starts at, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-29`). Migration 390 adds
     `circulation.desk_blocks.younger_than_audience` (Koha:
     `AgeRestrictionMarker`, empty, and `AgeRestrictionOverride`, off), empty at
     first: lend, ask to confirm, or refuse. It has no key in the file, and the

@@ -160,6 +160,11 @@
           "check in",
           "checking in"
         ]
+      },
+      "except": {
+        "en": {
+          "offline-act-return-words": "words a spreadsheet filled in elsewhere may use, read and never shown"
+        }
       }
     },
     {

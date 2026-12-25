@@ -3434,6 +3434,10 @@ choice-branch-by-network = Does a staff session start at the branch whose networ
 choice-branch-by-network-search = branch, library, network, address, IP, computer, sign-in, login, session, staff, StaffLoginLibraryBasedOnIP
 choice-branch-only-from-network = May a branch that has a network be worked at only from its own computers? The computer where Elzevir runs is always accepted.
 choice-branch-only-from-network-search = branch, library, network, address, IP, computer, restrict, sign-in, login, session, staff, StaffLoginRestrictLibraryByIP
+choice-loan-rules-at-session-branch = Does the page of loan rules open with the rules of the branch where the person is working? With "No", it opens with those of every branch.
+choice-loan-rules-at-session-branch-search = rule, loan, circulation, branch, library, open, start, DefaultToLoggedInLibraryCircRules
+choice-overdue-notices-at-session-branch = Do the overdue notices open with the days of the branch where the person is working? With "No", they open with those of every branch.
+choice-overdue-notices-at-session-branch-search = overdue, notice, trigger, days, branch, library, open, start, DefaultToLoggedInLibraryOverdueTriggers
 choice-group-staff-interface = Staff interface
 choice-desk-sounds = Does the desk answer each reading with a sound, for the accounts that chose nothing about it?
 choice-desk-sounds-search = sound, audio, alert, beep, silence, barcode, desk, AudioAlerts
@@ -3468,6 +3472,8 @@ choice-limited-item-fields-public_note = Public note
 choice-limited-item-fields-staff_note = Staff note
 choice-own-branch-items = Does the catalog show only the items of the branch where the person is, for the accounts that chose nothing about it?
 choice-own-branch-items-search = catalog, search, results, items, branch, local, own, FilterSearchResultsByLoggedInBranch
+choice-patron-suggestions = Does the search of patrons suggest names while someone types?
+choice-patron-suggestions-search = patron, search, name, suggestion, autocomplete, typing, PatronAutoComplete
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
@@ -3568,6 +3574,16 @@ choice-decrease-loan-high-holds-control = How are the waiting holds compared wit
 choice-decrease-loan-high-holds-control-search = holds, waiting, count, items, threshold, decreaseLoanHighHoldsControl
 choice-decrease-loan-high-holds-control-static = Shorter once the holds on the title exceed the number
 choice-decrease-loan-high-holds-control-dynamic = Shorter once the holds exceed the title's holdable items plus the number
+choice-hold-fee-mode = When does the patron pay the fee of a hold? How much comes from the circulation rules; without a rule there is no fee.
+choice-hold-fee-mode-search = holds, fee, charge, account, moment, queue, checkout, HoldFeeMode
+choice-hold-fee-mode-not_always = When the hold is placed, only if every item is on loan and somebody else is already waiting
+choice-hold-fee-mode-any_time_is_placed = Whenever a hold is placed
+choice-hold-fee-mode-any_time_is_collected = When the held item is lent to the patron
+choice-title-hold-fee = When the items of a title have different hold fees, which one does a hold on the title pay?
+choice-title-hold-fee-search = holds, title, fee, items, highest, lowest, most common, TitleHoldFeeStrategy
+choice-title-hold-fee-highest = The highest
+choice-title-hold-fee-lowest = The lowest, which is none when one of the items has no fee
+choice-title-hold-fee-most_common = The one most items have
 choice-decrease-loan-high-holds-value = How many waiting holds are allowed before a loan is shorter?
 choice-decrease-loan-high-holds-value-search = holds, waiting, number, threshold, decreaseLoanHighHoldsValue
 choice-decrease-loan-high-holds-duration = How many days does the shorter loan last, where no circulation rule sets it?
@@ -3681,8 +3697,17 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-holds-per-item = How many holds for each item in circulation may a queue have before it is long and calls for buying more? Zero counts as one.
+choice-holds-per-item-search = hold, queue, long, items, copies, buy, purchase, suggestion, ratio, HoldRatioDefault
 choice-several-items = Can holds be placed on several items of a title in one step?
 choice-several-items-search = hold, several items, volumes, which item, one step, DisplayMultiItemHolds
+choice-group-offline = Offline operations
+choice-offline-oldest-days = How many days old may a line of an offline desk's file be before it waits for a person? At most 365: a larger number counts as 365.
+choice-offline-oldest-days-search = offline, file, spreadsheet, koc, days, old, wait, no connection
+choice-offline-oldest-days-no-origin = Koha has no preference for this: it applies a line of any age.
+choice-offline-payments = Can the file of an offline desk bring payments?
+choice-offline-payments-search = offline, file, spreadsheet, koc, payment, money, no connection
+choice-offline-payments-no-origin = Koha has no preference for this: it always takes the payments of a file.
 choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
 choice-several-titles-search = hold, several titles, results, list, catalog, one step, class, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
@@ -3851,6 +3876,8 @@ choice-preview-debt-limit =
     Patrons who owe more than the limit: { $now } now, { $after } with { $value }. Only the next operations change.
 choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
+choice-preview-long-queues =
+    Titles whose hold queue is long: { $now } now, { $after } with "{ $value }". Counted at this moment; no hold and no suggestion already made changes.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
 choice-preview-patrons-to-move = { $patrons ->
@@ -4257,6 +4284,17 @@ queues-summary = { $count ->
     [one] One title has holds in its queue.
    *[other] { $count } titles have holds in their queue.
 }
+queues-long-summary = { $count ->
+    [0] No queue has more than { $limit } holds for each Item in circulation.
+    [one] One queue has more than { $limit } holds for each Item in circulation.
+   *[other] { $count } queues have more than { $limit } holds for each Item in circulation.
+}
+queues-show-long = { $count ->
+    [one] See only the long queue (more than { $limit } holds for each Item)
+   *[other] See only the { $count } long queues (more than { $limit } holds for each Item)
+}
+queues-show-all = See every queue
+queues-to-buy = Items to buy
 queues-range = Titles { $first } to { $last } of { $total }.
 queues-order = Order by
 queues-order-longest = longest queue
@@ -5611,6 +5649,7 @@ circulation-desk = Desk at
 checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
+checkout-hold-fee = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 checkout-alert-returned = Another patron had this item; it was returned first.
 checkout-alert-switched-from-on-site = It was on loan for use inside the library; that loan ended and this one took its place.
 checkout-alert-on-site-anyway = Lent for use inside the library even so: { $reason }
@@ -6650,6 +6689,11 @@ title-holds-no-item = This title has no item with a barcode, so there is nothing
 title-holds-one-at-a-time = The library chose to place holds on one title at a time, under “Holds” in Policy choices. Open each title and place its hold there.
 title-holds-too-many = Select at most { $most } titles at a time.
 hold-placed = Hold placed, place { $position } in the queue.
+hold-fee-now = Hold fee: { $amount }, added to the patron's account when the hold is placed.
+hold-fee-at-pickup = Hold fee: { $amount }, added to the patron's account when the item is lent.
+hold-fee-of-item = hold fee { $amount }
+hold-fee-charged = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
+hold-fee-due-at-pickup = This hold has a fee of { $amount }, added to the patron's account when the item is lent. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 hold-cancelled = Hold cancelled.
 checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
@@ -7327,6 +7371,8 @@ opac-cite-left-out = { $count ->
 }
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
+opac-hold-fee-now = This hold costs { $amount }, added to your account when you place it.
+opac-hold-fee-at-pickup = This hold costs { $amount }, added to your account when you borrow the item.
 opac-hold-which = Which item
 opac-hold-next-available = The next item available
 opac-hold-which-several = Which items
@@ -7375,6 +7421,178 @@ loan-note-error-off = The library does not take notes about loans on the account
 loan-note-error-no-loan = This item is not on loan to you, so it has no note.
 loan-note-error-too-long = The note is too long: write up to 500 characters.
 tool-loan-notes = Patrons’ notes on loans
+offline-title = Operations without the server
+offline-hint = When the server or the network is out, the desk writes down each checkout, return and payment, in a spreadsheet or in Koha’s desk tool. Send that file here afterwards: each line is recorded on the day and at the time it was done, and what does not fit waits for a person.
+offline-send = Send a file
+offline-where = Branch where the desk was
+offline-file = File
+offline-file-hint = A spreadsheet (.xlsx, .ods or .csv) with the four columns, or the .koc file of Koha’s desk tool. Sending the same file again repeats nothing.
+offline-blank = Spreadsheet to fill in
+offline-check = Check the file
+offline-branch = Branch
+offline-waiting = What waits for a person
+offline-waiting-total = { $count ->
+    [0] No line waits.
+    [one] 1 line waits, listed by when it was done.
+   *[other] { $count } lines wait, listed by when they were done.
+}
+offline-waiting-pages = Pages of the lines that wait
+offline-files = Files sent
+offline-files-total = { $count ->
+    [0] No file was sent.
+    [one] 1 file, the last sent first.
+   *[other] { $count } files, the last sent first.
+}
+offline-files-pages = Pages of the files sent
+offline-lines-pages = Pages of the lines of the file
+offline-number = File
+offline-sent = Sent
+offline-sent-who = Sent on { $when } by { $who }
+offline-sent-unknown = Sent on { $when }
+offline-lines = Lines
+offline-state = What became of it
+offline-file-open = Waiting for a person: { $waiting }. Not looked at: { $received }.
+offline-file-done = Every line has an end
+offline-when = Done at
+offline-act = Operation
+offline-card = Card number
+offline-barcode = Item barcode
+offline-amount = Amount paid
+offline-what = Barcode or amount
+offline-why = Why it waits
+offline-patron = Patron
+offline-record = Open the record
+offline-line = Line that waits
+offline-line-title = { $act } of { $when }
+offline-act-checkout = Checkout
+offline-act-checkout-words = check out, loan, lent, issue
+offline-act-return = Return
+offline-act-return-words = returned, check in, checkin
+offline-act-payment = Payment
+offline-act-payment-words = pay, paid
+offline-column-time = Date and time
+offline-column-time-words = time, date, when
+offline-column-act = Operation
+offline-column-act-words = act, action, command
+offline-column-card = Card number
+offline-column-card-words = card, cardnumber, patron card
+offline-column-last = Barcode or amount
+offline-column-last-words = barcode, item barcode, amount
+offline-sheet = Desk without the server
+offline-sheet-file = desk-without-the-server
+offline-refused-too-large = Nothing was read: the file has more than { $count } MB. Split it and send each part.
+offline-refused-too-many = Nothing was read: the file has more than { $count } lines. Split it and send each part.
+offline-refused-empty = Nothing was read: the file has no line besides the headings.
+offline-refused-version = Nothing was read: the file says it is of version { $version }, and only version 1.0 of Koha’s desk tool is known. Write the operations in the spreadsheet instead.
+offline-refused-no-column = Nothing was read: the spreadsheet has no column “{ $column }”. Its first line has to name the four columns, as the spreadsheet to fill in does.
+offline-refused-two-columns = Nothing was read: the spreadsheet has more than one column “{ $column }”. Leave only one.
+offline-refused-unreadable = Nothing was read: the file is neither a spreadsheet nor a .koc file. Save it as .xlsx, .ods or .csv and send it again.
+offline-refused-unreadable-line = Nothing was read: line { $line } has a quotation mark without its pair. Put it right and send the file again.
+offline-fault-time = The date or the time cannot be read
+offline-fault-act = The operation is neither a checkout, a return nor a payment
+offline-fault-card = The card number is missing or too long
+offline-fault-barcode = The barcode is missing or too long
+offline-fault-amount = The amount cannot be read
+offline-fault-cut = The file ends in the middle of this line
+offline-preview-title = Check the file before recording
+offline-preview-branch = Branch: { $branch }
+offline-preview-gone = That file is no longer here to be confirmed: it is kept for 30 minutes. Nothing was recorded. Send it again.
+offline-read-checkouts = Checkouts: { $count }
+offline-read-returns = Returns: { $count }
+offline-read-payments = Payments: { $count }, { $sum } in all
+offline-read-moments = From { $first } to { $last }
+offline-unread = Lines that could not be read
+offline-unread-total = { $count ->
+    [one] 1 line could not be read and will not be recorded. Put it right in the file and send the whole file again, now or later: what was recorded does not repeat.
+   *[other] { $count } lines could not be read and will not be recorded; { $shown } are shown. Put them right in the file and send the whole file again, now or later: what was recorded does not repeat.
+}
+offline-line-number = Line of the file
+offline-wrong = What is wrong
+offline-nothing-yet = Nothing was recorded yet.
+offline-nothing-read = No line could be read, so there is nothing to record.
+offline-confirm = Record these operations
+offline-another = Choose another file
+offline-file-title = File { $number } of a desk without the server
+offline-sent-before = This very file had already been sent on { $when }. What was recorded then was not repeated.
+offline-going-on = Recording the lines
+offline-stopped = { $count ->
+    [one] The recording stopped before its end: nobody looked at 1 line yet.
+   *[other] The recording stopped before its end: nobody looked at { $count } lines yet.
+}
+offline-go-on = Go on recording
+offline-file-read = Lines in the file: { $count }
+offline-file-new = New lines, listed below: { $count }
+offline-file-known = Already here from another file: { $count }
+offline-file-unread = Could not be read: { $count }
+offline-count-applied = Recorded: { $count }
+offline-count-known = The library already had it: { $count }
+offline-count-waiting = Waiting for a person: { $count }
+offline-count-discarded = Closed without recording: { $count }
+offline-state-received = Not looked at yet
+offline-state-waiting = Waits for a person
+offline-state-applied = Recorded
+offline-state-known = The library already had it
+offline-state-discarded = Closed without recording
+offline-closed-who = Closed on { $when } by { $who }
+offline-wait-unknown_card = No patron has this card number
+offline-wait-unknown_barcode = No item has this barcode
+offline-wait-lent_since = The item was lent or renewed after this
+offline-wait-seen_since = The item passed a desk or an inventory after this
+offline-wait-same_patron = The patron already had this item
+offline-wait-set_aside = The item is set aside, or on its way, for someone else
+offline-wait-over_debt = The payment is of more than the patron owes
+offline-wait-repeat = The same file has another payment equal to this one
+offline-wait-future = The date is still to come
+offline-wait-too_old = It is older than the library takes without a person
+offline-wait-payments_off = The library chose not to take payments from a file: record it on the patron’s account, or change that policy choice
+offline-wait-refused = The desk refuses this operation as the library is set now, for instance because no loan rule gives a due date
+offline-accept-seen_since = Record it even though the item was seen after this
+offline-accept-set_aside = Record it even though the item is set aside for someone else
+offline-accept-over_debt = Record it: what is left over becomes the patron’s credit
+offline-accept-repeat = Record it: they were two payments
+offline-accept-too_old = Record it even though it is this old
+offline-passed-suspended = The patron was suspended
+offline-passed-overdue = The patron had overdue items
+offline-passed-expired = The patron’s enrolment had ended
+offline-passed-debt = The patron owed more than the limit
+offline-passed-guarantees_debt = Those the patron answers for owed more than the limit
+offline-passed-family_debt = The patron’s family owed more than the limit
+offline-passed-too_many = The patron was at the limit of loans
+offline-passed-cannot_borrow = The patron’s category does not borrow
+offline-passed-not_for_loan = The item was not for loan
+offline-passed-withdrawn = The item was withdrawn
+offline-passed-restricted = The item was restricted
+offline-passed-lost = The item was marked as lost
+offline-passed-queue = Someone was in the hold queue for the item
+offline-passed-title_on_loan = The patron already had another copy of this title
+offline-passed-payment_method = The method of the payment is not known
+offline-wrote = What the desk wrote
+offline-now = What the library knows now
+offline-now-patron = The card is of
+offline-now-owed = Owes now
+offline-now-item = The barcode is of
+offline-now-loan = On loan since { $when } to
+offline-now-aside = Set aside for
+offline-apply-title = Record it
+offline-accept = I read this, and it is right
+offline-apply = Record the operation
+offline-close-title = Close it without recording
+offline-close-hint = Nothing changes for the patron or the item. The line stays in the page of its file, with the reason.
+offline-reason = Reason
+offline-close = Close without recording
+offline-see-file = See the whole file
+offline-still-waits = Nothing was recorded: the line still waits, for what is said below.
+offline-reason-needed = Nothing was changed: say why the line is closed, in at most 500 characters.
+offline-decided-before = Another person already decided this line.
+offline-decided-applied = Recorded: { $line }.
+offline-decided-known = The library already had it, and nothing was repeated: { $line }.
+offline-decided-closed = Closed without recording: { $line }.
+hub-pending-offline-lines = { $count ->
+    [one] 1 operation done without the server waits for a person
+   *[other] { $count } operations done without the server wait for a person
+}
+loan-made-offline = made without the server, sent on { $when }
+
 loan-notes-title = Patrons’ notes on loans
 loan-notes-hint = What patrons wrote on their account about an item they have. A note nobody has seen stays here after the return; marked as seen, it goes with the loan.
 loan-notes-off = The library does not take notes about loans now. An administrator turns them on under Policy choices, in “Holds and loan period”.
@@ -9064,6 +9282,7 @@ studio-field-renewed-on = Last renewed on
 studio-field-renewed-at = Last renewed on, with the time
 studio-field-auto-renew = Renewed automatically
 studio-field-on-site = For use on site
+studio-field-offline = Made without the server
 studio-field-loan-category = Patron category
 studio-field-patron-id = Patron number
 studio-field-patron-name = Name (surname, preferred or first name)
@@ -10701,6 +10920,7 @@ staff-permission-operate_desk = Operate the desk: lend, take back and renew
 staff-permission-manage_restrictions = Manage restrictions: restrict a patron and lift a restriction
 staff-permission-circulation_back_office = Circulation back office: transfers, holds to set aside and Item statuses
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
+staff-permission-offline_operations = Offline operations: send the file of a desk that worked without the server, and decide the lines that wait
 staff-permission-choose_due_date = Choose the due date: lend with a due date other than the loan period's; after it, a desk exception is also needed
 staff-permission-see_patrons = See patrons: find them and open their records
 staff-permission-see_other_branch_patrons = See patrons of other branches: those enrolled outside the branches where the account works
@@ -10773,6 +10993,7 @@ staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and
 staff-permission-about-manage_restrictions = On the patron's record, restricts a patron with a reason, and lifts a restriction or a suspension before its end. Goes together with the desk.
 staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status, the patrons’ notes on loans and the reasons for cancelling a hold. It lends nothing.
 staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
+staff-permission-about-offline_operations = Records the loans, returns and payments of the file on the day they were made. Risk: what already happened is recorded even past the limits of the library, and each limit passed is written on the line.
 staff-permission-about-choose_due_date = At checkout, chooses a due date other than the loan period's. A date after the loan period also needs desk exception. Each choice is logged.
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-see_other_branch_patrons = Changes nothing for an account that works at every branch. Without it, an account limited to some branches finds and opens only their patrons.
@@ -12916,6 +13137,16 @@ module-repository-records-on = { $records ->
         [one] 1 record comes back to the portal with its deposit.
        *[other] { $records } records come back to the portal with their deposits.
     }
+module-offline = Offline operations
+module-offline-about = Records what the desk did while the server or the network was out, from the file of Koha's desk tool or from a spreadsheet.
+module-offline-on = The Circulation hub gains the page where the file is sent and where the lines that need a person are decided. Two policy choices, a permission and a field of the loan reports come with it.
+module-offline-off = { $files ->
+        [0] No file was sent. The page, its two policy choices, its permission and its field of the loan reports leave.
+        [one] The page with the one file sent leaves, with its two policy choices, its permission and its field of the loan reports. The loans it recorded stay as they are.
+       *[other] The page with the { $files } files sent leaves, with its two policy choices, its permission and its field of the loan reports. The loans they recorded stay as they are.
+    }
+module-offline-open = It cannot be switched off yet. Lines that wait for a person: { $waiting }. Lines not looked at: { $received }. Give each of them an end first.
+module-offline-way = See what waits
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs

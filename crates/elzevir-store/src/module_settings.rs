@@ -7,7 +7,7 @@ use std::sync::PoisonError;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::{
     ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleSwitches,
-    ModuleUse, RepositoryUse,
+    ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_data::module::{MODULES, Module};
@@ -63,6 +63,15 @@ pub(crate) fn apply(
     if kept.is_some_and(|kept| kept.on == on) {
         return refused(ModuleRefusal::Already { on });
     }
+    if module == Module::Offline && !on {
+        let kept = offline(connection).map_err(StoreError::from)?;
+        if kept.waiting + kept.received > 0 {
+            return refused(ModuleRefusal::OfflineLines {
+                waiting: kept.waiting,
+                received: kept.received,
+            });
+        }
+    }
     let write = || {
         connection.execute(
             "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
@@ -72,6 +81,7 @@ pub(crate) fn apply(
         )
     };
     match module {
+        Module::Offline => write(),
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).
@@ -127,6 +137,23 @@ fn repository(connection: &Connection) -> rusqlite::Result<RepositoryUse> {
     )
 }
 
+/// What the library keeps of its offline desks.
+fn offline(connection: &Connection) -> rusqlite::Result<OfflineUse> {
+    connection.query_row(
+        "SELECT (SELECT count(*) FROM offline_files),
+                (SELECT count(*) FROM offline_lines WHERE state = 'waiting'),
+                (SELECT count(*) FROM offline_lines WHERE state = 'received')",
+        [],
+        |row| {
+            Ok(OfflineUse {
+                files: counted(row, 0)?,
+                waiting: counted(row, 1)?,
+                received: counted(row, 2)?,
+            })
+        },
+    )
+}
+
 fn unavailable(error: &rusqlite::Error) -> ModuleError {
     ModuleError::Unavailable(error.to_string())
 }
@@ -137,13 +164,12 @@ impl ModuleSettings for ElzevirStore {
     }
 
     fn use_of(&self, module: Module) -> Result<ModuleUse, ModuleError> {
-        match module {
-            Module::Repository => self
-                .readers()
-                .read(repository)
-                .map(ModuleUse::Repository)
-                .map_err(|e| unavailable(&e)),
-        }
+        self.readers()
+            .read(|connection| match module {
+                Module::Repository => repository(connection).map(ModuleUse::Repository),
+                Module::Offline => offline(connection).map(ModuleUse::Offline),
+            })
+            .map_err(|e| unavailable(&e))
     }
 
     fn change_module(&self, actor: StaffId, command: ModuleCommand) -> Result<(), ModuleError> {

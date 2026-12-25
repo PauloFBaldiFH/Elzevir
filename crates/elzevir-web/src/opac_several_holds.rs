@@ -20,6 +20,7 @@ use elzevir_domain::policy::HoldPlacer;
 use elzevir_web_templates::{HoldDayField, HoldTitle, OpacSeveralHolds, PickupChoice};
 
 use crate::circulation::now;
+use crate::hold_fee_texts::{self, Reader};
 use crate::opac_holds::{Typed, refusal_key};
 use crate::own_list_adding::{Records, records};
 use crate::patron_login::{current_patron, no_store, sign_in_then};
@@ -56,6 +57,8 @@ struct Asks {
 struct AskedTitle {
     instance: InstanceId,
     title: String,
+    /// What a hold on it costs, when it does.
+    fee: Option<String>,
     barcode: Option<String>,
 }
 
@@ -85,13 +88,21 @@ async fn read(
         let catalog = &*worker.inner.opac.catalog;
         let sight = crate::opac_rules::sight_of(&worker, Some(patron));
         let mut titles = Vec::with_capacity(asked.len());
-        for instance in asked {
+        let fees = match &worker.loans {
+            Some(desk) => {
+                let who = (Reader::Patron, patron, now(&worker).date());
+                hold_fee_texts::of_titles(&worker.inner.i18n, &**desk, who, &asked)
+            }
+            None => vec![None; asked.len()],
+        };
+        for (instance, fee) in asked.into_iter().zip(fees) {
             let page = opac::record(catalog, instance, sight)
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
                 .ok_or(StatusCode::NOT_FOUND)?;
             titles.push(AskedTitle {
                 instance,
                 title: page.instance.title,
+                fee,
                 barcode: page.items.into_iter().find_map(|item| item.barcode),
             });
         }
@@ -213,6 +224,7 @@ fn shown(title: AskedTitle, why: Option<String>) -> HoldTitle {
     HoldTitle {
         instance: title.instance.0,
         title: title.title,
+        fee: title.fee,
         why,
     }
 }

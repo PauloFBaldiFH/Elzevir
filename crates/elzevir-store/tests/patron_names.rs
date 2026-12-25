@@ -436,3 +436,74 @@ fn a_common_name_shows_every_patron_in_pages_with_the_total() {
     assert_eq!(page(50), (61, 11, Some("C51".to_owned())));
     assert_eq!(page(100), (61, 0, None));
 }
+
+/// Patrons are suggested by the beginnings of their names alone, in order, up to the limit
+/// (bar-suggestions.md, item 17).
+#[test]
+fn the_suggestions_come_from_the_names_alone() {
+    let library = Library::open();
+    let field = library
+        .change_field(FieldChange::Create(spec(FieldKind::Text, true)))
+        .unwrap();
+    let mut other = library.fields("0003", "Outra", "Pessoa");
+    other.extra = vec![PatronExtra {
+        field,
+        value: ExtraValue::Text("Modelar".to_owned()),
+    }];
+    library.add(other);
+    let mut called = library.fields("0002", "Modêlo", "Joana");
+    called.preferred_name = Some("Íris".to_owned());
+    library.add(called);
+    library.add(library.fields("0001", "Modelo", "João"));
+    let suggested = |text: &str, limit: usize| -> Vec<(String, Option<String>)> {
+        let found = library
+            .store
+            .suggest(elzevir_app::staff::StaffId(0), text, limit)
+            .unwrap();
+        found
+            .into_iter()
+            .map(|patron| (patron.cardnumber, patron.first_name))
+            .collect()
+    };
+    let (joao, iris) = (
+        ("0001".to_owned(), Some("João".to_owned())),
+        ("0002".to_owned(), Some("Íris".to_owned())),
+    );
+    assert_eq!(suggested("mode", 10), [joao.clone(), iris.clone()]);
+    assert_eq!(suggested("mode", 1), std::slice::from_ref(&joao));
+    assert_eq!(suggested("jo mod", 10).len(), 2);
+    assert_eq!(suggested("iris", 10), [iris]);
+    // The middle of a word, a card number, and the language of the index find nobody.
+    for text in [
+        "odelo",
+        "0001",
+        "",
+        "  ",
+        "\u{0}",
+        "fields : mode",
+        "mode OR outra",
+        "\"",
+        "*)",
+    ] {
+        assert!(suggested(text, 10).is_empty(), "{text}");
+    }
+    let only = library
+        .store
+        .suggest(elzevir_app::staff::StaffId(0), "mode", 10)
+        .unwrap();
+    assert_eq!(only[0].category_name, "Adulto");
+    assert_eq!(only[0].branch_name, None);
+    library
+        .store
+        .submit(WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Anexo".to_owned(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let two = library
+        .store
+        .suggest(elzevir_app::staff::StaffId(0), "mode", 10)
+        .unwrap();
+    assert_eq!(two[0].branch_name.as_deref(), Some("Central"));
+}
