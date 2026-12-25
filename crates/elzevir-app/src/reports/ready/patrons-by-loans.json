@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "show": {
+    "summary": {
+      "groups": [{"field": "patron.id"}, {"field": "patron.name"}],
+      "measures": [{"of": {"count": "id"}}],
+      "order": [{"by": {"measure": {"count": "id"}}, "descending": true}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "open", "is": "no"}},
+      {"where": {"field": "patron.id", "is": "present"}}
+    ]
+  },
+  "limit": 10
+}
