@@ -27,6 +27,7 @@ use elzevir_app::print_settings::{
     AdjustmentId, CardDesignId, LibraryImageId, PrintSettings, ServedImage, SheetId, StoredImage,
 };
 use elzevir_app::printing::{CardArt, LabelPrinter};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::card_design::{
     CardDesign, CardOrder, CardPlan, CardPrint, ImageSize, QrRefusal, card_print_plan,
 };
@@ -188,7 +189,7 @@ pub(crate) struct Read {
 fn read_all(
     batches: &dyn CardBatches,
     settings: &dyn PrintSettings,
-    source: Source,
+    (actor, source): (StaffId, Source),
     asked: CardPrintAsked,
 ) -> Result<Option<Read>, String> {
     let patrons = match source {
@@ -200,7 +201,9 @@ fn read_all(
         Source::Listed(patrons) if patrons.len() > MAX_PRINT => Vec::new(),
         Source::Listed(patrons) => patrons,
     };
-    let patrons = batches.card_data(&patrons).map_err(|e| e.to_string())?;
+    let patrons = batches
+        .card_data(actor, &patrons)
+        .map_err(|e| e.to_string())?;
     let defaults = batches.card_print_defaults().map_err(|e| e.to_string())?;
     let designs = settings.card_designs().map_err(|e| e.to_string())?;
     let sheets = settings.sheets().map_err(|e| e.to_string())?;
@@ -233,8 +236,9 @@ async fn opened(
     };
     let asked = params.asked();
     let source = source.clone();
+    let actor = session.identity.id;
     let read = tokio::task::spawn_blocking(move || {
-        read_all(batches.as_ref(), settings.as_ref(), source, asked)
+        read_all(batches.as_ref(), settings.as_ref(), (actor, source), asked)
     })
     .await;
     match read {

@@ -268,8 +268,9 @@ pub struct DonorLine {
 pub struct DonorQuery {
     /// Any part of the name, or the number; empty for all.
     pub text: String,
-    /// Whether the patrons among them are named (item 9).
-    pub sees_patrons: bool,
+    /// The account the patrons among them are named for, only those it sees (item 9); none
+    /// for one who may not see patrons.
+    pub names_for: Option<StaffId>,
     /// The page, from 0.
     pub page: usize,
 }

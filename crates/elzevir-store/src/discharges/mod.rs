@@ -501,10 +501,14 @@ impl Discharges for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
-    fn class_preview(&self, cards: &[String]) -> Result<ClassPreview, CirculationDeskError> {
+    fn class_preview(
+        &self,
+        actor: StaffId,
+        cards: &[String],
+    ) -> Result<ClassPreview, CirculationDeskError> {
         self.readers()
-            .read(|c| class::preview(c, cards))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .read(|c| class::preview(c, actor, cards))
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn classes(&self, page: usize) -> Result<(Vec<ClassRow>, usize), CirculationDeskError> {
