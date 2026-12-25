@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 20] = [
+const MOVED: [&str; 21] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -31,6 +31,7 @@ const MOVED: [&str; 20] = [
      WHERE patron_id = ?2 AND issued_at IS NULL AND closed_at IS NULL
        AND EXISTS (SELECT 1 FROM patron_discharges
                    WHERE patron_id = ?1 AND issued_at IS NULL AND closed_at IS NULL)",
+    "UPDATE offline_lines SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_discharges SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).

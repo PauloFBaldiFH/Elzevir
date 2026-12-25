@@ -952,7 +952,7 @@ async fn beside(
         messages,
         loans,
         claims,
-        sent_notices: crate::notice_center::patron_rows(state, id).await,
+        sent_notices: crate::notice_center::patron_rows(state, session.identity.id, id).await,
         serial_alerts,
         routing_lists,
     })
