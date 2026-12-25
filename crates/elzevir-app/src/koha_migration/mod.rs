@@ -67,6 +67,7 @@ mod return_claims;
 mod rules;
 mod search_filters;
 mod serials;
+mod shelf_pickup;
 mod source_servers;
 mod staff;
 mod suggestions;
@@ -262,6 +263,10 @@ pub struct KohaCategory {
     /// item 25a); left out of the record when they are, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub long_overdue_spared: bool,
+    /// Its patrons may pick a hold up where the title is on the shelf (holds.md, item 4.10);
+    /// left out of the record when not, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shelf_pickup_allowed: bool,
 }
 
 /// What restricted a migrated patron.
@@ -682,6 +687,8 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// The statuses below zero whose items fill no hold (holds.md, item 13).
+    pub statuses_without_holds: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
     pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.
@@ -948,16 +955,8 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
+    shelf_pickup::read(&tables.rows, &mut plan);
     Ok(plan)
-}
-
-/// What the labels and the cards are printed with, and the batches to print.
-fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
-    print_settings::read(rows, plan);
-    label_layouts::read(rows, plan);
-    card_layouts::read(rows, plan);
-    label_batches::read(rows, plan);
-    card_batches::read(rows, plan);
 }
 
 /// The tables of the serials module. The issues name the subscriptions.
@@ -978,6 +977,15 @@ fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     baskets::read(rows, plan);
     order_lines::read(rows, plan);
     order_claims::read(rows, plan);
+}
+
+/// The layouts and batches of the labels and the patron cards, and how they are printed.
+fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    print_settings::read(rows, plan);
+    label_layouts::read(rows, plan);
+    card_layouts::read(rows, plan);
+    label_batches::read(rows, plan);
+    card_batches::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
@@ -1115,6 +1123,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             self_renewal: self_renewal(row),
             ages: category_ages(row),
             long_overdue_spared: false,
+            shelf_pickup_allowed: false,
         },
         default,
     ))

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A first recipe for a verified batch, built from its headers and the key
-//! candidates of key discovery version 3.
+//! candidates of key discovery version 3 and the keys its source declares.
 //!
 //! The proposal writes structure only. Every mapping decision starts
 //! `pending`, and suggestions from evidence and the thesaurus stay beside
@@ -11,10 +11,12 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::{
-    Chosen, Decision, ForeignKey, KeyProblem, MAX_FOREIGN_KEYS, PENDING, Recipe, RecipeError,
+    Chosen, Decision, ForeignKey, KeyProblem, MAX_FOREIGN_KEYS, Member, PENDING, Recipe,
+    RecipeError,
     convert::{Staged, member, recipe},
 };
 use crate::import::{
+    declared_keys::MemberReference,
     evidence::keys::{Assessment, Inventory, Pair, pass},
     relations::Cardinality,
 };
@@ -116,6 +118,50 @@ pub struct Alternatives {
     pub options: Vec<Alternative>,
 }
 
+/// The keys that the source declares for one proposal member (ADR 0047).
+#[derive(Debug, Clone, Default)]
+pub struct Declared {
+    /// Its primary key.
+    pub primary: Option<Vec<usize>>,
+    /// Its foreign keys, in proposal numbering.
+    pub foreign: Vec<MemberReference>,
+}
+
+/// A foreign key of the draft that the source declares.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct DeclaredReference {
+    /// One-based child member.
+    pub member: usize,
+    /// Child positions, in comparison order.
+    pub columns: Vec<usize>,
+    /// What it refers to.
+    #[serde(flatten)]
+    pub reference: ParentKey,
+}
+
+/// A key of a parent member.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct ParentKey {
+    /// One-based parent member.
+    pub parent: usize,
+    /// Parent positions, aligned with the child's columns.
+    pub key: Vec<usize>,
+}
+
+/// A child key whose declared parent is not the one its values point to, or
+/// that is declared for several parents. None is written until chosen.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Disagreement {
+    /// One-based child member.
+    pub member: usize,
+    /// Child positions, in comparison order.
+    pub columns: Vec<usize>,
+    /// The parents that the source declares.
+    pub declared: Vec<ParentKey>,
+    /// The `candidate` parents of key discovery, with their evidence.
+    pub inferred: Vec<Alternative>,
+}
+
 /// The operator's choice of one offered parent for one child key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
@@ -171,6 +217,15 @@ pub struct Proposal {
     pub with_orphans: Vec<WithOrphans>,
     /// Ambiguous child keys and their parents, for the operator to choose.
     pub alternatives: Vec<Alternatives>,
+    /// Primary keys of the draft that the source declares.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub declared_primary: Vec<PrimaryCandidate>,
+    /// Foreign keys of the draft that the source declares.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub declared: Vec<DeclaredReference>,
+    /// Child keys on which the source and its values differ.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub disagreements: Vec<Disagreement>,
 }
 
 impl Proposal {
@@ -218,6 +273,17 @@ impl Proposal {
                     .options
                     .iter()
                     .any(|option| option.parent == choice.parent && option.key == choice.key)
+        }) || self.disagreements.iter().any(|differing| {
+            differing.member == choice.member
+                && differing.columns == choice.columns
+                && (differing
+                    .declared
+                    .iter()
+                    .any(|parent| parent.parent == choice.parent && parent.key == choice.key)
+                    || differing
+                        .inferred
+                        .iter()
+                        .any(|option| option.parent == choice.parent && option.key == choice.key))
         });
         if !offered {
             return Err(refused(KeyProblem::NotOffered));
@@ -250,21 +316,183 @@ impl Proposal {
     }
 }
 
+/// What says that one child key refers to a parent.
+#[derive(Default)]
+struct Found {
+    declared: Vec<ForeignKey>,
+    inferred: Vec<ForeignKey>,
+}
+
+/// The references of the proposal, by child member and columns.
+type References = BTreeMap<(usize, Vec<usize>), Found>;
+
+fn references(declared: &[Declared], candidates: &[&Pair]) -> References {
+    let mut references = References::new();
+    let mut add = |member: usize, reference: ForeignKey, stated: bool| {
+        let found = references
+            .entry((member, reference.columns.clone()))
+            .or_default();
+        let list = if stated {
+            &mut found.declared
+        } else {
+            &mut found.inferred
+        };
+        if !list.contains(&reference) {
+            list.push(reference);
+        }
+    };
+    let reference = |columns, member, key| ForeignKey {
+        columns,
+        member,
+        key,
+        orphans: None,
+        chosen: None,
+    };
+    for (index, member) in declared.iter().enumerate() {
+        for MemberReference {
+            columns,
+            member,
+            key,
+        } in member.foreign.clone()
+        {
+            add(index + 1, reference(columns, member, key), true);
+        }
+    }
+    for pair in candidates {
+        let columns = pair.child.components().collect();
+        let key = pair.parent.components().collect();
+        add(
+            pair.child.member,
+            reference(columns, pair.parent.member, key),
+            false,
+        );
+    }
+    references
+}
+
+/// What a proposal writes and what it leaves to the operator.
+#[derive(Default)]
+struct Settled {
+    unwritten: Vec<Unwritten>,
+    declared: Vec<DeclaredReference>,
+    disagreements: Vec<Disagreement>,
+}
+
+/// Writes the references that nothing contradicts into `members`.
+fn settle(
+    members: &mut [Member],
+    references: References,
+    inventories: &[Inventory],
+) -> Result<Settled, RecipeError> {
+    let mut settled = Settled::default();
+    for ((child, columns), found) in references {
+        let (reference, stated) = match (found.declared.as_slice(), found.inferred.as_slice()) {
+            ([only], inferred) if inferred.is_empty() || inferred.contains(only) => (only, true),
+            ([], [only]) => (only, false),
+            ([], _) => {
+                settled.unwritten.push(Unwritten {
+                    member: child,
+                    columns,
+                    reason: Left::SeveralParents,
+                });
+                continue;
+            }
+            _ => {
+                settled
+                    .disagreements
+                    .push(disagreement(child, columns, &found, inventories));
+                continue;
+            }
+        };
+        let member = child
+            .checked_sub(1)
+            .and_then(|index| members.get_mut(index))
+            .ok_or(RecipeError::MissingMember { member: child })?;
+        if member.foreign_keys.as_ref().map_or(0, Vec::len) >= MAX_FOREIGN_KEYS {
+            settled.unwritten.push(Unwritten {
+                member: child,
+                columns,
+                reason: Left::Limit,
+            });
+            continue;
+        }
+        if stated {
+            settled.declared.push(DeclaredReference {
+                member: child,
+                columns,
+                reference: parent_key(reference),
+            });
+        }
+        member
+            .foreign_keys
+            .get_or_insert_with(Vec::new)
+            .push(reference.clone());
+    }
+    Ok(settled)
+}
+
+fn parent_key(reference: &ForeignKey) -> ParentKey {
+    ParentKey {
+        parent: reference.member,
+        key: reference.key.clone(),
+    }
+}
+
+fn disagreement(
+    member: usize,
+    columns: Vec<usize>,
+    found: &Found,
+    inventories: &[Inventory],
+) -> Disagreement {
+    let inferred = inventories
+        .iter()
+        .flat_map(|inventory| &inventory.pairs)
+        .filter(|pair| pair.child.member == member && pair.child.components().eq(columns.clone()))
+        .map(alternative)
+        .filter(|option| {
+            found
+                .inferred
+                .iter()
+                .any(|reference| reference.member == option.parent && reference.key == option.key)
+        })
+        .collect();
+    Disagreement {
+        member,
+        columns,
+        declared: found.declared.iter().map(parent_key).collect(),
+        inferred,
+    }
+}
+
+/// [`propose_declared`] for a source that declares no key.
+/// # Errors
+/// As [`propose_declared`].
+pub fn propose(
+    staged: &[Staged<'_>],
+    inventories: &[Inventory],
+    subject: usize,
+) -> Result<Proposal, RecipeError> {
+    propose_declared(staged, inventories, &[], subject)
+}
+
 /// Proposes a draft for the members of one verified batch, in manifest
-/// order, from the inventories that key discovery wrote for them.
+/// order, from the inventories that key discovery wrote for them and the
+/// keys that their source declares, one [`Declared`] per member.
 ///
-/// Only `candidate` pairs become structure: a pair that is ambiguous,
-/// incompatible or unmapped is evidence for the operator. A
+/// Only declared keys and `candidate` pairs become structure: a pair that is
+/// ambiguous, incompatible or unmapped is evidence for the operator. A
 /// `candidate_with_orphans` pair is listed in `with_orphans` and never
-/// preselected (ADR 0022). `subject` is
-/// the one-based member whose rows describe the catalog.
+/// preselected (ADR 0022). A child key whose declared parent is not among
+/// its `candidate` ones is listed in `disagreements` and not written (ADR
+/// 0047). `subject` is the one-based member whose rows describe the catalog.
 /// # Errors
 /// Refuses an inventory from another key discovery version, and any draft
 /// that fails the recipe's own validation, such as a pair naming a member
 /// outside the batch or a subject out of range.
-pub fn propose(
+pub fn propose_declared(
     staged: &[Staged<'_>],
     inventories: &[Inventory],
+    declared: &[Declared],
     subject: usize,
 ) -> Result<Proposal, RecipeError> {
     if inventories
@@ -273,62 +501,29 @@ pub fn propose(
     {
         return Err(RecipeError::Engine);
     }
-    let with_orphans = with_orphans(inventories);
-    let alternatives = alternatives(inventories);
     let candidates: Vec<&Pair> = inventories
         .iter()
         .flat_map(|inventory| &inventory.pairs)
         .filter(|pair| matches!(pair.assessment, Assessment::Candidate))
         .collect();
-    let mut parents: BTreeMap<(usize, Vec<usize>), Vec<ForeignKey>> = BTreeMap::new();
-    for pair in &candidates {
-        let reference = ForeignKey {
-            columns: pair.child.components().collect(),
-            member: pair.parent.member,
-            key: pair.parent.components().collect(),
-            orphans: None,
-            chosen: None,
-        };
-        let found = parents
-            .entry((pair.child.member, reference.columns.clone()))
-            .or_default();
-        if !found.contains(&reference) {
-            found.push(reference);
-        }
-    }
+    let references = references(declared, &candidates);
+    let mut alternatives = alternatives(inventories);
+    // The source already says what these refer to.
+    alternatives.retain(|key| {
+        references
+            .get(&(key.member, key.columns.clone()))
+            .is_none_or(|found| found.declared.is_empty())
+    });
     let mut members: Vec<_> = staged.iter().map(member).collect();
-    let mut unwritten = Vec::new();
-    for ((child, columns), mut references) in parents {
-        let reason = if references.len() > 1 {
-            Some(Left::SeveralParents)
-        } else {
-            let foreign = child
-                .checked_sub(1)
-                .and_then(|index| members.get(index))
-                .and_then(|member| member.foreign_keys.as_ref())
-                .map_or(0, Vec::len);
-            (foreign >= MAX_FOREIGN_KEYS).then_some(Left::Limit)
-        };
-        match (reason, references.pop()) {
-            (None, Some(reference)) => {
-                let Some(member) = child
-                    .checked_sub(1)
-                    .and_then(|index| members.get_mut(index))
-                else {
-                    return Err(RecipeError::MissingMember { member: child });
-                };
-                member
-                    .foreign_keys
-                    .get_or_insert_with(Vec::new)
-                    .push(reference);
-            }
-            (reason, _) => unwritten.push(Unwritten {
-                member: child,
-                columns,
-                reason: reason.unwrap_or(Left::SeveralParents),
-            }),
-        }
+    let mut declared_primary = Vec::new();
+    for (index, (member, keys)) in members.iter_mut().zip(declared).enumerate() {
+        member.primary_key.clone_from(&keys.primary);
+        declared_primary.extend(keys.primary.clone().map(|columns| PrimaryCandidate {
+            member: index + 1,
+            columns,
+        }));
     }
+    let settled = settle(&mut members, references, inventories)?;
     let mut primary_candidates: Vec<PrimaryCandidate> = candidates
         .iter()
         .filter(|pair| {
@@ -339,6 +534,7 @@ pub fn propose(
             member: pair.parent.member,
             columns: pair.parent.components().collect(),
         })
+        .filter(|candidate| !declared_primary.contains(candidate))
         .collect();
     primary_candidates.sort_by(|a, b| (a.member, &a.columns).cmp(&(b.member, &b.columns)));
     primary_candidates.dedup();
@@ -357,10 +553,26 @@ pub fn propose(
     Ok(Proposal {
         recipe,
         primary_candidates,
-        unwritten,
-        with_orphans,
+        unwritten: settled.unwritten,
+        with_orphans: with_orphans(inventories),
         alternatives,
+        declared_primary,
+        declared: settled.declared,
+        disagreements: settled.disagreements,
     })
+}
+
+fn alternative(pair: &Pair) -> Alternative {
+    Alternative {
+        parent: pair.parent.member,
+        key: pair.parent.components().collect(),
+        matched: pair.matched,
+        orphans: pair.orphans,
+        orphan_values: pair.orphan_values,
+        weight: pair.weight,
+        cardinality: pair.cardinality,
+        competing: pair.competing,
+    }
 }
 
 /// The `candidate_with_orphans` pairs of every inventory, for the operator.
@@ -409,16 +621,7 @@ fn alternatives(inventories: &[Inventory]) -> Vec<Alternatives> {
         if settled.iter().any(|(m, c)| *m == member && *c == columns) {
             continue;
         }
-        let option = Alternative {
-            parent: pair.parent.member,
-            key: pair.parent.components().collect(),
-            matched: pair.matched,
-            orphans: pair.orphans,
-            orphan_values: pair.orphan_values,
-            weight: pair.weight,
-            cardinality: pair.cardinality,
-            competing: pair.competing,
-        };
+        let option = alternative(pair);
         let entry = keys
             .entry((member, columns.clone()))
             .or_insert_with(|| Alternatives {

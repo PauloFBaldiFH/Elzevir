@@ -825,6 +825,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetSelfRenewal { .. } => "patrons.set_category_self_renewal",
         CategoryChange::SetAges { .. } => "patrons.set_category_ages",
         CategoryChange::SetLongOverdue { .. } => "patrons.set_category_long_overdue",
+        CategoryChange::SetShelfPickup { .. } => "patrons.set_category_shelf_pickup",
     }
 }
 
