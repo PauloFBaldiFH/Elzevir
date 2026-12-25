@@ -10,6 +10,7 @@ pub mod explanation;
 pub mod file;
 pub mod guided;
 pub mod institution;
+pub mod kept;
 pub mod model;
 pub mod panel;
 pub mod projections;
@@ -264,7 +265,7 @@ pub struct ReturnLine {
 pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
-pub trait ReportReader: Send + Sync {
+pub trait ReportReader: kept::KeptReports {
     /// One page of a block report with its total, both from one snapshot, as this operator
     /// may read it now.
     ///

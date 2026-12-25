@@ -1,0 +1,12 @@
+<section class="order-sheet" aria-labelledby="order-sheet-title">
+  <h2 id="order-sheet-title">{{ t.get("order-sheet-title") }}</h2>
+  <form class="currency-form" method="get" action="{{ sheet.action }}">
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("order-sheet-model") }}</span><select name="modelo"><option value="">{{ t.get("order-sheet-standard") }}</option>{% for choice in sheet.models %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}</select></label>
+      <label class="currency-field"><span>{{ t.get("order-sheet-format") }}</span><select name="formato"><option value="">{{ t.get("order-sheet-format-model") }}</option>{% for choice in sheet.formats %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="form-hint">{{ t.get("order-sheet-hint") }}</p>
+    <div class="currency-buttons"><button type="submit">{{ t.get("order-sheet-download") }}</button>{% if sheet.keeps_models %} <a class="currency-link" href="/equipe/aquisicao/modelos-de-planilha">{{ t.get("order-sheet-models-title") }}</a>{% endif %}</div>
+  </form>
+  {% if let Some(back) = sheet.back %}<p><a class="currency-link" href="{{ back }}">{{ t.get("order-sheet-back-title") }}</a></p>{% endif %}
+</section>

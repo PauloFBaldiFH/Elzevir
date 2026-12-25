@@ -5,6 +5,8 @@
 mod account_tests;
 #[cfg(test)]
 mod branch_tests;
+#[cfg(test)]
+mod census_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
@@ -24,6 +26,8 @@ mod fund_orders;
 mod gifts;
 #[cfg(test)]
 mod hold_tests;
+#[cfg(test)]
+mod hostile_tests;
 pub(crate) mod library;
 #[cfg(test)]
 mod loan_tests;

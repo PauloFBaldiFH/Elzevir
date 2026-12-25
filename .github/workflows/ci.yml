@@ -135,6 +135,9 @@ jobs:
       - name: Check that a book is ordered from a source and received by its code in Chromium and Firefox
         working-directory: e2e
         run: npm run receive-by-book -- ../target/debug/elzevir chromium firefox
+      - name: Check that a basket's spreadsheet goes out and comes back changed in Chromium and Firefox
+        working-directory: e2e
+        run: npm run order-sheets -- ../target/debug/elzevir chromium firefox
       - name: Check that a subscription's relation map is drawn, listed and walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run relation-map -- ../target/debug/elzevir chromium firefox
@@ -234,6 +237,9 @@ jobs:
       - name: Check that each visitor of the OPAC reads their own language in Chromium and Firefox
         working-directory: e2e
         run: npm run visitor-language -- ../target/debug/elzevir chromium firefox
+      - name: Check that a reader copies the reference of a record in Chromium and Firefox
+        working-directory: e2e
+        run: npm run opac-cite -- ../target/debug/elzevir chromium firefox
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox

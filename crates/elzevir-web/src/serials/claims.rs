@@ -501,11 +501,11 @@ async fn written(
     let text = blocking(move || claims.claim_text().ok())
         .await
         .ok_or_else(unavailable)?
-        .unwrap_or_else(|| built_in_text(t, NoticeTextKind::Claim));
+        .unwrap_or_else(|| built_in_text(state.library_texts(), NoticeTextKind::Claim));
     let lines: Vec<String> = prepared
         .lines
         .iter()
-        .map(|line| mail_line(t, &read, line))
+        .map(|line| mail_line(state.library_texts(), &read, line))
         .collect();
     let message = prepared.message(&text, &lines);
     Ok((prepared, message))

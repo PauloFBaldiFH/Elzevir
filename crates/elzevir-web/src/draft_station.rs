@@ -77,7 +77,7 @@ impl Drafts {
     }
 
     /// The search kept under `key`, or a new one when there is none (any more).
-    fn search(&self, key: &str) -> Option<String> {
+    pub(crate) fn search(&self, key: &str) -> Option<String> {
         let now = Instant::now();
         // A poisoned list still holds whole entries: each push and pop is one step.
         let mut searches = self.searches.lock().unwrap_or_else(PoisonError::into_inner);
@@ -152,12 +152,12 @@ impl Drafts {
 }
 
 /// Whose answer joins the lines of a search.
-struct Answered {
-    server: ServerId,
-    name: String,
-    page: u32,
+pub(crate) struct Answered {
+    pub(crate) server: ServerId,
+    pub(crate) name: String,
+    pub(crate) page: u32,
     /// Whether it takes the place of the one this page had.
-    again: bool,
+    pub(crate) again: bool,
 }
 
 /// The query string of one source's answer (item 7).
@@ -362,7 +362,7 @@ async fn result(
 
 /// The station's view of an answer whose drafts join the lines of the search `key`, and
 /// what changed in the lines. Without a search they stay with the answer.
-fn in_lines(
+pub(crate) fn in_lines(
     state: &AppState,
     drafts: &Drafts,
     key: Option<&str>,
@@ -438,6 +438,13 @@ fn library_notes(state: &AppState, drafts: &Drafts, record: &LineRecord) -> Vec<
 
 fn library_note(found: InLibrary) -> LibraryNote {
     let work = found.work.id.0;
+    let beside = format!("/equipe/acervo/instancia/{}/comparar", found.instance.0);
+    let comparison = match found.tie {
+        Tie::SameInstance => Some(beside),
+        // Another Instance of the same Work: only the Work is one with it.
+        Tie::SameWork | Tie::LanguageUnsaid | Tie::TitleOnly => Some(format!("{beside}?so=obra")),
+        Tie::OtherLanguage => None,
+    };
     let (why_key, offer) = match found.tie {
         Tie::SameInstance => ("draft-tie-instance", None),
         Tie::SameWork => (
@@ -475,6 +482,7 @@ fn library_note(found: InLibrary) -> LibraryNote {
             .join(" · "),
         page: family_page(found.work.family),
         offer,
+        comparison,
     }
 }
 

@@ -1,0 +1,118 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/no_renewal.pl
+# rules	location	collection	item type	lost	damaged	withdrawn	not for loan	on-site	renewal	with override
+none	-	-	T	0	0	0	0	0	yes	yes
+none	A	-	T	0	0	0	0	0	yes	yes
+none	B	B	T	0	0	0	0	0	yes	yes
+none	A	B	T	0	1	0	0	0	yes	yes
+none	-	A	T	1	0	0	-1	0	yes	yes
+none	B	A	T	0	2	1	1	0	yes	yes
+location: [A]	-	-	T	0	0	0	0	0	yes	yes
+location: [A]	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A]	B	B	T	0	0	0	0	0	yes	yes
+location: [A]	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A]	-	A	T	1	0	0	-1	0	yes	yes
+location: [A]	B	A	T	0	2	1	1	0	yes	yes
+location: [NULL]	-	-	T	0	0	0	0	0	yes	yes
+location: [NULL]	A	-	T	0	0	0	0	0	yes	yes
+location: [NULL]	B	B	T	0	0	0	0	0	yes	yes
+location: [NULL]	A	B	T	0	1	0	0	0	yes	yes
+location: [NULL]	-	A	T	1	0	0	-1	0	yes	yes
+location: [NULL]	B	A	T	0	2	1	1	0	yes	yes
+location: [A,null]	-	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A,null]	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A,null]	B	B	T	0	0	0	0	0	yes	yes
+location: [A,null]	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A,null]	-	A	T	1	0	0	-1	0	item_denied_renewal	item_denied_renewal
+location: [A,null]	B	A	T	0	2	1	1	0	yes	yes
+location: [Null]	-	-	T	0	0	0	0	0	yes	yes
+location: [Null]	A	-	T	0	0	0	0	0	yes	yes
+location: [Null]	B	B	T	0	0	0	0	0	yes	yes
+location: [Null]	A	B	T	0	1	0	0	0	yes	yes
+location: [Null]	-	A	T	1	0	0	-1	0	yes	yes
+location: [Null]	B	A	T	0	2	1	1	0	yes	yes
+location: [A, '~']	-	-	T	0	0	0	0	0	yes	yes
+location: [A, '~']	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A, '~']	B	B	T	0	0	0	0	0	yes	yes
+location: [A, '~']	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+location: [A, '~']	-	A	T	1	0	0	-1	0	yes	yes
+location: [A, '~']	B	A	T	0	2	1	1	0	yes	yes
+location:;  -	-	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location:;  -	A	-	T	0	0	0	0	0	yes	yes
+location:;  -	B	B	T	0	0	0	0	0	yes	yes
+location:;  -	A	B	T	0	1	0	0	0	yes	yes
+location:;  -	-	A	T	1	0	0	-1	0	item_denied_renewal	item_denied_renewal
+location:;  -	B	A	T	0	2	1	1	0	yes	yes
+ccode: [B]	-	-	T	0	0	0	0	0	yes	yes
+ccode: [B]	A	-	T	0	0	0	0	0	yes	yes
+ccode: [B]	B	B	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+ccode: [B]	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+ccode: [B]	-	A	T	1	0	0	-1	0	yes	yes
+ccode: [B]	B	A	T	0	2	1	1	0	yes	yes
+ccode: [~]	-	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+ccode: [~]	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+ccode: [~]	B	B	T	0	0	0	0	0	yes	yes
+ccode: [~]	A	B	T	0	1	0	0	0	yes	yes
+ccode: [~]	-	A	T	1	0	0	-1	0	yes	yes
+ccode: [~]	B	A	T	0	2	1	1	0	yes	yes
+itype: [T]	-	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+itype: [T]	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+itype: [T]	B	B	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+itype: [T]	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+itype: [T]	-	A	T	1	0	0	-1	0	item_denied_renewal	item_denied_renewal
+itype: [T]	B	A	T	0	2	1	1	0	item_denied_renewal	item_denied_renewal
+itype: [B]	-	-	T	0	0	0	0	0	yes	yes
+itype: [B]	A	-	T	0	0	0	0	0	yes	yes
+itype: [B]	B	B	T	0	0	0	0	0	yes	yes
+itype: [B]	A	B	T	0	1	0	0	0	yes	yes
+itype: [B]	-	A	T	1	0	0	-1	0	yes	yes
+itype: [B]	B	A	T	0	2	1	1	0	yes	yes
+itemlost: [1]	-	-	T	0	0	0	0	0	yes	yes
+itemlost: [1]	A	-	T	0	0	0	0	0	yes	yes
+itemlost: [1]	B	B	T	0	0	0	0	0	yes	yes
+itemlost: [1]	A	B	T	0	1	0	0	0	yes	yes
+itemlost: [1]	-	A	T	1	0	0	-1	0	item_denied_renewal	item_denied_renewal
+itemlost: [1]	B	A	T	0	2	1	1	0	yes	yes
+damaged: [1]	-	-	T	0	0	0	0	0	yes	yes
+damaged: [1]	A	-	T	0	0	0	0	0	yes	yes
+damaged: [1]	B	B	T	0	0	0	0	0	yes	yes
+damaged: [1]	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+damaged: [1]	-	A	T	1	0	0	-1	0	yes	yes
+damaged: [1]	B	A	T	0	2	1	1	0	yes	yes
+withdrawn: [1]	-	-	T	0	0	0	0	0	yes	yes
+withdrawn: [1]	A	-	T	0	0	0	0	0	yes	yes
+withdrawn: [1]	B	B	T	0	0	0	0	0	yes	yes
+withdrawn: [1]	A	B	T	0	1	0	0	0	yes	yes
+withdrawn: [1]	-	A	T	1	0	0	-1	0	yes	yes
+withdrawn: [1]	B	A	T	0	2	1	1	0	item_denied_renewal	item_denied_renewal
+notforloan: [-1]	-	-	T	0	0	0	0	0	yes	yes
+notforloan: [-1]	A	-	T	0	0	0	0	0	yes	yes
+notforloan: [-1]	B	B	T	0	0	0	0	0	yes	yes
+notforloan: [-1]	A	B	T	0	1	0	0	0	yes	yes
+notforloan: [-1]	-	A	T	1	0	0	-1	0	item_denied_renewal	item_denied_renewal
+notforloan: [-1]	B	A	T	0	2	1	1	0	yes	yes
+ccode: [B];damaged: [1]	-	-	T	0	0	0	0	0	yes	yes
+ccode: [B];damaged: [1]	A	-	T	0	0	0	0	0	yes	yes
+ccode: [B];damaged: [1]	B	B	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+ccode: [B];damaged: [1]	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+ccode: [B];damaged: [1]	-	A	T	1	0	0	-1	0	yes	yes
+ccode: [B];damaged: [1]	B	A	T	0	2	1	1	0	yes	yes
+location:;  - A;  - B	-	-	T	0	0	0	0	0	yes	yes
+location:;  - A;  - B	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location:;  - A;  - B	B	B	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location:;  - A;  - B	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+location:;  - A;  - B	-	A	T	1	0	0	-1	0	yes	yes
+location:;  - A;  - B	B	A	T	0	2	1	1	0	item_denied_renewal	item_denied_renewal
+location: ['A']	-	-	T	0	0	0	0	0	yes	yes
+location: ['A']	A	-	T	0	0	0	0	0	item_denied_renewal	item_denied_renewal
+location: ['A']	B	B	T	0	0	0	0	0	yes	yes
+location: ['A']	A	B	T	0	1	0	0	0	item_denied_renewal	item_denied_renewal
+location: ['A']	-	A	T	1	0	0	-1	0	yes	yes
+location: ['A']	B	A	T	0	2	1	1	0	yes	yes
+nosuchcolumn: [A]	-	-	T	0	0	0	0	0	yes	yes
+nosuchcolumn: [A]	A	-	T	0	0	0	0	0	yes	yes
+nosuchcolumn: [A]	B	B	T	0	0	0	0	0	yes	yes
+nosuchcolumn: [A]	A	B	T	0	1	0	0	0	yes	yes
+nosuchcolumn: [A]	-	A	T	1	0	0	-1	0	yes	yes
+nosuchcolumn: [A]	B	A	T	0	2	1	1	0	yes	yes
+none	-	-	T	0	0	0	0	1	onsite_checkout	onsite_checkout
+location: [NULL]	-	-	T	0	0	0	0	1	onsite_checkout	onsite_checkout

@@ -149,6 +149,11 @@ Tests of items 22 to 22d: `crates/elzevir-app/src/source_servers/reach.rs` (whic
 24a. **Order.** The lines go from the most complete to the least. They enter their place as the answers come. The line that has the focus never moves, and an answer moves no focus.
 24b. **What stays with each server.** Its line in the search keeps its total, what it left out, **Next page** and **Ask again**. A next page joins the same list, and an answer asked again takes the place of what that page had brought. The lines are kept with the drafts, for two hours, in memory.
 25. The chosen line shows its Work and its Instance, each beside what the library has: equal, only here, only there, or different.
+25a. **Compare and complete** stands beside each entry of item 26a, except the one in another language, and opens the two records side by side under the line. The Instance is compared only when it is the same one (item 26a.1); with another edition, only the Work is. Each row is one part, with the two values and how they stand. The titles, the order of the parts and the texts are those of the record form, and a part neither record has is left out. The administrative data of the record found is not a part.
+   1. Texts and headings that differ only in case, accents or punctuation are equal, and so are the two forms of one ISBN and an abbreviated form of a contributor's name.
+   2. A part can be marked when completing it erases nothing: it is empty here, or it is a list (contributors, languages, subjects, identifiers, notes) and the record found has values it lacks. Those values say so. Nothing comes marked, and **Mark everything that can be added** marks the block.
+   3. Two different texts, such as two summaries or two dates, only show. The cataloger who prefers the other one changes it in the form of the block.
+25b. By keyboard, the arrows reach **Compare and complete**, which opens and takes the focus, and `Esc` goes back to it. With marks not added yet, the first `Esc` says so and the second closes. An answer that changes the line keeps the open comparison, its marks and the focus.
 26. **Suggested Work.** The same identifier of Work is strong. The same main contributor, title and language is likely. The title alone is weak and is never preselected. Another language is another expression of the family, not the same Work. The reason is always shown, and no link happens without the cataloger.
 26a. **What the line says.** Under the record that represents it, a line lists what this catalog has, at most five entries, the strongest first, each with its reason, its title, contributor and date, and a link that opens its family in a new tab:
    1. **Already in this catalog:** an Instance with the same ISBN or ISSN, or one copied before from the same source with the same control number. No Work is then suggested, since the record is that Instance.
@@ -156,13 +161,17 @@ Tests of items 22 to 22d: `crates/elzevir-app/src/source_servers/reach.rs` (whic
    3. **Same title and author, language not stated** by one of them.
    4. **Same title and author in another language:** another expression of the family. It is never offered as the same Work.
    5. **Same title only,** when one of them names no contributor. A stored Work with another main contributor is a namesake and is not listed.
-26b. Titles and contributors read the same as in [record creation](record-creation.md), item 31. The codes `und`, `mul` and `zxx` state no language. A MARC record carries no identifier of its Work, so the strong tie of item 26 comes with BIBFRAME records (`CC5-01`). A look-up that fails says nothing.
-27. The cataloger brings **both**, **only the Instance** under the chosen Work, or **only the Work**. With an Instance, one box also opens an Item draft with an empty barcode.
+26b. Titles and contributors read the same as in [record creation](record-creation.md), item 31. The codes `und`, `mul` and `zxx` state no language. A MARC record carries no identifier of its Work, so the strong tie of item 26 comes with the addresses of BIBFRAME Works (`CC5-02`). A look-up that fails says nothing.
+27. The cataloger brings **both**, **only the Instance** under the chosen Work, or **only the Work**. With an Instance, one box also opens its Items (item 27d).
 27a. **By keyboard**, on a line: `1` brings both, and `2` only the Instance, which works only when the line has a Work of item 26a.2. The other suggestions take a press of their own button.
 27b. **Only the Instance** opens the form of a new Instance of that Work, filled from the record, and says which Work it is and that the Work does not change. The Work, its contributors and its subjects are not touched. The source record and its origin are kept with the Instance, as for a new family. The same goes for "Add as Instance of this Work" after the warning of [record creation](record-creation.md), item 34, when the form came from a draft.
 27c. **As another Work of this family** opens the "+ Work" form beside the stored Work ([record creation](record-creation.md), items 23 to 28), filled from the record, and the cataloger says how the two are related.
+27d. **The Item.** A form filled from a draft has the box **Open its Items next**. Marked, the page that shows the new Instance opens its Items grid with an empty barcode, waiting for a reading, as in a pile ([pile cataloging](pile-cataloging.md), item 9). Nothing is stored until the grid is saved. The box keeps its last state in the browser tab, and does not show in a pile, where the Items always open.
 28. An Instance the library already has is said so first, with its link. Bringing it anyway passes through the warning of [record creation](record-creation.md), item 29, because one ISBN is at times printed in two books. The panel offers to complete it (`CC4-03`).
 29. Completing adds only the marked fields, erases nothing, goes through the block's own command with its `row_version`, and shows in the History.
+   1. The Work and the Instance have a button each. Both are saved by the command of their own block, so one may be completed and the other not.
+   2. What is added comes from the draft the server keeps, never from the page, which sends only the names of the parts. A stored value stays as it is, before the ones added, and an added contributor is never a second main one.
+   3. If someone changed the block meanwhile, nothing is added: the page says so and shows it as it is now. The last completion can be undone, as any other change of the block ([undo](undo.md)).
 30. A Work brought alone keeps its source record and origin.
 31. The panel follows the [interaction patterns](../interface/interaction-patterns.md). `Esc` returns without discarding marks in silence.
 
@@ -172,10 +181,27 @@ Tests of items 23 to 24b: `crates/elzevir-app/src/draft_lines/tests.rs` (what jo
 
 ## 6. BIBFRAME and last resorts (`CC5-01`, `CC5-02`)
 
-32. An SRU server may be asked for a BIBFRAME schema (`bibframe2` at the Library of Congress, `lc_bf_instance` in Alma), confirmed by its `explain`. The answer is RDF/XML, read without a DTD, without fetching anything it cites, and within limits of size, depth and number of statements.
-33. Work and Instance arrive separate. Statements with no place in the model go to the gap list and stay in the kept record.
-34. The cataloger may paste the address of a record. Elzevir asks for RDF there under the rules of items 14, 18 and 22.
+32. An SRU server may be asked for a BIBFRAME schema (`bibframe2` at the Library of Congress, `lc_bf_instance` in Alma), written in the server's record schema; the test of the server says when no record comes that way. The answer is RDF/XML, read without a DTD, without fetching anything it cites, and within limits of size, depth and number of statements.
+32a. **Limits of the document.** At most 2 MiB, 64 elements deep and 50,000 elements. A document with a DTD is refused whole, so no entity is ever expanded. An address the document cites is text: nothing is fetched.
+33. **Work and Instance arrive separate**, each with what the source says of it. A resource described elsewhere in the same document is read where it is cited, within the same limits.
+33a. **Which one is the record.** The first Instance that no relation cites, with its Work. The Instances and Works named only as related, such as the online version of a printed book, stay inside the relation. An answer that describes an Instance and not its Work gives the Work the title of the Instance and nothing else.
+33b. **What is read as a MARC record would be**, so that the two kinds of answer join in one line (item 23) and tie to the same stored Work (item 26). The shape read is the one the Library of Congress converter writes (`marc2bibframe2`), and also the plain one of the ontology:
+   - the title is the main title, its parts, and ` : ` before the subtitle; a Work titled so keeps the title proper alone, as in the [MARC21 mapping](marc21-mapping.md), section 1.5;
+   - the publication comes from `bflc:simplePlace`, `simpleAgent` and `simpleDate`, or from the labels of place and agent, and the coded date and country stay a statement;
+   - the numbers that the source marks as cancelled or wrong stay out;
+   - the series, stated or as a relation, is the series of the Instance; a contents note on the Work is a note of the Instance; the note inside an extent is a note of the Instance;
+   - an agent or a subject keeps the address of its authority record, or of the thing itself, except when the address belongs to the record read. The parts of its name come from its MADS elements or from `bflc:marcKey`. A subject that states no source takes the list its address belongs to, such as `lcgft`.
+33c. **What has no place.** A BIBFRAME property the model does not take is not stored, and the form names it: "Not brought". Administrative metadata and other vocabularies are not named. The document as received is kept with the Instance, as a UNIMARC record is, so nothing is lost.
+34. **The record at an address.** Under the search, "Read the record at an address" takes the address of one record in any catalog that publishes linked data. The record joins the lines of the search, says the host it came from, and is brought, compared and completed as any other (items 23 to 31). Its origin is `address:<host>`. Reading another address takes the place of this one.
+34a. **What is asked for.** RDF/XML, then Turtle, then MARCXML, in one request to the address, within the limits of item 32a, and one to each address of item 34b. Nothing else that the record cites is fetched. All of them have 20 seconds together, with the limits of item 14 for each step. Only public addresses are read (item 22), with no exception, and a redirection is followed as in item 19.
+34b. **The Work and the Instance apart.** Catalogs such as the Library of Congress give each one its own address. When the Instance only names its Work, the address of the Work is asked for too. When the address is of a Work, its first three Instances are asked for, and each one is a line. An address of another host is not asked for: the record then has what the first document says. The document kept is the one of the Instance, which cites the other.
+34c. **What is refused** says why: a text that is no `http` or `https` address, one with a login in it, an address inside a private network, a site that did not answer, one that has no record there, and a page or a document that describes no book. Nothing is counted in the health of the servers (item 21), since the address is of none of them.
+34d. The log says only that an address was asked for, how it ended and how long it took, never which one.
 35. When no server has the ISBN, Open Library and Crossref may be asked, only while cataloging and never in the OPAC. Their limits are respected, and the draft says it is a basic record.
+
+Tests of items 32 to 33c: `crates/elzevir-app/src/rdf/foreign/tests.rs` (the same book from its MARC record and from its BIBFRAME), `crates/elzevir-app/src/received_record.rs`, `crates/elzevir-sources/tests/sru.rs` (the answer of a server, with and without `rdf:RDF`), and the fuzzing target `rdf_xml`.
+
+Tests of items 34 to 34d: `crates/elzevir-app/src/record_address.rs` (what is an address, and what else is asked for), `crates/elzevir-sources/tests/address.rs` (a simulated site), `crates/elzevir-web/tests/staff_catalog/address.rs` (the lines and each refusal), and `e2e/source-search.mjs`.
 
 ## 7. Discovery (`CC6-01`, `CC6-02`)
 

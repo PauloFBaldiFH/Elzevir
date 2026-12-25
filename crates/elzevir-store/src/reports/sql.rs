@@ -33,7 +33,7 @@ use rusqlite::limits::Limit;
 use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, Error, ErrorCode, PrepFlags, Statement, params_from_iter};
 
-use super::run::{self, Account, Closed};
+use super::run::{self, Closed};
 
 /// The columns a statement reads of each relation.
 type Reads = Vec<(EntityId, Vec<&'static str>)>;
@@ -161,21 +161,15 @@ impl Copied {
         let deadline = Instant::now() + limit;
         until(&mut library, deadline).map_err(database)?;
         let tx = library.transaction().map_err(database)?;
-        let Account {
-            permissions,
-            branches,
-            names,
-            funds: usable,
-        } = run::account(&tx, operator, needed).map_err(|error| match error {
+        let granted = run::account(&tx, operator, |held| {
+            needed.iter().all(|one| held.contains(one))
+        })
+        .map_err(|error| match error {
             Closed::NotAllowed => SqlError::NotAllowed,
             Closed::Unavailable(error) => SqlError::Unavailable(error),
             Closed::Database(error) => database(error),
         })?;
-        let access = Access {
-            branches: &branches,
-            permissions: &permissions,
-            funds: &usable,
-        };
+        let access = granted.access();
         let open = published(access);
         let reads = learn(query, &open, deadline)
             .map_err(|error| explained(query, access, deadline, error))?;
@@ -198,7 +192,7 @@ impl Copied {
         Ok(Self {
             db,
             limit,
-            branches: reads.iter().any(limited).then_some(names),
+            branches: reads.iter().any(limited).then_some(granted.names),
             personal: personal(&reads),
             relations: (reads.into_iter())
                 .map(|(entity, columns)| Published { entity, columns })

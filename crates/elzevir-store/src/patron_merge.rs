@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 19] = [
+const MOVED: [&str; 20] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -25,6 +25,12 @@ const MOVED: [&str; 19] = [
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",
+    // One request for a discharge waits at a time: the kept record's stays (discharge.md,
+    // edge case 3a).
+    "DELETE FROM patron_discharges
+     WHERE patron_id = ?2 AND issued_at IS NULL AND closed_at IS NULL
+       AND EXISTS (SELECT 1 FROM patron_discharges
+                   WHERE patron_id = ?1 AND issued_at IS NULL AND closed_at IS NULL)",
     "UPDATE patron_discharges SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
@@ -101,6 +107,8 @@ pub(crate) fn merge(
     for sql in MOVED {
         run(sql, params![keeper.0, merged.0])?;
     }
+    // A kept result still has the card and the name of the record that goes.
+    crate::reports::library::kept::forget_patron(connection, merged).map_err(StoreError::from)?;
     move_notices(connection, keeper, merged)?;
     move_field_values(connection, keeper, merged)?;
     move_restrictions(connection, keeper, merged)?;

@@ -189,6 +189,7 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str, step: &[&str]) {
                 by_patron: false,
                 from: None,
                 until: None,
+                note: None,
             }),
         ),
         "" | "onsite" | "soon" => {}
@@ -250,6 +251,7 @@ fn renew_all_and_the_restriction_are_answered_as_koha_answers_them() {
     let dir = tempfile::tempdir().unwrap();
     let codes: BTreeSet<(bool, String)> = [
         (true, "Central".to_owned()),
+        (true, "Anexo".to_owned()),
         (false, "Livros".to_owned()),
         (false, "Breve".to_owned()),
     ]
@@ -301,6 +303,7 @@ fn renew_all_and_the_restriction_are_answered_as_koha_answers_them() {
         category: library.category,
         other: waiting,
         unit: library.branches["Central"],
+        annex: library.branches["Anexo"],
         store: Arc::new(library.store),
     };
     let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();

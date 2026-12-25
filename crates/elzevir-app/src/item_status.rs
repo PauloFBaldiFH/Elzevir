@@ -304,6 +304,35 @@ pub trait ItemStatusDesk: Send + Sync {
         crate::circulation_rules::CirculationDeskError,
     >;
 
+    /// The statuses below zero whose Items fill no hold (holds.md, item 13), in order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn statuses_without_holds(
+        &self,
+    ) -> Result<Vec<i64>, crate::circulation_rules::CirculationDeskError>;
+
+    /// What an Item has when its loan is not renewed (docs/specs/circulation/renewal.md,
+    /// item 9b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn no_renewals(
+        &self,
+    ) -> Result<Vec<crate::no_renewal::NoRenewal>, crate::circulation_rules::CirculationDeskError>;
+
+    /// The rules of where an Item is kept once it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2b), by branch.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shelf_rules(
+        &self,
+    ) -> Result<Vec<crate::shelf_rules::ShelfRule>, crate::circulation_rules::CirculationDeskError>;
+
     /// The Item with this barcode, if any.
     ///
     /// # Errors

@@ -4,6 +4,7 @@
 //! The HTTP transport and the TCP connection are ports of their own, so this crate holds
 //! the protocols and nothing that talks to the network; the binary gives it the clients.
 
+mod address;
 pub mod ber;
 mod cql;
 mod credentials;
@@ -27,6 +28,7 @@ use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftSource, MAX_DRAFT_PAGE, ReceivedRecord,
     SourceOutcome, SourceResult,
 };
+use elzevir_app::record_address::{AtAddress, RecordAddress};
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::{Asked, Sign, Watch};
 use elzevir_app::source_search::{AskedServer, Listener, NoAnswer, SearchEvent, Stop, limit_of};
@@ -40,12 +42,13 @@ use job::{Place, Places};
 use kept::Question;
 use manner::{MOST_ATTEMPTS, Manner, Unknown};
 
+pub use address::{ACCEPTED, TIME_LIMIT, record_at};
 pub use cql::cql;
 pub use credentials::Credentials;
 pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
 pub use job::Pace;
 pub use kept::KeptAnswers;
-pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
+pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, SentRecord, parse};
 pub use server_test::test_server;
 pub use z3950_client::{Dialer, Z3950Server, to_utf8};
 
@@ -203,6 +206,22 @@ pub trait Transport: Send + Sync {
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError>;
 
+    /// Fetches `url` in one of the forms of `accept`, an `Accept` header, from public
+    /// addresses alone. A transport that cannot say what it accepts takes what comes.
+    ///
+    /// # Errors
+    ///
+    /// When nothing usable came back in time.
+    fn get_as(
+        &self,
+        url: &str,
+        accept: &str,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        let _ = accept;
+        self.get(url, None, false, timeout)
+    }
+
     /// Whether it connects to the servers themselves. Through a proxy, the proxy finds and
     /// reaches them, and this computer may not be able to.
     fn direct(&self) -> bool {
@@ -219,6 +238,15 @@ impl<T: Transport> Transport for &T {
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
         (**self).get(url, authorization, own_network, timeout)
+    }
+
+    fn get_as(
+        &self,
+        url: &str,
+        accept: &str,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        (**self).get_as(url, accept, timeout)
     }
 
     fn direct(&self) -> bool {
@@ -518,7 +546,8 @@ fn ask_sru(
     let (answer, server, manner) = match sru_understood(transport, server, fields, page, manner) {
         Ok(understood) => understood,
         Err(Unanswered::Silent(error)) => {
-            let why = no_answer(error, server);
+            let secure = server.url.starts_with("https://");
+            let why = no_answer(error, secure, server.timeout);
             return (Answer::NoResponse(why), Sign::Silent(why).into());
         }
         Err(Unanswered::Refused(message, sign)) => {
@@ -618,7 +647,7 @@ fn host_and_port(url: &str) -> Option<(&str, u16)> {
 }
 
 /// Why `server` did not answer, in the application's terms.
-fn no_answer(error: TransportError, server: &SruServer) -> NoAnswer {
+fn no_answer(error: TransportError, secure: bool, timeout: Duration) -> NoAnswer {
     match error {
         TransportError::UnknownName => NoAnswer::NoAddress,
         TransportError::NotListening => NoAnswer::NotListening,
@@ -627,7 +656,7 @@ fn no_answer(error: TransportError, server: &SruServer) -> NoAnswer {
         TransportError::NoResponse | TransportError::TooLarge => NoAnswer::Broken,
         TransportError::TimedOut { step } => NoAnswer::TimedOut {
             step,
-            limit: limit_of(step, server.url.starts_with("https://"), server.timeout),
+            limit: limit_of(step, secure, timeout),
         },
     }
 }
@@ -727,7 +756,10 @@ fn retrieve(
             let records = records
                 .into_iter()
                 .filter_map(|record| {
-                    let received = ReceivedRecord::of_utf8(record);
+                    let received = match record {
+                        SentRecord::Marc(record) => ReceivedRecord::of_utf8(record),
+                        SentRecord::Rdf(document) => ReceivedRecord::bibframe(document),
+                    };
                     if received.is_none() {
                         skipped = skipped.saturating_add(1);
                     }
@@ -895,7 +927,7 @@ fn bibliographic(received: ReceivedRecord, origin: &str) -> Option<Draft> {
     reason = "the same reader type as `bibliographic`, which keeps the record"
 )]
 fn authority(received: ReceivedRecord, origin: &str) -> Option<AuthorityDraft> {
-    AuthorityDraft::of(&received.record, origin)
+    AuthorityDraft::of(received.record.marc()?, origin)
 }
 
 impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {
@@ -921,6 +953,10 @@ impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {
     fn search_each(&self, query: &DraftQuery, page: u32, stop: &Stop, hear: &Listener<'_>) {
         let fields: Vec<_> = query.fields().collect();
         self.ask_each(&fields, page, &bibliographic, stop, hear);
+    }
+
+    fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
+        Some(record_at(&self.transport, address))
     }
 }
 

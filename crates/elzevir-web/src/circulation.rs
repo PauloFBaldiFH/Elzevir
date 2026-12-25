@@ -82,6 +82,8 @@ pub(crate) struct Outcome {
     pub(crate) found: Option<elzevir_web_templates::DeskFound>,
     /// Whether the box that marks the loan to renew itself stays ticked.
     pub(crate) automatic_renewal: bool,
+    /// The note typed for a hold that was refused.
+    pub(crate) hold_note: String,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -441,6 +443,14 @@ fn status_routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/situacoes/balcao",
             post(crate::desk_statuses::change),
+        )
+        .route(
+            "/equipe/circulacao/situacoes/lugares",
+            post(crate::shelf_rules::change),
+        )
+        .route(
+            "/equipe/circulacao/situacoes/renovacao",
+            post(crate::no_renewal::change),
         )
 }
 
@@ -1046,6 +1056,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        hold_note: outcome.hold_note,
         hold_later: beside.hold_form.later,
         pickup_of_item: crate::patron_holds::pickup_of_item(beside.hold_form.pickup)
             .map(|(value, name)| (value, t.get(name))),
@@ -1438,7 +1449,7 @@ pub(crate) async fn operate(
                 Err(response) => return response,
             };
             outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
-            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            let moved = crate::desk_statuses::moved_notice(state, &back).await;
             outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
@@ -1923,7 +1934,7 @@ pub(crate) async fn checked_in(
             let sets_aside = session.identity.can(Permission::CirculationBackOffice);
             // A hold already waiting here needs nothing more, and setting aside is the
             // back office of circulation (staff-profiles.md, item 41).
-            let to_set_aside = back.hold.filter(|_| back.set_aside.is_none());
+            let to_set_aside = back.hold.as_ref().filter(|_| back.set_aside.is_none());
             line.aside = to_set_aside
                 .filter(|hold| sets_aside && !matches!(hold.found, HoldMatch::Waiting(_)))
                 .map(|hold| AsideForm {
@@ -1935,6 +1946,7 @@ pub(crate) async fn checked_in(
             // One the check-in set aside by itself may have its slip printed, like any other.
             line.slip = back
                 .hold
+                .as_ref()
                 .filter(|_| sets_aside && back.set_aside.is_some())
                 .map(|hold| crate::hold_slip::url(hold.found.hold().0));
             line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
@@ -1942,7 +1954,7 @@ pub(crate) async fn checked_in(
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;
             }
-            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            let moved = crate::desk_statuses::moved_notice(state, &back).await;
             line.notices.extend(moved);
             line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
             line.title = item.title;

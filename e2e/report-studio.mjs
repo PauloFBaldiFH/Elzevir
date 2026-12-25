@@ -61,6 +61,7 @@ const DRAFT = "SELECT item_id, home_branch_id FROM inventory_v1 WHERE home_branc
 const definition = (page) => page.evaluate(() => JSON.parse(document.querySelector("#report-editor [name=definition]").value));
 /** The focus a page starts with comes with its first paint, which can be after its load. */
 const focuses = (page, id) => page.waitForFunction((wanted) => document.activeElement.id === wanted, id, { timeout: 10_000 });
+const focusesOn = (page, start) => page.waitForFunction((wanted) => document.activeElement !== document.body && document.activeElement.textContent.startsWith(wanted), start, { timeout: 10_000 });
 
 /** Leaving asks first, and staying keeps what was typed. */
 async function asksBeforeLeaving(page) {
@@ -97,7 +98,7 @@ async function statement(name, page) {
   await run.press("Enter");
   await page.locator(".report-lines").waitFor();
   assert.deepEqual(await page.locator(".report-lines td").allTextContents(), ["E-1", "East", "E-2", "East", "W-1", "West"]);
-  assert.match(await page.evaluate(() => document.activeElement.textContent), /^3 lines/);
+  await focusesOn(page, "3 lines");
   // It ran and is still not in the library.
   await asksBeforeLeaving(page);
   // Other lines of the same answer take the query along, and ask nothing.
@@ -113,7 +114,7 @@ async function statement(name, page) {
   await page.getByLabel("Report name").fill(`Relations in ${name}`);
   await page.getByRole("button", { name: "Save privately" }).press("Enter");
   await page.waitForURL(/\/\d+\/sql\?saved=true$/);
-  assert.match(await page.evaluate(() => document.activeElement.textContent), /^Saved as revision 1/);
+  await focusesOn(page, "Saved as revision 1");
   await page.locator(".report-studio nav a").first().press("Enter");
   await page.waitForURL(STUDIO);
   await page.getByRole("link", { name: `Relations in ${name}`, exact: true }).press("Enter");

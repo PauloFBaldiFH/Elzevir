@@ -3,10 +3,11 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::desk_statuses::DeskMoment;
+use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
+use elzevir_app::shelf_rules::ShelfMove;
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
@@ -461,9 +462,7 @@ pub(crate) fn checkin_with(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
-    // Koha changes the status before it looks for the hold, which the Item may now fill.
-    let status =
-        crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
+    let (place, status) = pass_the_desk(connection, item.id).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let until = circulation.holds_counted_until(request.at.date());
     let there = (request.desk, until, circulation);
@@ -520,7 +519,7 @@ pub(crate) fn checkin_with(
         .map(|found| revert_waiting(connection, found, request.desk, item.instance, circulation))
         .transpose()
         .map_err(storage)?;
-    let set_aside = fill_hold(connection, hold, request, circulation)?;
+    let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -541,8 +540,20 @@ pub(crate) fn checkin_with(
             note,
             repeats: repeats.map(|done| done.datetime()),
             status,
+            place,
         },
     )))
+}
+
+/// The location and the status the rules of the desk give the Item. Koha changes the status
+/// before it looks for the hold, which the Item may now fill.
+fn pass_the_desk(
+    connection: &Connection,
+    item: i64,
+) -> rusqlite::Result<(Option<ShelfMove>, Option<StatusMove>)> {
+    let place = crate::shelf_rules::pass(connection, DeskMoment::CheckIn, item)?;
+    let status = crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item)?;
+    Ok((place, status))
 }
 
 /// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;
@@ -551,7 +562,7 @@ pub(crate) fn checkin_with(
 /// Koha: `circ/returns.pl`, `HoldsAutoFill`.
 fn fill_hold(
     connection: &Connection,
-    hold: Option<CheckinHold>,
+    hold: Option<&CheckinHold>,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
 ) -> Result<Option<SetAside>, CommandFailed<WriteRefusal>> {

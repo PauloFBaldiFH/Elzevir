@@ -1,0 +1,541 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A module that is off is absent (docs/specs/operations/modules.md): each of its
+//! addresses answers what an address that never existed answers, and the other pages say
+//! nothing of it.
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+mod fictional_catalog;
+mod files_desk;
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
+use elzevir_app::memory::{MemoryProbe, MemoryReport};
+use elzevir_app::modules::ModuleSwitches;
+use elzevir_app::repository as r;
+use elzevir_app::staff::{Permission, StaffDirectory as _, StaffIdentity, hash_password};
+use elzevir_data::module::{MODULES, Module};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
+use elzevir_web_templates::I18n;
+use fictional_catalog::{BOOKS, stock};
+use http_body_util::BodyExt as _;
+use serde_json::Value;
+use tower::ServiceExt as _;
+
+/// The deposit of the first record, published with one public file.
+const DEPOSIT: r::DepositId = r::DepositId(9);
+const FILE: r::FileId = r::FileId(1);
+const BYTES: &[u8] = b"%PDF-1.7";
+
+struct NoCounters;
+impl MemoryProbe for NoCounters {
+    fn report(&self) -> MemoryReport {
+        MemoryReport {
+            allocator: "system",
+            counters: None,
+        }
+    }
+}
+
+/// The public side of the repository, over the real metadata.
+struct Public(Arc<ElzevirStore>);
+
+impl r::DiscoveryReader for Public {
+    fn published_deposits(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<BTreeMap<r::InstanceId, r::PublishedDeposit>> {
+        self.0.published_deposits(instances)
+    }
+
+    fn deposit_states(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<BTreeMap<r::InstanceId, r::DepositState>> {
+        self.0.deposit_states(instances)
+    }
+
+    fn collection_names(
+        &self,
+        collections: &[r::DigitalCollectionId],
+    ) -> r::Result<BTreeMap<r::DigitalCollectionId, String>> {
+        self.0.collection_names(collections)
+    }
+}
+
+impl r::PublicRepository for Public {
+    fn for_instance(&self, instance: r::InstanceId) -> r::Result<Option<r::DepositId>> {
+        self.0.readers().published_deposit(instance)
+    }
+
+    fn page(&self, id: r::DepositId) -> r::Result<r::DepositPage> {
+        let (deposit, visible) = self.0.readers().repository_snapshot(id)?;
+        deposit.public_page(visible, |_| true)
+    }
+
+    fn download(&self, version: r::VersionRef) -> r::Result<r::Download> {
+        let (deposit, visible) = self.0.readers().repository_snapshot(version.deposit)?;
+        deposit.public_download(visible, version.file, Some(version.seq), |_| {
+            Ok(Box::new(BYTES))
+        })
+    }
+}
+
+struct Site {
+    app: Router,
+    modules: ModuleSwitches,
+    store: Arc<ElzevirStore>,
+    /// The session of an account with every permission.
+    admin: String,
+    instance: i64,
+    _dir: tempfile::TempDir,
+}
+
+/// What an address answered.
+#[derive(Debug, PartialEq, Eq)]
+struct Answer {
+    status: StatusCode,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+async fn site() -> Site {
+    let mut site = tokio::task::block_in_place(built);
+    site.admin = site.sign_in().await;
+    site
+}
+
+fn built() -> Site {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    );
+    let store = Arc::new(store.unwrap());
+    let index = Arc::new(stock(dir.path(), &store, &BOOKS));
+    let create = WriteCommand::Staff(StaffCommand::Create {
+        login: "fictional-admin".into(),
+        password_hash: hash_password("s3cret").unwrap(),
+        permissions: Permission::ALL.into(),
+    });
+    store.submit(create).unwrap().wait().unwrap();
+    let account = store.by_login("fictional-admin").unwrap().unwrap();
+    let desk = files_desk::files_desk(&store);
+    let identity = StaffIdentity {
+        id: account.id,
+        login: account.login.clone(),
+        permissions: account.permissions.clone(),
+    };
+    let instance = publish(&*desk, &identity);
+    let state = AppState::new(
+        Arc::clone(&store) as _,
+        Arc::new(NoCounters),
+        OpacPorts {
+            catalog: Arc::clone(&store) as _,
+            index,
+        },
+        StaffPorts {
+            listing: Arc::clone(&store) as _,
+            records: Arc::clone(&store) as _,
+            editor: Arc::clone(&store) as _,
+            suggestions: Arc::clone(&store) as _,
+            items: Arc::clone(&store) as _,
+            statements: Arc::clone(&store) as _,
+            history: Arc::clone(&store) as _,
+            authorities: Arc::clone(&store) as _,
+            work_lists: Arc::clone(&store) as _,
+        },
+        I18n::english().unwrap(),
+        WebConfig::default(),
+    )
+    .with_repository_desk(desk)
+    .with_repository(Arc::new(Public(Arc::clone(&store))))
+    .with_staff_profiles(Arc::clone(&store) as _)
+    .with_patrons(Arc::clone(&store) as _)
+    .with_loans(Arc::clone(&store) as _)
+    .with_reports(Arc::clone(&store) as _)
+    .with_contents(Arc::clone(&store) as _)
+    .with_cords(Arc::clone(&store) as _)
+    .with_pending(Arc::clone(&store) as _);
+    let modules = store.module_switches();
+    let state = state.with_module_switches(modules.clone());
+    Site {
+        app: router(state),
+        modules,
+        store,
+        admin: String::new(),
+        instance,
+        _dir: dir,
+    }
+}
+
+/// Publishes a deposit of the first record and gives the number of its Instance.
+fn publish(desk: &dyn r::RepositoryDesk, account: &StaffIdentity) -> i64 {
+    let actor = r::Operator::try_from(account).unwrap();
+    let instance = (1..100)
+        .map(r::InstanceId)
+        .find(|id| desk.draft(actor, DEPOSIT, *id).is_ok())
+        .expect("a record");
+    let file = r::FileDescription {
+        id: FILE,
+        label: "Full text".to_owned(),
+        role: r::FileRole::Primary,
+        access: r::FileAccess::Public,
+    };
+    desk.change(actor, DEPOSIT, r::DeskEdit::File(file))
+        .unwrap();
+    let upload = r::Upload {
+        operation: r::OperationId(1),
+        deposit: DEPOSIT,
+        file: FILE,
+        expected_current_seq: None,
+        display_name: "text.pdf".to_owned(),
+        media_type: "application/pdf".to_owned(),
+    };
+    desk.upload(actor, upload, &mut &BYTES[..]).unwrap();
+    desk.change(actor, DEPOSIT, r::DeskEdit::Publish).unwrap();
+    instance.0
+}
+
+impl Site {
+    async fn send(&self, method: &str, path: &str, cookie: &str, form: &str) -> Answer {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::HOST, "library.example.org")
+            .header(header::ACCEPT, "text/html")
+            .header(header::COOKIE, cookie)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(form.to_owned()))
+            .unwrap();
+        let answer = self.app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = answer.into_parts();
+        let body = body.collect().await.unwrap().to_bytes();
+        Answer {
+            status: parts.status,
+            headers: parts
+                .headers
+                .iter()
+                // It counts the letters of the address in the page.
+                .filter(|(name, _)| *name != header::CONTENT_LENGTH)
+                .map(|(name, value)| (name.to_string(), value.to_str().unwrap().to_owned()))
+                .collect(),
+            // The page of an address nothing answers names the address.
+            body: String::from_utf8_lossy(&body).replace(path, "ADDRESS"),
+        }
+    }
+
+    async fn get(&self, path: &str) -> Answer {
+        self.send("GET", path, &self.admin, "").await
+    }
+
+    async fn sign_in(&self) -> String {
+        let page = self.send("GET", "/equipe/login", "", "").await;
+        let cookie = page.cookie("elzevir").expect("a cookie for the form");
+        let csrf = page.body.split_once("name=\"csrf\" value=\"").unwrap().1;
+        let csrf = csrf.split_once('"').unwrap().0;
+        let form = format!("login=fictional-admin&password=s3cret&csrf={csrf}");
+        let signed = self.send("POST", "/equipe/login", &cookie, &form).await;
+        signed.cookie("elzevir_session=").expect("a session")
+    }
+
+    /// An address of `route`, with the numbers of what the library has.
+    fn address(&self, route: &str) -> String {
+        let hex = |id: u128| format!("{id:032x}");
+        let address = route
+            .replace("{instance}", &self.instance.to_string())
+            .replace("{deposit}", &hex(DEPOSIT.0))
+            .replace("{file}", &hex(FILE.0))
+            .replace("{seq}", "1");
+        assert!(!address.contains('{'), "fill in the parameter of {route}");
+        address
+    }
+}
+
+impl Answer {
+    fn cookie(&self, start: &str) -> Option<String> {
+        self.headers
+            .iter()
+            .filter(|(name, _)| name == "set-cookie")
+            .map(|(_, value)| value.split(';').next().unwrap().to_owned())
+            .find(|cookie| cookie.starts_with(start))
+    }
+}
+
+/// An address that never existed, on the same side of the system as `address`.
+fn never(address: &str) -> &'static str {
+    if address.starts_with("/equipe/modulo/") {
+        // One route draws every hub, so it is there for any name.
+        "/equipe/modulo/never-existed"
+    } else if address.starts_with("/equipe/") {
+        "/equipe/never-existed"
+    } else {
+        "/never-existed"
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_address_of_a_module_that_is_off_never_existed() {
+    let site = site().await;
+    // Switched on, the addresses are there, so the test below asks for real ones.
+    for info in MODULES {
+        site.modules.set(info.module, true);
+        for route in info.routes {
+            let address = site.address(route);
+            let answers = [
+                site.get(&address).await.status,
+                site.send("POST", &address, &site.admin, "").await.status,
+            ];
+            assert!(
+                answers
+                    .iter()
+                    .any(|status| *status != StatusCode::NOT_FOUND),
+                "{address}: {answers:?}"
+            );
+        }
+    }
+    for info in MODULES {
+        site.modules.set(info.module, false);
+        let hub = hub_page(info.hub);
+        let addresses = info.routes.iter().map(|route| site.address(route));
+        for address in addresses.chain([hub]) {
+            for who in [site.admin.as_str(), ""] {
+                for method in ["GET", "HEAD", "POST", "DELETE"] {
+                    let answer = site.send(method, &address, who, "").await;
+                    let nothing = site.send(method, never(&address), who, "").await;
+                    assert_eq!(answer.status, nothing.status, "{method} {address}");
+                    if method == "GET" {
+                        assert_eq!(answer.status, StatusCode::NOT_FOUND, "{address}");
+                    }
+                    assert_eq!(answer.headers, nothing.headers, "{method} {address}");
+                    let lines = answer.body.lines().zip(nothing.body.lines());
+                    for (here, there) in lines {
+                        assert_eq!(here, there, "{method} {address}");
+                    }
+                }
+            }
+        }
+        site.modules.set(info.module, true);
+    }
+}
+
+fn registry() -> Value {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/elzevir/staff-screens.json"
+    );
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn hub_page(key: &str) -> String {
+    let registry = registry();
+    let hubs = registry.get("hubs").unwrap().as_array().unwrap();
+    let hub = hubs
+        .iter()
+        .find(|hub| hub.get("key").unwrap() == key)
+        .unwrap();
+    hub.get("route").unwrap().as_str().unwrap().to_owned()
+}
+
+/// What only the repository puts in a page.
+const MARKS: [&str; 6] = [
+    "/repository",
+    "/deposito",
+    "novo=deposito",
+    "/equipe/repositorio",
+    "/equipe/modulo/repositorio",
+    "value=\"repositorios\"",
+];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_other_pages_say_nothing_of_a_repository_that_is_off() {
+    let site = site().await;
+    let registry = registry();
+    let screens = registry.get("screens").unwrap().as_array().unwrap();
+    let mut pages: Vec<String> = screens
+        .iter()
+        .filter(|screen| screen.get("from").is_none())
+        .map(|screen| screen.get("route").unwrap().as_str().unwrap().to_owned())
+        .filter(|route| !route.contains('{') && *route != hub_page("repository"))
+        .collect();
+    let instance = site.instance;
+    pages.extend([
+        "/".to_owned(),
+        "/search?q=varanda".to_owned(),
+        "/search?escopo=repositorios".to_owned(),
+        "/search?advanced=1&escopo=repositorios".to_owned(),
+        format!("/record/{instance}"),
+        "/equipe/acervo?novo=deposito".to_owned(),
+        "/equipe/acervo?escopo=repositorios".to_owned(),
+        format!("/equipe/acervo/cordas/instancia-{instance}"),
+        format!("/equipe/acervo/instancia/{instance}/exclusao"),
+        format!("/equipe/acervo/instancia/{instance}/citacao"),
+        // The exports, which carry the address of the deposit (item 17).
+        format!("/equipe/acervo/instancia/{instance}/bibframe?format=turtle"),
+        format!("/equipe/acervo/instancia/{instance}/bibframe?format=rdfxml"),
+        format!("/equipe/acervo/instancia/{instance}/marc?format=marcxml"),
+    ]);
+    let marked = |answer: &Answer| MARKS.into_iter().find(|mark| answer.body.contains(mark));
+    let mut with_marks = 0;
+    let mut before = Vec::new();
+    for page in &pages {
+        let answer = site.get(page).await;
+        with_marks += usize::from(marked(&answer).is_some());
+        if page.contains("format=") {
+            assert!(marked(&answer).is_some(), "{page}: {}", answer.body);
+        }
+        before.push(answer.status);
+    }
+    assert!(with_marks > 20, "the marks are in {with_marks} pages");
+    site.modules.set(Module::Repository, false);
+    for (page, status) in pages.iter().zip(before) {
+        let answer = site.get(page).await;
+        assert_eq!(answer.status, status, "{page}");
+        if let Some(mark) = marked(&answer) {
+            let (before, after) = answer.body.split_once(mark).unwrap();
+            let start = before.len().saturating_sub(200);
+            let near = before.get(start..).unwrap_or_default();
+            let end = after.get(..100).unwrap_or_default();
+            panic!("{page}: {near}{mark}{end}");
+        }
+    }
+    // Switched on again, everything is where it was.
+    site.modules.set(Module::Repository, true);
+    let record = site.get(&format!("/record/{instance}")).await;
+    assert!(record.body.contains("/repository/0000"), "{}", record.body);
+}
+
+/// One command of each kind the repository has, all well formed.
+fn every_command(instance: i64) -> Vec<r::RepositoryAction> {
+    use r::RepositoryAction as Action;
+    let version = r::VersionRef {
+        deposit: DEPOSIT,
+        file: FILE,
+        seq: 1,
+    };
+    let upload = r::Upload {
+        operation: r::OperationId(2),
+        deposit: DEPOSIT,
+        file: FILE,
+        expected_current_seq: Some(1),
+        display_name: "again.pdf".to_owned(),
+        media_type: "application/pdf".to_owned(),
+    };
+    let object = r::ObjectInfo {
+        hash: r::ObjectHash([7; 32]),
+        bytes: 3,
+    };
+    let extra = r::FileDescription {
+        id: r::FileId(2),
+        label: "Tables".to_owned(),
+        role: r::FileRole::Supplement,
+        access: r::FileAccess::Public,
+    };
+    let collection = r::DigitalCollectionId(5);
+    let edit = |edit| Action::Edit(DEPOSIT, edit);
+    vec![
+        Action::Collection(collection, "Theses".to_owned()),
+        Action::Draft(r::DepositId(10), r::InstanceId(instance)),
+        Action::Version(upload, object),
+        Action::Download(version),
+        Action::Verify(version, r::Integrity::Missing),
+        edit(r::Edit::AddFile(extra)),
+        edit(r::Edit::Join(collection)),
+        edit(r::Edit::Publish(version)),
+        edit(r::Edit::Withdraw),
+        edit(r::Edit::Retire(version, true)),
+        edit(r::Edit::Move(FILE, r::Step::Later)),
+    ]
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_writer_refuses_each_command_of_a_module_that_is_off() {
+    let site = site().await;
+    let send = |action| {
+        let account = site.store.by_login("fictional-admin").unwrap().unwrap();
+        let actor = r::Operator::try_from(&StaffIdentity {
+            id: account.id,
+            login: account.login,
+            permissions: account.permissions,
+        })
+        .unwrap();
+        let command = r::RepositoryCommand {
+            actor,
+            at: 1_800_000_001,
+            action,
+        };
+        assert_eq!(
+            Module::of_command(command.kind()),
+            Some(Module::Repository),
+            "{}",
+            command.kind()
+        );
+        let command = WriteCommand::Repository(Box::new(command));
+        let pending = site.store.submit_as(account.id.0, command);
+        pending.unwrap().wait()
+    };
+    tokio::task::block_in_place(|| {
+        let commands = every_command(site.instance);
+        let before = site.store.digest().unwrap();
+        site.modules.set(Module::Repository, false);
+        for action in &commands {
+            let answer = send(action.clone());
+            assert!(
+                matches!(
+                    answer,
+                    Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(
+                        Module::Repository
+                    )))
+                ),
+                "{action:?}: {answer:?}"
+            );
+            assert_eq!(site.store.digest().unwrap(), before, "{action:?}");
+        }
+        // The commands of the rest of the system go on.
+        let other = WriteCommand::Staff(StaffCommand::Create {
+            login: "fictional-other".into(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: Permission::ALL.into(),
+        });
+        site.store.submit(other).unwrap().wait().unwrap();
+        // Switched on again, the same commands are heard: one of them creates a collection.
+        site.modules.set(Module::Repository, true);
+        let before = site.store.digest().unwrap();
+        send(commands.into_iter().next().unwrap()).unwrap();
+        assert_ne!(site.store.digest().unwrap(), before);
+    });
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_filters_of_a_repository_that_is_off_find_nothing() {
+    let site = site().await;
+    let title = |answer: &Answer| answer.body.contains(BOOKS[0].title);
+    let listing = "/equipe/acervo?f=deposit:any";
+    let scope = "/equipe/busca?escopo=repositorios&q=";
+    let shown = site.get(listing).await;
+    assert!(shown.body.contains("Digital deposit"), "{}", shown.body);
+    assert_eq!(site.get(scope).await.status, StatusCode::SEE_OTHER);
+    site.modules.set(Module::Repository, false);
+    for filter in ["deposit:any", "deposit:published", "file_format:pdf"] {
+        let hidden = site.get(&format!("/equipe/acervo?f={filter}")).await;
+        assert_eq!(hidden.status, StatusCode::OK);
+        assert!(!hidden.body.contains("Digital deposit"), "{}", hidden.body);
+        // Not the whole catalog, or a batch asked from it would change every record.
+        assert!(!title(&hidden), "{}", hidden.body);
+    }
+    assert!(title(&site.get("/equipe/acervo").await));
+    // The scope of the bar is one the system never had.
+    let unknown = site.get("/equipe/busca?escopo=never&q=").await;
+    let gone = site.get(scope).await;
+    assert_eq!((gone.status, gone.body), (unknown.status, unknown.body));
+}

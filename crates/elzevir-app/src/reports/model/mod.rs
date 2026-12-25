@@ -271,6 +271,20 @@ impl Entity {
         self.key.first().copied().unwrap_or("id")
     }
 
+    /// The column with the number of the patron a row is about, when it is about one: its own
+    /// for the patrons themselves, whose data an anonymization erases, or the one that leads to
+    /// them.
+    #[must_use]
+    pub fn person(&self) -> Option<&'static str> {
+        if self.erased.is_some() {
+            return Some(self.identifier());
+        }
+        (self.relations.iter()).find_map(|relation| match relation.link {
+            Link::Column(column) if relation.target == EntityId::Patron => Some(column),
+            _ => None,
+        })
+    }
+
     /// The field of this name, if the entity declares it.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&'static Field> {
@@ -618,6 +632,8 @@ pub enum Source {
     Content,
     /// What carries the content of an Instance, by its classes.
     Carrier,
+    /// Whether a Work is an academic thesis: it has a `bf:dissertation`, or that genre.
+    Thesis,
     /// A note of an Item.
     Note(NoteOf),
     /// Whether a loan still out was due before the day of the run, for a yes or no; or how many
@@ -883,25 +899,13 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 flaws.extend(list_flaw(entity, field));
                 false
             }
-            Source::Content | Source::Carrier => {
-                let list = match field.source {
-                    Source::Content => FixedList::ContentKind,
-                    _ => FixedList::CarrierKind,
-                };
-                if !stored_in("instances") || field.kind != Kind::Fixed(list) {
-                    flaws.push(format!("{} is not of an Instance", field.name));
-                }
+            Source::Content | Source::Carrier | Source::Thesis | Source::Granted => {
+                flaws.extend(place_flaw(entity, field));
                 false
             }
             Source::Overdue => {
                 if !of_a_loan(entity) || !matches!(field.kind, Kind::Number | Kind::YesNo) {
                     flaws.push(format!("{} is not of a loan", field.name));
-                }
-                false
-            }
-            Source::Granted => {
-                if !stored_in("branches") || field.kind != Kind::YesNo {
-                    flaws.push(format!("{} is not of a branch", field.name));
                 }
                 false
             }
@@ -926,6 +930,27 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     flaws
+}
+
+/// What is wrong with a field that only the rows of one table have.
+#[cfg(test)]
+fn place_flaw(entity: &Entity, field: &Field) -> Option<String> {
+    let (table, kind, place) = match field.source {
+        Source::Content => (
+            "instances",
+            Kind::Fixed(FixedList::ContentKind),
+            "an Instance",
+        ),
+        Source::Carrier => (
+            "instances",
+            Kind::Fixed(FixedList::CarrierKind),
+            "an Instance",
+        ),
+        Source::Thesis => ("works", Kind::YesNo, "a Work"),
+        _ => ("branches", Kind::YesNo, "a branch"),
+    };
+    (entity.stored != Stored::Table(table) || field.kind != kind)
+        .then(|| format!("{} is not of {place}", field.name))
 }
 
 /// What is wrong with a field worked out from the rows of a list.
@@ -1021,6 +1046,9 @@ fn names_flaws(entity: &Entity) -> Vec<String> {
     });
     if entity.erased.is_none() && !deleted && entity.fields.iter().any(personal) {
         flaws.push(format!("{} never loses its personal data", entity.name));
+    }
+    if entity.person().is_none() && entity.fields.iter().any(personal) {
+        flaws.push(format!("{} does not say whose data it has", entity.name));
     }
     if entity.scope != Scope::Institution && entity.needs.is_empty() {
         flaws.push(format!("{} asks for no permission", entity.name));
@@ -1157,6 +1185,7 @@ mod tests {
                     source: Source::Granted,
                     ..Field::new("mine", "", Kind::YesNo)
                 },
+                Field::new("thesis", "", Kind::YesNo).from(Source::Thesis),
             ],
             relations: &[],
             many: &[],
@@ -1167,6 +1196,7 @@ mod tests {
                 "enrolled is declared twice",
                 "tag_100 is not a plain word",
                 "patron never loses its personal data",
+                "patron does not say whose data it has",
                 "patron asks for no permission",
                 "surname shows personal data unmarked",
                 "name is no name",
@@ -1184,6 +1214,7 @@ mod tests {
                 "spent is charged to no fund",
                 "hour is nothing of a moment",
                 "mine is not of a branch",
+                "thesis is not of a Work",
             ]
         );
     }

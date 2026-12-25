@@ -76,7 +76,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
     let guarantors = crate::koha_guarantors_cli::migrate(&data.store, &plan)?;
     let (contents, contents_read) =
-        crate::koha_contents_cli::migrate(&data.store, &plan, language, today)?;
+        crate::koha_contents_cli::migrate(&data.store, &plan, language, today, None)?;
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     let (covers, covers_read) = crate::koha_covers_cli::migrate(&data.store, &plan)?;
@@ -314,6 +314,10 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
     lines.push(format!(
         "messages about and to patrons: {} migrated, {} left out",
         done.messages, plan.messages_left
+    ));
+    lines.push(format!(
+        "discharges and requests for one: {} migrated, {} left out",
+        done.discharges, plan.discharges_left
     ));
     lines.push(format!(
         "restriction types: {} added to the register; {} comments cut to {MAX_REASON_CHARS} characters",

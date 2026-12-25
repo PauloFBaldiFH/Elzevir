@@ -81,6 +81,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod cite_page;
 mod claims_to_look_for;
 mod code_list;
 mod concepts;
@@ -107,8 +108,13 @@ mod desk_registration;
 mod desk_search;
 mod desk_statuses;
 mod detail_lines;
+mod discharge_check;
+mod discharge_class;
+mod discharge_requests;
 mod discharges;
 mod donors;
+mod draft_address;
+mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -130,6 +136,7 @@ mod gift_accept;
 mod gift_papers;
 mod gift_titles;
 mod gifts;
+mod harvest_sets;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -189,16 +196,20 @@ mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
+mod missed_days;
 mod missed_searches;
+mod modules;
 mod move_search;
 mod new_record;
 mod new_work;
+mod no_renewal;
 mod notice_center;
 mod notice_preview;
 mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
+mod opac_discharges;
 mod opac_ended_holds;
 mod opac_hold_pickup;
 mod opac_holds;
@@ -206,11 +217,13 @@ mod opac_hosts;
 mod opac_language;
 mod opac_lists;
 mod opac_loan_note;
+mod opac_maintenance;
 mod opac_on_order;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_search_suggestions;
 mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -226,6 +239,9 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
+mod order_sheet_models;
+mod order_sheet_return;
+mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
 mod own_key;
@@ -272,6 +288,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod purchase_routes;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
@@ -312,6 +329,7 @@ mod service;
 mod session;
 mod shelf_inventory;
 mod shelf_place;
+mod shelf_rules;
 mod shipments;
 mod short_notices;
 mod source_servers;
@@ -533,8 +551,7 @@ pub struct AppState {
     photos: PhotoStation,
     assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
-    repository: Option<repository::Access>,
-    desk: Option<repository_staff::Desk>,
+    modules: modules::Modules,
     imports: Option<Arc<importing::Imports>>,
     patrons: Option<Arc<dyn elzevir_app::patrons::PatronDesk>>,
     loans: Option<Arc<dyn elzevir_app::loans::LoanDesk>>,
@@ -713,6 +730,8 @@ struct Shared {
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
+    /// Codes of discharges not confirmed, by the visitor's address.
+    discharge_checks: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
     /// The home carousel's titles, kept until the index commits
@@ -761,6 +780,7 @@ impl Shared {
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
             attempts: patron_login::Attempts::default(),
+            discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
@@ -825,8 +845,7 @@ impl AppState {
             photos: PhotoStation::default(),
             assistant: AssistantStation::default(),
             capture_writer: None,
-            repository: None,
-            desk: None,
+            modules: modules::Modules::default(),
             patrons: None,
             loans: None,
             item_statuses: None,
@@ -918,25 +937,6 @@ impl AppState {
         }
     }
 
-    /// Attach staff repository operations to the institution's existing writer.
-    #[must_use]
-    pub fn with_repository_desk(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::RepositoryDesk>,
-    ) -> Self {
-        self.desk = Some(repository_staff::Desk::new(port));
-        self
-    }
-    /// Connect public deposit pages and downloads for this institution.
-    #[must_use]
-    pub fn with_repository(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::PublicRepository>,
-    ) -> Self {
-        self.repository = Some(repository::Access::new(port));
-        self.inner.i18n.set_repository(true);
-        self
-    }
     /// Connects the prepared imports for this institution.
     ///
     /// # Errors
@@ -1857,6 +1857,8 @@ fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
+        .merge(opac_discharges::routes())
+        .route(discharge_check::PATH, get(discharge_check::page))
         .merge(policy_consent::routes())
         .route(
             "/conta/historico/exportar",
@@ -1880,8 +1882,7 @@ pub fn router(state: AppState) -> Router {
 fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
-        .route("/search", get(opac::search))
-        .route("/search/contagem", get(opac::count))
+        .merge(opac_search_suggestions::routes())
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
@@ -1967,7 +1968,7 @@ fn routes(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
-        .merge(suggestion_routes().merge(invoice_routes()))
+        .merge(suggestion_routes().merge(purchase_routes::invoice_pages()))
         .merge(appearance_routes())
         .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes().merge(source_servers::routes()))
@@ -2009,6 +2010,12 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        // Closest to the routes: an address of a module that is off then passes through
+        // the rest like one that never existed.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            modules::gate,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
@@ -2017,6 +2024,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             opac_password_change::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_maintenance::gate,
         ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
@@ -2229,6 +2240,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/visibilidade/a-caminho",
             post(opac_on_order::change),
         )
+        .route(missed_days::PATH, post(missed_days::change))
         .route(
             "/equipe/admin/qualidade",
             get(quality_rules::form).post(quality_rules::change),
@@ -2430,97 +2442,9 @@ fn basket_routes() -> Router<AppState> {
             order_cancel_reasons::PAGE,
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
         )
-        .merge(basket_group_routes())
-}
-
-fn basket_group_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/equipe/aquisicao/fornecedores/{id}/grupos",
-            get(basket_groups::list).post(basket_groups::add),
-        )
-        .route(
-            "/equipe/aquisicao/fornecedores/{id}/grupos/novo",
-            get(basket_groups::new),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}",
-            get(basket_groups::show).post(basket_groups::save),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/fechar",
-            post(basket_groups::close),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/reabrir",
-            post(basket_groups::reopen),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/apagar",
-            post(basket_groups::delete),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/pdf",
-            get(basket_group_order::pdf),
-        )
-}
-
-/// The pages of vendors' invoices (docs/specs/acquisitions/receiving.md, item 9).
-fn invoice_routes() -> Router<AppState> {
-    Router::new()
-        .route(invoices::LIST, get(invoices::list))
-        .route(
-            "/equipe/aquisicao/notas-fiscais/nova",
-            get(invoices::new).post(invoices::add),
-        )
-        .route(
-            invoice_merge::MERGE,
-            get(invoice_merge::show).post(invoice_merge::merge),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}",
-            get(invoices::show).post(invoices::save),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/fechar",
-            post(invoices::close),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/reabrir",
-            post(invoices::reopen),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/apagar",
-            post(invoices::delete),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/ajustes",
-            post(invoice_adjustments::add),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
-            post(invoice_adjustments::save),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/receber",
-            get(invoice_receiving::show),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}",
-            get(order_receipt_form::show).post(order_receipt_form::receive),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}/desfazer",
-            post(invoice_receiving::undo),
-        )
-        .route(
-            "/equipe/aquisicao/fornecedores/{id}/recebimentos",
-            get(shipments::show).post(shipments::create),
-        )
-        .route(
-            invoice_adjustments::REASONS,
-            get(invoice_adjustments::reasons).post(invoice_adjustments::change_reason),
-        )
+        .merge(purchase_routes::basket_group_pages())
+        .merge(order_sheet_models::routes())
+        .merge(order_sheet_return::routes())
 }
 
 fn suggestion_routes() -> Router<AppState> {
@@ -2635,6 +2559,7 @@ fn content_routes() -> Router<AppState> {
         .merge(own_list_adding::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
+        .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),
@@ -2745,7 +2670,9 @@ fn block_routes() -> Router<AppState> {
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
+        .merge(harvest_sets::routes())
         .merge(undoing::routes())
+        .merge(draft_comparing::routes())
         .merge(family_deletion::routes())
         .merge(record_deletion::routes())
         .route(
@@ -2808,6 +2735,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-shelf.js", get(assets::shelf_script))
+        .route("/static/elzevir-sound.js", get(assets::sound_script))
         .route("/static/elzevir-items.js", get(assets::items_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
@@ -2922,28 +2850,7 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/troca-koha/aceite",
             post(koha_switch::preview::accept),
         )
-        .route(
-            "/equipe/admin/avisos",
-            get(notice_rules::notices).post(notice_rules::set_overdue_rule),
-        )
-        .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
-        .route(
-            "/equipe/admin/avisos/textos/previa",
-            post(notice_rules::preview_text),
-        )
-        .route(
-            "/equipe/admin/avisos/textos-curtos",
-            post(notice_rules::set_short_text),
-        )
-        .route(
-            "/equipe/admin/avisos/textos-curtos/previa",
-            post(notice_rules::preview_short_text),
-        )
-        .route("/equipe/admin/avisos/teste", post(notice_rules::send_test))
-        .route(
-            "/equipe/admin/avisos/vencimento",
-            post(notice_rules::set_due_notices),
-        )
+        .merge(notice_rules::routes())
         .route(
             "/equipe/admin/cadastros",
             get(registries::registries).post(registries::change_registry),

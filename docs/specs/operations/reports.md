@@ -721,7 +721,7 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
 
 > Status: `RS5-05` (`W4-04`), awaiting N4. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 6.
 
-`/equipe/relatorios/painel`, in the hub of reports, for whoever may use the Studio.
+`/equipe/relatorios/painel`, in the hub of reports, for whoever may use the Studio or [run the institution's reports](#running-apart-from-creating).
 
 1. **What it is.** The numbers the library follows, each one the total of a report, with a button that opens that report. The page counts nothing by itself: it runs each report as "Report run" does and shows what the whole of it comes to, so the number on the page and the total of the report it opens are the same by construction, and a test compares each.
 2. **Numbers of the product**, in this order. Each is a definition of version 2 that asks nothing; a month is counted from the day of the page.
@@ -746,6 +746,7 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
    - Removing one changes no report: it is still among those of the institution.
 5. **What cannot be pinned**, with the reason: a report that asks something when it runs, because nobody is there to answer (a relative day, such as "the first day of this month", does it without asking); a report that reads personal data of a patron in any way, even in a filter; a statement in SQL; and a report that runs only in the form of before. It is checked where the report is offered, when it is pinned, in the writer, and again when the page is read, so a field that becomes personal later leaves the page.
 6. **No patron data.** Only totals, of reports that read no personal field. The route is not one of those that show patrons, and the boundary test opens it with a patron on loan. For the same reason a run for this page writes no line in the History; opening a report from it does, as any run.
+   An account that only runs reports sees the same numbers. It opens a pinned report at its own page, as it is now, and the page says so when the number is of an earlier revision. The numbers of the product are reports of nobody's library, which only the Studio opens, and the page names that permission.
 7. **What an account does not see.** A number about something the account may not read is not on the page; a list at the end says which and the permission it needs. The numbers of loans, movements, holds, patrons, and accounts are of the account's [report branches](#report-branches), which the page names once.
 8. **Cost.** The reports run one after the other in one of the two places for running reports. Once 5 seconds have passed no other starts: those left say so and can still be opened. A report that stops at its own deadline says why. When both places are taken, the page says so and keeps every button.
 9. **History.** Pinning and removing are lines of the History of the report and of the staff account, with the number and the revision of the report.
@@ -765,7 +766,7 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06`, `RS4-06`, `RS7-04`, and `RS5-04`.
+> Status: `RS2-06`, `RS4-06`, `RS7-04`, `RS5-04`, and `RS7-06`.
 
 Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`), by what they are about. They are definitions of version 2, like one an operator writes, with no code of any library: what a library names is asked when the report runs. Each is offered to the accounts that may see what it shows.
 
@@ -788,7 +789,8 @@ Reports the product brings written, on the page of templates (`/equipe/relatorio
 7. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
 8. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
 9. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
-10. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+10. **Numbers an agency asks for.** The reports of each official form are a group of their own, with what to answer in which field: [reports a Brazilian library delivers](official-reports.md). Today it is the library part of the Census of Higher Education.
+11. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 
@@ -1107,6 +1109,45 @@ In Koha every saved report belongs to everyone who opens reports. Until here eve
 | `/equipe/relatorios/estudio/{id}/alteracoes` | The History of a report |
 
 Running, editing, the revisions, and the copies are the pages of the Studio, the same for both kinds of report.
+
+## Running apart from creating
+
+> Status: `RS6-02`. Basis: Koha's `reports.execute_reports` and `reports.create_reports` (`reports/guided_reports.pl`, `installer/data/mysql/mandatory/userpermissions.sql`). No migration.
+
+In Koha a member of the staff may run the saved reports without being able to write one. In the Studio both came with the same permission, so whoever needed one list also got the editor.
+
+1. **The permission.** "Run the institution's reports" (`run_reports`) opens the list of the reports of the institution, their questions, and their results. It opens no editor, no revision, no copy, no personal report, and not the rows behind a number ("From a number to its rows"), which are a report of their own. The Studio runs reports as well, so an account with the Studio needs nothing more, and no account or profile loses anything.
+2. **What is listed.** The reports that run without the editor. One written in SQL, and one of version 1 that only the editor opens, are left out of the list of an account that only runs, and answer with the refusal page at their address.
+3. **What each account sees.** The run asks the account for the same as before: the branches granted to it, and the permission of each entity and field. A report with patrons asks for the permission to see patrons of whoever runs it, whoever wrote it, and the History notes who read which fields.
+4. **Files** still ask for the permission to export (`report_export`), now with running or with the Studio.
+5. **Favorites** are of each account, with the Studio or without.
+6. **At the address of the editor**, and at every other address of the Studio, an account that only runs gets the refusal page, which names the permission it lacks.
+7. **From Koha.** An account with `execute_reports` gets this permission and the one to export. Until here it got only the second, which opened nothing by itself.
+
+## Kept results
+
+> Status: `RS6-03`. Basis: Koha's stored results (`misc/cronjobs/runreport.pl --store-results`, `C4::Reports::Guided::store_results` and `format_results`, table `saved_reports`) and their deletion (`misc/cronjobs/cleanup_database.pl --reports`). Choice 1 of the [four approved by Paulo on 2026-12-23](../../architecture/03-reconstruction-strategy.md#report-studio-phases-r5-to-r8-adr-0027). Migration @MIGRATION@.
+
+A statistic of last month cannot be read again next year: the loans went on, and the patrons were anonymized. Koha stores a result when a scheduled task asks for it, and deletes it only if the server was told to.
+
+1. **Keeping.** The page of a result has **Keep this result**, when it has a line. The whole report runs again with the same answers and in the same order, and what it gives at that instant is kept: its columns, every line, the totals, and the branches it read. The page of the report lists what is kept, the newest first. A report given by somebody as a copy is kept after it is among one's own. A report in SQL keeps nothing: a statement does not tell which patrons its lines came from, so its result could not leave with them (point 6). It is taken as a file.
+2. **Opening.** A kept result opens at its own address without a new run. It says when it was run, by whom, with which answers, and until when it is kept. It pages as a result does, and it leaves as a file with the permission to export. Its chart, when the report has one, is of the first lines that were kept. It does not sort: it is a record. One button runs the report again with these answers, and a link opens its questions.
+3. **It does not change.** It keeps the columns and the names of the day it ran, when the report, a category, or an Item was changed since. Deleting the report deletes what was kept of it, and the page of deletion says how many results go.
+4. **Who opens it.** Whoever may run the report: its owner, or for a report of the institution every account that runs reports. The account is asked on every opening for what the run would ask: the permission of each entity and field it reads, in a column or in a test, and every branch and fund the result was read with. An account with fewer branches than whoever kept it does not see it cut, because a total has no parts to take away: it is refused, by name, and can run the report for itself.
+5. **Validity.** Two choices of the library, in the group "Privacy" ([policy choices](policy-choices.md), item 60), each a closed list: for a result that reads a personal field of a patron, 7, 15, **30** (to start with), 60, 90, 180, or 365 days, and never without limit; for the others, **without limit** (to start with), 30, 90, or 365 days, or 2 or 5 years. A result past its validity does not open from that day on and is deleted by the daily run. The validity counts from the day it ran and follows the choice of today: a shorter one also ends the older results, and the preview of the choice counts how many.
+6. **Anonymization.** A result that shows a patron, or was found by something personal of theirs, is emptied in the same transaction that anonymizes, merges away, or deletes them: its lines, totals, and answers go. The place stays listed until its validity, says that a patron in it was anonymized, and offers to run the report again. For this the run notes the number of each patron behind the personal fields of its lines. A test on a list (records with a hold of a patron named so) does not tell which patrons it met, so that result is emptied with the first patron anonymized after it.
+7. **History.** Keeping, opening, taking as a file, and deleting a result are noted as runs are: who, when, which report, and which personal fields, never an answer or a line. All four are in the History of the account, and keeping and deleting also in that of the report. The daily run notes how many it deleted.
+8. **Limits.** Up to 10,000 lines and 4 MB of text a result, and up to 100 results a report. Beyond, nothing is kept and the page says the limit, what it had, and what to do: a filter, or a file; or which result to delete. A result that names more than 100,000 patrons, as a count of the whole library by something personal, is refused in the same way.
+9. **Deleting.** Whoever kept a result, or changes the report, deletes it in a second step.
+10. **From Koha.** Its stored results stay behind: each is the output of SQL that does not come (corpus, item 11), with any personal data and no record of whose.
+11. **Differences from Koha.** A person keeps a result from the page, not only a task of the server. It says the answers, who kept it, and until when. It asks for the permissions of the report, where Koha shows it to whoever runs any. It ends by itself, and with the patron.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/estudio/{id}/rodar` | The page of the report, with the list of what is kept |
+| `/equipe/relatorios/estudio/{id}/guardados` | `POST` runs the report and keeps its result |
+| `/equipe/relatorios/estudio/{id}/guardados/{result}` | One kept result; `POST` asks for another page or a file |
+| `/equipe/relatorios/estudio/{id}/guardados/{result}/apagar` | `POST` deletes it |
 
 ## Reporting Studio • first analytical surface
 

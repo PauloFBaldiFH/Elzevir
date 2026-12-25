@@ -465,9 +465,21 @@ fn take_back(
         }
         returned.destination = Some(name);
     }
-    if let Some(hold) = done.hold {
+    if let Some(hold) = &done.hold {
         response.alert_type = Some(if hold.pickup == unit { "01" } else { "02" }.to_owned());
-        if let HoldMatch::Reserved(id) = hold.found {
+        // Koha: `C4::Reserves::ModReserveAffect`, which leaves a hold picked up here in
+        // processing for the staff; here it stays in the queue until they read the Item in.
+        let waits = hold.pickup == unit
+            && session
+                .desk
+                .policy
+                .circulation_policy()
+                .map_err(|_| Unavailable)?
+                .terminal_holds_wait()
+                .value;
+        if let HoldMatch::Reserved(id) = hold.found
+            && !waits
+        {
             let aside = CirculationCommand::SetHoldAside(HoldAside {
                 hold: id,
                 barcode: item.barcode.clone(),
@@ -680,6 +692,7 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
             RenewalRefusal::Restricted { .. } => "restriction",
             RenewalRefusal::Overdue { .. } => "overdue",
             RenewalRefusal::OnSite => "onsite_checkout",
+            RenewalRefusal::LeftOut { .. } => "Item renewal is not allowed",
             RenewalRefusal::AutomaticExpired { .. } => "auto_account_expired",
             RenewalRefusal::AutomaticTooLate { .. } => "auto_too_late",
             RenewalRefusal::AutomaticDebt { .. } => "auto_too_much_owing",

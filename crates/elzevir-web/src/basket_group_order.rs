@@ -72,7 +72,7 @@ pub(crate) async fn pdf(
 }
 
 /// The group's name as a file name: ASCII letters, digits and dashes, as a header holds.
-fn file_name(name: &str) -> String {
+pub(crate) fn file_name(name: &str) -> String {
     let kept: String = name
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
@@ -156,7 +156,7 @@ async fn order_of(
     let vendor = vendor_of(&opened.vendors, stored.vendor).await?;
     let names = branches(state).await?;
     let read = read(state, opened, stored).await?;
-    let t = &state.inner.i18n;
+    let t = state.library_texts();
     let rounding = state.inner.config.fund_values.rounding;
     let mut all: Vec<LineSum> = Vec::new();
     let baskets = read

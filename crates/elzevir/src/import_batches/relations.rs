@@ -10,6 +10,7 @@ use elzevir_app::import::batches::{
     CatalogProposal, InspectedMember, PatronProposalNotes, PatronRecipeReview, ProposeRequest,
     RecipeReview, RelationPreview, SourceReview, SourceSet,
 };
+use elzevir_app::import::declared_keys::MemberReference;
 use elzevir_app::import::evidence::keys::pass;
 use elzevir_app::import::inspection;
 use elzevir_app::import::recipe::convert::Staged;
@@ -17,7 +18,7 @@ use elzevir_app::import::recipe::link_values::LinkRows;
 use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
 use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
 use elzevir_app::import::recipe::project::{Copies, Projector, Window};
-use elzevir_app::import::recipe::propose::propose;
+use elzevir_app::import::recipe::propose::{Declared, propose_declared};
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
 use elzevir_app::import::recipe::{
     Document, Engine, PatronRecipe, Reader, Recipe as ImportRecipe, RecipeError, rehearse,
@@ -338,7 +339,8 @@ impl Batches {
                     header: &table.header,
                 })
                 .collect();
-            let mut proposal = propose(&staged, &inventories, request.subject)
+            let declared = declared_keys(sources, &tables);
+            let mut proposal = propose_declared(&staged, &inventories, &declared, request.subject)
                 .map_err(|error| error.to_string())?;
             for choice in &request.choices {
                 proposal.choose(choice).map_err(|error| error.to_string())?;
@@ -730,6 +732,38 @@ fn fits(canonical: &[u8], room: u64) -> Result<(), String> {
         return Err("recipe exceeds the available import quota".into());
     }
     Ok(())
+}
+
+/// The keys that the dump of `sources` declares for each of `tables`, in
+/// their numbering. A key of a table that takes no part is left out.
+fn declared_keys(sources: &SourceSet, tables: &[PatronTable]) -> Vec<Declared> {
+    let member = |position| sources.members.iter().find(|m| m.position == position);
+    // A copy of an earlier member stands for it, column by column.
+    let number = |position| {
+        let position = member(position)?.duplicate_of.unwrap_or(position);
+        tables.iter().position(|table| table.position == position)
+    };
+    tables
+        .iter()
+        .map(|table| {
+            let Some(written) = member(table.position).and_then(|m| m.extraction.as_ref()) else {
+                return Declared::default();
+            };
+            Declared {
+                primary: written.primary_key.clone(),
+                foreign: written
+                    .foreign_keys
+                    .iter()
+                    .filter_map(|reference| {
+                        Some(MemberReference {
+                            member: number(reference.member)? + 1,
+                            ..reference.clone()
+                        })
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
 }
 
 /// A member that can take part in a patron or catalog proposal.

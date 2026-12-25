@@ -1475,9 +1475,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "HoldsNeedProcessingSIP": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration."
     },
     "HoldsQueueParallelLoopsCount": {
       "destino": "plataforma",
@@ -1735,9 +1734,8 @@
       "nota": "The call number is suggested from the classification and the author of the record (call-number.md), and the import reads it from the item itself."
     },
     "ItemsDeniedRenewal": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group \"Loan and due date\"."
+      "destino": "regra",
+      "nota": "The list of what is not renewed, on the page of the Item statuses, by location, collection, circulation policy or status (docs/specs/circulation/renewal.md, item 9b); the switch brings it."
     },
     "JobsNotificationMethod": {
       "destino": "plataforma",
@@ -2332,9 +2330,8 @@
       "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "OpacHoldNotes": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold takes no note from the patron. It becomes a choice of the group \"Holds\", with who reads the note."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_notes` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 7a), set under Administration."
     },
     "OPACHoldRequests": {
       "destino": "planejada",
@@ -2346,14 +2343,12 @@
       "nota": "The ended holds are shown to the patron who chose to keep a history, and only to them (patron-account.md, items 75 to 77). For the others there is nothing kept to show."
     },
     "OPACHoldsIfAvailableAtPickup": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pickup_where_on_shelf` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 4.10), set under Administration."
     },
     "OPACHoldsIfAvailableAtPickupExceptions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
+      "destino": "regra",
+      "nota": "Each patron category says whether its patrons may always pick a hold up where the title is on the shelf (docs/specs/circulation/holds.md, item 4.10). The switch reads the list to mark the categories."
     },
     "OPACISBD": {
       "destino": "plataforma",
@@ -2403,9 +2398,8 @@
       "nota": "The patron signs in with the card number (patron-account.md, item 5). Accepting the e-mail or the ID number, with the label that matches, becomes a choice of the group of the OPAC."
     },
     "OpacMaintenance": {
-      "destino": "planejada",
-      "item": "W4-07",
-      "nota": "While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first."
+      "destino": "escolha",
+      "nota": "`opac.portal.maintenance` of data/elzevir/policy-choices.json (docs/specs/opac/maintenance.md), set under Administration > Policy choices. The switch does not bring an OPAC that Koha kept closed; it brings the text of OpacMaintenanceNotice."
     },
     "OPACMandatoryHoldDates": {
       "destino": "escolha",
@@ -2440,9 +2434,8 @@
       "nota": "Content and carrier are shown with an icon and its name together (search-and-record.md, item 16), so there is no icon alone to hide."
     },
     "OPACNoResultsFound": {
-      "destino": "planejada",
-      "item": "W4-09",
-      "nota": "A search with no result suggests the corrected words (advanced-search.md, item 60). What the library says to who found nothing comes with the card that studies those searches."
+      "destino": "interface",
+      "nota": "What the library says to who found nothing is a block of news and pages, in the place \"Search without a result\" (docs/specs/opac/searches-without-result.md, items 23 to 26), under the corrected words the search suggests. The switch brings Koha's text, and `{QUERY_KW}` as `{words}`."
     },
     "OPACNumbersPreferPhrase": {
       "destino": "plataforma",
@@ -3445,9 +3438,8 @@
       "nota": "The answer to a check-in has no sorting bin (sip2.md, item 27). Libraries with a sorter need it, so it comes with the terminals as registered accounts."
     },
     "SkipHoldTrapOnNotForLoanValue": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item with a positive \"not for loan\" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group \"Holds\"."
+      "destino": "regra",
+      "nota": "The library lists, on the page of the status names, the statuses below zero whose items fill no hold (holds.md, item 13), and the switch brings the ones of Koha. A status above zero never fills one. Zero is not taken: in Koha it would leave every available item out of the holds."
     },
     "SMSSendAdditionalOptions": {
       "destino": "config",
@@ -3504,14 +3496,12 @@
       "nota": "The words searched are not marked, and the editions that answered the search are (listing.md, item 13). A record is also found by the stem of a word or a variant form of a name, which marking the typed text would hide."
     },
     "StaffInterfaceLanguages": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The staff interface has one language for everyone. Each account keeps its own with this card."
+      "destino": "interface",
+      "nota": "Each account reads the staff interface in the language it chooses on \"My preferences\", among all those the interface is written in, and starts in the library's, the one of elzevir.toml (docs/specs/interface/account-preferences.md, items 27 to 29)."
     },
     "StaffLangSelectorMode": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The staff interface has one language for everyone. Each account keeps its own with this card."
+      "destino": "interface",
+      "nota": "The language is chosen on \"My preferences\", in the menu of the account, and follows it to any computer (docs/specs/interface/account-preferences.md, item 27), so no place on the page is set aside for a selector."
     },
     "StaffLoginLibraryBasedOnIP": {
       "destino": "planejada",
@@ -3823,14 +3813,12 @@
       "nota": "`circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLocationOnCheckin": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The library writes, on the page of the status names, where the items of each branch go when returned (lost-items.md, item 2b), also in passing, as Koha's cart. The switch brings the rules and what is on the cart or in processing."
     },
     "UpdateItemLocationOnCheckout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The same rules, for an item that is lent (lost-items.md, item 2b). A lent item always leaves a location it only passes through."
     },
     "UpdateItemLostStatusWhenPaid": {
       "destino": "escolha",

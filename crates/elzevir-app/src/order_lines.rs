@@ -186,6 +186,9 @@ pub enum LineCommand {
     /// Adds, renames or removes a reason of the library's list for cancelling a line
     /// (item 19; Koha: `ORDER_CANCELLATION_REASON`).
     ChangeCancelReason(crate::order_cancellations::CancelReasonChange),
+    /// Adds, changes or deletes a column model of the baskets' spreadsheets
+    /// (docs/specs/acquisitions/order-sheets.md, item 8; Koha: `csv_profiles`).
+    ChangeSheetModel(crate::order_sheets::SheetModelChange),
     /// Moves a line that has not been received to another open basket (item 20): it is
     /// cancelled and a copy with its record, fund, terms, prices, Items and suggestion
     /// takes its place. Koha: `TransferOrder`.
@@ -210,6 +213,7 @@ impl LineCommand {
             Self::Remove { .. } => "acquisitions.remove_order_line",
             Self::Cancel(_) => "acquisitions.cancel_order_line",
             Self::ChangeCancelReason(_) => "acquisitions.change_cancel_reason",
+            Self::ChangeSheetModel(_) => "acquisitions.change_sheet_model",
             Self::Transfer(_) => "acquisitions.transfer_order_line",
             Self::Duplicate(_) => "acquisitions.duplicate_order_lines",
             Self::MigrateKoha(_) => "acquisitions.migrate_koha_order_lines",
@@ -236,6 +240,8 @@ pub enum LineOutput {
     Cancelled(Box<crate::order_cancellations::Cancellation>),
     /// The list of reasons for cancelling is changed (item 19).
     CancelReasonChanged,
+    /// The models of the baskets' spreadsheets are changed (order-sheets.md, item 8).
+    SheetModelChanged,
     /// The line moved to another basket.
     Transferred(crate::order_transfers::Transferred),
     /// The copies, in the order their lines were given.
@@ -347,6 +353,9 @@ pub enum LineChangeRefusal {
     /// No reason of the list has this number (item 19).
     #[error("there is no such reason")]
     UnknownCancelReason,
+    /// The column model was refused (order-sheets.md, items 7 and 8).
+    #[error(transparent)]
+    SheetModel(#[from] crate::order_sheets::SheetModelRefusal),
     /// The line is already cancelled. Koha: `error_order_already_cancelled`.
     #[error("the order line is already cancelled")]
     AlreadyCancelled,
@@ -407,6 +416,7 @@ impl LineChangeRefusal {
             Self::BadCancelReasonName => "cancel-reason-error-name",
             Self::CancelReasonTaken => "cancel-reason-error-taken",
             Self::UnknownCancelReason => "cancel-reason-error-unknown",
+            Self::SheetModel(refusal) => refusal.message_key(),
             Self::AlreadyCancelled => "order-line-error-already-cancelled",
             Self::Received => "order-line-error-received",
             Self::SameBasket => "order-line-error-same-basket",
@@ -637,6 +647,13 @@ pub trait OrderLines: Send + Sync {
     /// [`LinesError::Unavailable`] when storage fails.
     fn record_title(&self, instance: InstanceId) -> Result<Option<String>, LinesError>;
 
+    /// The records with the ISBN `key`, 13 digits, and their titles; at most two, which is
+    /// enough to know that one alone has it (order-sheets.md, item 15).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn records_of_isbn(&self, key: &str) -> Result<Vec<(InstanceId, String)>, LinesError>;
+
     /// The lines charged to the funds of `budget`, in the order they were added.
     ///
     /// # Errors
@@ -663,6 +680,23 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn cancel_reasons(&self) -> Result<Vec<crate::order_cancellations::CancelReason>, LinesError>;
+
+    /// The library's column models of the baskets' spreadsheets, by name (order-sheets.md,
+    /// item 8).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn sheet_models(&self) -> Result<Vec<crate::order_sheets::StoredSheetModel>, LinesError>;
+
+    /// The lines of `baskets` that are not cancelled, with what a spreadsheet says of them,
+    /// in the order of the baskets given and of their lines (order-sheets.md, item 1).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn sheet_lines(
+        &self,
+        baskets: &[BasketId],
+    ) -> Result<Vec<crate::order_sheets::SheetLine>, LinesError>;
 
     /// When and why line `id` was cancelled; `None` for a line never cancelled (item 19).
     ///

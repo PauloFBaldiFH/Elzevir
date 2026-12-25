@@ -8,9 +8,15 @@ use crate::I18n;
 /// The reports page.
 #[derive(Template)]
 #[template(path = "staff_reports.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one permission of the account"
+)]
 pub struct StaffReports<'a> {
     /// Show the inventory authoring entry point.
     pub studio: bool,
+    /// Whether the account runs the reports of the institution.
+    pub runs: bool,
     /// Show the branch-scoped circulation report link.
     pub circulation: bool,
     /// Show the report of the payments received.
@@ -145,6 +151,8 @@ pub struct ReportTemplates<'a> {
 pub struct ReadyGroup {
     /// The key of its name.
     pub title: &'static str,
+    /// The key of what an operator has to know before using them.
+    pub note: Option<&'static str>,
     /// The name and the key of the title of each.
     pub reports: Vec<(&'static str, &'static str)>,
 }

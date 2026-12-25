@@ -288,6 +288,14 @@ pub enum CategoryChange {
         /// Left out of the run.
         spared: bool,
     },
+    /// Whether the category's patrons may pick a hold up where the title is on the shelf,
+    /// whatever the library chose (docs/specs/circulation/holds.md, item 4.10).
+    SetShelfPickup {
+        /// The category.
+        category: PatronCategoryId,
+        /// They may.
+        allowed: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -504,6 +512,9 @@ pub struct RetentionApplied {
     pub suggestions: usize,
     /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
     pub donors: usize,
+    /// Results of reports deleted at the end of their validity
+    /// (docs/specs/operations/reports.md, "Kept results", item 5).
+    pub report_results: usize,
 }
 
 /// What a patron command returns.
@@ -1008,7 +1019,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
         change @ (CategoryChange::SetExpiryNotice { .. }
-        | CategoryChange::SetLongOverdue { .. }) => change,
+        | CategoryChange::SetLongOverdue { .. }
+        | CategoryChange::SetShelfPickup { .. }) => change,
         CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
             category,
             rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
@@ -1256,6 +1268,10 @@ pub struct PatronRow {
 }
 
 /// A patron category with how many patrons it has.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one box of the category that staff tick on its own"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronCategory {
     /// The category.
@@ -1283,6 +1299,9 @@ pub struct PatronCategory {
     pub fee: Option<Money>,
     /// Whether the periodic run never declares its patrons' overdue Items lost.
     pub long_overdue_spared: bool,
+    /// Whether its patrons may pick a hold up where the title is on the shelf, whatever the
+    /// library chose.
+    pub shelf_pickup_allowed: bool,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,

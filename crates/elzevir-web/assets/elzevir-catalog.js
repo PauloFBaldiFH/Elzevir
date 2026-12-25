@@ -1303,6 +1303,10 @@ function offerMerge(form, merge) {
 // Creating (criacao.md, items 13 to 20). The blank form comes from the server, with what
 // carries over from the record created before in this tab.
 const PREVIOUS = "elzevir.catalog.previous";
+// Whether the last draft brought opened its Items next, and the Instance to open them for
+// (copy-cataloging.md, item 27d).
+const ITEMS_NEXT = "elzevir.catalog.items-next";
+const ITEMS_OF = "elzevir.catalog.items-of";
 
 function remember(key, value) {
   try {
@@ -1363,6 +1367,10 @@ async function openNew(url, place) {
   const form = panel.querySelector(".record-form");
   if (!form) return;
   form.dataset.initial = JSON.stringify(snapshot(form));
+  const items = form.querySelector('[name="draft-items"]');
+  // The pile opens the Items of every book by itself.
+  if (inPile()) items?.closest("label").remove();
+  else if (items) items.checked = recalled(ITEMS_NEXT) === "yes";
   panel.scrollIntoView({ block: "nearest" });
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
@@ -1452,6 +1460,95 @@ function bringByNumber(event) {
   return true;
 }
 
+// The stored record beside the one found, under its line (copy-cataloging.md, items 25 to
+// 25b). The button opens and closes it.
+async function compareDraft(button) {
+  const open = button.closest("li").querySelector(".draft-comparison");
+  if (open) return leaveComparison(open);
+  const { comparison, draft } = button.dataset;
+  const address = `${comparison}${comparison.includes("?") ? "&" : "?"}rascunho=${encodeURIComponent(draft)}`;
+  const shown = await readComparison(address);
+  button.closest("li").append(shown);
+  if (shown.dataset.endpoint) button.setAttribute("aria-expanded", "true");
+  shown.dataset.address = address;
+  shown.focus();
+}
+
+// The comparison at `address`, or the words of why there is none.
+async function readComparison(address) {
+  const box = document.createElement("template");
+  const response = await fetch(address, { credentials: "same-origin", headers: { Accept: "text/html" } }).catch(() => null);
+  if (response?.ok) {
+    // Server-rendered by Askama, which escapes every value.
+    box.innerHTML = await response.text();
+    return box.content.querySelector(".draft-comparison");
+  }
+  const said = document.createElement("p");
+  said.className = "draft-comparison";
+  said.tabIndex = -1;
+  said.textContent = response ? await response.text() : document.querySelector(".draft-sources").dataset.failed;
+  return said;
+}
+
+// Closes the comparison. Marks not added yet are said first; the next time closes it.
+function leaveComparison(shown) {
+  const marked = shown.querySelector('[name="part"]:checked');
+  if (marked && shown.dataset.warned === undefined) {
+    shown.dataset.warned = "";
+    shown.querySelector(".draft-comparison-said").textContent = shown.dataset.unsaved;
+    return;
+  }
+  const button = shown.closest("li").querySelector('[data-action="draft-compare"]');
+  shown.remove();
+  button.setAttribute("aria-expanded", "false");
+  button.focus();
+}
+
+// Adds the marked parts to their block, and shows the two records again.
+async function completeBlock(button) {
+  const shown = button.closest(".draft-comparison");
+  const block = button.closest(".draft-comparison-block");
+  const said = shown.querySelector(".draft-comparison-said");
+  const parts = [...block.querySelectorAll('[name="part"]:checked')].map((box) => box.value);
+  if (parts.length === 0) {
+    said.textContent = shown.dataset.none;
+    block.querySelector('[name="part"]').focus();
+    return;
+  }
+  button.disabled = true;
+  const response = await fetch(shown.dataset.endpoint, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+    body: JSON.stringify({ draft: shown.dataset.draft, block: block.dataset.block, version: Number(block.dataset.version), parts }),
+  }).catch(() => null);
+  button.disabled = false;
+  if (response?.status === 422) {
+    const answer = await response.json().catch(() => null);
+    said.textContent = answer?.errors?.map((error) => error.message).join(" ") ?? shown.dataset.failed;
+    return button.focus();
+  }
+  if (!response?.ok && response?.status !== 409) {
+    said.textContent = shown.dataset.failed;
+    return button.focus();
+  }
+  if (response.ok) offerUndo(response);
+  const again = await readComparison(shown.dataset.address);
+  again.dataset.address = shown.dataset.address;
+  shown.replaceWith(again);
+  again.focus();
+  const line = again.querySelector(".draft-comparison-said");
+  if (line) line.textContent = response.ok ? shown.dataset.done : shown.dataset.stale;
+  // The marks of the other block are not lost with the new table.
+  for (const other of shown.querySelectorAll(".draft-comparison-block")) {
+    if (response.ok && other === block) continue;
+    for (const box of other.querySelectorAll('[name="part"]:checked')) {
+      const same = [...again.querySelectorAll(`[data-block="${other.dataset.block}"] [name="part"]`)].find((one) => one.value === box.value);
+      if (same && response.ok) same.checked = true;
+    }
+  }
+}
+
 // "+ Authority" links an authority to the Work in focus, or to the family's first Work
 // (autoridades.md); the form names that Work.
 function linkAuthority(button) {
@@ -1535,6 +1632,11 @@ async function submitNew(form, options = {}) {
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
     expectItems(answer.instance);
+    const items = form.querySelector('[name="draft-items"]');
+    if (items) {
+      remember(ITEMS_NEXT, items.checked ? "yes" : "no");
+      if (items.checked && answer.instance) remember(ITEMS_OF, String(answer.instance));
+    }
     const family = options.family ?? form.dataset.family;
     if (family) {
       goTo(family);
@@ -1668,7 +1770,7 @@ function toggleStation(form, open) {
 function walkDrafts(form, event) {
   const station = stationOf(form);
   // What is inside a closed list of sources is not a stop.
-  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-instance"], [data-action="draft-expression"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-instance"], [data-action="draft-expression"], [data-action="draft-compare"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
     .filter((stop) => stop.checkVisibility());
   const at = stops.indexOf(event.target);
   if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
@@ -1730,6 +1832,8 @@ function joinLines(station, slot) {
     const held = old?.contains(document.activeElement);
     const open = old?.querySelector(".draft-others")?.open;
     if (open && line.querySelector(".draft-others")) line.querySelector(".draft-others").open = true;
+    const beside = old?.querySelector(".draft-comparison");
+    const inside = beside?.contains(document.activeElement) ? document.activeElement : null;
     if ("gone" in line.dataset) {
       old?.remove();
       if (held) focusDrafts(station);
@@ -1741,13 +1845,26 @@ function joinLines(station, slot) {
       const behind = same?.closest(".draft-others");
       if (behind) behind.open = true;
       (same ?? line.querySelector('[data-action="draft-approve"]')).focus();
+      keepComparison(line, beside, inside);
     } else {
       old?.remove();
       const next = [...list.children].find((other) => points(other) < points(line));
       list.insertBefore(line, next ?? null);
+      keepComparison(line, beside, null);
     }
   }
   joined.remove();
+}
+
+// An open comparison, with its marks and the focus in it, stays with the line that took the
+// place of its own.
+function keepComparison(line, beside, inside) {
+  if (!beside?.dataset.address) return;
+  const button = [...line.querySelectorAll('[data-action="draft-compare"]')].find((one) => beside.dataset.address.startsWith(one.dataset.comparison));
+  if (!button) return;
+  button.closest("li").append(beside);
+  button.setAttribute("aria-expanded", "true");
+  inside?.focus();
 }
 
 // The first draft that came, or the search itself.
@@ -1933,6 +2050,46 @@ document.addEventListener("change", (event) => {
   const server = Number(input.dataset.server);
   changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
 });
+
+// Reads the record at the address pasted, and joins it to the lines of the search
+// (copy-cataloging.md, items 34 to 34d). Another reading takes the place of this one.
+const addressReadings = new WeakMap();
+async function readAddress(form) {
+  const station = stationOf(form);
+  const box = station?.querySelector(".draft-by-address");
+  if (!box) return;
+  const input = box.querySelector('input[name="address"]');
+  const answer = box.querySelector(".draft-answer");
+  const reading = {};
+  addressReadings.set(station, reading);
+  answer.textContent = box.dataset.waiting;
+  const params = new URLSearchParams({ address: input.value, search: station.dataset.search ?? "" });
+  let said = null;
+  let ok = false;
+  try {
+    const response = await fetch(`/equipe/acervo/fontes/endereco?${params}`, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
+    ok = response.ok;
+    if (ok || response.status === 422) said = await response.text();
+  } catch {
+    // Said below, as any other failure.
+  }
+  if (addressReadings.get(station) !== reading || !station.isConnected) return;
+  if (!ok) {
+    answer.textContent = said ?? box.dataset.failed;
+    if (said !== null) input.focus();
+    return;
+  }
+  // Server-rendered by Askama, which escapes every value.
+  answer.innerHTML = said;
+  const first = answer.querySelector(".draft-joined")?.content.querySelector(".draft-line")?.dataset.line;
+  joinLines(station, answer);
+  if (first && box.contains(document.activeElement)) {
+    station.querySelector(`.draft-lines [data-line="${CSS.escape(first)}"] [data-action="draft-approve"]`)?.focus();
+  }
+}
 
 function searchStation(form) {
   const station = stationOf(form);
@@ -2146,6 +2303,9 @@ document.addEventListener("click", (event) => {
       case "draft-search":
         searchStation(form);
         break;
+      case "draft-address":
+        readAddress(form);
+        break;
       case "draft-stop":
         stopSearch(action.closest(".draft-station, .authority-station, .row-sources"));
         break;
@@ -2161,6 +2321,15 @@ document.addEventListener("click", (event) => {
       case "draft-instance":
       case "draft-expression":
         bringDraft(action);
+        break;
+      case "draft-compare":
+        compareDraft(action);
+        break;
+      case "draft-mark-all":
+        for (const box of action.closest(".draft-comparison-block").querySelectorAll('[name="part"]')) box.checked = true;
+        break;
+      case "draft-complete":
+        completeBlock(action);
         break;
       case "draft-approve":
         if (action.dataset.draft) approveDraft(action.dataset.draft);
@@ -2216,11 +2385,22 @@ document.addEventListener("keydown", (event) => {
     }
     return;
   }
+  const beside = event.target.closest(".draft-comparison");
+  if (beside) {
+    // Inside the comparison the keys are its own, and Esc goes back to its button.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      leaveComparison(beside);
+    } else if (event.key === "Enter" && event.target.name === "part") event.preventDefault();
+    return;
+  }
   if (stationOpen(form) && (event.key === "Escape" || event.key === "Enter")) {
     // The station is passing: Esc goes back to the form, Enter searches (items 2 and 3).
-    if (event.key === "Enter" && !event.target.closest(".draft-query input")) return;
+    const pasted = event.target.closest(".draft-by-address input");
+    if (event.key === "Enter" && !pasted && !event.target.closest(".draft-query input")) return;
     event.preventDefault();
     if (event.key === "Escape") toggleStation(form, false);
+    else if (pasted) readAddress(form);
     else searchStation(form);
     return;
   }
@@ -3949,10 +4129,13 @@ async function openScanned() {
 }
 
 // What a page of the catalog opens by itself: the grid of the Instance just created in a
-// pile (pile-cataloging.md, item 9), or what was scanned.
+// pile (pile-cataloging.md, item 9) or brought with its Items (copy-cataloging.md, item
+// 27d), or what was scanned.
 async function openWaiting() {
   drawPile();
-  const created = expected();
+  const asked = recalled(ITEMS_OF);
+  if (asked) remember(ITEMS_OF, "");
+  const created = expected() ?? asked;
   const button = created ? document.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(created)}"]`) : null;
   if (button) {
     const details = button.closest(".family-focus");

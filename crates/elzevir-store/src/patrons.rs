@@ -15,6 +15,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::long_overdue::spare;
+use crate::shelf_pickup::allow;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -94,7 +95,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             replaces,
         } => change_own_password(connection, *patron, password_hash, replaces)?,
         PatronCommand::ApplyRetention { today, retention } => {
-            crate::patron_retention::apply(connection, *today, *retention)?
+            let policy = tx.circulation_policy()?;
+            crate::patron_retention::apply(connection, &policy, *today, *retention)?
         }
         PatronCommand::Anonymize(patron) => crate::patron_privacy::anonymize(connection, *patron)?,
         PatronCommand::Delete(patron) => crate::patron_deletion::delete(connection, *patron)?,
@@ -425,6 +427,9 @@ fn change_category(
             crate::category_ages::set_category(connection, category, ages)
         }
         CategoryChange::SetLongOverdue { category, spared } => spare(connection, category, spared),
+        CategoryChange::SetShelfPickup { category, allowed } => {
+            allow(connection, category, allowed)
+        }
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }

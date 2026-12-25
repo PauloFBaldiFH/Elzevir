@@ -9,6 +9,10 @@ use crate::{I18n, Notice};
 /// The list of the reports of the institution.
 #[derive(Template)]
 #[template(path = "report_institution.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent state of the list"
+)]
 pub struct ReportsOfAll<'a> {
     /// Interface texts.
     pub t: &'a I18n,
@@ -16,6 +20,8 @@ pub struct ReportsOfAll<'a> {
     pub csrf: &'a str,
     /// Whether the institution has a report this account may open.
     pub any: bool,
+    /// Whether the account writes reports, and does not only run them.
+    pub writes: bool,
     /// The reports on this page.
     pub rows: Vec<InstitutionReportRow>,
     /// How many there are, and which page this is.
@@ -113,6 +119,8 @@ pub struct ReportOfAll<'a> {
     pub saved: String,
     /// Whether it opens on the page that runs it.
     pub runs: bool,
+    /// How many results are kept of it, in words, when any is.
+    pub kept: Option<String>,
     /// Where it stands.
     pub shelf: ReportShelf,
     /// Why a change was refused.

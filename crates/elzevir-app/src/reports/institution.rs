@@ -2,12 +2,22 @@
 //! The reports of the institution and their groups (docs/specs/operations/reports.md, "Reports
 //! of the institution").
 
+use std::collections::BTreeSet;
+
 use super::studio::SavedReport;
+use crate::staff::Permission;
 
 /// The most reports the institution keeps.
 pub const MOST_REPORTS: usize = 1000;
 /// The longest name of a group, in characters.
 pub const GROUP_NAME: usize = 60;
+
+/// Whether an account with these permissions runs the reports of the institution. Whoever writes
+/// reports runs them.
+#[must_use]
+pub fn may_run(granted: &BTreeSet<Permission>) -> bool {
+    granted.contains(&Permission::RunReports) || granted.contains(&Permission::ReportStudio)
+}
 
 /// Where a report stands among those of the institution: two levels, as in Koha.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -102,6 +112,12 @@ pub enum ReportRefusal {
     /// The institution, or the person, already has as many reports as there can be.
     #[error("there are already {most} reports")]
     Full {
+        /// How many there can be.
+        most: usize,
+    },
+    /// The report has as many kept results as it can.
+    #[error("{most} results of this report are kept")]
+    ManyKept {
         /// How many there can be.
         most: usize,
     },

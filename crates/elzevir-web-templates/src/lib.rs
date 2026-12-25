@@ -11,12 +11,23 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_institution;
+mod report_kept;
 mod report_run;
 mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
-pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
+pub use opac_discharges::{
+    DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
+};
+pub use staff_discharge_class::{
+    DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
+    StaffDischargeClass, StaffDischargeClassNew,
+};
+pub use staff_discharge_requests::{DischargeRequestRow, StaffDischargeRequests};
+pub use staff_discharges::{
+    DischargeRequested, DischargeRow, DischargeWork, StaffDischarges, StoppedBy,
+};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -59,11 +70,16 @@ mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
 mod markdown;
 mod opac_account;
+pub use harvest_sets::{
+    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+};
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+mod opac_cite;
 mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
@@ -110,9 +126,11 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
+mod staff_order_sheets;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod opac_discharges;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
@@ -122,6 +140,8 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharge_class;
+mod staff_discharge_requests;
 mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
@@ -217,7 +237,7 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
-pub use markdown::{markdown_excerpt, markdown_html};
+pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use opac_account::{
     HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
     OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
@@ -225,6 +245,7 @@ pub use opac_account::{
     OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
     PrivacyMonth, RegistrationStep, RegistrationValues,
 };
+pub use opac_cite::{CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
@@ -264,6 +285,7 @@ pub use report_institution::{
     InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
     ReportsOfAll,
 };
+pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, PanelCard, ReportAnswer,
     ReportCell, ReportHeading, ReportPanel, ReportQuestion, ReportRun, ReportRunChart,
@@ -379,14 +401,14 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    AlternativeOption, AlternativesView, BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice,
-    ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
-    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
-    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
-    SourceMemberRow,
+    AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
+    DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
+    ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview,
+    ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
+    LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
+    PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -403,8 +425,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
-    StaffStatusNames, StatusForm, StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, NoRenewalPart, ShelfRuleLine, ShelfRulePart,
+    StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
@@ -426,8 +448,8 @@ pub use staff_library_lists::{
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
 pub use staff_missed_searches::{
-    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
-    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
+    MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
@@ -437,7 +459,7 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_opac_rules::{
-    OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+    MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -449,6 +471,11 @@ pub use staff_order_lines::{
     StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_order_sheets::{
+    OrderSheetChoice, ReturnedChange, ReturnedMissing, ReturnedPreview, ReturnedResult,
+    ReturnedRowView, SheetColumnField, SheetModelRow, StaffOrderSheetReturn, StaffSheetModel,
+    StaffSheetModels,
+};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_past_imports::{
@@ -492,15 +519,17 @@ pub use staff_record_duplicates::{
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
-    AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
-    DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, LibraryNote, LibraryOffer,
-    NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
-    StartOption,
+    AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
+    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
+    FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
+    IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
+    JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
+    RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
-pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
+pub use staff_refusal::{
+    OpacBusy, OpacMaintenance, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal,
+};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReadyGroup, ReportChart,
@@ -644,6 +673,11 @@ pub struct SiteBlocks {
     pub day: String,
     /// The OPAC's patron sign-in panel.
     pub opac_sign_in: Vec<String>,
+    /// The blocks of the page the OPAC answers with while it is closed for maintenance.
+    pub opac_maintenance: Vec<String>,
+    /// Under a search of the OPAC that found nothing, before the words searched take their
+    /// place in it (`with_words`).
+    pub opac_no_results: Vec<String>,
     /// The staff sign-in page.
     pub staff_sign_in: Vec<String>,
 }
@@ -1362,6 +1396,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// What the library says to who found nothing
+    /// (docs/specs/opac/searches-without-result.md, item 23), as safe HTML.
+    pub no_results: Vec<String>,
     /// The headings to see, when the words are a variant form of them
     /// (docs/specs/opac/search-and-record.md, item 27).
     pub see: Vec<SeeLine>,

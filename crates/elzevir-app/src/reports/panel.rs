@@ -194,6 +194,8 @@ pub struct Pinned {
     pub name: String,
     /// The definition of that revision.
     pub definition: String,
+    /// Whether that is still the last revision.
+    pub last: bool,
 }
 
 /// A report of the institution that can be pinned, at its current revision.

@@ -18,9 +18,9 @@ use elzevir_app::staff::{Permission, StaffAccount, StaffId};
 use elzevir_web_templates::{I18n, PanelCard, ReportPanel};
 use serde::Deserialize;
 
-use super::access;
 use super::lines::View;
 use super::questions::{LIST, Runs, refusal};
+use super::{access, run_access};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -50,6 +50,8 @@ struct Report {
     name: String,
     definition: String,
     fit: Result<Checked, Unfit>,
+    /// The number of a pinned one, and whether its last revision is the one pinned.
+    pin: Option<(i64, bool)>,
 }
 
 /// What came of a report.
@@ -70,7 +72,12 @@ struct Read {
 
 /// Whether the account chooses what the page shows, which is a choice of the institution.
 fn chooses(account: &StaffAccount) -> bool {
-    account.permissions.contains(&Permission::System)
+    writes(account) && account.permissions.contains(&Permission::System)
+}
+
+/// Whether the account opens any report, and not only those of the institution.
+fn writes(account: &StaffAccount) -> bool {
+    account.permissions.contains(&Permission::ReportStudio)
 }
 
 const fn why(unfit: Unfit) -> &'static str {
@@ -86,7 +93,7 @@ pub(super) async fn page(
     headers: HeaderMap,
     Query(told): Query<Told>,
 ) -> Response {
-    match access(&state, &headers).await {
+    match run_access(&state, &headers).await {
         Ok(who) => show(&state, &who, &Outcome::Told(told)).await,
         Err(response) => *response,
     }
@@ -110,6 +117,7 @@ async fn show(
     let slot = Arc::clone(&state.inner.report_slots).try_acquire_owned();
     let busy = slot.is_err();
     let (words, operator, chooses) = (state.clone(), account.id, chooses(account));
+    let writes = writes(account);
     let read = tokio::task::spawn_blocking(move || {
         let may_run = slot.is_ok();
         read(&words, reader.as_ref(), operator, chooses, may_run)
@@ -123,41 +131,11 @@ async fn show(
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let mut cards = Vec::new();
-    let mut unseen = Vec::new();
-    let mut branches = None;
-    for (report, came) in ran {
-        let mut card = PanelCard {
-            name: report.name,
-            definition: Some(report.definition),
-            figures: Vec::new(),
-            note: None,
-        };
-        match (came, report.fit) {
-            (Came::To(mut page), Ok(report)) => {
-                branches = branches.or_else(|| page.branches.take());
-                card.figures = figures(t, report, *page);
-            }
-            (Came::Unfit(unfit), _) | (_, Err(unfit)) => {
-                card.definition = None;
-                card.note = Some(t.get(why(unfit)));
-            }
-            (Came::Late, _) if busy => card.note = Some(t.get("studio-run-busy")),
-            (Came::Late, _) => card.note = Some(t.get("report-panel-late")),
-            (Came::Stopped(error), _) => {
-                let (_, words) = refusal(t, &error);
-                if matches!(
-                    error,
-                    RunError::Refused(CompileError::Closed { .. } | CompileError::Forbidden { .. })
-                ) {
-                    unseen.push((card.name, words));
-                    continue;
-                }
-                card.note = Some(words);
-            }
-        }
-        cards.push(card);
-    }
+    let Shown {
+        cards,
+        unseen,
+        branches,
+    } = shown(t, ran, writes, busy);
     let (status, said, refused) = match outcome {
         Outcome::Refused(status, why) => (*status, None, Some(why.clone())),
         Outcome::Told(told) => (StatusCode::OK, said(t, told, &pinned), None),
@@ -174,6 +152,12 @@ async fn show(
             names => t.get_with("report-panel-branches", "branches", &names.join(", ")),
         }),
         chooses,
+        writes,
+        only_runs: t.get_with(
+            "report-panel-only-runs",
+            "permission",
+            &t.get("staff-permission-report_studio"),
+        ),
         most: t.get_numbers("report-panel-pin-hint", &[("most", u64::from(MAX_PINS))]),
         full: pinned.len() >= usize::from(MAX_PINS),
         offered: (offered.into_iter())
@@ -195,6 +179,69 @@ async fn show(
     };
     let head = [(header::CACHE_CONTROL, "no-store")];
     (status, head, render(&page)).into_response()
+}
+
+/// The reports of the page in words.
+struct Shown {
+    cards: Vec<PanelCard>,
+    /// What the account does not see, with why.
+    unseen: Vec<(String, String)>,
+    /// Which branches the numbers are of, when some are of branches.
+    branches: Option<Vec<String>>,
+}
+
+fn shown(t: &I18n, ran: Vec<(Report, Came)>, writes: bool, busy: bool) -> Shown {
+    let mut cards = Vec::new();
+    let mut unseen = Vec::new();
+    let mut branches = None;
+    for (report, came) in ran {
+        let mut card = PanelCard {
+            name: report.name,
+            definition: writes.then_some(report.definition),
+            runs_at: None,
+            figures: Vec::new(),
+            note: None,
+        };
+        // The number of a revision of before is not the total of the report as it is now.
+        let mut before = None;
+        if let Some((id, last)) = report.pin
+            && !writes
+        {
+            card.runs_at = Some(format!("/equipe/relatorios/estudio/{id}/rodar"));
+            before = (!last).then(|| t.get("report-panel-before"));
+        }
+        match (came, report.fit) {
+            (Came::To(mut page), Ok(report)) => {
+                branches = branches.or_else(|| page.branches.take());
+                card.figures = figures(t, report, *page);
+                card.note = before;
+            }
+            (Came::Unfit(unfit), _) | (_, Err(unfit)) => {
+                card.definition = None;
+                card.runs_at = None;
+                card.note = Some(t.get(why(unfit)));
+            }
+            (Came::Late, _) if busy => card.note = Some(t.get("studio-run-busy")),
+            (Came::Late, _) => card.note = Some(t.get("report-panel-late")),
+            (Came::Stopped(error), _) => {
+                let (_, words) = refusal(t, &error);
+                if matches!(
+                    error,
+                    RunError::Refused(CompileError::Closed { .. } | CompileError::Forbidden { .. })
+                ) {
+                    unseen.push((card.name, words));
+                    continue;
+                }
+                card.note = Some(words);
+            }
+        }
+        cards.push(card);
+    }
+    Shown {
+        cards,
+        unseen,
+        branches,
+    }
 }
 
 /// What was just done, in words.
@@ -226,14 +273,16 @@ fn read(
     let followed = Followed::ALL.into_iter().filter_map(|followed| {
         // Each is JSON, which a test makes sure of.
         let definition = followed.written(|key| t.get(key)).ok()?;
-        Some((t.get(followed.title()), definition))
+        Some((t.get(followed.title()), definition, None))
     });
-    let reports =
-        followed.chain((pinned.iter()).map(|pin| (pin.name.clone(), pin.definition.clone())));
+    let reports = followed.chain(pinned.iter().map(|pin| {
+        let place = Some((pin.report_id, pin.last));
+        (pin.name.clone(), pin.definition.clone(), place)
+    }));
     let today = crate::patrons::today(state);
     let started = Instant::now();
     let ran = reports
-        .map(|(name, definition)| {
+        .map(|(name, definition, pin)| {
             let fit = fits(&definition);
             let came = match &fit {
                 Err(unfit) => Came::Unfit(*unfit),
@@ -256,6 +305,7 @@ fn read(
                 name,
                 definition,
                 fit,
+                pin,
             };
             (report, came)
         })

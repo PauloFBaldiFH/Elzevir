@@ -8,6 +8,7 @@ use elzevir_app::catalog_settings::{
     CatalogSettingsRefusal, CatalogSettingsStore, LoggedCatalogChoice, NextBarcode,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::missed_searches::KeptDays;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::BarcodePrefix;
@@ -154,6 +155,11 @@ fn choose(
              WHERE id = 1 AND row_version = ?2",
             params![on, row_version],
         ),
+        CatalogChoice::MissedSearchDays(days) => connection.execute(
+            "UPDATE catalog_settings SET missed_search_days = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![days.map(KeptDays::get), row_version],
+        ),
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
@@ -280,7 +286,8 @@ impl CatalogSettingsStore for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order
+                    "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order,
+                            missed_search_days
                      FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
@@ -303,6 +310,9 @@ impl CatalogSettingsStore for ElzevirStore {
                                 .and_then(BinPeriod::from_days),
                             bin_auto_purge: row.get(3)?,
                             opac_on_order: row.get(4)?,
+                            missed_search_days: row
+                                .get::<_, Option<u16>>(5)?
+                                .and_then(KeptDays::new),
                         })
                     },
                 )

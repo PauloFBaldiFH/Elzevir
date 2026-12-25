@@ -93,6 +93,9 @@ pub enum CirculationCommand {
     ReturnClaim(crate::return_claims::ReturnClaimCommand),
     /// States that a patron owes nothing (docs/specs/circulation/discharge.md).
     Discharge(crate::discharges::DischargeCommand),
+    /// States it of many patrons at once (docs/specs/circulation/discharge.md, items 24 to
+    /// 24d).
+    DischargeClass(crate::discharge_classes::DischargeClassCommand),
     /// Says that an Item of the list of holds to pull is not on the shelf
     /// (docs/specs/circulation/holds-to-pull.md, item 10).
     NotOnShelf(crate::holds_to_pull::NotOnShelf),
@@ -109,6 +112,12 @@ pub enum CirculationCommand {
     /// Changes a rule of the status an Item gets when it passes the desk
     /// (docs/specs/circulation/lost-items.md, item 2a).
     ChangeDeskStatus(crate::desk_statuses::DeskStatusChange),
+    /// Changes a rule of where an Item is kept once it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2b).
+    ChangeShelfRule(crate::shelf_rules::ShelfRuleChange),
+    /// Changes the list of what an Item has when its loan is not renewed
+    /// (docs/specs/circulation/renewal.md, item 9b).
+    ChangeNoRenewal(crate::no_renewal::NoRenewalChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -317,7 +326,8 @@ impl CirculationCommand {
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
             Self::ReturnClaim(command) => Some(command.desk()),
-            Self::Discharge(command) => Some(command.desk()),
+            Self::Discharge(command) => command.desk(),
+            Self::DischargeClass(command) => Some(command.desk()),
             _ => None,
         }
     }
@@ -362,12 +372,15 @@ impl CirculationCommand {
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::ReturnClaim(command) => command.kind(),
             Self::Discharge(command) => command.kind(),
+            Self::DischargeClass(command) => command.kind(),
             Self::NotOnShelf(_) => "circ.not_on_shelf",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
             Self::SetLossCharge(_) => "circ.set_loss_charge",
             Self::ChangeDeskStatus(_) => "circ.change_desk_status",
+            Self::ChangeShelfRule(_) => "circ.change_shelf_rule",
+            Self::ChangeNoRenewal(_) => "circ.change_no_renewal",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -586,6 +599,10 @@ pub enum CirculationOutput {
     LossChargeSet,
     /// A rule of the status an Item gets at the desk was changed.
     DeskStatusChanged,
+    /// A rule of where an Item is kept was changed.
+    ShelfRuleChanged,
+    /// The list of the Items whose loans are not renewed was changed.
+    NoRenewalChanged,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
@@ -619,6 +636,8 @@ pub enum CirculationOutput {
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
     /// The statement issued.
     Discharge(crate::discharges::DischargeId),
+    /// Statements of a class were issued or reversed.
+    DischargeClass(crate::discharge_classes::ClassSlice),
     /// What saying that an Item is not on the shelf did.
     NotOnShelf(crate::holds_to_pull::NotOnShelfDone),
     /// Settled claims were erased.
@@ -815,6 +834,12 @@ pub enum CirculationRefusal {
     /// A rule of the status an Item gets at the desk was refused.
     #[error(transparent)]
     DeskStatus(#[from] crate::desk_statuses::DeskStatusRefusal),
+    /// A rule of where an Item is kept was refused.
+    #[error(transparent)]
+    ShelfRule(#[from] crate::shelf_rules::ShelfRuleRefusal),
+    /// A change of the list of the Items whose loans are not renewed was refused.
+    #[error(transparent)]
+    NoRenewal(#[from] crate::no_renewal::NoRenewalRefusal),
     /// The register of payment methods was not changed.
     #[error(transparent)]
     PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
@@ -900,6 +925,8 @@ impl CirculationRefusal {
             Self::UseCredits(refusal) => refusal.message_key(),
             Self::LossCharge(refusal) => refusal.message_key(),
             Self::DeskStatus(refusal) => refusal.message_key(),
+            Self::ShelfRule(refusal) => refusal.message_key(),
+            Self::NoRenewal(refusal) => refusal.message_key(),
             Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),

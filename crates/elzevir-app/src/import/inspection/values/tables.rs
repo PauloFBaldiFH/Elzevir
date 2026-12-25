@@ -45,6 +45,7 @@ pub(crate) fn dump_tables(input: impl BufRead) -> Result<Vec<DumpTable>, String>
             unnamed: columns.is_empty()
                 || table.layouts.iter().any(|layout| layout.columns.is_none()),
             columns,
+            keys: table.keys,
         }
     });
     Ok(listed.collect())

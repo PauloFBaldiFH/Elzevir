@@ -283,6 +283,35 @@ fn made(addr: SocketAddr, sender: &str) {
     assert_status(&keep(addr, sender, "Mine", &items(&two)), 303);
 }
 
+/// An account that only runs reports sees the numbers, and opens those of the institution.
+fn only_opens_the_pinned(addr: SocketAddr, db: &rusqlite::Connection) {
+    super::institution::only_runs(db, "recipient", &[]);
+    let runner = sign_in(addr, "recipient");
+    let page = request(addr, "GET", PANEL, &runner, "");
+    assert_status(&page, 200);
+    assert_eq!(cards(&page).last().unwrap().numbers[0], "3");
+    let own = "/equipe/relatorios/estudio/1/rodar";
+    assert!(page.contains(&format!(r#"href="{own}""#)));
+    assert!(
+        page.contains("it needs the permission “Report studio”"),
+        "{page}"
+    );
+    assert_eq!(page.matches(r#"name="definition""#).count(), 0);
+    assert_status(&request(addr, "GET", own, &runner, ""), 200);
+    assert_status(&choose(addr, &runner, "remove", "1"), 403);
+    // The number of an earlier revision says so, as the report opens as it is now.
+    let before = "This number is of an earlier revision";
+    assert!(!page.contains(before));
+    let pin = |revision: i64| {
+        db.execute("UPDATE report_pins SET revision = ?1", [revision])
+            .unwrap();
+    };
+    pin(1);
+    let page = request(addr, "GET", PANEL, &runner, "");
+    assert!(page.contains(before), "{page}");
+    pin(2);
+}
+
 #[test]
 fn a_library_pins_a_report_at_its_revision_and_takes_it_off() {
     let data = sharing_accounts();
@@ -341,6 +370,8 @@ fn a_library_pins_a_report_at_its_revision_and_takes_it_off() {
     assert_eq!(number, "3");
     let opened = post(addr, &recipient, LIST, &cards(&page).pop().unwrap().fields);
     assert!(opened.contains("3 lines in the whole report."), "{opened}");
+
+    only_opens_the_pinned(addr, &db);
 
     // Whoever may choose takes it off, and the report stays as it was.
     let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();

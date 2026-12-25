@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::KohaPlan;
 use super::dump::{Row, Table};
 use super::transfer_limits::preference;
-use crate::desk_statuses::{DeskMoment, DeskStatusRule, checked};
+use crate::desk_statuses::{DeskMoment, DeskStatusRule, checked, checked_fills};
 
 /// A rule of an item type, by Koha's code, or of every type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,8 +21,8 @@ pub struct KohaDeskStatus {
 }
 
 /// Reads `UpdateNotForLoanStatusOnCheckin`, by item type, and
-/// `UpdateNotForLoanStatusOnCheckout`, one list for every item. What cannot be read is
-/// counted, for the report.
+/// `UpdateNotForLoanStatusOnCheckout`, one list for every item, and the statuses of
+/// `SkipHoldTrapOnNotForLoanValue`. What cannot be read is counted, for the report.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     if let Some(written) = preference(tables, "UpdateNotForLoanStatusOnCheckin") {
         let mut item_type = None;
@@ -46,10 +46,21 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             }
         }
     }
+    let skipped = preference(tables, "SkipHoldTrapOnNotForLoanValue").unwrap_or_default();
+    for written in skipped.split('|').filter(|written| !written.is_empty()) {
+        match written.parse::<i64>() {
+            // An item with a status above zero fills no hold in either system.
+            Ok(1..) => {}
+            Ok(status) if checked_fills(status).is_ok() => plan.statuses_without_holds.push(status),
+            _ => plan.desk_statuses_left += 1,
+        }
+    }
+    plan.statuses_without_holds.sort_unstable();
+    plan.statuses_without_holds.dedup();
 }
 
 /// The lines of the YAML mapping, without comments.
-fn lines(written: &str) -> impl Iterator<Item = &str> {
+pub(super) fn lines(written: &str) -> impl Iterator<Item = &str> {
     written.lines().filter(|line| {
         let line = line.trim();
         !(line.is_empty() || line.starts_with('#') || line == "---")
@@ -57,7 +68,7 @@ fn lines(written: &str) -> impl Iterator<Item = &str> {
 }
 
 /// `name: value`, each without quotes.
-fn pair(line: &str) -> Option<(&str, &str)> {
+pub(super) fn pair(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.split_once(':')?;
     Some((bare(name), bare(value)))
 }
@@ -97,12 +108,17 @@ mod tests {
     use crate::koha_migration::plan;
 
     fn read(check_in: &str, check_out: &str) -> KohaPlan {
+        read_with(check_in, check_out, "")
+    }
+
+    fn read_with(check_in: &str, check_out: &str, skipped: &str) -> KohaPlan {
         let dump = format!(
             "CREATE TABLE `borrowers` (`borrowernumber` int);\n\
              CREATE TABLE `systempreferences` (`variable` varchar(50), `value` text);\n\
              INSERT INTO `systempreferences` VALUES \
              ('UpdateNotForLoanStatusOnCheckin','{check_in}'),\
-             ('UpdateNotForLoanStatusOnCheckout','{check_out}');\n"
+             ('UpdateNotForLoanStatusOnCheckout','{check_out}'),\
+             ('SkipHoldTrapOnNotForLoanValue','{skipped}');\n"
         );
         plan(dump.as_bytes(), date(2026, 12, 22), &TimeZone::UTC).unwrap()
     }
@@ -132,6 +148,15 @@ mod tests {
             ]
         );
         assert_eq!(plan.desk_statuses_left, 0);
+    }
+
+    /// Zero would leave every Item out, and a status above zero is out already.
+    #[test]
+    fn the_statuses_that_fill_no_hold_come_with_the_rules() {
+        let plan = read_with("", "", "-1|-5|-1|2|0|em processo");
+        assert_eq!(plan.statuses_without_holds, [-5, -1]);
+        assert_eq!(plan.desk_statuses_left, 2);
+        assert!(read("", "").statuses_without_holds.is_empty());
     }
 
     #[test]

@@ -23,6 +23,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::discharge_classes::DischargeClassCommand;
 use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
@@ -92,6 +93,14 @@ pub enum WriteCommand {
         /// What changes.
         change: crate::reports::institution::GroupChange,
     },
+    /// `reports.keep`: the result of a report, as it was just read (reports.md, "Kept
+    /// results"). Prepared in process only.
+    #[serde(skip)]
+    KeepReportResult(StaffId, Box<crate::reports::kept::Keep>),
+    /// `reports.delete_result`: one result that was kept: who asks, the report it is of and
+    /// which one.
+    #[serde(skip)]
+    DeleteReportResult(StaffId, i64, crate::reports::kept::ResultId),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -324,6 +333,17 @@ enum AuditPayload<'a> {
         assistance: &'a crate::capture_confirmation::Assistance,
     },
     ReportRun(&'a crate::reports::studio::Run),
+    ReportKept {
+        report_id: i64,
+        revision: i64,
+        lines: usize,
+        #[serde(skip_serializing_if = "<[String]>::is_empty")]
+        patron_fields: &'a [String],
+    },
+    ReportResultDeleted {
+        report_id: i64,
+        result: i64,
+    },
     ReportShare {
         report_id: i64,
         revision: i64,
@@ -491,6 +511,8 @@ pub enum WriteOutput {
     KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// How many groups of reports the switch created.
     ReportGroupsBrought(usize),
+    /// A result was kept, with this number.
+    ReportResultKept(i64),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// What the switch did with each Koha card batch, in Koha's order.
@@ -632,6 +654,10 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The command belongs to a module that is off (docs/specs/operations/modules.md,
+    /// item 15).
+    #[error("the module is off")]
+    ModuleOff(elzevir_data::module::Module),
     /// A daily limit of requests to the AI provider leaves no room for another.
     #[error("daily limit of {} requests reached", .0.limit)]
     CaptureDailyLimit(crate::capture_usage::DailyLimit),
@@ -829,6 +855,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetSelfRenewal { .. } => "patrons.set_category_self_renewal",
         CategoryChange::SetAges { .. } => "patrons.set_category_ages",
         CategoryChange::SetLongOverdue { .. } => "patrons.set_category_long_overdue",
+        CategoryChange::SetShelfPickup { .. } => "patrons.set_category_shelf_pickup",
     }
 }
 
@@ -1116,6 +1143,17 @@ impl WriteCommand {
                 removed: matches!(change, crate::reports::institution::GroupChange::Remove),
             },
             Self::RecordReportRun(_, run) => AuditPayload::ReportRun(run),
+            // Neither an answer nor a line: they may be of a patron.
+            Self::KeepReportResult(_, keep) => AuditPayload::ReportKept {
+                report_id: keep.report_id,
+                revision: keep.revision,
+                lines: keep.whole.lines.len(),
+                patron_fields: &keep.whole.personal,
+            },
+            Self::DeleteReportResult(_, report_id, result) => AuditPayload::ReportResultDeleted {
+                report_id: *report_id,
+                result: result.0,
+            },
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1239,6 +1277,8 @@ impl WriteCommand {
             Self::SaveReport(_, _) => "reports.save",
             Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ChangeReportGroup { .. } => "reports.group",
+            Self::KeepReportResult(..) => "reports.keep",
+            Self::DeleteReportResult(..) => "reports.delete_result",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1335,7 +1375,9 @@ impl WriteCommand {
             // portal's permission (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
-            | Self::SaveReport(_, _)
+            | Self::KeepReportResult(..)
+            | Self::DeleteReportResult(..) => Permission::RunReports,
+            Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
@@ -1599,6 +1641,15 @@ impl WriteCommand {
                 granted.contains(&Permission::DeleteRecords)
                     && granted.contains(&Permission::DeleteItems)
             }
+            // Whoever runs reports marks favorites too; the writer then checks that the report
+            // is of the institution (reports.md, "Running apart from creating").
+            Self::RecordReportRun(_, _)
+            | Self::KeepReportResult(..)
+            | Self::DeleteReportResult(..)
+            | Self::ChangeReportLibrary {
+                change: LibraryChange::Favorite(_),
+                ..
+            } => crate::reports::institution::may_run(granted),
             _ => granted.contains(&self.permission()),
         }
     }
@@ -1717,6 +1768,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::Renew(_)
         | CirculationCommand::ReturnClaim(_)
         | CirculationCommand::RehearseRenewals(_)
+        // Recorded in the patron's name (docs/specs/circulation/discharge.md, item 21).
+        | CirculationCommand::Discharge(DischargeCommand::Ask(_))
         | CirculationCommand::MarkNotice { .. }
         | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
         // Koha: `circulate_remaining_permissions` too; the back office of item 41.
@@ -1737,10 +1790,13 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
         // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
-        CirculationCommand::Discharge(DischargeCommand::Reverse(_)) => {
+        CirculationCommand::Discharge(DischargeCommand::Reverse(_))
+        | CirculationCommand::DischargeClass(DischargeClassCommand::Reverse { .. }) => {
             Permission::ReverseDischarges
         }
-        CirculationCommand::Discharge(_) => Permission::IssueDischarges,
+        CirculationCommand::Discharge(_) | CirculationCommand::DischargeClass(_) => {
+            Permission::IssueDischarges
+        }
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
@@ -1780,6 +1836,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
         | CirculationCommand::ChangeDeskStatus(_)
+        | CirculationCommand::ChangeShelfRule(_)
+        | CirculationCommand::ChangeNoRenewal(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }

@@ -19,7 +19,7 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
    - **patrons with holds**: the number of distinct patrons with a hold on the Instance that is neither set aside nor suspended, whatever its date (Koha counts these without the dates of item 1);
    - **Items available**: the number of Items from item 2;
    - **to pull**: the smaller of the two. An Instance with nothing to pull has no row;
-   - **the first hold**: among the counted holds of the Instance, the one with the lowest queue position. The row shows its patron, the day it was placed and its pickup branch. When it asks for one Item, the row says that only that Item fills it.
+   - **the first hold**: among the counted holds of the Instance, the one with the lowest queue position. The row shows its patron, the day it was placed and its pickup branch. When it asks for one Item, the row says that only that Item fills it. Its note, when it has one ([holds](holds.md), item 7a), shows below.
 4. **The Items of a row.** Each Item from item 2 shows its barcode, branch, shelving location, collection, call number and copy number, sorted by branch, location and call number, so the person pulling walks the shelves in order.
 5. **Order of the rows.** Rows follow the first Item of each row (item 4), then the title. The person can also ask for the order by title, then by shelf. Koha sorts the table in the browser; the set of rows and their numbers are the parity.
 6. **Branch.** The page lists every branch, as Koha does without `IndependentBranches`. The staff can choose one branch: the list then keeps only the Items at that branch (item 4), and "Items available" and "to pull" count only those, so each branch prints what is on its own shelves. Rows without Items at that branch leave the list.
@@ -86,7 +86,7 @@ Open transfers were left out of the proof: the switch does not bring `branchtran
 - **Columns.** Koha shows 17 columns, each a list of values (libraries, barcodes, call numbers, copy numbers, enumerations, item types, locations, collections). The Elzevir shows each Item on its own line with its branch, location, call number and barcode, which is what the person at the shelf reads together. Item types are not shown: in the Elzevir they are circulation policies, which do not help find an Item.
 - **Branch filter.** Koha filters a column in the browser and keeps every value of the row. The Elzevir filters on the server and counts only the chosen branch's Items (item 6).
 - **An Item not on the shelf** (item 10). Koha changes any field of the Item that `UpdateItemWhenLostFromHoldList` names; here only the lost status changes, and the switch brings nothing of a list that names other fields, which its report says. With an empty list Koha cancels the hold and leaves the Item as it was, so it comes back to the list at the next hold; here it gets status 1. Koha also sends a transfer home to an Item it has just marked lost; here there is none.
-- **Hold notes and hold groups** are not shown: the Elzevir has neither.
+- **Hold groups** are not shown: the Elzevir has none.
 - **Item types not for loan** (Koha: `itemtypes.notforloan`) do not exist in the Elzevir: an Item is not for loan by its own status.
 
 ## 6. Out of this version

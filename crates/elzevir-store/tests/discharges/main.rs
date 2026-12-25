@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The statements that a patron owes nothing, on SQLite: "on the date", "closing" and
-//! the reversal (docs/specs/circulation/discharge.md, items 1 to 19 and 26; evolution roadmap item
+//! the reversal (docs/specs/circulation/discharge.md, items 1 to 24d and 26; evolution roadmap item
 //! Q-01).
 #![expect(
     clippy::unwrap_used,
@@ -8,8 +8,10 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod class;
 mod closing;
 mod oracle;
+mod requests;
 
 use elzevir_app::accounts::{ManualEntry, SendId};
 use elzevir_app::audit_entities::AuditEntity;
@@ -17,8 +19,8 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::discharges::{
-    Discharge, DischargeCommand, DischargeId, DischargeReader, DischargeRefusal, IssueDischarge,
-    ReverseDischarge,
+    AskDischarge, Discharge, DischargeCommand, DischargeId, DischargeRefusal, Discharges,
+    IssueDischarge, ReverseDischarge,
 };
 use elzevir_app::enrolments_ending::{EndingFilter, EndingReader};
 use elzevir_app::loans::LoanDesk;
@@ -185,6 +187,20 @@ impl Library {
 
     fn close(&self, patron: PatronId, day: i8) -> Result<DischargeId, DischargeRefusal> {
         self.send(DischargeCommand::Close(self.asked(patron, day)))
+    }
+
+    fn ask(
+        &self,
+        patron: PatronId,
+        kind: DischargeKind,
+        day: i8,
+    ) -> Result<DischargeId, DischargeRefusal> {
+        self.send(DischargeCommand::Ask(AskDischarge {
+            patron,
+            kind,
+            desk: None,
+            at: at(day),
+        }))
     }
 
     fn reverse(

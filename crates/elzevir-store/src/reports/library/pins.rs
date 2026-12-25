@@ -14,7 +14,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 /// The pinned ones, by name.
 pub(in crate::reports) fn pinned(db: &Connection) -> rusqlite::Result<Vec<Pinned>> {
     db.prepare(
-        "SELECT d.id, d.name, r.body FROM report_pins p
+        "SELECT d.id, d.name, r.body, p.revision = d.revision FROM report_pins p
          JOIN report_definitions d ON d.id = p.report_id
          JOIN report_revisions r ON r.report_id = p.report_id AND r.revision = p.revision
          ORDER BY d.name, d.id",
@@ -24,6 +24,7 @@ pub(in crate::reports) fn pinned(db: &Connection) -> rusqlite::Result<Vec<Pinned
             report_id: row.get(0)?,
             name: row.get(1)?,
             definition: row.get(2)?,
+            last: row.get(3)?,
         })
     })?
     .collect()

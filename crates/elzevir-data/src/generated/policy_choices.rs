@@ -54,6 +54,26 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `catalog.portal.missed_search_days`.
+const MISSED_SEARCH_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.missed_search_days",
+    domain: ChoiceDomain::Catalog,
+    column: "missed_search_days",
+    value: ChoiceType::WholeNumber { koha_default: 180 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-missed-search-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-missed-search-days",
+    search_words: "choice-missed-search-days-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `catalog.portal.opac_on_order`.
 const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.opac_on_order",
@@ -969,6 +989,28 @@ const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.discharges.discharge_on_date_at_once`.
+const DISCHARGE_ON_DATE_AT_ONCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.discharges.discharge_on_date_at_once",
+    domain: ChoiceDomain::Circulation,
+    column: "discharge_on_date_at_once",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-discharge-on-date-at-once-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-discharges",
+    question: "choice-discharge-on-date-at-once",
+    search_words: "choice-discharge-on-date-at-once-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.discharges.use_discharge`.
 const USE_DISCHARGE: ChoiceInfo = ChoiceInfo {
     key: "circulation.discharges.use_discharge",
@@ -988,7 +1030,7 @@ const USE_DISCHARGE: ChoiceInfo = ChoiceInfo {
     search_words: "choice-use-discharge-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `circulation.due_date.return_before_expiry`.
@@ -1950,6 +1992,28 @@ const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.patron_notes`.
+const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patron_notes",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_notes",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacHoldNotes"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patron-notes",
+    search_words: "choice-patron-notes-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patrons_choose_later_day`.
 const PATRONS_CHOOSE_LATER_DAY: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_choose_later_day",
@@ -1987,6 +2051,26 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds",
     question: "choice-patrons-suspend-holds",
     search_words: "choice-patrons-suspend-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.pickup_where_on_shelf`.
+const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pickup_where_on_shelf",
+    domain: ChoiceDomain::Circulation,
+    column: "pickup_where_on_shelf",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACHoldsIfAvailableAtPickup"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pickup-where-on-shelf",
+    search_words: "choice-pickup-where-on-shelf-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
@@ -2041,6 +2125,28 @@ const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.terminal_holds_wait`.
+const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.terminal_holds_wait",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_holds_wait",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsNeedProcessingSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-terminal-holds-wait",
+    search_words: "choice-terminal-holds-wait-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
 };
 
 /// `circulation.holds.total_holds_limit`.
@@ -2408,6 +2514,56 @@ const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.privacy.kept_patron_reports`.
+const KEPT_PATRON_REPORTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.kept_patron_reports",
+    domain: ChoiceDomain::Circulation,
+    column: "kept_patron_reports",
+    value: ChoiceType::Options {
+        values: &[
+            "days_7", "days_15", "days_30", "days_60", "days_90", "days_180", "days_365",
+        ],
+        koha_default: "days_30",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-kept-patron-reports-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-kept-patron-reports",
+    search_words: "choice-kept-patron-reports-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
+/// `circulation.privacy.kept_reports`.
+const KEPT_REPORTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.kept_reports",
+    domain: ChoiceDomain::Circulation,
+    column: "kept_reports",
+    value: ChoiceType::Options {
+        values: &[
+            "no_limit", "days_30", "days_90", "days_365", "years_2", "years_5",
+        ],
+        koha_default: "no_limit",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("cleanup_database.pl --reports"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-kept-reports",
+    search_words: "choice-kept-reports-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.privacy.policy_consent`.
 const POLICY_CONSENT: ChoiceInfo = ChoiceInfo {
     key: "circulation.privacy.policy_consent",
@@ -2673,6 +2829,28 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.portal.maintenance`.
+const MAINTENANCE: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.maintenance",
+    domain: ChoiceDomain::Opac,
+    column: "maintenance",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacMaintenance"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-opac-maintenance",
+    search_words: "choice-opac-maintenance-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `staff.accounts.protect_system_accounts`.
 const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.protect_system_accounts",
@@ -2838,6 +3016,8 @@ pub enum ChoiceKey {
     RestrictionBlocksRenewing,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
+    /// `circulation.discharges.discharge_on_date_at_once`.
+    DischargeOnDateAtOnce,
     /// `circulation.discharges.use_discharge`.
     UseDischarge,
     /// `circulation.due_date.return_before_expiry`.
@@ -2924,14 +3104,20 @@ pub enum ChoiceKey {
     LaterDayBlocksRenewal,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
+    /// `circulation.holds.patron_notes`.
+    PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
     PatronsChooseLaterDay,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
+    /// `circulation.holds.pickup_where_on_shelf`.
+    PickupWhereOnShelf,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
     RequiredDays,
+    /// `circulation.holds.terminal_holds_wait`.
+    TerminalHoldsWait,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.holds.update_item_when_lost_from_hold_list`.
@@ -2966,6 +3152,10 @@ pub enum ChoiceKey {
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
     PrintNoticesMaxLines,
+    /// `circulation.privacy.kept_patron_reports`.
+    KeptPatronReports,
+    /// `circulation.privacy.kept_reports`.
+    KeptReports,
     /// `circulation.privacy.policy_consent`.
     PolicyConsent,
     /// `circulation.privacy.unsubscribe_reflection_days`.
@@ -2990,6 +3180,8 @@ pub enum ChoiceKey {
     PasswordChange,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `opac.portal.maintenance`.
+    Maintenance,
     /// `staff.accounts.protect_system_accounts`.
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
@@ -3002,7 +3194,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 120] = [
+    pub const ALL: [Self; 127] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3043,6 +3235,7 @@ impl ChoiceKey {
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
         Self::ItemBarcodeFallbackSearch,
+        Self::DischargeOnDateAtOnce,
         Self::UseDischarge,
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
@@ -3086,10 +3279,13 @@ impl ChoiceKey {
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
         Self::PatronChangesPickup,
+        Self::PatronNotes,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
+        Self::PickupWhereOnShelf,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
+        Self::TerminalHoldsWait,
         Self::TotalHoldsLimit,
         Self::UpdateItemWhenLostFromHoldList,
         Self::AutomaticRenewalBase,
@@ -3107,6 +3303,8 @@ impl ChoiceKey {
         Self::UpdateItemLostStatusWhenWriteoff,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
+        Self::KeptPatronReports,
+        Self::KeptReports,
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
@@ -3119,6 +3317,7 @@ impl ChoiceKey {
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
+        Self::Maintenance,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
         Self::SessionMinutes,
@@ -3170,6 +3369,7 @@ impl ChoiceKey {
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
+            Self::DischargeOnDateAtOnce => &DISCHARGE_ON_DATE_AT_ONCE,
             Self::UseDischarge => &USE_DISCHARGE,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
@@ -3215,10 +3415,13 @@ impl ChoiceKey {
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
+            Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
+            Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
@@ -3236,6 +3439,8 @@ impl ChoiceKey {
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
+            Self::KeptPatronReports => &KEPT_PATRON_REPORTS,
+            Self::KeptReports => &KEPT_REPORTS,
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,
@@ -3248,6 +3453,7 @@ impl ChoiceKey {
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::Maintenance => &MAINTENANCE,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::SessionMinutes => &SESSION_MINUTES,
@@ -3269,13 +3475,20 @@ pub enum CatalogChoiceKey {
     BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
+    /// `catalog.portal.missed_search_days`.
+    MissedSearchDays,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 3] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
+    pub const ALL: [Self; 4] = [
+        Self::BinAutoPurge,
+        Self::BinDays,
+        Self::MissedSearchDays,
+        Self::OpacOnOrder,
+    ];
 
     /// What the registry declares about this choice.
     #[must_use]
@@ -3283,6 +3496,7 @@ impl CatalogChoiceKey {
         match self {
             Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
+            Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
         }
     }

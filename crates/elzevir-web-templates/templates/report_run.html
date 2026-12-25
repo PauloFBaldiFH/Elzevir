@@ -4,8 +4,8 @@
 {% block title %}{{ name }} · {{ t.get("studio-run-report") }}{% endblock %}
 {% block content %}
 <div class="report-studio">
-<nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
-{% if let Some(id) = history %}{% if sql %}<a href="/equipe/relatorios/estudio/{{ id }}/sql">{{ t.get("studio-sql-edit") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ id }}/montar">{{ t.get("studio-editor-edit") }}</a>{% endif %}
+<nav>{% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>{% else %}<a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a>{% endif %}
+{% if let Some((id, sql)) = changes %}{% if *sql %}<a href="/equipe/relatorios/estudio/{{ id }}/sql">{{ t.get("studio-sql-edit") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ id }}/montar">{{ t.get("studio-editor-edit") }}</a>{% endif %}
 <a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}
 {% if received %}<a href="{{ action }}?copy=true">{{ t.get("studio-copy") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
@@ -25,5 +25,12 @@
 {% if let Some(result) = result %}
 {% call shared::lines(result, csrf, action, t) %}{% endcall %}
 {% endif %}{% endblock %}
+{% if let Some(kept) = kept %}<section id="guardados" aria-labelledby="kept-title"><h2 id="kept-title">{{ t.get("report-kept-list") }}</h2>
+{% if kept.deleted %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ t.get("report-kept-deleted") }}</p>{% endif %}
+{% if kept.rows.is_empty() %}<p>{{ t.get("report-kept-none") }}</p>
+{% else %}<div class="report-table"><table>
+<thead><tr><th scope="col">{{ t.get("report-kept-when") }}</th><th scope="col">{{ t.get("report-kept-who") }}</th><th scope="col">{{ t.get("report-kept-size") }}</th><th scope="col">{{ t.get("report-kept-until") }}</th></tr></thead>
+<tbody>{% for row in kept.rows %}<tr><td><a href="{{ row.address }}">{{ row.ran_at }}</a></td><td>{{ row.ran_by }}</td><td>{% if row.emptied %}{{ t.get("report-kept-is-emptied") }}{% else %}{{ row.lines }}{% endif %}</td><td>{{ row.until }}</td></tr>
+{% endfor %}</tbody></table></div>{% endif %}</section>{% endif %}
 </div>
 {% endblock %}

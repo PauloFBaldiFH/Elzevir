@@ -61,7 +61,12 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 11e. **When the reading fails**, the answer has the sets as last read, and the log says why (`oai.sets_unread`). A harvest does not stop for it.
 11f. **An empty set** is in `ListSets`, and listing it gives `noRecordsMatch`, as does a set that does not exist where others do.
 11g. **A set deleted**, or given another `setSpec`, moves the datestamp of its records. A harvest of it under way gets `badResumptionToken`, and starts again. The protocol has no way to announce a set that ended; its records stay in the repository.
-11h. **Who changes them.** The permission is the one of the catalog's policies (`catalog_policy`; Koha: `parameters.manage_oai_sets`). Refusals name what is wrong: a `setSpec` the protocol does not take or that another set has, a name that is empty or too long, a long description, a search that cannot be read, more sets than the limit, a set that no longer exists, and one changed meanwhile. What people change is in the History of the settings; what the server reads again is logged with counts only. Until the screen of the sets (the next part of `W4-17`) there is no way to make one but the command.
+11h. **Who changes them.** The permission is the one of the catalog's policies (`catalog_policy`; Koha: `parameters.manage_oai_sets`). Refusals name what is wrong: a `setSpec` the protocol does not take or that another set has, a name that is empty or too long, a long description, a search that cannot be read, more sets than the limit, a set that no longer exists, and one changed meanwhile. What people change is in the History of the settings; what the server reads again is logged with counts only.
+11i. **The screen**, Administration › "Harvest by other catalogs" (`/equipe/admin/coleta`). It lists every set by `setSpec`, with its name, what is in it in words, and how many records the public finds with its search now, linked to the same search in the OPAC. It says the address to harvest from or, with `[oai]` off, that nobody can harvest yet: sets can be prepared before it is turned on. A set whose search the OPAC no longer reads whole (item 11b) is marked, because it stopped following the catalog.
+    - **What is in it** is chosen from the digital collections, the branches, their collections, the types of content and the saved searches (only those the OPAC reads whole), or is another search: the address of one made in the OPAC, pasted whole, or plain words. Its page, order and empty parts are left out. Something chosen in the list wins over what is typed.
+    - "See how many records" counts without saving and links to them in the OPAC. Saving refuses with the reason, on the field to correct, and keeps what was typed. When someone else changed the set meanwhile nothing is saved: what was typed stays, and saving again is a decision.
+    - Deleting asks once more, and says that no record is deleted and that whoever harvests is not told (item 11g).
+    - Every change is a line of one History (`/equipe/admin/coleta/historico`), with the name, the `setSpec` and the search the set was left with.
 
 ### Metadata
 
@@ -118,8 +123,10 @@ Tests: `insta` snapshots of every verb and error, a full paged harvest with a hi
 
 Sets: `crates/elzevir/tests/oai_sets.rs` runs a **validator** of the protocol's rules (`oai_validator`), which asks only through HTTP, over the 200 records without sets and with them, with one hidden, one deleted and one merged, and proves items 11b to 11g; `crates/elzevir-store/tests/oai_sets.rs` has the changes, the refusals and what is written of who left; `crates/elzevir/tests/repository.rs` has the set of a digital collection.
 
+Screen: `crates/elzevir/tests/harvest_sets_page.rs` proves item 11i through the running server (preview, saving, a pasted address, a change meanwhile, deletion, refusals on their field, permission and History), and `e2e/harvest-sets.mjs` the keyboard, the focus and the warning before what was typed is lost.
+
 ## 4. Outside this task
 
-- Extra formats by configuration, and items in MARCXML. The screen of the sets and what comes from Koha are the next part of `W4-17`.
+- Extra formats by configuration, and items in MARCXML. The choice of sending the items and the sets that come from Koha are the next part of `W4-17`.
 - SRU and Z39.50 (4.6b and 4.6c).
 - Response compression and a browser display XSLT (Koha's `OAI.xslt`).

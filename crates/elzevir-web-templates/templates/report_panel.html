@@ -3,12 +3,13 @@
 {% block content %}
 <div class="report-studio report-panel">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a>
-<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></nav>
+{% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>{% endif %}</nav>
 <h1>{{ t.get("report-panel-title") }}</h1>
 <p class="form-hint">{{ t.get("report-panel-intro") }}</p>
 {% if let Some(refused) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refused }}</p>{% endif %}
 {% if let Some(said) = said %}<p class="codes-alert" role="status" tabindex="-1" autofocus>{{ said }}</p>{% endif %}
 {% if let Some(branches) = branches %}<p>{{ branches }}</p>{% endif %}
+{% if !writes %}<p>{{ only_runs }}</p>{% endif %}
 <ul class="panel-cards">
 {% for card in cards %}<li aria-labelledby="panel-{{ loop.index }}">
 <h2 id="panel-{{ loop.index }}">{{ card.name }}</h2>
@@ -17,6 +18,7 @@
 {% if let Some(definition) = card.definition %}<form method="post" action="{{ opens }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ card.name }}"><input type="hidden" name="definition" value="{{ definition }}">
 <button aria-describedby="panel-{{ loop.index }}">{{ t.get("report-panel-open") }}</button></form>{% endif %}
+{% if let Some(page) = card.runs_at %}<p><a href="{{ page }}" aria-describedby="panel-{{ loop.index }}">{{ t.get("report-panel-open") }}</a></p>{% endif %}
 </li>{% endfor %}
 </ul>
 {% if !unseen.is_empty() %}<section aria-labelledby="panel-unseen"><h2 id="panel-unseen">{{ t.get("report-panel-unseen") }}</h2>
