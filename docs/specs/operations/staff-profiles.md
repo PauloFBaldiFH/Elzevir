@@ -93,7 +93,7 @@ Task 8.1 is delivered in four parts:
     | anonymize patrons | `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons` | `members/deletemem.pl`, `tools/cleanborrowers.pl` |
     | privacy | `borrowers.view_checkout_history` and `borrowers.view_holds_history` | `members/readingrec.pl`, `members/holdshistory.pl` |
     | report studio, SQL reports | `reports.create_reports` | `reports/guided_reports.pl` |
-    | report export | `reports.execute_reports` | `reports/guided_reports.pl` |
+    | run the institution's reports, report export | `reports.execute_reports` | `reports/guided_reports.pl` |
     | use the AI assistant | `superlibrarian` alone (item 56) | — |
 
     Koha permissions with no Elzevir work (the other acquisitions, suggestion and tool permissions, and the rest) give nothing.

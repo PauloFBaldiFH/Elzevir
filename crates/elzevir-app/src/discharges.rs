@@ -9,6 +9,8 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::circulation_rules::CirculationDeskError;
+use crate::discharge_classes::{ClassPage, ClassPreview, ClassRow};
+use crate::patron_batches::BatchId;
 
 /// Most characters of the reason of a reversal, or of a request declined.
 pub const MAX_REASON_CHARS: usize = 500;
@@ -212,6 +214,18 @@ pub enum DischargeRefusal {
     /// The request no longer waits: withdrawn, or answered at another desk (edge case 3b).
     #[error("the request no longer waits")]
     NotWaiting,
+    /// No class has this number.
+    #[error("there is no such class")]
+    UnknownClass,
+    /// The class ended, or was reversed.
+    #[error("the class has ended")]
+    ClassEnded,
+    /// The whole class was reversed before (item 24d).
+    #[error("the class was reversed")]
+    ClassReversed,
+    /// Nobody, or more patrons than a slice of a class takes.
+    #[error("a slice of a class has another size")]
+    ClassSize,
     /// No reason was written.
     #[error("a reversal, or declining a request, needs a reason")]
     ReasonRequired,
@@ -236,6 +250,10 @@ impl DischargeRefusal {
             Self::ReversedAlready { .. } => "discharges-reversed-already",
             Self::AskedAlready { .. } => "discharges-asked-already",
             Self::NotWaiting => "discharges-not-waiting",
+            Self::UnknownClass => "discharge-class-unknown",
+            Self::ClassEnded => "discharge-class-ended",
+            Self::ClassReversed => "discharge-class-reversed-already",
+            Self::ClassSize => "discharge-class-size",
             Self::ReasonRequired => "discharges-reason-required",
             Self::ReasonTooLong { .. } => "discharges-reason-long",
         }
@@ -399,6 +417,28 @@ pub trait Discharges: Send + Sync {
         &self,
         code: &DischargeCode,
     ) -> Result<Option<ConfirmedDischarge>, CirculationDeskError>;
+
+    /// What a class with the patrons of these card numbers would do (item 24a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn class_preview(&self, cards: &[String]) -> Result<ClassPreview, CirculationDeskError>;
+
+    /// The classes, the newest first: `page`, from 1, of
+    /// [`BATCH_PAGE`](crate::patron_batches::BATCH_PAGE); and how many there are.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn classes(&self, page: usize) -> Result<(Vec<ClassRow>, usize), CirculationDeskError>;
+
+    /// One class, with a page of its statements, from 1; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn class(&self, id: BatchId, page: usize) -> Result<Option<ClassPage>, CirculationDeskError>;
 
     /// The patron asks or withdraws, with no staff member acting.
     ///

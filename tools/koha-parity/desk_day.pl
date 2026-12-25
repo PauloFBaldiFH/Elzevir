@@ -177,6 +177,7 @@ my %requirement = (
     anonymize_patrons =>
         { borrowers => 'delete_borrowers', tools => 'delete_anonymize_patrons' },
     patron_privacy  => { borrowers => { view_checkout_history => 1, view_holds_history => 1 } },
+    run_reports     => { reports          => 'execute_reports' },
     report_studio   => { reports          => 'create_reports' },
     report_sql      => { reports          => 'create_reports' },
     report_export   => { reports          => 'execute_reports' },

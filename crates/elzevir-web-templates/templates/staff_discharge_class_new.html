@@ -1,0 +1,69 @@
+{# The statements of a class (docs/specs/circulation/discharge.md, items 24 to 24c). #}
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("discharge-class-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<h1>{{ t.get("discharge-class-title") }}</h1>
+<p class="form-hint">{{ t.get("discharge-class-hint") }}</p>
+{% if !refused.is_empty() %}<div class="codes-alert codes-refused" role="alert">{% for line in refused %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
+{% if let Some(preview) = preview %}
+<section aria-labelledby="class-preview" class="patron-batch-preview">
+  <h2 id="class-preview" tabindex="-1" autofocus>{{ t.get("discharge-class-preview") }}</h2>
+  <ul>{% for count in preview.counts %}<li>{{ count }}</li>{% endfor %}</ul>
+  {% if !preview.not_found.is_empty() %}<p>{{ t.get("patron-batch-not-found") }} {% for card in preview.not_found %}<code>{{ card }}</code>{% if !loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if preview.can > 0 %}
+  <form method="post" action="/equipe/leitores/quitacoes/turma">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="cards" value="{{ cards }}">
+    <input type="hidden" name="kind" value="{% if closing %}closing{% else %}on_date{% endif %}">
+    {% if leaving %}<input type="hidden" name="leaving" value="1">{% endif %}
+    <input type="hidden" name="seen" value="{{ preview.can }}">
+    <button type="submit">{{ t.get_numbers("discharge-class-do", [("count", preview.can as u64)]) }}</button>
+  </form>
+  {% endif %}
+  {% if !preview.cannot.is_empty() %}
+  <h3>{{ t.get("discharge-class-left") }}</h3>
+  {% let patrons = preview.cannot.as_slice() %}{% let reasons = true %}{% include "discharge_class_patrons.html" %}
+  {% endif %}
+  {% if !preview.sample.is_empty() %}
+  <h3>{{ t.get("discharge-class-can") }}</h3>
+  {% if let Some(shown) = preview.shown %}<p class="muted">{{ shown }}</p>{% endif %}
+  {% let patrons = preview.sample.as_slice() %}{% let reasons = false %}{% include "discharge_class_patrons.html" %}
+  {% endif %}
+</section>
+{% endif %}
+<form method="post" action="/equipe/leitores/quitacoes/turma" class="patron-batch-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p><label for="class-cards">{{ t.get("patron-batch-cards") }}</label><br>
+  <textarea id="class-cards" name="cards" rows="6" cols="24" autocomplete="off" spellcheck="false" aria-describedby="class-cards-hint"{% if preview.is_none() %} autofocus{% endif %}>{{ cards }}</textarea><br>
+  <span id="class-cards-hint" class="form-hint">{{ t.get("patron-batch-cards-hint") }}</span></p>
+  <fieldset>
+    <legend>{{ t.get("discharges-ask-kind") }}</legend>
+    <p><label><input type="radio" name="kind" value="on_date"{% if !closing %} checked{% endif %}> <strong>{{ t.get("discharges-kind-on-date") }}</strong></label>
+    <span class="form-hint">{{ t.get("discharge-class-on-date-hint") }}</span></p>
+    <p><label><input type="radio" name="kind" value="closing"{% if closing %} checked{% endif %}> <strong>{{ t.get("discharges-kind-closing") }}</strong></label>
+    <span class="form-hint">{{ t.get("discharge-class-closing-hint") }}</span></p>
+    <p><label><input type="checkbox" name="leaving" value="1"{% if leaving %} checked{% endif %}> {{ t.get("discharge-class-leaving") }}</label></p>
+  </fieldset>
+  <button type="submit">{{ t.get("discharge-class-see") }}</button>
+</form>
+<section aria-labelledby="classes-before">
+  <h2 id="classes-before">{{ t.get("discharge-class-before") }}</h2>
+  {% if classes.is_empty() %}<p class="muted">{{ t.get("discharge-class-none") }}</p>{% else %}
+  <table class="waiting-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("discharge-class-number") }}</th>
+      <th scope="col">{{ t.get("discharge-requests-kind") }}</th>
+      <th scope="col">{{ t.get("discharge-class-when") }}</th>
+      <th scope="col">{{ t.get("discharge-class-result") }}</th>
+    </tr></thead>
+    <tbody>{% for class in classes %}
+      <tr><td><a href="/equipe/leitores/quitacoes/turma/{{ class.id }}">{{ class.id }}</a></td><td>{{ class.kind }}</td><td>{{ class.about }}</td><td>{{ class.state }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% include "patron_batch_pages.html" %}
+  {% endif %}
+</section>
+</div>
+{% endblock %}
