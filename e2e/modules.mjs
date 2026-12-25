@@ -17,7 +17,6 @@ assert.ok(binary, "usage: node modules.mjs <elzevir binary> [browser ...]");
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 const password = "synthetic-modules-password";
 const PAGE = "/equipe/admin/modulos";
-const HUB = "/equipe/modulo/repository";
 
 async function serve(dir) {
   const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
@@ -53,7 +52,13 @@ async function walk(browser, base) {
   await page.fill("#password", password);
   await page.press("#password", "Enter");
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
-  const status = async (path) => (await page.request.get(base + path)).status();
+  // How many scopes of the search bar are the repository's.
+  const scopes = async () => {
+    await page.goto(`${base}/equipe`);
+    const found = await page.locator('[value="repositorios"]').count();
+    await page.goto(base + PAGE);
+    return found;
+  };
   // Follows the link or presses the button in focus, and waits for the page it brings.
   const enter = async (locator, address) => {
     await locator.focus();
@@ -78,15 +83,11 @@ async function walk(browser, base) {
 
   await page.goto(`${base}/equipe/admin`);
   await enter(page.locator(`main a[href="${PAGE}"], #content a[href="${PAGE}"]`).first(), PAGE);
-  assert.equal(await status(HUB), 200);
+  assert.ok((await scopes()) > 0, "the bar searches the repository");
   await switched(/^Switch off/, /^Before switching off/, /^Switch off: Digital repository$/, /is off\.$/);
-  assert.equal(await status(HUB), 404);
-  await page.goto(`${base}/equipe`);
-  assert.equal(await page.locator(`a[href="${HUB}"]`).count(), 0, "no menu leads to it");
-
-  await page.goto(base + PAGE);
+  assert.equal(await scopes(), 0, "the bar says nothing of it");
   await switched(/^Switch on/, /^Before switching on/, /^Switch on: Digital repository$/, /is on\.$/);
-  assert.equal(await status(HUB), 200);
+  assert.ok((await scopes()) > 0, "the scope is back");
   await enter(page.locator(`a[href="${PAGE}/historico"]`), `${PAGE}/historico`);
   await page.getByText("switched off").waitFor();
   await page.close();
@@ -95,7 +96,7 @@ async function walk(browser, base) {
 for (const name of browsers) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-modules-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
-  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin"], {
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin", "--cataloguing"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
   const { server, base } = await serve(dir);
