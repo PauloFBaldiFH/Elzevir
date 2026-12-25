@@ -64,6 +64,8 @@
 /equipe/aquisicao/fornecedores/novo: vendors
 /equipe/aquisicao/linhas: orders all_orders
 /equipe/aquisicao/linhas/copiar: orders all_orders
+/equipe/aquisicao/modelos-de-planilha: orders all_orders
+/equipe/aquisicao/modelos-de-planilha/novo: orders all_orders
 /equipe/aquisicao/moedas: currencies
 /equipe/aquisicao/motivos: purchase_suggestions
 /equipe/aquisicao/motivos-de-ajuste: currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive
