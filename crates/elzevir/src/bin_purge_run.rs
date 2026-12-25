@@ -7,11 +7,13 @@
 
 use std::sync::Arc;
 
-use elzevir_app::bin_purge::{PastPurged, due, empty_all, purge_all};
+use elzevir_app::bin_purge::{Kept, PastPurged, due, empty_all, empty_kept, purge_all};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::catalog_settings::CatalogSettingsStore;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::record_batches::{RecordBatchReader, empty_batch};
+use elzevir_app::editing::Edit;
+use elzevir_app::import::past::PastImportReader;
+use elzevir_app::record_batches::RecordBatchReader;
 use elzevir_app::record_bin::PurgeDeletion;
 use elzevir_app::tasks::TaskEnd;
 use elzevir_store::{CommandFailed, ElzevirStore};
@@ -61,9 +63,12 @@ fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried
     let Ok(deletions) = store.past_deletions(until) else {
         return Tried::Failed;
     };
-    let Ok(batches) = store.past_batches(until) else {
+    let (Ok(batches), Ok(imports)) = (store.past_batches(until), store.kept_imports(until)) else {
         return Tried::Failed;
     };
+    let kept: Vec<Kept> = (batches.into_iter().map(Kept::Batch))
+        .chain(imports.into_iter().map(Kept::Import))
+        .collect();
     let (mut purged, end) = purge_all(&deletions, usize::MAX, |deletion| {
         if stop() {
             return Err(());
@@ -83,20 +88,18 @@ fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried
     if end.is_err() {
         return Tried::Failed;
     }
-    let (emptied, end) = empty_all(&batches, usize::MAX, |batch| {
-        empty_batch(batch, now, |command| {
-            if stop() {
-                return Err(());
-            }
-            let command = CatalogCommand::Batch(Box::new(command));
-            let pending = store
-                .submit(WriteCommand::Catalog(command))
-                .map_err(|_| ())?;
-            match pending.wait() {
-                Ok(WriteOutput::Catalog(CatalogOutput::Batch(slice))) => Ok(slice),
-                Ok(_) | Err(_) => Err(()),
-            }
-        })
+    let write = |edit: Edit| {
+        if stop() {
+            return Err(());
+        }
+        let command = WriteCommand::Catalog(CatalogCommand::from(edit));
+        match store.submit(command).map_err(|_| ())?.wait() {
+            Ok(WriteOutput::Catalog(output)) => Ok(output),
+            Ok(_) | Err(_) => Err(()),
+        }
+    };
+    let (emptied, end) = empty_all(&kept, usize::MAX, |kept| {
+        empty_kept(kept, now, write, || ())
     });
     purged.batches = emptied;
     match end {
@@ -139,6 +142,7 @@ mod tests {
     use elzevir_domain::bin_period::BinPeriod;
     use elzevir_domain::statement::{EntityKind, EntityRef};
     use jiff::SignedDuration;
+    use jiff::tz::TimeZone;
 
     fn submit(store: &ElzevirStore, command: WriteCommand) {
         store.submit(command).unwrap().wait().unwrap();
@@ -238,6 +242,60 @@ mod tests {
         let view = store.record_batch(opened.batch).unwrap().unwrap();
         assert_eq!((view.changed, view.kept), (1, 0));
         assert!(view.emptied.is_some());
+    }
+
+    #[test]
+    fn it_takes_what_an_import_kept_and_then_it_cannot_be_undone() {
+        use elzevir_app::import::register::{ImportSource, ImportUndoRefusal, ImportWay};
+        use elzevir_app::import::undoing::undo_import;
+        use elzevir_app::import::{ImportOptions, import_marc21};
+        use elzevir_app::staff::StaffId;
+        use elzevir_marc::{Field, Limits, MarcReader, Record};
+        let export: &[u8] =
+            include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
+        let dir = tempfile::tempdir().unwrap();
+        let store = two_deletions(&dir);
+        rusqlite::Connection::open(dir.path().join("library.db"))
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'x');
+                 INSERT INTO staff_permissions
+                     VALUES (1, 'staff_interface'), (1, 'delete_records');",
+            )
+            .unwrap();
+        let at = Timestamp::now();
+        // One record without its Items, whose branch this library does not have.
+        let mut reader = MarcReader::new(export, Limits::default());
+        let mut record = Record::from_ref(&reader.next_record().unwrap().unwrap());
+        record
+            .fields
+            .retain(|field| !matches!(field, Field::Data { tag, .. } if tag.as_bytes() == b"952"));
+        let mut file = Vec::new();
+        record.write_iso2709(&mut file).unwrap();
+        let source = ImportSource::new(ImportWay::File, None, None);
+        let numbered = store.open_import(None, source, at).unwrap();
+        import_marc21(file.as_slice(), &numbered, &ImportOptions::default()).unwrap();
+        let batch = numbered.close(1, at).unwrap().unwrap();
+        choose(&store, CatalogChoice::BinDays(BinPeriod::from_days(1)));
+        choose(&store, CatalogChoice::BinAutoPurge(true));
+        let today = at.to_zoned(TimeZone::UTC).date();
+        assert_eq!(store.kept_imports(today).unwrap(), [batch]);
+        assert_eq!(store.kept_imports(today.yesterday().unwrap()).unwrap(), []);
+        let later = at + SignedDuration::from_hours(24 * 5);
+        let Tried::Purged(purged) = purge(&store, later, || false) else {
+            panic!("the purge did not run");
+        };
+        assert_eq!(purged.batches, 1);
+        assert_eq!(store.kept_imports(today).unwrap(), []);
+        let view = store.past_import(batch, 1).unwrap().unwrap();
+        assert!(!view.undoable() && view.line.emptied.is_some());
+        assert_eq!(view.created, 1, "what it did is still told");
+        let refused = undo_import(&store, StaffId(1), batch, later).unwrap_err();
+        let kept_nothing = CatalogRefusal::ImportUndo(ImportUndoRefusal::NothingKept(batch));
+        assert!(
+            matches!(&refused, elzevir_app::editing::EditFailed::Refused(why) if *why == kept_nothing),
+            "{refused:?}"
+        );
     }
 
     #[test]

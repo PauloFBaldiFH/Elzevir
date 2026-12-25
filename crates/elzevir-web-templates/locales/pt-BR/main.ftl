@@ -25,6 +25,11 @@ bar-hint-subscriptions = Título, ISSN ou número de chamada…
 bar-hint-orders = Título da obra pedida…
 bar-hint-contents = Palavras de uma notícia ou página…
 bar-advanced = Pesquisa avançada
+bar-suggestions = Sugestões
+bar-suggestions-count = { $count ->
+    [one] 1 sugestão. A seta para baixo escolhe.
+   *[other] { $count } sugestões. A seta para baixo escolhe uma.
+}
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
@@ -394,6 +399,107 @@ import-confirm-cancel = Apagar este lote
 import-acknowledge = Conferi o catálogo após a confirmação interrompida.
 import-result = Resultado da importação
 import-numbered = Esta é a importação { $number }. O que ela fez no acervo fica guardado com esse número.
+past-imports-title = Importações de registros
+past-imports-hint = Cada importação tem um número, que aparece também no histórico dos registros. Abra uma para ver o que ela fez, ou para desfazer.
+past-imports-koha = A mudança do Koha para o Elzevir não aparece aqui: ela se desfaz voltando à cópia de segurança feita antes. Também não aparecem as importações de quando elas ainda não tinham número.
+past-imports-found = { $count ->
+    [0] Nenhuma importação ainda
+    [one] { $count } importação
+   *[other] { $count } importações
+}
+past-imports-number = Importação
+past-imports-from = De onde veio
+past-imports-made = Feita
+past-imports-state = Resultado
+past-imports-open = Ver as importações já feitas, ou desfazer uma
+past-import-title = Importação { $number }
+past-import-way-file = Arquivo
+past-import-way-prepared = Arquivo conferido antes de importar
+past-import-way-recipe = Receita de importação
+past-import-way-mixed = Conjunto de arquivos
+past-import-origin = { $what } (de { $origin })
+past-import-by-command = Em { $when }, por um comando no servidor
+past-import-state-done = { $count ->
+    [one] { $count } registro entrou ou mudou
+   *[other] { $count } registros entraram ou mudaram
+}
+past-import-state-open = { $count ->
+    [one] Não terminou; { $count } registro entrou ou mudou
+   *[other] Não terminou; { $count } registros entraram ou mudaram
+}
+past-import-state-undoing = { $count ->
+    [one] Sendo desfeita; { $count } registro tinha entrado ou mudado
+   *[other] Sendo desfeita; { $count } registros tinham entrado ou mudado
+}
+past-import-state-undone = { $count ->
+    [one] Desfeita; { $count } registro tinha entrado ou mudado
+   *[other] Desfeita; { $count } registros tinham entrado ou mudado
+}
+past-import-created = { $count ->
+    [one] { $count } registro criado
+   *[other] { $count } registros criados
+}
+past-import-written-over = { $count ->
+    [one] { $count } registro que já estava no acervo mudou
+   *[other] { $count } registros que já estavam no acervo mudaram
+}
+past-import-read = { $count ->
+    [one] { $count } registro no arquivo
+   *[other] { $count } registros no arquivo
+}
+past-import-open = Esta importação não terminou: parou no meio, ou ainda está acontecendo. Desfazer encerra a importação.
+past-import-midway = { $count ->
+    [one] O desfazer parou no meio: falta olhar { $count } registro. Desfaça de novo para seguir dali.
+   *[other] O desfazer parou no meio: falta olhar { $count } registros. Desfaça de novo para seguir dali.
+}
+past-import-undoing = Desfazendo…
+past-import-refresh = Ver em que ponto está
+past-import-undo = Desfazer esta importação…
+past-import-undo-title = Desfazer a importação { $number }
+past-import-undone-who = Desfeita por { $who }, em { $when }
+past-import-back = { $count ->
+    [0] Nenhum registro foi desfeito
+    [one] { $count } registro foi desfeito
+   *[other] { $count } registros foram desfeitos
+}
+past-import-left-title = Registros que ficaram
+past-import-stay-title = Registros que vão ficar como estão
+past-import-shown = Os primeiros { $shown } de { $count }:
+past-import-goes = { $count ->
+    [one] { $count } registro vai para a lixeira, com os exemplares
+   *[other] { $count } registros vão para a lixeira, com os exemplares
+}
+past-import-restores = { $count ->
+    [one] { $count } registro volta ao que era antes da importação
+   *[other] { $count } registros voltam ao que eram antes da importação
+}
+past-import-undo-hint = Vai junto o que a importação criou e nenhum outro registro usa: autoridades, termos, localizações e coleções.
+past-import-undo-do = { $count ->
+    [one] Desfazer { $count } registro
+   *[other] Desfazer { $count } registros
+}
+past-import-undo-none = Nenhum registro desta importação pode ser desfeito agora.
+past-import-undo-cancel = Voltar à importação
+past-import-undo-stopped = O desfazer parou no meio. Os registros já desfeitos continuam assim. O botão segue com os que faltam.
+past-import-why-gone = Não está mais no acervo
+past-import-why-merged = Foi fundido em outro registro
+past-import-why-changed = Alguém mudou o registro depois da importação
+past-import-why-other-items = Tem exemplares que não vieram na importação
+past-import-why-on-hold = Há leitores esperando por ele
+past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que era dele
+past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
+past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
+past-import-why-item-on-loan = Um exemplar está emprestado
+past-import-why-item-fills-hold = Um exemplar está separado para uma reserva
+past-import-why-item-has-holds = Um exemplar tem reservas
+past-import-why-item-linked = Outra descrição cita um exemplar dele
+past-import-why-item-last-item-for-hold = Há leitores esperando pelo último exemplar
+past-import-why-item-in-transit = Um exemplar está a caminho de outra unidade
+past-import-why-kept-subscription = Tem uma assinatura
+past-import-why-kept-host-or-part = Outro registro é parte dele, ou ele é parte de outro
+past-import-why-kept-deposit = Tem um depósito de arquivos digitais
+past-import-why-kept-linked = Outra descrição cita este registro
+past-import-why-kept-order = Está em um pedido de compra
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
@@ -4254,6 +4360,7 @@ trail-reports-favorite = Favorito de relatório atualizado
 trail-reports-run = Resposta do relatório preparada
 trail-reports-run-patrons = Abriu { $report } com dados de leitores: { $fields }
 trail-reports-run-patrons-file = Baixou { $report } com dados de leitores: { $fields }
+trail-reports-run-patrons-sent = Mandou { $report } para “{ $tool }” com dados de leitores: { $fields }
 trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
@@ -5433,6 +5540,7 @@ draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
 draft-kept = Resposta guardada: o servidor a enviou em { $when }.
 draft-again = Perguntar de novo
+draft-loosened = Este servidor não busca por: { $fields }. As palavras foram procuradas em qualquer campo.
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.
@@ -5793,13 +5901,15 @@ found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga h�
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
-import-postgres-file = Dump textual do PostgreSQL
+import-postgres-file = Dump do PostgreSQL (texto ou formato custom)
 import-postgres-inventory = Inventariar tabelas PostgreSQL
 import-pg-table = Tabela de origem
 import-pg-columns = Colunas do COPY
 import-pg-rows = Linhas
 import-pg-nulls = Campos nulos
 import-pg-empty = Campos vazios
+import-pg-large-objects = Objetos grandes não lidos
+import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
@@ -5888,7 +5998,36 @@ import-recipe-ignore = Ignorar: não guardar nada desta coluna
 import-recipe-download = Baixar a receita guardada
 import-recipe-columns = Destino de cada coluna
 import-recipe-header = Cabeçalho
-import-recipe-apply = Ensaiar com estes destinos
+import-recipe-apply = Ensaiar com estas escolhas
+import-recipe-diagnosis = Diagnóstico por coluna
+import-recipe-diagnosis-help = O que o ensaio viu em cada coluna com destino ou em chave, antes de você decidir. A limpeza muda só como o valor é lido; o arquivo que você enviou continua como está.
+import-recipe-column-values = Valores preenchidos
+import-recipe-column-findings = O que foi visto
+import-recipe-column-step = Limpeza
+import-recipe-column-key = Só chave
+import-recipe-column-first = primeira na linha
+import-recipe-column-refused = Recusados pelo destino
+import-recipe-column-refused-before = Recusados sem a limpeza
+import-recipe-column-cleaned = Reescritos pela limpeza
+import-recipe-column-several = Mais de um valor onde cabe um
+import-recipe-column-blank = Em branco
+import-recipe-column-blank-required = Em branco, mas obrigatório
+import-recipe-column-spaced = Com espaços em volta do valor
+import-recipe-form-plain = Só dígitos
+import-recipe-form-separated = Dígitos com separadores
+import-recipe-form-iso = Data como ano-mês-dia
+import-recipe-form-day-first = Data com o dia primeiro
+import-recipe-form-month-first = Data com o mês primeiro
+import-recipe-form-day-or-month-first = Data com o dia ou o mês primeiro
+import-recipe-form-year-first = Data com o ano primeiro, em outra escrita
+import-recipe-form-other = Em outra forma
+import-recipe-step-none = Sem limpeza
+import-recipe-step-trim = Tirar espaços em volta do valor
+import-recipe-step-identifier = Tirar hífens, espaços e pontos de números
+import-recipe-step-date-dmy = Ler datas como dia, mês, ano
+import-recipe-step-date-mdy = Ler datas como mês, dia, ano
+import-recipe-step-date-ymd = Ler datas como ano, mês, dia
+import-recipe-step-left = recusados que restariam:
 import-recipe-canonical = Receita na forma canônica
 import-recipe-again = Ensaiar de novo
 import-recipe-write = Gravar no catálogo
@@ -6190,6 +6329,10 @@ patron-batch-title = Lote { $batch }
 patron-batch-new-title = Alterar vários leitores
 patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
 patron-batch-who = Quais leitores
+patron-batch-by-sent = { $count ->
+    [one] 1 leitor enviado por outra página
+   *[other] { $count } leitores enviados por outra página
+}
 patron-batch-by-cards = Os números de carteirinha abaixo
 patron-batch-cards = Números de carteirinha
 patron-batch-cards-hint = Um por linha, digitados, colados ou lidos com o leitor de código de barras. No máximo 1.000.
@@ -6222,6 +6365,10 @@ patron-batch-changing = { $count ->
 patron-batch-right = { $count ->
     [one] 1 leitor já está com este valor
    *[other] { $count } leitores já estão com este valor
+}
+patron-batch-gone-since = { $count ->
+    [one] 1 leitor foi anonimizado ou apagado depois disso e fica de fora
+   *[other] { $count } leitores foram anonimizados ou apagados depois disso e ficam de fora
 }
 patron-batch-left-category = { $count ->
     [one] 1 leitor fica como está: o campo { $field } não é da categoria dele
@@ -6842,6 +6989,10 @@ studio-send-title = Mandar o resultado inteiro para uma ferramenta
 studio-send-note = Vão todos os exemplares do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-item-batch = Alterar ou apagar em lote
 studio-send-item-labels = Adicionar a um lote de etiquetas
+studio-send-patron-batch = Alterar leitores em lote
+studio-send-patron-cards = Adicionar a um lote de carteirinhas
+studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muitas reservas de uma vez. Cada uma se altera na ficha do título ou no cadastro do leitor.
+studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
 studio-sent-items = { $count ->
@@ -6850,6 +7001,13 @@ studio-sent-items = { $count ->
    *[other] { $count } exemplares do relatório estão prontos para ir.
 }
 studio-sent-left = O relatório tem { $total } exemplares, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-patrons = { $count ->
+    [0] O relatório não tem nenhum leitor agora. Volte a ele e rode-o de novo.
+    [one] { $count } leitor do relatório está pronto para ir.
+   *[other] { $count } leitores do relatório estão prontos para ir.
+}
+studio-sent-left-patrons = O relatório tem { $total } leitores, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-part-patrons = Abrir com os leitores { $first } a { $last }
 studio-sent-parts = A ferramenta recebe até { $most } por vez, por isso eles estão em { $parts } partes. Cada uma abre em outra aba: termine uma, feche-a e abra a próxima daqui.
 studio-sent-part = Abrir com os exemplares { $first } a { $last }
 studio-chart-name = { $measure }, por { $groups }
@@ -10025,8 +10183,8 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo.
 }
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
@@ -10051,12 +10209,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
 }
 bin-past-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
 }
 bin-past-emptied = { $count ->
-    [one] 1 mudança em muitos registros não pode mais ser desfeita.
-   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
+    [one] 1 mudança em muitos registros ou importação não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros e importações não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.

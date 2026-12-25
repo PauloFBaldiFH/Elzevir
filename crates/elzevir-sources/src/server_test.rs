@@ -142,7 +142,7 @@ fn z3950_steps(
         z3950_client::init(stream, server).map_err(stopped)
     })?;
     let total = clock.run(TestStep::Search, |_| {
-        z3950_client::search(stream, server, fields).map_err(stopped)
+        z3950_client::search(stream, server, fields, &server.query).map_err(stopped)
     })?;
     if total == 0 {
         return Ok(TestEnd::NothingFound);
@@ -223,7 +223,9 @@ const fn broken(kind: io::ErrorKind) -> TestFailure {
 fn stopped(stop: Stop) -> TestFailure {
     match stop {
         Stop::Silent(kind) => broken(kind),
-        Stop::Refused(message) | Stop::Busy(message) => TestFailure::Refused(message),
+        Stop::Refused(message) | Stop::Busy(message) | Stop::NotUnderstood(_, message) => {
+            TestFailure::Refused(message)
+        }
     }
 }
 
@@ -231,7 +233,9 @@ fn stopped(stop: Stop) -> TestFailure {
 /// here only through a proxy, or when the server changed between the two connections.
 fn silent(unanswered: Unanswered) -> Failed {
     match unanswered {
-        Unanswered::Refused(message, _) => (TestStep::Search, TestFailure::Refused(message)),
+        Unanswered::Refused(message, _) | Unanswered::NotUnderstood(message) => {
+            (TestStep::Search, TestFailure::Refused(message))
+        }
         Unanswered::Silent(error) => match error {
             TransportError::UnknownName => (TestStep::Name, TestFailure::NoAddress),
             TransportError::NotListening => (TestStep::Connection, TestFailure::NotListening),

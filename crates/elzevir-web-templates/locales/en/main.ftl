@@ -32,6 +32,11 @@ bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
 bar-advanced = Advanced search
+bar-suggestions = Suggestions
+bar-suggestions-count = { $count ->
+    [one] 1 suggestion. The down arrow chooses it.
+   *[other] { $count } suggestions. The down arrow chooses one.
+}
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
@@ -2048,6 +2053,7 @@ draft-missing = Records the server did not send:
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
+draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
@@ -2132,6 +2138,107 @@ import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
 import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
+past-imports-title = Imports of records
+past-imports-hint = Each import has a number, which also appears in the history of the records. Open one to see what it did, or to undo it.
+past-imports-koha = The switch from Koha is not here: it is undone by going back to the backup made before it. Neither are the imports made before imports had numbers.
+past-imports-found = { $count ->
+    [0] No import yet
+    [one] { $count } import
+   *[other] { $count } imports
+}
+past-imports-number = Import
+past-imports-from = Where from
+past-imports-made = Made
+past-imports-state = Result
+past-imports-open = See the imports already made, or undo one
+past-import-title = Import { $number }
+past-import-way-file = File
+past-import-way-prepared = File checked before importing
+past-import-way-recipe = Import recipe
+past-import-way-mixed = Set of files
+past-import-origin = { $what } (from { $origin })
+past-import-by-command = On { $when }, by a command on the server
+past-import-state-done = { $count ->
+    [one] { $count } record entered or changed
+   *[other] { $count } records entered or changed
+}
+past-import-state-open = { $count ->
+    [one] Not ended; { $count } record entered or changed
+   *[other] Not ended; { $count } records entered or changed
+}
+past-import-state-undoing = { $count ->
+    [one] Being undone; { $count } record had entered or changed
+   *[other] Being undone; { $count } records had entered or changed
+}
+past-import-state-undone = { $count ->
+    [one] Undone; { $count } record had entered or changed
+   *[other] Undone; { $count } records had entered or changed
+}
+past-import-created = { $count ->
+    [one] { $count } record created
+   *[other] { $count } records created
+}
+past-import-written-over = { $count ->
+    [one] { $count } record that was already in the catalog changed
+   *[other] { $count } records that were already in the catalog changed
+}
+past-import-read = { $count ->
+    [one] { $count } record in the file
+   *[other] { $count } records in the file
+}
+past-import-open = This import did not end: it stopped midway, or is still going on. Undoing it ends it.
+past-import-midway = { $count ->
+    [one] The undoing stopped midway: { $count } record is still to be looked at. Undo again to go on from there.
+   *[other] The undoing stopped midway: { $count } records are still to be looked at. Undo again to go on from there.
+}
+past-import-undoing = Undoing…
+past-import-refresh = See how far it is
+past-import-undo = Undo this import…
+past-import-undo-title = Undo import { $number }
+past-import-undone-who = Undone by { $who }, on { $when }
+past-import-back = { $count ->
+    [0] No record went back
+    [one] { $count } record was undone
+   *[other] { $count } records were undone
+}
+past-import-left-title = Records that stayed
+past-import-stay-title = Records that will stay as they are
+past-import-shown = The first { $shown } of { $count }:
+past-import-goes = { $count ->
+    [one] { $count } record goes to the bin, with its items
+   *[other] { $count } records go to the bin, with their items
+}
+past-import-restores = { $count ->
+    [one] { $count } record is again as it was before the import
+   *[other] { $count } records are again as they were before the import
+}
+past-import-undo-hint = What the import created and no other record uses goes too: authorities, terms, locations and collections.
+past-import-undo-do = { $count ->
+    [one] Undo { $count } record
+   *[other] Undo { $count } records
+}
+past-import-undo-none = No record of this import can be undone now.
+past-import-undo-cancel = Back to the import
+past-import-undo-stopped = The undoing stopped midway. The records already undone stay so. The button goes on with the others.
+past-import-why-gone = It is no longer in the catalog
+past-import-why-merged = It was merged into another record
+past-import-why-changed = Someone changed it after the import
+past-import-why-other-items = It has items the import did not bring
+past-import-why-on-hold = Patrons wait for it
+past-import-why-barcode-taken = Another item now has the barcode it had
+past-import-why-place-missing = The branch or the policy it had no longer exists
+past-import-why-partly = Undone, but something it named no longer exists
+past-import-why-item-on-loan = An item is on loan
+past-import-why-item-fills-hold = An item is set aside for a hold
+past-import-why-item-has-holds = An item has holds
+past-import-why-item-linked = Another description names an item of it
+past-import-why-item-last-item-for-hold = Patrons wait for its last item
+past-import-why-item-in-transit = An item is on its way to another branch
+past-import-why-kept-subscription = It has a subscription
+past-import-why-kept-host-or-part = Another record is part of it, or it is part of another record
+past-import-why-kept-deposit = It has a deposit of digital files
+past-import-why-kept-linked = Another description names it
+past-import-why-kept-order = It is on an order
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -5920,6 +6027,7 @@ trail-reports-favorite = Report favorite updated
 trail-reports-run = Report response prepared
 trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
 trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
+trail-reports-run-patrons-sent = Sent { $report } to “{ $tool }” with patron data: { $fields }
 trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
 trail-reports-run-unsaved = a report not saved yet
@@ -7381,13 +7489,15 @@ found-item-paid-long-ago = No money was given back: the replacement was paid { $
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
-import-postgres-file = PostgreSQL text dump
+import-postgres-file = PostgreSQL dump (text or custom format)
 import-postgres-inventory = Inspect PostgreSQL tables
 import-pg-table = Source table
 import-pg-columns = COPY columns
 import-pg-rows = Rows
 import-pg-nulls = Null fields
 import-pg-empty = Empty fields
+import-pg-large-objects = Large objects not read
+import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
 import-source-set = Source set
 import-source-files = Files from the same source installation
@@ -7476,7 +7586,36 @@ import-recipe-ignore = Ignore: keep nothing of this column
 import-recipe-download = Download the saved recipe
 import-recipe-columns = Destination of each column
 import-recipe-header = Header
-import-recipe-apply = Rehearse with these destinations
+import-recipe-apply = Rehearse with these choices
+import-recipe-diagnosis = Column diagnosis
+import-recipe-diagnosis-help = What the rehearsal saw in each column with a destination or in a key, before you decide. A cleaning step changes only how the value is read; the file you sent stays as it is.
+import-recipe-column-values = Filled values
+import-recipe-column-findings = What was seen
+import-recipe-column-step = Cleaning
+import-recipe-column-key = Key only
+import-recipe-column-first = first in row
+import-recipe-column-refused = Refused by the destination
+import-recipe-column-refused-before = Refused without the cleaning
+import-recipe-column-cleaned = Rewritten by the cleaning
+import-recipe-column-several = More than one value where one fits
+import-recipe-column-blank = Blank
+import-recipe-column-blank-required = Blank, but required
+import-recipe-column-spaced = With spaces around the value
+import-recipe-form-plain = Digits only
+import-recipe-form-separated = Digits with separators
+import-recipe-form-iso = Date as year-month-day
+import-recipe-form-day-first = Date with the day first
+import-recipe-form-month-first = Date with the month first
+import-recipe-form-day-or-month-first = Date with the day or the month first
+import-recipe-form-year-first = Date with the year first, in another spelling
+import-recipe-form-other = In another form
+import-recipe-step-none = No cleaning
+import-recipe-step-trim = Remove spaces around the value
+import-recipe-step-identifier = Remove hyphens, spaces and full stops from numbers
+import-recipe-step-date-dmy = Read dates as day, month, year
+import-recipe-step-date-mdy = Read dates as month, day, year
+import-recipe-step-date-ymd = Read dates as year, month, day
+import-recipe-step-left = refused values left:
 import-recipe-canonical = Recipe in canonical form
 import-recipe-again = Rehearse again
 import-recipe-write = Write to catalog
@@ -7778,6 +7917,10 @@ patron-batch-title = Batch { $batch }
 patron-batch-new-title = Change many patrons
 patron-batch-new-hint = Choose the patrons and the change, and see what it would do. Nothing is written before you confirm.
 patron-batch-who = Which patrons
+patron-batch-by-sent = { $count ->
+    [one] 1 patron sent by another page
+   *[other] { $count } patrons sent by another page
+}
 patron-batch-by-cards = The card numbers below
 patron-batch-cards = Card numbers
 patron-batch-cards-hint = One on each line, typed, pasted or read with the scanner. At most 1,000.
@@ -7810,6 +7953,10 @@ patron-batch-changing = { $count ->
 patron-batch-right = { $count ->
     [one] 1 patron already has this value
    *[other] { $count } patrons already have this value
+}
+patron-batch-gone-since = { $count ->
+    [one] 1 patron was anonymized or deleted since, and is left out
+   *[other] { $count } patrons were anonymized or deleted since, and are left out
 }
 patron-batch-left-category = { $count ->
     [one] 1 patron is left as they are: the field { $field } is not for their category
@@ -8430,6 +8577,10 @@ studio-send-title = Send the whole result to a tool
 studio-send-note = Every Item of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-item-batch = Change or delete in batch
 studio-send-item-labels = Add to a label batch
+studio-send-patron-batch = Change patrons in batch
+studio-send-patron-cards = Add to a card batch
+studio-send-none-holds = Elzevir has no tool yet that changes many holds at once. Each one is changed on the record of its title or of its patron.
+studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
 studio-sent-items = { $count ->
@@ -8438,6 +8589,13 @@ studio-sent-items = { $count ->
    *[other] { $count } Items of the report are ready to go.
 }
 studio-sent-left = The report has { $total } Items, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-patrons = { $count ->
+    [0] The report has no patron now. Go back to it and run it again.
+    [one] { $count } patron of the report is ready to go.
+   *[other] { $count } patrons of the report are ready to go.
+}
+studio-sent-left-patrons = The report has { $total } patrons, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-part-patrons = Open with patrons { $first } to { $last }
 studio-sent-parts = The tool takes up to { $most } at a time, so they are in { $parts } parts. Each opens in another tab: finish one, close it, and open the next from here.
 studio-sent-part = Open with Items { $first } to { $last }
 studio-chart-name = { $measure }, for each { $groups }
@@ -10031,8 +10189,8 @@ bin-period-past = { $count ->
    *[other] { $count } deletions are past the period.
 }
 bin-period-batches = { $count ->
-    [one] 1 change in many records is past it too.
-   *[other] { $count } changes in many records are past it too.
+    [one] 1 change in many records or import is past it too.
+   *[other] { $count } changes in many records and imports are past it too.
 }
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
@@ -10057,12 +10215,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
 }
 bin-past-batches = { $count ->
-    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
-   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+    [one] 1 change in many records or import is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records and imports are past the period too. Afterwards they can no longer be undone; the records stay as they are.
 }
 bin-past-emptied = { $count ->
-    [one] 1 change in many records can no longer be undone.
-   *[other] { $count } changes in many records can no longer be undone.
+    [one] 1 change in many records or import can no longer be undone.
+   *[other] { $count } changes in many records and imports can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.

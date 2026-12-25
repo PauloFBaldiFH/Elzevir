@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authenticated review of an import recipe against one private source set.
+use super::recipe_columns;
 use super::recipe_links::{link_roles, links_view, page_links, refused_title};
 use super::recipe_patrons::part;
 use super::{AppState, ImportSession, tokens_match};
@@ -66,6 +67,7 @@ fn submission(form: Vec<(String, String)>) -> Result<Review, String> {
             }
         }
     }
+    recipe_columns::declare(&mut recipe.source, &mut fields)?;
     if !fields.is_empty() {
         return Err(invalid.into());
     }
@@ -440,6 +442,8 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         .patrons
         .clone()
         .map(|mapping| part(mapping, review.report.rehearsal.patrons.as_ref()));
+    let member = recipe.mapping.patrons.as_ref().map(|part| part.member);
+    let diagnosis = recipe_columns::view(&recipe.source, member, &review.report.rehearsal.columns);
     let rehearsal = review.report.rehearsal;
     Ok(RecipeView {
         batch: review.batch,
@@ -483,6 +487,7 @@ fn present(review: SourceReview<RecipeReview>) -> Result<RecipeView, BatchError>
         item_targets: item_targets(),
         links,
         patrons,
+        diagnosis,
     })
 }
 
