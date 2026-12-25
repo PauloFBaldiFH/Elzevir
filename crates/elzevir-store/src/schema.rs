@@ -1495,7 +1495,11 @@ const MIGRATIONS: &[&str] = &[
     // 371: the first day of the week (policy-choices.md, item 67), columns added by
     // `circulation_settings::add_first_weekday_columns` when missing.
     "SELECT 1;",
-    // 372: the fields of an Item a limited account changes (policy-choices.md, item 68), a
+    // 372: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    include_str!("report_schedules.sql"),
+    // 373: what the desks did while the server was out (circulation/offline.md, item 17).
+    include_str!("offline_lines.sql"),
+    // 374: the fields of an Item a limited account changes (policy-choices.md, item 68), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
 ];
@@ -1757,7 +1761,7 @@ const SEVERAL_HOLDS_VERSION: i64 = 370;
 /// The migration of the first day of the week (W4-08).
 const FIRST_WEEKDAY_VERSION: i64 = 371;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 372;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 374;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

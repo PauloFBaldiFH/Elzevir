@@ -395,6 +395,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::{notice_text, overdue_report_text};
 pub use release_inventory::release_inventory;
+pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -1982,6 +1983,7 @@ fn routes(state: AppState) -> Router {
             "/equipe/acervo/instancia/{id}/historico",
             get(history::instance_history),
         )
+        .route("/equipe/acervo/obras", post(creating::create_work))
         .route(
             "/equipe/acervo/obra/{id}/instancias",
             post(creating::create_instance),

@@ -11,6 +11,7 @@ use elzevir_app::patron_details::{
 use elzevir_app::patrons::{
     PatronCommand, PatronFields, PatronOutput, PatronRefusal, PatronUpdate, checked_patron,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -158,10 +159,12 @@ fn forget(connection: &Connection, patron: PatronId) -> Result<usize, StoreError
     )?)
 }
 
-/// The requests that wait, for one patron or for all, oldest first.
+/// The requests that wait, for one patron or for all of the branches in `sight`
+/// (`patron_sight::branches`), oldest first.
 pub(crate) fn requests(
     connection: &Connection,
     patron: Option<PatronId>,
+    sight: Option<&str>,
 ) -> rusqlite::Result<Vec<DetailRequest>> {
     let mut statement = connection.prepare_cached(
         // From the requests, which are few: with none, SQLite has no statistics of them and
@@ -169,10 +172,11 @@ pub(crate) fn requests(
         "SELECT r.patron_id, r.changes, r.asked_at FROM patron_detail_requests r
          CROSS JOIN patrons p ON p.id = r.patron_id
          WHERE p.anonymized_at IS NULL AND (?1 IS NULL OR r.patron_id = ?1)
+           AND (?2 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?2)))
          ORDER BY r.asked_at, r.patron_id",
     )?;
     let rows = statement
-        .query_map([patron.map(|patron| patron.0)], |row| {
+        .query_map(params![patron.map(|patron| patron.0), sight], |row| {
             Ok((
                 PatronId(row.get(0)?),
                 row.get::<_, String>(1)?,
@@ -226,7 +230,7 @@ impl DetailRequests for ElzevirStore {
                 };
                 Ok(Some(OwnDetails {
                     fields: record.fields,
-                    waiting: requests(c, Some(patron))?.into_iter().next(),
+                    waiting: requests(c, Some(patron), None)?.into_iter().next(),
                 }))
             })
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
@@ -259,9 +263,12 @@ impl DetailRequests for ElzevirStore {
         }
     }
 
-    fn waiting(&self) -> Result<Vec<DetailRequest>, PatronAccountError> {
+    fn waiting(&self, actor: StaffId) -> Result<Vec<DetailRequest>, PatronAccountError> {
         self.readers()
-            .read(|c| requests(c, None))
-            .map_err(|error| PatronAccountError(error.to_string()))
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                Ok(requests(c, None, sight.as_deref())?)
+            })
+            .map_err(|error: StoreError| PatronAccountError(error.to_string()))
     }
 }

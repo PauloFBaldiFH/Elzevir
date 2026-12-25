@@ -487,7 +487,13 @@ fn staff_confirm_a_registration_into_a_category() {
             Err(PatronRefusal::UnknownCategory)
         );
     }
-    assert_eq!(library.store.waiting_count(library.waiting).unwrap(), 2);
+    assert_eq!(
+        library
+            .store
+            .waiting_count(elzevir_app::staff::StaffId(0), library.waiting)
+            .unwrap(),
+        2
+    );
 
     assert_eq!(
         accept(&library, souza.patron, year),
@@ -522,7 +528,13 @@ fn staff_confirm_a_registration_into_a_category() {
         accept(&library, PatronId(9999), year),
         Err(PatronRefusal::UnknownPatron)
     );
-    assert_eq!(library.store.waiting_count(library.waiting).unwrap(), 0);
+    assert_eq!(
+        library
+            .store
+            .waiting_count(elzevir_app::staff::StaffId(0), library.waiting)
+            .unwrap(),
+        0
+    );
     assert_eq!(
         count(
             &library,
@@ -547,7 +559,10 @@ fn the_list_and_its_count_show_the_same_registrations() {
         };
         library.store.register(typed).unwrap().unwrap();
     }
-    let first = library.store.waiting_patrons(library.waiting, 0).unwrap();
+    let first = library
+        .store
+        .waiting_patrons(elzevir_app::staff::StaffId(0), library.waiting, 0)
+        .unwrap();
     assert_eq!(first.rows.len(), WAITING_PAGE);
     assert_eq!(first.total, patrons as u64);
     let oldest = first.rows.first().unwrap();
@@ -556,7 +571,11 @@ fn the_list_and_its_count_show_the_same_registrations() {
     assert_eq!(oldest.enrolled, date(2026, 12, 1));
     let second = library
         .store
-        .waiting_patrons(library.waiting, WAITING_PAGE)
+        .waiting_patrons(
+            elzevir_app::staff::StaffId(0),
+            library.waiting,
+            WAITING_PAGE,
+        )
         .unwrap();
     assert_eq!(second.rows.len(), 2);
 
@@ -565,10 +584,16 @@ fn the_list_and_its_count_show_the_same_registrations() {
         &library.store,
         WriteCommand::Patrons(PatronCommand::Anonymize(oldest.patron)),
     );
-    let after = library.store.waiting_patrons(library.waiting, 0).unwrap();
+    let after = library
+        .store
+        .waiting_patrons(elzevir_app::staff::StaffId(0), library.waiting, 0)
+        .unwrap();
     assert_eq!(after.total, patrons as u64 - 1);
     assert_eq!(
-        library.store.waiting_count(library.waiting).unwrap(),
+        library
+            .store
+            .waiting_count(elzevir_app::staff::StaffId(0), library.waiting)
+            .unwrap(),
         after.total
     );
     assert!(after.rows.iter().all(|row| row.surname != "Ávila"));

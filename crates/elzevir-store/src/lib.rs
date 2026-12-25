@@ -235,6 +235,7 @@ mod notice_languages;
 mod notices;
 mod oai;
 mod oai_sets;
+mod offline;
 mod on_the_way;
 mod opac_rules;
 mod overdue_fines;

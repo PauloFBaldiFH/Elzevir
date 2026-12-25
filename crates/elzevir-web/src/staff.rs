@@ -84,8 +84,9 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     let now = jiff::Timestamp::now();
     // At the session's active branch (interface §22 item 14).
     let branch = crate::active_branch::active(state, session).await;
-    let Ok(Ok(counts)) = tokio::task::spawn_blocking(move || reader.pending(now, branch)).await
-    else {
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || reader.pending(actor, now, branch)).await;
+    let Ok(Ok(counts)) = read else {
         return Vec::new();
     };
     let t = &state.inner.i18n;
