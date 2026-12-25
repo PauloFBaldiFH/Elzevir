@@ -9,6 +9,8 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::discharges::DischargeId;
+
 /// Most characters of a restriction type's name.
 pub const MAX_TYPE_CHARS: usize = 100;
 
@@ -211,6 +213,10 @@ pub enum RestrictionRefusal {
     /// The patron has no such restriction: another account lifted it, or it never was.
     #[error("the patron has no such restriction")]
     UnknownRestriction,
+    /// It came with a closing, and only reversing the closing takes it off
+    /// (docs/specs/circulation/discharge.md, item 14).
+    #[error("the restriction holds until the closing is reversed")]
+    OfClosing,
     /// The type is not in the register.
     #[error("no such restriction type")]
     UnknownType,
@@ -232,6 +238,7 @@ impl RestrictionRefusal {
             Self::EndsAlready { .. } => "restriction-error-ended",
             Self::UnknownPatron => "patron-error-unknown",
             Self::UnknownRestriction => "restriction-error-gone",
+            Self::OfClosing => "restriction-error-closing",
             Self::UnknownType => "restriction-type-error-unknown",
             Self::BadTypeName => "restriction-type-error-name",
             Self::TypeTaken => "restriction-type-error-taken",
@@ -255,6 +262,19 @@ pub enum RestrictionCause {
     Rule(RuleRestriction),
     /// The staff, by their own decision (item 15).
     Staff(StaffRestriction),
+    /// The closing of the record (docs/specs/circulation/discharge.md, item 14).
+    Closing(ClosingRestriction),
+}
+
+/// The restriction a closing placed, which its reversal takes off (Koha: type `DISCHARGE`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClosingRestriction {
+    /// The statement.
+    pub discharge: DischargeId,
+    /// The day of the closing.
+    pub since: Date,
+    /// The login of the account that closed the record, while it exists.
+    pub by: Option<String>,
 }
 
 /// A restriction a rule made, with what explains it (items 25 to 27).

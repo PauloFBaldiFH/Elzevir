@@ -14,8 +14,11 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::drafts::SourceOutcome;
 use elzevir_app::source_health::is_network_suspect;
 use elzevir_app::source_search::{Listener, SearchEvent, Stop};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffIdentity};
-use elzevir_web_templates::{DraftAnswer, DraftOutcome, I18n, SearchedServers, SourceSlot};
+use elzevir_web_templates::{
+    DraftAnswer, DraftOutcome, I18n, JoinedLines, SearchedServers, SourceSlot,
+};
 use futures_util::stream;
 use serde::Serialize;
 use tokio::sync::mpsc;
@@ -132,7 +135,10 @@ impl Tally {
 pub(crate) fn told<D: Send + 'static>(
     who: Asker,
     search: impl FnOnce(&Stop, &Listener<'_, D>) + Send + 'static,
-    shown: impl Fn(&I18n, SourceOutcome<D>) -> DraftOutcome + Send + Sync + 'static,
+    shown: impl Fn(&I18n, ServerId, SourceOutcome<D>) -> (DraftOutcome, Option<JoinedLines>)
+    + Send
+    + Sync
+    + 'static,
 ) -> Response {
     let (say, said) = mpsc::unbounded_channel::<Event>();
     let stop = Stop::default();
@@ -165,11 +171,11 @@ pub(crate) fn told<D: Send + 'static>(
                     return;
                 }
                 tally.count(&outcome);
-                let outcome = shown(t, outcome);
+                let (outcome, joined) = shown(t, server, outcome);
                 tell(event(
                     "answer",
                     Some(server.0),
-                    &html(&DraftAnswer { t, outcome }),
+                    &html(&DraftAnswer { t, outcome, joined }),
                 ));
             }
         });

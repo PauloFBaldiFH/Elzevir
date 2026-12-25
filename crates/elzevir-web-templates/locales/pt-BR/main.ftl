@@ -228,6 +228,17 @@ prefs-first-refused = Sua primeira tela é “{ $screen }”, e sua conta não t
 prefs-first-closed = Sua primeira tela é “{ $screen }”, que sua conta não pode abrir agora. A tela inicial abriu no lugar. Fale com quem cuida das contas da equipe ou escolha outra primeira tela.
 prefs-first-gone = A primeira tela que você tinha escolhido não existe mais nesta versão. A tela inicial abriu no lugar. Escolha outra primeira tela.
 prefs-or = ou
+# The columns and the order of one list (account-preferences.md, items 16 to 24).
+list-columns = Colunas
+list-columns-hidden = { $count ->
+    [one] Colunas ({ $count } escondida)
+   *[other] Colunas ({ $count } escondidas)
+}
+list-columns-show = Mostrar estas colunas
+list-order-choice = Ordem da lista
+list-order-keep = Abrir esta lista sempre na ordem em que ela está agora
+list-choices-hint = Vale só para a sua conta, em qualquer computador. Um arquivo CSV continua trazendo todas as colunas.
+list-choices-save = Guardar minha escolha
 map-title = Mapa do sistema
 map-filter = Ache uma tela pelo nome ou pelo que ela faz
 map-filter-button = Procurar
@@ -2563,6 +2574,39 @@ hub-pending-health-troubles = { $count ->
    *[other] { $count } partes do sistema precisam de atenção
 }
 
+## O que uma atualização mudou (docs/specs/operations/what-changed.md)
+
+changes-title = O que mudou
+changes-intro = As telas da equipe e as escolhas da biblioteca que são diferentes entre duas versões do Elzevir. Uma escolha nova faz o que o valor dela diz, até alguém mudar.
+changes-first = Não há versão anterior para comparar. Depois da próxima atualização, esta página mostra o que mudou.
+changes-since = Comparar com a versão
+changes-compare = Comparar
+changes-between = Da versão { $since } para a versão { $version }, que está em uso agora.
+changes-none = As duas versões têm as mesmas telas e as mesmas escolhas.
+changes-name = Nome
+changes-place = Onde fica
+changes-factory = Valor com que veio
+changes-new-choices = Escolhas novas
+changes-other-factory = Escolhas que agora vêm com outro valor
+changes-new-screens = Telas novas
+changes-gone-choices = Escolhas que saíram
+changes-gone-screens = Telas que saíram
+changes-notice-title = O Elzevir foi atualizado para a versão { $version }
+changes-notice-screens = { $count ->
+    [one] 1 tela nova.
+   *[other] { $count } telas novas.
+}
+changes-notice-choices = { $count ->
+    [one] 1 escolha nova.
+   *[other] { $count } escolhas novas.
+}
+changes-notice-gone = { $count ->
+    [one] 1 tela ou escolha saiu.
+   *[other] { $count } telas ou escolhas saíram.
+}
+changes-notice-see = Ver o que mudou
+changes-notice-close = Fechar este aviso
+
 ## A saúde do sistema (docs/specs/operations/system-health.md)
 
 health-title = Saúde do sistema
@@ -3822,10 +3866,12 @@ patron-restricted-type = Tipo: { $type }.
 patron-restricted-reason = Motivo: { $reason }
 patron-restricted-placed-by = Registrada por { $login } em { $date }.
 patron-restricted-placed = Registrada em { $date }.
+patron-restricted-closing = Cadastro encerrado com a declaração de nada consta: sem empréstimos nem reservas até o encerramento ser estornado.
 restriction-error-reason = Escreva o motivo: sem ele a restrição não é registrada nem retirada.
 restriction-error-long = O texto passou do limite: escreva no máximo 500 caracteres.
 restriction-error-ended = Esse dia já chegou, e a restrição não impediria nada. Escolha um dia posterior ou deixe em branco, para valer até a equipe retirar.
 restriction-error-gone = Essa restrição não existe mais; recarregue a página.
+restriction-error-closing = Esta restrição veio com o encerramento do cadastro. Para retirá-la, estorne o encerramento, na página Nada consta do leitor.
 patron-methods-title = Formas de pagamento dos leitores
 patron-methods-hint = O que o balcão escolhe ao receber um pagamento, como dinheiro, cartão ou Pix. Uma forma renomeada ou retirada da lista deixa os pagamentos já recebidos com o nome que tinham. As formas de pagar fornecedores são outra lista, nas Aquisições.
 patron-methods-empty = Ainda não há formas. Os pagamentos são recebidos sem informar uma.
@@ -3879,6 +3925,7 @@ restrictions-title = Restrições
 restrictions-place-link = Restringir este leitor ou retirar uma restrição
 restrictions-none = Nenhuma restrição vale hoje.
 restrictions-lift-on-record = Foi uma regra que a criou: retire na Situação do cadastro.
+restrictions-lift-by-reversal = Ela veio com o encerramento do cadastro: estorne o encerramento.
 restrictions-lift-reason = Por que está sendo retirada
 restrictions-place-title = Restringir este leitor
 restrictions-hint = O leitor restrito não pega emprestado nem reserva, e só renova se a biblioteca permitir a renovação a quem tem restrição.
@@ -4422,6 +4469,7 @@ trail-staff-report-branch-granted = { $login } passa a ver os relatórios de emp
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
 trail-staff-navigation = Navegação própria alterada
 trail-staff-preferences = Preferências próprias alteradas
+trail-staff-list-view = Colunas e ordem próprias de uma lista alteradas
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
 trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
 trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
@@ -5370,6 +5418,8 @@ trail-circ-settle-return-claim-lost = Devolução alegada pelo leitor: o exempla
 trail-circ-settle-return-claim-withdrawn = Devolução alegada pelo leitor: registrada por engano e retirada
 trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leitor trouxe o exemplar
 trail-circ-issue-discharge = Declaração de nada consta emitida, na data
+trail-circ-close-with-discharge = Declaração de nada consta emitida, com o cadastro encerrado
+trail-circ-reverse-discharge = Declaração de nada consta estornada
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5495,6 +5545,7 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-restricted-closing = Seu cadastro na biblioteca foi encerrado em { $date }, com a declaração de que você nada devia. Para voltar a pegar emprestado, fale com a biblioteca.
 opac-suspension-ask = Pergunte o motivo à biblioteca.
 opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em { $due }, com { $late ->
     [one] 1 dia de atraso.
@@ -5676,6 +5727,25 @@ draft-wrong-certificate = Não consultado: o certificado do servidor não é vá
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
+draft-lines = Registros achados
+draft-line-sources = { $records } registros de { $sources ->
+    [one] 1 fonte
+   *[other] { $sources } fontes
+}
+draft-completeness = Completude { $points } de { $most }
+draft-has-contributors = { $count ->
+    [one] 1 contribuição
+   *[other] { $count } contribuições
+}
+draft-has-subjects = { $count ->
+    [one] 1 assunto
+   *[other] { $count } assuntos
+}
+draft-has-edition = edição
+draft-has-language = idioma
+draft-has-extent = extensão
+draft-has-classification = classificação
+draft-has-rules = regras de descrição
 draft-next = Próxima página
 draft-kept = Resposta guardada: o servidor a enviou em { $when }.
 draft-again = Perguntar de novo
@@ -5949,6 +6019,34 @@ discharges-title = Nada consta
 discharges-record-link = Emitir a declaração de nada consta deste leitor
 discharges-on-date-title = Declaração na data
 discharges-on-date-hint = Diz que hoje o leitor não tem empréstimos e nada deve. Nada mais muda: ele continua emprestando.
+discharges-closing-title = Encerrar o cadastro
+discharges-closing-hint = Para o leitor que deixa a biblioteca: formatura, transferência, mudança. Emite a mesma declaração e encerra o cadastro, tudo de uma vez:
+discharges-closing-holds = { $count ->
+    [one] A reserva é cancelada, sem aviso. Ela não volta, mesmo que o encerramento seja estornado.
+   *[other] As { $count } reservas são canceladas, sem aviso. Elas não voltam, mesmo que o encerramento seja estornado.
+}
+discharges-closing-restricts = O leitor não pega mais emprestado nem reserva, até o encerramento ser estornado.
+discharges-closing-enrolment = A inscrição, válida até { $date }, termina hoje.
+discharges-closing-confirm = O leitor está deixando a biblioteca
+discharges-close = Encerrar o cadastro e emitir a declaração
+discharges-closing-unconfirmed = Nada mudou. Para encerrar o cadastro, marque "O leitor está deixando a biblioteca" e envie de novo.
+discharges-closed = Cadastro encerrado e declaração emitida. Imprima abaixo.
+discharges-closed-now = O cadastro está encerrado.
+discharges-closed-by = Encerrado por { $login } em { $date }.
+discharges-closed-on = Encerrado em { $date }.
+discharges-closed-hint = Enquanto o encerramento valer, nenhuma outra declaração é emitida. Se o leitor voltou, ou se foi engano, estorne o encerramento abaixo.
+discharges-closed-already = A declaração não foi emitida: o cadastro já está encerrado.
+discharges-reversal-reason = Por que está sendo estornada
+discharges-reversal-on-date = Com o estorno, o código deixa de valer. Nada mais muda.
+discharges-reversal-closing = Com o estorno, o código deixa de valer e a restrição sai. A inscrição volta a terminar no dia de antes, a não ser que tenha sido renovada depois. As reservas canceladas não voltam.
+discharges-reverse = Estornar a declaração
+discharges-reversed = Declaração estornada.
+discharges-reversed-by = Estornada por { $login } em { $date }.
+discharges-reversed-on = Estornada em { $date }.
+discharges-reversed-already = Ela já tinha sido estornada, e nada mudou agora.
+discharges-unknown = Esta declaração não existe mais. Abra a página de novo.
+discharges-reason-required = Escreva o motivo: sem ele a declaração não é estornada.
+discharges-reason-long = O motivo passou do limite: escreva no máximo 500 caracteres.
 discharges-warnings = Nada disto impede a declaração, mas confira antes:
 discharges-warn-credit = O leitor tem { $amount } de crédito sem usar.
 discharges-warn-guarantees = Os leitores de quem ele é fiador devem { $amount }.
@@ -5961,6 +6059,7 @@ discharges-warn-restrictions = { $count ->
    *[other] O leitor tem { $count } restrições em vigor.
 }
 discharges-issue = Emitir a declaração na data
+discharges-stopped-title = O que impede a declaração
 discharges-stopped = A biblioteca só emite a declaração para quem não tem empréstimo nem débito. O que impede agora:
 discharges-stopped-loans = { $count ->
     [one] 1 exemplar emprestado
@@ -6081,13 +6180,15 @@ credits-renewed-loans = { $count ->
 }
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
-import-postgres-file = Dump textual do PostgreSQL
+import-postgres-file = Dump do PostgreSQL (texto ou formato custom)
 import-postgres-inventory = Inventariar tabelas PostgreSQL
 import-pg-table = Tabela de origem
 import-pg-columns = Colunas do COPY
 import-pg-rows = Linhas
 import-pg-nulls = Campos nulos
 import-pg-empty = Campos vazios
+import-pg-large-objects = Objetos grandes não lidos
+import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
@@ -7171,6 +7272,8 @@ studio-send-patron-batch = Alterar leitores em lote
 studio-send-patron-cards = Adicionar a um lote de carteirinhas
 studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muitas reservas de uma vez. Cada uma se altera na ficha do título ou no cadastro do leitor.
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
+studio-send-record-batch = Alterar registros em lote
+studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
 studio-sent-items = { $count ->
@@ -7186,6 +7289,13 @@ studio-sent-patrons = { $count ->
 }
 studio-sent-left-patrons = O relatório tem { $total } leitores, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
 studio-sent-part-patrons = Abrir com os leitores { $first } a { $last }
+studio-sent-records = { $count ->
+    [0] O relatório não tem nenhum registro agora. Volte a ele e rode-o de novo.
+    [one] { $count } registro do relatório está pronto para ir.
+   *[other] { $count } registros do relatório estão prontos para ir.
+}
+studio-sent-left-records = O relatório tem { $total } registros, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-part-records = Abrir com os registros { $first } a { $last }
 studio-sent-parts = A ferramenta recebe até { $most } por vez, por isso eles estão em { $parts } partes. Cada uma abre em outra aba: termine uma, feche-a e abra a próxima daqui.
 studio-sent-part = Abrir com os exemplares { $first } a { $last }
 studio-chart-name = { $measure }, por { $groups }
@@ -7558,6 +7668,38 @@ studio-ready-branches = Unidades
 studio-ready-since = Ativo se fez empréstimo desde
 studio-ready-registered = Leitores cadastrados
 studio-ready-active = Leitores ativos
+studio-ready-group-catalog = Catálogo
+studio-ready-group-items = Exemplares
+studio-ready-group-loans = Empréstimos
+studio-ready-group-loans-patrons = Empréstimos, com o leitor
+studio-ready-group-patrons = Leitores
+studio-ready-works-by-number = Obras em um intervalo de números
+studio-ready-publication-years = Publicações entre dois anos
+studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
+studio-ready-items-in-full = Todos os exemplares, com todos os dados
+studio-ready-items-on-the-shelf = Exemplares entre dois números de chamada
+studio-ready-items-without-barcode = Exemplares sem código de barras
+studio-ready-items-not-seen = Exemplares não vistos desde um dia
+studio-ready-withdrawn-items = Exemplares baixados
+studio-ready-checkouts-by-day = Empréstimos de cada dia, de segunda a sexta
+studio-ready-titles-by-loans = Títulos por empréstimos devolvidos
+studio-ready-titles-on-loan = Os 20 títulos mais emprestados agora
+studio-ready-titles-on-loan-with-author = Os 50 títulos mais emprestados agora, com o autor
+studio-ready-open-loans = Empréstimos abertos
+studio-ready-open-loans-with-field = Empréstimos abertos, com um campo adicional do leitor
+studio-ready-overdue-loans = Empréstimos atrasados, do maior atraso ao menor
+studio-ready-due-today = Empréstimos que vencem hoje
+studio-ready-lent-today = Empréstimos feitos hoje
+studio-ready-lent-today-by-material = Empréstimos feitos hoje, de um material
+studio-ready-returned-loans = Empréstimos devolvidos, do mais recente ao mais antigo
+studio-ready-loan-history = Todos os empréstimos, abertos e devolvidos
+studio-ready-latest-renewals = As 200 renovações mais recentes
+studio-ready-patrons-by-enrolment = Leitores por dia de cadastro
+studio-ready-patrons-by-loans = Os 10 leitores com mais empréstimos devolvidos
+studio-ready-patrons-who-owe = Os 50 leitores que mais devem
+studio-ready-holds-from-patrons = Reservas feitas pelos próprios leitores
+studio-ready-not-seen-since = Não visto desde
+studio-ready-additional = Campo adicional
 studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
@@ -9686,6 +9828,7 @@ staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
 staff-permission-reorder_holds = Mudar a ordem de uma fila de reservas
 staff-permission-issue_discharges = Emitir a declaração de nada consta
+staff-permission-reverse_discharges = Estornar a declaração de nada consta
 staff-permission-receive_payments = Receber pagamentos e quitar débitos
 staff-permission-write_off = Abonar débitos e estornar créditos
 staff-permission-manual_charges = Cobranças e créditos manuais: lançar na conta de um leitor, com um motivo
@@ -9755,6 +9898,7 @@ staff-permission-about-report_export = No Estúdio de relatórios, baixa as linh
 staff-permission-about-holds = Abre Reservas aguardando retirada e Filas de reservas por título, e faz, cancela e suspende reservas no cadastro do leitor.
 staff-permission-about-reorder_holds = Na fila de reservas de um título, muda uma reserva de posição, com um motivo que fica no Histórico. Anda junto com Reservas para leitores, que abre a fila.
 staff-permission-about-issue_discharges = Na ficha do leitor, emite e imprime a declaração de que o leitor não tem empréstimos e nada deve. Anda junto com Operar o balcão, que abre a ficha.
+staff-permission-about-reverse_discharges = Na ficha do leitor, estorna, com um motivo, a declaração de que ele nada deve. Se ela encerrou o cadastro, o leitor pode voltar a pegar emprestado. Anda junto com Operar o balcão, que abre a ficha.
 staff-permission-about-receive_payments = Na conta do leitor, registra um pagamento, ou quita um débito por reposição ou compensação. Não abona débitos.
 staff-permission-about-write_off = Na conta do leitor, abona um débito ou estorna um crédito. Risco: a biblioteca abre mão de um valor que lhe era devido.
 staff-permission-about-manual_charges = No cadastro do leitor, lança na conta uma dívida ou um valor a favor dele. Anda junto com o balcão.
@@ -10362,8 +10506,8 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo.
 }
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
@@ -10388,12 +10532,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
 }
 bin-past-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
 }
 bin-past-emptied = { $count ->
-    [one] 1 mudança em muitos registros não pode mais ser desfeita.
-   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
+    [one] 1 mudança em muitos registros ou importação não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros e importações não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.

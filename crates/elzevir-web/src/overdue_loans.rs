@@ -19,7 +19,10 @@ pub(crate) const PATH: &str = "/equipe/circulacao/atrasados";
 /// Most pages asked for; a list is far shorter.
 const MAX_PAGE: usize = 100_000;
 
-/// `ordem` of the list by title; any other value is the default, by due time.
+/// `ordem` of the list by due time, the default; any other value opens it too.
+const BY_DUE: &str = "vencimento";
+
+/// `ordem` of the list by title.
 const BY_TITLE: &str = "titulo";
 
 /// Query string of the page.
@@ -109,16 +112,15 @@ pub(crate) fn pages(total: u64) -> usize {
 
 /// The address of `page` of the list in `order`.
 fn address(order: OverdueOrder, page: usize) -> String {
-    let mut address = PATH.to_owned();
-    let mut separator = '?';
-    if order == OverdueOrder::Title {
-        address = format!("{address}?ordem={BY_TITLE}");
-        separator = '&';
-    }
+    let order = match order {
+        OverdueOrder::Due => BY_DUE,
+        OverdueOrder::Title => BY_TITLE,
+    };
     if page > 1 {
-        address = format!("{address}{separator}pagina={page}");
+        format!("{PATH}?ordem={order}&pagina={page}")
+    } else {
+        format!("{PATH}?ordem={order}")
     }
-    address
 }
 
 fn status(t: &I18n, read: &OverduePage, page: usize) -> String {
@@ -170,9 +172,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn addresses_name_only_what_differs_from_the_opening() {
-        assert_eq!(address(OverdueOrder::Due, 1), PATH);
-        assert_eq!(address(OverdueOrder::Due, 2), format!("{PATH}?pagina=2"));
+    fn addresses_always_name_the_order() {
+        assert_eq!(
+            address(OverdueOrder::Due, 1),
+            format!("{PATH}?ordem=vencimento")
+        );
+        assert_eq!(
+            address(OverdueOrder::Due, 2),
+            format!("{PATH}?ordem=vencimento&pagina=2")
+        );
         assert_eq!(
             address(OverdueOrder::Title, 3),
             format!("{PATH}?ordem=titulo&pagina=3")

@@ -205,7 +205,9 @@ pub fn koha_permissions(
             Permission::Discount => account("discount") && account("remaining_permissions"),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
-            Permission::EditPatrons | Permission::IssueDischarges => patrons("edit_borrowers"),
+            Permission::EditPatrons
+            | Permission::IssueDischarges
+            | Permission::ReverseDischarges => patrons("edit_borrowers"),
             Permission::MergePatrons => patrons("merge_borrowers"),
             Permission::AnonymizePatrons => {
                 patrons("delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")
@@ -347,6 +349,7 @@ mod tests {
                 Permission::MergePatrons,
                 Permission::PatronPrivacy,
                 Permission::IssueDischarges,
+                Permission::ReverseDischarges,
                 Permission::ReceivePayments,
                 Permission::WriteOff,
                 Permission::ManualCharges,

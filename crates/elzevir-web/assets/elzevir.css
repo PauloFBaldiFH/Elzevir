@@ -1690,6 +1690,11 @@ a.card-works { text-decoration: none; }
 .draft-refused, .draft-silent { font-style: italic; }
 .draft-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .draft { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--card-border); }
+.draft-line { border-top: 1px solid var(--card-border); }
+.draft-line > .draft { border-top: 0; }
+.draft-others { margin: 0 0 8px 16px; font-size: 0.9rem; }
+.draft-others > summary { cursor: pointer; color: var(--text-muted); }
+.draft-source-name { font-weight: 700; }
 .draft-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .draft-title { font-weight: 600; }
 .draft-details, .draft-isbns { font-size: 0.82rem; color: var(--text-muted); }
@@ -2291,6 +2296,32 @@ main:has(.pull-list) { max-width: 68rem; }
   [data-density="compact"] main table:not(.calendar-grid, [role="grid"]) > * > tr > :is(th, td) { padding-block: 2px; }
   [data-density="roomy"] main table:not(.calendar-grid, [role="grid"]) > * > tr > :is(th, td) { padding-block: 12px; }
 }
+/* The columns an account left out of a list, by their place (account-preferences.md, item 17).
+   A line of one cell across the table is left as it is. */
+:is(table[data-hide~="1"] > * > tr > :nth-child(1),
+table[data-hide~="2"] > * > tr > :nth-child(2),
+table[data-hide~="3"] > * > tr > :nth-child(3),
+table[data-hide~="4"] > * > tr > :nth-child(4),
+table[data-hide~="5"] > * > tr > :nth-child(5),
+table[data-hide~="6"] > * > tr > :nth-child(6),
+table[data-hide~="7"] > * > tr > :nth-child(7),
+table[data-hide~="8"] > * > tr > :nth-child(8),
+table[data-hide~="9"] > * > tr > :nth-child(9),
+table[data-hide~="10"] > * > tr > :nth-child(10),
+table[data-hide~="11"] > * > tr > :nth-child(11),
+table[data-hide~="12"] > * > tr > :nth-child(12),
+table[data-hide~="13"] > * > tr > :nth-child(13),
+table[data-hide~="14"] > * > tr > :nth-child(14),
+table[data-hide~="15"] > * > tr > :nth-child(15),
+table[data-hide~="16"] > * > tr > :nth-child(16),
+table[data-hide~="17"] > * > tr > :nth-child(17),
+table[data-hide~="18"] > * > tr > :nth-child(18),
+table[data-hide~="19"] > * > tr > :nth-child(19),
+table[data-hide~="20"] > * > tr > :nth-child(20)):not([colspan]) { display: none; }
+.list-choices { margin-block: 8px; }
+.list-choices > form { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--elzevir-color-border); }
+.list-choices fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+@media print { .list-choices { display: none; } }
 .nav-pins, .nav-hubs { display: grid; gap: 8px; margin: 0; padding-left: 1.6em; }
 .nav-hubs { padding-left: 0; list-style: none; }
 .nav-pins select { width: auto; max-width: 100%; }

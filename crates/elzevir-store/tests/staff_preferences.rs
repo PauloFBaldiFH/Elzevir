@@ -11,8 +11,8 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_preferences::{
-    Density, OpeningView, Preferences, PreferencesError, PreferencesSaved, StaffPreferences,
-    StoredPreferences,
+    Density, ListView, ListViewSaved, ListViews, OpeningView, Preferences, PreferencesError,
+    PreferencesSaved, StaffPreferences, StoredPreferences,
 };
 use elzevir_app::trail::TrailReader;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -122,4 +122,50 @@ fn each_saving_is_in_the_accounts_history_alone() {
         [("staff.preferences".to_owned(), Some("ana".to_owned()))]
     );
     assert!(kinds(rui).is_empty());
+}
+
+#[test]
+fn each_list_is_kept_by_account_and_forgotten_when_it_is_as_everyone_sees_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let (ana, rui) = (account(&store, "ana"), account(&store, "rui"));
+    let keep = |store: &ElzevirStore, staff, list: &str, view: &ListView| {
+        store
+            .save_list_view(ListViewSaved {
+                staff,
+                list: list.to_owned(),
+                view: view.clone(),
+            })
+            .unwrap();
+    };
+    let view = |hidden: &[&str], order: Option<&str>| ListView {
+        hidden: hidden.iter().map(|&column| column.to_owned()).collect(),
+        order: order.map(str::to_owned),
+    };
+    let (late, invoices) = (
+        "/equipe/circulacao/atrasados",
+        "/equipe/aquisicao/notas-fiscais",
+    );
+    keep(&store, ana, late, &view(&["a", "b"], Some("titulo")));
+    keep(&store, ana, late, &view(&["b"], None));
+    keep(&store, ana, invoices, &view(&[], Some("data")));
+    drop(store);
+
+    let store = open(&dir);
+    let kept = ListViews::from([
+        (late.to_owned(), view(&["b"], None)),
+        (invoices.to_owned(), view(&[], Some("data"))),
+    ]);
+    assert_eq!(store.list_views(ana).unwrap(), kept);
+    assert_eq!(store.list_views(rui).unwrap(), ListViews::new());
+    keep(&store, ana, late, &ListView::default());
+    keep(&store, ana, invoices, &ListView::default());
+    assert_eq!(store.list_views(ana).unwrap(), ListViews::new());
+
+    let history = store
+        .trail(AuditEntity::StaffAccount, ana.0, 0, 20)
+        .unwrap();
+    let saved = history.entries.iter();
+    let saved = saved.filter(|entry| entry.kind == "staff.list_view");
+    assert_eq!(saved.count(), 5);
 }
