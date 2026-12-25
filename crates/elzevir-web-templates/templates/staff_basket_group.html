@@ -17,6 +17,7 @@
   <ul class="group-basket-list">{% for basket in baskets %}<li><a class="currency-link" href="{{ basket.href }}">{{ basket.name }}</a></li>{% endfor %}</ul>
 </section>
 {% endif %}
+{% if let Some(sheet) = sheet %}{% include "staff_order_sheet_choice.html" %}{% endif %}
 {% if let Some(form) = form %}
 <form class="currency-form basket-form" method="post" action="{{ form.action }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">

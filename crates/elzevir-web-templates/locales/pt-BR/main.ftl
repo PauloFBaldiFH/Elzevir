@@ -345,6 +345,10 @@ hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
 }
+hub-pending-discharge-requests = { $count ->
+    [one] 1 pedido de nada consta
+   *[other] { $count } pedidos de nada consta
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
@@ -1730,6 +1734,9 @@ choice-lost-status-when-writeoff-search = perdido, abono, abonado, situação, n
 choice-group-discharges = Nada consta
 choice-use-discharge = A biblioteca emite a declaração de que o leitor nada deve?
 choice-use-discharge-search = nada consta, quitação, declaração, certidão, débito, desligamento, useDischarge
+choice-discharge-on-date-at-once = A declaração "na data" pedida pelo leitor sai na hora, sem esperar uma pessoa?
+choice-discharge-on-date-at-once-search = nada consta, quitação, pedido, automática, na hora, conta
+choice-discharge-on-date-at-once-no-origin = O Koha não tem preferência para isto: lá todo pedido espera uma pessoa.
 choice-group-return-claims = Devoluções que o leitor alega
 choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
 choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
@@ -4444,6 +4451,13 @@ trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
+trail-reports-give = Entregue à instituição como “{ $name }”
+trail-reports-shelve = Posto em outro grupo
+trail-reports-remove = Apagado para todos: “{ $name }”
+trail-reports-group = Grupo de relatórios alterado
+trail-report-about = Histórico do relatório “{ $name }”
+trail-report-gone = Histórico do relatório { $number }, que foi apagado
+trail-report-back = Voltar ao relatório
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
 trail-catalog-change-registry-create = Cadastrada: { $name }
@@ -5338,6 +5352,9 @@ trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leit
 trail-circ-issue-discharge = Declaração de nada consta emitida, na data
 trail-circ-close-with-discharge = Declaração de nada consta emitida, com o cadastro encerrado
 trail-circ-reverse-discharge = Declaração de nada consta estornada
+trail-circ-ask-discharge = Declaração de nada consta pedida
+trail-circ-withdraw-discharge-request = Pedido de nada consta retirado pelo leitor
+trail-circ-decline-discharge-request = Pedido de nada consta recusado
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5658,6 +5675,29 @@ draft-bring-instance = Só a Instância, nesta Obra
 draft-bring-expression = Como outra Obra desta família
 draft-under-work = Nova Instância da Obra “{ $work }”, que não muda.
 draft-keys = As setas percorrem os registros. 1 traz a Obra e a Instância; 2, só a Instância para a Obra que este catálogo tem.
+draft-compare = Comparar e completar
+draft-beside = Os dois registros lado a lado
+draft-beside-work = Obra
+draft-beside-instance = Instância
+draft-beside-stored = Este catálogo
+draft-beside-found = Registro encontrado
+draft-beside-standing = Comparação
+draft-beside-equal = Igual
+draft-beside-here = Só neste catálogo
+draft-beside-there = Só no registro encontrado
+draft-beside-different = Diferente
+draft-beside-adds = pode ser acrescentado
+draft-beside-nothing = O registro encontrado não tem nada a acrescentar aqui.
+draft-mark-all = Marcar tudo o que pode ser acrescentado
+draft-complete-work = Acrescentar à Obra as partes marcadas
+draft-complete-instance = Acrescentar à Instância as partes marcadas
+draft-complete-done = Acrescentado. O que já estava guardado continua lá.
+draft-complete-none = Nenhuma parte está marcada. Próximo passo: marque ao menos uma caixa desta tabela.
+draft-complete-nothing = As partes marcadas não têm nada a acrescentar. Próximo passo: compare de novo.
+draft-complete-stale = Alguém mudou este registro nesse meio tempo, e nada foi acrescentado. A tabela já mostra como ele está. Próximo passo: marque as partes de novo.
+draft-complete-failed = O sistema não respondeu, e nada foi acrescentado. Próximo passo: tente de novo.
+draft-complete-unsaved = Há partes marcadas que ainda não foram acrescentadas. Aperte Esc de novo para fechar sem acrescentar.
+draft-items = Abrir os exemplares em seguida, prontos para ler o código de barras
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.
 authority-see-from = Variantes:
@@ -5993,6 +6033,72 @@ discharge-paper-on-date = Declaramos que { $name } não tinha, em { $date }, emp
 discharge-paper-closing = Declaramos que { $name } não tinha, em { $date }, empréstimos nem débitos com esta biblioteca, e que a sua inscrição foi encerrada nesse dia.
 discharge-paper-issued = Emitida em { $date }.
 discharge-paper-id-number = CPF: { $number }
+discharge-paper-check = Confira esta declaração em { $address }
+discharge-paper-check-on-site = Confira esta declaração no site da biblioteca, em /nada-consta
+discharges-asked-by-patron = Pedida pelo leitor em { $date }
+discharges-asked-at-desk-by = Registrada no balcão por { $login } em { $date }
+discharges-asked-at-desk = Registrada no balcão em { $date }
+discharges-asked = Pedido registrado. Quem emite a declaração responde.
+discharges-asked-already = O leitor já tem um pedido aguardando, feito em { $date }. Nada mudou.
+discharges-not-waiting = Este pedido não está mais aguardando: o leitor desistiu, ou outro balcão já respondeu.
+discharges-request-title = Pedido aguardando
+discharges-request-hint = Emitir abaixo a declaração pedida responde ao pedido. Se ela não puder ser emitida, recuse.
+discharges-request-waits = Quem emite a declaração responde.
+discharges-decline-reason = Motivo da recusa (o leitor vai ler)
+discharges-decline = Recusar o pedido
+discharges-declined = Pedido recusado. O leitor lê o motivo na conta dele.
+discharges-ask-title = Pedir a declaração
+discharges-ask-hint = A sua conta não emite a declaração. Registre o pedido em nome do leitor, e quem emite responde.
+discharges-ask-kind = Qual declaração
+discharges-ask-closing-hint = O leitor está deixando a biblioteca. Quando ela for emitida, as reservas são canceladas e o cadastro é encerrado.
+discharges-ask = Registrar o pedido
+discharge-requests-title = Pedidos de nada consta
+discharge-requests-hint = Os leitores que pediram a declaração de que nada devem, do pedido mais antigo para o mais novo. Abra o leitor para emitir a declaração ou recusar o pedido.
+discharge-requests-none = Nenhum pedido aguardando.
+discharge-requests-range = Pedidos { $first } a { $last } de { $total }
+discharge-requests-kind = Declaração
+discharge-requests-asked = Pedido
+discharge-requests-ready = Nada. Já pode ser emitida.
+opac-discharge-title = Nada consta
+opac-discharge-intro = Uma declaração da biblioteca de que você não tem empréstimos e nada deve.
+opac-discharge-closed = O seu cadastro foi encerrado em { $date }, com a declaração de nada consta. Se você está voltando à biblioteca, fale com a equipe no balcão.
+opac-discharge-waiting = Você pediu a declaração "{ $kind }" em { $date }. O pedido aguarda a resposta da biblioteca.
+opac-discharge-withdraw = Desistir do pedido
+opac-discharge-withdrawn = Você desistiu do pedido.
+opac-discharge-declined = Em { $date } a biblioteca recusou o seu pedido da declaração "{ $kind }" por este motivo:
+opac-discharge-stopped = A biblioteca só emite a declaração para quem não tem empréstimo nem débito. O que impede agora:
+opac-discharge-stopped-next = Devolva os exemplares e pague o débito na biblioteca, e depois peça aqui. Veja os detalhes em
+opac-discharge-on-date = Na data
+opac-discharge-on-date-hint = Para rematrícula, renovação de bolsa ou processo administrativo. Diz que hoje você não tem empréstimos e nada deve. Você continua usando a biblioteca.
+opac-discharge-ask-on-date = Pedir a declaração na data
+opac-discharge-closing = Encerramento
+opac-discharge-closing-hint = Para quem está de saída: formatura, transferência, mudança. Quando a biblioteca emitir, as suas reservas são canceladas, a sua inscrição termina e você não pega mais emprestado.
+opac-discharge-closing-confirm = Estou deixando a biblioteca
+opac-discharge-ask-closing = Pedir a declaração de encerramento
+opac-discharge-closing-unconfirmed = Nada foi pedido. Para pedir a declaração de encerramento, marque "Estou deixando a biblioteca" e envie de novo.
+opac-discharge-asked = O seu pedido foi enviado à biblioteca.
+opac-discharge-issued-now = A sua declaração foi emitida. Imprima abaixo.
+opac-discharge-asked-already = Você já tem um pedido aguardando, feito em { $date }. Nada mudou.
+opac-discharge-refused = O pedido não foi enviado: você tem empréstimo ou débito. Veja abaixo o que impede.
+opac-discharge-not-offered = A biblioteca não emite a declaração por aqui no momento. Pergunte no balcão.
+opac-discharge-not-waiting = Este pedido não está mais aguardando: a biblioteca já respondeu, ou você desistiu dele.
+opac-discharge-reversed = A biblioteca estornou esta declaração em { $date }, e o código não vale mais.
+discharge-check-title = Conferir uma declaração de nada consta
+discharge-check-hint = Digite o código impresso no pé da declaração: 16 letras e números.
+discharge-check-code = Código
+discharge-check-do = Conferir
+discharge-check-confirmed = Confirmada.
+discharge-check-on-date = Em { $date }, este leitor não tinha empréstimos nem débitos com a biblioteca.
+discharge-check-closing = Em { $date }, este leitor não tinha empréstimos nem débitos com a biblioteca, e a inscrição dele foi encerrada.
+discharge-check-initials = Iniciais do nome
+discharge-check-branch = Biblioteca
+discharge-check-compare = Compare as iniciais, a data e a biblioteca com o papel que você recebeu.
+discharge-check-not-confirmed = Não confirmada.
+discharge-check-not-confirmed-next = Compare o código com o papel e tente de novo. Se ainda assim não confirmar, fale com a biblioteca que emitiu.
+discharge-check-wait = Muitos códigos não foram confirmados. Aguarde { $minutes ->
+    [one] 1 minuto
+   *[other] { $minutes } minutos
+} e tente de novo.
 claims-list-title = Livros a procurar que leitores dizem ter devolvido
 claims-list-intro = Livros emprestados que um leitor diz já ter devolvido. Estão na ordem das estantes, e nenhum leitor é nomeado.
 claims-list-intro-branch = Livros emprestados que um leitor diz já ter devolvido e que deveriam estar em { $branch }. Estão na ordem das estantes, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
@@ -6059,6 +6165,26 @@ import-pg-nulls = Campos nulos
 import-pg-empty = Campos vazios
 import-pg-large-objects = Objetos grandes não lidos
 import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
+
+import-dump-file = Dump de banco de dados
+import-dump-open = Ver as tabelas do dump
+import-dump-help = Um dump de banco de dados tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
+import-dump-title = Tabelas do dump
+import-dump-choose-help = Marque as tabelas que você quer. Em cada uma, marque as colunas que devem ficar de fora, como senhas e imagens. As tabelas escolhidas viram um novo conjunto de fontes, e o dump continua como está.
+import-dump-total = Tabelas no dump: { $count }
+import-dump-leave-out = Colunas que ficam de fora
+import-dump-columns = Colunas: { $count }
+import-dump-partial = falta em algumas linhas, por isso precisa ficar de fora
+import-dump-unnamed = O dump não diz os nomes das colunas desta tabela, por isso ela não pode ser usada.
+import-dump-empty = Este dump não tem tabelas.
+import-dump-stage = Criar conjunto de fontes com estas tabelas
+import-dump-choose = Nenhuma tabela foi marcada. Marque pelo menos uma.
+import-dump-too-many = Um conjunto de fontes aceita até 64 tabelas. Marque menos e crie outro conjunto com as restantes.
+import-dump-refused = O conjunto não foi criado, e o que você marcou continua aqui. Os detalhes dizem que tabela, coluna e linha foram recusadas. A seguir: marque essa coluna para ficar de fora ou desmarque a tabela.
+import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL e traga-o de novo se estiver cortado.
+import-dump-kept = O dump ainda está guardado
+import-dump-kept-help = As tabelas escolhidas já estão neste conjunto. Se você não precisa de outra tabela, pode apagar o conjunto que guarda o dump, com estes arquivos:
+import-dump-remove = Apagar o dump
 
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
@@ -6780,6 +6906,7 @@ studio-relation-related-work = Obra relacionada
 studio-many-instances = Instâncias
 studio-many-assignments = Obras com este assunto
 studio-field-has-items = Tem exemplares
+studio-field-thesis = Tese, dissertação ou trabalho de conclusão
 studio-field-has-works = Tem obras
 studio-field-has-contributions = Creditado em uma obra
 studio-field-has-assignments = Usado em uma obra
@@ -7073,6 +7200,47 @@ studio-library-added = Relatório adicionado aos favoritos.
 studio-library-removed = Relatório retirado dos favoritos.
 studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
+report-all-title = Relatórios da instituição
+report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-count = { $total ->
+    [one] 1 relatório. Página { $page } de { $pages }.
+   *[other] { $total } relatórios. Página { $page } de { $pages }.
+ }
+report-all-open = Detalhes
+report-all-saved-by = Revisão { $number }, gravada por { $who } em { $when } (UTC).
+report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
+report-all-delete = Apagar este relatório
+report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
+report-all-delete-now = Apagar para todos
+report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
+report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
+report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
+report-all-full = Nada foi gravado: cabem { $most } relatórios aqui, e todos os lugares estão em uso. Apague um primeiro.
+report-group = Grupo
+report-subgroup = Subgrupo
+report-group-any = Qualquer grupo
+report-group-none = Sem grupo
+report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-shelf-title = Onde ele fica
+report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
+report-groups-title = Grupos de relatórios
+report-groups-about = Dar a um grupo o nome de outro junta os dois.
+report-groups-empty = Ainda não há grupos. Um grupo é criado quando um relatório é posto nele.
+report-group-count = { $count ->
+    [0] Nenhum relatório
+    [one] 1 relatório
+   *[other] { $count } relatórios
+ }
+report-group-rename = Renomear
+report-group-delete = Apagar
+report-group-delete-about = Os relatórios dele ficam, sem grupo. Os subgrupos dentro dele também são apagados.
+report-group-delete-now = Apagar o grupo
+report-give-title = Entregar à instituição
+report-give-about = O relatório sai dos seus, com as revisões, e passa a ser de todos. Quem abre o Estúdio de relatórios pode executá-lo, alterá-lo e apagá-lo. Para ficar com um só seu, faça uma cópia.
+report-give-name = Escreva um título de até 100 caracteres.
+report-give-now = Entregar a todos
+studio-saved-by = Gravada por
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
 studio-sharing-note = Confira o título e a definição antes de compartilhar. O destinatário pode salvar uma cópia privada. Revogar o acesso ou salvar uma nova revisão impede novas aberturas. As cópias já feitas ficam com o destinatário.
@@ -7157,6 +7325,7 @@ studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muit
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-record-batch = Alterar registros em lote
 studio-send-library-list = Adicionar a uma lista da biblioteca
+studio-send-record-deletion = Apagar registros em lote
 studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
@@ -7560,6 +7729,15 @@ studio-ready-group-items = Exemplares
 studio-ready-group-loans = Empréstimos
 studio-ready-group-loans-patrons = Empréstimos, com o leitor
 studio-ready-group-patrons = Leitores
+studio-ready-group-census = Censo da Educação Superior (Inep), biblioteca
+studio-ready-group-census-note = Seguem o manual de 2025 do módulo IES. No dia de referência, responda 31 de dezembro do ano do Censo; nos empréstimos, 1º de janeiro e 31 de dezembro. Rode primeiro os títulos a conferir: o que aparece ali não entra em nenhuma das contagens. Assentos, leitores treinados, empréstimos entre bibliotecas e comutação não são registrados no Elzevir: preencha à mão.
+studio-ready-census-day = Dia de referência
+studio-ready-census-printed-books = Censo: títulos de livros impressos
+studio-ready-census-printed-serials = Censo: títulos de periódicos impressos
+studio-ready-census-other-titles = Censo: títulos de outros materiais
+studio-ready-census-online-titles = Censo: títulos eletrônicos
+studio-ready-census-home-loans = Censo: empréstimos domiciliares
+studio-ready-census-titles-to-check = Censo: títulos a conferir antes de contar
 studio-ready-works-by-number = Obras em um intervalo de números
 studio-ready-publication-years = Publicações entre dois anos
 studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
@@ -9898,6 +10076,72 @@ staff-report-branches-saved = Unidades de relatório salvas: { $granted } conced
 staff-report-branch-own = Esta conta não pode conceder unidade de relatório a si mesma. Outra conta que gerencia contas da equipe precisa fazer isso.
 staff-report-branch-gone = Uma unidade do formulário não existe mais; as outras mudanças foram salvas.
 
+## O que o público procurou e não achou (docs/specs/opac/searches-without-result.md)
+missed-title = Buscas sem resultado
+missed-intro = O que o público procurou no catálogo e não achou. Um termo daqui pode ser um livro a comprar, outro nome de um assunto que a biblioteca tem, ou ruído.
+missed-limits = Não fica registrado quem procurou. Termos procurados uma única vez e números que parecem documento ou telefone nunca aparecem. Uma busca do último quarto de hora pode ainda não estar aqui, e se perde se faltar energia.
+missed-period = Período
+missed-period-days = Últimos { $days } dias
+missed-total = { $count ->
+    [0] Nenhum termo foi procurado duas vezes sem resultado neste período.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-term = O que foi procurado
+missed-searches = Buscas
+missed-days = Em quantos dias
+missed-last = Último dia
+missed-now = Acha hoje
+missed-now-count = { $count ->
+    [0] Nada
+    [one] 1 registro
+   *[other] { $count } registros
+}
+missed-now-unknown = Não foi possível conferir
+missed-actions = Ações
+missed-suggest = Sugerir compra
+missed-suggest-of = Sugerir compra: { $term }
+missed-authority = Levar a uma autoridade
+missed-authority-of = Levar a uma autoridade: { $term }
+missed-noise = Ruído
+missed-noise-of = Ruído: { $term }
+missed-noise-done = Marcado como ruído, e não é mais contado: { $term }.
+missed-count-again = Voltar a contar
+missed-count-again-of = Voltar a contar: { $term }
+missed-counted-again = Volta a ser contado a partir de agora: { $term }.
+missed-pages = Páginas das buscas sem resultado
+missed-back = Buscas sem resultado
+missed-noise-title = Termos marcados como ruído
+missed-noise-intro = Estes termos não são contados. Cada marca termina depois de 180 dias, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
+missed-noise-total = { $count ->
+    [0] Nenhum termo está marcado como ruído.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-marked = Marcado em
+missed-authority-title = Levar um termo a uma autoridade
+missed-authority-intro = Quem procurar “{ $term }” vai achar os registros da autoridade que você escolher. O termo entra nos termos de busca dela e não aparece para o público.
+missed-authority-search = Começo do nome do assunto, da pessoa ou da organização
+missed-authority-find = Procurar
+missed-authority-subjects = { $total ->
+    [0] Nenhum assunto encontrado
+   *[other] Assuntos: { $shown } de { $total }
+}
+missed-authority-agents = { $total ->
+    [0] Nenhuma pessoa ou organização encontrada
+   *[other] Pessoas e organizações: { $shown } de { $total }
+}
+missed-authority-name = Nome
+missed-authority-works = Obras
+missed-authority-works-count = { $count }
+missed-authority-choose = Escolher
+missed-authority-choose-of = Escolher { $heading }
+missed-authority-done = Termo incluído na autoridade: { $term }. A busca o encontra em alguns instantes.
+missed-authority-known = Nada mudou: esta autoridade já tem este termo. A busca pode levar alguns instantes para achá-lo.
+missed-authority-full = Nada mudou: esta autoridade já tem 50 termos de busca, o máximo. Retire um no registro dela antes.
+missed-authority-changed = Nada mudou: alguém editou esta autoridade no mesmo momento. Escolha-a de novo.
+missed-authority-gone = Nada mudou: esta autoridade não está mais no catálogo. Procure-a de novo.
+
 ## Fiadores
 guarantors-title = Fiadores
 guarantors-hint = O fiador responde por este leitor. Digite a carteirinha de cada fiador que é leitor; um fiador de fora da biblioteca vai pelo nome.
@@ -10168,6 +10412,41 @@ delete-selection-left = { $count ->
     [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
+delete-records-title = Apagar os registros do relatório
+delete-records-confirm = { $count ->
+    [one] Apagar 1 registro
+   *[other] Apagar { $count } registros
+}
+delete-records-kept = { $count ->
+    [one] 1 registro fica
+   *[other] { $count } registros ficam
+}
+delete-records-gone = { $count ->
+    [one] 1 registro do relatório não está mais no acervo.
+   *[other] { $count } registros do relatório não estão mais no acervo.
+}
+delete-records-done = { $count ->
+    [0] Nenhum registro foi apagado
+    [one] 1 registro foi para a lixeira
+   *[other] { $count } registros foram para a lixeira
+}
+delete-records-stayed = { $count ->
+    [one] 1 registro ficou
+   *[other] { $count } registros ficaram
+}
+delete-records-left = { $count ->
+    [one] O acervo parou de responder: 1 registro não foi tentado. Rode o relatório de novo para enviá-lo.
+   *[other] O acervo parou de responder: { $count } registros não foram tentados. Rode o relatório de novo para enviá-los.
+}
+delete-records-changed = Mudou desde a prévia. Rode o relatório de novo antes de apagar.
+delete-records-work-question = Se uma obra ficar sem instâncias, o que acontece com ela?
+delete-records-work-stays = Ela fica, sem instâncias
+delete-records-work-goes = Ela vai junto, e o hub dela fica
+delete-records-work-and-hub-go = Ela vai junto, e também um hub que ficar sem obras
+delete-records-hub-question = Se um hub ficar sem obras, o que acontece com ele?
+delete-records-hub-stays = Ele fica, sem obras
+delete-records-hub-goes = Ele vai junto
+delete-records-bin = Abrir a lixeira
 history-block-deleted = Apagado: { $block }
 
 # Desfazer uma alteração (docs/specs/catalog/undo.md)
@@ -14269,6 +14548,142 @@ cancel-reasons-name = Nome do motivo
 cancel-reasons-new = Novo motivo
 cancel-reasons-saved = Salvo.
 cancel-reasons-link = Motivos de cancelamento de pedidos
+order-sheet-title = Planilha das linhas
+order-sheet-hint = Uma linha da planilha para cada linha do pedido. As canceladas ficam de fora.
+order-sheet-model = Colunas
+order-sheet-standard = Colunas padrão
+order-sheet-format = Tipo de arquivo
+order-sheet-format-model = O das colunas escolhidas
+order-sheet-format-xlsx = Excel (.xlsx)
+order-sheet-format-ods = OpenDocument (.ods)
+order-sheet-format-semicolon = Texto separado por ponto e vírgula (.csv)
+order-sheet-format-comma = Texto separado por vírgulas (.csv)
+order-sheet-format-tab = Texto separado por tabulações (.tsv)
+order-sheet-download = Baixar a planilha
+order-sheet-yes = Sim
+order-sheet-no = Não
+order-sheet-back-title = Trazer a planilha de volta
+order-sheet-back-file-title = Escolha o arquivo
+order-sheet-back-other = Trazer outro arquivo
+order-sheet-back-hint = Uma planilha baixada desta cesta e alterada, em Excel, OpenDocument ou texto separado por ponto e vírgula, vírgulas ou tabulações, com até 2 MB e 1.000 linhas. Nada muda antes de você confirmar no passo seguinte.
+order-sheet-back-file = Arquivo
+order-sheet-back-model = Títulos das colunas do arquivo
+order-sheet-back-model-any = Reconhecer sozinho
+order-sheet-back-read = Ver o que mudaria
+order-sheet-back-no-file = Nenhum arquivo foi enviado. Escolha a planilha e envie de novo.
+order-sheet-back-too-large = O arquivo passa do limite de 2 MB, 1.000 linhas e 100 colunas. Divida a planilha e traga uma parte de cada vez.
+order-sheet-back-not-a-sheet = Este arquivo não é uma planilha que se possa ler. Salve como Excel (.xlsx), OpenDocument (.ods) ou texto (.csv) e envie de novo.
+order-sheet-back-no-headings = Nenhuma linha do começo do arquivo tem os títulos das colunas. É preciso ter ao menos o número da linha do pedido, o título ou o ISBN. Ponha os títulos de volta como foram baixados ou escolha o modelo de onde vieram.
+order-sheet-back-repeated-column = A coluna { $column } está no arquivo duas vezes. Apague uma delas e envie o arquivo de novo.
+order-sheet-back-two-models = Dois modelos de colunas leem os títulos deste arquivo de maneiras diferentes. Escolha o modelo de onde ele veio e envie de novo.
+order-sheet-back-preview = O que o arquivo muda
+order-sheet-back-preview-hint = Nada foi gravado ainda. Desmarque o que não deve mudar e confirme.
+order-sheet-back-same = { $count ->
+    [one] Uma linha não muda nada.
+   *[other] { $count } linhas não mudam nada.
+}
+order-sheet-back-unread = Colunas não reconhecidas, que não são lidas: { $headings }.
+order-sheet-back-unnumbered = O arquivo não tem a coluna com o número da linha do pedido, então cada linha dele é uma linha nova. Para mudar linhas que a cesta já tem, baixe a planilha com essa coluna.
+order-sheet-back-row = Linha { $row }
+order-sheet-back-changes = Muda a linha
+order-sheet-back-unchanged = Não muda nada
+order-sheet-back-change = { $column }: { $before } → { $after }
+order-sheet-back-empty = (vazio)
+order-sheet-back-not-written = Diferente no arquivo, mas não muda por aqui: { $columns }.
+order-sheet-back-already-ordered = Esta cesta, ou uma linha acima, já pede este título.
+order-sheet-back-alike = O catálogo tem um título parecido com este. Para pedir aquele, adicione a linha pela página da cesta.
+order-sheet-back-unknown-isbn = Nenhum registro tem o ISBN { $isbn }, e a linha não tem título. Dê um título a ela.
+order-sheet-back-many-records = Mais de um registro tem o ISBN { $isbn }. Adicione esta linha pela página da cesta, onde dá para escolher o registro.
+order-sheet-back-missing = Linhas que não estão mais no arquivo
+order-sheet-back-missing-hint = Elas continuam na cesta, a não ser que você as marque.
+order-sheet-back-remove = Retirar da cesta:
+order-sheet-back-fund = Fundo das linhas novas
+order-sheet-back-fund-hint = Para as linhas do arquivo que não dizem o fundo.
+order-sheet-back-items-hint = Para todos os exemplares novos que estas linhas pedem. Os códigos de barras seguem a numeração da biblioteca.
+order-sheet-back-past-limits = Gravar também as linhas que passam dos limites do fundo
+order-sheet-back-write = Gravar o que está marcado
+order-sheet-back-nothing = Não há nada para gravar.
+order-sheet-back-done = Linhas alteradas: { $changed }. Linhas adicionadas: { $added }. Linhas retiradas: { $removed }.
+order-sheet-back-left = Linha { $row }, { $title }: { $reason }
+order-sheet-back-basket-changed = A cesta ganhou linhas novas depois desta prévia, então nenhuma outra foi adicionada. Envie o arquivo de novo para ver como está agora.
+order-sheet-row-other-line = O número da linha do pedido não é de uma linha desta cesta, ou a linha está cancelada.
+order-sheet-row-repeated-line = Outra linha do arquivo tem o mesmo número da linha do pedido. Deixe só uma delas.
+order-sheet-row-nothing = A linha não tem número da linha do pedido, título nem ISBN.
+order-sheet-row-cell = { $column }: não dá para ler “{ $value }”.
+order-sheet-row-two-ways = { $column }: “{ $value }” pode ser lido de duas maneiras. Escreva com duas casas decimais.
+order-sheet-row-lost-isbn = A planilha encurtou o ISBN para “{ $value }” e os números se perderam. Formate a coluna como texto e digite de novo.
+order-sheet-row-unknown-fund = Nenhum fundo de que você pode pedir tem o código { $value }.
+order-sheet-row-two-budgets = Fundos de dois orçamentos têm o código { $value }. Acrescente a coluna do orçamento para dizer qual.
+order-sheet-models-title = Modelos de colunas das planilhas
+order-sheet-models-hint = Quais colunas a planilha de uma cesta tem, em que ordem e com que títulos, como os que o setor de compras pede. Quem trabalha com cestas pode escolher um modelo.
+order-sheet-models-empty = Ainda não há modelos. As colunas padrão estão sempre disponíveis.
+order-sheet-models-back = Voltar aos modelos
+order-sheet-model-new = Novo modelo de colunas
+order-sheet-model-record = Modelo de colunas
+order-sheet-model-name = Nome do modelo
+order-sheet-model-saved = O modelo foi salvo.
+order-sheet-model-deleted = O modelo foi apagado.
+order-sheet-model-delete = Apagar o modelo
+order-sheet-model-delete-hint = Os arquivos já baixados continuam como estão.
+order-sheet-column = Coluna
+order-sheet-columns = Colunas no arquivo
+order-sheet-position = Posição
+order-sheet-heading = Título próprio
+order-sheet-position-of = Posição da coluna { $column }
+order-sheet-heading-of = Título próprio da coluna { $column }
+order-sheet-columns-hint = Dê um número a cada coluna que o arquivo terá: a 1 vem primeiro. Uma coluna sem número fica de fora, e o título dela não é guardado. Deixe o título vazio para usar o nome da coluna.
+order-sheet-error-name = O nome do modelo tem de 1 a 100 caracteres.
+order-sheet-error-name-taken = Outro modelo já tem este nome. Escolha outro.
+order-sheet-error-no-columns = O modelo não tem nenhuma coluna. Dê uma posição a pelo menos uma.
+order-sheet-error-repeated-column = A coluna { $column } aparece duas vezes.
+order-sheet-error-position = A posição da coluna { $column } não é um número inteiro a partir de 1.
+order-sheet-error-heading = O título da coluna { $column } tem no máximo 100 caracteres.
+order-sheet-error-repeated-heading = O título da coluna { $column } já é o de outra coluna. Dê a ela um título próprio.
+order-sheet-error-unknown = Este modelo foi apagado.
+order-sheet-error-stale = Alguém mudou este modelo depois que você o abriu. Abra de novo para ver como está agora e faça a sua mudança.
+order-sheet-column-line = Número da linha do pedido
+order-sheet-column-status = Situação
+order-sheet-column-created = Criada em
+order-sheet-column-title = Título
+order-sheet-column-author = Autor
+order-sheet-column-publisher = Editora
+order-sheet-column-published = Data de publicação
+order-sheet-column-edition = Edição
+order-sheet-column-series = Série
+order-sheet-column-isbn = ISBN
+order-sheet-column-quantity = Exemplares
+order-sheet-column-received = Exemplares recebidos
+order-sheet-column-fund = Código do fundo
+order-sheet-column-fund-name = Nome do fundo
+order-sheet-column-budget = Orçamento
+order-sheet-column-currency = Moeda
+order-sheet-column-list-price = Preço de lista
+order-sheet-column-discount = Desconto (%)
+order-sheet-column-tax-rate = Alíquota de imposto (%)
+order-sheet-column-replacement = Preço de reposição
+order-sheet-column-unit = Preço unitário efetivo
+order-sheet-column-retail-included = Preço de varejo com imposto
+order-sheet-column-retail-excluded = Preço de varejo sem imposto
+order-sheet-column-estimated-included = Custo estimado com imposto
+order-sheet-column-estimated-excluded = Custo estimado sem imposto
+order-sheet-column-tax-value = Imposto da linha
+order-sheet-column-total = Total com imposto
+order-sheet-column-uncertain = Preço incerto
+order-sheet-column-expected = Previsão de chegada
+order-sheet-column-note = Nota para a equipe
+order-sheet-column-vendor-note = Nota para o fornecedor
+order-sheet-column-basket = Número da cesta
+order-sheet-column-basket-name = Nome da cesta
+order-sheet-column-contract = Contrato
+order-sheet-column-contract-number = Número do contrato
+order-sheet-column-billing = Unidade de faturamento
+order-sheet-column-delivery = Unidade de entrega
+order-sheet-column-group = Grupo de cestas
+order-sheet-column-group-billing = Unidade de faturamento do grupo
+order-sheet-column-group-delivery = Local de entrega do grupo
+order-sheet-column-vendor = Fornecedor
+order-sheet-column-vendor-account = Número da conta no fornecedor
+order-sheet-column-vendor-address = Endereço do fornecedor
 order-search-link = Buscar linhas de pedido
 order-search-title = Linhas de pedido
 order-search-hint = Encontre as linhas de todas as cestas por título, ISBN, fornecedor, cesta, fundo, situação ou dia do pedido. Todos os critérios informados devem valer; linhas canceladas só aparecem quando a situação as pede.

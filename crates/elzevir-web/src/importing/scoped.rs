@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Single-class imports use only the corresponding native permission.
-use super::{AppState, ImportSession, registration, source_sets, tokens_match};
+use super::{AppState, ImportSession, Page, dump_tables, registration, source_sets, tokens_match};
 use axum::{
-    extract::{Form, Multipart, Path, State},
+    extract::{Form, Multipart, Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Redirect, Response},
 };
@@ -72,6 +72,7 @@ pub(super) async fn member(
     State(state): State<AppState>,
     session: ImportSession,
     Path((name, id)): Path<(String, String)>,
+    Query(page): Query<Page>,
 ) -> Response {
     let Some(class) = select(&name, &session) else {
         return StatusCode::NOT_FOUND.into_response();
@@ -84,6 +85,7 @@ pub(super) async fn member(
             let Some(set) = b.sources else {
                 return StatusCode::NOT_FOUND.into_response();
             };
+            let dumps = dump_tables::sources(&state, &session, &set, page.dump).await;
             session.page(
                 &state,
                 ImportView::ClassMember(
@@ -94,6 +96,7 @@ pub(super) async fn member(
                         .into_iter()
                         .map(|m| (m.name, m.sha256))
                         .collect(),
+                    dumps,
                 ),
                 StatusCode::OK,
                 None,

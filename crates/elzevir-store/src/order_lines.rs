@@ -133,6 +133,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
         LineCommand::ChangeCancelReason(change) => {
             crate::order_cancellations::change(connection, change)?
         }
+        LineCommand::ChangeSheetModel(change) => crate::order_sheets::change(connection, change)?,
         LineCommand::Transfer(asked) => LineOutput::Transferred(crate::order_transfers::transfer(
             tx,
             manager.as_ref(),
@@ -739,7 +740,7 @@ fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
     })
 }
 
-fn read_lines(
+pub(crate) fn read_lines(
     connection: &Connection,
     basket: BasketId,
 ) -> Result<Vec<StoredLine>, rusqlite::Error> {
@@ -926,6 +927,21 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn sheet_models(&self) -> Result<Vec<elzevir_app::order_sheets::StoredSheetModel>, LinesError> {
+        self.readers()
+            .read(crate::order_sheets::models)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn sheet_lines(
+        &self,
+        baskets: &[BasketId],
+    ) -> Result<Vec<elzevir_app::order_sheets::SheetLine>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_sheets::lines(connection, baskets))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn cancellation(
         &self,
         id: LineId,
@@ -986,6 +1002,24 @@ impl OrderLines for ElzevirStore {
                         |row| row.get(0),
                     )
                     .optional()
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn records_of_isbn(&self, key: &str) -> Result<Vec<(InstanceId, String)>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare_cached(
+                        "SELECT i.id, i.title FROM match_keys k
+                         JOIN instances i ON i.id = k.instance_id
+                         WHERE k.rule = ?1 AND k.key = ?2 ORDER BY i.id LIMIT 2",
+                    )?
+                    .query_map(
+                        rusqlite::params![elzevir_domain::catalog::MatchRule::Isbn.code(), key],
+                        |row| Ok((InstanceId(row.get(0)?), row.get(1)?)),
+                    )?
+                    .collect()
             })
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
