@@ -2,7 +2,6 @@
 //! Review and confirm the pages a complete recipe writes to the catalog
 //! (spec `import-recipe.md`, Writing a recipe; ADR 0016).
 use super::{Batch, BatchError, BatchReply, Batches, LiveStore, registration};
-use crate::import_batches::Last;
 use elzevir_app::{
     commands::{WriteCommand, WriteOutput},
     import::{
@@ -12,7 +11,7 @@ use elzevir_app::{
             Recipe,
             item_write::ItemChoice,
             project::{Projector, Window},
-            whole::{EndedReview, LastReview, Whole, WholeReview},
+            whole::{Whole, WholeReview},
             write::{
                 Choice, Lineage, Page as WritePage, PageReview, Review, WriteRequest, Written,
             },
@@ -285,34 +284,6 @@ pub(super) fn kept(
         .map_err(BatchError::Unavailable)?
         .map(|(review, digest)| asked.answer(&question, review, &digest))
         .transpose()
-}
-
-/// The last review of everything of the batch, whatever it was asked.
-pub(super) fn last(
-    data: &Path,
-    operator: u64,
-    batches: &Batches,
-    batch: &Batch,
-    from: u64,
-) -> Result<BatchReply, BatchError> {
-    let last = match batches.last_whole(batch).map_err(BatchError::Unavailable)? {
-        Last::Absent => LastReview::Absent,
-        Last::Midway(done, total) => LastReview::Midway(done, total),
-        Last::Ended(revision, request) => {
-            let review = match Asked::of(data, operator, batch, &request) {
-                Ok(asked) => kept(batches, batch, &asked, from)?,
-                // Rows were written with another recipe or matching since.
-                Err(BatchError::Conflict(_)) => None,
-                Err(error) => return Err(error),
-            };
-            LastReview::Ended(Box::new(EndedReview {
-                revision,
-                request: *request,
-                review,
-            }))
-        }
-    };
-    Ok(BatchReply::LastRecipeWhole(last))
 }
 
 /// What a written page records about its import (spec `import-recipe.md`,

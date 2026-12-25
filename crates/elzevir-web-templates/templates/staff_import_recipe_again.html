@@ -1,0 +1,4 @@
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ again.revision }}">
+<input type="hidden" name="recipe" value="{{ again.canonical }}"><input type="hidden" name="match" value="{{ again.matching }}">
+{% if again.create %}<input type="hidden" name="create" value="on">{% endif %}
+{% if again.without_barcode %}<input type="hidden" name="without_barcode" value="on">{% endif %}

@@ -8309,6 +8309,34 @@ import-recipe-changed-source = Changed in the source
 import-recipe-refused-rows = Rows that cannot be written, so this page cannot be confirmed
 import-recipe-confirm = Write this page
 import-recipe-next = Review the next page
+import-recipe-whole-confirm = { $count ->
+    [0] Write everything: no new title, only the links to the records that exist
+    [one] Write everything: 1 new title
+   *[other] Write everything: { $count } new titles
+  }
+import-recipe-whole-confirm-hint = It is written in small parts while the library works, and you may leave the page. A title that changed in the catalog meanwhile is not written over, and is listed at the end.
+import-recipe-whole-writing = Writing…
+import-recipe-whole-stop = Stop
+import-recipe-whole-stop-hint = What was written stays, and you can go on afterwards or undo it.
+import-recipe-whole-done = Everything was written.
+import-recipe-whole-asked = The import was stopped after { $done } of { $of } titles. What was written stays.
+import-recipe-whole-broken = The import stopped by itself after { $done } of { $of } titles. What was written stays.
+import-recipe-whole-row-deleted = The import stopped after { $done } of { $of } titles. The record of row { $row } was deleted since the review. Review what is left again.
+import-recipe-whole-row-refused = The import stopped after { $done } of { $of } titles. Row { $row } can no longer be written. Review what is left again.
+import-recipe-whole-go-on = Go on
+import-recipe-whole-import = Import
+import-recipe-whole-changed = { $count ->
+    [one] 1 row was not what the review said when its turn came. The list says what it was.
+   *[other] { $count } rows were not what the review said when their turn came. The list says what each one was.
+  }
+import-recipe-whole-changes = Rows that changed since the review
+import-recipe-whole-item-row = Item row
+import-recipe-whole-said = In the review
+import-recipe-whole-was = When written
+import-recipe-whole-as-new = New
+import-recipe-whole-as-imported = Already imported, unchanged
+import-recipe-whole-as-differs = Already imported, different
+import-recipe-whole-as-matched = Matched
 import-recipe-whole-review = Review all the titles left
 import-recipe-whole-help = You can also review all the titles that are left before writing the first page. That reads every row, writes nothing, and lists the ones that cannot be written. A source with a million titles takes a few minutes.
 import-recipe-whole-title = Review of all the titles left
