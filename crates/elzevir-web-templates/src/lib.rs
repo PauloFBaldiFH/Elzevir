@@ -1979,16 +1979,18 @@ mod tests {
             include_str!("../templates/opac_picked.html"),
             include_str!("../templates/zoom_toggle.html"),
         ];
-        let mut missing = Vec::new();
-        for source in templates {
-            for chunk in source.split("t.get(\"").skip(1) {
-                let key = chunk.split('"').next().unwrap();
-                if !t.has(key) {
-                    missing.push(key.to_owned());
-                }
-            }
-        }
+        let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The `t.get("...")` keys of `templates` that `t` has no message for.
+    fn missing_keys<'a>(t: &I18n, templates: &[&'a str]) -> Vec<&'a str> {
+        templates
+            .iter()
+            .flat_map(|source| source.split("t.get(\"").skip(1))
+            .filter_map(|chunk| chunk.split('"').next())
+            .filter(|key| !t.has(key))
+            .collect()
     }
 
     #[test]
