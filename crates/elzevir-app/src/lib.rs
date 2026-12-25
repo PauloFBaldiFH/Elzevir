@@ -201,6 +201,7 @@ pub mod patrons;
 pub mod pending;
 pub mod policy;
 pub mod policy_answers;
+pub mod popular;
 pub mod previous_copy;
 pub mod print_settings;
 pub mod printing;

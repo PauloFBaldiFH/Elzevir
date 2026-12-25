@@ -1408,7 +1408,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 381; policy-choices.md, item 71), empty at
+/// The choices about the fees of holds (migration 382; policy-choices.md, item 71), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1424,12 +1424,12 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 381: adds the columns of the choices above.
+/// Migration 382: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
-/// The choices about the fees of loans (migration 382; policy-choices.md, item 72), empty at
+/// The choices about the fees of loans (migration 383; policy-choices.md, item 72), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     (
@@ -1449,7 +1449,7 @@ const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 382: adds the columns of the choices above.
+/// Migration 383: adds the columns of the choices above.
 pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }

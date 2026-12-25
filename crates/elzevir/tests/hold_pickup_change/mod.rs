@@ -13,6 +13,7 @@ use super::*;
 
 mod loan_notes;
 mod policy_consent;
+mod popular_titles;
 mod record_reports;
 
 const ACCOUNT: &str = "/conta";
@@ -86,6 +87,20 @@ fn send(address: SocketAddr, patron: &str, path: &str, token: &str, pickup: i64)
     let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
     let body = format!("csrf={token}&pickup={pickup}");
     request(address, "POST", path, &headers, &body)
+}
+
+/// Adds `adm`, a staff account with every permission.
+fn with_every_permission(data: &Path) {
+    let store = open(data);
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "adm".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: Permission::ALL.into_iter().collect(),
+        }),
+    );
+    store.shutdown().unwrap();
 }
 
 /// The account page a redirect leads to.

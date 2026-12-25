@@ -169,6 +169,11 @@ fn choose(
              WHERE id = 1 AND row_version = ?2",
             params![who.as_str(), row_version],
         ),
+        CatalogChoice::PopularTitles(on) => connection.execute(
+            "UPDATE catalog_settings SET popular_titles = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![on, row_version],
+        ),
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
@@ -296,7 +301,7 @@ impl CatalogSettingsStore for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order,
-                            missed_search_days, harvest_items, record_reports
+                            missed_search_days, harvest_items, record_reports, popular_titles
                      FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
@@ -325,6 +330,7 @@ impl CatalogSettingsStore for ElzevirStore {
                             harvest_items: row.get(6)?,
                             record_reports: WhoReports::from_text(&row.get::<_, String>(7)?)
                                 .unwrap_or_default(),
+                            popular_titles: row.get(8)?,
                         })
                     },
                 )
