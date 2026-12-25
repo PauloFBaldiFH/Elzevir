@@ -26,7 +26,7 @@ use elzevir_domain::record_list::{
 };
 use elzevir_web_templates::{
     I18n, Notice, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing,
-    RemovableTitle, SharedWith,
+    PickedTitles, RemovableTitle, ResultLine, SharedWith,
 };
 use jiff::Timestamp;
 use serde::Deserialize;
@@ -261,6 +261,8 @@ struct Shown {
     list: OwnListPage,
     beside: BesideRows,
     waiting: Option<usize>,
+    /// Whether holds are placed on several of its titles at once.
+    holding: bool,
 }
 
 /// Page `page` of list `id` as the patron sees it, with what is shown beside its rows; `Ok(None)` when they
@@ -272,6 +274,7 @@ async fn read_page(
     id: ListId,
     (sort, page): (Option<ListSort>, usize),
 ) -> Result<Option<Shown>, Response> {
+    let holding = crate::opac_several_holds::offered(state).await;
     let patron = session.identity.id;
     let index = Arc::clone(&state.inner.opac.index);
     let catalog = Arc::clone(&state.inner.opac.catalog);
@@ -300,6 +303,7 @@ async fn read_page(
             list,
             beside,
             waiting,
+            holding,
         }))
 }
 
@@ -347,6 +351,7 @@ fn list_page(
         list: shown,
         beside,
         waiting,
+        holding,
     }: &Shown,
     (notice, link): (Option<Notice>, Option<String>),
     typed: Option<String>,
@@ -369,7 +374,10 @@ fn list_page(
         .page
         .rows
         .iter()
-        .map(|row| result_line(row, beside))
+        .map(|row| ResultLine {
+            picking: *holding,
+            ..result_line(row, beside)
+        })
         .collect();
     let changes_entries = may(shown.standing, shown.who_may_change, ListAct::ChangeEntries);
     let removable = if changes_entries {
@@ -389,6 +397,10 @@ fn list_page(
     });
     let refusal = is_refusal(notice.as_ref());
     let page = render(&OpacOwnList {
+        picked: PickedTitles {
+            saving: false,
+            holding: *holding,
+        },
         t,
         csrf: &session.csrf,
         notice,

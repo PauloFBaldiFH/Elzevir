@@ -15,7 +15,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ElasticsearchIndexStatus_biblios` | `0` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
 | `OAI-PMH:AutoUpdateSets` | `0` | Fixed behavior: The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d). |
 | `OAI-PMH:AutoUpdateSetsEmbedItemData` | `0` | Fixed behavior: The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d). |
-| `OAI-PMH:ConfFile` | (empty) | Planned choice (`W4-17`): It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets. |
+| `OAI-PMH:ConfFile` | (empty) | Policy choice: It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10), and whether the items go out is `catalog.portal.harvest_items` of data/elzevir/policy-choices.json (oai-pmh.md, item 15a), set under Administration > Harvest by other catalogs. The dump has the address of the file, not the file, so the switch asks the library to choose. |
 | `OAI-PMH:DeletedRecord` | `persistent` | Fixed behavior: Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection. |
 | `OAI-PMH:HarvestEmailReport` | (empty) | Planned choice (`W7-15`): Harvesting enters by the import, with matching, review and undoing, and tells who follows it. |
 | `OAI-PMH:MaxCount` | `50` | **`[oai] max_count`**. See docs/specs/opac/oai-pmh.md, item 2. |
@@ -45,7 +45,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
 | `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
-| `AcqEnableFiles` | `0` | Planned choice (`W4-14`): Attaching the invoice and the papers of the purchase comes with the public-sector purchasing process, stored out of reach of any public address. |
+| `AcqEnableFiles` | `0` | Interface: Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | **`[acquisitions] received_item_status`**. See docs/specs/acquisitions/receiving.md, item 16. |
 | `AcqViewBaskets` | `user` | Interface: The permissions `orders` and `all_orders` and the list of users of each basket decide who sees it (orders.md, item 4), person by person instead of one value for everyone. The reach by branch comes with `R-02`. |
@@ -304,8 +304,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultLongOverdueSkipPatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
 | `DisplayAddHoldGroups` | `0` | Deferred: Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work. Resumes when a library in use asks for one hold to be met by any of several titles. |
 | `DisplayClearScreenButton` | `no` | Planned choice (`W2-05`): The card brings the button and the key that end the service and leave the screen clean for the next patron. |
-| `DisplayMultiItemHolds` | `0` | Planned choice (`W2-28`): One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group "Holds". |
-| `DisplayMultiPlaceHold` | `1` | Planned choice (`W2-28`): Holds are placed title by title. Several titles from the results in one step becomes a choice of the group "Holds". |
+| `DisplayMultiItemHolds` | `0` | Policy choice: `circulation.holds.several_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 67), set under Administration. |
+| `DisplayMultiPlaceHold` | `1` | Policy choice: `circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration. |
 | `EmailPatronWhenHoldIsPlaced` | `0` | Policy choice: `circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `EnableBooking` | `1` | Planned choice (`H-01`): Booking an Item between two dates is a module of its own, off by default (ADR 0042). |
 | `EnableItemGroupHolds` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |

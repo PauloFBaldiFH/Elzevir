@@ -30,7 +30,7 @@
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
-   | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled". |
+   | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled"; for a `boolean`, `true` or `false`, when the preference holds more than a yes or no. |
    | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
    | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -38,7 +38,7 @@
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
    | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy`, `privacy_policy` or `system` ([staff profiles](staff-profiles.md), items 43d, 43g and 48a). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
-   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog). |
+   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog), `harvest` (the OAI-PMH server). |
 
 4. Circulation rules and choices share one vocabulary of declared effects,
    `DeclaredEffect` in `elzevir-data`. A rule's effect stays the function
@@ -456,6 +456,12 @@
     how many days the searches of the public without a result are kept
     ([searches without a result](../opac/searches-without-result.md), items
     19 to 22), 180 by default and none at 0. Koha has nothing like it.
+    Its fifth is `catalog.portal.harvest_items` (item `W4-17`): whether the
+    Items go out with the records other catalogs harvest
+    ([OAI-PMH](../opac/oai-pmh.md), items 15a and 15b), off by default. In
+    Koha it is `include_items` in the file `OAI-PMH:ConfFile` names. The dump
+    does not have that file, so the switch saves nothing and asks the library
+    to choose.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -464,6 +470,8 @@
     change with its undo. The copies on the way have a form of their own on
     `/equipe/admin/visibilidade`, where the library says what the public
     sees; in place of a preview it says how many titles it is about now.
+    Sending the Items has its own on `/equipe/admin/coleta`, beside the sets,
+    with the number of records it is about.
 30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
     the lines of item 21.
 
@@ -982,6 +990,18 @@
     and the switch from Koha saves it. It acts only where the check-in sets
     Items aside by itself. Its effect is in
     [holds](../circulation/holds.md), item 50a.
+65. **Holds on several titles at once, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-ninth group). Migration 370 adds
+    `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`, on),
+    empty at first. It has no key in the file, and the switch from Koha saves
+    it. Its effect is in [the patron's account](../opac/patron-account.md),
+    item 23b, and in [holds](../circulation/holds.md), items 62 to 66.
+66. **Holds on several Items at once, in the group "Holds"** (evolution roadmap item
+    `W2-28`, forty-first group). Migration 370 adds
+    `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`, off),
+    empty at first. It has no key in the file, and the switch from Koha saves
+    it. Its effect is in [holds](../circulation/holds.md), item 67, and in
+    [the patron's account](../opac/patron-account.md), item 23c.
 
 ## 2. Koha origins
 

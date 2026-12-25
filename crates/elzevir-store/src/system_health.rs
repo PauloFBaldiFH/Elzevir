@@ -23,6 +23,10 @@ const CHANNELS: [Transport; 3] = [Transport::Email, Transport::Mobile, Transport
 const fn rows_of(index: IndexName) -> &'static str {
     match index {
         IndexName::Records => "SELECT count(*) FROM instances",
+        IndexName::LoneWorks => {
+            "SELECT count(*) FROM works
+             WHERE NOT EXISTS (SELECT 1 FROM instances WHERE work_id = works.id)"
+        }
         IndexName::Authorities => {
             "SELECT (SELECT count(*) FROM agents) + (SELECT count(*) FROM subjects)"
         }

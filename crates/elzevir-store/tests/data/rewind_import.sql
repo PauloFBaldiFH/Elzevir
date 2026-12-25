@@ -1,3 +1,28 @@
+-- Undo migration 370 (holds on several titles or Items in one step).
+ALTER TABLE circulation_settings DROP COLUMN several_items;
+ALTER TABLE circulation_settings DROP COLUMN several_titles;
+-- Undo migration 369 (what the library tells search engines, whose columns go with
+-- `appearance` below).
+-- Undo migration 368 (the documents of purchases).
+DROP TABLE purchase_files;
+-- Undo migration 367 (its column goes with `catalog_settings` below).
+DROP TRIGGER harvest_items_changed;
+-- Undo migration 366 (the reports that answer by address).
+DROP TABLE report_answers;
+DROP TABLE report_keys;
+DROP TABLE report_addresses;
+-- Undo migration 365 (the Works with no Instance, in an index of their own).
+DROP TRIGGER lone_work_contributor_renamed;
+DROP TRIGGER lone_work_contributor_removed;
+DROP TRIGGER lone_work_contributor_changed;
+DROP TRIGGER lone_work_contributor_added;
+DROP TRIGGER lone_work_instance_moved;
+DROP TRIGGER lone_work_last_instance;
+DROP TRIGGER lone_work_first_instance;
+DROP TRIGGER lone_work_removed;
+DROP TRIGGER lone_work_retitled;
+DROP TRIGGER lone_work_stored;
+DROP TABLE lone_work_changes;
 -- Undo migration 364 (which modules the library switched). The view stands empty until the
 -- migration makes it again: the triggers that read it must find one.
 DROP VIEW IF EXISTS opac_hidden_instances;

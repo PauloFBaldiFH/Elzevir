@@ -945,6 +945,8 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 /* "Save to a list" (lists.md, item 19): a checkbox before each result, the link under its copies. */
 .opac-results-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .opac-results-head p { margin: 0; }
+.opac-picked { display: flex; flex-wrap: wrap; gap: 8px; }
+.opac-hold-why { display: block; }
 .opac-hit.has-pick { grid-template-columns: auto 48px minmax(0, 1fr) minmax(10rem, 16rem); }
 .opac-hit-pick { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--elzevir-color-primary); }
 .opac-hit-save { font-weight: 600; }
@@ -4098,6 +4100,10 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .see-reference a { font-weight: 600; }
 .did-you-mean { margin: .5rem 0 var(--elzevir-space); }
 .did-you-mean a { font-weight: 600; }
+/* Works with no Instance that the search found (docs/specs/catalog/moving.md, item 29). */
+.lone-works { margin: .5rem 0 var(--elzevir-space); }
+.lone-works p { margin: 0; }
+.lone-works ul { margin: .25rem 0 0; padding-left: 1.25rem; }
 /* A subscription's issues (docs/specs/serials/receiving.md, items 27 and 28). */
 .issue-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .issue-table th, .issue-table td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--elzevir-color-border); }

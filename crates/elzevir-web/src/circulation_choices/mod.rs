@@ -189,6 +189,7 @@ const fn channel_key(channel: Channel) -> &'static str {
         Channel::Sip2 => "choice-channel-sip2",
         Channel::PeriodicRun => "choice-channel-periodic-run",
         Channel::Catalog => "choice-channel-catalog",
+        Channel::Harvest => "choice-channel-harvest",
     }
 }
 
@@ -480,6 +481,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::TerminalHoldsWait => row.terminal_holds_wait.is_some(),
         ChoiceKey::PassExpiredHoldOn => row.pass_expired_hold_on.is_some(),
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
+        ChoiceKey::SeveralTitles => row.several_titles.is_some(),
+        ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),

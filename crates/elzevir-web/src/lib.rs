@@ -112,6 +112,7 @@ mod discharge_check;
 mod discharge_class;
 mod discharge_requests;
 mod discharges;
+mod discovery;
 mod donors;
 mod draft_address;
 mod draft_comparing;
@@ -196,6 +197,7 @@ mod loan_counts;
 mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
+mod lone_works;
 mod manual_entry;
 mod missed_days;
 mod missed_searches;
@@ -227,6 +229,7 @@ mod opac_reading_history;
 mod opac_rules;
 mod opac_search_suggestions;
 mod opac_self_renewal;
+mod opac_several_holds;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -291,6 +294,8 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod purchase_files;
+mod purchase_ports;
 mod purchase_routes;
 mod purchase_suggestions;
 mod quality_rules;
@@ -355,6 +360,7 @@ mod suspension_reason;
 mod system_health;
 mod system_map;
 mod tasks;
+mod title_holds;
 mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
@@ -590,6 +596,8 @@ pub struct AppState {
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
     invoices: Option<Arc<dyn elzevir_app::invoices::Invoices>>,
+    /// What a purchase keeps beside its lines.
+    purchases: purchase_ports::PurchasePorts,
     /// Late order lines and their claims (docs/specs/acquisitions/late-orders.md).
     late_orders: Option<Arc<dyn elzevir_app::late_orders::LateOrders>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
@@ -659,6 +667,8 @@ pub struct AppState {
     /// The subscriptions' search index, for their list (subscriptions.md, item 20).
     subscription_batches: Option<Arc<dyn elzevir_app::subscription_batches::SubscriptionBatches>>,
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
+    /// The Works with no Instance (docs/specs/catalog/moving.md, item 28).
+    lone_works: Option<Arc<dyn elzevir_app::lone_works::LoneWorkIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
     /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
@@ -731,6 +741,8 @@ struct Shared {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// The one report that runs for the public at a time.
+    public_report_slot: Arc<tokio::sync::Semaphore>,
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
@@ -782,6 +794,7 @@ impl Shared {
             patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
             api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
             report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
@@ -877,6 +890,7 @@ impl AppState {
             basket_groups: None,
             order_lines: None,
             invoices: None,
+            purchases: purchase_ports::PurchasePorts::default(),
             late_orders: None,
             library_lists: None,
             patron_lists: None,
@@ -913,6 +927,7 @@ impl AppState {
             serial_issues: None,
             subscription_batches: None,
             subscription_index: None,
+            lone_works: None,
             serial_alerts: None,
             routing_lists: None,
             staff_profiles: None,
@@ -1579,6 +1594,18 @@ impl AppState {
         self.subscription_batches = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
+        self
+    }
+
+    /// Connects the index of the Works with no Instance, which the staff search, the move
+    /// dialog and the warnings read (docs/specs/catalog/moving.md, items 29 to 31).
+    /// Without it they show only Works that have an Instance.
+    #[must_use]
+    pub fn with_lone_works(
+        mut self,
+        index: Arc<dyn elzevir_app::lone_works::LoneWorkIndex>,
+    ) -> Self {
+        self.lone_works = Some(index);
         self
     }
 
@@ -2297,6 +2324,7 @@ fn appearance_routes() -> Router<AppState> {
         )
         .merge(language_settings::routes())
         .merge(form_settings::routes())
+        .merge(discovery::routes())
         .route(
             "/equipe/admin/aparencia/carrossel",
             post(carousel_settings::save),
@@ -2456,7 +2484,7 @@ fn basket_routes() -> Router<AppState> {
         )
         .merge(purchase_routes::basket_group_pages())
         .merge(order_sheet_models::routes())
-        .merge(order_sheet_return::routes())
+        .merge(purchase_ports::routes())
 }
 
 fn suggestion_routes() -> Router<AppState> {
@@ -2569,6 +2597,7 @@ fn content_routes() -> Router<AppState> {
         .merge(library_lists::routes())
         .merge(own_lists::routes())
         .merge(own_list_adding::routes())
+        .merge(opac_several_holds::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .merge(cite_page::routes())

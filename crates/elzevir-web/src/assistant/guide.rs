@@ -112,6 +112,7 @@ impl Guide<'_> {
             }
             CatalogChoiceKey::OpacOnOrder => &["opac-on-order-no", "opac-on-order-yes"],
             CatalogChoiceKey::MissedSearchDays => &["missed-days-hint"],
+            CatalogChoiceKey::HarvestItems => &["harvest-items-no", "harvest-items-yes"],
         };
         for line in said {
             text.push('\n');
@@ -126,6 +127,7 @@ impl Guide<'_> {
                     CatalogChoiceKey::OpacOnOrder | CatalogChoiceKey::MissedSearchDays => {
                         crate::opac_rules::PAGE
                     }
+                    CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
                 }
                 .to_owned(),
             })
@@ -143,6 +145,9 @@ impl Guide<'_> {
                 CatalogChoiceKey::OpacOnOrder => CatalogChoice::OpacOnOrder(settings.opac_on_order),
                 CatalogChoiceKey::MissedSearchDays => {
                     CatalogChoice::MissedSearchDays(settings.missed_search_days)
+                }
+                CatalogChoiceKey::HarvestItems => {
+                    CatalogChoice::HarvestItems(settings.harvest_items)
                 }
             };
             bin_period::value_text(t, choice)

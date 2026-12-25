@@ -314,6 +314,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records waiting for the index, emptied by it"),
     ),
     (
+        "lone_work_changes",
+        Elsewhere("Works the command touched, emptied when it ends"),
+    ),
+    (
         "opac_record_changes",
         Elsewhere("records losing an Item in the command, emptied when it ends"),
     ),
