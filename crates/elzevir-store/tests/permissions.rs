@@ -158,6 +158,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 at,
                 method: None,
                 send: None,
+                register: None,
             }))
         }
         Permission::ManualCharges => {
@@ -186,6 +187,8 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 desk: BranchId(1),
                 at,
                 send: SendId::parse(&"b".repeat(64)).unwrap(),
+                register: None,
+                method: None,
             }))
         }
         Permission::WriteOff => {
@@ -195,6 +198,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 note: None,
                 desk: BranchId(1),
                 at,
+                register: None,
             }))
         }
         _ => discharge_command(permission, at),

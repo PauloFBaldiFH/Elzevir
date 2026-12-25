@@ -220,6 +220,9 @@ pub enum WriteCommand {
     /// Receives or settles what a desk did without the server
     /// (docs/specs/circulation/offline.md).
     Offline(crate::offline::OfflineCommand),
+    /// Changes the cash registers or their sessions
+    /// (docs/specs/circulation/cash-register.md).
+    Cash(crate::cash::CashCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -670,6 +673,8 @@ pub enum WriteOutput {
     Modules,
     /// A file or a line of an offline desk was dealt with.
     Offline(crate::offline::OfflineOutput),
+    /// A cash register or a session of one was changed.
+    Cash(crate::cash::CashOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -854,6 +859,9 @@ pub enum WriteRefusal {
     /// A file or a line of an offline desk was refused.
     #[error(transparent)]
     Offline(#[from] crate::offline::OfflineRefusal),
+    /// A cash register or a session of one was not changed.
+    #[error(transparent)]
+    Cash(#[from] crate::cash::CashRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1404,6 +1412,7 @@ impl WriteCommand {
             Self::OaiSets(command) => command.kind(),
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
+            Self::Cash(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1515,22 +1524,14 @@ impl WriteCommand {
             Self::Invoices(command) => invoice_permission(command),
             Self::PurchaseFiles(command) => command.permission(),
             Self::PurchaseFields(command) => command.permission(),
-            // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
-            // then checks the basket (late-orders.md, item 6).
-            Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
-            // Koha: `acquisition.order_receive`, which `lateorders.pl` asks
-            // (late-orders.md, item 8).
-            Self::LateOrders(_) => Permission::ReceiveOrders,
+            Self::LateOrders(command) => command.permission(),
             // Koha: `lists.edit_public_lists` and its siblings, kept as one (lists.md, item 8).
             // The switch runs with no staff member, as the rest of the switch does.
             Self::LibraryLists(_) | Self::MigrateKohaList(_) => Permission::PublicLists,
             // Koha: `tools.label_creator` (labels.md, item 21).
             Self::PrintSettings(_) => Permission::LabelsAndCards,
             Self::Catalog(command) => catalog_permission(command),
-            // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
-            Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
-            // Koha: `acquisition.period_manage` (budgets.md, item 15).
-            Self::Budgets(_) => Permission::Budgets,
+            Self::Budgets(command) => command.permission(),
             Self::Subscriptions(command) => subscription_permission(command),
             // Koha: `serials.routing` (routing-lists.md, item 6).
             Self::RoutingLists(_) => Permission::RoutingLists,
@@ -1570,6 +1571,7 @@ impl WriteCommand {
             Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
             Self::Offline(_) => Permission::OfflineOperations,
+            Self::Cash(command) => command.permission(),
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
@@ -1624,6 +1626,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::AddDeskRecord(record)) => Some(record.branch),
             Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
             Self::Offline(command) => Some(command.branch()),
+            Self::Cash(command) => Some(command.branch()),
             _ => None,
         }
     }

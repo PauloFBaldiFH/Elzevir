@@ -189,6 +189,7 @@ impl Library {
                 lines: lines.to_vec(),
                 desk: self.annex,
                 at: at(),
+                register: None,
             })),
         )
     }

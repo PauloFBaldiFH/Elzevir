@@ -511,6 +511,7 @@ fn pay(
         at: asked.moment.clone(),
         method: None,
         send: None,
+        register: None,
     };
     let required = policy.require_payment_method();
     let not_required = Resolved {

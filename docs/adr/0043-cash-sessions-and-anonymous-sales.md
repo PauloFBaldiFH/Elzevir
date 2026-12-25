@@ -19,9 +19,11 @@ the quantity in a note, and multiplies prices in floating point.
 
 1. **A session has a beginning and an end.** One register has at most one open. It opens
    with a float and closes with a count.
-2. **An account line that moves money carries the number of its session.** It is the only
-   change to the line in `W7-02`. The expected amount is a sum of whole cents over that
-   number, never over an interval of time.
+2. **An account line that moves money is tied to its session.** The link is a row of its
+   own beside the line, `cash_session_lines`, written in the same transaction, and the line
+   does not change (amended with the first pull request of `W7-02`, 2026-12-25: this text
+   first put the number in a column of the line). The expected amount is a sum of whole
+   cents over the lines of that session, never over an interval of time.
 3. **Methods say whether they are cash.** Only those are expected in the drawer.
 4. **The difference shows after the count**, and needs a reason. Beyond a limit of the
    library's, a second person closes.

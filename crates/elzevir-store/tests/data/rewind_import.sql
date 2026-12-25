@@ -1,3 +1,10 @@
+-- Undo migration 393 (the cash registers and their sessions).
+DROP TABLE cash_session_lines;
+DROP TABLE cash_movements;
+DROP TABLE cash_counts;
+DROP TABLE cash_sessions;
+DROP TABLE cash_registers;
+ALTER TABLE patron_payment_methods DROP COLUMN is_cash;
 -- Undo migration 392 (the ways to the full text, whose columns go with `appearance` below).
 -- Undo migration 391 (what an account of some branches does not do for the others).
 ALTER TABLE staff_settings DROP COLUMN transfers_need_every_branch;

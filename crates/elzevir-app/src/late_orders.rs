@@ -202,6 +202,20 @@ impl LateOrderCommand {
     pub const fn changes_a_delivery_date(&self) -> bool {
         matches!(self, Self::ChangeDelivery(_))
     }
+
+    /// The permission it needs (late-orders.md, items 6 and 8). The writer then checks the
+    /// basket of a delivery date.
+    ///
+    /// Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks, and
+    /// `acquisition.order_receive`, which `lateorders.pl` asks.
+    #[must_use]
+    pub const fn permission(&self) -> crate::staff::Permission {
+        if self.changes_a_delivery_date() {
+            crate::staff::Permission::Orders
+        } else {
+            crate::staff::Permission::ReceiveOrders
+        }
+    }
 }
 
 /// What a claim recorded (item 14).
