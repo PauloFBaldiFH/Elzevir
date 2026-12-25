@@ -383,6 +383,7 @@ fn no_public_address_says_what_a_rule_hides() {
         "/record/1",
         "/record/2",
         "/search?q=memorial",
+        "/search/sugestoes?q=memorial",
         "/api/v1/search?q=memorial",
         "/api/v1/instances/1",
         "/api/v1/instances/2",
@@ -536,6 +537,7 @@ fn a_patron_of_an_exempt_category_sees_what_the_rules_hide_and_nobody_else_does(
             "/record/2",
             "/record/1/export?format=ris",
             "/search?q=memorial",
+            "/search/sugestoes?q=memorial",
         ] {
             assert!(seen.contains_key(known), "{known} in {seen:#?}");
         }
@@ -546,7 +548,13 @@ fn a_patron_of_an_exempt_category_sees_what_the_rules_hide_and_nobody_else_does(
                 "{path}"
             );
         }
-        for path in ["/record/1", "/record/2", "/search?q=memorial", "/capa/1"] {
+        for path in [
+            "/record/1",
+            "/record/2",
+            "/search?q=memorial",
+            "/search/sugestoes?q=memorial",
+            "/capa/1",
+        ] {
             let answer = request(address, "GET", path, &insider, "");
             assert!(answer.starts_with("HTTP/1.0 200 "), "{path}: {answer}");
             assert_eq!(header(&answer, "cache-control"), Some("no-store"), "{path}");

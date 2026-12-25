@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![no_main]
+use elzevir_app::import::dump_tables::{DumpReader, TableChoice, extract, list};
 use elzevir_app::import::independent::{CatalogMember, source_digest};
 use elzevir_app::import::inspection::{Reader, read};
 use elzevir_app::import::postgres::{RecordColumn, inventory};
@@ -53,6 +54,19 @@ fuzz_target!(|data: &[u8]| {
             .replace("READER", reader);
         let plan = movements::Plan::parse(recipe.as_bytes()).expect("valid fixed movement plan");
         let _ = movements::prepare(data, plan);
+    }
+    if let Ok(listed) = list(data, DumpReader::of(data)) {
+        let choices: Vec<_> = listed
+            .tables
+            .iter()
+            .take(4)
+            .map(|table| TableChoice {
+                table: table.name.clone(),
+                leave_out: Vec::new(),
+            })
+            .collect();
+        let outputs = choices.iter().map(|_| std::io::sink()).collect();
+        let _ = extract(data, &listed, &choices, outputs, 1 << 20);
     }
     for reader in [Reader::SqlValues, Reader::MarcXmlReport] {
         let _ = read(Cursor::new(data), reader);

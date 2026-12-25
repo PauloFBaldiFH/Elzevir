@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use elzevir_app::discharges::DischargeReader;
+use elzevir_app::discharges::Discharges;
 use elzevir_app::loan_notes::LoanNotes;
 use elzevir_app::return_claims::ReturnClaimReader;
 
@@ -20,7 +20,7 @@ pub(crate) struct LoanPorts {
     /// What patrons say they already returned.
     pub claims: Option<Arc<dyn ReturnClaimReader>>,
     /// The statements that a patron owes nothing.
-    pub discharges: Option<Arc<dyn DischargeReader>>,
+    pub discharges: Option<Arc<dyn Discharges>>,
 }
 
 impl AppState {
@@ -43,7 +43,7 @@ impl AppState {
     /// Lets the staff issue statements that a patron owes nothing. Without them the pages
     /// answer 404.
     #[must_use]
-    pub fn with_discharges(mut self, discharges: Arc<dyn DischargeReader>) -> Self {
+    pub fn with_discharges(mut self, discharges: Arc<dyn Discharges>) -> Self {
         self.loan_words.discharges = Some(discharges);
         self
     }

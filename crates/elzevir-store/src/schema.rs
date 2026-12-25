@@ -1425,9 +1425,14 @@ const MIGRATIONS: &[&str] = &[
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 348: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
+    // 348: the terms marked as noise (searches-without-result.md, item 17).
+    include_str!("missed_search_noise.sql"),
+    // 349: the reports of the institution and their groups (reports.md, "Reports of the
+    // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
+    include_str!("report_groups.sql"),
+    // 350: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
     include_str!("order_sheets.sql"),
-    // 349: the documents of a purchase (purchase-documents.md).
+    // 351: the documents of a purchase (purchase-documents.md).
     include_str!("purchase_files.sql"),
 ];
 
@@ -1561,6 +1566,8 @@ const HOLD_CHANNEL_VERSION: i64 = 305;
 const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
 const DESK_COUNTS_VERSION: i64 = 347;
+/// The migration that gives the institution its reports (RS6-01).
+const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1673,6 +1680,13 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(any(test, feature = "ready-database"))]
+    crate::ready_database::place(path)?;
+    open_and_migrate(path)
+}
+
+/// [`open_writer`], always from what is at `path`: a new database runs every migration.
+pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
@@ -1750,9 +1764,9 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron. The last rebuilds the register of batches, which the merges of records and the
-/// batches of patrons and of records point at.
-const NOTICE_REBUILDS: [i64; 7] = [
+/// patron. The last two rebuild the register of batches, which the merges of records and the
+/// batches of patrons and of records point at, and the definitions of the reports.
+const NOTICE_REBUILDS: [i64; 8] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
@@ -1760,6 +1774,7 @@ const NOTICE_REBUILDS: [i64; 7] = [
     PATRON_CHOICES_VERSION,
     RENEWED_NOTICE_VERSION,
     SUBSCRIPTION_BATCHES_VERSION,
+    INSTITUTION_REPORTS_VERSION,
 ];
 
 fn migrate_range(
@@ -1909,6 +1924,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
+        INSTITUTION_REPORTS_VERSION => crate::reports::library::institution::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

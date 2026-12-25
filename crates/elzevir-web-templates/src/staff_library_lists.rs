@@ -119,3 +119,27 @@ pub struct LibraryListChoice<'a> {
     /// The library's lists, in name order.
     pub lists: Vec<LibraryListOption>,
 }
+
+/// The page that adds the Instances a report lists to a library list (item 10).
+#[derive(Template)]
+#[template(path = "staff_library_list_adding.html")]
+pub struct StaffLibraryListAdding<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The session's form token.
+    pub csrf: &'a str,
+    /// Where the forms go.
+    pub action: &'static str,
+    /// The numbers of the Instances, separated by spaces.
+    pub instances: String,
+    /// How many they are, in words.
+    pub count: String,
+    /// The library's lists, by name.
+    pub lists: Vec<LibraryListOption>,
+    /// The list chosen before a refusal.
+    pub chosen: Option<i64>,
+    /// The name typed for a new list.
+    pub name: String,
+    /// Why they were not added.
+    pub refusal: Option<String>,
+}

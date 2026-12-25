@@ -21,9 +21,11 @@
   {% if let Some(draft) = draft %}
   <div class="draft-note" data-draft="{{ draft.key }}">
     <p>{{ t.get("draft-from") }} {{ draft.source }}</p>
+    {% if let Some(work) = draft.work %}<p>{{ t.get_with("draft-under-work", "work", work) }}</p>{% endif %}
     {% for isbn in draft.duplicates %}
     <p class="draft-duplicate">{{ t.get("draft-duplicate") }} {{ isbn }}. <a href="/equipe/acervo?q={{ isbn }}">{{ t.get("draft-duplicate-open") }}</a></p>
     {% endfor %}
+    <label><input type="checkbox" name="draft-items"> {{ t.get("draft-items") }}</label>
   </div>
   {% endif %}
   {% if let Some(station) = station %}
@@ -58,6 +60,8 @@
     <p class="draft-query-error" role="alert" hidden></p>
     {% if let Some(choice) = sources.choice %}<div class="draft-choice-box">{% include "staff_source_choice.html" %}</div>{% endif %}
     {% include "staff_search_state.html" %}
+    <p class="form-hint draft-keys">{{ t.get("draft-keys") }}</p>
+    <ol class="draft-list draft-lines" aria-label="{{ t.get("draft-lines") }}"></ol>
     <ol class="draft-sources" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}">
       {% let slots = &sources.slots %}{% include "staff_source_slots.html" %}
     </ol>

@@ -7,13 +7,16 @@ use std::sync::Arc;
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::batch::MAX_SELECTION;
 use elzevir_app::item_list::MAX_LIST;
 use elzevir_app::patron_batches::MAX_PATRONS;
+use elzevir_app::record_batches::MAX_RECORDS;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::{Checked, Show};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::Listed;
 use elzevir_app::staff::Permission;
+use elzevir_domain::record_list::MAX_ENTRIES;
 use elzevir_web_templates::{ReportRunLines, ReportSend, ReportSendPart, ReportSent};
 
 use super::{Opened, Refused, Running, Runs, Stopped, View};
@@ -27,12 +30,15 @@ pub(super) const TO: &str = "to";
 /// Parts one page has at most, each a form with its numbers.
 const MAX_PARTS: usize = 50;
 
+/// What a form sends: each name with its value.
+type Fields = Vec<(&'static str, String)>;
+
 /// A tool that takes many records at once.
 pub(super) struct Destination {
     /// How the button names it.
     name: &'static str,
     /// What it takes.
-    of: EntityId,
+    of: &'static [EntityId],
     /// The Fluent message of its button.
     label: &'static str,
     /// An account needs one of them.
@@ -46,28 +52,28 @@ pub(super) struct Destination {
     /// Records it takes at a time.
     most: usize,
     /// The fields it takes them in.
-    fields: fn(&[i64]) -> Vec<(&'static str, String)>,
+    fields: fn(EntityId, &[i64]) -> Fields,
 }
 
 /// Every tool, in the order they are offered.
-static DESTINATIONS: [Destination; 4] = [
+static DESTINATIONS: [Destination; 7] = [
     Destination {
         name: "item-batch",
-        of: EntityId::Item,
+        of: &[EntityId::Item],
         label: "studio-send-item-batch",
         permissions: &[Permission::Cataloguing, Permission::DeleteItems],
         is_here: |_| true,
         action: "/equipe/acervo/exemplares/lote/leitura",
         posts: Some("multipart/form-data"),
         most: MAX_LIST,
-        fields: |items| {
+        fields: |_, items| {
             let lines: Vec<_> = items.iter().map(i64::to_string).collect();
             vec![("kind", "numbers".to_owned()), ("list", lines.join("\n"))]
         },
     },
     Destination {
         name: "item-labels",
-        of: EntityId::Item,
+        of: &[EntityId::Item],
         label: "studio-send-item-labels",
         permissions: &[Permission::Cataloguing],
         is_here: |state| state.label_batches.is_some(),
@@ -75,22 +81,56 @@ static DESTINATIONS: [Destination; 4] = [
         posts: None,
         // They go in the address.
         most: MAX_LIST,
-        fields: |items| {
+        fields: |_, items| {
             (items.iter())
                 .map(|item| ("item", item.to_string()))
                 .collect()
         },
     },
     Destination {
+        name: "record-batch",
+        of: &[EntityId::Instance, EntityId::Work],
+        label: "studio-send-record-batch",
+        permissions: &[Permission::Cataloguing],
+        is_here: |state| state.batches.records.is_some(),
+        action: crate::record_batches::CHOSEN,
+        posts: Some("application/x-www-form-urlencoded"),
+        most: MAX_RECORDS,
+        fields: records_of,
+    },
+    Destination {
+        name: "record-deletion",
+        of: &[EntityId::Instance, EntityId::Work],
+        label: "studio-send-record-deletion",
+        permissions: &[Permission::DeleteRecords],
+        is_here: |_| true,
+        action: crate::record_deletion::CHOSEN,
+        posts: Some("application/x-www-form-urlencoded"),
+        // As many as the selection of the catalog, because each is a deletion of its own.
+        most: MAX_SELECTION,
+        fields: records_of,
+    },
+    Destination {
+        name: "library-list",
+        of: &[EntityId::Instance],
+        label: "studio-send-library-list",
+        permissions: &[Permission::PublicLists],
+        is_here: |state| state.library_lists.is_some(),
+        action: crate::library_list_adding::CHOSEN,
+        posts: Some("application/x-www-form-urlencoded"),
+        most: MAX_ENTRIES,
+        fields: records_of,
+    },
+    Destination {
         name: "patron-batch",
-        of: EntityId::Patron,
+        of: &[EntityId::Patron],
         label: "studio-send-patron-batch",
         permissions: &[Permission::EditPatrons],
         is_here: |state| state.batches.patrons.is_some(),
         action: crate::patron_batches::NEW,
         posts: Some("application/x-www-form-urlencoded"),
         most: MAX_PATRONS,
-        fields: |patrons| {
+        fields: |_, patrons| {
             let numbers: Vec<_> = patrons.iter().map(i64::to_string).collect();
             vec![
                 ("way", crate::patron_batch_change::SENT.to_owned()),
@@ -100,7 +140,7 @@ static DESTINATIONS: [Destination; 4] = [
     },
     Destination {
         name: "patron-cards",
-        of: EntityId::Patron,
+        of: &[EntityId::Patron],
         label: "studio-send-patron-cards",
         permissions: &[Permission::SeePatrons, Permission::OperateDesk],
         is_here: |state| state.card_batches.is_some(),
@@ -108,13 +148,24 @@ static DESTINATIONS: [Destination; 4] = [
         posts: None,
         // As many as a batch of cards holds, in the address.
         most: MAX_LIST,
-        fields: |patrons| {
+        fields: |_, patrons| {
             (patrons.iter())
                 .map(|patron| ("leitor", patron.to_string()))
                 .collect()
         },
     },
 ];
+
+/// The numbers of Works or of Instances, in the field that says which.
+fn records_of(of: EntityId, records: &[i64]) -> Fields {
+    let numbers: Vec<_> = records.iter().map(i64::to_string).collect();
+    let name = if of == EntityId::Work {
+        crate::record_batches::WORKS
+    } else {
+        crate::record_batches::INSTANCES
+    };
+    vec![(name, numbers.join(" "))]
+}
 
 /// The Fluent message of a tool, by the name the History keeps.
 pub(crate) fn tool_label(name: &str) -> Option<&'static str> {
@@ -145,17 +196,25 @@ const PATRONS: Words = Words {
     part: "studio-sent-part-patrons",
 };
 
-impl Destination {
-    const fn words(&self) -> &'static Words {
-        match self.of {
-            EntityId::Patron => &PATRONS,
-            _ => &ITEMS,
-        }
-    }
+const RECORDS: Words = Words {
+    note: "studio-send-note-records",
+    count: "studio-sent-records",
+    left: "studio-sent-left-records",
+    part: "studio-sent-part-records",
+};
 
+const fn words(of: EntityId) -> &'static Words {
+    match of {
+        EntityId::Patron => &PATRONS,
+        EntityId::Instance | EntityId::Work => &RECORDS,
+        _ => &ITEMS,
+    }
+}
+
+impl Destination {
     /// The personal fields the History names: a list of patrons is one, whatever its columns.
     pub(super) fn noted(&self, read: &[&'static str]) -> Vec<&'static str> {
-        let number = (self.of == EntityId::Patron).then_some("id");
+        let number = self.of.contains(&EntityId::Patron).then_some("id");
         number.into_iter().chain(read.iter().copied()).collect()
     }
 
@@ -187,7 +246,8 @@ impl Opened {
     /// The tools of this server for what the report lists.
     fn tools(&self, state: &AppState) -> impl Iterator<Item = &'static Destination> {
         let of = self.listing();
-        (DESTINATIONS.iter()).filter(move |tool| Some(tool.of) == of && (tool.is_here)(state))
+        (DESTINATIONS.iter())
+            .filter(move |tool| of.is_some_and(|of| tool.of.contains(&of)) && (tool.is_here)(state))
     }
 
     /// Puts on the page the buttons of the tools this account can use.
@@ -207,7 +267,7 @@ impl Opened {
             // Koha changes many holds at once, and Elzevir does not yet.
             (self.listing() == Some(EntityId::Hold)).then(|| t.get("studio-send-none-holds"))
         } else {
-            (self.tools(state).next()).map(|tool| t.get(tool.words().note))
+            self.listing().map(|of| t.get(words(of).note))
         };
         // The rows of a number carry their report already.
         if !shown.sends.is_empty() && !shown.carried.iter().any(|(name, _)| name == "definition") {
@@ -246,7 +306,8 @@ impl Opened {
     /// The page with the records in parts the tool takes, and how many did not go.
     pub(super) fn sent(&self, state: &AppState, to: &Destination, listed: &Listed) -> Response {
         let t = &state.inner.i18n;
-        let words = to.words();
+        let of = self.listing().unwrap_or(EntityId::Item);
+        let words = words(of);
         let sent = listed.numbers.len();
         let left = listed.total.saturating_sub(number(sent));
         let parts: Vec<_> = (listed.numbers.chunks(to.most).enumerate())
@@ -260,7 +321,7 @@ impl Opened {
                             ("last", number(first + part.len())),
                         ],
                     ),
-                    fields: (to.fields)(part),
+                    fields: (to.fields)(of, part),
                 }
             })
             .collect();

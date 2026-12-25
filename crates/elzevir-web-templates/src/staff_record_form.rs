@@ -4,7 +4,9 @@
 
 use askama::Template;
 
-use crate::{DetailCell, DetailValue, I18n, MissingMark, StationSources};
+use crate::{
+    ComparedValue, DetailCell, DetailValue, FieldValue, I18n, MissingMark, StationSources,
+};
 
 /// The form of one Work or one Instance.
 #[derive(Template)]
@@ -335,6 +337,8 @@ pub struct DraftNote {
     pub source: String,
     /// ISBNs of the draft the catalog already has, as 13 digits.
     pub duplicates: Vec<String>,
+    /// The title of the stored Work the new Instance goes under.
+    pub work: Option<String>,
 }
 
 /// One source's answer in the capture station (item 5).
@@ -345,6 +349,8 @@ pub struct DraftAnswer<'a> {
     pub t: &'a I18n,
     /// What the source answered.
     pub outcome: DraftOutcome,
+    /// Its drafts, joined with those of the other sources of the search.
+    pub joined: Option<JoinedLines>,
 }
 
 /// What one source answered, as the station shows it.
@@ -378,6 +384,137 @@ pub enum DraftOutcome {
     NoResponse(String),
     /// The source refused, with its message.
     Refused(String),
+}
+
+/// The lines of a search that an answer changed (copy-cataloging.md, items 23 to 24b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedLines {
+    /// The search, which the next pages name.
+    pub search: String,
+    /// The new lines and the ones with other records now.
+    pub lines: Vec<JoinedLine>,
+    /// The lines that went away.
+    pub gone: Vec<String>,
+}
+
+/// The records of one edition, from one source or more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedLine {
+    /// Its identifier in the page.
+    pub id: String,
+    /// The sum of its completeness, which puts it in order.
+    pub points: u32,
+    /// The most complete record.
+    pub best: JoinedRecord,
+    /// The others.
+    pub others: Vec<JoinedRecord>,
+    /// What the library already has of it.
+    pub library: Vec<LibraryNote>,
+    /// "N records from N sources", in the interface's language.
+    pub sources: String,
+}
+
+/// A stored record that a line may be, or belong to (copy-cataloging.md, items 26 to 28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryNote {
+    /// Fluent key of why it is here.
+    pub why_key: &'static str,
+    /// The title of the stored Instance.
+    pub title: String,
+    /// Its main contributor and date.
+    pub details: String,
+    /// The page of its family.
+    pub page: String,
+    /// What can be done with it.
+    pub offer: Option<LibraryOffer>,
+    /// The address of the comparison with it.
+    pub comparison: Option<String>,
+}
+
+/// A record found beside the stored one (copy-cataloging.md, items 25 and 25a).
+#[derive(Template)]
+#[template(path = "staff_draft_comparison.html")]
+pub struct DraftComparison<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Where the marked parts are sent.
+    pub endpoint: String,
+    /// The key of the draft.
+    pub draft: String,
+    /// The title of the stored Instance.
+    pub title: String,
+    /// The Work, and the Instance when it is the same one.
+    pub blocks: Vec<ComparedBlock>,
+}
+
+/// One block of the two records.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComparedBlock {
+    /// `work` or `instance`.
+    pub name: &'static str,
+    /// The version of the stored block, which the command names.
+    pub version: i64,
+    /// Its parts that either record says.
+    pub rows: Vec<BesideRow>,
+}
+
+impl ComparedBlock {
+    /// Whether the record found has something to add.
+    #[must_use]
+    pub fn gains(&self) -> bool {
+        self.rows.iter().any(BesideRow::gains)
+    }
+}
+
+/// One part of the two records, side by side.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BesideRow {
+    /// The part's name in the command.
+    pub name: String,
+    /// Its label.
+    pub label: String,
+    /// Fluent key of how the two stand.
+    pub standing_key: &'static str,
+    /// What the stored record says.
+    pub here: Vec<FieldValue>,
+    /// What the record found says, and what of it completing adds.
+    pub there: Vec<ComparedValue>,
+}
+
+impl BesideRow {
+    /// Whether completing adds something here.
+    #[must_use]
+    pub fn gains(&self) -> bool {
+        self.there.iter().any(|said| said.added)
+    }
+}
+
+/// Where a record can go in the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryOffer {
+    /// Its Instance under a stored Work.
+    Instance {
+        /// The Work.
+        work: i64,
+        /// Whether title, contributor and language are the same, so that a key brings it.
+        likely: bool,
+    },
+    /// Another Work of the same family.
+    Expression {
+        /// An Instance of the stored Work.
+        beside: i64,
+    },
+}
+
+/// One record of a line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedRecord {
+    /// What the list shows and approves.
+    pub draft: DraftLine,
+    /// The name of its source.
+    pub source: String,
+    /// The sum of its completeness and what it counts, in words.
+    pub completeness: String,
 }
 
 /// One draft in the station's list.

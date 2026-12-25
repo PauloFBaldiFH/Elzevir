@@ -7,7 +7,9 @@ use std::path::PathBuf;
 
 use clap::Args;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::koha_left_behind::{LeftBehind, read_left_behind};
+use elzevir_app::koha_left_behind::{
+    LeftBehind, SavedReport, read_left_behind, read_saved_reports,
+};
 use elzevir_app::koha_switch_report::SwitchReport;
 use elzevir_app::koha_switch_report::preview::{
     DumpId, SwitchPreview, SwitchPreviews, SwitchStart,
@@ -31,6 +33,9 @@ pub(crate) struct ReportKohaSwitchArgs {
     /// Also prints every line of every group.
     #[arg(long)]
     annex: bool,
+    /// Also prints the SQL text of each saved report, which is recorded nowhere.
+    #[arg(long)]
+    saved_sql: bool,
 }
 
 /// Reads the dump, prints the report and records it (items 1 to 3).
@@ -55,6 +60,11 @@ pub(crate) fn run(args: &ReportKohaSwitchArgs) -> Result<(), String> {
         overdue_left: plan.overdue_read.left.clone(),
         left_behind,
     };
+    let saved = if args.saved_sql {
+        Some(read_texts(&args.dump)?)
+    } else {
+        None
+    };
     let text = elzevir_web::koha_switch::report::report(&t, &preview, args.annex);
     let answer = store
         .submit(WriteCommand::KohaSwitchPreviewed(Box::new(preview)))
@@ -65,6 +75,12 @@ pub(crate) fn run(args: &ReportKohaSwitchArgs) -> Result<(), String> {
         return Err("unexpected answer from the store".to_owned());
     };
     println!("{text}\n{}", t.get("koha-before-recorded"));
+    if let Some(reports) = saved {
+        println!(
+            "\n{}",
+            elzevir_web::koha_switch::report::saved_texts(&t, &reports)
+        );
+    }
     Ok(())
 }
 
@@ -75,6 +91,12 @@ pub(crate) fn read_left(dump: &PathBuf) -> Result<(LeftBehind, DumpId), String> 
     let left = read_left_behind(&mut input).map_err(|e| named(&e))?;
     let id = input.finish().map_err(|e| named(&e))?;
     Ok((left, id))
+}
+
+/// The saved reports with their texts, in a reading of their own: only who asks for them
+/// waits for it (koha-left-behind.md, item 22).
+fn read_texts(dump: &PathBuf) -> Result<Vec<SavedReport>, String> {
+    read_saved_reports(open(dump)?).map_err(|e| format!("{}: {e}", dump.display()))
 }
 
 /// How the switch may start: as a rehearsal, or with the latest report accepted

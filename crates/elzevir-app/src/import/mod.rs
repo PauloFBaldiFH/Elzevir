@@ -9,6 +9,7 @@ pub mod authority;
 pub mod batches;
 pub mod biblivre;
 pub mod containers;
+pub mod dump_tables;
 pub mod edits;
 pub mod evidence;
 mod identifiers;

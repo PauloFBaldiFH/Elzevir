@@ -73,6 +73,7 @@ mod koha_overdue_rules_cli;
 mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
+mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
 mod koha_source_servers_cli;
@@ -1139,6 +1140,7 @@ fn web_app(
     .with_versions(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
+    .with_missed_searches(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)

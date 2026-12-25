@@ -38,6 +38,7 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render, staff::current_session};
 
+mod dump_tables;
 mod inspection;
 mod library;
 mod mixed;
@@ -318,6 +319,21 @@ fn refusal_key(refusal: &BatchRefusal) -> &'static str {
     }
 }
 
+/// The tables of a dump in a source set: list, choice and the dump's removal.
+fn dump_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/importar/{id}/tabelas",
+            get(dump_tables::show)
+                .post(dump_tables::extract)
+                .layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/tabelas/apagar-dump",
+            post(dump_tables::remove),
+        )
+}
+
 /// The catalog recipe routes of a source set: review, proposal and writing.
 fn recipe_routes() -> Router<AppState> {
     Router::new()
@@ -403,6 +419,7 @@ pub(crate) fn routes() -> Router<AppState> {
             post(relations::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .merge(recipe_routes())
+        .merge(dump_routes())
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
             post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),
@@ -724,16 +741,24 @@ struct Page {
     #[serde(default)]
     koha_sql: bool,
     source: Option<String>,
+    /// The batch with the dump that this set's tables came from.
+    dump: Option<String>,
 }
 
 async fn batch(
     State(state): State<AppState>,
     session: ImportSession,
     Path(id): Path<String>,
-    Query(page): Query<Page>,
+    Query(mut page): Query<Page>,
 ) -> Response {
     match session.run(BatchCommand::View(id, page.from)).await {
-        Ok(BatchReply::Batch(view)) => show_batch(&state, &session, *view, &page, None),
+        Ok(BatchReply::Batch(mut view)) => {
+            if let Some(set) = view.sources.take() {
+                let dump = page.dump.take();
+                return source_sets::show_set(&state, &session, view.batch, set, dump, None).await;
+            }
+            show_batch(&state, &session, *view, &page, None)
+        }
         Err(error) => session.failure(&state, error),
         Ok(_) => session.error(
             &state,
@@ -799,8 +824,10 @@ async fn change(
                     &session,
                     view.batch,
                     set,
+                    None,
                     Some("import-source-verified"),
-                );
+                )
+                .await;
             }
             show_batch(&state, &session, *view, &Page::default(), None)
         }
@@ -818,6 +845,7 @@ async fn change(
             | BatchReply::Registration(_)
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_)
+            | BatchReply::DumpTables(_)
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
             | BatchReply::PatronRecipe(_)
@@ -1052,16 +1080,15 @@ fn show_batch(
         table,
         sources,
     } = view;
-    if let Some(set) = sources {
-        if let Some((_, failure)) = failed {
-            return match failure {
-                Failure::Batch(err) => session.failure(state, err),
-                Failure::Rule(key) => {
-                    session.error(state, StatusCode::UNPROCESSABLE_ENTITY, key, None)
-                }
-            };
-        }
-        return source_sets::show_set(state, session, batch, set, None);
+    // A source set has its own page; here it is a change that does not fit one.
+    if sources.is_some() {
+        return match failed {
+            Some((_, Failure::Batch(error))) => session.failure(state, error),
+            Some((_, Failure::Rule(key))) => {
+                session.error(state, StatusCode::UNPROCESSABLE_ENTITY, key, None)
+            }
+            None => session.error(state, StatusCode::NOT_FOUND, "import-missing", None),
+        };
     }
     let editable = matches!(batch.state, BatchState::Review | BatchState::Ready);
     let ready = batch.state == BatchState::Ready

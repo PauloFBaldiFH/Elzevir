@@ -156,6 +156,63 @@ fn holds(page: &str, facts: &[&str]) {
     }
 }
 
+/// The sheet as the purchasing office sends it back.
+fn returned(went: &str) -> String {
+    let sheet = rows(went);
+    let [headings, first, ..] = sheet.as_slice() else {
+        panic!("headings and a line: {went}")
+    };
+    // Three copies at 1,234.56 with the marks of another country, and another title.
+    let changed = first
+        .replace(";2;20.12;", ";3;1.234,56;")
+        .replace("Romance Fictício das Marés", "Outro título");
+    assert_ne!(changed, *first);
+    // The second line is gone; two titles arrive, one known by an ISBN without its zero.
+    let row = |cells: &[(&str, &str)]| {
+        let cell = |heading| {
+            let found = cells.iter().find(|(name, _)| *name == heading);
+            found.map_or("", |(_, value)| *value)
+        };
+        let row: Vec<_> = headings.split(';').map(cell).collect();
+        row.join(";")
+    };
+    let added = [
+        row(&[
+            ("Title", "Contos Fictícios"),
+            ("Copies", "4"),
+            ("List price", "10,50"),
+            ("Fund code", "liv"),
+        ]),
+        row(&[("ISBN", "306406152"), ("List price", "5.00")]),
+        row(&[("Copies", "9")]),
+    ];
+    let mut lines = vec![(*headings).to_owned(), changed];
+    lines.extend(added);
+    lines.join("\r\n")
+}
+
+/// Someone else orders six copies of the line that the sheet added.
+fn order_six(desk: &Desk) {
+    let path = "/equipe/aquisicao/linhas/3";
+    let form = get(desk.address, &desk.buyer, path);
+    let changed = post(
+        desk.address,
+        &desk.buyer,
+        path,
+        &[
+            ("csrf", &desk.token),
+            ("row_version", &hidden(&form, "row_version")),
+            ("fund", "1"),
+            ("quantity", "6"),
+            ("fund_confirmed", "1"),
+            ("list_price", "10.50"),
+            ("discount", ""),
+            ("tax_rate", ""),
+        ],
+    );
+    assert_status(&changed, 303);
+}
+
 /// The whole journey: the sheet goes out, is changed, and comes back; nothing is written
 /// before the confirmation, and sending it twice writes nothing twice.
 #[test]
@@ -175,40 +232,7 @@ fn a_sheet_goes_out_and_comes_back() {
         &["2 rows change nothing.", "There is nothing to write."],
     );
 
-    let mut lines: Vec<String> = rows(&went).into_iter().map(str::to_owned).collect();
-    let (first, count) = (lines[1].clone(), lines[0].split(';').count());
-    // Three copies at 1,234.56 with the marks of another country, and another title.
-    lines[1] = first
-        .replace(";2;20.12;", ";3;1.234,56;")
-        .replace("Romance Fictício das Marés", "Outro título");
-    assert_ne!(lines[1], first);
-    // The second line is gone; two titles arrive, one known by an ISBN without its zero.
-    lines.truncate(2);
-    let place = |heading: &str| {
-        lines[0]
-            .split(';')
-            .position(|name| name == heading)
-            .unwrap()
-    };
-    let row = |cells: &[(&str, &str)]| {
-        let mut row = vec![""; count];
-        for (heading, value) in cells {
-            row[place(heading)] = value;
-        }
-        row.join(";")
-    };
-    let added = [
-        row(&[
-            ("Title", "Contos Fictícios"),
-            ("Copies", "4"),
-            ("List price", "10,50"),
-            ("Fund code", "liv"),
-        ]),
-        row(&[("ISBN", "306406152"), ("List price", "5.00")]),
-        row(&[("Copies", "9")]),
-    ];
-    lines.extend(added);
-    let file = lines.join("\r\n");
+    let file = returned(&went);
     let preview = desk.preview(file.as_bytes());
     holds(
         &preview,
@@ -265,24 +289,7 @@ fn a_sheet_goes_out_and_comes_back() {
             .replace(";4;", ";5;")
             .as_bytes(),
     );
-    let line = format!("/equipe/aquisicao/linhas/{}", 3);
-    let form = get(address, buyer, &line);
-    let changed = post(
-        address,
-        buyer,
-        &line,
-        &[
-            ("csrf", &desk.token),
-            ("row_version", &hidden(&form, "row_version")),
-            ("fund", "1"),
-            ("quantity", "6"),
-            ("fund_confirmed", "1"),
-            ("list_price", "10.50"),
-            ("discount", ""),
-            ("tax_rate", ""),
-        ],
-    );
-    assert_status(&changed, 303);
+    order_six(&desk);
     let left = desk.confirm(&stale, &[("row", "3"), ("past_limits", "1")]);
     holds(&left, &["Lines changed: 0.", "Row 3, Contos Fictícios:"]);
     assert_eq!(desk.lines()[1].1, 6);

@@ -121,6 +121,10 @@ pub struct StaffKohaPreviewGroup<'a> {
     pub name: String,
     /// What the library does about it.
     pub advice: String,
+    /// What the lines leave out, when something has to be said about it.
+    pub note: Option<String>,
+    /// Where the library goes on with the group: an address and its name.
+    pub open: Option<(&'static str, String)>,
     /// The lines of this page.
     pub lines: Vec<String>,
     /// Lines in the group.

@@ -128,6 +128,15 @@ impl Tables {
         }
     }
 
+    /// The declared system of the section `profile` reads, when its number rule was made
+    /// for another one. A section without a declaration, such as the startup file, has
+    /// nothing to compare.
+    #[must_use]
+    pub fn misfit(&self, profile: &Profile) -> Option<super::System> {
+        let system = self.managed.get(&profile.table_name)?.system;
+        system.filter(|_| profile.misfits(&profile.table_name, system))
+    }
+
     /// Named sections from either source, in identifier order, without the default.
     #[must_use]
     pub fn names(&self) -> BTreeSet<&str> {
@@ -285,6 +294,48 @@ mod tests {
             Tables::default().baseline("x"),
             Ok(Baseline::New(None))
         ));
+    }
+
+    #[test]
+    fn only_a_pha_rule_on_a_table_declared_otherwise_is_a_misfit() {
+        use crate::call_number::{Method, System, TableDigits};
+        let view = |system| {
+            Tables::file(Some(parsed("Ab 101\n"))).with_managed(
+                "kids".into(),
+                Managed {
+                    system,
+                    ..managed(1, "Ab 303")
+                },
+            )
+        };
+        let with = |digits| Profile {
+            table_name: "kids".into(),
+            digits,
+            ..Profile::default()
+        };
+        let cutter = Some(System::CutterSanborn);
+        for (digits, system, expected) in [
+            (TableDigits::PhaTwo, cutter, cutter),
+            (TableDigits::PhaThree, cutter, cutter),
+            (TableDigits::Original, cutter, None),
+            (TableDigits::PhaTwo, Some(System::Pha), None),
+            (TableDigits::PhaThree, Some(System::Pha), None),
+            (TableDigits::Original, Some(System::Pha), None),
+            (TableDigits::PhaTwo, None, None),
+        ] {
+            assert_eq!(view(system).misfit(&with(digits)), expected, "{digits:?}");
+        }
+        // A layout that reads no table, or another section, has nothing to compare.
+        let letters = Profile {
+            method: Method::Letters,
+            ..with(TableDigits::PhaTwo)
+        };
+        let file = Profile {
+            table_name: String::new(),
+            ..with(TableDigits::PhaTwo)
+        };
+        assert_eq!(view(cutter).misfit(&letters), None);
+        assert_eq!(view(cutter).misfit(&file), None);
     }
 
     #[test]
