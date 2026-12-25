@@ -36,6 +36,7 @@ mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
+mod bar_suggestions;
 mod basket_deletion;
 mod basket_group_order;
 mod basket_groups;
@@ -233,6 +234,7 @@ mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
 mod page_contact;
+mod past_imports;
 mod patron_account;
 mod patron_batch_change;
 mod patron_batches;
@@ -512,6 +514,10 @@ impl Default for WebConfig {
 /// The numbered batches a page lists and undoes, each `None` until its port is connected.
 #[derive(Clone, Default)]
 struct Batches {
+    /// Reads what a batch of records would do and what one did.
+    records: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
+    /// Reads the imports already made, and which ones are being undone.
+    imports: past_imports::PastImportPorts,
     patrons: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     call_numbers: Option<Arc<dyn elzevir_app::call_batches::CallBatches>>,
 }
@@ -624,8 +630,6 @@ pub struct AppState {
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
-    /// Reads what a batch of records would do and what one did.
-    record_batches: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -876,7 +880,6 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
-            record_batches: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1417,7 +1420,18 @@ impl AppState {
         mut self,
         batches: Arc<dyn elzevir_app::record_batches::RecordBatchReader>,
     ) -> Self {
-        self.record_batches = Some(batches);
+        self.batches.records = Some(batches);
+        self
+    }
+
+    /// Connects the imports already made (docs/specs/catalog/undoing-an-import.md, items 28 to
+    /// 35). Without it nobody is offered the list.
+    #[must_use]
+    pub fn with_past_imports(
+        mut self,
+        imports: Arc<dyn elzevir_app::import::past::PastImportReader>,
+    ) -> Self {
+        self.batches.imports.reader = Some(imports);
         self
     }
 
@@ -1857,6 +1871,7 @@ fn routes(state: AppState) -> Router {
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
+        .route(bar_suggestions::PATH, get(bar_suggestions::suggest))
         .route(
             "/equipe/busca",
             get(staff_bar::search).post(staff_bar::submit),
@@ -2704,6 +2719,7 @@ fn block_routes() -> Router<AppState> {
         .merge(record_merging::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
+        .merge(past_imports::routes())
         .merge(record_templates::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
@@ -2830,6 +2846,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
+        .route("/static/elzevir-suggest.js", get(assets::suggest_script))
         .route(
             "/static/elzevir-assistant.js",
             get(assets::assistant_script),

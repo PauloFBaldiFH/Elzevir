@@ -359,8 +359,11 @@ fn an_sru_test_names_the_step_that_failed() {
     ] {
         assert_eq!(failed(&silent(answer), &server), expected);
     }
-    let (step, why) = failed(&silent(page(200, DIAGNOSTIC)), &server);
+    let refusal = silent(page(200, DIAGNOSTIC));
+    let (step, why) = failed(&refusal, &server);
     assert_eq!(step, TestStep::Search);
+    // The administrator sees the refusal: a test does not work around it (item 16g).
+    assert_eq!(refusal.asked.lock().unwrap().len(), 1);
     assert!(matches!(why, TestFailure::Refused(said) if !said.is_empty()));
 
     let unknown = Simulated {

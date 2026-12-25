@@ -20,6 +20,7 @@ mod permissions;
 mod personal;
 mod preferences;
 mod split;
+mod suggestions;
 
 /// Signs in; the header lines are those of a browser opening a page.
 fn sign_in(address: SocketAddr, login: &str) -> String {
