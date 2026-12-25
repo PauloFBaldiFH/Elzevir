@@ -371,6 +371,7 @@ fn a_terminals_return_date_ends_the_loan_as_koha_does() {
                 on_site: false,
                 confirmed: true,
                 exception: None,
+                later_in_list: false,
                 chosen_due: None,
                 keep_loan_period: false,
                 automatic_renewal: false,

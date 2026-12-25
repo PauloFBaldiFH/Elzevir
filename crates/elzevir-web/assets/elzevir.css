@@ -4294,3 +4294,10 @@ html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(-
 [data-sheet] .site-footer { width: calc(100% - 28px); margin-bottom: 28px; border: 1px solid var(--elzevir-color-border); border-radius: 16px; background: var(--elzevir-color-page); }
 @media print { html[data-sheet] body::before, html[data-sheet] body::after, .page-backdrop { display: none; } }
 @media (forced-colors: active) { html[data-sheet] body::before, html[data-sheet] body::after, .page-backdrop { display: none; } }
+
+/* The next shelf (docs/specs/opac/next-shelf.md). */
+.next-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 16px; margin: 0; padding: 0; list-style: none; }
+.next-shelf > li { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 2px solid transparent; border-radius: 9px; }
+.next-shelf > li.is-here { border-color: var(--elzevir-color-border-strong); background: var(--elzevir-color-surface); }
+.next-shelf a { display: flex; flex-direction: column; gap: 4px; }
+.next-shelf-number { font-variant-numeric: tabular-nums; }

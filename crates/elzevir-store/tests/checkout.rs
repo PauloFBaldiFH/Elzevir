@@ -261,6 +261,7 @@ impl Library {
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                later_in_list: false,
                 chosen_due: None,
                 automatic_renewal: false,
                 at,
@@ -776,6 +777,7 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
             fine: None,
+            rental: elzevir_domain::rental_fee::RentalFees::default(),
         }
     );
     let many = library.renew("0001", "2026-12-01T10:00:00-03:00", false);

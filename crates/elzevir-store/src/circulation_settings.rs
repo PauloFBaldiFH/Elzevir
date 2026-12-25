@@ -1435,7 +1435,7 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// What on-site loans count for and become (migration 388;
+/// What on-site loans count for and become (migration 390;
 /// policy-choices.md, items 77 and 78), empty at first.
 const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1450,13 +1450,13 @@ const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 388: adds the columns above.
+/// Migration 390: adds the columns above.
 pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &ON_SITE_LOANS_COLUMNS)
 }
 
-/// Who uses the library on site and the box kept (migration 389;
-/// policy-choices.md, items 79 and 80), empty at first.
+/// Who uses the library on site and the box kept (migration 391;
+/// policy-choices.md, items 80 and 81), empty at first.
 const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
     (
         "on_site_when_blocked",
@@ -1470,7 +1470,7 @@ const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 389: adds the columns above.
+/// Migration 391: adds the columns above.
 pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }
@@ -1538,6 +1538,31 @@ const OFFLINE_COLUMNS: [(&str, &str); 2] = [
 /// Migration 387: adds the columns of the choices above.
 pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OFFLINE_COLUMNS)
+}
+
+/// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
+/// first.
+const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "rental_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN rental_skips_closed_days INTEGER
+             CHECK (rental_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "confirm_rental_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN confirm_rental_fee INTEGER
+             CHECK (confirm_rental_fee IN (0, 1))",
+    ),
+    (
+        "list_asks_debt_once",
+        "ALTER TABLE circulation_settings ADD COLUMN list_asks_debt_once INTEGER
+             CHECK (list_asks_debt_once IN (0, 1))",
+    ),
+];
+
+/// Migration 389: adds the columns of the choices above.
+pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
 
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
@@ -1667,6 +1692,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::HoldFeeMode => "hold_fee_mode",
+        ChoiceKey::RentalSkipsClosedDays => "rental_skips_closed_days",
+        ChoiceKey::ConfirmRentalFee => "confirm_rental_fee",
+        ChoiceKey::ListAsksDebtOnce => "list_asks_debt_once",
         ChoiceKey::TitleHoldFee => "title_hold_fee",
         ChoiceKey::HoldsPerItem => "holds_per_item",
         ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",

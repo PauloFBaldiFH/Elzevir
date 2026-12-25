@@ -63,7 +63,6 @@ const GROUPS: [(&str, &[&str]); 9] = [
             "patron_maxissueqty",
             "patron_maxonsiteissueqty",
             "decreaseloanholds",
-            "rentaldiscount",
             "note",
         ],
     ),
@@ -94,7 +93,18 @@ const GROUPS: [(&str, &[&str]); 9] = [
             "suspension_chargeperiod",
         ],
     ),
-    ("rules-group-fees", &["enrolment_fee"]),
+    (
+        "rules-group-fees",
+        &[
+            "enrolment_fee",
+            "rental_fee",
+            "rental_fee_daily",
+            "rental_fee_hourly",
+            "rentaldiscount",
+            "hold_fee",
+            "expire_reserves_charge",
+        ],
+    ),
     (
         "rules-group-holds",
         &[
@@ -107,8 +117,6 @@ const GROUPS: [(&str, &[&str]); 9] = [
             "onshelfholds",
             "opacitemholds",
             "holds_pickup_period",
-            "hold_fee",
-            "expire_reserves_charge",
             "waiting_hold_cancellation",
             "fill_other_biblio_holds_policy",
         ],

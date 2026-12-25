@@ -328,6 +328,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),
             next_for_choice(t, "loan-next-confirm-another-copy", sources),
         ),
+        Confirm::RentalFee { amount, origin } => line(
+            t.get_with("checkout-confirm-rental-fee", "amount", &money(t, *amount)),
+            setting_source(t, Setting::Choice(ChoiceKey::ConfirmRentalFee), *origin),
+            next_for_choice(t, "loan-next-confirm-rental-fee", sources),
+        ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
             setting_source(

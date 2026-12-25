@@ -67,6 +67,7 @@ mod payment_methods_page;
 mod payment_sent_again;
 mod refusal_pages;
 mod renewals_on_the_opac;
+mod rental_fees;
 mod report_favorites;
 mod report_questions;
 mod return_claims_page;
@@ -1875,6 +1876,7 @@ fn lend_now(store: &elzevir_store::ElzevirStore, patron: i64) {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
             at: jiff::Zoned::now()

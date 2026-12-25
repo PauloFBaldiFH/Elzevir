@@ -574,6 +574,13 @@ pub enum Confirm {
         /// Where `AllowMultipleIssuesOnABiblio`, which asks to confirm, comes from.
         origin: Source,
     },
+    /// The loan has a fee (`RENTALCHARGE`; docs/specs/circulation/rental-fees.md, item 11).
+    RentalFee {
+        /// How much it is in all.
+        amount: Money,
+        /// Where `RentalFeesCheckoutConfirmation`, which asks to confirm, comes from.
+        origin: Source,
+    },
 }
 
 impl Confirm {
@@ -597,7 +604,8 @@ impl Confirm {
             | Self::Lost { .. }
             | Self::Held(_)
             | Self::HighHolds { .. }
-            | Self::TitleOnLoan { .. } => false,
+            | Self::TitleOnLoan { .. }
+            | Self::RentalFee { .. } => false,
         }
     }
 
@@ -633,6 +641,7 @@ impl Confirm {
             Self::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
             Self::Lost { .. } => "ITEM_LOST",
             Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
+            Self::RentalFee { .. } => "RENTALCHARGE",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
             Self::DuePast(_) => "INVALID_DATE",

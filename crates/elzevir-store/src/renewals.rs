@@ -20,6 +20,7 @@ use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
+use elzevir_domain::rental_fee::RentalFees;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -34,6 +35,7 @@ use crate::holds::{hold_for_checkout, other_copies_fill_queue};
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
+use crate::rental_fees::LentBy;
 use crate::restrictions::{lift, restricted};
 use crate::{CommandFailed, StoreError};
 
@@ -391,11 +393,15 @@ pub(crate) fn renew(
         );
     }
     decided.map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
+    let desk = match request.by_patron {
+        Some(patron) => patron_branch(connection, patron).map_err(storage)?,
+        None => request.desk,
+    };
     let applied = apply(
         connection,
         &rules,
         &loan,
-        (at, expires),
+        (at, expires, desk),
         &request.at,
         (policy.renewal_base().value, policy),
     )
@@ -476,7 +482,7 @@ pub(crate) fn renew_paid(
     }
     let item = connection
         .query_row(
-            "SELECT i.id, i.barcode, n.title
+            "SELECT i.id, i.barcode, n.title, c.branch_id
              FROM account_lines a JOIN account_lines c ON c.id = ?1
                                   JOIN loans l ON l.item_id = a.item_id
                                               AND l.patron_id = a.patron_id
@@ -496,11 +502,12 @@ pub(crate) fn renew_paid(
                     ItemId(row.get(0)?),
                     row.get::<_, Option<String>>(1)?.unwrap_or_default(),
                     row.get(2)?,
+                    row.get::<_, Option<i64>>(3)?.map(BranchId),
                 ))
             },
         )
         .optional()?;
-    let Some((item, barcode, title)) = item else {
+    let Some((item, barcode, title, desk)) = item else {
         return Ok(None);
     };
     let Some(loan) = loan_of_item(connection, item.0)? else {
@@ -524,7 +531,7 @@ pub(crate) fn renew_paid(
             connection,
             &rules,
             &loan,
-            (at, expires),
+            (at, expires, desk),
             now,
             (base, policy),
         )?
@@ -545,6 +552,8 @@ struct NewPeriod {
     renewals: u32,
     /// The fine of the period that ended, when it was late.
     fine: Option<Money>,
+    /// The fees of the new period.
+    rental: RentalFees,
 }
 
 impl NewPeriod {
@@ -555,19 +564,83 @@ impl NewPeriod {
             due: self.due,
             renewals: self.renewals,
             fine: self.fine,
+            rental: self.rental,
         }
     }
 }
 
+/// The branch of the patron, whose discount applies in the portal.
+fn patron_branch(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<BranchId>> {
+    connection
+        .query_row(
+            "SELECT branch_id FROM patrons WHERE id = ?1",
+            [patron.0],
+            |row| row.get(0).map(BranchId),
+        )
+        .optional()
+}
+
+/// What renewing each loan of the patron would cost at `now`, for the ones that cost
+/// something and still have a renewal by the rules: at the desk's branch, or the patron's
+/// own in the portal (docs/specs/circulation/rental-fees.md, item 10).
+pub(crate) fn fees(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (patron, desk): (PatronId, Option<BranchId>),
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Vec<(ItemId, Money)>> {
+    if !crate::rental_fees::any(rules) {
+        return Ok(Vec::new());
+    }
+    let Some((category, expires)) = find_patron(connection, patron)? else {
+        return Ok(Vec::new());
+    };
+    let desk = match desk {
+        Some(desk) => Some(desk),
+        None => patron_branch(connection, patron)?,
+    };
+    let items = connection
+        .prepare_cached("SELECT item_id FROM loans WHERE patron_id = ?1 AND on_site = 0")?
+        .query_map([patron.0], |row| row.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut fees = Vec::new();
+    for item in items {
+        let Some(loan) = loan_of_item(connection, item)? else {
+            continue;
+        };
+        let at = RuleScopeKey {
+            branch: Some(loan.branch),
+            category: Some(category),
+            policy: Some(loan.policy),
+        };
+        let calendar = read_calendar(connection, loan.branch.0)?;
+        let rule = loan_rule(rules, &at, USE_DAYS_MODE);
+        let dates = policy.due_date(&rule, &calendar, Some(expires));
+        let Ok(due) = renewal_due(&loan.due, now, policy.renewal_base().value, &dates) else {
+            continue;
+        };
+        let lent = LentBy {
+            rules,
+            at,
+            desk,
+            calendar: &calendar,
+        };
+        if let Some(fee) = lent.fees((&loan.due, &due), policy).total() {
+            fees.push((loan.item, fee));
+        }
+    }
+    Ok(fees)
+}
+
 /// Renews the loan at `now`: the new due date by the rules and calendar at `at` and the
 /// policy, from `base`, the count plus one and the moment; `None`, writing nothing, when the rules give
-/// no due date. The fine of a late loan is charged up to `now` and stops growing first
-/// (Koha: `AddRenewal`).
+/// no due date. The fine of a late loan is charged up to `now` and stops growing first, and
+/// the fees of the new period are charged at the desk (Koha: `AddRenewal`).
 fn apply(
     connection: &Connection,
     rules: &[CirculationRule],
     loan: &Loan,
-    (at, expires): (RuleScopeKey, Date),
+    (at, expires, desk): (RuleScopeKey, Date, Option<BranchId>),
     now: &Zoned,
     (base, policy): (RenewalBase, &CirculationPolicy),
 ) -> rusqlite::Result<Option<NewPeriod>> {
@@ -588,10 +661,20 @@ fn apply(
         params![loan.id, due.to_string(), renewals, now.to_string()],
     )?;
     lift_overdue_restriction(connection, loan.patron, now)?;
+    let lent = LentBy {
+        rules,
+        at,
+        desk,
+        calendar: &calendar,
+    };
+    let rental = lent.fees((&loan.due, &due), policy);
+    let whose = (loan.patron, loan.item.0, desk);
+    crate::rental_fees::charge_renewal(connection, rental, whose, &now.to_string())?;
     Ok(Some(NewPeriod {
         due,
         renewals,
         fine,
+        rental,
     }))
 }
 
@@ -747,7 +830,7 @@ fn auto_renew_loan(
             connection,
             rules,
             &loan,
-            (at, expires),
+            (at, expires, None),
             now,
             (policy.automatic_renewal_base().value, policy),
         )?
