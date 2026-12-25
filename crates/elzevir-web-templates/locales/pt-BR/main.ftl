@@ -10030,6 +10030,72 @@ staff-report-branches-saved = Unidades de relatório salvas: { $granted } conced
 staff-report-branch-own = Esta conta não pode conceder unidade de relatório a si mesma. Outra conta que gerencia contas da equipe precisa fazer isso.
 staff-report-branch-gone = Uma unidade do formulário não existe mais; as outras mudanças foram salvas.
 
+## O que o público procurou e não achou (docs/specs/opac/searches-without-result.md)
+missed-title = Buscas sem resultado
+missed-intro = O que o público procurou no catálogo e não achou. Um termo daqui pode ser um livro a comprar, outro nome de um assunto que a biblioteca tem, ou ruído.
+missed-limits = Não fica registrado quem procurou. Termos procurados uma única vez e números que parecem documento ou telefone nunca aparecem. Uma busca do último quarto de hora pode ainda não estar aqui, e se perde se faltar energia.
+missed-period = Período
+missed-period-days = Últimos { $days } dias
+missed-total = { $count ->
+    [0] Nenhum termo foi procurado duas vezes sem resultado neste período.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-term = O que foi procurado
+missed-searches = Buscas
+missed-days = Em quantos dias
+missed-last = Último dia
+missed-now = Acha hoje
+missed-now-count = { $count ->
+    [0] Nada
+    [one] 1 registro
+   *[other] { $count } registros
+}
+missed-now-unknown = Não foi possível conferir
+missed-actions = Ações
+missed-suggest = Sugerir compra
+missed-suggest-of = Sugerir compra: { $term }
+missed-authority = Levar a uma autoridade
+missed-authority-of = Levar a uma autoridade: { $term }
+missed-noise = Ruído
+missed-noise-of = Ruído: { $term }
+missed-noise-done = Marcado como ruído, e não é mais contado: { $term }.
+missed-count-again = Voltar a contar
+missed-count-again-of = Voltar a contar: { $term }
+missed-counted-again = Volta a ser contado a partir de agora: { $term }.
+missed-pages = Páginas das buscas sem resultado
+missed-back = Buscas sem resultado
+missed-noise-title = Termos marcados como ruído
+missed-noise-intro = Estes termos não são contados. Cada marca termina depois de 180 dias, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
+missed-noise-total = { $count ->
+    [0] Nenhum termo está marcado como ruído.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-marked = Marcado em
+missed-authority-title = Levar um termo a uma autoridade
+missed-authority-intro = Quem procurar “{ $term }” vai achar os registros da autoridade que você escolher. O termo entra nos termos de busca dela e não aparece para o público.
+missed-authority-search = Começo do nome do assunto, da pessoa ou da organização
+missed-authority-find = Procurar
+missed-authority-subjects = { $total ->
+    [0] Nenhum assunto encontrado
+   *[other] Assuntos: { $shown } de { $total }
+}
+missed-authority-agents = { $total ->
+    [0] Nenhuma pessoa ou organização encontrada
+   *[other] Pessoas e organizações: { $shown } de { $total }
+}
+missed-authority-name = Nome
+missed-authority-works = Obras
+missed-authority-works-count = { $count }
+missed-authority-choose = Escolher
+missed-authority-choose-of = Escolher { $heading }
+missed-authority-done = Termo incluído na autoridade: { $term }. A busca o encontra em alguns instantes.
+missed-authority-known = Nada mudou: esta autoridade já tem este termo. A busca pode levar alguns instantes para achá-lo.
+missed-authority-full = Nada mudou: esta autoridade já tem 50 termos de busca, o máximo. Retire um no registro dela antes.
+missed-authority-changed = Nada mudou: alguém editou esta autoridade no mesmo momento. Escolha-a de novo.
+missed-authority-gone = Nada mudou: esta autoridade não está mais no catálogo. Procure-a de novo.
+
 ## Fiadores
 guarantors-title = Fiadores
 guarantors-hint = O fiador responde por este leitor. Digite a carteirinha de cada fiador que é leitor; um fiador de fora da biblioteca vai pelo nome.
