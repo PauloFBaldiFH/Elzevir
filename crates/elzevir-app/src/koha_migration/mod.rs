@@ -951,15 +951,6 @@ pub fn plan_with(
     Ok(plan)
 }
 
-/// What the labels and the cards are printed with, and the batches to print.
-fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
-    print_settings::read(rows, plan);
-    label_layouts::read(rows, plan);
-    card_layouts::read(rows, plan);
-    label_batches::read(rows, plan);
-    card_batches::read(rows, plan);
-}
-
 /// The tables of the acquisitions module. The orders name the vendors and the funds.
 fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     currencies::read(rows, plan);
