@@ -109,6 +109,9 @@ pub(crate) enum Event {
     /// and that stayed because another needs them, or `None` when it failed
     /// (docs/specs/catalog/record-bin.md, item 56).
     BinPurged(Option<[u64; 3]>),
+    /// The reports on a schedule that gave a result and that gave none in one round, or `None`
+    /// when the round failed (docs/specs/operations/reports.md, "Reports on a schedule").
+    ReportsScheduled(Option<[u64; 2]>),
     /// The counts of searches without a result could not be written; they wait. That they
     /// were is never logged (docs/specs/opac/searches-without-result.md, item 10).
     MissedSearchesNotKept,
@@ -304,6 +307,18 @@ fn version_not_recorded(instance: &str) {
 fn task_not_recorded(instance: &str, task: Option<elzevir_app::tasks::Task>) {
     let task = task.map_or("all", elzevir_app::tasks::Task::as_str);
     tracing::warn!(target: TARGET, institution = "local", instance, event = "tasks.not_recorded", task, "the history of the tasks could not be written; retried at the next run");
+}
+
+/// The reports the server ran on their schedule.
+fn reports_scheduled(instance: &str, counts: Option<[u64; 2]>) {
+    match counts {
+        Some([kept, stopped]) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "reports.scheduled", kept, stopped, "reports run on their schedule");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "reports.schedule_failed", "running the reports on a schedule failed; looked at again in a minute");
+        }
+    }
 }
 
 /// The accounts closed once the days to change one's mind were over.
@@ -585,6 +600,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
+        Event::ReportsScheduled(counts) => reports_scheduled(instance, counts),
         Event::MissedSearchesNotKept => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "opac.missed_searches_not_kept", "writing the searches without a result failed; retried in a quarter of an hour");
         }

@@ -214,7 +214,7 @@ pub struct ProjectedRow {
 
 /// A link row left out of a title (spec `import-recipe.md`, "References
 /// with orphans", point 4). No cell value.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LeftOutTitleLink {
     /// 1-based place of the mapping in `mapping.links`.
     pub link: usize,

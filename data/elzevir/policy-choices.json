@@ -1164,6 +1164,36 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.several_items",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["DisplayMultiItemHolds"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-several-items",
+      "search_words": "choice-several-items-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "circulation.holds.several_titles",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["DisplayMultiPlaceHold"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-several-titles",
+      "search_words": "choice-several-titles-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
       "key": "circulation.holds.print_slip_when_set_aside",
       "type": "boolean",
       "koha_default": false,
@@ -1809,6 +1839,23 @@
       "consumers": ["opac", "periodic_run"]
     },
     {
+      "key": "catalog.portal.record_reports",
+      "type": "options",
+      "options": ["nobody", "patrons", "anyone"],
+      "koha_default": "nobody",
+      "koha_off": "nobody",
+      "exceptions": [],
+      "koha_origin": ["OpacCatalogConcerns"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-record-reports",
+      "search_words": "choice-record-reports-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,
@@ -2124,6 +2171,22 @@
       "group": "choice-group-staff-interface",
       "question": "choice-desk-sounds",
       "search_words": "choice-desk-sounds-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.interface.first_weekday",
+      "type": "options",
+      "options": ["0", "1", "2", "3", "4", "5", "6"],
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["CalendarFirstDayOfWeek"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-first-weekday",
+      "search_words": "choice-first-weekday-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

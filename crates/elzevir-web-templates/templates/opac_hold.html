@@ -14,10 +14,12 @@
     </select>
     {% if !items.is_empty() %}
     <fieldset>
-      <legend>{{ t.get("opac-hold-which") }}</legend>
-      {% if any_item %}<label><input type="radio" name="item" value="" checked> {{ t.get("opac-hold-next-available") }}</label>
+      <legend>{% if several_items %}{{ t.get("opac-hold-which-several") }}{% else %}{{ t.get("opac-hold-which") }}{% endif %}</legend>
+      {% if several_items %}{% if any_item %}<p class="muted">{{ t.get("opac-hold-none-is-next") }}</p>
+      {% endif %}{% for item in items %}<label><input type="checkbox" name="item" value="{{ item.id }}"{% if item.chosen %} checked{% endif %}> {{ item.label }}{% if let Some(why) = item.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</label>
+      {% endfor %}{% else %}{% if any_item %}<label><input type="radio" name="item" value="" checked> {{ t.get("opac-hold-next-available") }}</label>
       {% endif %}{% for item in items %}<label><input type="radio" name="item" value="{{ item.id }}"{% if !any_item %} required{% endif %}> {{ item.label }}</label>
-      {% endfor %}
+      {% endfor %}{% endif %}
     </fieldset>
     {% endif %}
     {% if any_item %}<p class="muted">{{ t.get("opac-hold-hint") }}</p>{% else %}<p class="muted">{{ t.get("opac-hold-choose-hint") }}</p>{% endif %}

@@ -37,6 +37,8 @@ pub struct ReportRun<'a> {
     pub refusal: Option<String>,
     /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
+    /// Where its schedules are, for a report that has them.
+    pub schedules: Option<String>,
     /// What is kept of it, for a report that keeps its results.
     pub kept: Option<KeptList>,
 }
@@ -118,6 +120,15 @@ pub enum ReportAnswer {
     },
     /// A calendar day, as typed.
     Day(String),
+    /// A calendar day told by its place, which a schedule reads again on every run.
+    Place {
+        /// Each place: its word, its name, and whether it is picked.
+        places: Vec<(&'static str, String, bool)>,
+        /// Whether it is the day itself that is picked.
+        by_day: bool,
+        /// The day written beside.
+        day: String,
+    },
     /// A value on each line.
     List {
         /// As typed.

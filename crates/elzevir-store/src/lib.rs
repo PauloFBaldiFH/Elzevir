@@ -56,7 +56,7 @@ pub use joint_catalog::{
 #[cfg(any(test, feature = "ready-database"))]
 mod ready_database;
 mod recipe_catalog;
-pub use recipe_catalog::review_recipe_page;
+pub use recipe_catalog::{RecipeReviewer, review_recipe_page};
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
 mod age_moves;
@@ -235,6 +235,7 @@ mod notice_languages;
 mod notices;
 mod oai;
 mod oai_sets;
+mod offline;
 mod on_the_way;
 mod opac_rules;
 mod overdue_fines;
@@ -309,6 +310,7 @@ mod record_defaults;
 mod record_duplicates;
 mod record_lists;
 mod record_merge;
+mod record_reports;
 mod record_use;
 mod registries;
 mod renewal_rehearsal;

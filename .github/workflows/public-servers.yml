@@ -1,0 +1,104 @@
+name: Public servers
+
+# Keeps the starting list of servers up to date (docs/specs/catalog/copy-cataloging.md,
+# items 40b to 40d): once a month it asks, slowly, the servers of the list and a third of
+# the candidates, and opens a pull request with what changed. By hand, it asks the part of
+# the candidates it is told.
+on:
+  schedule:
+    - cron: "40 3 5 * *"
+  workflow_dispatch:
+    inputs:
+      part:
+        description: Part of the candidates to ask, as 2/6
+        default: "1/1"
+
+permissions: {}
+
+# Two rounds at once would ask the same servers twice.
+concurrency:
+  group: public-servers
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  # What talks to the servers holds no token that can write.
+  ask:
+    name: Ask the servers
+    if: github.repository == 'PauloFBaldiFH/Elzevir'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    outputs:
+      day: ${{ steps.round.outputs.day }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: rui314/setup-mold@v1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: public-servers
+      - run: cargo build --locked --package elzevir --bin elzevir
+      - name: Ask them one at a time
+        id: round
+        env:
+          PART: ${{ inputs.part }}
+        run: |
+          day=$(date -u +%F)
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+          mkdir round
+          target/debug/elzevir starting-servers refresh data/elzevir/starting-servers.json \
+            --candidates tools/server-candidates.json \
+            --part "${PART:-$(( (10#$(date -u +%m) - 1) % 3 + 1 ))/3}" \
+            --day "$day" --report round/report.md
+          cp data/elzevir/starting-servers.json round/
+          cat round/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round
+          path: round/
+
+  propose:
+    name: Open the pull request
+    needs: ask
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # GitHub starts no checks for what the workflow's own token does
+      # (docs/development/pr-integration.md). Without the other token, a person starts them
+      # by closing and opening the pull request.
+      GH_TOKEN: ${{ secrets.PR_INTEGRATION_TOKEN || github.token }}
+      DAY: ${{ needs.ask.outputs.day }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PR_INTEGRATION_TOKEN || github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: round
+          path: ${{ runner.temp }}/round
+      - name: Open the pull request
+        run: |
+          cp "$RUNNER_TEMP/round/starting-servers.json" data/elzevir/starting-servers.json
+          if git diff --quiet; then echo "Nothing changed."; exit 0; fi
+          branch="servers/$DAY-$GITHUB_RUN_ID"
+          title="chore(catalog): refresh the starting list of servers ($DAY)"
+          git switch -c "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "$title" data/elzevir/starting-servers.json
+          git push --quiet origin "$branch"
+          {
+            echo "The round of $DAY ([its log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)), by the rules of [copy cataloging]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/specs/catalog/copy-cataloging.md), items 40b to 40d."
+            echo
+            cat "$RUNNER_TEMP/round/report.md"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"
