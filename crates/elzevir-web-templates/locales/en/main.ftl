@@ -307,6 +307,22 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 late order line
    *[other] { $count } late order lines
 }
+hub-pending-funds-near-limit = { $count ->
+    [one] 1 fund near its limit
+   *[other] { $count } funds near their limit
+}
+hub-pending-baskets-left-open = { $count ->
+    [one] 1 basket open for more than 30 days
+   *[other] { $count } baskets open for more than 30 days
+}
+hub-pending-uncertain-prices = { $count ->
+    [one] 1 order line with an uncertain price
+   *[other] { $count } order lines with an uncertain price
+}
+hub-pending-open-invoices = { $count ->
+    [one] 1 open invoice
+   *[other] { $count } open invoices
+}
 hub-pending-shared-identifiers = { $count ->
     [one] 1 group of authorities with the same identifier
    *[other] { $count } groups of authorities with the same identifier
@@ -8397,6 +8413,34 @@ import-recipe-changed-source = Changed in the source
 import-recipe-refused-rows = Rows that cannot be written, so this page cannot be confirmed
 import-recipe-confirm = Write this page
 import-recipe-next = Review the next page
+import-recipe-whole-confirm = { $count ->
+    [0] Write everything: no new title, only the links to the records that exist
+    [one] Write everything: 1 new title
+   *[other] Write everything: { $count } new titles
+  }
+import-recipe-whole-confirm-hint = It is written in small parts while the library works, and you may leave the page. A title that changed in the catalog meanwhile is not written over, and is listed at the end.
+import-recipe-whole-writing = Writing…
+import-recipe-whole-stop = Stop
+import-recipe-whole-stop-hint = What was written stays, and you can go on afterwards or undo it.
+import-recipe-whole-done = Everything was written.
+import-recipe-whole-asked = The import was stopped after { $done } of { $of } titles. What was written stays.
+import-recipe-whole-broken = The import stopped by itself after { $done } of { $of } titles. What was written stays.
+import-recipe-whole-row-deleted = The import stopped after { $done } of { $of } titles. The record of row { $row } was deleted since the review. Review what is left again.
+import-recipe-whole-row-refused = The import stopped after { $done } of { $of } titles. Row { $row } can no longer be written. Review what is left again.
+import-recipe-whole-go-on = Go on
+import-recipe-whole-import = Import
+import-recipe-whole-changed = { $count ->
+    [one] 1 row was not what the review said when its turn came. The list says what it was.
+   *[other] { $count } rows were not what the review said when their turn came. The list says what each one was.
+  }
+import-recipe-whole-changes = Rows that changed since the review
+import-recipe-whole-item-row = Item row
+import-recipe-whole-said = In the review
+import-recipe-whole-was = When written
+import-recipe-whole-as-new = New
+import-recipe-whole-as-imported = Already imported, unchanged
+import-recipe-whole-as-differs = Already imported, different
+import-recipe-whole-as-matched = Matched
 import-recipe-whole-review = Review all the titles left
 import-recipe-whole-help = You can also review all the titles that are left before writing the first page. That reads every row, writes nothing, and lists the ones that cannot be written. A source with a million titles takes a few minutes.
 import-recipe-whole-title = Review of all the titles left
@@ -14081,6 +14125,25 @@ late-order-error-other-vendor = A line of the claim is in a basket of another ve
 late-order-error-stale = The line changed since this page was opened. Open the list again and try once more.
 late-order-error-not-waiting = The line is no longer waiting for copies: its basket was reopened, or it was received or cancelled.
 late-order-error-not-yours = You may not manage this line's basket.
+purchase-pendings-title = What waits in purchasing
+purchase-pendings-back = Back to Acquisitions
+purchase-pendings-funds = Funds near their limit
+purchase-pendings-funds-hint = Funds of active budgets that passed their warning percentage or amount, or 90% of what they were given when they have neither.
+purchase-pendings-baskets = Baskets left open
+purchase-pendings-baskets-hint = Baskets created more than this many days ago and still open, the oldest first. Standing baskets are left out, since they are never closed.
+purchase-pendings-prices = Uncertain prices
+purchase-pendings-prices-hint = Order lines whose price still has to be confirmed. Their basket cannot be closed until then.
+purchase-pendings-days = Open for more than, in days
+purchase-pendings-days-refused = The days are a whole number from 0 to { $most }. The list shows { $days } days.
+purchase-pendings-days-open = Days open
+purchase-pendings-lines = Lines
+purchase-pendings-why = Why it is here
+purchase-pendings-no-record = Record deleted
+purchase-pendings-pages = Pages of the list
+purchase-pendings-count = { $count ->
+    [one] 1 entry
+   *[other] { $count } entries
+}
 late-orders-title = Late orders
 late-orders-hint = Lines of closed baskets still waiting for copies. The delay counts days since the basket was closed; the expected days filter by the expected delivery date.
 late-orders-delay = Delay in days
@@ -15880,6 +15943,10 @@ order-line-warning-over-available = This line costs more than the fund has left 
 order-line-warning-over-percent = With this line, the fund passes { $percent }% of what it was given.
 order-line-warning-over-amount = With this line, the fund passes its warning amount of { $amount }.
 order-line-save-anyway = Save anyway
+fund-view-title = The fund and this line
+fund-view-line = This line
+fund-view-left = Left after this line: { $amount }
+fund-view-waiting = What this line costs shows here once its copies and prices can be read.
 order-line-items-title = Items made with the line
 order-line-items-hint = The basket makes its Items when ordering: one per copy, on order until received, each with these fields.
 order-line-items-made = { $count ->

@@ -1058,7 +1058,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Migration 379: where a staff session starts (staff-profiles.md, items 58 to 60), empty
+/// Migration 380: where a staff session starts (staff-profiles.md, items 58 to 60), empty
 /// at first, so Koha's defaults hold and, with no network typed, nothing changes.
 pub(crate) fn add_session_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
     for column in [
@@ -1144,7 +1144,7 @@ pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlit
 }
 
 /// Whether the catalog shows only the Items of the branch the session is at, of the library
-/// and of each account (migration 378; policy-choices.md, item 69), empty at first.
+/// and of each account (migration 379; policy-choices.md, item 69), empty at first.
 pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     for (table, sql) in [
         (
@@ -1408,7 +1408,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 382; policy-choices.md, item 71), empty at
+/// The choices about the fees of holds (migration 383; policy-choices.md, item 71), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1424,7 +1424,7 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 382: adds the columns of the choices above.
+/// Migration 383: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
