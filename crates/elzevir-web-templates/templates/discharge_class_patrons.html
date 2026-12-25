@@ -6,6 +6,6 @@
     {% if reasons %}<th scope="col">{{ t.get("discharges-stopped-title") }}</th>{% endif %}
   </tr></thead>
   <tbody>{% for patron in patrons %}
-    <tr><td><a href="{{ patron.url }}">{{ patron.name }}</a></td><td>{{ patron.cardnumber }}</td>{% if reasons %}<td>{{ patron.reason }}</td>{% endif %}</tr>{% endfor %}
+    <tr><td>{% if let Some(url) = patron.url %}<a href="{{ url }}">{{ patron.name }}</a>{% else %}{{ patron.name }}{% endif %}</td><td>{{ patron.cardnumber }}</td>{% if reasons %}<td>{{ patron.reason }}</td>{% endif %}</tr>{% endfor %}
   </tbody>
 </table>

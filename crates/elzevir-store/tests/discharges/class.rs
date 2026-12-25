@@ -67,7 +67,7 @@ fn a_class_of_forty_gives_thirty_seven_and_says_why_not_the_other_three() {
     let asked = library.ask(patrons[1], DischargeKind::OnDate, 10).unwrap();
     cards.push("NINGUEM".to_owned());
     cards.push(cards[0].clone());
-    let preview = library.store.class_preview(&cards).unwrap();
+    let preview = library.store.class_preview(CLERK, &cards).unwrap();
     assert_eq!((preview.can.len(), preview.holds), (37, 2));
     assert_eq!(preview.not_found, ["NINGUEM"]);
     let reasons = [
@@ -128,7 +128,7 @@ fn who_borrows_meanwhile_is_left_out_and_the_others_go_on() {
     library.clerk();
     let (ana, rui) = (library.person("FICT0001"), library.person("FICT0002"));
     let cards = ["FICT0001".to_owned(), "FICT0002".to_owned()];
-    let preview = library.store.class_preview(&cards).unwrap();
+    let preview = library.store.class_preview(CLERK, &cards).unwrap();
     library.owes(ana, 100, ManualKind::Charge);
     let class = library.class(DischargeKind::OnDate, &preview);
     let page = library.store.class(class, 1).unwrap().unwrap();
@@ -146,7 +146,7 @@ fn a_class_is_reversed_whole_and_once() {
     library.clerk();
     let cards: Vec<String> = (0..=SLICE).map(|number| format!("F{number:04}")).collect();
     let patrons: Vec<PatronId> = cards.iter().map(|card| library.person(card)).collect();
-    let preview = library.store.class_preview(&cards).unwrap();
+    let preview = library.store.class_preview(CLERK, &cards).unwrap();
     let class = library.class(DischargeKind::Closing, &preview);
     let alone = library.issued(patrons[0])[0].id;
     library.reverse(patrons[0], alone, (13, "Voltou")).unwrap();
@@ -183,7 +183,7 @@ fn a_class_is_refused_where_none_is_issued_and_after_it_ended() {
     let ana = library.person("FICT0001");
     let preview = library
         .store
-        .class_preview(&["FICT0001".to_owned()])
+        .class_preview(CLERK, &["FICT0001".to_owned()])
         .unwrap();
     let class = library.class(DischargeKind::OnDate, &preview);
     let issue = |patrons| {

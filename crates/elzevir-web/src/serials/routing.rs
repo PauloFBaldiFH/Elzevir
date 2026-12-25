@@ -25,6 +25,7 @@ use serde::Deserialize;
 use super::subscription_page::{Read, read};
 use super::subscriptions::{LIST, open};
 use crate::circulation::{ok, refused};
+use crate::patron_sight::Elsewhere;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -173,6 +174,11 @@ async fn page_with(
         Ok(list) => list,
         Err(response) => return *response,
     };
+    let named = list.patrons.iter().map(|patron| patron.patron).collect();
+    let elsewhere = match Elsewhere::among(state, session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let t = &state.inner.i18n;
     let status = if shown.notices.iter().any(|notice| notice.refused) {
         StatusCode::UNPROCESSABLE_ENTITY
@@ -186,10 +192,15 @@ async fn page_with(
         .map(|(patron, position)| RoutingRow {
             patron: patron.patron.0,
             position,
-            name: format!("{} {}", patron.given_names, patron.surname)
-                .trim()
-                .to_owned(),
-            card: patron.card.clone(),
+            name: elsewhere.words(patron.patron).map_or_else(
+                || {
+                    format!("{} {}", patron.given_names, patron.surname)
+                        .trim()
+                        .to_owned()
+                },
+                str::to_owned,
+            ),
+            card: elsewhere.card(patron.patron, patron.card.clone()),
             home_branch: patron.home_branch.clone(),
         })
         .collect();
@@ -473,8 +484,9 @@ impl Page<'_> {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };
         let numbers = list.numbers.clone();
+        let actor = self.session.identity.id;
         let Ok(Ok(answered)) =
-            tokio::task::spawn_blocking(move || batches.patrons_by_card(&numbers)).await
+            tokio::task::spawn_blocking(move || batches.patrons_by_card(actor, &numbers)).await
         else {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         };

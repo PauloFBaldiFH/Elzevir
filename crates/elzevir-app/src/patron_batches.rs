@@ -433,14 +433,15 @@ pub struct BatchPage {
 
 /// The batches of patrons, as the screens read them.
 pub trait PatronBatches: Send + Sync {
-    /// What `change` would do with the patrons of `choice` on `day`, which the ages are of
-    /// (items 5 to 9).
+    /// What `change` would do with the patrons of `choice` that `actor` sees, on `day`, which
+    /// the ages are of (items 5 to 9; staff-profiles.md, item 42c).
     ///
     /// # Errors
     /// [`PatronDeskError`] when storage fails; the inner refusal for a choice with more
     /// patrons than a batch takes.
     fn preview(
         &self,
+        actor: StaffId,
         choice: &Choice,
         change: &PatronChange,
         day: Date,

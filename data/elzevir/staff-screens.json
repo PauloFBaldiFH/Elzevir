@@ -316,6 +316,7 @@
     { "route": "/equipe/acervo/importar/todos", "hub": "catalog", "kind": "worklist", "access": "importing::inventories_imports", "name": "import-library-title" },
     { "route": "/equipe/acervo/importar/{id}", "hub": "catalog", "kind": "record", "access": "staff_bar::imports", "name": "import-title" },
     { "route": "/equipe/acervo/importar/{id}/resultado", "hub": "catalog", "kind": "record", "access": "staff_bar::imports", "name": "import-result" },
+    { "route": "/equipe/acervo/importar/{id}/receita/conferencia", "hub": "catalog", "kind": "record", "access": "importing::inventories_imports", "name": "import-recipe-whole-title" },
     { "route": "/equipe/importar/autoridades/{id}", "hub": "authorities", "kind": "record", "access": "staff_bar::imports", "name": "import-authority-review" },
     { "route": "/equipe/importar/leitores/{id}", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::patron_imports", "name": "import-patron-review" },
     { "route": "/equipe/acervo/captura/{id}/{revision}", "hub": "catalog", "kind": "record", "access": "capture_station::reviews_captures", "name": "capture-review-title" },

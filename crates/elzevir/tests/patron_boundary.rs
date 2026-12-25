@@ -411,34 +411,20 @@ const NAMING_THE_PATRON: [&str; 16] = [
     "/equipe/periodicos/assinaturas/1/circulacao",
 ];
 
-/// The staff pages that still name a patron of a branch the account does not see. The second
-/// part of roadmap item R-02 takes each one out of here; a new page is never added.
-const AWAITING_THE_LISTS: [&str; 12] = [
-    "/equipe/aquisicao/doacoes/1",
-    "/equipe/aquisicao/doadores",
-    "/equipe/aquisicao/doadores/1",
-    "/equipe/aquisicao/sugestoes",
-    "/equipe/aquisicao/sugestoes/1",
-    "/equipe/circulacao/aguardando",
-    "/equipe/circulacao/filas/1",
-    "/equipe/circulacao/notas",
-    "/equipe/etiquetas/lotes/carteirinhas/1",
-    "/equipe/leitores/lotes/1",
-    "/equipe/periodicos/assinaturas/1",
-    "/equipe/periodicos/assinaturas/1/circulacao",
-];
-
 /// An account limited to a branch that is not the patron's, with every permission but the
 /// one to see the patrons of other branches (staff-profiles.md, item 42b): no address of
 /// the staff interface names the patron to it, and the record says why.
 #[test]
 fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     let data = library();
-    let branch: i64 = Connection::open(data.path().join("elzevir.db"))
+    let (branch, name): (i64, String) = Connection::open(data.path().join("elzevir.db"))
         .unwrap()
-        .query_row("SELECT branch_id FROM patrons WHERE id = 1", [], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT b.id, b.name FROM patrons p JOIN branches b ON b.id = p.branch_id
+             WHERE p.id = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
         .unwrap();
     on_every_list(&data.path().join("elzevir.db"), branch);
     Connection::open(data.path().join("elzevir.db"))
@@ -451,14 +437,20 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
                  SELECT id, 9001 FROM staff_accounts WHERE login = 'all';
              DELETE FROM staff_permissions
                  WHERE permission = 'see_other_branch_patrons'
-                   AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'all');",
+                   AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'all');
+             INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority,
+                                placed_on, created_at, found, waiting_since, expires_on,
+                                passed_on)
+                 SELECT 1, instance_id, id, 9001, 0, '2026-12-01',
+                        '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'W', '2026-12-02',
+                        '2099-12-31', '2026-12-02'
+                 FROM items WHERE id = 2;",
         )
         .unwrap();
     let (server, address) = start(data.path());
-    let awaiting: BTreeSet<String> = AWAITING_THE_LISTS.map(str::to_owned).into();
+    let naming: BTreeSet<String> = NAMING_THE_PATRON.map(str::to_owned).into();
     // An account at every branch sees the patron on the lists, on the enrolments about to end
     // and on the record, so silence for the other account means something.
-    let naming: BTreeSet<String> = NAMING_THE_PATRON.map(str::to_owned).into();
     let mut lists: Vec<String> = naming.iter().cloned().collect();
     lists.extend(["/equipe/leitores/vencimentos", "/equipe/leitores/1"].map(str::to_owned));
     let (wide, _) = sign_in(address, "wide", "synthetic-password");
@@ -472,7 +464,32 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     let (session, token) = sign_in(address, "all", "synthetic-password");
     let html = format!("{session}Accept: text/html\r\n");
     let showing = naming_the_patron(address, &session, &staff_addresses());
-    assert_eq!(showing, awaiting, "pages that name a patron out of sight");
+    assert_eq!(
+        showing,
+        BTreeSet::new(),
+        "pages that name a patron out of sight"
+    );
+    // The work of the branch stays, with where the person is from in their place.
+    let words = format!("A patron of {name}");
+    for list in [
+        "/equipe/aquisicao/sugestoes",
+        "/equipe/aquisicao/sugestoes/1",
+        "/equipe/circulacao/filas/1",
+        "/equipe/etiquetas/lotes/carteirinhas/1",
+        "/equipe/leitores/lotes/1",
+        "/equipe/periodicos/assinaturas/1/circulacao",
+    ] {
+        let page = request(address, "GET", list, &html, "");
+        assert!(page.contains(&words), "{list}: {page}");
+    }
+    // On the shelf of the account's own branch, among the Items that passed to the next hold
+    // and among those that wait.
+    let own = request(address, "GET", "/equipe/circulacao/aguardando", &html, "");
+    assert_eq!(own.matches(&words).count(), 2, "{own}");
+    // Another branch's shelf is refused as a page, not shown empty.
+    let home = format!("/equipe/circulacao/aguardando?biblioteca={branch}");
+    let shelf = request(address, "GET", &home, &html, "");
+    assert!(shelf.starts_with("HTTP/1.0 403"), "{shelf}");
     // The record is refused in words, for reading and for a form made by hand.
     let record = request(address, "GET", "/equipe/leitores/1", &html, "");
     assert!(record.starts_with("HTTP/1.0 403"), "{record}");
