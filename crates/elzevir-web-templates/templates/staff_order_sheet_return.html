@@ -1,0 +1,78 @@
+{# A basket's spreadsheet brought back (docs/specs/acquisitions/order-sheets.md, items 10 to 17). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-sheet-back-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets order-file">
+<p class="vendors-back"><a class="currency-link" href="{{ basket_page }}">{{ t.get_with("order-line-back", "basket", basket) }}</a></p>
+<h1>{{ t.get("order-sheet-back-title") }}</h1>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(done) = result %}
+<div class="codes-alert" role="status" tabindex="-1" autofocus><p>{{ done.summary }}</p>
+{% if !done.left.is_empty() %}<ul>{% for left in done.left %}<li>{{ left }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+{% if let Some(preview) = preview %}
+<form class="currency-form basket-form order-file-form" method="post" enctype="multipart/form-data" action="{{ action }}" aria-labelledby="order-sheet-preview-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="sheet" value="{{ preview.sheet }}">
+  <input type="hidden" name="seen" value="{{ preview.seen }}">
+  <h2 id="order-sheet-preview-title" tabindex="-1" autofocus>{{ t.get("order-sheet-back-preview") }}</h2>
+  <p class="form-hint">{{ t.get("order-sheet-back-preview-hint") }}</p>
+  {% if let Some(same) = preview.same %}<p>{{ same }}</p>{% endif %}
+  {% if let Some(unread) = preview.unread %}<p>{{ t.get_with("order-sheet-back-unread", "headings", unread) }}</p>{% endif %}
+  {% if preview.unnumbered %}<p class="codes-alert codes-refused">{{ t.get("order-sheet-back-unnumbered") }}</p>{% endif %}
+  {% if !preview.rows.is_empty() %}<ul class="order-file-records">
+  {% for row in preview.rows %}<li>
+    {% if row.offered %}<label><input type="checkbox" name="row" value="{{ row.number }}"{% if row.ticked %} checked{% endif %}> <span class="muted">{{ t.get_numbers("order-sheet-back-row", [("row", row.number)]) }}</span> <strong>{{ row.title }}</strong></label>
+    {% else %}<p><span class="muted">{{ t.get_numbers("order-sheet-back-row", [("row", row.number)]) }}</span>{% if !row.title.is_empty() %} <strong>{{ row.title }}</strong>{% endif %}</p>{% endif %}
+    {% if !row.what.is_empty() %}<span class="muted">{{ row.what }}</span>{% endif %}
+    {% if let Some(terms) = row.terms %}<p>{{ terms }}</p>{% endif %}
+    {% if !row.changes.is_empty() %}<ul>{% for change in row.changes %}<li>{{ t.get_texts("order-sheet-back-change", [("column", change.column.as_str()), ("before", change.before.as_str()), ("after", change.after.as_str())]) }}</li>{% endfor %}</ul>{% endif %}
+    {% if let Some(note) = row.note %}<p class="muted">{{ note }}</p>{% endif %}
+    {% if let Some(warning) = row.warning %}<p class="codes-alert codes-refused">{{ warning }}</p>{% endif %}
+    {% if let Some(problem) = row.problem %}<p class="codes-alert codes-refused">{{ problem }}</p>{% endif %}
+  </li>{% endfor %}
+  </ul>{% endif %}
+  {% if !preview.missing.is_empty() %}
+  <h3>{{ t.get("order-sheet-back-missing") }}</h3>
+  <p class="form-hint">{{ t.get("order-sheet-back-missing-hint") }}</p>
+  <ul class="order-file-records">{% for line in preview.missing %}<li><label><input type="checkbox" name="remove" value="{{ line.line }}"> {{ t.get("order-sheet-back-remove") }} <strong>{{ line.title }}</strong></label></li>{% endfor %}</ul>
+  {% endif %}
+  {% if !preview.funds.is_empty() %}<label class="currency-field"><span>{{ t.get("order-sheet-back-fund") }}</span><select name="fund"><option value="">{{ t.get("order-line-choose-fund") }}</option>{% for group in preview.funds %}<optgroup label="{{ group.budget }}">{% for choice in group.choices %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select><span class="form-hint">{{ t.get("order-sheet-back-fund-hint") }}</span></label>{% endif %}
+  {% if let Some(items) = preview.items %}
+  <fieldset class="receive-items order-line-items">
+    <legend>{{ t.get("order-line-items-title") }}</legend>
+    <p class="muted receive-hint">{{ t.get("order-sheet-back-items-hint") }}</p>
+    <div class="receive-fields">
+      <label>{{ t.get("receive-items-branch") }}
+        <select name="item_branch"><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+      <label>{{ t.get("subscription-page-sublocation") }}
+        <select name="item_location"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.locations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label>{{ t.get("subscription-page-collection") }}
+        <select name="item_collection"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+      <label>{{ t.get("receive-items-policy") }}
+        <select name="item_policy"><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
+      <label>{{ t.get("receive-items-call-number") }}
+        <input name="item_call_number" type="text" maxlength="250" value="{{ items.call_number }}"></label>
+    </div>
+  </fieldset>
+  {% endif %}
+  {% if preview.offers() %}
+  <label><input type="checkbox" name="past_limits" value="1"> {{ t.get("order-sheet-back-past-limits") }}</label>
+  <div class="currency-buttons"><button type="submit">{{ t.get("order-sheet-back-write") }}</button></div>
+  {% else %}<p role="status">{{ t.get("order-sheet-back-nothing") }}</p>{% endif %}
+</form>
+{% endif %}
+<form class="currency-form" method="post" enctype="multipart/form-data" action="{{ action }}" aria-labelledby="order-sheet-file-title">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 id="order-sheet-file-title">{% if preview.is_some() || result.is_some() %}{{ t.get("order-sheet-back-other") }}{% else %}{{ t.get("order-sheet-back-file-title") }}{% endif %}</h2>
+  <p class="form-hint" id="order-sheet-file-hint">{{ t.get("order-sheet-back-hint") }}</p>
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("order-sheet-back-file") }}</span><input type="file" name="file" required aria-describedby="order-sheet-file-hint" accept=".xlsx,.ods,.csv,.tsv,.txt"{% if preview.is_none() && result.is_none() %} autofocus{% endif %}></label>
+    {% if !models.is_empty() %}<label class="currency-field"><span>{{ t.get("order-sheet-back-model") }}</span><select name="model"><option value="">{{ t.get("order-sheet-back-model-any") }}</option>{% for choice in models %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("order-sheet-back-read") }}</button></div>
+</form>
+</div>
+{% endblock %}

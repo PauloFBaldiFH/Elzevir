@@ -647,6 +647,13 @@ pub trait OrderLines: Send + Sync {
     /// [`LinesError::Unavailable`] when storage fails.
     fn record_title(&self, instance: InstanceId) -> Result<Option<String>, LinesError>;
 
+    /// The records with the ISBN `key`, 13 digits, and their titles; at most two, which is
+    /// enough to know that one alone has it (order-sheets.md, item 15).
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn records_of_isbn(&self, key: &str) -> Result<Vec<(InstanceId, String)>, LinesError>;
+
     /// The lines charged to the funds of `budget`, in the order they were added.
     ///
     /// # Errors

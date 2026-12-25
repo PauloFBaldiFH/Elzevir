@@ -61,12 +61,13 @@ pub(crate) async fn models(
     blocking(move || lines.sheet_models()).await
 }
 
-/// The form that writes the sheet of the basket or group at `page` (item 9); `None` when
-/// the library keeps no lines.
+/// The form that writes the sheet of the basket or group at `page` (item 9), with the way
+/// back when it `comes_back` (item 10); `None` when the library keeps no lines.
 pub(crate) async fn choice(
     state: &AppState,
     session: &ActiveSession,
     page: &str,
+    comes_back: bool,
 ) -> Result<Option<OrderSheetChoice>, Box<Response>> {
     let Some(lines) = state.order_lines.clone() else {
         return Ok(None);
@@ -84,6 +85,7 @@ pub(crate) async fn choice(
             .collect(),
         formats: formats(&state.inner.i18n, None),
         keeps_models: keeps_order_lines(state, session),
+        back: comes_back.then(|| crate::order_sheet_return::return_of(page)),
     }))
 }
 
@@ -135,8 +137,8 @@ pub(crate) fn standard() -> SheetModel {
 }
 
 /// What the cells read besides a line.
-struct Facts {
-    vendor: StoredVendor,
+pub(crate) struct Facts {
+    pub(crate) vendor: StoredVendor,
     contracts: Vec<StoredContract>,
     branches: BTreeMap<BranchId, String>,
     baskets: BTreeMap<BasketId, StoredBasket>,
@@ -171,7 +173,7 @@ impl Facts {
     }
 
     /// What `column` says of `line` (items 3 and 4).
-    fn cell(&self, t: &I18n, column: SheetColumn, line: &SheetLine) -> FileCell {
+    pub(crate) fn cell(&self, t: &I18n, column: SheetColumn, line: &SheetLine) -> FileCell {
         use SheetColumn as C;
         let stored = &line.line;
         match column {
@@ -395,6 +397,23 @@ pub(crate) async fn basket(
     }
 }
 
+/// What the cells of basket `stored` read besides its lines.
+pub(crate) async fn facts_of(
+    state: &AppState,
+    opened: &baskets::Opened,
+    stored: &StoredBasket,
+) -> Result<Facts, Box<Response>> {
+    let group = match (&stored.group, state.basket_groups.clone()) {
+        (Some(named), Some(groups)) => {
+            let group = named.id;
+            blocking(move || groups.group(group)).await?
+        }
+        _ => None,
+    };
+    let (baskets, vendor) = (vec![stored.clone()], stored.vendor);
+    Facts::read(state, &opened.vendors, baskets, group, vendor).await
+}
+
 async fn basket_sheet(
     state: &AppState,
     headers: &HeaderMap,
@@ -405,15 +424,8 @@ async fn basket_sheet(
     let lines = lines_of(state)?;
     let stored = stored_basket(&opened, id).await?;
     let model = wanted.model(&lines).await?;
-    let group = match (&stored.group, state.basket_groups.clone()) {
-        (Some(named), Some(groups)) => {
-            let group = named.id;
-            blocking(move || groups.group(group)).await?
-        }
-        _ => None,
-    };
-    let (name, vendor) = (stored.basket.name.clone(), stored.vendor);
-    let facts = Facts::read(state, &opened.vendors, vec![stored], group, vendor).await?;
+    let facts = facts_of(state, &opened, &stored).await?;
+    let name = stored.basket.name;
     let read = blocking(move || lines.sheet_lines(&[id])).await?;
     Ok(sheet(&state.inner.i18n, &name, &model, &facts, &read))
 }
