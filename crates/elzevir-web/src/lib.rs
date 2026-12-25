@@ -218,6 +218,7 @@ mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_search_suggestions;
 mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -1873,8 +1874,7 @@ pub fn router(state: AppState) -> Router {
 fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
-        .route("/search", get(opac::search))
-        .route("/search/contagem", get(opac::count))
+        .merge(opac_search_suggestions::routes())
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
