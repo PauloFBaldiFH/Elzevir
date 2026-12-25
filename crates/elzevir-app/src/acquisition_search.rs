@@ -102,6 +102,9 @@ pub struct LineDocument {
     pub basket_name: String,
     /// The basket's vendor's name.
     pub vendor_name: String,
+    /// What fills the basket's searchable fields of the library's own, as
+    /// [`crate::purchase_fields::searched_texts`] writes it (purchase-fields.md, item 13).
+    pub own: Vec<String>,
     /// The fund that pays for it.
     pub fund: FundId,
     /// Where it stands.
@@ -124,6 +127,8 @@ pub struct InvoiceDocument {
     pub vendor_name: String,
     /// The titles, main authors and publishers of the records received on it.
     pub records: Vec<String>,
+    /// What fills its searchable fields of the library's own, as in [`LineDocument`].
+    pub own: Vec<String>,
     /// Those records' ISBNs, as [`SuggestionDocument::isbn_key`] keeps them.
     pub isbns: Vec<String>,
 }
@@ -156,6 +161,8 @@ pub struct LineQuery {
     pub vendor: String,
     /// Words of the basket's name, or its number.
     pub basket: String,
+    /// Words of what fills the basket's fields of the library's own.
+    pub own: String,
     /// Only this fund's lines.
     pub fund: Option<FundId>,
     /// Which statuses.
@@ -171,9 +178,15 @@ impl LineQuery {
     /// chosen lists no line, rather than every line of every year.
     #[must_use]
     pub fn asks_something(&self) -> bool {
-        [&self.title, &self.isbn, &self.vendor, &self.basket]
-            .iter()
-            .any(|text| !text.trim().is_empty())
+        [
+            &self.title,
+            &self.isbn,
+            &self.vendor,
+            &self.basket,
+            &self.own,
+        ]
+        .iter()
+        .any(|text| !text.trim().is_empty())
             || self.fund.is_some()
             || self.from.is_some()
             || self.to.is_some()
@@ -578,6 +591,7 @@ mod tests {
                         fund: FundId(1),
                         status: LineStatus::New,
                         ordered_on: jiff::civil::date(2027, 3, 10),
+                        own: Vec::new(),
                     });
                     (*id, document)
                 })
@@ -608,6 +622,7 @@ mod tests {
                         vendor_name: "Vendor".to_owned(),
                         records: Vec::new(),
                         isbns: Vec::new(),
+                        own: Vec::new(),
                     });
                     (*id, document)
                 })

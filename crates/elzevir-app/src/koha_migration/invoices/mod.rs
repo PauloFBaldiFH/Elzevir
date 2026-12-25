@@ -152,6 +152,7 @@ pub struct InvoicesRead {
 /// Reads `aqinvoices`, `aqinvoice_adjustments` and the `ADJ_REASON` values into the plan.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     super::invoice_files::read(tables, plan);
+    super::purchase_fields::read(tables, plan);
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
     let read = &mut plan.invoices;
     read.invoices = rows(Table::Invoices)

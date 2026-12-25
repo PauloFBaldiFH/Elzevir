@@ -15,10 +15,18 @@ use elzevir_app::acquisition_search::{
     AcquisitionBatch, AcquisitionIndex, InvoiceDocument, LineQuery, index_acquisitions_until,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
-use elzevir_app::invoices::{InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices};
+use elzevir_app::invoices::{
+    InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
+    InvoicesError,
+};
 use elzevir_app::order_line_items::OrderItems;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{LineReceipt, ReceiptPrice};
+use elzevir_app::purchase_fields::{
+    FieldPlace, FieldValue, HeldValue, PurchaseField, PurchaseFieldCommand, PurchaseFieldId,
+    PurchaseFieldKind, PurchaseFieldRefusal, PurchaseFields, PurchaseFieldsError,
+};
+use elzevir_app::purchase_files::PurchaseOwner;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
@@ -127,6 +135,7 @@ fn library(dir: &std::path::Path) -> (ElzevirStore, StaffId, StaffId, VendorId) 
         &[
             Permission::Invoices,
             Permission::DeleteInvoices,
+            Permission::MergeInvoices,
             Permission::ReceiveOrders,
         ],
     );
@@ -276,4 +285,168 @@ fn an_invoice_is_indexed_with_its_vendor_and_the_records_received_on_it() {
     index.catch_up(&store);
     assert_eq!(index.kept(first).unwrap().vendor_name, "Agência Alfa Ltda");
     assert_eq!(index.kept(second), None);
+}
+
+/// A new invoice of `vendor` with `number`.
+fn invoice(store: &ElzevirStore, clerk: StaffId, vendor: VendorId, number: &str) -> InvoiceId {
+    let InvoiceOutput::Saved { id, .. } = store
+        .change_invoices(
+            clerk,
+            InvoiceCommand::Add {
+                vendor,
+                header: header(number),
+            },
+        )
+        .unwrap()
+    else {
+        panic!("expected an invoice")
+    };
+    id
+}
+
+fn header(number: &str) -> InvoiceHeader {
+    InvoiceHeader {
+        invoice: InvoiceDraft {
+            number: number.to_owned(),
+            ..InvoiceDraft::default()
+        },
+        shipping_fund: None,
+    }
+}
+
+fn version(store: &ElzevirStore, id: InvoiceId) -> i64 {
+    Invoices::invoice(store, id).unwrap().unwrap().row_version
+}
+
+/// A new field of invoices named `name`.
+fn field(store: &ElzevirStore, clerk: StaffId, name: &str, repeatable: bool) -> PurchaseFieldId {
+    let field = PurchaseField {
+        place: FieldPlace::Invoice,
+        name: name.to_owned(),
+        kind: PurchaseFieldKind::Text,
+        repeatable,
+        searchable: true,
+    };
+    store
+        .change_fields(Some(clerk), PurchaseFieldCommand::Add(field))
+        .unwrap();
+    let fields = store.purchase_fields().unwrap();
+    fields
+        .iter()
+        .find(|stored| stored.field.name == name)
+        .unwrap()
+        .id
+}
+
+/// Fills the fields of `invoice` with `values`.
+fn fill(
+    store: &ElzevirStore,
+    clerk: StaffId,
+    invoice: InvoiceId,
+    values: &[(PurchaseFieldId, &str)],
+) {
+    let command = PurchaseFieldCommand::Fill {
+        owner: PurchaseOwner::Invoice(invoice),
+        row_version: version(store, invoice),
+        values: values
+            .iter()
+            .map(|(field, text)| FieldValue {
+                field: *field,
+                value: HeldValue::Text((*text).to_owned()),
+            })
+            .collect(),
+    };
+    store.change_fields(Some(clerk), command).unwrap();
+}
+
+/// Merging joins what fills the library's own fields, and refuses to drop a value
+/// (docs/specs/acquisitions/purchase-fields.md, items 11, 13 and 15).
+#[test]
+fn a_merge_joins_the_fields_and_drops_no_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _, clerk, vendor) = library(dir.path());
+    let stays = invoice(&store, clerk, vendor, "NF 1");
+    let goes = invoice(&store, clerk, vendor, "NF 2");
+    let one = field(&store, clerk, "Commitment", false);
+    let several = field(&store, clerk, "Notes", true);
+    fill(&store, clerk, stays, &[(one, "2026 NE 1"), (several, "a")]);
+    fill(&store, clerk, goes, &[(one, "2026 NE 2"), (several, "b")]);
+    let index = KeptIndex::default();
+    index.catch_up(&store);
+    assert_eq!(
+        index.kept(stays).unwrap().own,
+        ["2026 NE 1", "2026NE1", "a"]
+    );
+
+    let merge = || {
+        store.change_invoices(
+            clerk,
+            InvoiceCommand::Merge {
+                id: stays,
+                row_version: version(&store, stays),
+                header: header("NF 1"),
+                others: vec![(goes, version(&store, goes))],
+            },
+        )
+    };
+    assert_eq!(
+        merge(),
+        Err(InvoicesError::Refused(InvoiceChangeRefusal::FieldsDiffer))
+    );
+    let own = |invoice| store.field_values(PurchaseOwner::Invoice(invoice)).unwrap();
+    assert_eq!((own(stays).len(), own(goes).len()), (2, 2), "nothing moved");
+
+    fill(&store, clerk, goes, &[(one, "2026 NE 1"), (several, "b")]);
+    merge().unwrap();
+    let texts: Vec<_> = own(stays)
+        .into_iter()
+        .map(|value| match value.value {
+            HeldValue::Text(text) => text,
+            other => panic!("expected a text, got {other:?}"),
+        })
+        .collect();
+    assert_eq!(texts, ["2026 NE 1", "a", "b"]);
+    index.catch_up(&store);
+    assert_eq!(
+        index.kept(stays).unwrap().own,
+        ["2026 NE 1", "2026NE1", "a", "b"]
+    );
+    assert_eq!(index.kept(goes), None);
+
+    // Out of the search as soon as the library says so; and a field in use is not deleted.
+    let stored = store.purchase_fields().unwrap();
+    let stored = stored.iter().find(|stored| stored.id == one).unwrap();
+    assert_eq!(stored.used, 1, "the merged invoice left no value behind");
+    let quiet = PurchaseField {
+        searchable: false,
+        ..stored.field.clone()
+    };
+    let edit = PurchaseFieldCommand::Edit {
+        id: one,
+        row_version: stored.row_version,
+        field: quiet,
+    };
+    store.change_fields(Some(clerk), edit).unwrap();
+    index.catch_up(&store);
+    assert_eq!(index.kept(stays).unwrap().own, ["a", "b"]);
+    let delete = PurchaseFieldCommand::Delete {
+        id: one,
+        place: FieldPlace::Invoice,
+        row_version: stored.row_version + 1,
+    };
+    assert_eq!(
+        store.change_fields(Some(clerk), delete.clone()),
+        Err(PurchaseFieldsError::Refused(PurchaseFieldRefusal::InUse(1)))
+    );
+    // Deleting the invoice deletes its values, and then the field goes.
+    store
+        .change_invoices(
+            clerk,
+            InvoiceCommand::Delete {
+                id: stays,
+                row_version: version(&store, stays),
+            },
+        )
+        .unwrap();
+    store.change_fields(Some(clerk), delete).unwrap();
 }

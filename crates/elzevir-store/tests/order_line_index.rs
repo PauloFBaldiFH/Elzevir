@@ -259,6 +259,7 @@ fn a_line_reaches_the_index_with_its_record_basket_and_vendor() {
             fund: FundId(1),
             status: LineStatus::New,
             ordered_on: TODAY,
+            own: Vec::new(),
         })
     );
     // A record changed in the catalog reaches the lines that buy it.
