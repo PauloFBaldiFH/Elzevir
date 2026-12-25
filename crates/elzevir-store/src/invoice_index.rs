@@ -6,6 +6,7 @@ use elzevir_app::acquisition_search::{
     InvoiceDocument, InvoiceDocuments, REINDEX_INVOICE, SuggestionDocument,
 };
 use elzevir_app::invoices::InvoiceId;
+use elzevir_app::purchase_files::PurchaseOwner;
 use elzevir_app::search::SearchError;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -49,6 +50,7 @@ fn document(connection: &Connection, id: InvoiceId) -> rusqlite::Result<Option<I
                 number: row.get(0)?,
                 vendor_name: row.get(1)?,
                 records: Vec::new(),
+                own: Vec::new(),
                 isbns: Vec::new(),
             })
         })
@@ -56,6 +58,7 @@ fn document(connection: &Connection, id: InvoiceId) -> rusqlite::Result<Option<I
     else {
         return Ok(None);
     };
+    document.own = crate::purchase_fields::searched(connection, PurchaseOwner::Invoice(id))?;
     let mut records = connection.prepare_cached(
         "SELECT DISTINCT i.id, i.title,
              (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id

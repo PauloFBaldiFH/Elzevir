@@ -34,6 +34,7 @@ use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
+use crate::purchase_fields::FieldPlace;
 use crate::purchase_files::PurchaseOwner;
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
@@ -259,6 +260,9 @@ pub enum WriteCommand {
     /// Attaches a document to a basket or an invoice, or takes it out
     /// (docs/specs/acquisitions/purchase-documents.md).
     PurchaseFiles(crate::purchase_files::PurchaseFileCommand),
+    /// Changes the library's own fields on purchases, or fills them
+    /// (docs/specs/acquisitions/purchase-fields.md).
+    PurchaseFields(crate::purchase_fields::PurchaseFieldCommand),
     /// Records claims of late order lines (docs/specs/acquisitions/late-orders.md).
     LateOrders(crate::late_orders::LateOrderCommand),
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
@@ -656,6 +660,8 @@ pub enum WriteOutput {
     Gifts(crate::gifts::GiftOutput),
     /// A document of a purchase was attached or taken out.
     PurchaseFiles,
+    /// The library's own fields on purchases changed.
+    PurchaseFields(crate::purchase_fields::PurchaseFieldOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
     /// A basket group command succeeded.
@@ -849,6 +855,9 @@ pub enum WriteRefusal {
     /// A change to the documents of a purchase was refused.
     #[error(transparent)]
     PurchaseFiles(#[from] crate::purchase_files::PurchaseFileRefusal),
+    /// A change to the library's own fields on purchases was refused.
+    #[error(transparent)]
+    PurchaseFields(#[from] crate::purchase_fields::PurchaseFieldRefusal),
     /// A command of the entries without a purchase was refused.
     #[error(transparent)]
     Gifts(#[from] crate::gifts::GiftChangeRefusal),
@@ -1426,6 +1435,7 @@ impl WriteCommand {
             Self::OrderLines(command) => command.kind(),
             Self::Invoices(command) => command.kind(),
             Self::PurchaseFiles(command) => command.kind(),
+            Self::PurchaseFields(command) => command.kind(),
             Self::LateOrders(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
@@ -1510,6 +1520,13 @@ impl WriteCommand {
             Self::PurchaseFiles(command) => match command.owner() {
                 PurchaseOwner::Basket(_) => Permission::Orders,
                 PurchaseOwner::Invoice(_) => Permission::Invoices,
+            },
+            // Who works with the baskets or the invoices keeps their fields
+            // (purchase-fields.md, items 3 and 6). Koha: `manage_additional_fields` with
+            // `order_manage` or `edit_invoices`.
+            Self::PurchaseFields(command) => match command.place() {
+                Some(FieldPlace::Invoice) => Permission::Invoices,
+                Some(FieldPlace::Basket) | None => Permission::Orders,
             },
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).

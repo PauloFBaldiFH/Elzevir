@@ -7,6 +7,7 @@ use elzevir_app::acquisition_search::{
 };
 use elzevir_app::baskets::BasketId;
 use elzevir_app::order_lines::{FoundLine, LineId};
+use elzevir_app::purchase_files::PurchaseOwner;
 use elzevir_app::search::SearchError;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -64,6 +65,7 @@ fn document(connection: &Connection, id: LineId) -> rusqlite::Result<Option<Line
                     basket: BasketId(row.get(2)?),
                     basket_name: row.get(3)?,
                     vendor_name: row.get(4)?,
+                    own: Vec::new(),
                     fund: FundId(row.get(5)?),
                     status,
                     ordered_on: crate::baskets::day(row, 7)?,
@@ -74,6 +76,8 @@ fn document(connection: &Connection, id: LineId) -> rusqlite::Result<Option<Line
     else {
         return Ok(None);
     };
+    document.own =
+        crate::purchase_fields::searched(connection, PurchaseOwner::Basket(document.basket))?;
     if let Some(record) = record {
         document.isbns = connection
             .prepare_cached(
