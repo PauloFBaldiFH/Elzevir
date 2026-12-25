@@ -1058,7 +1058,25 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Migration 364: the fields of an Item that a limited account changes (policy-choices.md,
+/// Whether accounts start with the sounds of the desk (migration 362; policy-choices.md, item
+/// 61), empty at first.
+pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'desk_sounds')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN desk_sounds INTEGER
+             CHECK (desk_sounds IN (0, 1));",
+    )
+}
+
+/// Migration 365: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 64), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1246,7 +1264,7 @@ pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
 
-/// Whether the staff may place a hold against the rules (migration 362; policy-choices.md,
+/// Whether the staff may place a hold against the rules (migration 363; policy-choices.md,
 /// item 59), empty at first.
 const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
     "allow_hold_policy_override",
@@ -1254,20 +1272,20 @@ const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (allow_hold_policy_override IN (0, 1))",
 )];
 
-/// Migration 362: adds the column of the choice above.
+/// Migration 363: adds the column of the choice above.
 pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
 }
 
-/// Whether the Item of an expired hold goes to the next one (migration 362;
-/// policy-choices.md, item 62), empty at first.
+/// Whether the Item of an expired hold goes to the next one (migration 363;
+/// policy-choices.md, item 63), empty at first.
 const PASS_ON_COLUMNS: [(&str, &str); 1] = [(
     "pass_expired_hold_on",
     "ALTER TABLE circulation_settings ADD COLUMN pass_expired_hold_on INTEGER
          CHECK (pass_expired_hold_on IN (0, 1))",
 )];
 
-/// Migration 362: adds the column of the choice above, and to each hold the day the run gave
+/// Migration 363: adds the column of the choice above, and to each hold the day the run gave
 /// it the Item of an expired one (holds.md, item 18b). No hold of before has one.
 pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PASS_ON_COLUMNS)?;
@@ -1278,43 +1296,43 @@ pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Whether the slip of a hold is printed at once (migration 362; policy-choices.md, item 63), empty at first.
+/// Whether the slip of a hold is printed at once (migration 363; policy-choices.md, item 64), empty at first.
 const PRINT_SLIP_COLUMNS: [(&str, &str); 1] = [(
     "print_slip_when_set_aside",
     "ALTER TABLE circulation_settings ADD COLUMN print_slip_when_set_aside INTEGER
          CHECK (print_slip_when_set_aside IN (0, 1))",
 )];
 
-/// Migration 362: adds the column of the choice above.
+/// Migration 363: adds the column of the choice above.
 pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PRINT_SLIP_COLUMNS)
 }
 
-/// Whether holds are placed on several titles in one step (migration 363; policy-choices.md, item 62), empty at first.
+/// Whether holds are placed on several titles in one step (migration 364; policy-choices.md, item 62), empty at first.
 const SEVERAL_TITLES_COLUMNS: [(&str, &str); 1] = [(
     "several_titles",
     "ALTER TABLE circulation_settings ADD COLUMN several_titles INTEGER
          CHECK (several_titles IN (0, 1))",
 )];
 
-/// Migration 363: adds the column of the choice above.
+/// Migration 364: adds the column of the choice above.
 pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// Whether holds are placed on several Items of a title in one step (migration 363; policy-choices.md, item 63), empty at first.
+/// Whether holds are placed on several Items of a title in one step (migration 364; policy-choices.md, item 63), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
     "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
          CHECK (several_items IN (0, 1))",
 )];
 
-/// Migration 363: adds the column of the choice above.
+/// Migration 364: adds the column of the choice above.
 pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 365; policy-choices.md, item 65), empty at
+/// The choices about the fees of holds (migration 366; policy-choices.md, item 65), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1330,12 +1348,12 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 365: adds the columns of the choices above.
+/// Migration 366: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
-/// The choices about the fees of loans (migration 366; policy-choices.md, item 66), empty at
+/// The choices about the fees of loans (migration 367; policy-choices.md, item 66), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     (
@@ -1355,7 +1373,7 @@ const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 366: adds the columns of the choices above.
+/// Migration 367: adds the columns of the choices above.
 pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
@@ -1514,6 +1532,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
         ChoiceKey::SessionMinutes => "session_minutes",
+        ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",

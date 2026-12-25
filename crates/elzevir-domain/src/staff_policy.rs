@@ -22,6 +22,8 @@ pub struct StaffRow {
     pub wrong_passwords_before_wait: Option<u32>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
+    /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
+    pub desk_sounds: Option<bool>,
     /// `staff.accounts.limited_item_fields` (Koha: `SubfieldsToAllowForRestrictedBatchmod`,
     /// `SubfieldsToAllowForRestrictedEditing`).
     pub limited_item_fields: Option<ItemFields>,
@@ -36,6 +38,7 @@ impl StaffRow {
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
         session_minutes: None,
+        desk_sounds: None,
         limited_item_fields: None,
         row_version: 0,
     };
@@ -69,6 +72,7 @@ pub struct StaffPolicy {
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
     session_minutes: Resolved<u32>,
+    desk_sounds: Resolved<bool>,
     limited_item_fields: Resolved<ItemFields>,
 }
 
@@ -91,6 +95,7 @@ impl StaffPolicy {
                 row.session_minutes,
                 koha_whole_number(ChoiceKey::SessionMinutes),
             ),
+            desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
         }
     }
@@ -126,6 +131,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn session_minutes(&self) -> Resolved<u32> {
         self.session_minutes
+    }
+
+    /// Whether the accounts that chose nothing hear the sounds of the desk
+    /// (docs/specs/interface/account-preferences.md, item 31; Koha: `AudioAlerts`, off).
+    #[must_use]
+    pub const fn desk_sounds(&self) -> Resolved<bool> {
+        self.desk_sounds
     }
 
     /// The fields of an Item that an account which changes only some of them may change;
@@ -169,6 +181,7 @@ mod tests {
             Resolved::koha_default(true)
         );
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
+        assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
     }
 
     #[test]

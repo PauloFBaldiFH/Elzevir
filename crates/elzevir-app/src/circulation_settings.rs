@@ -734,6 +734,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
+        ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::LimitedItemFields => {
             let resolved = policies.staff.limited_item_fields();
             Resolved {

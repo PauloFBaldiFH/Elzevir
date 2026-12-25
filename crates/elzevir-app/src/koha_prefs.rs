@@ -1981,6 +1981,12 @@ mod tests {
                 ChoiceValue::Boolean(true),
             ),
             (
+                "AudioAlerts",
+                "1",
+                ChoiceKey::DeskSounds,
+                ChoiceValue::Boolean(true),
+            ),
+            (
                 "OnSiteCheckouts",
                 "1",
                 ChoiceKey::OnSiteCheckouts,
