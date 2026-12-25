@@ -67,6 +67,8 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
     - "See how many records" counts without saving and links to them in the OPAC. Saving refuses with the reason, on the field to correct, and keeps what was typed. When someone else changed the set meanwhile nothing is saved: what was typed stays, and saving again is a decision.
     - Deleting asks once more, and says that no record is deleted and that whoever harvests is not told (item 11g).
     - Every change is a line of one History (`/equipe/admin/coleta/historico`), with the name, the `setSpec` and the search the set was left with.
+11j. **The sets of Koha** come with the [switch](../migration/koha-cutover.md) (item 9g), with their `setSpec`, name and descriptions. A Koha set is a list of rules over MARC fields, and here a set is a search (item 11b), so a set comes only when a search finds **the same records**: its rules ask for the home branch (`952 $a`), the shelving location (`952 $c`) or the collection (`952 $8`) of an Item, and its "and" and "or" are what the filters of one search say (alternatives of one filter, all the filters together). A code that became a place in several branches is all of them.
+11k. **The other sets** do not come, because the nearest search would hold other records without anybody noticing. The report of the switch names each one with its rules and the reason: a field read otherwise here (a heading, a language or a type of content comes to the catalog from more than one field), a rule that asks for what a record does not have, a code the catalog has no place for, a combination one search cannot say, no rule at all, or a `setSpec` the protocol does not take. The library makes them again on the screen of item 11i.
 
 ### Metadata
 
@@ -125,8 +127,10 @@ Sets: `crates/elzevir/tests/oai_sets.rs` runs a **validator** of the protocol's 
 
 Screen: `crates/elzevir/tests/harvest_sets_page.rs` proves item 11i through the running server (preview, saving, a pasted address, a change meanwhile, deletion, refusals on their field, permission and History), and `e2e/harvest-sets.mjs` the keyboard, the focus and the warning before what was typed is lost.
 
+Switch: `koha_migration::oai_sets` has the rules that become a search and each reason for the others, and `crates/elzevir/tests/koha_switch_page.rs` the switch of a dump with both.
+
 ## 4. Outside this task
 
-- Extra formats by configuration, and items in MARCXML. The choice of sending the items and the sets that come from Koha are the next part of `W4-17`.
+- Extra formats by configuration, and items in MARCXML. The choice of sending the items is the last part of `W4-17`.
 - SRU and Z39.50 (4.6b and 4.6c).
 - Response compression and a browser display XSLT (Koha's `OAI.xslt`).

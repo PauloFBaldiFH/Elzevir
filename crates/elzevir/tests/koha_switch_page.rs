@@ -57,6 +57,20 @@ INSERT INTO `z3950servers` VALUES \
 CREATE TABLE `z3950servers_branches` (`server_id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL);
 INSERT INTO `z3950servers_branches` VALUES (2,'CTR');";
 
+/// The OAI-PMH sets (docs/specs/opac/oai-pmh.md, item 11j).
+const SET_TABLES: &str = "\
+CREATE TABLE `oai_sets` (`id` int(11) NOT NULL, `spec` varchar(80) NOT NULL, `name` varchar(80) NOT NULL);
+INSERT INTO `oai_sets` VALUES (1,'central','Central books'),(2,'sea','About the sea'),(3,'empty','No rule yet'),\
+(4,'a b','Not a code');
+CREATE TABLE `oai_sets_descriptions` (`set_id` int(11) NOT NULL, `description` varchar(255) NOT NULL);
+INSERT INTO `oai_sets_descriptions` VALUES (1,'What the branch has.'),(1,'Every week.');
+CREATE TABLE `oai_sets_mappings` (`set_id` int(11) NOT NULL, `rule_order` int(11), `rule_operator` varchar(3), \
+`marcfield` char(3) NOT NULL, `marcsubfield` char(1) NOT NULL, `operator` varchar(8) NOT NULL, `marcvalue` varchar(80) NOT NULL);
+INSERT INTO `oai_sets_mappings` VALUES (1,0,NULL,'952','a','equal','CTR'),(2,1,'and','952','a','notequal','CTR'),\
+(2,0,NULL,'650','a','equal','Sea'),(4,0,NULL,'952','a','equal','CTR');
+CREATE TABLE `oai_sets_biblios` (`biblionumber` int(11) NOT NULL, `set_id` int(11) NOT NULL);
+INSERT INTO `oai_sets_biblios` VALUES (1,1);";
+
 /// When the overdue notices go out (docs/specs/migration/koha-cutover.md, item 7d).
 const OVERDUE_TABLES: &str = "\
 CREATE TABLE `overduerules` (`overduerules_id` int(11) NOT NULL, `branchcode` varchar(10), \
@@ -122,7 +136,7 @@ fn dump() -> String {
              `rentalcharge` decimal(28,6), `rentalcharge_daily` decimal(28,6), \
              `rentalcharge_daily_calendar` tinyint(1) NOT NULL DEFAULT 1);\n\
              INSERT INTO `itemtypes` VALUES ('FLM','Filmes',2.500000,0.750000,0);\n\
-             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n-- Dump completed",
+             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n{SET_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
@@ -334,6 +348,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     the_report_names_the_overdue_notice_rules(&report);
     the_report_ends_with_what_stays_in_koha(&report);
     the_servers_come_and_the_report_names_what_needs_attention(&data, &report);
+    the_sets_a_search_says_come_and_the_others_are_named(&data, &report);
 
     // The audit log keeps the same lists, rule values included.
     let store = open_store(&data);
@@ -473,6 +488,42 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
     for private in ["example_column", "An example text", "example-patron.pdf"] {
         assert!(!report.contains(private), "{private} in\n{report}");
     }
+}
+
+/// docs/specs/opac/oai-pmh.md, items 11j and 11k.
+fn the_sets_a_search_says_come_and_the_others_are_named(data: &Path, report: &str) {
+    use elzevir_app::catalog::CatalogReader as _;
+    use elzevir_app::oai::OaiSetStore as _;
+
+    for line in [
+        "sets for harvest (OAI-PMH): 1 brought, 3 left out",
+        "set sea \"About the sea\" left out because no search of the OPAC reads that field the same way (650$a is \"Sea\" and 952$a is not \"CTR\")",
+        "set empty \"No rule yet\" left out because it has no rule",
+        "set a b left out: `a b` is not a setSpec",
+        "make a set left out from a search, under Administration > Harvest by other catalogs",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let store = open_store(data);
+    let sets = store.sets().unwrap();
+    assert_eq!(sets.len(), 1);
+    let set = &sets.first().unwrap().fields;
+    assert_eq!(
+        (set.spec.as_str(), set.name.as_str()),
+        ("central", "Central books")
+    );
+    assert_eq!(set.description, "What the branch has.\n\nEvery week.");
+    let places = store.koha_places().unwrap();
+    let central = places
+        .branches
+        .get("CTR")
+        .and_then(|ids| ids.first())
+        .unwrap();
+    assert_eq!(set.search, format!("f=branch%3A{central}"));
+    store.shutdown().unwrap();
 }
 
 /// docs/specs/catalog/copy-cataloging.md, items 9 to 9i.
