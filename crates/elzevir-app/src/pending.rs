@@ -88,6 +88,9 @@ pub struct PatronsWork {
     pub detail_requests: u64,
     /// Patrons' requests to erase their data, waiting for staff (items 79 to 83 there).
     pub erasure_requests: u64,
+    /// Patrons' requests for the statement that they owe nothing
+    /// (docs/specs/circulation/discharge.md, item 21a).
+    pub discharge_requests: u64,
 }
 
 /// The Patrons domain's reading port for the hub page. The page shows the count only to
