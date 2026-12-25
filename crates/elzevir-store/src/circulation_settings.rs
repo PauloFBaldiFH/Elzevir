@@ -1359,7 +1359,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 373; policy-choices.md, item 68), empty at
+/// The choices about the fees of holds (migration 373; policy-choices.md, item 69), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
