@@ -208,6 +208,7 @@ impl Library {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                later_in_list: false,
                 chosen_due: None,
                 automatic_renewal: false,
                 at: AT.parse().unwrap(),

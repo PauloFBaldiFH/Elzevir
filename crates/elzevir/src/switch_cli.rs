@@ -13,6 +13,9 @@ use std::time::{Duration, Instant};
 
 use clap::Args;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::authority::koha_headings::KohaHeadings;
@@ -149,6 +152,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
 
     let started = Instant::now();
     let rules = migrate_rules(store, &read.plan).map_err(|e| format!("circulation rules: {e}"))?;
+    migrate_rental_calendar(store, &read.plan).map_err(|e| format!("loan fees: {e}"))?;
     report.push(step("circulation rules", started.elapsed()));
     lists.add_rules(&read.plan, &rules.left);
     report.push(rules_report(&read.plan, &rules, &lists));
@@ -593,8 +597,11 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     let left = plan.rules_left.len() + plan.fines_off.len() + done.left.len();
     let mut lines = vec![format!(
         "circulation rules: {} set, {left} left out",
-        done.rules
-            .saturating_sub(plan.rules_of_preferences.len() + plan.rules_of_categories.len())
+        done.rules.saturating_sub(
+            plan.rules_of_preferences.len()
+                + plan.rules_of_categories.len()
+                + plan.rules_of_item_types.len()
+        )
     )];
     if done.starting_rules_removed > 0 {
         lines.push(format!(
@@ -616,6 +623,7 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
             rule.category.as_deref().unwrap_or_default()
         )
     }));
+    lines.extend(rental_fee_lines(plan));
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
     lines.push(format!(
@@ -634,6 +642,57 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     let mut text = lines.join("\n");
     text.push('\n');
     text
+}
+
+/// The rules made of the fees of the item types, and what became of their calendars (item
+/// 7e); nothing for a library that charges for no loan.
+fn rental_fee_lines(plan: &KohaPlan) -> Vec<String> {
+    let mut lines: Vec<String> = plan
+        .rules_of_item_types
+        .iter()
+        .map(|rule| {
+            format!(
+                "circulation rule made of an item type: {} = {:?} for itemtype {}, any branch and category",
+                rule.name,
+                rule.value,
+                rule.item_type.as_deref().unwrap_or_default()
+            )
+        })
+        .collect();
+    let calendar = &plan.rental_calendar;
+    if calendar.all_charge() {
+        lines.push(
+            "loan fees by day or hour: the closed days are charged, as every item type with \
+             such a fee did"
+                .to_owned(),
+        );
+    } else if !calendar.changed().is_empty() {
+        lines.push(format!(
+            "loan fees by day or hour: the closed days cost nothing; in Koha these item types \
+             charged them: {}",
+            calendar.changed().join(", ")
+        ));
+    }
+    lines
+}
+
+/// Whether the closed days of a loan cost something: one choice here, and a setting of each
+/// item type in Koha (item 7e).
+fn migrate_rental_calendar(store: &ElzevirStore, plan: &KohaPlan) -> Result<(), String> {
+    if !plan.rental_calendar.all_charge() {
+        return Ok(());
+    }
+    let choice = Choice(ChoiceKey::RentalSkipsClosedDays);
+    store
+        .submit(WriteCommand::CirculationSettings(
+            CirculationSettingsCommand::MigrateKoha {
+                values: vec![(choice, ChoiceValue::Boolean(false))],
+            },
+        ))
+        .map_err(|e| e.to_string())?
+        .wait()
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// The branch transfer limits set and left out (transfers.md, item 14).

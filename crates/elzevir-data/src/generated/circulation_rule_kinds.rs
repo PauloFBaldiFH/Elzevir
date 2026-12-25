@@ -114,6 +114,12 @@ pub enum RuleKind {
     Renewalperiod,
     /// Koha rule `renewalsallowed`.
     Renewalsallowed,
+    /// Rule `rental_fee`; Koha: `itemtypes.rentalcharge`.
+    RentalFee,
+    /// Rule `rental_fee_daily`; Koha: `itemtypes.rentalcharge_daily`.
+    RentalFeeDaily,
+    /// Rule `rental_fee_hourly`; Koha: `itemtypes.rentalcharge_hourly`.
+    RentalFeeHourly,
     /// Koha rule `rentaldiscount`.
     Rentaldiscount,
     /// Koha rule `reservesallowed`.
@@ -130,7 +136,7 @@ pub enum RuleKind {
 
 impl RuleKind {
     /// Every rule kind, sorted by name.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 61] = [
         Self::ArticleRequestFee,
         Self::ArticleRequests,
         Self::AutoRenew,
@@ -183,6 +189,9 @@ impl RuleKind {
         Self::RecallsPerRecord,
         Self::Renewalperiod,
         Self::Renewalsallowed,
+        Self::RentalFee,
+        Self::RentalFeeDaily,
+        Self::RentalFeeHourly,
         Self::Rentaldiscount,
         Self::Reservesallowed,
         Self::Returnbranch,
@@ -659,6 +668,36 @@ impl RuleKind {
                 can_be_blank: true,
                 is_monetary: false,
             },
+            Self::RentalFee => &RuleKindInfo {
+                koha_name: "rental_fee",
+                scope: &[
+                    RuleScope::Branch,
+                    RuleScope::PatronCategory,
+                    RuleScope::ItemType,
+                ],
+                can_be_blank: false,
+                is_monetary: true,
+            },
+            Self::RentalFeeDaily => &RuleKindInfo {
+                koha_name: "rental_fee_daily",
+                scope: &[
+                    RuleScope::Branch,
+                    RuleScope::PatronCategory,
+                    RuleScope::ItemType,
+                ],
+                can_be_blank: false,
+                is_monetary: true,
+            },
+            Self::RentalFeeHourly => &RuleKindInfo {
+                koha_name: "rental_fee_hourly",
+                scope: &[
+                    RuleScope::Branch,
+                    RuleScope::PatronCategory,
+                    RuleScope::ItemType,
+                ],
+                can_be_blank: false,
+                is_monetary: true,
+            },
             Self::Rentaldiscount => &RuleKindInfo {
                 koha_name: "rentaldiscount",
                 scope: &[
@@ -774,6 +813,9 @@ impl RuleKind {
             "recalls_per_record" => Some(Self::RecallsPerRecord),
             "renewalperiod" => Some(Self::Renewalperiod),
             "renewalsallowed" => Some(Self::Renewalsallowed),
+            "rental_fee" => Some(Self::RentalFee),
+            "rental_fee_daily" => Some(Self::RentalFeeDaily),
+            "rental_fee_hourly" => Some(Self::RentalFeeHourly),
             "rentaldiscount" => Some(Self::Rentaldiscount),
             "reservesallowed" => Some(Self::Reservesallowed),
             "returnbranch" => Some(Self::Returnbranch),

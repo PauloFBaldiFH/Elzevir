@@ -648,6 +648,7 @@ fn the_effect_says_when_a_copy_was_hidden_and_a_loan_takes_nothing_out() {
     )));
     library.run(WriteCommand::Circulation(CirculationCommand::Checkout(
         CheckoutRequest {
+            later_in_list: false,
             chosen_due: None,
             patron,
             barcode: "K1".to_owned(),
