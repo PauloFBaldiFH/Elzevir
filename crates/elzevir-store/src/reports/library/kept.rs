@@ -12,8 +12,8 @@ use elzevir_app::reports::compiler::{Filled, Query, may_read};
 use elzevir_app::reports::definition;
 use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::kept::{
-    Answered, Content, Keep, KeepError, KeptPage, KeptReports, KeptResult, MOST_BYTES, MOST_KEPT,
-    MOST_LINES, MOST_PATRONS, OnFile, OpenError, Patrons, ResultId, Whole,
+    Answered, Content, Keep, KeepError, KeptFrom, KeptPage, KeptReports, KeptResult, MOST_BYTES,
+    MOST_KEPT, MOST_LINES, MOST_PATRONS, OnFile, OpenError, Origin, Patrons, ResultId, Whole,
 };
 use elzevir_app::reports::run::{EXPORT_DEADLINE, RunError};
 use elzevir_app::reports::studio::{Cell, PreviewError};
@@ -28,7 +28,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{load, of_institution, sharing};
+use super::{load, of_institution, schedules, sharing};
 use crate::reports::count;
 use crate::reports::run::{For, Granted, granted, read, reading, totals};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -223,7 +223,7 @@ const fn refused() -> CommandFailed<WriteRefusal> {
 }
 
 /// Whether this account runs the report.
-fn runs(db: &Connection, account: StaffId, report: i64) -> rusqlite::Result<bool> {
+pub(super) fn runs(db: &Connection, account: StaffId, report: i64) -> rusqlite::Result<bool> {
     if sharing::rights(db, account)?.is_some() {
         return Ok(load(db, account, report, None, false)?.is_some());
     }
@@ -252,24 +252,33 @@ pub(crate) fn keep(
     if tx.actor() != Some(operator.0) || !runs || whole.lines.len() > MOST_LINES {
         return Err(refused());
     }
+    if let Origin::Schedule(schedule) = keep.origin
+        && !schedules::is_of(db, schedule, keep.report_id, operator).map_err(StoreError::from)?
+    {
+        return Err(refused());
+    }
     let kept: i64 = db
         .query_row(
             "SELECT count(*) FROM report_results r WHERE report_id = ?1
-             AND NOT EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id)",
+             AND NOT EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id)
+             AND NOT EXISTS (SELECT 1 FROM report_scheduled_results s WHERE s.result_id = r.id)",
             [keep.report_id],
             |row| row.get(0),
         )
         .map_err(StoreError::from)?;
-    if keep.by_address.is_none() && count(kept) >= MOST_KEPT as u64 {
+    if keep.origin == Origin::Person && count(kept) >= MOST_KEPT as u64 {
         let most = MOST_KEPT;
         return Err(CommandFailed::Rejected(
             ReportRefusal::ManyKept { most }.into(),
         ));
     }
     let id = insert(db, operator, keep).map_err(StoreError::from)?;
-    if let Some(by_address) = &keep.by_address {
-        answers(db, id, keep, by_address).map_err(StoreError::from)?;
+    match &keep.origin {
+        Origin::Person => Ok(()),
+        Origin::Address(by_address) => answers(db, id, keep, by_address),
+        Origin::Schedule(schedule) => schedules::gave(db, id, *schedule, whole.lines.len()),
     }
+    .map_err(StoreError::from)?;
     // Somebody may have left between the run and now: nothing of theirs is kept.
     let patrons = &whole.patrons;
     let named: BTreeSet<_> = patrons.named.iter().map(|patron| patron.0).collect();
@@ -432,7 +441,10 @@ fn unreadable(error: serde_json::Error) -> rusqlite::Error {
 /// The columns of a result in a list, with who ran it as the last.
 const LISTED: &str = "SELECT r.id, r.ran_at, a.login, r.lines, r.personal <> '[]', r.ran_on,
                              r.emptied_at IS NOT NULL, r.ran_by, r.revision,
-                             EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id)
+                             EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id),
+                             (SELECT s.name FROM report_scheduled_results g
+                              JOIN report_schedules s ON s.id = g.schedule_id
+                              WHERE g.result_id = r.id)
                       FROM report_results r LEFT JOIN staff_accounts a ON a.id = r.ran_by";
 
 /// A result, with the number of who ran it, unless its validity is over.
@@ -459,7 +471,11 @@ fn result(
         lines: Some(count(row.get(3)?)),
         personal,
         until,
-        by_address: row.get(9)?,
+        from: match (row.get(9)?, row.get(10)?) {
+            (_, Some(schedule)) => KeptFrom::Schedule(schedule),
+            (true, None) => KeptFrom::Address,
+            (false, None) => KeptFrom::Person,
+        },
         emptied: row.get(6)?,
     };
     Ok(Some((kept, row.get(7)?)))
