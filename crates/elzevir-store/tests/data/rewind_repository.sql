@@ -1,27 +1,29 @@
--- Undo migration 362 (the choices about the fees of loans).
+-- Undo migration 363 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
--- Undo migration 361 (the choices about the fees of holds).
+-- Undo migration 362 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
--- Undo migration 360 (the fields of an Item a limited account changes).
+-- Undo migration 361 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
--- Undo migration 359 (holds on several titles or Items in one step).
+-- Undo migration 360 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
--- Undo migration 358 (the choices about holds at the desk).
+-- Undo migration 359 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
--- Undo migration 357 (what an Item has when its loan is not renewed).
+-- Undo migration 358 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
--- Undo migration 356 (whether a hold filled at a terminal waits for the staff).
+-- Undo migration 357 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
--- Undo migration 355 (where an Item is kept once it passes the desk).
+-- Undo migration 356 (where an Item is kept once it passes the desk).
 DROP TABLE items_in_passing;
 DROP TABLE shelf_rules;
+-- Undo migration 355 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- the rebuilt `contents` is dropped, below).
 -- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
 -- with `staff_preferences` below).
 -- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
