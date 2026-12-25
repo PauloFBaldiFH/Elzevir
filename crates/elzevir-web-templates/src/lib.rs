@@ -76,7 +76,8 @@ mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use harvest_sets::{
-    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+    HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
+    HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_cite;
@@ -127,6 +128,7 @@ mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
 mod staff_order_sheets;
+mod staff_purchase_files;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -166,6 +168,7 @@ mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
 mod staff_missed_searches;
+mod staff_modules;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -283,8 +286,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
-    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
-    ReportsOfAll,
+    InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
+    ReportOfAll, ReportShelf, ReportsOfAll,
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
@@ -361,8 +364,9 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, PhotoSubjects, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine,
-    SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
+    ListAdding, LoneWorkLine, LoneWorksLine, PhotoSubjects, PillInstance, PillLine, SavedListLink,
+    SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed,
+    WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -452,6 +456,7 @@ pub use staff_missed_searches::{
     MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
     MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
+pub use staff_modules::{ModuleSwitchForm, ModuleView, ModulesPage};
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
@@ -505,6 +510,7 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_purchase_files::{PurchaseFileRow, PurchaseFilesLink, StaffPurchaseFiles};
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,

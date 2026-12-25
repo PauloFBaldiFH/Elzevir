@@ -425,6 +425,7 @@ fn library_notes(state: &AppState, drafts: &Drafts, record: &LineRecord) -> Vec<
         listing: &*state.inner.staff_ports.listing,
         index: &*state.inner.opac.index,
         catalog: &*state.inner.opac.catalog,
+        lone: state.lone_works.as_deref(),
     };
     drafts
         .kept(&record.key)
@@ -438,13 +439,19 @@ fn library_notes(state: &AppState, drafts: &Drafts, record: &LineRecord) -> Vec<
 
 fn library_note(found: InLibrary) -> LibraryNote {
     let work = found.work.id.0;
-    let beside = format!("/equipe/acervo/instancia/{}/comparar", found.instance.0);
-    let comparison = match found.tie {
-        Tie::SameInstance => Some(beside),
-        // Another Instance of the same Work: only the Work is one with it.
-        Tie::SameWork | Tie::LanguageUnsaid | Tie::TitleOnly => Some(format!("{beside}?so=obra")),
-        Tie::OtherLanguage => None,
-    };
+    // A Work with no Instance has nothing to be compared or to stand beside.
+    let instance = found.instance.map(|instance| instance.0);
+    let comparison = instance.and_then(|instance| {
+        let beside = format!("/equipe/acervo/instancia/{instance}/comparar");
+        match found.tie {
+            Tie::SameInstance => Some(beside),
+            // Another Instance of the same Work: only the Work is one with it.
+            Tie::SameWork | Tie::LanguageUnsaid | Tie::TitleOnly => {
+                Some(format!("{beside}?so=obra"))
+            }
+            Tie::OtherLanguage => None,
+        }
+    });
     let (why_key, offer) = match found.tie {
         Tie::SameInstance => ("draft-tie-instance", None),
         Tie::SameWork => (
@@ -460,9 +467,7 @@ fn library_note(found: InLibrary) -> LibraryNote {
         ),
         Tie::OtherLanguage => (
             "draft-tie-language",
-            Some(LibraryOffer::Expression {
-                beside: found.instance.0,
-            }),
+            instance.map(|beside| LibraryOffer::Expression { beside }),
         ),
         Tie::TitleOnly => (
             "draft-tie-title",
