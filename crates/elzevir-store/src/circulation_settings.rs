@@ -1077,7 +1077,7 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
 }
 
 /// Migration 370: the fields of an Item that a limited account changes (policy-choices.md,
-/// item 64), empty at first.
+/// item 67), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')

@@ -1489,7 +1489,7 @@ const MIGRATIONS: &[&str] = &[
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 370: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // 370: the fields of an Item a limited account changes (policy-choices.md, item 67), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
     // 371: the choices about the fees of holds (policy-choices.md, item 68), columns added by
