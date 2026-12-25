@@ -1,5 +1,7 @@
--- Undo migration 382 (the holds for each Item above which a queue is long).
+-- Undo migration 383 (the holds for each Item above which a queue is long).
 ALTER TABLE circulation_settings DROP COLUMN holds_per_item;
+-- Undo migration 382 (the page of the most used titles, whose column goes with
+-- `catalog_settings` below).
 -- Undo migration 381 (the last discovery of servers to copy records from).
 DROP TABLE discovered_servers;
 DROP TABLE server_discovery;

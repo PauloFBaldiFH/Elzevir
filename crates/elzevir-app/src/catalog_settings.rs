@@ -40,6 +40,11 @@ pub enum CatalogChoice {
     ///
     /// Koha: `OpacCatalogConcerns`.
     RecordReports(WhoReports),
+    /// Whether the OPAC has the page of the most borrowed and most held titles
+    /// (docs/specs/opac/showcases-of-use.md, item 5).
+    ///
+    /// Koha: `OpacTopissue`.
+    PopularTitles(bool),
 }
 
 impl CatalogChoice {
@@ -53,6 +58,7 @@ impl CatalogChoice {
             Self::MissedSearchDays(_) => CatalogChoiceKey::MissedSearchDays,
             Self::HarvestItems(_) => CatalogChoiceKey::HarvestItems,
             Self::RecordReports(_) => CatalogChoiceKey::RecordReports,
+            Self::PopularTitles(_) => CatalogChoiceKey::PopularTitles,
         }
     }
 
@@ -66,6 +72,7 @@ impl CatalogChoice {
             CatalogChoiceKey::MissedSearchDays => Self::MissedSearchDays(None),
             CatalogChoiceKey::HarvestItems => Self::HarvestItems(false),
             CatalogChoiceKey::RecordReports => Self::RecordReports(WhoReports::Nobody),
+            CatalogChoiceKey::PopularTitles => Self::PopularTitles(false),
         }
     }
 }
@@ -108,6 +115,10 @@ pub fn last_choice(
 }
 
 /// The stored catalog settings (item 16).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is a choice of the library, saved apart from the others"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CatalogSettings {
     /// The barcode format saved on the screen; `None` until the screen or the switch saves
@@ -126,6 +137,8 @@ pub struct CatalogSettings {
     pub harvest_items: bool,
     /// Who may report a mistake in a record.
     pub record_reports: WhoReports,
+    /// Whether the OPAC has the page of the most borrowed and most held titles.
+    pub popular_titles: bool,
     /// Its version, for an edit.
     pub row_version: i64,
 }

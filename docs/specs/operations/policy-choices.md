@@ -468,6 +468,10 @@
     ([mistakes reported](../opac/record-reports.md), item 1), from Koha's
     `OpacCatalogConcerns`, nobody by default. The switch saves `patrons`
     where Koha had it on.
+    Its seventh is `catalog.portal.popular_titles` (item `W4-11`): whether the
+    OPAC has the page of the most borrowed and most held titles
+    ([showcases of use](../opac/showcases-of-use.md), item 5), from Koha's
+    `OpacTopissue`, off by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -1042,7 +1046,7 @@
     the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
     items 57 to 60. With no network typed for any branch, nothing changes.
 71. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
-    `W4-01`). Migration 382 adds `circulation.holds.holds_per_item` (Koha:
+    `W4-01`). Migration 383 adds `circulation.holds.holds_per_item` (Koha:
     `HoldRatioDefault`, 3), empty at first: past that many holds for each Item
     in circulation, a queue calls for buying more. Zero counts as one. It has
     no key in the file, and the switch from Koha saves it. Its preview counts

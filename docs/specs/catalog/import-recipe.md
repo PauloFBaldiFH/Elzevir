@@ -653,14 +653,15 @@ catalog.
    lists 100 at a time (`?pagina=2`). With a refused title or copy it says
    how many there are and that the recipe or the matching has to change;
    otherwise, that every row can be written. It offers the review of the
-   next page. A review that stopped midway, and one that no longer says what
+   next page, and, when every row can be written, the confirmation of the
+   next section. A review that stopped midway, and one that no longer says what
    is left because rows were written or the set changed, say so. The
    template shows titles of the source, never the cells of a listed row.
 
 ## Confirming everything at once
 
 Delivery 3 of [ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md),
-items 5 to 12, on the command line. Staff is delivery 4.
+items 5 to 12, on the command line, and delivery 4, the same in Staff.
 
 1. **What is confirmed.** The last review of everything, by its stamp, by the
    person who made it, while the set, the recipe, the matching and the first
@@ -702,9 +703,23 @@ items 5 to 12, on the command line. Staff is delivery 4.
    and prints the report as JSON at the end. It fails when a row stopped the
    import. The commands of the desk are not blocked, but no other source set
    can be reviewed while it runs.
-8. **Undoing** takes the number of the import, as with pages
+8. **Staff.** The page of a review that can be confirmed has one button that
+   writes everything and says how many records it creates
+   (`POST /equipe/acervo/importar/{id}/receita/confirmar`). It asks for the
+   permissions of writing and takes the stamp shown; without a stamp, or
+   with another one, nothing is written. The writing goes on in the server
+   whether or not the browser waits for it. Its page is the review's own,
+   shows how many titles were written, and is read again every three seconds
+   until the end. "Stop" (`POST .../receita/parar`, same permissions) holds
+   the import before its next part: what was written stays, and "Go on"
+   continues with the same stamp. After a stop by the process itself the page
+   says so and offers the same button; after a row that stopped it, the page
+   names the row and offers the review of what is left. At the end it shows
+   the report of point 6 with a link to the import, the changed rows 100 at
+   a time.
+9. **Undoing** takes the number of the import, as with pages
    ([undoing an import](undoing-an-import.md)), also when it stopped midway.
-9. **Migration.** It adds `recipe_confirmations` and
+10. **Migration.** It adds `recipe_confirmations` and
    `recipe_confirmation_changes`.
 
 ## When something fails

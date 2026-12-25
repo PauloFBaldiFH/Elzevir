@@ -85,6 +85,7 @@ pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod found_by;
 mod opac_cite;
 mod opac_lists;
+mod opac_popular;
 mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
@@ -133,6 +134,7 @@ mod staff_order_search;
 mod staff_order_sheets;
 mod staff_purchase_fields;
 mod staff_purchase_files;
+mod staff_purchase_overview;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -261,6 +263,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
     RemovableTitle, SharedWith,
 };
+pub use opac_popular::OpacPopular;
 pub use opac_routing_lists::{OpacRoutingLists, OpacRoutingRow, PatronRoutingRow};
 pub use opac_serial_alerts::{
     AlertOffer, OpacSerialAlertAsk, OpacSerialAlertRow, OpacSerialAlerts,
@@ -424,10 +427,11 @@ pub use staff_import::{
     ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview,
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
     LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
-    PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
-    RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded, RecipeWholeState,
-    RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle,
-    RelationView, RelationsView, ReviewExtent, SourceMemberRow,
+    PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding,
+    RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
+    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
+    WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -529,6 +533,9 @@ pub use staff_purchase_fields::{
     StaffPurchaseFields, StaffPurchaseFilling,
 };
 pub use staff_purchase_files::{PurchaseFileRow, PurchaseFilesLink, StaffPurchaseFiles};
+pub use staff_purchase_overview::{
+    OrderLineFund, PendingCell, PendingColumn, PendingTab, StaffPurchasePendings,
+};
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
@@ -670,6 +677,9 @@ struct Site {
     // Whether the library has published a list, which adds "Lists" to the OPAC bar on
     // every page (docs/specs/opac/lists.md, item 12).
     public_lists: AtomicBool,
+    // Whether it has the page of the most used titles, which adds it to the bar
+    // (docs/specs/opac/showcases-of-use.md, item 5).
+    popular_page: AtomicBool,
 }
 
 impl Site {
@@ -686,6 +696,7 @@ impl Site {
             brand: RwLock::default(),
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
+            popular_page: AtomicBool::default(),
         }
     }
 }
@@ -945,6 +956,17 @@ impl I18n {
     /// Links the OPAC bar to the library's lists from now on, or stops linking it.
     pub fn set_public_lists(&self, shown: bool) {
         self.site.public_lists.store(shown, Ordering::Relaxed);
+    }
+
+    /// Whether the OPAC has the page of the most used titles, and its bar links to it.
+    #[must_use]
+    pub fn popular_page(&self) -> bool {
+        self.site.popular_page.load(Ordering::Relaxed)
+    }
+
+    /// Opens the page of the most used titles from now on, or closes it.
+    pub fn set_popular_page(&self, shown: bool) {
+        self.site.popular_page.store(shown, Ordering::Relaxed);
     }
 
     /// The languages the OPAC offers now.

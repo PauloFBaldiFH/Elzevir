@@ -37,7 +37,7 @@ pub(crate) fn fund_warnings(
     Ok(warnings(thresholds, own, adding))
 }
 
-fn thresholds(
+pub(crate) fn thresholds(
     connection: &Connection,
     fund: FundId,
 ) -> Result<Option<Thresholds>, rusqlite::Error> {

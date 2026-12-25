@@ -13,6 +13,7 @@ use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
 use crate::page_links::{LinkItem, Links};
 use crate::page_showcase::{Showcase, ShowcaseSource};
+use crate::popular::Use;
 
 /// The only version of the document (spec, item 10).
 pub const DOCUMENT_VERSION: u8 = 1;
@@ -769,6 +770,14 @@ enum WireSource {
     Search {
         search: i64,
     },
+    /// The most borrowed titles of the last months.
+    Borrowed {
+        months: u8,
+    },
+    /// The most held titles of the last months.
+    Held {
+        months: u8,
+    },
 }
 
 /// The stored shape of a Columns cell, named by its `kind`.
@@ -1007,6 +1016,12 @@ impl From<&PageBlock> for WireBlock {
                         collection: format!("{:032x}", collection.0),
                     },
                     ShowcaseSource::Search(search) => WireSource::Search { search: search.0 },
+                    ShowcaseSource::Popular(Use::Borrowed, period) => WireSource::Borrowed {
+                        months: period.months(),
+                    },
+                    ShowcaseSource::Popular(Use::Held, period) => WireSource::Held {
+                        months: period.months(),
+                    },
                 },
                 count: showcase.count.get(),
             },
@@ -1123,6 +1138,8 @@ impl From<WireBlock> for TypedBlock {
                     WireSource::List { list } => format!("list-{list}"),
                     WireSource::Collection { collection } => format!("collection-{collection}"),
                     WireSource::Search { search } => format!("search-{search}"),
+                    WireSource::Borrowed { months } => format!("borrowed-{months}"),
+                    WireSource::Held { months } => format!("held-{months}"),
                 },
                 count: count.to_string(),
                 ..Self::default()

@@ -1409,14 +1409,14 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// How many holds for each Item a queue has before it is long (migration 382; policy-choices.md, item 71), empty at first.
+/// How many holds for each Item a queue has before it is long (migration 383; policy-choices.md, item 71), empty at first.
 const HOLDS_PER_ITEM_COLUMNS: [(&str, &str); 1] = [(
     "holds_per_item",
     "ALTER TABLE circulation_settings ADD COLUMN holds_per_item INTEGER
          CHECK (holds_per_item BETWEEN 0 AND 4294967295)",
 )];
 
-/// Migration 382: adds the column of the choice above.
+/// Migration 383: adds the column of the choice above.
 pub(crate) fn add_holds_per_item_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLDS_PER_ITEM_COLUMNS)
 }

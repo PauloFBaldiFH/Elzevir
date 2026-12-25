@@ -120,7 +120,6 @@ fn staff_review_every_title_left_before_writing_one() {
     assert!(review.contains(&t.get("import-recipe-whole-nothing-written")));
     assert!(review.contains("Dom Casmurro") && review.contains("Iracema"));
     assert!(review.contains("<th scope=\"row\">id</th><td>2</td>"));
-    assert!(approval(&review).is_none());
     assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
 
     // Once a page is written, the review no longer says what is left.
@@ -159,6 +158,8 @@ fn staff_page_through_the_titles_that_cannot_be_written() {
     let refused = t.get_numbers("import-recipe-whole-refused", &[("count", 150)]);
     assert!(review.contains(&refused), "{review}");
     assert!(!review.contains(&t.get("import-recipe-whole-ready")));
+    // With a refused title there is nothing to confirm.
+    assert!(approval(&review).is_none());
     let row = |number: u32| format!("<tr><th scope=\"row\">{number}</th>");
     assert!(review.contains(&row(2)) && review.contains(&row(101)));
     assert!(!review.contains(&row(102)));
@@ -171,4 +172,99 @@ fn staff_page_through_the_titles_that_cannot_be_written() {
     // Another matching is another review, in place of the first.
     let review = desk.review("&match=none");
     assert!(review.contains(&t.get("import-recipe-whole-ready")));
+}
+
+/// How many records the catalog has.
+fn records_in(data: &Path) -> i64 {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn one_press_writes_every_title_reviewed() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let source = writable_source(dir.path()).unwrap();
+    let (_server, address) = start(dir.path());
+    let desk = Desk::new(address, &sign_in(address, "bia"), source);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+
+    let review = desk.review("");
+    let button = t.get_numbers("import-recipe-whole-confirm", &[("count", 2)]);
+    assert!(review.contains(&button), "{review}");
+    let stamp = approval(&review).unwrap().to_owned();
+
+    // Without the stamp, with another one, or without the permission,
+    // nothing is written.
+    assert_status(&desk.post("confirmar", ""), 422);
+    assert_status(&desk.post("confirmar", "&approval=0000"), 303);
+    assert_status(&desk.read(""), 409);
+    let ana = sign_in(address, "ana");
+    let home = request(address, "GET", IMPORT, &format!("Cookie: {ana}\r\n"), "");
+    let token = csrf(&home);
+    let fields = format!(
+        "csrf={token}&revision=1&recipe={}&approval={stamp}",
+        desk.recipe
+    );
+    let route = format!("{}/receita/confirmar", desk.url);
+    assert_status(&form(address, &route, &ana, &fields), 403);
+    let stop = format!("{}/receita/parar", desk.url);
+    assert_status(&form(address, &stop, &ana, &format!("csrf={token}")), 403);
+    assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
+
+    let answer = desk.post("confirmar", &format!("&approval={stamp}"));
+    assert_status(&answer, 303);
+    let done = desk.read("");
+    assert!(done.contains(&t.get("import-recipe-whole-done")), "{done}");
+    assert!(done.contains("href=\"/equipe/acervo/importacoes/"));
+    assert!(approval(&done).is_none());
+    assert_eq!(recipe_imports(dir.path()), (vec![Some(2)], 2));
+}
+
+#[test]
+fn staff_stop_the_writing_and_go_on() {
+    const TITLES: i64 = 3_000;
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let mut rows = "id,titulo,isbn\n".to_owned();
+    for id in 1..=TITLES {
+        writeln!(rows, "{id},Obra {id},").unwrap();
+    }
+    let source = writable_rows(dir.path(), &rows).unwrap();
+    let (_server, address) = start(dir.path());
+    let desk = Desk::new(address, &sign_in(address, "bia"), source);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let review = desk.review("");
+    let approval = format!("&approval={}", approval(&review).unwrap());
+
+    let stopped = std::thread::scope(|scope| {
+        let writing = scope.spawn(|| desk.post("confirmar", &approval));
+        // Another tab stops it as soon as there is something to stop.
+        while records_in(dir.path()) == 0 {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let route = format!("{}/receita/parar", desk.url);
+        let fields = format!("csrf={}", desk.token);
+        assert_status(&form(address, &route, &desk.cookie, &fields), 303);
+        assert_status(&writing.join().unwrap(), 303);
+        desk.read("")
+    });
+    let written = records_in(dir.path());
+    assert!(written < TITLES && written % 64 == 0, "{written}");
+    let asked = t.get_numbers(
+        "import-recipe-whole-asked",
+        &[
+            ("done", written.unsigned_abs()),
+            ("of", TITLES.unsigned_abs()),
+        ],
+    );
+    assert!(stopped.contains(&asked), "{stopped}");
+    assert!(stopped.contains(&t.get("import-recipe-whole-go-on")));
+
+    assert_status(&desk.post("confirmar", &approval), 303);
+    let done = desk.read("");
+    assert!(done.contains(&t.get("import-recipe-whole-done")), "{done}");
+    assert_eq!(records_in(dir.path()), TITLES);
 }
