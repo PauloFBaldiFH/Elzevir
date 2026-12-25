@@ -59,6 +59,7 @@ mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_dump_id;
 mod koha_guarantors_cli;
+mod koha_invoice_files_cli;
 mod koha_invoices_cli;
 mod koha_issues_cli;
 mod koha_label_batches_cli;
