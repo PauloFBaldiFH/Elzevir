@@ -125,8 +125,9 @@ async function panel(name, page) {
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\?pinned=/);
-  const focused = () => page.evaluate(() => document.activeElement.textContent);
-  assert.equal(await focused(), "“Copies by branch” is on this page now.", name);
+  // The browser gives the focus a page starts with at its first paint, which can be after its load.
+  const focuses = (wanted) => page.waitForFunction((text) => document.activeElement.textContent === text, wanted);
+  await focuses("“Copies by branch” is on this page now.");
   assert.deepEqual(await number("Copies by branch"), ["1"], name);
   await card("Copies by branch").getByRole("button", { name: "Open the report" }).press("Enter");
   await page.waitForURL(/\/estudio\/lista$/);
@@ -140,7 +141,7 @@ async function panel(name, page) {
   await page.setViewportSize(size);
   await page.getByRole("button", { name: "Remove from this page" }).press("Enter");
   await page.waitForURL(/\?removed=true$/);
-  assert.equal(await focused(), "The report left this page. It is still among the reports of the institution.", name);
+  await focuses("The report left this page. It is still among the reports of the institution.");
   assert.equal(await card("Copies by branch").count(), 0);
 }
 
