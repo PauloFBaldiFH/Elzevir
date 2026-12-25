@@ -58,7 +58,7 @@
     { "route": "/equipe/acervo/inventario/estante/{id}/faltantes", "hub": "catalog", "kind": "operation", "access": "shelf_inventory::counts_shelves", "name": "shelf-missing" },
     { "route": "/equipe/acervo/inventario/estante/{id}/atencao", "hub": "catalog", "kind": "operation", "access": "shelf_inventory::counts_shelves", "name": "shelf-attention" },
     { "route": "/equipe/acervo/exemplares", "hub": "catalog", "kind": "worklist", "access": "items_found::lists_items", "name": "items-found", "words": ["items", "copies", "exemplares", "tombo"] },
-    { "route": "/equipe/acervo/exemplares/lote", "hub": "catalog", "kind": "operation", "access": "staff_bar::catalogues", "name": "tool-item-batches" },
+    { "route": "/equipe/acervo/exemplares/lote", "hub": "catalog", "kind": "operation", "access": "staff_bar::changes_item_lists", "name": "tool-item-batches" },
     { "route": "/equipe/acervo/exemplares/numeros", "hub": "catalog", "kind": "worklist", "access": "staff_bar::catalogues", "name": "call-batches-title", "words": ["batch", "undo", "shelf", "lote", "desfazer", "lombada"] },
     { "route": "/equipe/acervo/exemplares/numeros/{id}", "hub": "catalog", "kind": "record", "access": "staff_bar::catalogues", "name": "call-batches-title" },
     { "route": "/equipe/listas", "hub": "catalog", "kind": "worklist", "access": "library_lists::keeps_library_lists", "name": "tool-library-lists" },

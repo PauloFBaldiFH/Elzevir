@@ -61,6 +61,7 @@ Task 8.1 is delivered in four parts:
     | vendors | `acquisition.vendors_manage` | `acquisition/vendors` |
     | contracts | `acquisition.contracts_manage` | `admin/aqcontract.pl` |
     | labels and cards | `tools.label_creator` | `labels/label-home.pl` |
+    | change some fields of Items | `tools.items_batchmod` or `editcatalogue.edit_items` | `tools/batchMod.pl`, `cataloguing/additem.pl` |
     | delete Items | `tools.items_batchdel` | `tools/batchMod.pl` (delete) |
     | delete records | `editcatalogue.edit_catalogue` | `cataloguing/addbiblio.pl` (`cud-delete`) |
     | budgets | `acquisition.period_manage` | `admin/aqbudgetperiods.pl` |

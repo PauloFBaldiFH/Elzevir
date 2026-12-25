@@ -5,6 +5,8 @@
 //! Koha: `tools/batchMod.pl` reads the list; `Koha::Items::batch_update` changes each
 //! Item, counting it as modified only when a value differs.
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
@@ -17,6 +19,7 @@ use crate::catalog::{CatalogReadError, ItemStatus, ItemView};
 use crate::item_status::{ItemStatusChanged, MAX_STATUS_NUMBER};
 use crate::items::{ItemColumn, RowProblem};
 use crate::listing::{CatalogListing, FamilyHead};
+use crate::staff::Permission;
 
 /// Most distinct barcodes or numbers one list holds (item 4; Koha's
 /// `MaxItemsToProcessForBatchMod` default).
@@ -30,6 +33,13 @@ pub const MAX_FIELD_CHARS: usize = 250;
 
 /// Longest text a change of a note takes, in characters (item 21).
 pub const MAX_NOTE_CHARS: usize = 2_000;
+
+/// Whether an account holding `granted` changes the Items of a list: all their fields with
+/// cataloguing, or the ones the library chose (item 40).
+#[must_use]
+pub fn may_change_lists(granted: &BTreeSet<Permission>) -> bool {
+    granted.contains(&Permission::Cataloguing) || granted.contains(&Permission::ChangeItemFields)
+}
 
 /// What the lines of a list are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +92,10 @@ pub enum ListRefusal {
     /// A status number below 0 or above the highest one (item 15).
     #[error("the field {0:?} is not a status number")]
     BadNumber(ListColumn),
+    /// The account changes only some fields of Items, and this is not one of them
+    /// (item 42).
+    #[error("the account may not change the field {0:?}")]
+    NotForAccount(ListColumn),
     /// The change marks loans returned but carries no moment, which only a command made
     /// by hand lacks (item 18).
     #[error("the change marks loans returned with no moment")]

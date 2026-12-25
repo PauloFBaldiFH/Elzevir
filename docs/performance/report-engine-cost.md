@@ -160,12 +160,12 @@ A reader does not block the writer. Each write slows by some tens of microsecond
 - **R1** sets the deadline and the page ceiling from these numbers. A first proposal, to be fixed in its specification: an interactive run is interrupted at 5 s with a refusal that says what to narrow; an export gets a longer deadline of its own.
 - **R1 and R2** give each query shape the compiler emits a test that reads the query plan on a seeded database, so a change that turns an index search into a scan fails a test. This measurement stays as the wider check.
 - **R4** asked for an index by day of issue on open and closed loans. `RS4-01` brought it, and the table of loans above has what it changed. The index by day of return already existed.
-- **R8** repeats the writer measurement through the real store, with desks lending while reports run, as [T-MED-05](t-med-05-volume.md) did for the desk alone.
+- **R8** repeats the writer measurement through the real store, with desks lending while reports run, as [T-MED-05](t-med-05-volume.md) did for the desk alone. It is done: [Reports beside the desk](reports-beside-the-desk.md).
 
 ## What this record does not show
 
-- **Not the real writer.** The write connection here is a plain one, not the store's writer thread with its queue and its commands. The claim is about SQLite: a reader on a WAL database does not block the writer. How the desk feels it is for R8.
+- **Not the real writer.** The write connection here is a plain one, not the store's writer thread with its queue and its commands. The claim is about SQLite: a reader on a WAL database does not block the writer. How the desk feels it is in [Reports beside the desk](reports-beside-the-desk.md).
 - **Not a real collection.** The data is regular: titles of equal length, 500 publishers, loans spread evenly. Real text is longer and real loans are seasonal. Orders of magnitude should hold; the constant factors will not.
-- **Memory** of the streamed export and of the sorts was not measured.
+- **Memory** of the streamed export was not measured here; it is in [Reports beside the desk](reports-beside-the-desk.md).
 - **One machine, one run of each size**, with a virtual disk and the whole database in the system's file cache. A spinning disk and a cold cache are slower, as T-MED-05 notes for the desk.
 - **The fourteen queries of the first table are not the compiler's.** They were written by hand as it was meant to write them. What it really emits is in its own table.

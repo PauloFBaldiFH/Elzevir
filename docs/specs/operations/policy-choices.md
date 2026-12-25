@@ -1015,6 +1015,14 @@
     is as in item 61. Its effect is in
     [account preferences](../interface/account-preferences.md), item 31, and
     [calendar](../circulation/calendar.md), item 11.
+68. **The fields of an Item a limited account changes, in the group "Staff and
+    access"** (evolution roadmap item `W2-28`).
+    `staff.accounts.limited_item_fields` (Koha:
+    `SubfieldsToAllowForRestrictedBatchmod` and
+    `SubfieldsToAllowForRestrictedEditing`, empty). It decides for accounts with
+    the permission `change_item_fields` and without cataloguing
+    ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
+    marked, they change every field, as in Koha.
 
 ## 2. Koha origins
 

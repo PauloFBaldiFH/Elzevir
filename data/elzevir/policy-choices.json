@@ -2190,6 +2190,22 @@
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.limited_item_fields",
+      "type": "option_set",
+      "options": ["home_branch", "holding_branch", "policy", "location", "collection", "call_number", "copy_number", "inventory_number", "price", "replacement_price", "acquired_on", "lost", "damaged", "withdrawn", "not_for_loan", "restricted", "public_note", "staff_note"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["SubfieldsToAllowForRestrictedBatchmod", "SubfieldsToAllowForRestrictedEditing"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-limited-item-fields",
+      "search_words": "choice-limited-item-fields-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

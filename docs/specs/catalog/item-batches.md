@@ -125,6 +125,14 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
     The recordings stay in `crates/elzevir-store/tests/data/`, and the tests replay them.
 
+### Accounts that change only some fields
+
+40. **Permission.** `change_item_fields` ("change some fields of Items") opens "Item batches" with its "Change" tab, and nothing else of the catalog: not the grid, not the record, not the "Delete" tab, which has its own permission (item 22). Who catalogs changes every field and does not need it. Koha says it the other way round, with permissions that take away (`tools.items_batchmod_restricted`, `editcatalogue.edit_items_restricted`).
+41. **Which fields.** The library chooses them once, for every such account, with `staff.accounts.limited_item_fields` ([policy choices](../operations/policy-choices.md), item 68). The form shows only those fields and says so. With nothing chosen, it shows them all, as in Koha (`Koha::UI::Form::Builder::Item::edit_form`). The statuses still need the back office of circulation too (item 17).
+42. **The server keeps the limit.** The writer reads the choice in the transaction of the change. A change with one other field is refused whole, names the field, says that the library's choice is the reason and where it is made, and changes no Item.
+43. The change is audited, and shows in the History of each Item, as any other (items 11 and 12).
+44. **From Koha.** The switch gives the permission to who may change Items in Koha (`tools.items_batchmod` or `editcatalogue.edit_items`). Koha keeps two lists of subfields, one for the batch form (`SubfieldsToAllowForRestrictedBatchmod`) and one for a single Item (`SubfieldsToAllowForRestrictedEditing`). Elzevir has one form for both, so the choice takes the fields that every filled list allows, reading the subfields of `952` in Koha's own framework. When that leaves no field, the choice is not brought, and the report says so: an empty choice would open every field. An account that in Koha changed Items with no limit is limited here too, and the library may give it cataloguing.
+
 ## 2. Edge cases
 
 1. A list with `000123`, `000123 `, `000123` and `ABC` gives one Item for `000123` (repeated twice) and `ABC` under "Not found".
@@ -148,7 +156,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 - `Koha::Items::batch_update` (per Item, `modified` only when a value differs, `LostItem` with `batchmod`, `mark_items_returned`), `t/db_dependent/Koha/Items/BatchUpdate.t`.
 - `Koha::BackgroundJob::BatchDeleteItem` (`safe_delete` per Item, then `DelBiblio` for the records left empty when asked), `Koha::Item::safe_to_delete` and `t/db_dependent/Koha/Item.t` (the reasons and their order), `C4::Biblio::DelBiblio`.
 - `cataloguing/additem.pl` ("Add multiple copies", at most 1,000, skipping taken barcodes, copy number incremented) and `C4::Barcodes::next_value` and `parse`.
-- Permissions `tools.items_batchmod`, `tools.items_batchdel` and `tools.items_batchmod_restricted` (`installer/data/mysql/mandatory/userflags.sql`).
+- Permissions `tools.items_batchmod`, `tools.items_batchdel`, `tools.items_batchmod_restricted` and `editcatalogue.edit_items_restricted` (`installer/data/mysql/mandatory/userflags.sql`).
 
 ## 4. Parity
 
@@ -163,7 +171,6 @@ Parity is required for which Items a batch changes, the reasons a deletion is re
 - Koha deletes an Item in transit; Elzevir refuses it (item 24).
 - Koha deletes a record with subscriptions in a batch when asked; Elzevir keeps it, as Koha's record page does (item 31). Elzevir also keeps a host, a part, a record with a deposit and a record another entity links to (item 31): Koha's host and part links are `773` text that stays behind, and Koha has no repository or statements.
 - `BarcodeSeparators`, `MaxItemsToProcessForBatchMod`, `MaxItemsToDisplayForBatchMod` and `MaxItemsToDisplayForBatchDel` are fixed at their Koha defaults (`\s\r\n`, 1,000, all of them shown).
-- Koha's restricted batch modification (`items_batchmod_restricted` with `SubfieldsToAllowForRestrictedBatchmod`) is out of this version. Elzevir's staff profiles give or withhold the whole tool.
 
 ## 6. Out of this version
 

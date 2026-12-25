@@ -10,7 +10,7 @@ use axum::extract::{Multipart, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::koha_migration::{ServerLeftOut, ServerNote};
-use elzevir_app::server_discovery::{Evidence, starting_list};
+use elzevir_app::server_discovery::{Evidence, LatestProblem, StartingList, starting_list};
 use elzevir_app::source_servers::{
     ListFormat, ListLine, ListRead, ListUnreadable, MAX_LIST_BYTES, MAX_LIST_SERVERS,
     ServerCommand, ServerEntry, ServerOutput, SourceServer, Standing, compact, read_compact,
@@ -96,6 +96,7 @@ fn page(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         refused,
+        latest: state.copying.latest.is_some(),
         preview,
     });
     (status, body).into_response()
@@ -114,12 +115,80 @@ pub(super) async fn starting(State(state): State<AppState>, headers: HeaderMap) 
     };
     let t = &state.inner.i18n;
     match starting_list() {
-        Ok(list) => {
-            let preview = previewed(t, &list.read, &servers, &list.evidence);
-            page(&state, &session, None, Some(preview))
-        }
+        Ok(list) => page(
+            &state,
+            &session,
+            None,
+            Some(public_servers(t, &list, &servers)),
+        ),
         Err(why) => page(&state, &session, Some(unreadable(t, &why)), None),
     }
+}
+
+/// What a button sends with nothing else.
+#[derive(Deserialize)]
+pub(super) struct Pressed {
+    csrf: String,
+}
+
+/// `POST /equipe/admin/servidores/lista-inicial`: the latest list the project publishes, or
+/// the one that comes with Elzevir and why the other was not read (item 40f).
+pub(super) async fn latest(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(pressed): Form<Pressed>,
+) -> Response {
+    let (session, port) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &pressed.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(source) = state.copying.latest.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(read) = tokio::task::spawn_blocking(move || source.latest()).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let servers = match servers(&port).await {
+        Ok(servers) => servers,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let (refused, list) = match read {
+        Ok(list) => (None, Some(list)),
+        Err(why) => (Some(not_read(t, why)), starting_list().ok()),
+    };
+    let preview = list.map(|list| public_servers(t, &list, &servers));
+    page(&state, &session, refused, preview)
+}
+
+/// Why the latest list was not read, with what to do.
+fn not_read(t: &I18n, why: LatestProblem) -> String {
+    match why {
+        LatestProblem::NoResponse => t.get("sources-latest-no-response"),
+        LatestProblem::Status(status) => {
+            t.get_with("sources-latest-status", "status", &status.to_string())
+        }
+        LatestProblem::Unreadable => t.get("sources-latest-unreadable"),
+    }
+}
+
+/// The servers of a starting list, none ticked, the ones that entered it last first.
+fn public_servers(t: &I18n, list: &StartingList, servers: &[SourceServer]) -> ServerPreview {
+    let mut lines: Vec<_> = list.read.lines.iter().zip(&list.evidence).collect();
+    // A stable order: the rest stay by country and name.
+    lines.sort_by_key(|(_, evidence)| std::cmp::Reverse(evidence.added));
+    let (lines, evidence): (Vec<ListLine>, Vec<Evidence>) = lines
+        .into_iter()
+        .map(|(line, evidence)| (line.clone(), evidence.clone()))
+        .unzip();
+    let read = ListRead {
+        lines,
+        ..ListRead::default()
+    };
+    previewed(t, &read, servers, &evidence)
 }
 
 /// The token and the file of an upload; the file is `None` when it is too big.
@@ -215,7 +284,9 @@ pub(super) async fn confirm(
             Ok(servers) => servers,
             Err(response) => return *response,
         };
-        let preview = previewed(t, &read, &servers, &[]);
+        let mut preview = previewed(t, &read, &servers, &[]);
+        // Public servers were not ticked, and are not now.
+        preview.ticked = value("marcados") != "nao";
         let text = t.get("sources-import-none-chosen");
         return page(&state, &session, Some(text), Some(preview));
     };
@@ -257,7 +328,7 @@ fn previewed(
                 let mut server = imported(t, entries.len(), line, entry, name);
                 server
                     .notes
-                    .extend(evidence.map(|known| known_of(t, known)));
+                    .extend(evidence.into_iter().flat_map(|known| known_of(t, known)));
                 new.push(server);
             }
             (Standing::Listed(name), _) => {
@@ -299,15 +370,21 @@ fn previewed(
     }
 }
 
-/// Where a server of the starting list was published, and when it last answered.
-fn known_of(t: &I18n, known: &Evidence) -> String {
+/// Where a server of the starting list was published, when it last answered, and when it
+/// entered the list after the first.
+fn known_of(t: &I18n, known: &Evidence) -> Vec<String> {
     let host = known.published.trim_start_matches("https://");
     let host = host.split('/').next().unwrap_or(host);
     let day = known.checked.map(|day| crate::patrons::shown(t, day));
-    t.get_texts(
+    let place = t.get_texts(
         "sources-starting-known",
         &[("place", host), ("day", day.as_deref().unwrap_or_default())],
-    )
+    );
+    let entered = known.added.map(|day| {
+        let day = crate::patrons::shown(t, day);
+        t.get_with("sources-starting-added", "day", &day)
+    });
+    entered.into_iter().chain([place]).collect()
 }
 
 /// A server that can enter, as the `place`th of the list the confirmation carries.

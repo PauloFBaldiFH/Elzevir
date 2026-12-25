@@ -389,14 +389,14 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     let mut unique = values.clone();
     unique.sort_unstable();
     unique.dedup();
-    // A set is kept in 16 bits.
+    // The places of a set are kept in one number.
     if values.is_empty()
-        || values.len() > 16
+        || values.len() > 24
         || unique.len() != values.len()
         || !values.iter().all(named)
     {
         return Err(format!(
-            "{JSON}: {at}: `options` names one to 16 different values, each a word of ASCII letters and digits"
+            "{JSON}: {at}: `options` names one to 24 different values, each a word of ASCII letters and digits"
         ));
     }
     let default = same_default(value, at, koha_defaults)?;

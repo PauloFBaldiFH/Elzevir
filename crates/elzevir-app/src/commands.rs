@@ -1737,8 +1737,13 @@ impl WriteCommand {
                     && granted.contains(&Permission::DeleteItems)
             }
             Self::Catalog(CatalogCommand::ChangeItemList(change)) if change.needs_circulation() => {
-                granted.contains(&Permission::Cataloguing)
+                crate::item_list::may_change_lists(granted)
                     && granted.contains(&Permission::CirculationBackOffice)
+            }
+            // An account that changes only some fields sends the same command; the writer
+            // then keeps it to those fields (item-batches.md, item 42).
+            Self::Catalog(CatalogCommand::ChangeItemList(_)) => {
+                crate::item_list::may_change_lists(granted)
             }
             // Deleting the records left without Items needs the permission to delete
             // records too, as Koha shows `del_records` only with `edit_catalogue`

@@ -1504,6 +1504,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("record_reports.sql"),
     // 375: the library's own fields on baskets and invoices (purchase-fields.md).
     include_str!("purchase_fields.sql"),
+    // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
+    // column added by `circulation_settings::add_limited_item_fields_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1764,6 +1767,8 @@ const SEVERAL_HOLDS_VERSION: i64 = 370;
 const FIRST_WEEKDAY_VERSION: i64 = 371;
 /// The migration of the mistakes the public reports (W4-11).
 const RECORD_REPORTS_VERSION: i64 = 374;
+/// The migration that adds the fields of an Item a limited account changes.
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2170,6 +2175,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_first_weekday_columns(connection)?;
         }
         RECORD_REPORTS_VERSION => crate::record_reports::add_choice(connection)?,
+        LIMITED_ITEM_FIELDS_VERSION => {
+            crate::circulation_settings::add_limited_item_fields_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

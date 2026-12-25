@@ -10,7 +10,7 @@
 /equipe/acervo/duplicados: merge_records
 /equipe/acervo/erros-apontados: cataloguing
 /equipe/acervo/exemplares: cataloguing
-/equipe/acervo/exemplares/lote: cataloguing delete_items
+/equipe/acervo/exemplares/lote: cataloguing change_item_fields delete_items
 /equipe/acervo/exemplares/numeros: cataloguing
 /equipe/acervo/importacoes: cataloguing
 /equipe/acervo/importar: cataloguing
