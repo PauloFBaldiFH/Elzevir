@@ -463,6 +463,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             }
         },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
+        WriteCommand::RecordReports(_) => as_variant!(output, WriteOutput::RecordReported)
+            .map_or(Touched::Nothing(Untouched::Run), |instance| one(E::Instance, instance.0)),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),

@@ -1018,6 +1018,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_public_records(Arc::clone(store) as _)
+        .with_record_reports(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_oai_sets(Arc::clone(store) as _)

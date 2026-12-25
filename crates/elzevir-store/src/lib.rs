@@ -309,6 +309,7 @@ mod record_defaults;
 mod record_duplicates;
 mod record_lists;
 mod record_merge;
+mod record_reports;
 mod record_use;
 mod registries;
 mod renewal_rehearsal;

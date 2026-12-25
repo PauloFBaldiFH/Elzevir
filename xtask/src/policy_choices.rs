@@ -271,7 +271,21 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
             "{JSON}: {at}: `koha_empty` {name:?} is not one of the `options`"
         ));
     }
-    let same = |found: &str| found == default || (found.is_empty() && empty == Some(default));
+    // The option Koha's "no" (`0`) stands for, where Elzevir's choice says more than yes or no.
+    let off = match value.get("koha_off") {
+        Some(_) => Some(text(value, "koha_off", at)?),
+        None => None,
+    };
+    if let Some(name) = off.filter(|name| !values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_off` {name:?} is not one of the `options`"
+        ));
+    }
+    let same = |found: &str| {
+        found == default
+            || (found.is_empty() && empty == Some(default))
+            || (found == "0" && off == Some(default))
+    };
     if let Some(each) = value.get("koha_defaults") {
         each_default(value, each, at, koha_defaults)?;
     } else if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {

@@ -1,3 +1,6 @@
+-- Undo migration 374 (the mistakes the public reports; the choice's column goes with
+-- `catalog_settings` below).
+DROP TABLE record_reports;
 -- Undo migration 373 (what the desks did while the server was out).
 DROP TABLE offline_lines;
 DROP TABLE offline_files;

@@ -6,6 +6,7 @@
     "catalog.portal.harvest_items": false,
     "catalog.portal.missed_search_days": "180",
     "catalog.portal.opac_on_order": false,
+    "catalog.portal.record_reports": "nobody",
     "circulation.account_messages.password_change_email": true,
     "circulation.account_messages.payment_receipt_email": false,
     "circulation.account_messages.welcome_email": false,
