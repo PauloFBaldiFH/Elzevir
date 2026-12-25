@@ -4451,6 +4451,13 @@ trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
+trail-reports-give = Entregue à instituição como “{ $name }”
+trail-reports-shelve = Posto em outro grupo
+trail-reports-remove = Apagado para todos: “{ $name }”
+trail-reports-group = Grupo de relatórios alterado
+trail-report-about = Histórico do relatório “{ $name }”
+trail-report-gone = Histórico do relatório { $number }, que foi apagado
+trail-report-back = Voltar ao relatório
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
 trail-catalog-change-registry-create = Cadastrada: { $name }
@@ -6900,6 +6907,7 @@ studio-relation-related-work = Obra relacionada
 studio-many-instances = Instâncias
 studio-many-assignments = Obras com este assunto
 studio-field-has-items = Tem exemplares
+studio-field-thesis = Tese, dissertação ou trabalho de conclusão
 studio-field-has-works = Tem obras
 studio-field-has-contributions = Creditado em uma obra
 studio-field-has-assignments = Usado em uma obra
@@ -7191,6 +7199,47 @@ studio-library-added = Relatório adicionado aos favoritos.
 studio-library-removed = Relatório retirado dos favoritos.
 studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
+report-all-title = Relatórios da instituição
+report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-count = { $total ->
+    [one] 1 relatório. Página { $page } de { $pages }.
+   *[other] { $total } relatórios. Página { $page } de { $pages }.
+ }
+report-all-open = Detalhes
+report-all-saved-by = Revisão { $number }, gravada por { $who } em { $when } (UTC).
+report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
+report-all-delete = Apagar este relatório
+report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
+report-all-delete-now = Apagar para todos
+report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
+report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
+report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
+report-all-full = Nada foi gravado: cabem { $most } relatórios aqui, e todos os lugares estão em uso. Apague um primeiro.
+report-group = Grupo
+report-subgroup = Subgrupo
+report-group-any = Qualquer grupo
+report-group-none = Sem grupo
+report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-shelf-title = Onde ele fica
+report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
+report-groups-title = Grupos de relatórios
+report-groups-about = Dar a um grupo o nome de outro junta os dois.
+report-groups-empty = Ainda não há grupos. Um grupo é criado quando um relatório é posto nele.
+report-group-count = { $count ->
+    [0] Nenhum relatório
+    [one] 1 relatório
+   *[other] { $count } relatórios
+ }
+report-group-rename = Renomear
+report-group-delete = Apagar
+report-group-delete-about = Os relatórios dele ficam, sem grupo. Os subgrupos dentro dele também são apagados.
+report-group-delete-now = Apagar o grupo
+report-give-title = Entregar à instituição
+report-give-about = O relatório sai dos seus, com as revisões, e passa a ser de todos. Quem abre o Estúdio de relatórios pode executá-lo, alterá-lo e apagá-lo. Para ficar com um só seu, faça uma cópia.
+report-give-name = Escreva um título de até 100 caracteres.
+report-give-now = Entregar a todos
+studio-saved-by = Gravada por
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
 studio-sharing-note = Confira o título e a definição antes de compartilhar. O destinatário pode salvar uma cópia privada. Revogar o acesso ou salvar uma nova revisão impede novas aberturas. As cópias já feitas ficam com o destinatário.
@@ -7275,6 +7324,7 @@ studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muit
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-record-batch = Alterar registros em lote
 studio-send-library-list = Adicionar a uma lista da biblioteca
+studio-send-record-deletion = Apagar registros em lote
 studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
@@ -7678,6 +7728,15 @@ studio-ready-group-items = Exemplares
 studio-ready-group-loans = Empréstimos
 studio-ready-group-loans-patrons = Empréstimos, com o leitor
 studio-ready-group-patrons = Leitores
+studio-ready-group-census = Censo da Educação Superior (Inep), biblioteca
+studio-ready-group-census-note = Seguem o manual de 2025 do módulo IES. No dia de referência, responda 31 de dezembro do ano do Censo; nos empréstimos, 1º de janeiro e 31 de dezembro. Rode primeiro os títulos a conferir: o que aparece ali não entra em nenhuma das contagens. Assentos, leitores treinados, empréstimos entre bibliotecas e comutação não são registrados no Elzevir: preencha à mão.
+studio-ready-census-day = Dia de referência
+studio-ready-census-printed-books = Censo: títulos de livros impressos
+studio-ready-census-printed-serials = Censo: títulos de periódicos impressos
+studio-ready-census-other-titles = Censo: títulos de outros materiais
+studio-ready-census-online-titles = Censo: títulos eletrônicos
+studio-ready-census-home-loans = Censo: empréstimos domiciliares
+studio-ready-census-titles-to-check = Censo: títulos a conferir antes de contar
 studio-ready-works-by-number = Obras em um intervalo de números
 studio-ready-publication-years = Publicações entre dois anos
 studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
@@ -10352,6 +10411,41 @@ delete-selection-left = { $count ->
     [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
+delete-records-title = Apagar os registros do relatório
+delete-records-confirm = { $count ->
+    [one] Apagar 1 registro
+   *[other] Apagar { $count } registros
+}
+delete-records-kept = { $count ->
+    [one] 1 registro fica
+   *[other] { $count } registros ficam
+}
+delete-records-gone = { $count ->
+    [one] 1 registro do relatório não está mais no acervo.
+   *[other] { $count } registros do relatório não estão mais no acervo.
+}
+delete-records-done = { $count ->
+    [0] Nenhum registro foi apagado
+    [one] 1 registro foi para a lixeira
+   *[other] { $count } registros foram para a lixeira
+}
+delete-records-stayed = { $count ->
+    [one] 1 registro ficou
+   *[other] { $count } registros ficaram
+}
+delete-records-left = { $count ->
+    [one] O acervo parou de responder: 1 registro não foi tentado. Rode o relatório de novo para enviá-lo.
+   *[other] O acervo parou de responder: { $count } registros não foram tentados. Rode o relatório de novo para enviá-los.
+}
+delete-records-changed = Mudou desde a prévia. Rode o relatório de novo antes de apagar.
+delete-records-work-question = Se uma obra ficar sem instâncias, o que acontece com ela?
+delete-records-work-stays = Ela fica, sem instâncias
+delete-records-work-goes = Ela vai junto, e o hub dela fica
+delete-records-work-and-hub-go = Ela vai junto, e também um hub que ficar sem obras
+delete-records-hub-question = Se um hub ficar sem obras, o que acontece com ele?
+delete-records-hub-stays = Ele fica, sem obras
+delete-records-hub-goes = Ele vai junto
+delete-records-bin = Abrir a lixeira
 history-block-deleted = Apagado: { $block }
 
 # Desfazer uma alteração (docs/specs/catalog/undo.md)
