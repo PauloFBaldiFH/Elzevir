@@ -449,6 +449,15 @@ fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// The holds past their last day; `None` when the run failed.
+fn expired_holds(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((cancelled, passed_on)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, passed_on, "holds past their last day cancelled");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
+    }
+}
+
 /// The suspended holds whose day came and were resumed; `None` when the run failed.
 fn suspended_holds(instance: &str, resumed: Option<u64>) {
     if let Some(resumed) = resumed {
@@ -494,12 +503,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::HoldsExpired {
             cancelled,
             passed_on,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, passed_on, "holds past their last day cancelled");
-        }
-        Event::HoldsExpiryFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
-        }
+        } => expired_holds(instance, Some((cancelled, passed_on))),
+        Event::HoldsExpiryFailed => expired_holds(instance, None),
         Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
         Event::SuspendedHoldsFailed => suspended_holds(instance, None),
         Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
