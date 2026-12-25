@@ -411,6 +411,35 @@ impl Carousel {
         count: CarouselCount,
         index: &dyn SearchIndex,
     ) -> Result<Vec<SearchHit>, CarouselError> {
+        self.showcase_picked(address, CarouselTitles::Matching(query), count, index)
+    }
+
+    /// The titles of a Showcase of the most used titles
+    /// (docs/specs/opac/showcases-of-use.md): the first `count` of `instances` that pass
+    /// the carousel's rules. `name` names what was counted and the day, and the titles are
+    /// kept by it until the index commits again.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    pub fn showcase_among(
+        &self,
+        name: &str,
+        instances: &[InstanceId],
+        count: CarouselCount,
+        index: &dyn SearchIndex,
+    ) -> Result<Vec<SearchHit>, CarouselError> {
+        self.showcase_picked(name, CarouselTitles::Among(instances, None), count, index)
+    }
+
+    /// The titles picked from `titles`, kept under `address` until the index commits again.
+    fn showcase_picked(
+        &self,
+        address: &str,
+        titles: CarouselTitles<'_>,
+        count: CarouselCount,
+        index: &dyn SearchIndex,
+    ) -> Result<Vec<SearchHit>, CarouselError> {
         let key = SearchKey {
             cursor: index.cursor()?,
             address: address.to_owned(),
@@ -422,7 +451,7 @@ impl Carousel {
             return Ok(titles.clone());
         }
         let titles = index.carousel(&CarouselPick {
-            titles: CarouselTitles::Matching(query),
+            titles,
             origins: &self.origins,
             limit: usize::from(count.get()),
         })?;

@@ -1518,7 +1518,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_work_networks.sql"),
     // 380: the last discovery of servers to copy records from (copy-cataloging.md, item 41).
     include_str!("server_discovery.sql"),
-    // 381: the choices about the fees of holds (policy-choices.md, item 71), columns added by
+    // 381: whether the OPAC has the page of the most used titles (showcases-of-use.md, item
+    // 5), a column that `popular::add_choice` adds when missing.
+    "SELECT 1;",
+    // 382: the choices about the fees of holds (policy-choices.md, item 71), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
 ];
@@ -1787,9 +1790,11 @@ const RECORD_REPORTS_VERSION: i64 = 374;
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 /// The migration of the Items of one's own branch in the catalog (W4-08).
 const OWN_BRANCH_ITEMS_VERSION: i64 = 378;
+/// The migration of the page of the most used titles (W4-11).
+const POPULAR_VERSION: i64 = 381;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 381;
+const HOLD_FEES_VERSION: i64 = 382;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2212,6 +2217,14 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == SESSION_BRANCH_VERSION {
         crate::circulation_settings::add_session_branch_columns(connection)?;
+    }
+    add_portal_columns(connection, version)
+}
+
+/// The columns of what the public sees and does (docs/specs/opac/).
+fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == POPULAR_VERSION {
+        crate::popular::add_choice(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

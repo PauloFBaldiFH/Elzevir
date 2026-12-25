@@ -468,6 +468,10 @@
     ([mistakes reported](../opac/record-reports.md), item 1), from Koha's
     `OpacCatalogConcerns`, nobody by default. The switch saves `patrons`
     where Koha had it on.
+    Its seventh is `catalog.portal.popular_titles` (item `W4-11`): whether the
+    OPAC has the page of the most borrowed and most held titles
+    ([showcases of use](../opac/showcases-of-use.md), item 5), from Koha's
+    `OpacTopissue`, off by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
