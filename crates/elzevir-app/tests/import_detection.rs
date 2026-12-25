@@ -13,6 +13,7 @@ fn every_format_has_content_evidence() {
         (b"CREATE TABLE `biblio_metadata` (metadata text);", ImportFormat::KohaSqlDump, Evidence::KohaCatalogTables),
         (b"INSERT INTO items (itemnumber) VALUES (1);", ImportFormat::KohaSqlDump, Evidence::KohaCatalogTables),
         (b"CREATE TABLE biblio_metadata (metadata text); CREATE TABLE items (id int); CREATE TABLE borrowers (id int); CREATE TABLE issues (id int); CREATE TABLE systempreferences (name text);", ImportFormat::KohaFullBackup, Evidence::KohaSchemaTables),
+        (b"PGDMP\x01\x10\x00\x04\x08\x01", ImportFormat::Unknown, Evidence::PostgresArchive),
         (b"unrecognized synthetic content", ImportFormat::Unknown, Evidence::Inconclusive),
     ];
     for &(bytes, format, evidence) in examples {

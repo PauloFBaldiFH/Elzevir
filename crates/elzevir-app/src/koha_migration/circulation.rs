@@ -88,6 +88,8 @@ pub struct KohaHold {
     pub pickup: String,
     /// `reservedate`.
     pub placed_on: Date,
+    /// The day it enters the queue, when Koha had it for a later day (holds.md, item 3b).
+    pub starts_on: Option<Date>,
     /// When it was placed, in the library's zone (`reservedate` at midnight).
     pub created_at: String,
     /// Where it stands.
@@ -100,6 +102,13 @@ pub struct KohaHold {
     /// library's zone.
     #[serde(default)]
     pub cancellation_requested_at: Option<String>,
+    /// `expirationdate` of a hold not waiting to be picked up: the day it ends by itself
+    /// (holds.md, item 9a).
+    #[serde(default)]
+    pub ends_on: Option<Date>,
+    /// `patron_expiration_date`, the last day the patron asked for.
+    #[serde(default)]
+    pub wanted_until: Option<Date>,
 }
 
 /// One write of loans and holds.
@@ -321,12 +330,16 @@ fn hold(
     zone: &TimeZone,
     plan: &mut KohaPlan,
 ) -> Option<KohaHold> {
-    let placed_on = date(text(row, "reservedate").as_deref())?;
+    let first_day = date(text(row, "reservedate").as_deref())?;
+    // Koha keeps only the first day. A hold last changed before it was asked for that later
+    // day, and the change is the nearest there is to the day it was placed.
+    let changed_on = date(text(row, "timestamp").as_deref()).filter(|day| *day < first_day);
+    let placed_on = changed_on.unwrap_or(first_day);
+    let starts_on = changed_on.map(|_| first_day);
+    let ends_on = date(text(row, "expirationdate").as_deref());
     let state = match text(row, "found").as_deref() {
         None => {
-            if text(row, "expirationdate").is_some() {
-                plan.holds_with_end += 1;
-            }
+            plan.holds_with_end += usize::from(ends_on.is_some());
             KohaHoldState::Queued(
                 text(row, "priority")
                     .and_then(|place| place.parse().ok())
@@ -337,7 +350,7 @@ fn hold(
         // `P` is a hold set aside and being processed at the desk: it waits there.
         Some(_) => KohaHoldState::Waiting {
             since: date(text(row, "waitingdate").as_deref()).unwrap_or(placed_on),
-            until: date(text(row, "expirationdate").as_deref()),
+            until: ends_on,
         },
     };
     if !matches!(state, KohaHoldState::Queued(_)) && item.is_none() {
@@ -366,7 +379,10 @@ fn hold(
             .ok()?
             .to_string(),
         placed_on,
+        starts_on,
         state,
+        ends_on: ends_on.filter(|_| !matches!(state, KohaHoldState::Waiting { .. })),
+        wanted_until: date(text(row, "patron_expiration_date").as_deref()),
         suspended,
         cancellation_requested_at: None,
     })

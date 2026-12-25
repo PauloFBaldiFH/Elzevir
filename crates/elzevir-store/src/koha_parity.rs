@@ -122,7 +122,7 @@ fn answer(
         due,
         fine_cents: fine,
         renewal: renewal_answer(renewal.as_ref().copied()).to_owned(),
-        hold_on_return: hold_on_return(connection, rules, item, asked.policy)?,
+        hold_on_return: hold_on_return(connection, rules, item, (asked.now, asked.policy))?,
     }))
 }
 
@@ -132,7 +132,7 @@ fn hold_on_return(
     connection: &Connection,
     rules: &[CirculationRule],
     item: i64,
-    policy: &CirculationPolicy,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<String> {
     let returned = connection.query_row(
         "SELECT home_branch, holding_branch, policy_id, instance_id
@@ -150,7 +150,13 @@ fn hold_on_return(
             })
         },
     )?;
-    let Some(hold) = hold_at_checkin(connection, rules, &returned, policy)? else {
+    let Some(hold) = hold_at_checkin(
+        connection,
+        rules,
+        &returned,
+        (policy.holds_counted_until(now.date()), policy),
+    )?
+    else {
         return Ok(hold_answer(None));
     };
     let state = match hold.found {

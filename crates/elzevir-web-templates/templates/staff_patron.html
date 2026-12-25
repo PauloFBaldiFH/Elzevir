@@ -48,7 +48,7 @@
       <span class="situation-operation">{{ line.operation }}</span>
       <span class="situation-fact">{{ line.fact }}</span>
       {% match line.action %}
-      {% when SituationAction::Lift(restrictions) %}{% for restriction in restrictions %}<span class="situation-restriction">{{ restriction.text }}{% match restriction.lift %}{% when RestrictionLift::Kind(kind) %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ kind }}">{{ t.get("restriction-lift") }}</button>{% when RestrictionLift::Placed(placed) %} <a class="situation-action" href="/equipe/leitores/{{ id }}/restricoes#restriction-{{ placed }}">{{ t.get("restriction-lift") }}</a>{% endmatch %}</span>{% endfor %}
+      {% when SituationAction::Lift(restrictions) %}{% for restriction in restrictions %}<span class="situation-restriction">{{ restriction.text }}{% match restriction.lift %}{% when RestrictionLift::Kind(kind) %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ kind }}">{{ t.get("restriction-lift") }}</button>{% when RestrictionLift::Placed(placed) %} <a class="situation-action" href="/equipe/leitores/{{ id }}/restricoes#restriction-{{ placed }}">{{ t.get("restriction-lift") }}</a>{% when RestrictionLift::Reversal(discharge) %} <a class="situation-action" href="/equipe/leitores/{{ id }}/quitacao#discharge-{{ discharge }}">{{ t.get("restriction-lift") }}</a>{% endmatch %}</span>{% endfor %}
       {% when SituationAction::RenewEnrolment %}<button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ warnings.renew }}</button>
       {% when SituationAction::Pay %}<a class="situation-action" href="/equipe/leitores/{{ id }}?secao=conta#account-title" data-section-to="conta" data-section-focus="account-amount">{{ t.get("patron-situation-pay") }}</a>
       {% when SituationAction::None %}
@@ -175,7 +175,7 @@
   {% for hold in holds %}
     <li class="hold">
       <span class="hold-title">{{ hold.title }}</span>
-      <span class="hold-meta">{{ hold.status }}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
+      <span class="hold-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
       {% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
       {% endif %}{% if let Some(href) = hold.queue %}<a href="{{ href }}" data-no-prefetch aria-label="{{ t.get_with("holds-queue-link-row", "title", hold.title) }}">{{ t.get("holds-queue-link") }}</a>
       {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
@@ -210,6 +210,10 @@
     <label><input form="patron-holds-form" type="radio" name="level" value="item"> {{ t.get("holds-level-item") }}</label>
     <label for="hold-pickup">{{ t.get("holds-pickup-label") }}</label>
     <select form="patron-holds-form" id="hold-pickup" name="pickup">{% if let Some((value, name)) = pickup_of_item %}<option value="{{ value }}" selected>{{ name }}</option>{% endif %}{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected && pickup_of_item.is_none() %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
+    {% if hold_later %}<label for="hold-first-day">{{ t.get("holds-first-day") }}</label>
+    <input form="patron-holds-form" type="date" id="hold-first-day" name="first-day">
+    {% endif %}<label for="hold-last-day">{{ t.get("holds-last-day") }}</label>
+    <input form="patron-holds-form" type="date" id="hold-last-day" name="last-day">
     <button form="patron-holds-form" type="submit" name="op" value="place">{{ t.get("holds-place") }}</button>
   </fieldset>{% endif %}
 </section>

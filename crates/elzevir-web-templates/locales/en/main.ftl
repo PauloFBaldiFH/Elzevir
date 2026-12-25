@@ -32,6 +32,11 @@ bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
 bar-advanced = Advanced search
+bar-suggestions = Suggestions
+bar-suggestions-count = { $count ->
+    [one] 1 suggestion. The down arrow chooses it.
+   *[other] { $count } suggestions. The down arrow chooses one.
+}
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
@@ -2045,9 +2050,29 @@ draft-wrong-certificate = Not asked: the server’s certificate is not valid. Wh
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
+draft-lines = Records found
+draft-line-sources = { $records } records from { $sources ->
+    [one] 1 source
+   *[other] { $sources } sources
+}
+draft-completeness = Completeness { $points } of { $most }
+draft-has-contributors = { $count ->
+    [one] 1 contributor
+   *[other] { $count } contributors
+}
+draft-has-subjects = { $count ->
+    [one] 1 subject
+   *[other] { $count } subjects
+}
+draft-has-edition = edition
+draft-has-language = language
+draft-has-extent = extent
+draft-has-classification = classification
+draft-has-rules = description rules
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
+draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
@@ -2132,6 +2157,107 @@ import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
 import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
+past-imports-title = Imports of records
+past-imports-hint = Each import has a number, which also appears in the history of the records. Open one to see what it did, or to undo it.
+past-imports-koha = The switch from Koha is not here: it is undone by going back to the backup made before it. Neither are the imports made before imports had numbers.
+past-imports-found = { $count ->
+    [0] No import yet
+    [one] { $count } import
+   *[other] { $count } imports
+}
+past-imports-number = Import
+past-imports-from = Where from
+past-imports-made = Made
+past-imports-state = Result
+past-imports-open = See the imports already made, or undo one
+past-import-title = Import { $number }
+past-import-way-file = File
+past-import-way-prepared = File checked before importing
+past-import-way-recipe = Import recipe
+past-import-way-mixed = Set of files
+past-import-origin = { $what } (from { $origin })
+past-import-by-command = On { $when }, by a command on the server
+past-import-state-done = { $count ->
+    [one] { $count } record entered or changed
+   *[other] { $count } records entered or changed
+}
+past-import-state-open = { $count ->
+    [one] Not ended; { $count } record entered or changed
+   *[other] Not ended; { $count } records entered or changed
+}
+past-import-state-undoing = { $count ->
+    [one] Being undone; { $count } record had entered or changed
+   *[other] Being undone; { $count } records had entered or changed
+}
+past-import-state-undone = { $count ->
+    [one] Undone; { $count } record had entered or changed
+   *[other] Undone; { $count } records had entered or changed
+}
+past-import-created = { $count ->
+    [one] { $count } record created
+   *[other] { $count } records created
+}
+past-import-written-over = { $count ->
+    [one] { $count } record that was already in the catalog changed
+   *[other] { $count } records that were already in the catalog changed
+}
+past-import-read = { $count ->
+    [one] { $count } record in the file
+   *[other] { $count } records in the file
+}
+past-import-open = This import did not end: it stopped midway, or is still going on. Undoing it ends it.
+past-import-midway = { $count ->
+    [one] The undoing stopped midway: { $count } record is still to be looked at. Undo again to go on from there.
+   *[other] The undoing stopped midway: { $count } records are still to be looked at. Undo again to go on from there.
+}
+past-import-undoing = Undoing…
+past-import-refresh = See how far it is
+past-import-undo = Undo this import…
+past-import-undo-title = Undo import { $number }
+past-import-undone-who = Undone by { $who }, on { $when }
+past-import-back = { $count ->
+    [0] No record went back
+    [one] { $count } record was undone
+   *[other] { $count } records were undone
+}
+past-import-left-title = Records that stayed
+past-import-stay-title = Records that will stay as they are
+past-import-shown = The first { $shown } of { $count }:
+past-import-goes = { $count ->
+    [one] { $count } record goes to the bin, with its items
+   *[other] { $count } records go to the bin, with their items
+}
+past-import-restores = { $count ->
+    [one] { $count } record is again as it was before the import
+   *[other] { $count } records are again as they were before the import
+}
+past-import-undo-hint = What the import created and no other record uses goes too: authorities, terms, locations and collections.
+past-import-undo-do = { $count ->
+    [one] Undo { $count } record
+   *[other] Undo { $count } records
+}
+past-import-undo-none = No record of this import can be undone now.
+past-import-undo-cancel = Back to the import
+past-import-undo-stopped = The undoing stopped midway. The records already undone stay so. The button goes on with the others.
+past-import-why-gone = It is no longer in the catalog
+past-import-why-merged = It was merged into another record
+past-import-why-changed = Someone changed it after the import
+past-import-why-other-items = It has items the import did not bring
+past-import-why-on-hold = Patrons wait for it
+past-import-why-barcode-taken = Another item now has the barcode it had
+past-import-why-place-missing = The branch or the policy it had no longer exists
+past-import-why-partly = Undone, but something it named no longer exists
+past-import-why-item-on-loan = An item is on loan
+past-import-why-item-fills-hold = An item is set aside for a hold
+past-import-why-item-has-holds = An item has holds
+past-import-why-item-linked = Another description names an item of it
+past-import-why-item-last-item-for-hold = Patrons wait for its last item
+past-import-why-item-in-transit = An item is on its way to another branch
+past-import-why-kept-subscription = It has a subscription
+past-import-why-kept-host-or-part = Another record is part of it, or it is part of another record
+past-import-why-kept-deposit = It has a deposit of digital files
+past-import-why-kept-linked = Another description names it
+past-import-why-kept-order = It is on an order
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -3049,6 +3175,30 @@ choice-on-site-checkouts = Does the desk lend items to be used inside the librar
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
 choice-record-local-use-search = local use, in-house use, return, statistics, RecordLocalUseOnReturn
+choice-later-day = Can a hold be placed for a later day, to enter the queue then?
+choice-later-day-search = hold, future, later, date, start, first day, AllowHoldDateInFuture
+choice-patrons-choose-later-day = Can patrons choose that later day too, in the OPAC and the API? It needs the answer above to be yes
+choice-patrons-choose-later-day-search = hold, future, later, date, start, patron, OPAC, OPACAllowHoldDateInFuture
+choice-required-days = Which days must a patron give when placing a hold?
+choice-required-days-OFF = Neither
+choice-required-days-start = The first day, where patrons can choose it
+choice-required-days-end = The last day
+choice-required-days-both = Both
+choice-required-days-search = hold, mandatory, required, date, first day, last day, OPAC, OPACMandatoryHoldDates
+choice-count-days-ahead = How many days before its first day does a hold already count when an Item is returned and on the list of holds to pull?
+choice-count-days-ahead-search = hold, future, ahead, days, return, pull, ConfirmFutureHolds
+choice-later-day-blocks-renewal = Does a hold on that very Item also stop its renewal as many days ahead?
+choice-later-day-blocks-renewal-search = hold, future, renewal, renew, block, FutureHoldsBlockRenewals
+choice-default-end = Does a hold still in the queue end by itself after a time?
+choice-default-end-search = hold, queue, end, expire, expiration, date, DefaultHoldExpirationdate
+choice-default-end-after = After how many days, weeks, months or years? Zero means it never ends
+choice-default-end-after-search = hold, queue, end, expire, time, period, DefaultHoldExpirationdatePeriod
+choice-default-end-unit = What is that time counted in?
+choice-default-end-unit-days = Days
+choice-default-end-unit-weeks = Weeks
+choice-default-end-unit-months = Months
+choice-default-end-unit-years = Years
+choice-default-end-unit-search = hold, queue, end, expire, unit, days, weeks, months, years, DefaultHoldExpirationdateUnitOfTime
 choice-default-pickup = Which pickup branch does a hold placed by the staff start with?
 choice-default-pickup-loggedinlibrary = The branch where the staff member works
 choice-default-pickup-homebranch = The home branch of the Item
@@ -3899,7 +4049,7 @@ notice-center-runs = { $late ->
    *[other] Daily runs: { $late } have not gone through today.
 }
 notice-center-run-never = Has never run.
-notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
+notice-center-run-waiting-stay = It ends the holds past their last day in the queue. A hold waiting to be picked up stays until the staff cancel it; the library turns that on in the policy choices.
 notice-center-run-off-choice = Off in this library: the number of days is zero. Whoever administers the library turns it on under Administration, Policy choices.
 notice-center-run-on = Last ran on { $date }.
 notice-center-run-queued = Last ran on { $date }: { $count ->
@@ -4255,6 +4405,12 @@ calendar-error-hours = The hours of { $weekday } were not saved: write the times
 calendar-error-dates = These dates do not make a range: the last day comes before the first, the day does not exist, or the range is longer than a year.
 
 checkout-error-unknown-barcode = No item has this barcode.
+hold-error-first-day-past = The first day chosen for the hold has already gone by. Choose today or a later day, or leave it empty.
+hold-error-later-day-not-allowed = The library takes no hold for a later day. Source: Policy choices, group "Holds". Leave the first day empty, or change that choice.
+hold-error-last-before-first = The last day chosen for the hold comes before the first one. Change one of the two.
+hold-error-first-day-missing = The library asks for the first day of the hold. Choose it and place the hold again.
+hold-error-last-day-missing = The library asks for the last day of the hold. Choose it and place the hold again.
+checkout-error-hold-last-day = The last day chosen for the hold has already gone by. Choose today or a later day, or leave it empty.
 checkout-error-unknown-patron = This patron does not exist.
 checkout-error-impossible = This item cannot be lent to this patron.
 checkout-error-needs-confirmation = This checkout needs your confirmation.
@@ -5280,10 +5436,12 @@ patron-restricted-type = Type: { $type }.
 patron-restricted-reason = Reason: { $reason }
 patron-restricted-placed-by = Placed by { $login } on { $date }.
 patron-restricted-placed = Placed on { $date }.
+patron-restricted-closing = Record closed with a discharge: no loans or holds until the closing is reversed.
 restriction-error-reason = Write the reason: a restriction is placed or lifted with one.
 restriction-error-long = The text is too long: write at most 500 characters.
 restriction-error-ended = That day has already come, so the restriction would stop nothing. Choose a later day, or leave it empty until the staff lift it.
 restriction-error-gone = That restriction is no longer there; reload the page.
+restriction-error-closing = This restriction came with the closing of the record. To lift it, reverse the closing, on the Discharge page of the patron.
 patron-methods-title = Payment methods from patrons
 patron-methods-hint = What the desk chooses from when it receives a payment, such as cash, card or Pix. A method renamed or removed leaves the payments already received with the name they had. The methods vendors are paid by are a separate list, in Acquisitions.
 patron-methods-empty = There are no methods yet. Payments are received without stating one.
@@ -5337,6 +5495,7 @@ restrictions-title = Restrictions
 restrictions-place-link = Restrict this patron, or lift a restriction
 restrictions-none = No restriction holds today.
 restrictions-lift-on-record = A rule made it: lift it in the Situation of the record.
+restrictions-lift-by-reversal = It came with the closing of the record: reverse the closing.
 restrictions-lift-reason = Why it is lifted
 restrictions-place-title = Restrict this patron
 restrictions-hint = A restricted patron cannot borrow or place holds, and renews only if the library lets restricted patrons renew.
@@ -6037,6 +6196,12 @@ holds-level-item = This item
 holds-pickup-label = Pick up at
 holds-pickup-item-home = The home branch of the Item
 holds-pickup-item-holding = The branch where the Item is
+holds-first-day = First day it is wanted (optional)
+holds-first-day-required = First day it is wanted
+holds-last-day = Last day it is still wanted (optional)
+holds-last-day-required = Last day it is still wanted
+holds-starts = from { $date }
+holds-ends = until { $date }
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
@@ -6776,6 +6941,8 @@ trail-circ-settle-return-claim-lost = Return the patron claimed: the item was gi
 trail-circ-settle-return-claim-withdrawn = Return the patron claimed: recorded by mistake and withdrawn
 trail-circ-settle-return-claim-brought = Return the patron claimed: the patron brought the item
 trail-circ-issue-discharge = Discharge issued, on the date
+trail-circ-close-with-discharge = Discharge issued and record closed
+trail-circ-reverse-discharge = Discharge reversed
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -6788,6 +6955,14 @@ notice-loan-note-body = { $name } wrote a note about “{ $title }” ({ $barcod
     The patrons’ notes on loans are listed under Circulation.
 opac-hold-unavailable = This record cannot be held online.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
+opac-hold-first-day-hint = The hold keeps its place in the queue, and no copy is set aside for you before then.
+opac-hold-first-day-past = The first day has already gone by; choose today or a later day.
+opac-hold-first-day-missing = Choose the first day you want it.
+opac-hold-later-day-not-allowed = The library takes no hold for a later day; leave the first day empty.
+opac-hold-last-before-first = The last day comes before the first one; change one of the two.
+opac-hold-last-day-missing = Choose the last day you still want it.
+opac-hold-last-day-hint = If no copy is free by then, the hold ends by itself.
+opac-hold-last-day-past = The last day has already gone by; choose today or a later day.
 opac-hold-unknown = This hold was not found on your account.
 opac-hold-restricted = While a restriction holds, holds are placed at the library desk.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
@@ -6869,6 +7044,7 @@ opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-restricted-closing = Your record at the library was closed on { $date }, with the statement that you owed nothing. To borrow again, talk to the library.
 opac-suspension-ask = Ask the library for the reason.
 opac-suspension-late = You returned on { $returned } an item due on { $due }, { $late ->
     [one] 1 day late.
@@ -7247,6 +7423,34 @@ discharges-title = Discharge
 discharges-record-link = Issue the discharge, the statement that this patron owes nothing
 discharges-on-date-title = Statement on the date
 discharges-on-date-hint = It says that today the patron has no loans and owes nothing. Nothing else changes: they go on borrowing.
+discharges-closing-title = Close the record
+discharges-closing-hint = For a patron who leaves the library: graduation, transfer, moving away. It issues the same statement and closes the record, all at once:
+discharges-closing-holds = { $count ->
+    [one] The hold is cancelled, without a notice. It does not come back, even if the closing is reversed.
+   *[other] The { $count } holds are cancelled, without a notice. They do not come back, even if the closing is reversed.
+}
+discharges-closing-restricts = The patron no longer borrows or places holds, until the closing is reversed.
+discharges-closing-enrolment = The enrolment, valid until { $date }, ends today.
+discharges-closing-confirm = The patron is leaving the library
+discharges-close = Close the record and issue the statement
+discharges-closing-unconfirmed = Nothing changed. To close the record, check "The patron is leaving the library" and send it again.
+discharges-closed = Record closed and statement issued. Print it below.
+discharges-closed-now = The record is closed.
+discharges-closed-by = Closed by { $login } on { $date }.
+discharges-closed-on = Closed on { $date }.
+discharges-closed-hint = While the closing holds, no other statement is issued. If the patron came back, or it was a mistake, reverse the closing below.
+discharges-closed-already = The statement was not issued: the record is already closed.
+discharges-reversal-reason = Why it is reversed
+discharges-reversal-on-date = Reversing it makes its code no longer valid. Nothing else changes.
+discharges-reversal-closing = Reversing it makes its code no longer valid and takes the restriction off. The enrolment ends again on the day it did before, unless it was renewed since. The cancelled holds do not come back.
+discharges-reverse = Reverse the statement
+discharges-reversed = Statement reversed.
+discharges-reversed-by = Reversed by { $login } on { $date }.
+discharges-reversed-on = Reversed on { $date }.
+discharges-reversed-already = It was already reversed, and nothing changed now.
+discharges-unknown = This statement no longer exists. Open the page again.
+discharges-reason-required = Write the reason: a statement is reversed only with one.
+discharges-reason-long = The reason is too long: write at most 500 characters.
 discharges-warnings = None of this stops the statement, but check it first:
 discharges-warn-credit = The patron has { $amount } of unused credit.
 discharges-warn-guarantees = The patrons they are the guarantor of owe { $amount }.
@@ -7259,6 +7463,7 @@ discharges-warn-restrictions = { $count ->
    *[other] The patron has { $count } restrictions in force.
 }
 discharges-issue = Issue the statement on the date
+discharges-stopped-title = What stops the statement
 discharges-stopped = The library issues the statement only to a patron with no loans and no debt. What stops it now:
 discharges-stopped-loans = { $count ->
     [one] 1 item on loan
@@ -7338,13 +7543,15 @@ found-item-paid-long-ago = No money was given back: the replacement was paid { $
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
-import-postgres-file = PostgreSQL text dump
+import-postgres-file = PostgreSQL dump (text or custom format)
 import-postgres-inventory = Inspect PostgreSQL tables
 import-pg-table = Source table
 import-pg-columns = COPY columns
 import-pg-rows = Rows
 import-pg-nulls = Null fields
 import-pg-empty = Empty fields
+import-pg-large-objects = Large objects not read
+import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
 import-source-set = Source set
 import-source-files = Files from the same source installation
@@ -7433,7 +7640,36 @@ import-recipe-ignore = Ignore: keep nothing of this column
 import-recipe-download = Download the saved recipe
 import-recipe-columns = Destination of each column
 import-recipe-header = Header
-import-recipe-apply = Rehearse with these destinations
+import-recipe-apply = Rehearse with these choices
+import-recipe-diagnosis = Column diagnosis
+import-recipe-diagnosis-help = What the rehearsal saw in each column with a destination or in a key, before you decide. A cleaning step changes only how the value is read; the file you sent stays as it is.
+import-recipe-column-values = Filled values
+import-recipe-column-findings = What was seen
+import-recipe-column-step = Cleaning
+import-recipe-column-key = Key only
+import-recipe-column-first = first in row
+import-recipe-column-refused = Refused by the destination
+import-recipe-column-refused-before = Refused without the cleaning
+import-recipe-column-cleaned = Rewritten by the cleaning
+import-recipe-column-several = More than one value where one fits
+import-recipe-column-blank = Blank
+import-recipe-column-blank-required = Blank, but required
+import-recipe-column-spaced = With spaces around the value
+import-recipe-form-plain = Digits only
+import-recipe-form-separated = Digits with separators
+import-recipe-form-iso = Date as year-month-day
+import-recipe-form-day-first = Date with the day first
+import-recipe-form-month-first = Date with the month first
+import-recipe-form-day-or-month-first = Date with the day or the month first
+import-recipe-form-year-first = Date with the year first, in another spelling
+import-recipe-form-other = In another form
+import-recipe-step-none = No cleaning
+import-recipe-step-trim = Remove spaces around the value
+import-recipe-step-identifier = Remove hyphens, spaces and full stops from numbers
+import-recipe-step-date-dmy = Read dates as day, month, year
+import-recipe-step-date-mdy = Read dates as month, day, year
+import-recipe-step-date-ymd = Read dates as year, month, day
+import-recipe-step-left = refused values left:
 import-recipe-canonical = Recipe in canonical form
 import-recipe-again = Rehearse again
 import-recipe-write = Write to catalog
@@ -8076,6 +8312,30 @@ studio-field-open-loan-count = Items on loan now
 studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
+studio-entity-movement = Circulation movement
+studio-many-movements = Circulation movements
+studio-many-patrons = Patrons
+studio-field-branch-granted = One of my report branches
+studio-field-patron-category-id = Patron category number
+studio-field-movement-kind = Movement
+studio-field-happened-on = Happened on
+studio-field-happened-at = Happened on, with the time
+studio-field-happened-hour = Hour it happened
+studio-field-renewed-by = Renewed by
+studio-relation-movement-branch = Branch of the movement
+studio-movement-checkout = Checkout
+studio-movement-return = Return
+studio-movement-renewal = Renewal
+studio-movement-in-house = In-house use
+studio-renewed-by-staff = Staff, at a desk
+studio-renewed-by-patron = The patron, on the OPAC or by the API
+studio-renewed-by-self-check = The patron, at a self-check machine
+studio-renewed-by-automatic = Automatic renewal
+studio-renewed-imported = Brought from another system
+studio-entity-patron-field-value = Additional field of a patron
+studio-field-patron-field-value-id = Additional field value number
+studio-field-patron-field = Additional field
+studio-field-patron-field-value = Value of the additional field
 studio-entity-hold = Hold
 studio-many-holds = Holds
 studio-field-hold-id = Hold number
@@ -8088,6 +8348,8 @@ studio-field-item-level = For one item
 studio-field-suspended-until = Suspended until
 studio-field-waiting-since = Waiting since
 studio-field-pickup-by = Pickup by
+studio-field-hold-starts-on = First day it is wanted
+studio-field-hold-wanted-until = Last day it is still wanted
 studio-field-cancel-requested = Patron asked to cancel
 studio-field-hold-ended-on = Ended on
 studio-field-hold-ended-at = Ended at
@@ -8762,6 +9024,46 @@ studio-ready = Ready reports
 studio-ready-hint = Each opens as a copy saved in My reports, ready to run.
 studio-ready-authors = Titles by author
 studio-ready-publishers = Publishers with the most titles
+studio-ready-circulation = Checkouts, returns, renewals, and in-house uses by branch
+studio-ready-patrons = Registered and active patrons by category
+studio-ready-from = From
+studio-ready-to = To
+studio-ready-branches = Branches
+studio-ready-since = Active if they borrowed since
+studio-ready-registered = Registered patrons
+studio-ready-active = Active patrons
+studio-ready-group-catalog = Catalog
+studio-ready-group-items = Items
+studio-ready-group-loans = Loans
+studio-ready-group-loans-patrons = Loans, with the patron
+studio-ready-group-patrons = Patrons
+studio-ready-works-by-number = Works in a range of numbers
+studio-ready-publication-years = Publications between two years
+studio-ready-items = Every Item, newest accession first
+studio-ready-items-in-full = Every Item in full
+studio-ready-items-on-the-shelf = Items between two call numbers
+studio-ready-items-without-barcode = Items with no barcode
+studio-ready-items-not-seen = Items not seen since a day
+studio-ready-withdrawn-items = Withdrawn Items
+studio-ready-checkouts-by-day = Checkouts of each day, Monday to Friday
+studio-ready-titles-by-loans = Titles by returned loans
+studio-ready-titles-on-loan = The 20 titles most on loan now
+studio-ready-titles-on-loan-with-author = The 50 titles most on loan now, with the author
+studio-ready-open-loans = Open loans
+studio-ready-open-loans-with-field = Open loans, with an additional field of the patron
+studio-ready-overdue-loans = Overdue loans, longest first
+studio-ready-due-today = Loans due today
+studio-ready-lent-today = Checkouts made today
+studio-ready-lent-today-by-material = Checkouts made today, of one material
+studio-ready-returned-loans = Returned loans, latest first
+studio-ready-loan-history = Every loan, open and returned
+studio-ready-latest-renewals = The 200 latest renewals
+studio-ready-patrons-by-enrolment = Patrons by day of enrolment
+studio-ready-patrons-by-loans = The 10 patrons with the most returned loans
+studio-ready-patrons-who-owe = The 50 patrons who owe the most
+studio-ready-holds-from-patrons = Holds patrons placed themselves
+studio-ready-not-seen-since = Not seen since
+studio-ready-additional = Additional field
 studio-ready-not-saved = The report was not saved. My reports already has one with this title, which you can open there, or already has 100 reports, the most it holds.
 studio-templates = Report templates
 studio-patrons = Registered and active patrons
@@ -9310,6 +9612,7 @@ staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
 staff-permission-reorder_holds = Reorder a hold queue
 staff-permission-issue_discharges = Issue the discharge of a patron
+staff-permission-reverse_discharges = Reverse the discharge of a patron
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
 staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
@@ -9378,6 +9681,7 @@ staff-permission-about-report_export = In Report Studio, downloads the rows of a
 staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by title, and places, cancels and suspends holds on the patron's record.
 staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
 staff-permission-about-issue_discharges = On the patron record, issues and prints the statement that the patron has no loans and owes nothing. Goes together with Operate the desk, which opens the record.
+staff-permission-about-reverse_discharges = On the patron record, takes back a statement that the patron owes nothing, with a reason. If it closed the record, the patron may borrow again. Goes together with Operate the desk, which opens the record.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
 staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.
@@ -9983,8 +10287,8 @@ bin-period-past = { $count ->
    *[other] { $count } deletions are past the period.
 }
 bin-period-batches = { $count ->
-    [one] 1 change in many records is past it too.
-   *[other] { $count } changes in many records are past it too.
+    [one] 1 change in many records or import is past it too.
+   *[other] { $count } changes in many records and imports are past it too.
 }
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
@@ -10009,12 +10313,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
 }
 bin-past-batches = { $count ->
-    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
-   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+    [one] 1 change in many records or import is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records and imports are past the period too. Afterwards they can no longer be undone; the records stay as they are.
 }
 bin-past-emptied = { $count ->
-    [one] 1 change in many records can no longer be undone.
-   *[other] { $count } changes in many records can no longer be undone.
+    [one] 1 change in many records or import can no longer be undone.
+   *[other] { $count } changes in many records and imports can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
@@ -14676,6 +14980,8 @@ inspect-next = Next page
 inspect-failure = Could not load the table. Try again or check your session.
 inspect-origin-file = Source: startup file. Line numbers refer to that file.
 inspect-origin-managed = Source: saved version { $version } (revision { $revision }), { $source }, edition { $edition }. Line numbers refer to the saved version.
+inspect-origin-system = Notation system: { $system }, declared by the library.
+inspect-origin-no-system = The library did not declare a notation system for this version.
 inspect-origin-shadow = This saved version replaces the section with the same name in the startup file, which generation no longer reads.
 inspect-unverified = The selected saved version failed verification. Generation refuses profiles that use this section. Ask an administrator to check the author table history.
 author-table-default-section = the default section
@@ -14739,6 +15045,11 @@ tp-publication = Publish as a version
 tp-publication-help = Publishing saves the file as a new version of the chosen section, which generation reads from then on. Earlier versions stay saved and can be selected again. Saved Items keep their call numbers.
 tp-source = Source of the table
 tp-edition = Edition or local revision
+table-system-none = Not declared
+table-system-pha = PHA (Heloísa de Almeida Prado)
+table-system-cutter-sanborn = Cutter-Sanborn
+tp-system = Notation system
+tp-system-hint = Say which system your copy follows. Elzevir records what you declare and does not check the table against the printed edition.
 tp-review = Review for publication
 tp-publish = Publish this version
 tp-publish-confirm = Publish the reviewed file to the section shown? Generation reads it at once, previews made before are refused on apply, and saved Items keep their call numbers.
@@ -14749,6 +15060,7 @@ versions-revision = revision
 versions-version = Version
 versions-source = Source
 versions-edition = Edition
+versions-system = Notation system
 versions-digest = Fingerprint
 versions-state = In use
 versions-baseline = startup file before takeover

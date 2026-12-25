@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod bar_suggestions;
+pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
@@ -149,6 +151,7 @@ mod staff_order_file;
 mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
+mod staff_past_imports;
 mod staff_patrons;
 mod staff_preferences;
 mod staff_print_images;
@@ -211,11 +214,11 @@ pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, Notice
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
-    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
-    RegistrationValues,
+    HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
+    OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
+    OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
+    OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -370,9 +373,10 @@ pub use staff_import::{
     ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
     ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
     JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeItemsView,
-    RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow,
-    RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
+    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
+    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
+    SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -433,6 +437,9 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
+pub use staff_past_imports::{
+    PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
+};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
@@ -474,16 +481,16 @@ pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
-    RelatorList, StartOption,
+    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, NewRecordForm, OriginLine,
+    RecordForm, RelationChoice, RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
-    ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation, StudioDictionary,
-    StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
+    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReadyGroup, ReportChart,
+    ReportHistory, ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation,
+    StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};

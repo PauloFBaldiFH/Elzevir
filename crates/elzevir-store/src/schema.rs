@@ -1396,6 +1396,17 @@ const MIGRATIONS: &[&str] = &[
     // 337: the statements that a patron owes nothing (discharge.md), and the columns of
     // their choices, added by `circulation_settings::add_discharge_columns` when missing.
     include_str!("discharges.sql"),
+    // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    include_str!("loan_renewals.sql"),
+    // 339: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // `circulation_settings::add_hold_end_columns`,
+    // `circulation_settings::add_later_hold_columns`.
+    "",
+    // 340: what each version of this installation had (what-changed.md, items 1 to 5).
+    include_str!("what_changed.sql"),
+    // 341: the declared notation system of an author table version (call-number.md,
+    // section 20), a column added by `author_tables::add_system_column` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1524,6 +1535,8 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
+/// The migration that keeps each renewal of a loan (RS4-06).
+const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1616,6 +1629,10 @@ const DEFAULT_PICKUP_VERSION: i64 = 334;
 const WRITTEN_FORMS_VERSION: i64 = 335;
 /// The migration of the statements that a patron owes nothing (Q-01).
 const DISCHARGE_VERSION: i64 = 337;
+/// The migration that adds the days of a hold.
+const HOLD_DAYS_VERSION: i64 = 339;
+/// The migration that adds the declared system of author table versions (CN-05).
+pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1863,6 +1880,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
+        LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
@@ -1970,6 +1988,11 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_default_pickup_column(connection)?;
         }
         WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
+        HOLD_DAYS_VERSION => {
+            crate::circulation_settings::add_hold_end_columns(connection)?;
+            crate::circulation_settings::add_later_hold_columns(connection)?;
+        }
+        TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
         _ => {}
     }
     Ok(())

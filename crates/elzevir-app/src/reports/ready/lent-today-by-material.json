@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "questions": [{"name": "material"}],
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "patron.name"},
+        {"field": "patron.card_number"},
+        {"field": "item.instance.title"},
+        {"field": "item.barcode"},
+        {"field": "issued_at"}
+      ],
+      "order": [{"by": "issued_at", "descending": true}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "issued_on", "is": {"equal": {"today": 0}}}},
+      {
+        "where": {"field": "item.instance.content", "is": {"equal": {"question": "material"}}}
+      }
+    ]
+  }
+}

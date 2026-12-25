@@ -345,6 +345,8 @@ pub struct DraftAnswer<'a> {
     pub t: &'a I18n,
     /// What the source answered.
     pub outcome: DraftOutcome,
+    /// Its drafts, joined with those of the other sources of the search.
+    pub joined: Option<JoinedLines>,
 }
 
 /// What one source answered, as the station shows it.
@@ -362,6 +364,8 @@ pub enum DraftOutcome {
         missing: u32,
         /// When it came, for an answer kept from an earlier search.
         kept: Option<String>,
+        /// The fields the server does not search by, in words.
+        loosened: Option<String>,
         /// The next page, when there is one.
         next_page: Option<u32>,
     },
@@ -369,11 +373,50 @@ pub enum DraftOutcome {
     Nothing {
         /// When it said so, for an answer kept from an earlier search.
         kept: Option<String>,
+        /// The fields the server does not search by, in words.
+        loosened: Option<String>,
     },
     /// No answer in time.
     NoResponse(String),
     /// The source refused, with its message.
     Refused(String),
+}
+
+/// The lines of a search that an answer changed (copy-cataloging.md, items 23 to 24b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedLines {
+    /// The search, which the next pages name.
+    pub search: String,
+    /// The new lines and the ones with other records now.
+    pub lines: Vec<JoinedLine>,
+    /// The lines that went away.
+    pub gone: Vec<String>,
+}
+
+/// The records of one edition, from one source or more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedLine {
+    /// Its identifier in the page.
+    pub id: String,
+    /// The sum of its completeness, which puts it in order.
+    pub points: u32,
+    /// The most complete record.
+    pub best: JoinedRecord,
+    /// The others.
+    pub others: Vec<JoinedRecord>,
+    /// "N records from N sources", in the interface's language.
+    pub sources: String,
+}
+
+/// One record of a line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedRecord {
+    /// What the list shows and approves.
+    pub draft: DraftLine,
+    /// The name of its source.
+    pub source: String,
+    /// The sum of its completeness and what it counts, in words.
+    pub completeness: String,
 }
 
 /// One draft in the station's list.

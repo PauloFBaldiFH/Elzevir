@@ -81,6 +81,7 @@ async function prepare(page, base, section, rows, isNew) {
   if (isNew) await panel.locator("input[name=new_section]").fill(section);
   await panel.locator("input[name=source]").fill("Synthetic list");
   await panel.locator("input[name=edition]").fill(isNew ? "1" : "2");
+  await panel.locator("select[name=system]").selectOption(isNew ? "" : "cutter_sanborn");
   await panel.locator("button[data-review]").click();
   const go = panel.locator("[data-publish-go]");
   await until(page, () => go.isVisible(), `the review of ${section}: ` + await panel.locator("[role=status]").textContent().catch(() => ""));
@@ -118,6 +119,8 @@ async function run(name, browser, base, dir) {
   assert.deepEqual(selected(dir, section), [2, 2]);
   const versions = page.locator(".table-versions");
   assert.match(await versions.textContent(), /Generation reads this version/);
+  const systems = await versions.locator("tbody tr td:nth-child(4)").allTextContents();
+  assert.deepEqual(systems, ["Cutter-Sanborn", "Not declared"], "each version keeps the system declared for it");
 
   // Selecting the first version again asks once; Cancel changes nothing.
   const again = versions.locator('button[data-rollback="1"]');

@@ -41,6 +41,7 @@ use crate::{AppState, render, staff::current_session};
 mod inspection;
 mod library;
 mod mixed;
+mod recipe_columns;
 mod recipe_links;
 mod recipe_patrons;
 mod recipe_propose;
@@ -575,8 +576,9 @@ async fn postgres_inventory(
     let transferred = transfer(field, &send).await;
     finish_upload(transferred, &mut form, send).await;
     match job.await {
-        Ok(Ok(tables)) => {
-            let rows = tables
+        Ok(Ok(report)) => {
+            let rows = report
+                .tables
                 .into_iter()
                 .map(|(name, table)| elzevir_web_templates::PostgresTable {
                     name,
@@ -588,7 +590,7 @@ async fn postgres_inventory(
                 .collect();
             session.page(
                 &state,
-                ImportView::Postgres(rows),
+                ImportView::Postgres(rows, report.large_objects),
                 StatusCode::OK,
                 None,
                 None,
@@ -1524,9 +1526,11 @@ async fn result(
         })
         .collect();
     let page = ImportReceipt {
-        import: result
-            .import
-            .map(|import| t.get_with("import-numbered", "number", &import.0.to_string())),
+        import: result.import.map(|import| {
+            let number = import.0.to_string();
+            let said = t.get_with("import-numbered", "number", &number);
+            (said, format!("{}/{number}", crate::past_imports::PATH))
+        }),
         download: format!("{ROOT}/{id}/resultado?download=true"),
         counts,
         refusals,

@@ -4,6 +4,8 @@
 use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
+use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
+use elzevir_app::marc_mapping::AuthorityHeading;
 use elzevir_domain::catalog::SubjectKind;
 use tokio::sync::Notify;
 
@@ -57,6 +59,7 @@ fn namesakes() -> SourceResult<AuthorityDraft> {
         source: "Nomes".to_owned(),
         outcome: SourceOutcome::Found {
             kept: None,
+            loosened: Vec::new(),
             total: 2,
             drafts: vec![
                 person("Vale, Lía", "1901-1980", "(XX)n  7"),

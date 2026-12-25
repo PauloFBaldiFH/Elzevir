@@ -3,11 +3,15 @@
 
 #[cfg(test)]
 mod account_tests;
+#[cfg(test)]
+mod branch_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
 #[cfg(test)]
 mod corpus;
+#[cfg(test)]
+mod corpus_loan_tests;
 #[cfg(test)]
 mod corpus_tests;
 #[cfg(test)]

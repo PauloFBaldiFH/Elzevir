@@ -66,12 +66,16 @@ pub struct HoldPatron {
 
 /// What a self-check terminal reads.
 pub trait SelfCheck: Send + Sync {
-    /// The Item with `barcode`.
+    /// The Item with `barcode`, and the holds that count on `today`.
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn item(&self, barcode: &str) -> Result<Option<SelfCheckItem>, CirculationDeskError>;
+    fn item(
+        &self,
+        barcode: &str,
+        today: Date,
+    ) -> Result<Option<SelfCheckItem>, CirculationDeskError>;
 
     /// The patron of `hold`.
     ///
