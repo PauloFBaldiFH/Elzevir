@@ -971,6 +971,7 @@ fn purchase_files(
 /// catalog's pages draw.
 fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
+        .with_authority_export(Arc::clone(store) as _)
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_links(Arc::clone(store) as _)
@@ -1155,8 +1156,7 @@ fn web_app(
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages)
-    .with_authority_lookup(found_authorities)
-    .with_authority_export(Arc::clone(store) as _);
+    .with_authority_lookup(found_authorities);
     let printer = Arc::new(printer);
     let state = with_patron_account(with_catalog_extras(state, store), store);
     let state = with_acquisitions(state, store)
