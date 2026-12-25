@@ -1,0 +1,45 @@
+{% extends "staff_base.html" %}
+{% block scope %}conteudo{% endblock %}
+{% block title %}{{ t.get("missed-authority-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<p><a href="/equipe/portal/buscas-sem-resultado">{{ t.get("missed-back") }}</a></p>
+<h1>{{ t.get("missed-authority-title") }}</h1>
+<p>{{ t.get_with("missed-authority-intro", "term", term) }}</p>
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}</p>{% endif %}
+<form method="get" action="/equipe/portal/buscas-sem-resultado/autoridade" role="search">
+  <input type="hidden" name="termo" value="{{ term }}">
+  <label for="missed-authority-q">{{ t.get("missed-authority-search") }}</label>
+  <input id="missed-authority-q" name="q" type="search" value="{{ query }}" maxlength="200" autocomplete="off"{% if groups.is_empty() %} autofocus{% endif %}>
+  <button type="submit">{{ t.get("missed-authority-find") }}</button>
+</form>
+{% for group in groups %}
+<h2>{{ group.heading }}</h2>
+{% if !group.rows.is_empty() %}
+<table class="bin-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("missed-authority-name") }}</th>
+    <th scope="col">{{ t.get("missed-authority-works") }}</th>
+    <th scope="col">{{ t.get("missed-actions") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in group.rows %}
+    <tr>
+      <td>{{ row.heading }}</td>
+      <td>{{ row.works }}</td>
+      <td><form method="post" action="/equipe/portal/buscas-sem-resultado/autoridade">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="termo" value="{{ term }}">
+        <input type="hidden" name="q" value="{{ query }}">
+        <input type="hidden" name="classe" value="{{ group.class }}">
+        <input type="hidden" name="autoridade" value="{{ row.id }}">
+        <button type="submit" class="quiet" aria-label="{{ self.choose_label(row.heading) }}">{{ t.get("missed-authority-choose") }}</button>
+      </form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endfor %}
+</div>
+{% endblock %}

@@ -1129,6 +1129,7 @@ fn web_app(
     .with_versions(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
+    .with_missed_searches(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)

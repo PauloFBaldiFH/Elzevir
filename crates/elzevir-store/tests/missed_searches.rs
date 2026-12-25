@@ -7,10 +7,12 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::missed_searches::{
-    KeepMissedSearches, MissedCount, MissedSearchReader, TERMS_PER_DAY,
+    KeepMissedSearches, MissedCount, MissedSearchBook, MissedSearchCommand, MissedSearchFailed,
+    NoiseTerm, TERMS_PER_DAY,
 };
+use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
@@ -39,10 +41,9 @@ fn keep(store: &ElzevirStore, before: Date, counts: &[(Date, &str, u32)]) {
         })
         .collect();
     let output = store
-        .submit(WriteCommand::KeepMissedSearches(KeepMissedSearches {
-            counts,
-            before,
-        }))
+        .submit(WriteCommand::MissedSearches(MissedSearchCommand::Keep(
+            KeepMissedSearches { counts, before },
+        )))
         .unwrap()
         .wait()
         .unwrap();
@@ -169,4 +170,88 @@ fn a_day_has_a_limit_and_a_term_a_period() {
         shown(&store, date(2026, 1, 1)),
         [("a new one".to_owned(), 2, 1, TODAY)]
     );
+}
+
+/// Item 17: noise leaves the list and is not counted until its mark expires, and the log
+/// says who marked it and never the words.
+#[test]
+fn noise_is_forgotten_and_its_mark_expires() {
+    let (dir, store) = library();
+    let WriteOutput::StaffCreated(ana) = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "ana".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::NewsAndPages].into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap()
+    else {
+        panic!("the account is created");
+    };
+    let start = date(2026, 6, 27);
+    keep(
+        &store,
+        start,
+        &[(TODAY, "nome de alguem", 4), (TODAY, "o cortico", 2)],
+    );
+    store
+        .set_noise(ana, "nome de alguem".to_owned(), Some(TODAY))
+        .unwrap();
+    keep(&store, start, &[(TODAY, "nome de alguem", 3)]);
+    assert_eq!(
+        shown(&store, start),
+        [("o cortico".to_owned(), 2, 1, TODAY)]
+    );
+    assert_eq!(
+        store.noise_terms().unwrap(),
+        [NoiseTerm {
+            term: "nome de alguem".to_owned(),
+            marked: TODAY
+        }]
+    );
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let (command, actor): (String, i64) = connection
+        .query_row(
+            "SELECT command, actor FROM audit_log WHERE kind = 'opac.mark_missed_noise'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!((command.as_str(), actor), ("{}", ana.0));
+
+    // Counted again by hand, and later by itself.
+    store
+        .set_noise(ana, "nome de alguem".to_owned(), None)
+        .unwrap();
+    assert_eq!(store.noise_terms().unwrap(), []);
+    keep(&store, start, &[(TODAY, "nome de alguem", 2)]);
+    assert_eq!(shown(&store, start).len(), 2);
+    store
+        .set_noise(ana, "nome de alguem".to_owned(), Some(YESTERDAY))
+        .unwrap();
+    assert_eq!(store.oldest_missed_day().unwrap(), Some(YESTERDAY));
+    keep(&store, TODAY, &[(TODAY, "nome de alguem", 2)]);
+    assert_eq!(store.noise_terms().unwrap(), []);
+    keep(&store, TODAY, &[(TODAY, "nome de alguem", 2)]);
+    assert_eq!(shown(&store, TODAY).len(), 2);
+
+    // Without the permission nothing changes.
+    let WriteOutput::StaffCreated(rui) = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "rui".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::Cataloguing].into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap()
+    else {
+        panic!("the account is created");
+    };
+    assert_eq!(
+        store.set_noise(rui, "o cortico".to_owned(), Some(TODAY)),
+        Err(MissedSearchFailed::NotPermitted)
+    );
+    assert_eq!(shown(&store, TODAY).len(), 2);
 }

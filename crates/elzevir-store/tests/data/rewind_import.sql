@@ -1,25 +1,27 @@
--- Undo migration 352 (who gets the results of a schedule).
+-- Undo migration 353 (who gets the results of a schedule).
 DROP TABLE report_deliveries;
 DROP TABLE report_sent_empty;
 DROP TABLE report_recipients;
 DROP TABLE report_account_mail;
 DROP TABLE report_destinations;
--- Undo migration 351 (the reports on a schedule).
+-- Undo migration 352 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 350 (the reports that answer by address).
+-- Undo migration 351 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 349 (the results of reports that are kept).
+-- Undo migration 350 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 348 (the groups of the reports of the institution; its columns go with
+-- Undo migration 349 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
+-- Undo migration 348 (the terms marked as noise).
+DROP TABLE missed_search_noise;
 -- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
