@@ -594,6 +594,28 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
+/// For how long the results of reports are kept (reports.md, "Kept results", item 5), by the
+/// choices' own names; empty means the default.
+const KEPT_REPORT_COLUMNS: [(&str, &str); 2] = [
+    (
+        "kept_patron_reports",
+        "ALTER TABLE circulation_settings ADD COLUMN kept_patron_reports TEXT
+         CHECK (kept_patron_reports IN ('days_7', 'days_15', 'days_30', 'days_60', 'days_90',
+                                        'days_180', 'days_365'))",
+    ),
+    (
+        "kept_reports",
+        "ALTER TABLE circulation_settings ADD COLUMN kept_reports TEXT
+         CHECK (kept_reports IN ('no_limit', 'days_30', 'days_90', 'days_365', 'years_2',
+                                 'years_5'))",
+    ),
+];
+
+/// Adds the columns of those choices that the row lacks.
+pub(crate) fn add_kept_report_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &KEPT_REPORT_COLUMNS)
+}
+
 /// Adds whether a password the staff set has to be changed (patron-account.md, item 84) when
 /// the row lacks it (schema.rs, `STAFF_PASSWORDS_VERSION`).
 pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1036,7 +1058,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Migration 361: the fields of an Item that a limited account changes (policy-choices.md,
+/// Migration 362: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 64), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1224,7 +1246,7 @@ pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
 
-/// Whether the staff may place a hold against the rules (migration 359; policy-choices.md,
+/// Whether the staff may place a hold against the rules (migration 360; policy-choices.md,
 /// item 59), empty at first.
 const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
     "allow_hold_policy_override",
@@ -1232,12 +1254,12 @@ const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (allow_hold_policy_override IN (0, 1))",
 )];
 
-/// Migration 359: adds the column of the choice above.
+/// Migration 360: adds the column of the choice above.
 pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
 }
 
-/// Whether the Item of an expired hold goes to the next one (migration 359;
+/// Whether the Item of an expired hold goes to the next one (migration 360;
 /// policy-choices.md, item 60), empty at first.
 const PASS_ON_COLUMNS: [(&str, &str); 1] = [(
     "pass_expired_hold_on",
@@ -1245,7 +1267,7 @@ const PASS_ON_COLUMNS: [(&str, &str); 1] = [(
          CHECK (pass_expired_hold_on IN (0, 1))",
 )];
 
-/// Migration 359: adds the column of the choice above, and to each hold the day the run gave
+/// Migration 360: adds the column of the choice above, and to each hold the day the run gave
 /// it the Item of an expired one (holds.md, item 18b). No hold of before has one.
 pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PASS_ON_COLUMNS)?;
@@ -1256,38 +1278,38 @@ pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Whether the slip of a hold is printed at once (migration 359; policy-choices.md, item 61), empty at first.
+/// Whether the slip of a hold is printed at once (migration 360; policy-choices.md, item 61), empty at first.
 const PRINT_SLIP_COLUMNS: [(&str, &str); 1] = [(
     "print_slip_when_set_aside",
     "ALTER TABLE circulation_settings ADD COLUMN print_slip_when_set_aside INTEGER
          CHECK (print_slip_when_set_aside IN (0, 1))",
 )];
 
-/// Migration 359: adds the column of the choice above.
+/// Migration 360: adds the column of the choice above.
 pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PRINT_SLIP_COLUMNS)
 }
 
-/// Whether holds are placed on several titles in one step (migration 360; policy-choices.md, item 62), empty at first.
+/// Whether holds are placed on several titles in one step (migration 361; policy-choices.md, item 62), empty at first.
 const SEVERAL_TITLES_COLUMNS: [(&str, &str); 1] = [(
     "several_titles",
     "ALTER TABLE circulation_settings ADD COLUMN several_titles INTEGER
          CHECK (several_titles IN (0, 1))",
 )];
 
-/// Migration 360: adds the column of the choice above.
+/// Migration 361: adds the column of the choice above.
 pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// Whether holds are placed on several Items of a title in one step (migration 360; policy-choices.md, item 63), empty at first.
+/// Whether holds are placed on several Items of a title in one step (migration 361; policy-choices.md, item 63), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
     "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
          CHECK (several_items IN (0, 1))",
 )];
 
-/// Migration 360: adds the column of the choice above.
+/// Migration 361: adds the column of the choice above.
 pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
@@ -1367,6 +1389,15 @@ const fn table(domain: ChoiceDomain) -> &'static str {
         ChoiceDomain::Opac => "opac_account_settings",
         ChoiceDomain::Catalog => "catalog_settings",
         ChoiceDomain::Staff => "staff_settings",
+    }
+}
+
+/// The column of one of the two choices of how long the results of reports stay.
+const fn kept_column(choice: ChoiceKey) -> &'static str {
+    if matches!(choice, ChoiceKey::KeptPatronReports) {
+        "kept_patron_reports"
+    } else {
+        "kept_reports"
     }
 }
 
@@ -1495,6 +1526,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
+        ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports => kept_column(choice),
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::LoanCountFields => "loan_count_fields",
@@ -1773,6 +1805,12 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports, ChoiceValue::Option(name)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let personal = choice == ChoiceKey::KeptPatronReports;
+                let today = at.date();
+                crate::reports::library::kept::impact(connection, &policy, personal, name.0, today)
             }
             (ChoiceKey::ClaimReturnedTermDays, ChoiceValue::WholeNumber(days)) => {
                 crate::return_claims::term_impact(connection, days, at.date())

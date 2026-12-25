@@ -8,7 +8,7 @@
 
 1. **Streaming reads**: `MarcReader` with the bounds in `Limits` (99,999 bytes, 5,000 fields). Memory use does not grow with the file. Only one batch of records is in memory at a time.
 2. **Pure parallel precomputation**: each batch (1,024 records by default) is divided into contiguous slices, one per thread. Each record is converted to UTF-8 (`marc21_to_utf8`, task 1.4) and mapped (`marc_to_bibframe`, task 1.6). This work reads neither the database, the clock, nor the environment.
-3. **Serial commit in file order**: the mapped records enter the writer's bounded queue (`AddRecord`) one at a time, in file order. When the queue is full, import waits without rejecting records. The writer writes the preceding batch while the threads map the next one.
+3. **Serial commit in file order**: the mapped records enter the writer's bounded queue (`AddRecord`) one at a time, in file order. An import has at most 8 records waiting there (`StoreConfig::bulk_window`), so that a desk never waits behind more than those and the transaction in progress ([measurements](../../performance/t-med-01-writer-queue.md)). When its places or the queue are full, import waits without rejecting records. The writer writes the preceding batch while the threads map the next one.
 4. **Source record**: a record received as UTF-8 (leader position 09 = `a` and valid bytes) is stored byte for byte. A record converted from MARC-8 or Latin-1 is stored after conversion, rewritten in ISO 2709.
 5. **A single record failure does not stop import.** The report includes:
    - bytes that cannot be parsed as a valid ISO 2709 record or exceed a limit (`Unreadable`);

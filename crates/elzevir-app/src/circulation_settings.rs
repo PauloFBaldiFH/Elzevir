@@ -20,6 +20,7 @@ use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::holds_to_pull::PullLoss;
+use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
@@ -433,6 +434,15 @@ pub enum Impact {
     /// each lives in its own session and is written nowhere
     /// (docs/specs/operations/policy-choices.md, item 32).
     NextServices,
+    /// How long results of reports are kept: how many there are, and how many would no longer
+    /// be kept with the value previewed (docs/specs/operations/reports.md, "Kept results",
+    /// item 5).
+    KeptReports {
+        /// Kept today, with the value in force.
+        now: u64,
+        /// Of those, over with the value previewed.
+        over: u64,
+    },
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -888,6 +898,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
         ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
+        ChoiceKey::KeptPatronReports => named_by(policy.kept_patron_reports(), KeptFor::name),
+        ChoiceKey::KeptReports => named_by(policy.kept_reports(), KeptFor::name),
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
         ChoiceKey::LoanCountFields => {

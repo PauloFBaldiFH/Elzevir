@@ -123,9 +123,29 @@ impl Questions {
             })
             .collect()
     }
+
+    /// What each asks and what was answered, in the words of the page.
+    pub(super) fn answered(&self, typed: &Typed) -> Vec<(String, Vec<String>)> {
+        (self.0.iter())
+            .map(|asking| {
+                let answers = values(typed, &field(&asking.name))
+                    .map(|value| asking.in_words(value))
+                    .collect();
+                (asking.label.clone(), answers)
+            })
+            .collect()
+    }
 }
 
 impl Asking {
+    /// The name of what was picked, or what was typed.
+    fn in_words(&self, value: &str) -> String {
+        let picked = (self.offered.iter().flatten())
+            .find(|(number, _)| number.to_string() == value)
+            .map(|(_, name)| name.clone());
+        picked.unwrap_or_else(|| value.trim().to_owned())
+    }
+
     fn read(&self, t: &I18n, typed: &Typed) -> Result<Vec<Given>, Mistake> {
         let field = field(&self.name);
         let typed: Vec<_> = values(typed, &field).collect();
