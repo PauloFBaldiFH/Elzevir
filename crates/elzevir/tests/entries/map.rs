@@ -50,6 +50,7 @@ fn location(answer: &str) -> &str {
 fn the_map_lists_every_screen_the_account_may_open() {
     let data = tempfile::tempdir().unwrap();
     with_accounts(data.path());
+    every_module_on(data.path());
     let (server, address) = start(data.path());
     let adm = sign_in(address, "adm");
     let home = request(address, "GET", "/equipe", &adm, "");
