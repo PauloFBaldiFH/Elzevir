@@ -2,7 +2,7 @@
 //! The Bib-1 attributes a Z39.50 server is asked with
 //! (docs/specs/catalog/copy-cataloging.md, items 12 to 12d).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -159,6 +159,29 @@ impl QuerySettings {
         own.iter().rev().chain(every.rev()).copied().collect()
     }
 
+    /// The settings for a server that did not understand these: with `plain`, only the
+    /// index of each field, and the words of the fields `in_any` in the index for any field
+    /// (docs/specs/catalog/copy-cataloging.md, item 16e).
+    #[must_use]
+    pub fn simpler(&self, plain: bool, in_any: &BTreeSet<DraftField>) -> Self {
+        let own = |field| {
+            let asked = if in_any.contains(&field) {
+                DraftField::Any
+            } else {
+                field
+            };
+            let mut own = self.of(asked);
+            // As written, which is the reverse of how it is sent.
+            own.reverse();
+            own.retain(|(kind, _)| !plain || *kind == USE);
+            (field, QueryAttributes(own))
+        };
+        Self {
+            every: QueryAttributes::default(),
+            fields: DraftField::ALL.into_iter().map(own).collect(),
+        }
+    }
+
     /// The settings as stored: without empty lists, each one of a field that `records`
     /// are searched by and that says where to search.
     pub(super) fn checked(mut self, records: ServerRecords) -> Result<Self, ServerProblem> {
@@ -233,6 +256,19 @@ mod tests {
             [(5, 1), (1, 7), (4, 6), (2, 3)]
         );
         assert_eq!(QuerySettings::default().of(DraftField::Title), [(1, 4)]);
+    }
+
+    #[test]
+    fn a_simpler_search_says_only_where_and_may_look_in_any_field() {
+        let settings = QuerySettings::read("4=1", [(DraftField::Title, "1=5 5=100")]).unwrap();
+        let any = BTreeSet::from([DraftField::Isbn]);
+        let loose = settings.simpler(false, &any);
+        assert_eq!(loose.of(DraftField::Title), settings.of(DraftField::Title));
+        assert_eq!(loose.of(DraftField::Isbn), [(1, 1016), (4, 1)]);
+        let plain = settings.simpler(true, &any);
+        assert_eq!(plain.of(DraftField::Title), [(1, 5)]);
+        assert_eq!(plain.of(DraftField::Isbn), [(1, 1016)]);
+        assert_eq!(plain.of(DraftField::LcCallNumber), [(1, 16)]);
     }
 
     #[test]

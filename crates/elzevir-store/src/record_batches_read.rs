@@ -22,7 +22,7 @@ use crate::record_bin::image_now;
 use crate::statements::current_version;
 use crate::{ElzevirStore, StoreError};
 
-fn unread(error: impl std::fmt::Display) -> CatalogReadError {
+pub(crate) fn unread(error: impl std::fmt::Display) -> CatalogReadError {
     CatalogReadError(error.to_string())
 }
 
@@ -88,7 +88,7 @@ fn works_of(connection: &Connection, instances: &[i64]) -> Result<Vec<WorkId>, S
 const FAMILY: &str = "SELECT id, hub_id FROM works
      WHERE id = CASE WHEN ?2 THEN ?1 ELSE (SELECT work_id FROM instances WHERE id = ?1) END";
 
-fn family(work: i64, hub: Option<i64>) -> FamilyHead {
+pub(crate) fn family(work: i64, hub: Option<i64>) -> FamilyHead {
     hub.map_or(FamilyHead::Work(WorkId(work)), |hub| {
         FamilyHead::Hub(HubId(hub))
     })
@@ -337,6 +337,6 @@ fn named(
     })
 }
 
-fn count(stored: u32) -> usize {
+pub(crate) fn count(stored: u32) -> usize {
     usize::try_from(stored).unwrap_or(usize::MAX)
 }
