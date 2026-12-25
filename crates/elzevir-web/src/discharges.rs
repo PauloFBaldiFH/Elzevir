@@ -26,7 +26,7 @@ use elzevir_domain::discharge::{
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    DischargeRequested, DischargeRow, I18n, Notice, StaffDischarges, StoppedBy,
+    DischargeRequested, DischargeRow, DischargeWork, I18n, Notice, StaffDischarges, StoppedBy,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -242,8 +242,11 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
             .iter()
             .find(|issued| issued.closes())
             .map(|issued| closed_text(t, issued.issued.date(), issued.by.as_deref())),
-        offered,
-        issues,
+        work: match (offered, issues) {
+            (false, _) => DischargeWork::NotOffered,
+            (true, false) => DischargeWork::Records,
+            (true, true) => DischargeWork::Issues,
+        },
         requested: found
             .waiting
             .as_ref()

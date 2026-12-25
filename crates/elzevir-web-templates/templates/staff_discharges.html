@@ -9,7 +9,7 @@
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if let Some(closed) = closed %}<p><strong>{{ t.get("discharges-closed-now") }}</strong> {{ closed }}</p>
 <p class="form-hint">{{ t.get("discharges-closed-hint") }}</p>
-{% else if offered %}
+{% else if self.offered() %}
 {% if let Some(request) = requested %}<section aria-labelledby="request-title" id="discharge-{{ request.id }}">
   <h2 id="request-title" tabindex="-1"{% if !request.answers %} autofocus{% endif %}>{{ t.get("discharges-request-title") }}</h2>
   <p><strong>{{ request.kind }}</strong> · {{ request.asked }}</p>
@@ -20,7 +20,7 @@
     <button type="submit">{{ t.get("discharges-decline") }}</button>
   </form>{% else %}<p class="form-hint">{{ t.get("discharges-request-waits") }}</p>{% endif %}
 </section>{% endif %}
-{% if stopped.is_empty() && !issues && requested.is_none() %}
+{% if stopped.is_empty() && !self.issues() && requested.is_none() %}
 <section aria-labelledby="ask-title">
   <h2 id="ask-title">{{ t.get("discharges-ask-title") }}</h2>
   <p class="form-hint">{{ t.get("discharges-ask-hint") }}</p>
@@ -34,7 +34,7 @@
     <button type="submit">{{ t.get("discharges-ask") }}</button>
   </form>
 </section>
-{% else if stopped.is_empty() && issues %}
+{% else if stopped.is_empty() && self.issues() %}
 {% if !warnings.is_empty() %}<p>{{ t.get("discharges-warnings") }}</p>
 <ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
 <section aria-labelledby="discharge-title">

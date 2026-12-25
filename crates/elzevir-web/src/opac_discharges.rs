@@ -20,6 +20,7 @@ use elzevir_app::loans::{LoanDesk, PatronLoan};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::discharge::{DischargeFacts, DischargeKind, discharge_obstacles};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{I18n, Notice, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges};
 use serde::Deserialize;
 
@@ -63,10 +64,10 @@ fn ports(state: &AppState) -> Option<Ports> {
 pub(crate) async fn link(
     state: &AppState,
     patron: PatronId,
-    offered: bool,
+    policy: &CirculationPolicy,
 ) -> Option<&'static str> {
     let ports = ports(state)?;
-    if offered {
+    if policy.use_discharge().value {
         return Some(PATH);
     }
     let has = tokio::task::spawn_blocking(move || {
@@ -140,9 +141,9 @@ async fn show(
         Ok(policy) => policy.use_discharge().value,
         Err(status) => return status.into_response(),
     };
-    let own = match tokio::task::spawn_blocking(move || read(&ports, patron)).await {
-        Ok(Ok(own)) => own,
-        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    let own = tokio::task::spawn_blocking(move || read(&ports, patron)).await;
+    let Ok(Ok(own)) = own else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     if !offered && own.issued.is_empty() && own.requests.waiting.is_none() {
         return StatusCode::NOT_FOUND.into_response();

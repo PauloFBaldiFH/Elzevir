@@ -4,7 +4,8 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::discharges::{
-    ConfirmedDischarge, DeclineDischarge, REQUESTS_PER_PAGE, Recorded, WithdrawDischarge,
+    ConfirmedDischarge, DeclineDischarge, PatronRequests, REQUESTS_PER_PAGE, Recorded,
+    WithdrawDischarge,
 };
 use elzevir_app::pending::PatronsPending;
 use elzevir_domain::discharge::DischargeCode;
@@ -75,7 +76,10 @@ fn one_request_waits_at_a_time_and_the_patron_may_withdraw_it() {
         library.withdraw(ana, asked),
         Err(DischargeRefusal::NotWaiting)
     );
-    assert_eq!(library.store.requests(ana).unwrap(), Default::default());
+    assert_eq!(
+        library.store.requests(ana).unwrap(),
+        PatronRequests::default()
+    );
     library.ask(ana, DischargeKind::Closing, 13).unwrap();
 }
 
@@ -93,7 +97,7 @@ fn a_request_that_cannot_be_met_is_refused_and_one_made_before_a_debt_goes_on_wa
     let list = library.store.waiting(1).unwrap();
     assert_eq!((list.total, list.rows.len()), (1, 1));
     assert_eq!(
-        (&list.rows[0].cardnumber[..], &list.rows[0].obstacles),
+        (list.rows[0].cardnumber.as_str(), &list.rows[0].obstacles),
         ("FICT0001", &owing)
     );
     library.withdraw(ana, asked).unwrap();
@@ -154,11 +158,14 @@ fn a_request_is_declined_with_a_reason_the_patron_reads_until_something_comes_af
     assert_eq!(requests.waiting, None);
     let declined = requests.declined.unwrap();
     assert_eq!(
-        (declined.kind, declined.at, &declined.reason[..]),
+        (declined.kind, declined.at, declined.reason.as_str()),
         (DischargeKind::Closing, at(12), "Falta um documento")
     );
     library.issue(ana, 13).unwrap();
-    assert_eq!(library.store.requests(ana).unwrap(), Default::default());
+    assert_eq!(
+        library.store.requests(ana).unwrap(),
+        PatronRequests::default()
+    );
     // Its reason leaves the audit log with the person.
     let reason = "SELECT count(*) FROM audit_log WHERE command LIKE '%Falta um documento%'";
     assert_eq!(library.count(reason), 1);

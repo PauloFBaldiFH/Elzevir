@@ -19,7 +19,9 @@ pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
 pub use staff_discharge_requests::{DischargeRequestRow, StaffDischargeRequests};
-pub use staff_discharges::{DischargeRequested, DischargeRow, StaffDischarges, StoppedBy};
+pub use staff_discharges::{
+    DischargeRequested, DischargeRow, DischargeWork, StaffDischarges, StoppedBy,
+};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,

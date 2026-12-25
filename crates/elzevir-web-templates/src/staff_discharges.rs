@@ -23,10 +23,8 @@ pub struct StaffDischarges<'a> {
     pub issued_now: bool,
     /// Who closed the record and when, while a closing is in force (item 16).
     pub closed: Option<String>,
-    /// Whether the library issues them (item 11).
-    pub offered: bool,
-    /// Whether the operator does (item 10); otherwise they record a request (item 21).
-    pub issues: bool,
+    /// What the operator may do with a patron nothing stops.
+    pub work: DischargeWork,
     /// The request that waits.
     pub requested: Option<DischargeRequested>,
     /// What stops one, everything together (item 1).
@@ -42,6 +40,27 @@ pub struct StaffDischarges<'a> {
     pub issued: Vec<DischargeRow>,
     /// Whether the papers can be printed.
     pub prints: bool,
+}
+
+/// What the operator does on the page, besides reading it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DischargeWork {
+    /// The library does not issue statements (item 11).
+    NotOffered,
+    /// Records a request in the patron's name (item 21).
+    Records,
+    /// Issues statements (item 10).
+    Issues,
+}
+
+impl StaffDischarges<'_> {
+    fn offered(&self) -> bool {
+        self.work != DischargeWork::NotOffered
+    }
+
+    fn issues(&self) -> bool {
+        self.work == DischargeWork::Issues
+    }
 }
 
 /// A request that waits (item 21a).
