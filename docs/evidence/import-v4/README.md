@@ -532,3 +532,10 @@ by a chat with no access to Elzevir: 9 relations proposed, all right, out
 of 15 (1 preselected, 8 offered for review with their orphans), and the 6
 misses left as `ambiguous` with the right parent among their alternatives.
 Results, causes and proposals are in [holdout.md](holdout.md).
+
+## A recipe at scale (step 6b)
+
+[scale/README.md](scale/README.md) has the time and memory of staging,
+rehearsing, writing and undoing a recipe at 1,000, 100,000 and 999,999
+titles, before and after two corrections. A page of a million titles went
+from 9.3 s to 0.3 s, and the whole member takes 322 s.
