@@ -577,28 +577,7 @@ pub(crate) fn replace_description(
             ],
         )
         .map_err(StoreError::from)?;
-    for (sql, id) in [
-        ("DELETE FROM work_languages WHERE work_id = ?1", work),
-        ("DELETE FROM contributions WHERE work_id = ?1", work),
-        ("DELETE FROM work_subjects WHERE work_id = ?1", work),
-        (
-            "DELETE FROM instance_identifiers WHERE instance_id = ?1",
-            instance.0,
-        ),
-        (
-            "DELETE FROM instance_notes WHERE instance_id = ?1",
-            instance.0,
-        ),
-        (
-            "DELETE FROM source_records WHERE instance_id = ?1",
-            instance.0,
-        ),
-        ("DELETE FROM match_keys WHERE instance_id = ?1", instance.0),
-    ] {
-        connection
-            .execute(sql, params![id])
-            .map_err(StoreError::from)?;
-    }
+    clear_description(connection, work, instance)?;
     link_languages(connection, work, &record.languages)?;
     crate::catalog::link_contributions_at_from(
         connection,
@@ -636,7 +615,12 @@ pub(crate) fn replace_description(
     insert_identifiers(connection, instance.0, &description.identifiers)?;
     insert_notes(connection, instance.0, &description.notes)?;
     store_record_descriptions(connection, work, instance.0, record)?;
-    store_source_and_keys(connection, instance, record)?;
+    store_source_and_keys(
+        connection,
+        instance,
+        &record.instance,
+        record.source.as_deref(),
+    )?;
     let mut siblings = connection
         .prepare_cached("SELECT id FROM instances WHERE work_id = ?1 ORDER BY id")
         .map_err(StoreError::from)?;
@@ -646,6 +630,37 @@ pub(crate) fn replace_description(
         .map_err(StoreError::from)?;
     for id in ids {
         record_changed(tx, InstanceId(id))?;
+    }
+    Ok(())
+}
+
+/// Deletes the lists of the Work and of the Instance that a new description replaces.
+fn clear_description(
+    connection: &Connection,
+    work: i64,
+    instance: InstanceId,
+) -> Result<(), StoreError> {
+    for (sql, id) in [
+        ("DELETE FROM work_languages WHERE work_id = ?1", work),
+        ("DELETE FROM contributions WHERE work_id = ?1", work),
+        ("DELETE FROM work_subjects WHERE work_id = ?1", work),
+        (
+            "DELETE FROM instance_identifiers WHERE instance_id = ?1",
+            instance.0,
+        ),
+        (
+            "DELETE FROM instance_notes WHERE instance_id = ?1",
+            instance.0,
+        ),
+        (
+            "DELETE FROM source_records WHERE instance_id = ?1",
+            instance.0,
+        ),
+        ("DELETE FROM match_keys WHERE instance_id = ?1", instance.0),
+    ] {
+        connection
+            .execute(sql, params![id])
+            .map_err(StoreError::from)?;
     }
     Ok(())
 }
