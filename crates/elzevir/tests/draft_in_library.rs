@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the catalog has of a record found elsewhere, and its Instance under a stored Work
+//! (docs/specs/catalog/copy-cataloging.md, items 26 to 28; roadmap card CC4-02).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::num::NonZeroUsize;
+
+use elzevir_app::catalog::{CatalogOutput, CatalogReader, NewInstanceOfWork, NewRecord};
+use elzevir_app::drafts::{Draft, DraftSummary, approved};
+use elzevir_app::duplicates::Sources;
+use elzevir_app::editing::{CatalogEditor, Edit};
+use elzevir_app::in_library::{InLibrary, Tie, in_library};
+use elzevir_app::parallelism::Parallelism;
+use elzevir_app::search::{IndexOptions, index_pending};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_marc::{Field, Record, Subfield, Tag};
+use elzevir_search::TantivyIndex;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+/// The record found in `source`, as approving it leaves it. Each field is
+/// `"<tag> $<code><text>..."`, or `"<tag> <text>"` for a control field.
+fn found(source: &str, fields: &[&str]) -> NewRecord {
+    let field = |text: &&str| {
+        let (tag, rest) = text.split_once(' ').unwrap();
+        let tag = Tag::new(tag.as_bytes().try_into().unwrap());
+        if tag.is_control() {
+            return Field::Control {
+                tag,
+                value: rest.into(),
+            };
+        }
+        let subfields = rest.split('$').skip(1).map(|part| Subfield {
+            code: *part.as_bytes().first().unwrap(),
+            value: part.bytes().skip(1).collect(),
+        });
+        Field::Data {
+            tag,
+            indicators: *b"  ",
+            subfields: subfields.collect(),
+        }
+    };
+    let record = Record {
+        leader: *b"00000nam a2200000 a 4500",
+        fields: fields.iter().map(field).collect(),
+    };
+    approved(&Draft {
+        origin: format!("sru:{source}"),
+        summary: DraftSummary::of(&record).unwrap(),
+        record,
+        original: None,
+    })
+    .unwrap()
+}
+
+const MACHADO: &str = "100 $aAssis, Machado de";
+const CASMURRO: &str = "245 $aDom Casmurro";
+const PORTUGUESE: &str = "041 $apor";
+
+struct Library {
+    _dir: tempfile::TempDir,
+    store: ElzevirStore,
+    index: TantivyIndex,
+}
+
+impl Library {
+    fn new(records: &[NewRecord]) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let config = StoreConfig::default();
+        let path = dir.path().join("elzevir.db");
+        let library = Self {
+            store: ElzevirStore::open(&path, &config, ElzevirHandler).unwrap(),
+            index: TantivyIndex::in_memory(Parallelism::Serial).unwrap(),
+            _dir: dir,
+        };
+        for record in records {
+            library.apply(Edit::NewRecord(Box::new(record.clone())));
+        }
+        library
+    }
+
+    fn apply(&self, edit: Edit) -> CatalogOutput {
+        let output = self.store.apply(StaffId(7), edit).unwrap();
+        let options = IndexOptions {
+            parallelism: Parallelism::Serial,
+            batch: NonZeroUsize::new(16).unwrap(),
+        };
+        index_pending(&self.store, &self.store, &self.index, &options).unwrap();
+        output
+    }
+
+    fn has(&self, record: &NewRecord) -> Vec<InLibrary> {
+        let sources = Sources {
+            listing: &self.store,
+            index: &self.index,
+            catalog: &self.store,
+        };
+        in_library(sources, record).unwrap()
+    }
+
+    /// Why each stored record is listed, and its Work.
+    fn ties(&self, record: &NewRecord) -> Vec<(Tie, WorkId)> {
+        let has = self.has(record);
+        has.into_iter()
+            .map(|found| (found.tie, found.work.id))
+            .collect()
+    }
+
+    fn work_of(&self, instance: i64) -> WorkId {
+        self.store
+            .instance(InstanceId(instance))
+            .unwrap()
+            .unwrap()
+            .work
+    }
+}
+
+#[test]
+fn each_tie_says_why_and_a_namesake_is_not_one() {
+    let library = Library::new(&[
+        found("Casa", &[MACHADO, CASMURRO, PORTUGUESE]),
+        // Another author's book of the same title.
+        found("Casa", &["100 $aPires, Ana", CASMURRO, PORTUGUESE]),
+        // One that names nobody.
+        found("Casa", &[CASMURRO, PORTUGUESE]),
+    ]);
+    let (machado, nobody) = (library.work_of(1), library.work_of(3));
+    let same = found("Outra", &["100 $aAssis, M. de", CASMURRO, PORTUGUESE]);
+    assert_eq!(
+        library.ties(&same),
+        [(Tie::SameWork, machado), (Tie::TitleOnly, nobody)]
+    );
+    let translated = found("Outra", &[MACHADO, CASMURRO, "041 $aeng$hpor"]);
+    assert_eq!(
+        library.ties(&translated),
+        [(Tie::OtherLanguage, machado), (Tie::TitleOnly, nobody)]
+    );
+    for unsaid in [
+        found("Outra", &[MACHADO, CASMURRO]),
+        found("Outra", &[MACHADO, CASMURRO, "041 $aund"]),
+    ] {
+        let ties = library.ties(&unsaid);
+        assert_eq!(ties.first(), Some(&(Tie::LanguageUnsaid, machado)));
+    }
+    let other = found("Outra", &["100 $aLobo, Rui", CASMURRO, PORTUGUESE]);
+    assert_eq!(library.ties(&other), [(Tie::TitleOnly, nobody)]);
+    let title_only = library.ties(&found("Outra", &[CASMURRO, PORTUGUESE]));
+    assert_eq!(title_only.len(), 3);
+    assert!(title_only.iter().all(|(tie, _)| *tie == Tie::TitleOnly));
+    assert_eq!(library.ties(&found("Outra", &["245 $aHelena"])), []);
+}
+
+#[test]
+fn the_instance_itself_is_found_by_its_numbers() {
+    let library = Library::new(&[
+        found("Casa", &["020 $a9788535910667", MACHADO, CASMURRO]),
+        found("Casa", &["022 $a1234-5679", "245 $aRevista do lar"]),
+        found("Casa", &["001 77", "003 XX", "245 $aHelena"]),
+    ]);
+    let instance = |record: &NewRecord| {
+        let has = library.has(record);
+        assert!(has.iter().all(|found| found.tie == Tie::SameInstance));
+        has.iter().map(|found| found.instance.0).collect::<Vec<_>>()
+    };
+    // The ten digits of the same ISBN. The Work is not suggested too.
+    let ten = found("Outra", &["020 $a8535910662", MACHADO, CASMURRO]);
+    assert_eq!(instance(&ten), [1]);
+    let issn = found("Outra", &["022 $a12345679", "245 $aRevista"]);
+    assert_eq!(instance(&issn), [2]);
+    // A control number counts for the source it came from.
+    let own = ["001 77", "003 XX", "245 $aIaiá Garcia"];
+    assert_eq!(instance(&found("Casa", &own)), [3]);
+    assert_eq!(library.ties(&found("Outra", &own)), []);
+}
+
+#[test]
+fn only_the_instance_goes_under_the_work_and_the_work_does_not_change() {
+    let library = Library::new(&[found("Casa", &[MACHADO, CASMURRO, PORTUGUESE])]);
+    let work = library.work_of(1);
+    let before = library.store.instance(InstanceId(1)).unwrap().unwrap();
+    let copied = found(
+        "Outra",
+        &[
+            "001 88",
+            "003 YY",
+            "020 $a9788535910667",
+            MACHADO,
+            "245 $aDom Casmurro",
+            "250 $a2. ed.",
+            "650 $aCiúme",
+        ],
+    );
+    let output = library.apply(Edit::NewInstance(Box::new(NewInstanceOfWork {
+        work,
+        instance: copied.instance.clone(),
+        source: copied.source.clone(),
+    })));
+    let CatalogOutput::InstanceAdded { work: of, instance } = output else {
+        panic!("a new Instance answers with its number");
+    };
+    assert_eq!(of, work);
+    let after = library.store.instance(InstanceId(1)).unwrap().unwrap();
+    assert_eq!((after.work_version, &after), (before.work_version, &before));
+    // The record it came from is kept as it was received, with its origin.
+    let kept: (Vec<u8>, String) = library
+        .store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT record, origin FROM source_records
+                 JOIN instance_origins USING (instance_id) WHERE instance_id = ?1",
+                [instance.0],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+        })
+        .unwrap();
+    assert_eq!(kept, (copied.source.clone().unwrap(), "sru:Outra".into()));
+    // Found again in the same source, it is this Instance.
+    let again = found("Outra", &["001 88", "003 YY", "245 $aDom Casmurro"]);
+    assert_eq!(library.ties(&again), [(Tie::SameInstance, work)]);
+}
