@@ -3,7 +3,8 @@
 // evolution roadmap item W4-20). A simulated barcode reader, which types a code and presses
 // Enter, is never disturbed: not in an operation scope, not in the Catalog scope, not with a
 // suggestion marked. Typing shows titles and agents, the arrows choose, Esc keeps the text,
-// Enter alone sends what was typed, and an answer that comes late is dropped.
+// Enter alone sends what was typed, and an answer that comes late is dropped. The OPAC's field
+// suggests to a visitor without a sign-in.
 //
 // Usage: node bar-suggestions.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -215,9 +216,59 @@ async function check(browser, name) {
   await query.pressSequentially("quint");
   await page.waitForTimeout(400);
   assert.deepEqual(asked, []);
+  await checkOpac(browser, errors);
   assert.deepEqual(errors, []);
   await page.close();
   console.log(`${name}: ok`);
+}
+
+/** The OPAC's field, for a visitor without a sign-in (items 12 to 15). */
+async function checkOpac(browser, errors) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(base);
+  const field = page.locator("#q");
+  const options = page.locator("#bar-suggestions [role=option]");
+  await field.pressSequentially("quint");
+  await options.first().waitFor();
+  assert.equal(await options.count(), 3);
+  assert.equal(await field.getAttribute("aria-expanded"), "true");
+  // The list is inside the window and over the page.
+  const seen = await options.first().evaluate((option) => {
+    const { left, top } = option.getBoundingClientRect();
+    return option.contains(document.elementFromPoint(left + 12, top + 12));
+  });
+  assert.ok(seen, "something covers the list");
+  // Enter with nothing marked searches for the text, and the results page suggests too.
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/search\?q=quint/);
+  await field.fill("");
+  await field.pressSequentially("quint");
+  await options.first().waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await options.count(), 0);
+  assert.equal(await field.inputValue(), "quint");
+  // On that page Enter changes the list of results alone; the suggestions close with it.
+  await field.pressSequentially("ela");
+  await options.first().waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/search\?f=author%3AQuintela/);
+  await field.fill("");
+  await field.pressSequentially("quinta lua");
+  await options.first().click();
+  await page.waitForURL(/\/record\/\d+$/);
+  // A code asks nothing.
+  let asked = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/search/sugestoes") asked += 1;
+  });
+  await field.fill("");
+  await field.pressSequentially("9788535902775");
+  await page.waitForTimeout(400);
+  assert.equal(asked, 0);
+  await context.close();
 }
 
 try {

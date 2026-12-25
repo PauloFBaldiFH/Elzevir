@@ -25,8 +25,8 @@ use elzevir_domain::acquisitions::currency::CurrencyState;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
-    BasketTotalsView, BasketUsersForm, I18n, Notice, OrderLineRow, OrderVendorRow, StaffBasket,
-    StaffOrderVendors, StaffVendorBaskets,
+    BasketTotalsView, BasketUsersForm, I18n, Notice, OrderLineRow, OrderSheetChoice,
+    OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -491,6 +491,7 @@ struct Page {
     send_order: Option<String>,
     history: Option<String>,
     lines: Option<Vec<OrderLineRow>>,
+    sheet: Option<OrderSheetChoice>,
     new_line: Option<String>,
     totals: Option<BasketTotalsView>,
 }
@@ -514,6 +515,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         send_order: page.send_order,
         history: page.history,
         lines: page.lines,
+        sheet: page.sheet,
         new_line: page.new_line,
         totals: page.totals,
     });
@@ -587,6 +589,7 @@ async fn new_page(
         deleting: None,
         send_order: None,
         history: None,
+        sheet: None,
         lines: None,
         new_line: None,
         totals: None,
@@ -827,6 +830,10 @@ pub(crate) async fn basket_page_of(
         && state.order_mail.is_some()
         && lines.as_ref().is_some_and(|lines| !lines.is_empty()))
     .then(|| crate::basket_order_mail::send_order_of(stored.id));
+    let sheet = match crate::order_sheets::choice(state, &opened.session, &action).await {
+        Ok(sheet) => sheet,
+        Err(response) => return *response,
+    };
     let page = Page {
         heading: stored.basket.name.clone(),
         vendor,
@@ -843,6 +850,7 @@ pub(crate) async fn basket_page_of(
             stored.id.0
         )),
         lines,
+        sheet,
         new_line,
         totals,
     };

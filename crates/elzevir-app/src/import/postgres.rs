@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Read-only structural inventory of the text COPY subset emitted by `pg_dump`,
-//! and of the same rows in its custom archive ([`archive`]).
+//! Read-only structural inventory of the tables in the text of `pg_dump`
+//! ([`text`]) and in its custom archive ([`archive`]).
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Cursor, Read};
@@ -14,6 +14,8 @@ use super::preview::MAX_IMPORT_FILE_BYTES;
 mod archive;
 #[path = "postgres_records.rs"]
 mod records;
+#[path = "postgres_text.rs"]
+mod text;
 pub use records::RecordColumn;
 pub(super) use records::{decode, read_rows};
 
@@ -41,8 +43,7 @@ pub struct TableInventory {
 pub struct Inventory {
     /// Counts by table name.
     pub tables: BTreeMap<String, TableInventory>,
-    /// Large objects of a custom archive, which are not table rows and were
-    /// skipped.
+    /// Large objects, which are not table rows and were skipped.
     pub large_objects: u64,
 }
 
@@ -112,100 +113,7 @@ pub(super) fn scan(
     if head == archive::TAR {
         return Err(refused(archive::tar()));
     }
-    let tables = scan_text(Cursor::new(head).chain(input), byte_limit, row)?;
-    Ok(Inventory {
-        tables,
-        large_objects: 0,
-    })
-}
-
-fn scan_text(
-    mut input: impl BufRead,
-    byte_limit: usize,
-    mut row: impl FnMut(&str, &[String], &[u8]) -> Result<(), &'static str>,
-) -> Result<BTreeMap<String, TableInventory>, InventoryError> {
-    let mut tables = BTreeMap::new();
-    let mut active: Option<(String, TableInventory)> = None;
-    let mut statement = String::new();
-    let mut line = Vec::new();
-    let mut bytes = 0;
-    let mut number = 0;
-    loop {
-        number += 1;
-        let error = |reason: &'static str| InventoryError {
-            place: Place::Line(number),
-            reason: reason.into(),
-        };
-        line.clear();
-        let limit = MAX_LINE.min(byte_limit - bytes) + 1;
-        let read = (&mut input)
-            .take(limit as u64)
-            .read_until(b'\n', &mut line)
-            .map_err(|_| error("input interrupted"))?;
-        if read == 0 {
-            if active.is_some() || !statement.is_empty() {
-                return Err(error("unexpected end of input"));
-            }
-            if tables.is_empty() {
-                return Err(error("no supported table declaration or COPY block"));
-            }
-            return Ok(tables);
-        }
-        bytes += read;
-        if read >= limit {
-            return Err(error("source or line limit exceeded"));
-        }
-        let content = line.strip_suffix(b"\n").unwrap_or(&line);
-        let content = content.strip_suffix(b"\r").unwrap_or(content);
-        if let Some((name, mut table)) = active.take() {
-            if content == br"\." {
-                tables.insert(name, table);
-            } else {
-                count_row(&mut table, content).map_err(error)?;
-                row(&name, &table.columns, content).map_err(error)?;
-                active = Some((name, table));
-            }
-            continue;
-        }
-        let text = std::str::from_utf8(content)
-            .map_err(|_| error("invalid SQL header encoding"))?
-            .trim();
-        if text.is_empty() || text.starts_with("--") {
-            continue;
-        }
-        if text.starts_with('\\') || statement.len() + text.len() + 1 > MAX_HEADER {
-            return Err(error("unsupported directive or statement limit exceeded"));
-        }
-        if !complete_sql_line(text) {
-            return Err(error("unsupported quoted or procedural SQL"));
-        }
-        if !statement.is_empty() {
-            statement.push(' ');
-        }
-        statement.push_str(text);
-        if !text.ends_with(';') {
-            continue;
-        }
-        let sql = statement.strip_suffix(';').unwrap_or(&statement).trim_end();
-        let header = parse_statement(sql).map_err(error)?;
-        if let Some((name, columns)) = header {
-            if tables.len() == MAX_TABLES && !tables.contains_key(&name) {
-                return Err(error("table limit exceeded"));
-            }
-
-            if let Some(columns) = columns {
-                let mut table = tables.remove(&name).unwrap_or_default();
-                if !table.columns.is_empty() && table.columns != columns {
-                    return Err(error("COPY column order changed"));
-                }
-                table.columns = columns;
-                active = Some((name, table));
-            } else if tables.insert(name, TableInventory::default()).is_some() {
-                return Err(error("repeated table declaration"));
-            }
-        }
-        statement.clear();
-    }
+    text::scan(Cursor::new(head).chain(input), byte_limit, row)
 }
 
 fn count_row(table: &mut TableInventory, data: &[u8]) -> Result<(), &'static str> {
@@ -239,24 +147,6 @@ fn count_row(table: &mut TableInventory, data: &[u8]) -> Result<(), &'static str
     }
     table.rows += 1;
     Ok(())
-}
-
-// COPY payloads bypass this check. Outside a block we accept single-line
-// SQL literals and identifiers only, so text in a quoted body cannot be
-// mistaken for the next COPY header.
-fn complete_sql_line(text: &str) -> bool {
-    let mut quote = None;
-    for byte in text.bytes() {
-        if byte == b'\\' || (quote.is_none() && byte == b'$') {
-            return false;
-        }
-        if quote == Some(byte) {
-            quote = None;
-        } else if quote.is_none() && matches!(byte, b'\'' | b'"') {
-            quote = Some(byte);
-        }
-    }
-    quote.is_none()
 }
 
 fn identifier(text: &str) -> Result<String, &'static str> {
@@ -293,113 +183,36 @@ fn keyword<'a>(text: &'a str, expected: &str) -> Option<&'a str> {
         .then(|| rest.trim_start())
 }
 
-// Only these pg_dump metadata families may accompany the inventory. They
-// are discarded. Embedded statements and procedural bodies are unsupported.
-fn metadata(sql: &str) -> bool {
-    let lower = sql.to_ascii_lowercase();
-    if let Some(setting) = keyword(&lower, "set") {
-        return setting.split_once('=').is_some_and(|(name, value)| {
-            if name.trim() == "client_encoding" {
-                return matches!(value.trim(), "'utf8'" | "'utf-8'");
-            }
-            matches!(
-                name.trim(),
-                "statement_timeout"
-                    | "lock_timeout"
-                    | "idle_in_transaction_session_timeout"
-                    | "standard_conforming_strings"
-                    | "check_function_bodies"
-                    | "xmloption"
-                    | "client_min_messages"
-                    | "row_security"
-                    | "default_tablespace"
-                    | "default_with_oids"
-            )
-        });
+/// The table and columns of a `COPY ... FROM stdin` statement.
+fn parse_copy(sql: &str) -> Result<(String, Vec<String>), &'static str> {
+    let header = keyword(sql, "copy").ok_or("expected a COPY statement")?;
+    let (name, rest) = header.split_once('(').ok_or("expected COPY column list")?;
+    let (fields, source) = rest.split_once(')').ok_or("incomplete COPY header")?;
+    if !keyword(source, "from").is_some_and(|s| s.trim().eq_ignore_ascii_case("stdin")) {
+        return Err("only text COPY FROM stdin is supported");
     }
-    if let Some(rest) = lower.strip_prefix("alter table ") {
-        let rest = rest.strip_prefix("only ").unwrap_or(rest);
-        return rest
-            .split_once(char::is_whitespace)
-            .is_some_and(|(name, action)| {
-                table_name(name).is_ok()
-                    && ["owner to ", "add constraint ", "alter column "]
-                        .iter()
-                        .any(|prefix| action.trim_start().starts_with(prefix))
-            });
+    let mut columns = Vec::new();
+    let mut distinct = BTreeSet::new();
+    for field in fields.split(',') {
+        let id = identifier(field)?;
+        if columns.len() == MAX_COLUMNS || !distinct.insert(id.clone()) {
+            return Err("duplicate column or column limit exceeded");
+        }
+        columns.push(id);
     }
-    [
-        "create sequence ",
-        "alter sequence ",
-        "create extension ",
-        "comment on extension ",
-        "select pg_catalog.setval(",
-    ]
-    .iter()
-    .any(|start| lower.starts_with(start))
-        || lower == "select pg_catalog.set_config('search_path', '', false)"
+    Ok((table_name(name)?, columns))
 }
 
-// The opening parenthesis was consumed with the table name. A trailing
-// AS query or INHERITS clause can give the table rows from elsewhere.
-fn single_definition(body: &str) -> bool {
-    let mut depth = 1usize;
-    let mut quote = None;
-    for (index, byte) in body.bytes().enumerate() {
-        if quote == Some(byte) {
-            quote = None;
-        } else if quote.is_none() {
-            match byte {
-                b'\'' | b'"' => quote = Some(byte),
-                b'(' => depth += 1,
-                b')' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return index + 1 == body.len();
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    false
-}
-
-type Header = (String, Option<Vec<String>>);
-
-fn parse_statement(sql: &str) -> Result<Option<Header>, &'static str> {
-    if sql.contains([';', '\0']) || sql.contains("/*") || sql.contains("--") {
-        return Err("unsupported compound statement");
-    }
-    if let Some(header) = keyword(sql, "copy") {
-        let (name, rest) = header.split_once('(').ok_or("expected COPY column list")?;
-        let (fields, source) = rest.split_once(')').ok_or("incomplete COPY header")?;
-        if !keyword(source, "from").is_some_and(|s| s.trim().eq_ignore_ascii_case("stdin")) {
-            return Err("only text COPY FROM stdin is supported");
-        }
-        let mut columns = Vec::new();
-        let mut distinct = BTreeSet::new();
-        for field in fields.split(',') {
-            let id = identifier(field)?;
-            if columns.len() == MAX_COLUMNS || !distinct.insert(id.clone()) {
-                return Err("duplicate column or column limit exceeded");
-            }
-            columns.push(id);
-        }
-        return Ok(Some((table_name(name)?, Some(columns))));
-    }
-    if let Some(header) = keyword(sql, "create").and_then(|rest| keyword(rest, "table")) {
-        let (name, definition) = header.split_once('(').ok_or("expected table declaration")?;
-        if !single_definition(definition) {
-            return Err("unsupported table declaration");
-        }
-        return Ok(Some((table_name(name)?, None)));
-    }
-    if metadata(sql) {
-        Ok(None)
-    } else {
-        Err("unsupported SQL statement")
-    }
+/// The name in a `CREATE TABLE` statement. Its columns come from its rows.
+fn parse_declaration(sql: &str) -> Result<String, &'static str> {
+    let rest = keyword(sql, "create").ok_or("expected table declaration")?;
+    let rest = keyword(rest, "unlogged").unwrap_or(rest);
+    let rest = keyword(rest, "table").ok_or("expected table declaration")?;
+    let end = rest
+        .find(|c: char| c == '(' || c.is_whitespace())
+        .ok_or("expected table declaration")?;
+    let (name, _) = rest.split_at(end);
+    table_name(name)
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{BasketTotalsView, I18n, Notice, OrderLineRow};
+use crate::{BasketTotalsView, I18n, Notice, OrderLineRow, OrderSheetChoice};
 
 /// One choice of a select or a box of a list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -196,6 +196,8 @@ pub struct StaffBasket<'a> {
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,
+    /// The form that writes the lines to a spreadsheet (order-sheets.md, item 9).
+    pub sheet: Option<OrderSheetChoice>,
     /// Where a line is added, for staff who may manage an open basket (item 13).
     pub new_line: Option<String>,
     /// The totals of the lines, when there are lines (item 24).
