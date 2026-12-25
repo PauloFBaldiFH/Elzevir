@@ -60,6 +60,8 @@ In the private set, **Check relationships** allows you to examine keys, pending 
 
 In the private set, select the file and the reader in **Inspect source**. CLI offers the same check with `elzevir import inspect`. In SQL, check the table and total of tuples. In the MARCXML report, check item proposals and open details to locate each description in the original. [Commands, limits and decisions](specs/catalog/structural-inventory.md)
 
+To move a whole library in from a database dump or spreadsheets, follow [Bringing a library in from another system](import-from-another-system.md), which also says what to do when the disk fills up, the machine stops or a backup is restored in the middle.
+
 ## Backups and Recovery
 
 ```sh
