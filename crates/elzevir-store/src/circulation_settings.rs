@@ -1077,7 +1077,7 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
 }
 
 /// Migration 370: the fields of an Item that a limited account changes (policy-choices.md,
-/// item 64), empty at first.
+/// item 67), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
@@ -1332,7 +1332,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 371; policy-choices.md, item 65), empty at
+/// The choices about the fees of holds (migration 371; policy-choices.md, item 68), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1353,7 +1353,7 @@ pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
-/// The choices about the fees of loans (migration 372; policy-choices.md, item 66), empty at
+/// The choices about the fees of loans (migration 372; policy-choices.md, item 69), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     (
