@@ -12,7 +12,7 @@ use elzevir_app::patrons::{
     CategoryChange, MAX_SEARCH_ROWS, PatronCommand, PatronDesk, PatronDeskError, PatronPage,
     PatronQuery, PatronRefusal,
 };
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
@@ -74,6 +74,12 @@ pub(crate) fn failed(error: &PatronDeskError) -> Response {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }
+}
+
+/// The account a page names patrons for, when it may see patrons at all; the store names
+/// only the ones it sees (staff-profiles.md, item 42c).
+pub(crate) fn names_for(session: &ActiveSession) -> Option<StaffId> {
+    sees_patrons(session).then_some(session.identity.id)
 }
 
 /// A date as the library writes it, or the language when it has not chosen

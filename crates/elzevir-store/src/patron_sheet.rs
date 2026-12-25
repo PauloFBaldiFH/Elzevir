@@ -13,6 +13,7 @@ use elzevir_app::patron_sheet::{
 use elzevir_app::patrons::{
     PatronField, PatronFields, PatronOutput, PatronRefusal, PatronUpdate, ReadingHistory,
 };
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::{GuaranteeRule, Guarantor, MAX_GUARANTORS};
 use elzevir_domain::patron::{
@@ -73,11 +74,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, import: &SheetImport) -> Result<PatronOutp
         ..SheetReport::default()
     };
     let external_id = crate::koha_attributes::kept_external_id_type(connection)?;
+    let sight = match tx.actor() {
+        Some(actor) => crate::patron_sight::sight(connection, actor)?,
+        None => Reach::Everywhere,
+    };
     savepoint(connection, "SAVEPOINT sheet")?;
     for line in &import.lines {
         let line = &with_external_id(line, external_id.as_deref());
         savepoint(connection, "SAVEPOINT sheet_line")?;
-        match one(tx, import, line, &mut report) {
+        match one(tx, &sight, import, line, &mut report) {
             Ok(Ended::Done(outcome)) => {
                 savepoint(connection, "RELEASE sheet_line")?;
                 report.lines.push((line.number, outcome));
@@ -306,6 +311,7 @@ fn matched(
 /// One line (items 5 to 11).
 fn one(
     tx: &WriteTx<'_>,
+    sight: &Reach,
     import: &SheetImport,
     line: &SheetLine,
     report: &mut SheetReport,
@@ -321,6 +327,13 @@ fn one(
         return refused(LineRefusal::Category);
     };
     let patron = matched(connection, &import.options.matchpoint, line)?;
+    let elsewhere = match patron {
+        Some(id) => crate::patron_sight::out_of_sight(connection, sight, PatronId(id))?.is_some(),
+        None => false,
+    };
+    if elsewhere || !sight.covers(BranchId(branch)) {
+        return refused(LineRefusal::OtherBranch);
+    }
     // Koha: `Koha::Policy::Patrons::Cardnumber::is_valid`, before `already_in_db`.
     if let Some(card) = line.get("cardnumber")
         && connection
@@ -351,7 +364,7 @@ fn one(
         Ok(done) => done,
         Err(why) => return refused(why),
     };
-    after(connection, import, line, id, report)?;
+    after((connection, sight), import, line, id, report)?;
     Ok(Ended::Done(outcome))
 }
 
@@ -493,7 +506,7 @@ fn set_password(connection: &Connection, id: i64, line: &SheetLine) -> Result<()
 /// What a line sets beyond the record: the automatic renewal, the guarantor's view, the
 /// restriction and the guarantors (items 10 and 11).
 fn after(
-    connection: &Connection,
+    (connection, sight): (&Connection, &Reach),
     import: &SheetImport,
     line: &SheetLine,
     id: i64,
@@ -526,7 +539,7 @@ fn after(
     {
         report.restrictions += restrict(connection, id, until, &import.at)?;
     }
-    guarantors(connection, line, PatronId(id), report)
+    guarantors((connection, sight), line, PatronId(id), report)
 }
 
 /// A restriction until `until`, unless one lasts as long (item 10).
@@ -600,7 +613,7 @@ fn held_guarantors(
 /// The guarantor of `guarantor_id` and the one outside the library (item 11); a link the
 /// rules refuse is counted and left out.
 fn guarantors(
-    connection: &Connection,
+    (connection, sight): (&Connection, &Reach),
     line: &SheetLine,
     patron: PatronId,
     report: &mut SheetReport,
@@ -621,6 +634,19 @@ fn guarantors(
             .get("guarantor_relationship")
             .unwrap_or_default()
             .to_owned();
+        // One the account does not see joins nobody, unless the patron already has them.
+        let known = |other: i64| {
+            before
+                .iter()
+                .any(|held| matches!(held, Guarantor::Patron { patron, .. } if patron.0 == other))
+        };
+        let other = match other {
+            Some(id) if !known(id) => {
+                let home = crate::patron_sight::out_of_sight(connection, sight, PatronId(id))?;
+                home.is_none().then_some(id)
+            }
+            other => other,
+        };
         match other {
             None => left = Some(GuarantorLeft::Unknown),
             Some(other) => {

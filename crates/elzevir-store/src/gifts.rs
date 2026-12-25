@@ -571,8 +571,8 @@ pub(crate) fn source_at(row: &Row<'_>, at: usize) -> rusqlite::Result<Option<Ite
 fn read(
     connection: &Connection,
     id: GiftEntryId,
-    sees_patrons: bool,
-) -> rusqlite::Result<Option<StoredEntry>> {
+    names_for: Option<StaffId>,
+) -> Result<Option<StoredEntry>, StoreError> {
     let stored = connection
         .prepare_cached(
             "SELECT row_version, kind, donor_id, branch_id, received_on, note
@@ -600,9 +600,10 @@ fn read(
         ))?
         .query_map([id.0], title)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let sight = crate::donors::sight_of(connection, names_for)?;
     let donor = entry
         .donor
-        .map(|donor| crate::donors::name(connection, donor, sees_patrons))
+        .map(|donor| crate::donors::name(connection, donor, &sight))
         .transpose()?;
     Ok(Some(StoredEntry {
         id,
@@ -619,7 +620,7 @@ const ASKED: &str = "(?1 IS NULL OR e.donor_id = ?1)
      AND (NOT ?2 OR EXISTS (SELECT 1 FROM gift_titles t
                             WHERE t.entry_id = e.id AND t.decision = 'waiting'))";
 
-fn list(connection: &Connection, query: &EntryQuery) -> rusqlite::Result<EntryPage> {
+fn list(connection: &Connection, query: &EntryQuery) -> Result<EntryPage, StoreError> {
     let donor = query.donor.map(|donor| donor.0);
     let total: i64 = connection
         .prepare_cached(&format!(
@@ -655,9 +656,10 @@ fn list(connection: &Connection, query: &EntryQuery) -> rusqlite::Result<EntryPa
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let sight = crate::donors::sight_of(connection, query.names_for)?;
     for line in &mut lines {
         if let Some((donor, name)) = &mut line.donor {
-            *name = crate::donors::name(connection, *donor, query.sees_patrons)?;
+            *name = crate::donors::name(connection, *donor, &sight)?;
         }
     }
     Ok(EntryPage {
@@ -694,17 +696,17 @@ impl Gifts for ElzevirStore {
     fn gift_entries(&self, query: &EntryQuery) -> Result<EntryPage, GiftsError> {
         self.readers()
             .read(|connection| list(connection, query))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn gift_entry(
         &self,
         id: GiftEntryId,
-        sees_patrons: bool,
+        names_for: Option<StaffId>,
     ) -> Result<Option<StoredEntry>, GiftsError> {
         self.readers()
-            .read(|connection| read(connection, id, sees_patrons))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .read(|connection| read(connection, id, names_for))
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn last_place(&self, id: GiftEntryId) -> Result<Option<ItemPlace>, GiftsError> {

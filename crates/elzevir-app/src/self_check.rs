@@ -7,6 +7,7 @@ use elzevir_domain::account::{DebtCheck, DebtSettings, check_debt};
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::checkout::FamilyDebt;
 use elzevir_domain::hold::HoldId;
+use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
 
@@ -52,6 +53,8 @@ pub struct SelfCheckItem {
 /// The patron a hold is for, as a returned Item's response names them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoldPatron {
+    /// The patron.
+    pub id: PatronId,
     /// The card.
     pub cardnumber: String,
     /// The first name.
