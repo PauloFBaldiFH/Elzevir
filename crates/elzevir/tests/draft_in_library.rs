@@ -18,6 +18,8 @@ use elzevir_app::drafts::{Draft, DraftSummary, approved};
 use elzevir_app::duplicates::{Creating, Sources, candidates};
 use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::export::stored_record;
+use elzevir_app::history::HistoryReader;
+use elzevir_app::history::{Change, entry};
 use elzevir_app::in_library::{InLibrary, Tie, in_library};
 use elzevir_app::instance_move::{EmptiedWork, InstanceMove};
 use elzevir_app::lone_works::{LoneWorkIndex, index_lone_works_until};
@@ -410,4 +412,36 @@ fn completing_a_work_adds_what_is_marked_and_respects_its_version() {
         panic!("{stale:?}");
     };
     assert_eq!(stored(), after);
+}
+
+/// Items 27e and 30: only the Work is stored, it is found until its book comes, and the
+/// History says where it came from.
+#[test]
+fn only_the_work_is_brought_before_the_book_comes() {
+    let library = Library::new(&[]);
+    let record = found(
+        "Casa",
+        &[MACHADO, CASMURRO, PORTUGUESE, "020 $a9788535910667"],
+    );
+    let CatalogOutput::WorkAdded { work } = library.apply(Edit::NewWork(Box::new(record.clone())))
+    else {
+        panic!("no Work");
+    };
+    assert!(library.store.instance(InstanceId(1)).unwrap().is_none());
+    assert_eq!(library.lone("casmurro"), [work]);
+    // Another copy of the record is said to be of this Work, and has no Instance to compare.
+    let has = library.has(&record);
+    assert_eq!(library.ties(&record), [(Tie::SameWork, work)]);
+    assert!(has.iter().all(|found| found.instance.is_none()));
+
+    let entity = EntityRef {
+        entity: EntityKind::Work,
+        id: work.0,
+    };
+    let history = library.store.history(entity, 10).unwrap();
+    let changes = history.into_iter().map(|write| entry(write).change);
+    assert_eq!(
+        changes.collect::<Vec<_>>(),
+        [Change::Copied("Casa".to_owned())]
+    );
 }

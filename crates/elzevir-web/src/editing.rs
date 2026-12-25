@@ -180,11 +180,12 @@ struct Accepted {
     version: i64,
 }
 
-/// The answer to a creation: the new Instance and, for a new family, the listing page
+/// The answer to a creation: the new Instance, if one was made, and, for a new family, the listing page
 /// that starts at it, for the screen to focus it (docs/specs/catalog/record-creation.md, item 10).
 #[derive(Serialize)]
 struct Created {
-    instance: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    instance: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     family: Option<String>,
 }
@@ -560,7 +561,7 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
         CatalogOutput::Record { work, instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
-                instance: instance.0,
+                instance: Some(instance.0),
                 family: new_family.then(|| family_page(FamilyHead::Work(work))),
             }),
         )
@@ -587,10 +588,18 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
             items,
         })
         .into_response(),
+        CatalogOutput::WorkAdded { work } => (
+            StatusCode::CREATED,
+            Json(Created {
+                instance: None,
+                family: Some(family_page(FamilyHead::Work(work))),
+            }),
+        )
+            .into_response(),
         CatalogOutput::ExpressionAdded { hub, instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
-                instance: instance.0,
+                instance: Some(instance.0),
                 family: Some(family_page(FamilyHead::Hub(hub))),
             }),
         )
@@ -629,7 +638,7 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
-                instance: instance.0,
+                instance: Some(instance.0),
                 family: None,
             }),
         )

@@ -157,6 +157,7 @@ fn line(
 fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
     match change {
         Change::Created => t.get("history-created"),
+        Change::Copied(source) => t.get_with("history-copied", "source", source),
         Change::Imported => t.get("history-imported"),
         Change::Edited(parts) if parts.is_empty() => t.get("history-edited-whole"),
         Change::Edited(parts) => {
