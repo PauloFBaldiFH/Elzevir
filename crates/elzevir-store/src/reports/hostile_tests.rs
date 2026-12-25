@@ -565,7 +565,7 @@ fn by_address(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (u
                     ran_on: TODAY,
                     answered: Answered::default(),
                     whole,
-                    by_address: Some(ByAddress {
+                    origin: Origin::Address(ByAddress {
                         asked: asked.clone(),
                         key: None,
                     }),
