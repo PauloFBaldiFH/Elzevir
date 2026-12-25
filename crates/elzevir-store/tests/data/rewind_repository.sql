@@ -1,3 +1,5 @@
+-- Undo migration 369 (what the library tells search engines, whose columns go with
+-- `appearance` below).
 -- Undo migration 368 (the documents of purchases).
 DROP TABLE purchase_files;
 -- Undo migration 367 (its column goes with `catalog_settings` below).
