@@ -13,6 +13,22 @@
   {% for line in joined.lines %}
   <li class="draft-line" data-line="{{ line.id }}" data-points="{{ line.points }}">
     <div class="draft">{% call joined_record(line.best) %}{% endcall %}</div>
+    {% if !line.library.is_empty() %}
+    <ul class="draft-library" aria-label="{{ t.get("draft-library") }}">
+      {% for note in line.library %}
+      <li>
+        <span><strong>{{ t.get(note.why_key) }}</strong> <a href="{{ note.page }}" target="_blank" rel="noopener">{{ note.title }}</a>{% if !note.details.is_empty() %} · {{ note.details }}{% endif %}</span>
+        {% match note.offer %}
+        {% when Some with (LibraryOffer::Instance { work, likely }) %}
+        <button type="button" data-action="draft-instance" data-draft="{{ line.best.draft.key }}" data-work="{{ work }}" data-family="{{ note.page }}"{% if *likely %} data-likely{% endif %}>{{ t.get("draft-bring-instance") }}</button>
+        {% when Some with (LibraryOffer::Expression { beside }) %}
+        <button type="button" data-action="draft-expression" data-draft="{{ line.best.draft.key }}" data-beside="{{ beside }}">{{ t.get("draft-bring-expression") }}</button>
+        {% when None %}
+        {% endmatch %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     {% if !line.others.is_empty() %}
     <details class="draft-others">
       <summary>{{ line.sources }}</summary>

@@ -474,3 +474,97 @@ fn records_reach_the_batch_that_changes_them() {
     let forged = request(addr, "POST", CHOSEN, &headers, "csrf=no&works=90001");
     assert_status(&forged, 403);
 }
+
+#[test]
+fn instances_reach_a_library_list_in_the_order_of_the_report() {
+    const CHOSEN: &str = "/equipe/listas/titulos";
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 1);
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5001)
+         INSERT INTO works (id, title) SELECT 90000 + i, 'Extra ' || i FROM n;
+         INSERT INTO instances (id, work_id, title)
+            SELECT id, id, title FROM works WHERE id > 90000;",
+    )
+    .unwrap();
+    permit(&db, "public_lists");
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let list = |entity: &str| {
+        json!({
+            "version": 2, "entity": entity,
+            "filter": {"where": {"field": "title", "is": {"starts_with": {"text": "Extra"}}}},
+            "show": {"rows": {
+                "columns": [{"field": "title"}],
+                "order": [{"by": "id", "descending": true}]
+            }}
+        })
+    };
+    let headers = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");
+    let choose = |page: &str, numbers: &str, more: &str| {
+        let numbers = numbers.replace(' ', "+");
+        let form = format!("csrf={}&instances={numbers}{more}", csrf(page));
+        request(addr, "POST", CHOSEN, &headers, &form)
+    };
+    let held = |list: i64| -> Vec<i64> {
+        db.prepare("SELECT instance_id FROM record_list_entries WHERE list_id = ?1 ORDER BY rowid")
+            .unwrap()
+            .query_map([list], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+
+    assert_status(&keep(addr, &sender, "Titles", &list("instance")), 303);
+    let page = send(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
+    let lists = press(addr, &sender, &page, "library-list");
+    let parts = sent(&lists, "instances").concat();
+    let sizes: Vec<_> = parts.iter().map(|part| part.split(' ').count()).collect();
+    assert_eq!(sizes, [5000, 1]);
+
+    // Nothing is written until a list is chosen.
+    let form = choose(&lists, &parts[0], "");
+    assert_status(&form, 200);
+    assert!(form.contains("<strong>5000 titles</strong>"), "{form}");
+    assert!(!form.contains(r#"<select name="list""#), "{form}");
+    let nameless = choose(&lists, &parts[0], "&list=new&name=+");
+    assert_status(&nameless, 422);
+    assert!(nameless.contains("The list needs a name."), "{nameless}");
+    let lists_now = |db: &rusqlite::Connection| -> i64 {
+        db.query_row("SELECT count(*) FROM record_lists", [], |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!(lists_now(&db), 0);
+    let new = choose(&lists, &parts[0], "&list=new&name=Everything");
+    assert_status(&new, 303);
+    assert!(new.contains("/equipe/listas/1?salvo=1"), "{new}");
+    let entries = held(1);
+    assert_eq!(entries.len(), 5000);
+    assert_eq!(entries[..3], [95001, 95000, 94999]);
+
+    // A full list takes no more, and none of them; one already there is not a second title.
+    let full = choose(&lists, &parts[1], "&list=1");
+    assert_status(&full, 422);
+    assert!(
+        full.contains("A list holds at most 5,000 titles.")
+            && full.contains(r#"<option value="1" selected>Everything"#),
+        "{full}"
+    );
+    assert_status(&choose(&lists, "95001", "&list=1"), 303);
+    assert_eq!(held(1), entries);
+    assert_status(&choose(&lists, "95001 77", "&list=new&name=Gone"), 422);
+    assert_eq!(lists_now(&db), 1);
+
+    for wrong in ["&list=x", "&list=new&instances=1"] {
+        assert!(!choose(&lists, "95001", wrong).starts_with("HTTP/1.1 303"));
+    }
+    assert_status(&choose(&lists, "", ""), 400);
+    let forged = request(addr, "POST", CHOSEN, &headers, "csrf=no&instances=95001");
+    assert_status(&forged, 403);
+
+    // A Work is not a title of a list.
+    assert_status(&keep(addr, &sender, "Works", &list("work")), 303);
+    let page = send(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
+    assert!(!page.contains(r#"value="library-list""#), "{page}");
+}
