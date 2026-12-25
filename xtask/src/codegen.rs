@@ -121,9 +121,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
             source: crate::currencies::generate(&currencies, &header(crate::currencies::JSON))?,
         },
     ];
-    files.push(personal_data(root)?);
-    files.push(glossary(root)?);
-    files.push(modules(root)?);
+    files.extend([personal_data(root)?, glossary(root)?, modules(root)?]);
     files.extend(
         crate::vocabularies::files(&vocabularies, VOCABULARIES_JSON, &header)?
             .into_iter()

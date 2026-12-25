@@ -246,11 +246,12 @@ fn new_entries(
     (links(here, state, session), links(others, state, session))
 }
 
-/// The hub whose work the screen at `path` is; `None` on the home and on an address no
-/// screen covers.
-fn hub_at(path: &str) -> Option<&'static HubEntry> {
+/// The hub whose work the screen at `path` is; `None` on the home, on an address no
+/// screen covers, and on one of a module that is off.
+fn hub_at(state: &AppState, path: &str) -> Option<&'static HubEntry> {
     let hub = closest_screen(path)?.hub;
-    HUBS.iter().find(|entry| entry.key == hub)
+    HUBS.iter()
+        .find(|entry| entry.key == hub && state.modules.has_hub(hub))
 }
 
 /// The hubs of the home and the menu for this operator (§22 items 11 and 18), in the order
@@ -419,10 +420,7 @@ fn header_of<'a>(
         returns,
         personal,
     } = around;
-    let hub = page
-        .path
-        .and_then(hub_at)
-        .filter(|hub| state.modules.has_hub(hub.key));
+    let hub = page.path.and_then(|path| hub_at(state, path));
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()
