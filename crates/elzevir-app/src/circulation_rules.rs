@@ -286,6 +286,15 @@ pub enum CirculationCommand {
         /// The day, in the library's time zone.
         day: Date,
     },
+    /// The branch was told of the Items on its hold shelf that passed to the next hold by
+    /// themselves, or its mail server refused the message for good: not told again of those
+    /// passed on up to this day (docs/specs/circulation/holds.md, item 18b.6).
+    MarkPassedOnReport {
+        /// The branch.
+        branch: BranchId,
+        /// The day, in the library's time zone.
+        day: Date,
+    },
     /// Queues the welcome of a new patron or the warning of a new password
     /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
     QueueAccountMessage {
@@ -413,6 +422,7 @@ impl CirculationCommand {
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
             Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
             Self::MarkOverdueReport { .. } => "circ.mark_overdue_report",
+            Self::MarkPassedOnReport { .. } => "circ.mark_passed_on_report",
             Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
@@ -716,6 +726,8 @@ pub enum CirculationOutput {
     },
     /// The branch is not told again today of its overdue notices that wait on paper.
     OverdueReportMarked,
+    /// [`CirculationCommand::MarkPassedOnReport`].
+    PassedOnReportMarked,
     /// What the daily run of the hold reminders did.
     HoldRemindersQueued {
         /// Reminders queued.

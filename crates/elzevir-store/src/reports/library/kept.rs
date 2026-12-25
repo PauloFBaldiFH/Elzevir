@@ -439,7 +439,8 @@ fn unreadable(error: serde_json::Error) -> rusqlite::Error {
 }
 
 /// The columns of a result in a list, with who ran it as the last.
-const LISTED: &str = "SELECT r.id, r.ran_at, a.login, r.lines, r.personal <> '[]', r.ran_on,
+pub(super) const LISTED: &str =
+    "SELECT r.id, r.ran_at, a.login, r.lines, r.personal <> '[]', r.ran_on,
                              r.emptied_at IS NOT NULL, r.ran_by, r.revision,
                              EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id),
                              (SELECT s.name FROM report_scheduled_results g
@@ -448,7 +449,7 @@ const LISTED: &str = "SELECT r.id, r.ran_at, a.login, r.lines, r.personal <> '[]
                       FROM report_results r LEFT JOIN staff_accounts a ON a.id = r.ran_by";
 
 /// A result, with the number of who ran it, unless its validity is over.
-fn result(
+pub(super) fn result(
     row: &Row<'_>,
     periods: Periods,
     today: Date,
@@ -775,7 +776,10 @@ pub(crate) fn impact(
 
 /// The key of the patron's copy of their data: which results name them, and until when they
 /// were read (lgpd.md, item 9).
-pub(crate) const EXPORTED: &str = "SELECT d.name AS report, r.ran_on, r.personal AS fields
+pub(crate) const EXPORTED: &str = "SELECT d.name AS report, r.ran_on, r.personal AS fields,
+            (SELECT group_concat(o.name, ', ') FROM report_deliveries v
+             JOIN report_destinations o ON o.id = v.destination_id
+             WHERE v.result_id = r.id AND v.state = 'sent') AS sent_to
      FROM report_result_patrons p
      JOIN report_results r ON r.id = p.result_id
      JOIN report_definitions d ON d.id = r.report_id

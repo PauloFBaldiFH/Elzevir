@@ -5,6 +5,7 @@
 //! thread. Commands that change credentials use a separate audit payload.
 
 use crate::reports::address::{AddressChange, Validity};
+use crate::reports::delivery::DeliveryCommand;
 use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
@@ -114,6 +115,10 @@ pub enum WriteCommand {
     /// `reports.scheduled_run`: what the server did of the run of a day.
     #[serde(skip)]
     NoteReportSchedule(crate::reports::schedule::NoteSchedule),
+    /// Where the results of reports go, and what became of a delivery (reports.md, "Delivery of
+    /// a report").
+    #[serde(skip)]
+    ReportDelivery(DeliveryCommand),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -173,6 +178,10 @@ pub enum WriteCommand {
     /// One reviewed page of a recipe written to the catalog (ADR 0016).
     #[serde(skip)]
     ImportRecipe(Box<crate::import::recipe::write::Page>),
+    /// Everything that is left of a recipe confirmed, stopped or gone on
+    /// with (ADR 0048).
+    #[serde(skip)]
+    ConfirmRecipe(crate::import::recipe::confirm::ConfirmationCommand),
     /// One reviewed page of a recipe's patron member (ADR 0020).
     #[serde(skip)]
     ImportRecipePatrons(Box<crate::import::recipe::patron_write::PatronPage>),
@@ -360,6 +369,7 @@ enum AuditPayload<'a> {
         assistance: &'a crate::capture_confirmation::Assistance,
     },
     ReportRun(&'a crate::reports::studio::Run),
+    RecipeConfirmation(&'a crate::import::recipe::confirm::ConfirmationCommand),
     ReportKept {
         report_id: i64,
         revision: i64,
@@ -389,6 +399,20 @@ enum AuditPayload<'a> {
         day: jiff::civil::Date,
         #[serde(skip_serializing_if = "Option::is_none")]
         stopped: Option<&'static str>,
+    },
+    ReportDelivery {
+        report_id: i64,
+        to: &'a str,
+        outcome: &'static str,
+        #[serde(skip_serializing_if = "<[String]>::is_empty")]
+        patron_fields: &'a [String],
+    },
+    ReportOwnAddress {
+        given: bool,
+    },
+    ReportDestination {
+        name: &'a str,
+        personal: bool,
     },
     ReportShare {
         report_id: i64,
@@ -559,6 +583,8 @@ pub enum WriteOutput {
     ReportGroupsBrought(usize),
     /// A result was kept, with this number.
     ReportResultKept(i64),
+    /// A destination of the results was made, with this number.
+    ReportDestinationMade(i64),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// What the switch did with each Koha card batch, in Koha's order.
@@ -582,6 +608,13 @@ pub enum WriteOutput {
         /// Item identities bound to stored Items by barcode.
         items_bound: usize,
     },
+    /// A confirmation of everything that is left of a recipe was made, or
+    /// changed state; its number.
+    RecipeConfirmed(i64),
+    /// A part of a confirmed recipe was not written: a row stopped it, or
+    /// nobody is writing that confirmation any more. The confirmation says
+    /// which.
+    RecipeStopped,
     /// One reviewed page of a recipe's patron member committed.
     RecipePatronsImported {
         /// Patrons created.
@@ -1143,77 +1176,8 @@ impl WriteCommand {
     fn report_audit(&self) -> Option<AuditPayload<'_>> {
         Some(match self {
             Self::ChangeReportLibrary {
-                report_id,
-                change:
-                    LibraryChange::Share {
-                        revision,
-                        recipient,
-                        grant,
-                    },
-                ..
-            } => AuditPayload::ReportShare {
-                report_id: *report_id,
-                revision: *revision,
-                recipient: recipient.0,
-                grant: *grant,
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Category(name),
-                ..
-            } => AuditPayload::ReportCategory {
-                report_id: *report_id,
-                assigned: !name.is_empty(),
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Favorite(favorite),
-                ..
-            } => AuditPayload::ReportFavorite {
-                report_id: *report_id,
-                favorite: *favorite,
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Pin { revision, pinned },
-                ..
-            } => AuditPayload::ReportPin {
-                report_id: *report_id,
-                revision: *revision,
-                pinned: *pinned,
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change:
-                    LibraryChange::Give {
-                        revision,
-                        name,
-                        shelf,
-                    },
-                ..
-            } => AuditPayload::ReportGiven {
-                report_id: *report_id,
-                revision: *revision,
-                name,
-                shelved: shelf.is_some(),
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Shelve(place),
-                ..
-            } => AuditPayload::ReportShelved {
-                report_id: *report_id,
-                shelved: place.is_some(),
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Remove { revision, name },
-                ..
-            } => AuditPayload::ReportRemoved {
-                report_id: *report_id,
-                revision: *revision,
-                name,
-            },
+                report_id, change, ..
+            } => library_audit(*report_id, change),
             Self::ChangeReportGroup { group, change, .. } => AuditPayload::ReportGroup {
                 report_group: group.0,
                 removed: matches!(change, crate::reports::institution::GroupChange::Remove),
@@ -1236,6 +1200,24 @@ impl WriteCommand {
                 name: changed.change.name(),
             },
             Self::NoteReportSchedule(note) => scheduled_audit(note),
+            Self::ReportDelivery(DeliveryCommand::Note(note)) => AuditPayload::ReportDelivery {
+                report_id: note.report_id,
+                to: &note.to,
+                outcome: note.outcome.code(),
+                patron_fields: &note.personal,
+            },
+            // The address itself is on its page.
+            Self::ReportDelivery(DeliveryCommand::Address(_, address)) => {
+                AuditPayload::ReportOwnAddress {
+                    given: address.is_some(),
+                }
+            }
+            Self::ReportDelivery(DeliveryCommand::Change(_, change)) => {
+                AuditPayload::ReportDestination {
+                    name: change.name(),
+                    personal: change.personal(),
+                }
+            }
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1278,6 +1260,7 @@ impl WriteCommand {
             Self::ImportRecipe(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
+            Self::ConfirmRecipe(command) => AuditPayload::RecipeConfirmation(command),
             Self::ImportRecipePatrons(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
@@ -1379,9 +1362,11 @@ impl WriteCommand {
             Self::ChangeReportAddress(_, change) => change.kind(),
             Self::ChangeReportSchedule(_, changed) => changed.change.kind(),
             Self::NoteReportSchedule(_) => "reports.scheduled_run",
+            Self::ReportDelivery(command) => command.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
+            Self::ConfirmRecipe(_) => "recipe.confirm",
             Self::ImportRecipePatrons(_) => "recipe.import_patrons",
             Self::CancelImportBatch(_) => "import.batch_cancelled",
             Self::ImportAuthorities(_) => "authorities.import",
@@ -1497,6 +1482,7 @@ impl WriteCommand {
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_) => Permission::RunReports,
+            Self::ReportDelivery(command) => command.permission(),
             Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
@@ -1623,6 +1609,7 @@ impl WriteCommand {
             | Self::MigrateKohaAuthorities(_)
             | Self::ImportRegistrations(_)
             | Self::ImportRecipe(_)
+            | Self::ConfirmRecipe(_)
             | Self::CancelImportBatch(_) => Permission::Cataloguing,
         }
     }
@@ -1783,6 +1770,7 @@ impl WriteCommand {
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_)
+            | Self::ReportDelivery(DeliveryCommand::Note(_) | DeliveryCommand::Address(..))
             | Self::ChangeReportAddress(
                 _,
                 AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
@@ -1873,6 +1861,54 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         },
         _ => return None,
     })
+}
+
+/// Payload of a change to where a report is or whose it is.
+fn library_audit(report_id: i64, change: &LibraryChange) -> AuditPayload<'_> {
+    match change {
+        LibraryChange::Share {
+            revision,
+            recipient,
+            grant,
+        } => AuditPayload::ReportShare {
+            report_id,
+            revision: *revision,
+            recipient: recipient.0,
+            grant: *grant,
+        },
+        LibraryChange::Category(name) => AuditPayload::ReportCategory {
+            report_id,
+            assigned: !name.is_empty(),
+        },
+        LibraryChange::Favorite(favorite) => AuditPayload::ReportFavorite {
+            report_id,
+            favorite: *favorite,
+        },
+        LibraryChange::Pin { revision, pinned } => AuditPayload::ReportPin {
+            report_id,
+            revision: *revision,
+            pinned: *pinned,
+        },
+        LibraryChange::Give {
+            revision,
+            name,
+            shelf,
+        } => AuditPayload::ReportGiven {
+            report_id,
+            revision: *revision,
+            name,
+            shelved: shelf.is_some(),
+        },
+        LibraryChange::Shelve(place) => AuditPayload::ReportShelved {
+            report_id,
+            shelved: place.is_some(),
+        },
+        LibraryChange::Remove { revision, name } => AuditPayload::ReportRemoved {
+            report_id,
+            revision: *revision,
+            name,
+        },
+    }
 }
 
 /// Payload of what the server did of the run of a schedule on a day.
@@ -2035,6 +2071,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
         | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::MarkPassedOnReport { .. }
         | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }

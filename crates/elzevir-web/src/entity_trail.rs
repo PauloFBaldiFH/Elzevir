@@ -332,6 +332,25 @@ const REPORT: Kept = Kept {
     back: "trail-report-back",
 };
 
+/// An address outside the accounts that gets results of reports
+/// (docs/specs/operations/reports.md, "Delivery of a report", item 11).
+const REPORT_DESTINATION: Kept = Kept {
+    entity: AuditEntity::ReportDestination,
+    access: crate::report_studio::delivery::keeps_destinations,
+    scope: "",
+    page: |_| crate::report_studio::delivery::DESTINATIONS.to_owned(),
+    address: |id| {
+        format!(
+            "{}/{id}/historico",
+            crate::report_studio::delivery::DESTINATIONS
+        )
+    },
+    about: "trail-report-destination-about",
+    gone: "trail-report-destination-gone",
+    list: crate::report_studio::delivery::DESTINATIONS,
+    back: "trail-report-destination-back",
+};
+
 /// A task of the server, whose name is the interface's and not the store's.
 const TASK: Kept = Kept {
     entity: AuditEntity::Task,
@@ -458,6 +477,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
     ("administration", &SOURCE_SERVER, None),
+    ("reports", &REPORT_DESTINATION, None),
     ("administration", &TASK, None),
     (
         "administration",
@@ -581,6 +601,10 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
         .route("/equipe/relatorios/estudio/{id}/alteracoes", get(report))
+        .route(
+            "/equipe/relatorios/destinos/{id}/historico",
+            get(report_destination),
+        )
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
@@ -630,6 +654,11 @@ page!(
     /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
     source_server,
     SOURCE_SERVER
+);
+page!(
+    /// `GET /equipe/relatorios/destinos/{id}/historico`: a destination's History.
+    report_destination,
+    REPORT_DESTINATION
 );
 page!(
     /// `GET /equipe/admin/tarefas/{id}/historico`: who asked for a task to run.

@@ -257,6 +257,9 @@ pub struct PrefsReport {
     /// Who may report a mistake in a record, from Koha's `OpacCatalogConcerns`, when the dump
     /// has it (docs/specs/opac/record-reports.md, item 18).
     pub record_reports: Option<crate::record_reports::WhoReports>,
+    /// Whether the OPAC has the page of the most used titles, from Koha's `OpacTopissue`,
+    /// when the dump has it (docs/specs/opac/showcases-of-use.md, item 11).
+    pub popular_titles: Option<bool>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -953,8 +956,9 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
 }
 
 /// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
-/// report of overdue notices on paper (item 33e), and who gets a copy of them (item 18d). An
-/// address that does not read as one stays in `[koha_legacy]`.
+/// reports to the staff of overdue notices on paper (item 33e) and of holds passed on
+/// (holds.md, item 18b.6), and who gets a copy of the notices (item 18d). An address that does
+/// not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
     for (name, key) in [
@@ -962,6 +966,7 @@ fn notices(values: &mut Values) -> Option<Section> {
         ("ReturnpathDefault", "email_return_path"),
         ("AddressForFailedOverdueNotices", "overdue_report_to"),
         ("NoticeBcc", "notice_copy_to"),
+        ("ExpireReservesAutoFillEmail", "passed_on_report_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1040,6 +1045,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
         record_reports: record_reports(&values),
+        popular_titles: popular_titles(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1110,6 +1116,12 @@ fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
 /// Whether Koha's OPAC said how many copies were on order, when the dump says it.
 fn opac_on_order(values: &Values) -> Option<bool> {
     let name = "OPACAcquisitionDetails";
+    values.has(name).then(|| koha_yes(values.get(name)))
+}
+
+/// Whether Koha's OPAC had the page of the most borrowed titles.
+fn popular_titles(values: &Values) -> Option<bool> {
+    let name = "OpacTopissue";
     values.has(name).then(|| koha_yes(values.get(name)))
 }
 
@@ -1868,6 +1880,7 @@ mod tests {
             ("ReturnpathDefault", "devolvidos@example.org"),
             ("AddressForFailedOverdueNotices", "avisos@example.org"),
             ("NoticeBcc", "copias@example.org"),
+            ("ExpireReservesAutoFillEmail", "reservas@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1904,14 +1917,15 @@ mod tests {
                 "email_reply_to = \"atendimento@example.org\"\n\
                  email_return_path = \"devolvidos@example.org\"\n\
                  overdue_report_to = \"avisos@example.org\"\n\
-                 notice_copy_to = \"copias@example.org\""
+                 notice_copy_to = \"copias@example.org\"\n\
+                 passed_on_report_to = \"reservas@example.org\""
             )
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 25);
+        assert_eq!(config.report.placed.len(), 26);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -2013,6 +2027,12 @@ mod tests {
                 "1",
                 ChoiceKey::FirstWeekday,
                 word("1"),
+            ),
+            (
+                "FilterSearchResultsByLoggedInBranch",
+                "1",
+                ChoiceKey::OwnBranchItems,
+                ChoiceValue::Boolean(true),
             ),
             (
                 "OnSiteCheckouts",

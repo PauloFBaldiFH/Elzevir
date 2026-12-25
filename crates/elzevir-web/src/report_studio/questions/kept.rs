@@ -48,7 +48,7 @@ pub(in crate::report_studio) fn routes() -> Router<AppState> {
         .route(DELETE, post(delete))
 }
 
-pub(super) fn list_of(report: i64) -> String {
+pub(in crate::report_studio) fn list_of(report: i64) -> String {
     LIST.replace("{id}", &report.to_string())
 }
 
@@ -82,7 +82,7 @@ fn who(t: &I18n, kept: &KeptResult) -> String {
     }
 }
 
-fn until(t: &I18n, kept: &KeptResult) -> String {
+pub(in crate::report_studio) fn until(t: &I18n, kept: &KeptResult) -> String {
     match kept.until {
         Some(day) => crate::patrons::shown(t, day),
         None => t.get("report-kept-no-limit"),
@@ -425,7 +425,7 @@ async fn answer(state: &AppState, reading: &Reading, typed: &Typed) -> Response 
 }
 
 /// The report a result is of, which says what its columns are.
-fn report_of(t: &I18n, content: &Content) -> Option<Checked> {
+pub(super) fn report_of(t: &I18n, content: &Content) -> Option<Checked> {
     definition::open_in(&content.body, &|named| Some(t.get(word(named)))).ok()
 }
 

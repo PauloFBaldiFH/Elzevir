@@ -86,6 +86,11 @@ impl Drop for Server {
 }
 
 fn start(data: &Path) -> (Server, SocketAddr) {
+    start_with(data, &[])
+}
+
+/// Starts the server with more arguments.
+fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
     let path = data.join("output.log");
     let output = std::fs::File::create(&path).unwrap();
     let mut server = Server(
@@ -93,6 +98,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .args(["serve", "--data-dir"])
             .arg(data)
             .args(["--listen", "127.0.0.1:0"])
+            .args(more)
             .stdout(output.try_clone().unwrap())
             .stderr(output)
             .spawn()
@@ -1855,6 +1861,26 @@ fn api_token(address: SocketAddr) -> String {
     body.get("token").unwrap().as_str().unwrap().to_owned()
 }
 
+/// Lends 0001 now, as the server reads the real clock: the loan is not overdue.
+fn lend_now(store: &elzevir_store::ElzevirStore, patron: i64) {
+    submit(
+        store,
+        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+            patron: PatronId(patron),
+            barcode: "0001".to_owned(),
+            desk: BranchId(1),
+            on_site: false,
+            confirmed: true,
+            exception: None,
+            keep_loan_period: false,
+            chosen_due: None,
+            automatic_renewal: false,
+            at: jiff::Zoned::now()
+                .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
+        })),
+    );
+}
+
 /// Every loan may be renewed once, for seven days.
 fn allow_one_renewal(store: &elzevir_store::ElzevirStore) {
     submit(
@@ -1877,23 +1903,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     late_return(data.path(), ana);
     let store = open(data.path());
     allow_one_renewal(&store);
-    // Lent now, as the server reads the real clock: the loan is not overdue.
-    submit(
-        &store,
-        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
-            patron: PatronId(ana),
-            barcode: "0001".to_owned(),
-            desk: BranchId(1),
-            on_site: false,
-            confirmed: true,
-            exception: None,
-            keep_loan_period: false,
-            chosen_due: None,
-            automatic_renewal: false,
-            at: jiff::Zoned::now()
-                .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
-        })),
-    );
+    lend_now(&store, ana);
     store.shutdown().unwrap();
     let (_server, address) = start_with_password(data.path(), ana);
     let account = "/api/v1/patron/account";

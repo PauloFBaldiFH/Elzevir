@@ -137,6 +137,10 @@ pub struct Preferences {
     /// The day its calendars start the week on; the library's when not chosen.
     #[serde(default)]
     pub first_weekday: Option<FirstWeekday>,
+    /// Whether the catalog shows it only the Items of the branch its session is at; what the
+    /// library's accounts start with when not chosen.
+    #[serde(default)]
+    pub own_branch_items: Option<bool>,
 }
 
 /// What is stored for an account.

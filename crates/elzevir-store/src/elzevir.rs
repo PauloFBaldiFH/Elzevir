@@ -186,13 +186,13 @@ fn dispatch(
             reports::kept::delete(tx, *by, *report_id, *result)
         }
         WriteCommand::ChangeReportAddress(by, change) => reports::address::change(tx, *by, change),
-        WriteCommand::ChangeReportSchedule(by, changed) => {
-            reports::schedules::change(tx, *by, changed)
-        }
+        WriteCommand::ChangeReportSchedule(by, cmd) => reports::schedules::change(tx, *by, cmd),
         WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
+        WriteCommand::ReportDelivery(command) => reports::deliveries::apply(tx, command),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
+        WriteCommand::ConfirmRecipe(command) => crate::recipe_confirm::apply(tx, command),
         WriteCommand::ImportRecipePatrons(page) => crate::recipe_patrons::write(tx, page),
         // The audit row written before every command is the whole record: the batch's
         // files are removed by the import service once this commits.
@@ -268,10 +268,7 @@ fn dispatch(
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
-        WriteCommand::Photograph(ask) => {
-            crate::what_changed::record(tx, ask).map_err(StoreError::from)?;
-            Ok(WriteOutput::Photographed)
-        }
+        WriteCommand::Photograph(ask) => crate::what_changed::apply(tx, ask),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),

@@ -614,6 +614,7 @@ fn page(
             .any(|action| action.focus)
     });
     render(&SourceServersPage {
+        discovery: super::discover::offered(state),
         newcomers: newcomers_text(state, servers),
         t,
         csrf: &session.csrf,

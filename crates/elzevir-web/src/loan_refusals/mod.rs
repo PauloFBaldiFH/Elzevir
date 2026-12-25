@@ -19,6 +19,7 @@ use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
+use jiff::Zoned;
 
 use crate::AppState;
 use crate::circulation::{due_text, money, refusal_notices, refused};
@@ -214,6 +215,37 @@ const fn held_key(held: HeldFor) -> &'static str {
     }
 }
 
+/// What comes next for a refusal an exception goes past: who may open one is told to, and
+/// the others whom to ask.
+const fn by_exception(
+    sources: &Sources<'_>,
+    opens: &'static str,
+    asks: &'static str,
+) -> &'static str {
+    if sources.may_open_exception {
+        opens
+    } else {
+        asks
+    }
+}
+
+/// A date chosen after the one of the loan period.
+fn due_beyond(t: &I18n, (chosen, period): (&Zoned, &Zoned), sources: &Sources<'_>) -> Explained {
+    let dates = [
+        ("chosen", &*due_text(t, chosen)),
+        ("period", &*due_text(t, period)),
+    ];
+    line(
+        t.get_texts("checkout-confirm-due-beyond", &dates),
+        t.get("loan-source-loan-period"),
+        t.get(by_exception(
+            sources,
+            "loan-next-open-exception-or-sooner",
+            "loan-next-ask-exception-or-sooner",
+        )),
+    )
+}
+
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
     match reason {
@@ -302,43 +334,6 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-hold"),
             t.get("loan-next-confirm-or-leave"),
         ),
-    }
-}
-
-/// A due date the desk chose after the loan period.
-fn due_beyond(
-    t: &I18n,
-    (chosen, period): (&jiff::Zoned, &jiff::Zoned),
-    sources: &Sources<'_>,
-) -> Explained {
-    line(
-        t.get_texts(
-            "checkout-confirm-due-beyond",
-            &[
-                ("chosen", &due_text(t, chosen)),
-                ("period", &due_text(t, period)),
-            ],
-        ),
-        t.get("loan-source-loan-period"),
-        t.get(by_exception(
-            sources,
-            "loan-next-open-exception-or-sooner",
-            "loan-next-ask-exception-or-sooner",
-        )),
-    )
-}
-
-/// The next step of what only a desk exception passes: `open` for who may open one, and
-/// `ask` for who has to ask.
-const fn by_exception(
-    sources: &Sources<'_>,
-    open: &'static str,
-    ask: &'static str,
-) -> &'static str {
-    if sources.may_open_exception {
-        open
-    } else {
-        ask
     }
 }
 

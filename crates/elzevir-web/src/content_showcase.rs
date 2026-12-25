@@ -11,6 +11,7 @@ use elzevir_app::contents::ContentBody;
 use elzevir_app::covers::ShownCover;
 use elzevir_app::page_document::{BlockType, PageBlock};
 use elzevir_app::page_showcase::{Showcase, ShowcaseSource};
+use elzevir_app::popular::UseAsked;
 use elzevir_app::repository::{DigitalCollectionId, PublicRepository};
 use elzevir_app::search::SearchHit;
 use elzevir_domain::catalog::InstanceId;
@@ -102,7 +103,8 @@ impl ShowcaseKey {
 pub(crate) struct ShownTitles {
     titles: Vec<SearchHit>,
     covers: BTreeMap<InstanceId, ShownCover>,
-    see_all: String,
+    /// `None` when what the source shows has no page of its own.
+    see_all: Option<String>,
 }
 
 /// The titles of every Showcase of `bodies`, by its source and count, read through the
@@ -163,8 +165,9 @@ pub(crate) async fn titles<'a>(
 }
 
 /// The titles of the Showcase of `key` and the address of its "See all"; `None` when
-/// its source cannot be read or no longer exists.
-fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, String)> {
+/// its source cannot be read or no longer exists, and no address when the most used
+/// titles have no page (docs/specs/opac/showcases-of-use.md, item 5).
+fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, Option<String>)> {
     let index = &*state.inner.opac.index;
     let carousel = &state.inner.carousel;
     let address = match key.source {
@@ -181,7 +184,20 @@ fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, String)> 
                 ShowcaseSource::List(list) => format!("/listas/{}", list.0),
                 _ => "/search?sort=newest".to_owned(),
             };
-            return Some((read.titles, see_all));
+            return Some((read.titles, Some(see_all)));
+        }
+        ShowcaseSource::Popular(what, period) => {
+            let asked = UseAsked {
+                what,
+                period,
+                branch: None,
+            };
+            let titles = crate::popular::most_used(state, asked)?;
+            let name = format!("{}/{}", key.source.value(), crate::patrons::today(state));
+            let shown = carousel
+                .showcase_among(&name, &titles, key.count, index)
+                .ok()?;
+            return Some((shown, crate::popular::address(state, what, period)));
         }
         // Without a repository there are no digital collections to show.
         ShowcaseSource::Collection(collection) => {
@@ -205,7 +221,7 @@ fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, String)> 
     let titles = carousel
         .showcase_matching(&address, &query, key.count, index)
         .ok()?;
-    Some((titles, format!("/search?{address}")))
+    Some((titles, Some(format!("/search?{address}"))))
 }
 
 /// The OPAC search of a digital collection's published deposits, newest first
@@ -235,7 +251,9 @@ pub(crate) fn drawn(
             drawn_covers(t, &shown.titles, &shown.covers)
         }),
         empty: shown.is_none().then(|| t.get("contents-showcase-empty")),
-        see_all: shown.map(|shown| (shown.see_all.clone(), t.get("contents-showcase-see-all"))),
+        see_all: shown
+            .and_then(|shown| shown.see_all.clone())
+            .map(|address| (address, t.get("contents-showcase-see-all"))),
         texts: ShowcaseTexts {
             role: t.get("opac-carousel-role"),
             previous: t.get("opac-carousel-previous"),

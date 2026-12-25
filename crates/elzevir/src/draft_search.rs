@@ -27,6 +27,7 @@ use elzevir_sources::{
     Pace, Transport, TransportError, WebLatestList, test_server,
 };
 
+use elzevir_store::ElzevirStore;
 use elzevir_web::AppState;
 use jiff::Timestamp;
 use ureq::http::Uri;
@@ -702,6 +703,7 @@ struct OperatorSources {
 /// that keeps the list and its test.
 pub(crate) fn connect(
     state: AppState,
+    store: &Arc<ElzevirStore>,
     list: &Arc<Directory>,
     instance: &str,
 ) -> Result<AppState, String> {
@@ -711,6 +713,7 @@ pub(crate) fn connect(
         .with_draft_sources_of(move |staff| sources.of(staff, ServerRecords::Bibliographic))
         .with_authority_sources_of(move |staff| of_authorities.of(staff, ServerRecords::Authority))
         .with_source_servers(Arc::clone(list) as _)
+        .with_server_discovery(Arc::clone(store) as _)
         .with_latest_servers(Arc::new(WebLatestList(HttpTransport::new()?)))
         .with_server_tester(Arc::new(Tester::new(list.folder())?)))
 }

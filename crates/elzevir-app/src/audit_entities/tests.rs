@@ -50,7 +50,7 @@ fn entity_numbers_are_distinct_and_keep_the_catalog_ones() {
     numbers.sort_unstable();
     numbers.dedup();
     assert_eq!(numbers.len(), count);
-    assert_eq!(numbers, (1..=28).collect::<Vec<_>>());
+    assert_eq!(numbers, (1..=29).collect::<Vec<_>>());
     assert_eq!(AuditEntity::of_catalog(EntityKind::Hub).number(), 1);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Work).number(), 2);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Instance).number(), 3);
@@ -245,7 +245,7 @@ fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
     let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired {
         cancelled: 3,
         passed_on: vec![crate::holds::PassedOn {
-            hold: elzevir_domain::hold::HoldId(4),
+            hold: HoldId(4),
             patron: PatronId(5),
             item: ItemId(6),
         }],

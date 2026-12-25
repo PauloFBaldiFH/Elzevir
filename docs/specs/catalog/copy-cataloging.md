@@ -232,6 +232,15 @@ Tests of items 35 to 35d: `crates/elzevir-app/src/basic_records.rs` (what each a
 
 Tests of items 36 to 40f: `crates/elzevir-app/src/server_discovery/` (the page of a directory, `robots.txt`, one server with many names, each result, and the list that comes with Elzevir), `crates/elzevir-sources/src/directory.rs` and `latest_list.rs` (a simulated site) and `crates/elzevir/tests/source_servers_page.rs`. No test uses the network.
 
+41. **The discovery from the screen.** "Discover servers", on the list of servers and under Administration, needs `catalog_servers`. It starts only by its button, never by itself: it reads the directory of item 36, one page at a time, and then tests every server found that the list lacks, as in item 38. Requests are three seconds apart and go to one server at a time.
+41a. **It goes on by itself.** Each page read and each server tested is kept before the next one begins, so the discovery goes on after a restart, from where it stopped. It can be stopped for now and resumed. A page that does not answer is counted and said on the screen, and the others are read.
+41b. **Countries.** Up to 20 codes of two letters limit which servers are tested. A server whose address does not say its country is tested only when no country was written. A code that is not two letters is refused, and nothing starts.
+41c. **What it found** is shown by result, with how many servers each has: can be used, needs a password, moved, not accepted, did not work; 100 to a page, each with the day of its test and, when it cannot be used, the reason and what to do. A server that entered the list since is no longer shown.
+41d. **Nothing enters by itself.** The usable servers are boxes, none ticked. Those chosen go through the confirmation of an imported list (item 7a) and enter as listed, not in use.
+41e. The database keeps one discovery and its results. Starting another erases them, and never the list of servers. Who started, stopped and resumed it is in the audit log; the steps the program takes are not.
+
+Tests of items 41 to 41e: `crates/elzevir-app/src/server_discovery/run.rs` (each step, and the countries), `crates/elzevir/src/discovery_run.rs` (a whole discovery against a simulated directory, stopped, resumed, and through a restart) and `crates/elzevir/tests/source_servers_page.rs` (the screen). No test uses the network.
+
 ## 8. Parity
 
 - **Client query:** the same search in Koha and in Elzevir gives the same Z39.50 and SRU request, recorded by a simulated server. Differences already written in [draft sources](draft-sources.md) and in the [client](z3950-client.md) stay.

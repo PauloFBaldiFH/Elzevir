@@ -125,6 +125,14 @@ pub(crate) enum Count {
     PendingSuggestions,
     /// Acquisitions: late order lines.
     LateOrderLines,
+    /// Acquisitions: funds of active budgets near their limit or past it.
+    FundsNearLimit,
+    /// Acquisitions: baskets still open after 30 days.
+    BasketsLeftOpen,
+    /// Acquisitions: order lines whose price is uncertain.
+    UncertainPrices,
+    /// Acquisitions: invoices still open; the line opens the list with only them.
+    OpenInvoices,
     /// Serials: open subscriptions ending in the next 30 days or already past; the line
     /// opens the worklist with that period filled in.
     ExpiringSubscriptions,

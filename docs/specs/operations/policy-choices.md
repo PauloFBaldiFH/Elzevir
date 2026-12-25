@@ -468,6 +468,10 @@
     ([mistakes reported](../opac/record-reports.md), item 1), from Koha's
     `OpacCatalogConcerns`, nobody by default. The switch saves `patrons`
     where Koha had it on.
+    Its seventh is `catalog.portal.popular_titles` (item `W4-11`): whether the
+    OPAC has the page of the most borrowed and most held titles
+    ([showcases of use](../opac/showcases-of-use.md), item 5), from Koha's
+    `OpacTopissue`, off by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -1023,15 +1027,33 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-69. **How old an operation made without the server may be, in the group "Offline
-    operations"** (evolution roadmap item `W6-02`). Migration 377 adds two columns to
+69. **The Items of one's own branch, in the group "Staff interface"**
+    (evolution roadmap item `W4-08`). Migration 379 adds one column to
+    `staff_settings`, empty at first: `staff.interface.own_branch_items`
+    (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
+    61. Its effect is in [listing](../catalog/listing.md), item 23b.
+
+70. **Where a staff session starts, in the group "Staff and access"** (evolution
+    roadmap item `R-02`, third part). Migration 380 adds three columns to
+    `staff_settings`, empty at first:
+    - `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`, no);
+    - `staff.accounts.branch_by_network` (Koha: `StaffLoginLibraryBasedOnIP`,
+      yes);
+    - `staff.accounts.branch_only_from_network` (Koha:
+      `StaffLoginRestrictLibraryByIP`, no).
+
+    They need the system permission, have no key in the file, and are saved by
+    the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
+    items 57 to 60. With no network typed for any branch, nothing changes.
+71. **How old an operation made without the server may be, in the group "Offline
+    operations"** (evolution roadmap item `W6-02`). Migration 383 adds two columns to
     `circulation_settings`, empty at first. The first is
     `circulation.offline.offline_oldest_days`, from 0 to 365 (30): a line older than
     that waits for a person. Koha has no preference for it and takes a line of any age.
     The group belongs to a module, so the page and the matrix show it only while the
     module is on ([modules](modules.md), item 20). Its effect is in
     [offline circulation](../circulation/offline.md), items 21 and 36.
-70. **Payments from a file, in the same group.** `circulation.offline.offline_payments`
+72. **Payments from a file, in the same group.** `circulation.offline.offline_payments`
     (yes). With "no", a payment that a file brings waits for a person, who records it
     or discards it. Koha has no preference for it and always records it. Its effect is
     in [offline circulation](../circulation/offline.md), items 21 and 36.

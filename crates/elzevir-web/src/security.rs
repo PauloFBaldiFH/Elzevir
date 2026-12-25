@@ -86,7 +86,7 @@ pub(crate) enum RouteClass {
 }
 
 /// The first path segments that are public. `api` is public except the patron's part.
-const PUBLIC_SEGMENTS: [&str; 19] = [
+const PUBLIC_SEGMENTS: [&str; 20] = [
     "",
     "api",
     "bibframe",
@@ -98,6 +98,7 @@ const PUBLIC_SEGMENTS: [&str; 19] = [
     "oai",
     "opensearch.xml",
     "page",
+    "popular",
     "record",
     "repository",
     "robots.txt",

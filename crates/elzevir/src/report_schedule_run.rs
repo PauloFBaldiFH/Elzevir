@@ -8,15 +8,21 @@ use elzevir_web::{AppState, ScheduledRound, run_scheduled_reports};
 
 use crate::logging::{self, Event};
 
-/// Runs what is due.
+/// Runs what is due, and delivers what it gave.
 pub(crate) async fn round(state: &AppState, instance: &str) -> TaskEnd {
     let Ok(round) = run_scheduled_reports(state).await else {
         logging::emit(instance, Event::ReportsScheduled(None));
         return TaskEnd::FAILED;
     };
-    let ScheduledRound { kept, stopped } = round;
+    let ScheduledRound {
+        kept,
+        stopped,
+        delivered,
+        refused,
+    } = round;
     if round != ScheduledRound::default() {
-        logging::emit(instance, Event::ReportsScheduled(Some([kept, stopped])));
+        let counts = [kept, stopped, delivered, refused];
+        logging::emit(instance, Event::ReportsScheduled(Some(counts)));
     }
-    TaskEnd::done(kept).leaving(stopped)
+    TaskEnd::done(kept + delivered).leaving(stopped + refused)
 }

@@ -118,6 +118,7 @@ impl Guide<'_> {
                 "record-reports-option-patrons",
                 "record-reports-option-anyone",
             ],
+            CatalogChoiceKey::PopularTitles => &["popular-choice-no", "popular-choice-yes"],
         };
         for line in said {
             text.push('\n');
@@ -131,7 +132,8 @@ impl Guide<'_> {
                     CatalogChoiceKey::BinDays | CatalogChoiceKey::BinAutoPurge => bin_period::PAGE,
                     CatalogChoiceKey::OpacOnOrder
                     | CatalogChoiceKey::MissedSearchDays
-                    | CatalogChoiceKey::RecordReports => crate::opac_rules::PAGE,
+                    | CatalogChoiceKey::RecordReports
+                    | CatalogChoiceKey::PopularTitles => crate::opac_rules::PAGE,
                     CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
                 }
                 .to_owned(),
@@ -156,6 +158,9 @@ impl Guide<'_> {
                 }
                 CatalogChoiceKey::RecordReports => {
                     CatalogChoice::RecordReports(settings.record_reports)
+                }
+                CatalogChoiceKey::PopularTitles => {
+                    CatalogChoice::PopularTitles(settings.popular_titles)
                 }
             };
             bin_period::value_text(t, choice)

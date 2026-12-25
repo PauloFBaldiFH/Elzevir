@@ -251,6 +251,7 @@ mod order_sheet_return;
 mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
+mod own_items;
 mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
@@ -290,6 +291,7 @@ mod personal_nav;
 mod pill_loans;
 mod policy_consent;
 mod policy_in_force;
+mod popular;
 mod print_adjustments;
 mod print_images;
 mod print_notices;
@@ -298,6 +300,7 @@ mod print_sheets;
 mod protocol_ports;
 mod purchase_fields;
 mod purchase_files;
+mod purchase_pendings;
 mod purchase_ports;
 mod purchase_routes;
 mod purchase_suggestions;
@@ -398,7 +401,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::{notice_text, overdue_report_text};
+pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use serials::patterns::late_numbering;
@@ -759,6 +762,8 @@ struct Shared {
     desk_sounds: std::sync::atomic::AtomicBool,
     /// The day their weeks start on, 0 for Sunday.
     first_weekday: std::sync::atomic::AtomicU8,
+    /// Whether they see in the catalog only the Items of their branch.
+    own_branch_items: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -767,6 +772,8 @@ struct Shared {
     missed: Arc<elzevir_app::missed_searches::MissedSearches>,
     /// What the server wrote of it, once connected.
     missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
+    /// The most borrowed and most held titles, when they are counted.
+    popular: OnceLock<Arc<elzevir_app::popular::PopularTitles>>,
     /// The mistakes the public reports in the records, when they are connected.
     record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
@@ -812,9 +819,11 @@ impl Shared {
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),
+            own_branch_items: std::sync::atomic::AtomicBool::new(false),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
+            popular: OnceLock::new(),
             record_reports: OnceLock::new(),
             config,
         }
@@ -2087,6 +2096,7 @@ fn staff_session_routes() -> Router<AppState> {
         .merge(service::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
+        .merge(own_items::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
@@ -2587,6 +2597,7 @@ fn content_routes() -> Router<AppState> {
         .merge(opac_several_holds::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
+        .merge(popular::routes())
         .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",

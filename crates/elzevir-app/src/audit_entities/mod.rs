@@ -103,6 +103,8 @@ pub enum AuditEntity {
     Task,
     /// A saved report, of a person or of the institution.
     Report,
+    /// An address outside the accounts that gets results of reports.
+    ReportDestination,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -128,7 +130,7 @@ pub const OAI_SETS: i64 = 8;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -157,6 +159,7 @@ impl AuditEntity {
         Self::GiftEntry,
         Self::Task,
         Self::Report,
+        Self::ReportDestination,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -192,6 +195,7 @@ impl AuditEntity {
             Self::GiftEntry => 26,
             Self::Task => 27,
             Self::Report => 28,
+            Self::ReportDestination => 29,
         }
     }
 
@@ -357,6 +361,7 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one arm for each group of commands")]
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
+    use crate::reports::delivery::{DeliveryCommand, Outcome as O};
     use AuditEntity as E;
     match command {
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
@@ -372,6 +377,23 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::RestoreLeftoversRemoved(_)
         // The result it keeps, or why there is none, shows on the page of the report.
         | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
+        WriteCommand::ReportDelivery(DeliveryCommand::Note(note)) => match note.outcome {
+            // A message about to leave; what became of it is another line.
+            O::Waiting => Touched::Nothing(Untouched::Internal),
+            O::Shown | O::Told | O::Sent | O::Not(_) => one(E::Report, note.report_id),
+        },
+        WriteCommand::ReportDelivery(DeliveryCommand::Change(staff, change)) => {
+            use crate::reports::delivery::DestinationChange as C;
+            let touched = Touches::default().id(E::StaffAccount, staff.0);
+            match change {
+                C::Make(_) => touched.maybe(
+                    E::ReportDestination,
+                    as_variant!(output, WriteOutput::ReportDestinationMade).copied(),
+                ),
+                C::Set(id, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
+            }
+            .or(Untouched::Bulk)
+        }
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);
@@ -381,7 +403,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ReportDelivery(DeliveryCommand::Address(staff, _)) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
         WriteCommand::ChangeReportAddress(staff, change) => {
             use crate::reports::address::AddressChange as C;
@@ -422,6 +444,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::ImportRegistrations(_)
         | WriteCommand::CancelImportBatch(_)
         | WriteCommand::ImportRecipe(_)
+        | WriteCommand::ConfirmRecipe(_)
         | WriteCommand::ImportRecipePatrons(_) => Touched::Nothing(Untouched::Bulk),
         WriteCommand::Staff(command) => staff(command, output),
         // A command's output always comes from its own family; another output would be a
@@ -1078,6 +1101,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
         | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::MarkPassedOnReport { .. }
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)

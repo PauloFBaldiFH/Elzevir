@@ -36,6 +36,7 @@ CREATE TABLE `branches` (
   `branchfax` longtext DEFAULT NULL,
   `branchemail` longtext DEFAULT NULL,
   `branchurl` longtext DEFAULT NULL COMMENT 'the URL for your library or branch''s website',
+  `branchip` varchar(15) DEFAULT NULL COMMENT 'the IP address for your library or branch',
   `pickup_location` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`branchcode`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -43,7 +44,7 @@ CREATE TABLE `branches` (
 
 LOCK TABLES `branches` WRITE;
 /*!40000 ALTER TABLE `branches` DISABLE KEYS */;
-INSERT INTO `branches` VALUES ('CTR','Biblioteca Central','Rua das Flores, 100',NULL,'','85950-000','Cidade Exemplo','PR','Brasil','(44) 3000-0000',NULL,'central@example.org','https://biblioteca.example.org',1),('NRT','Ramal Norte',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,1);
+INSERT INTO `branches` VALUES ('CTR','Biblioteca Central','Rua das Flores, 100',NULL,'','85950-000','Cidade Exemplo','PR','Brasil','(44) 3000-0000',NULL,'central@example.org','https://biblioteca.example.org','192.168.1.*',1),('NRT','Ramal Norte',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'rede',1);
 /*!40000 ALTER TABLE `branches` ENABLE KEYS */;
 UNLOCK TABLES;
 
