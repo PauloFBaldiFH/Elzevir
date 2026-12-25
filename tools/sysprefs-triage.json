@@ -349,9 +349,8 @@
       "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "AudioAlerts": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person."
+      "destino": "escolha",
+      "nota": "`staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none."
     },
     "AuthDisplayHierarchy": {
       "destino": "planejada",

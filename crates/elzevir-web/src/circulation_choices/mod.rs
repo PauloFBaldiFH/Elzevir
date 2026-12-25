@@ -443,6 +443,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
         ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
+        ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),

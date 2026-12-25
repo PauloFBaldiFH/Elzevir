@@ -2160,6 +2160,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.interface.desk_sounds",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AudioAlerts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-desk-sounds",
+      "search_words": "choice-desk-sounds-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.accounts.limited_item_fields",
       "type": "option_set",
       "options": ["home_branch", "holding_branch", "policy", "location", "collection", "call_number", "copy_number", "inventory_number", "price", "replacement_price", "acquired_on", "lost", "damaged", "withdrawn", "not_for_loan", "restricted", "public_note", "staff_note"],

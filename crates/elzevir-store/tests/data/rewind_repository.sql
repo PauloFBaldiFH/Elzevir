@@ -1,16 +1,18 @@
--- Undo migration 365 (the choices about the fees of holds).
+-- Undo migration 366 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
--- Undo migration 364 (the fields of an Item a limited account changes).
+-- Undo migration 365 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
--- Undo migration 363 (holds on several titles or Items in one step).
+-- Undo migration 364 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
--- Undo migration 362 (the choices about holds at the desk).
+-- Undo migration 363 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
+-- Undo migration 362 (whether accounts start with the sounds of the desk).
+ALTER TABLE staff_settings DROP COLUMN desk_sounds;
 -- Undo migration 361 (the permission to see the patrons of other branches).
 DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
 DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
