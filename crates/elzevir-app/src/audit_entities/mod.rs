@@ -483,7 +483,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
-        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::KeepMissedSearches(_) => Touched::Nothing(Untouched::Run),
+        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::MissedSearches(_) => Touched::Nothing(Untouched::Run),
     }
 }
 

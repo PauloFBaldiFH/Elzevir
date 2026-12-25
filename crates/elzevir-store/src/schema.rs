@@ -1425,13 +1425,15 @@ const MIGRATIONS: &[&str] = &[
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 348: the reports of the institution and their groups (reports.md, "Reports of the
+    // 348: the terms marked as noise (searches-without-result.md, item 17).
+    include_str!("missed_search_noise.sql"),
+    // 349: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 349: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 350: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 350: the reports that answer by address (reports.md, "Reports by address").
+    // 351: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
 ];
 
@@ -1566,9 +1568,9 @@ const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
 const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 348;
+const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 349;
+const KEPT_REPORTS_VERSION: i64 = 350;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).

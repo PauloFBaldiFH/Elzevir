@@ -27,6 +27,7 @@ use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
+use crate::missed_searches::MissedSearchCommand;
 use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
@@ -177,10 +178,11 @@ pub enum WriteCommand {
     Board(BoardCommand),
     /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
     Content(ContentCommand),
-    /// Keeps what the public searched for and did not find, sent by the server itself; the
-    /// log says only that it ran (docs/specs/opac/searches-without-result.md, item 10).
+    /// Keeps what the public searched for and did not find, sent by the server itself, or
+    /// marks noise; the log never has the words (docs/specs/opac/searches-without-result.md,
+    /// items 10 and 18).
     #[serde(skip)]
-    KeepMissedSearches(crate::missed_searches::KeepMissedSearches),
+    MissedSearches(MissedSearchCommand),
     /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
@@ -471,8 +473,9 @@ enum AuditPayload<'a> {
         sha256: &'a str,
         bytes: usize,
     },
-    /// Nothing but that it ran: with a moment beside it, even how many terms would say more
-    /// than the day (searches-without-result.md, item 10).
+    /// Nothing but who and when: with a moment beside it, even how many terms would say more
+    /// than the day, and a term marked as noise may be a name (searches-without-result.md,
+    /// items 10 and 18).
     MissedSearches {},
     /// Who suggested and from which record, never what was typed: the note is the
     /// reader's own words (suggestions.md, item 3).
@@ -578,7 +581,7 @@ pub enum WriteOutput {
     Board(BoardOutput),
     /// A news and pages command succeeded.
     Content(ContentOutput),
-    /// The counts of searches without a result were written.
+    /// The searches without a result were written, or a mark of noise was.
     MissedSearchesKept,
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
@@ -1236,7 +1239,7 @@ impl WriteCommand {
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Circulation(command) if let Some(payload) = circulation_audit(command) => payload,
-            Self::KeepMissedSearches(_) => AuditPayload::MissedSearches {},
+            Self::MissedSearches(_) => AuditPayload::MissedSearches {},
             Self::Donors(command) => AuditPayload::Donor(command.audited()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
@@ -1302,7 +1305,7 @@ impl WriteCommand {
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
-            Self::KeepMissedSearches(_) => "opac.keep_missed_searches",
+            Self::MissedSearches(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
@@ -1380,7 +1383,11 @@ impl WriteCommand {
             | Self::ChangeReportAddress(_, _)
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
-            Self::Content(_) => Permission::NewsAndPages,
+            Self::Content(_)
+            // Who keeps the portal (searches-without-result.md, item 12).
+            | Self::MissedSearches(
+                MissedSearchCommand::MarkNoise { .. } | MissedSearchCommand::CountAgain { .. },
+            ) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
@@ -1469,7 +1476,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::Photograph(_)
-            | Self::KeepMissedSearches(_)
+            | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
