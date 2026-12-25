@@ -77,6 +77,7 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => matches!(
             reason,
             RenewalRefusal::TooMany { rule: Some(_), .. }
+                | RenewalRefusal::LeftOut { .. }
                 | RenewalRefusal::TooSoon { .. }
                 | RenewalRefusal::AutomaticTooLate { .. }
         ),
@@ -351,6 +352,15 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             t.get("renew-error-on-site"),
             t.get("loan-source-on-site"),
             t.get("loan-next-return-today"),
+        ),
+        RenewalRefusal::LeftOut { by } => line(
+            t.get("renew-error-left-out"),
+            t.get_with(
+                "loan-source-left-out",
+                "items",
+                &crate::no_renewal::name(t, sources.names, &[], *by),
+            ),
+            t.get("loan-next-return-by-due"),
         ),
         RenewalRefusal::TooMany { renewals, rule } => line(
             t.get_texts(
