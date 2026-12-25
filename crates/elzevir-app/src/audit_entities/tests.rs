@@ -77,6 +77,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         alerts: Vec::new(),
         before: before(Some(7)),
         returned_from: None,
+        hold_fee: None,
     }));
     assert_eq!(
         touched(&command, &output),
@@ -112,6 +113,7 @@ fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
         alerts: Vec::new(),
         before: before(None),
         returned_from: Some(PatronId(7)),
+        hold_fee: None,
     }));
     let Touched::Entities(touched) = touched(&command, &output) else {
         panic!("a checkout touches entities");

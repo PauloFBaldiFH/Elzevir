@@ -2,9 +2,10 @@
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
 use crate::desk_exceptions::{DeskException, DeskExceptionRefusal};
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
+use elzevir_domain::hold_fee::HoldFeeDue;
 use elzevir_domain::hold_note::HoldNoteRefusal;
 use elzevir_domain::hold_queue::QueueMoveRefusal;
 use elzevir_domain::patron::PatronId;
@@ -355,6 +356,8 @@ pub struct HoldPlaced {
     pub hold: HoldId,
     /// Its place in the queue.
     pub priority: u32,
+    /// What it costs, and when the patron pays (hold-fees.md, item 5).
+    pub fee: Option<(HoldFeeDue, Money)>,
 }
 
 /// The hold a checked-in Item answers.

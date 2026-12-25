@@ -15,8 +15,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::holds::{
-    GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
+    GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldPlaced,
+    HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
@@ -24,7 +24,7 @@ use elzevir_domain::hold::{Found, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
-    HoldExceptionForm, HoldRow, HoldSuspensionAction, I18n, PatronSection, ReadingLine,
+    HoldExceptionForm, HoldRow, HoldSuspensionAction, I18n, Notice, PatronSection, ReadingLine,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -373,6 +373,17 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
     Some((csrf, desk, asked))
 }
 
+/// What a hold just placed says: its place in the queue, and its fee.
+fn placed_notices(t: &I18n, placed: &HoldPlaced) -> Vec<Notice> {
+    let position = [("position", u64::from(placed.priority))];
+    let fee = placed
+        .fee
+        .map(|fee| ok(crate::hold_fee_texts::placed(t, fee)));
+    std::iter::once(ok(t.get_numbers("hold-placed", &position)))
+        .chain(fee)
+        .collect()
+}
+
 /// `POST /equipe/leitores/{id}/reservas`: places or cancels a hold, and shows the record
 /// again.
 pub(crate) async fn change(
@@ -445,9 +456,7 @@ pub(crate) async fn change(
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
         Ok(Ok(CirculationOutput::HoldPlaced(placed))) => {
             outcome.hold_note.clear();
-            outcome.notices.push(ok(
-                t.get_numbers("hold-placed", &[("position", u64::from(placed.priority))])
-            ));
+            outcome.notices.extend(placed_notices(t, &placed));
         }
         Ok(Ok(CirculationOutput::HoldCancelled)) => {
             outcome.notices.push(ok(t.get("hold-cancelled")));

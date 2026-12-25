@@ -1736,6 +1736,8 @@ fn string(text: &str) -> String {
 mod tests {
     use super::*;
 
+    mod portal;
+
     #[test]
     fn a_limited_account_keeps_to_the_fields_both_lists_of_koha_allow() {
         use crate::circulation_settings::ChoiceValue;
@@ -2033,6 +2035,12 @@ mod tests {
                 "1",
                 ChoiceKey::OwnBranchItems,
                 ChoiceValue::Boolean(true),
+            ),
+            (
+                "PatronAutoComplete",
+                "0",
+                ChoiceKey::PatronSuggestions,
+                ChoiceValue::Boolean(false),
             ),
             (
                 "OnSiteCheckouts",
@@ -2816,183 +2824,5 @@ mod tests {
         );
         let config = prefs_config(&preferences(&[("OpacMaintenance", "1")]));
         assert!(config.report.policy_choices.is_empty());
-    }
-
-    #[test]
-    fn e_mail_options_are_written_turned_off() {
-        let mut dump = preferences(&[
-            ("OpacResetPassword", "1"),
-            ("PatronSelfRegistration", "1"),
-            ("PatronSelfRegistrationDefaultCategory", "TEMP"),
-            ("PatronSelfRegistrationVerifyByEmail", "1"),
-            ("OPACBaseURL", "https://opac.example.org/"),
-            ("OAI-PMH", "1"),
-        ]);
-        dump.categories = Some(names(&[("temp", "Waiting")]));
-        let config = prefs_config(&dump);
-        let expected = table(
-            "address = \"https://opac.example.org\"\npassword_reset = false\n\
-             self_registration = false\nself_registration_category = \"Waiting\"\n\
-             self_registration_verify = true",
-        );
-        let toml = table(&config.toml);
-        assert_eq!(toml["opac"], expected.into());
-        assert_eq!(
-            toml["oai"]["base_url"],
-            "https://opac.example.org/oai".into()
-        );
-        assert!(config.toml.contains("# Koha sent e-mail for these."));
-        assert!(config.report.opac_to_review);
-        let opac_base_url = config
-            .report
-            .placed
-            .iter()
-            .filter(|(name, _)| name == "OPACBaseURL");
-        assert_eq!(opac_base_url.count(), 1);
-    }
-
-    #[test]
-    fn list_sharing_is_written_with_the_address_its_links_need() {
-        let config = prefs_config(&preferences(&[
-            ("OpacAllowSharingPrivateLists", "1"),
-            ("OPACBaseURL", "https://opac.example.org/"),
-        ]));
-        let expected = table("address = \"https://opac.example.org\"\nlist_sharing = true");
-        assert_eq!(table(&config.toml)["opac"], expected.into());
-        assert!(config.report.lists_review.is_empty());
-        assert!(
-            config
-                .report
-                .placed
-                .iter()
-                .any(|(name, field)| name == "OpacAllowSharingPrivateLists"
-                    && *field == "[opac] list_sharing")
-        );
-        for base in [
-            None,
-            Some("opac.example.org"),
-            Some("https://opac.example.org/?a"),
-        ] {
-            let mut rows = vec![("OpacAllowSharingPrivateLists", "1")];
-            rows.extend(base.map(|base| ("OPACBaseURL", base)));
-            let config = prefs_config(&preferences(&rows));
-            assert!(!table(&config.toml).contains_key("opac"), "{base:?}");
-            assert_eq!(
-                config.report.lists_review,
-                [ListReview::SharingWithoutAddress]
-            );
-            assert_eq!(
-                table(&config.toml)["koha_legacy"]["OpacAllowSharingPrivateLists"],
-                "1".into()
-            );
-        }
-    }
-
-    #[test]
-    fn list_preferences_elzevir_does_not_follow_are_reported_only() {
-        let config = prefs_config(&preferences(&[
-            ("OpacAllowPublicListCreation", "1"),
-            ("ListOwnershipUponPatronDeletion", "transfer"),
-            ("virtualshelves", "0"),
-        ]));
-        assert!(!table(&config.toml).contains_key("opac"));
-        assert_eq!(
-            config.report.lists_review,
-            [
-                ListReview::PatronPublicLists,
-                ListReview::OwnershipPassed,
-                ListReview::ListsOff
-            ]
-        );
-        let config = prefs_config(&preferences(&[
-            ("OpacAllowSharingPrivateLists", "0"),
-            ("OpacAllowPublicListCreation", "0"),
-            ("ListOwnershipUponPatronDeletion", "delete"),
-            ("virtualshelves", "1"),
-        ]));
-        assert!(config.report.lists_review.is_empty());
-        // Koha's defaults, but for patrons publishing, which is the review list's own.
-        assert_eq!(config.report.at_default, 3);
-        assert_eq!(config.report.legacy, ["OpacAllowPublicListCreation"]);
-    }
-
-    #[test]
-    fn self_registration_without_a_known_category_is_reviewed() {
-        let on = [
-            ("PatronSelfRegistration", "1"),
-            ("PatronSelfRegistrationDefaultCategory", "TEMP"),
-            ("PatronSelfRegistrationLibraryList", "CPL"),
-        ];
-        let mut dump = preferences(&on);
-        dump.categories = Some(names(&[("adult", "Adult")]));
-        let config = prefs_config(&dump);
-        let toml = table(&config.toml);
-        assert!(!toml.contains_key("opac"));
-        assert_eq!(toml["koha_legacy"]["PatronSelfRegistration"], "1".into());
-        // Without the tables, Koha's codes are written, for the library to rename.
-        let config = prefs_config(&preferences(&on));
-        let opac = &table(&config.toml)["opac"];
-        assert_eq!(opac["self_registration_category"], "TEMP".into());
-        assert_eq!(opac["self_registration_branches"], vec!["CPL"].into());
-        assert!(config.report.opac_codes);
-        assert!(
-            !table(&prefs_config(&preferences(&on[..1])).toml).contains_key("opac"),
-            "Koha offers nothing without the category"
-        );
-    }
-
-    #[test]
-    fn keys_and_strings_are_escaped() {
-        assert_eq!(key("OAI-PMH:archiveID"), "\"OAI-PMH:archiveID\"");
-        assert_eq!(key("OPACUserJS"), "OPACUserJS");
-        let text = "a\"b\\c\nd\u{1}";
-        let toml = table(&format!("x = {}", string(text)));
-        assert_eq!(toml["x"], text.into());
-    }
-
-    #[test]
-    fn the_table_is_read_from_a_dump() {
-        let dump = "CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, \
-                    `value` mediumtext, `options` mediumtext);\n\
-                    INSERT INTO `systempreferences` VALUES ('OAI-PMH','1',NULL),('LibraryName',NULL,NULL);\n";
-        let read = read_preferences(dump.as_bytes()).unwrap();
-        assert_eq!(read, preferences(&[("OAI-PMH", "1"), ("LibraryName", "")]));
-        let repeated =
-            format!("{dump}INSERT INTO `systempreferences` VALUES ('oai-pmh','0',NULL);\n");
-        assert_eq!(
-            read_preferences(repeated.as_bytes()).unwrap_err().problem,
-            DumpProblem::Duplicate("system preference")
-        );
-        let whole = format!(
-            "{dump}CREATE TABLE `categories` (`categorycode` varchar(10), `description` text);\n\
-             INSERT INTO `categories` VALUES ('TEMP',''),('ADULT',' Adult ');\n\
-             INSERT INTO `branches` (`branchcode`,`branchname`) VALUES ('CPL','Centerville');\n"
-        );
-        let read = read_preferences(whole.as_bytes()).unwrap();
-        assert_eq!(
-            read.categories,
-            Some(names(&[("temp", "TEMP"), ("adult", "Adult")]))
-        );
-        assert_eq!(read.branches, Some(names(&[("cpl", "Centerville")])));
-        assert_eq!(
-            read_preferences("CREATE TABLE `items` (`itemnumber` int);\n".as_bytes())
-                .unwrap_err()
-                .problem,
-            DumpProblem::MissingPreferences
-        );
-    }
-
-    #[test]
-    fn the_status_of_an_item_not_found_comes_only_from_a_list_that_says_nothing_else() {
-        for (text, status) in [
-            ("", Some(0)),
-            ("itemlost: 1", Some(1)),
-            ("---\r\nitemlost: '4'\r\n", Some(4)),
-            ("itemlost: 1\nnotforloan: 4", None),
-            ("itemlost: lost", None),
-            ("itemlost", None),
-        ] {
-            assert_eq!(lost_status_named(text), status, "{text}");
-        }
     }
 }

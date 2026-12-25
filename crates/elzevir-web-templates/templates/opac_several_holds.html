@@ -10,7 +10,7 @@
   {% if !titles.is_empty() %}<form method="post" action="/conta/reservar" class="patron-login-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <ul class="opac-list-adding-titles">{% for line in titles %}
-      <li><input type="hidden" name="registro" value="{{ line.instance }}"><a href="/record/{{ line.instance }}">{{ line.title }}</a>{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }} <a href="/conta/reservar/{{ line.instance }}" aria-label="{{ t.get_with("opac-holds-alone-of", "title", line.title) }}">{{ t.get("opac-holds-alone") }}</a></span>{% endif %}</li>{% endfor %}
+      <li><input type="hidden" name="registro" value="{{ line.instance }}"><a href="/record/{{ line.instance }}">{{ line.title }}</a>{% if let Some(fee) = line.fee %} <span class="hold-fee">{{ fee }}</span>{% endif %}{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }} <a href="/conta/reservar/{{ line.instance }}" aria-label="{{ t.get_with("opac-holds-alone-of", "title", line.title) }}">{{ t.get("opac-holds-alone") }}</a></span>{% endif %}</li>{% endfor %}
     </ul>
     <label for="pickup">{{ t.get("holds-pickup-label") }}</label>
     <select id="pickup" name="pickup">

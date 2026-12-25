@@ -827,7 +827,7 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
         .unwrap()
         .execute_batch(
             "INSERT INTO circulation_rules (kind, value) VALUES ('recalls_allowed', '3');
-             INSERT INTO circulation_rules (kind, value) VALUES ('hold_fee', '2.50');",
+             INSERT INTO circulation_rules (kind, value) VALUES ('rentaldiscount', '10');",
         )
         .unwrap();
     let (server, address) = start(data.path());
@@ -836,21 +836,23 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 46 kinds: 43 that decide or annotate, and 3 marked; none of the 12 hidden.
+    // 46 kinds: 45 that decide or annotate, and 1 marked; none of the 12 hidden.
     assert_eq!(page.matches("class=\"rule-row\"").count(), 46, "{page}");
-    assert_eq!(page.matches("data-effect=\"stored\"").count(), 3);
-    assert_eq!(page.matches(">Stored, no effect yet<").count(), 3);
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 1);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 1);
     // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).
     assert!(page.contains("no rule: 0 applies"), "{page}");
     assert!(
         page.contains("no rule: the patron may choose the item"),
         "{page}"
     );
-    // These kinds decide since W2-20 and W2-22, so their rows carry no mark.
+    // These kinds decide since W2-20, W2-22 and W2-33, so their rows carry no mark.
     for deciding in [
         "onshelfholds",
         "decreaseloanholds",
         "waiting_hold_cancellation",
+        "hold_fee",
+        "expire_reserves_charge",
     ] {
         let row = page
             .split(&format!("for=\"rule-{deciding}\""))
@@ -880,7 +882,7 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     assert!(!page.contains("Recalls allowed (total)"));
     // The stored kind shows its migrated value and stays editable.
     assert!(
-        page.contains("name=\"v.hold_fee\" value=\"2.50\""),
+        page.contains("name=\"v.rentaldiscount\" value=\"10\""),
         "{page}"
     );
     // The overview still counts the hidden value: three rules at any scope.
@@ -909,7 +911,7 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
         "POST",
         "/equipe/admin/regras",
         &headers,
-        &form("v.hold_fee=1.00"),
+        &form("v.rentaldiscount=15"),
     );
     assert_status(&saved, 303);
     drop(server);
@@ -917,7 +919,7 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
         count(
             data.path(),
             "SELECT count(*) FROM circulation_rules
-             WHERE (kind, value) IN (VALUES ('recalls_allowed', '3'), ('hold_fee', '1.00'))"
+             WHERE (kind, value) IN (VALUES ('recalls_allowed', '3'), ('rentaldiscount', '15'))"
         ),
         2
     );

@@ -18,6 +18,7 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuse
 use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
+use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::kept_for::KeptFor;
@@ -736,8 +737,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),
         ChoiceKey::BranchByNetwork => boolean(policies.staff.branch_by_network()),
         ChoiceKey::BranchOnlyFromNetwork => boolean(policies.staff.branch_only_from_network()),
+        ChoiceKey::LoanRulesAtSessionBranch => {
+            boolean(policies.staff.loan_rules_at_session_branch())
+        }
+        ChoiceKey::OverdueNoticesAtSessionBranch => {
+            boolean(policies.staff.overdue_notices_at_session_branch())
+        }
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
+        ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::FirstWeekday => {
             named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
         }
@@ -795,6 +803,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PassExpiredHoldOn => boolean(policy.pass_expired_hold_on()),
         ChoiceKey::PrintSlipWhenSetAside => boolean(policy.print_slip_when_set_aside()),
         ChoiceKey::SeveralTitles => boolean(policy.several_titles()),
+        ChoiceKey::HoldFeeMode => named_by(policy.hold_fee_mode(), HoldFeeMoment::koha_name),
+        ChoiceKey::TitleHoldFee => named_by(policy.title_hold_fee(), TitleHoldFee::koha_name),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),

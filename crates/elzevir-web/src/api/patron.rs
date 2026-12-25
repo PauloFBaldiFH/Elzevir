@@ -31,6 +31,7 @@ use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
+use elzevir_domain::hold_fee::HoldFeeDue;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::civil::Date;
@@ -535,6 +536,16 @@ pub(crate) struct HoldBody {
 struct Placed {
     hold: i64,
     position: u32,
+    /// Absent when the hold has none (docs/specs/circulation/hold-fees.md, item 12).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fee: Option<PlacedFee>,
+}
+
+/// What the hold costs, in cents, and when it goes to the account.
+#[derive(Serialize)]
+struct PlacedFee {
+    amount: i64,
+    charged: &'static str,
 }
 
 /// The code of a hold refusal (item 16), in the groups the OPAC tells apart.
@@ -664,6 +675,13 @@ pub(crate) async fn place_hold(
             &Placed {
                 hold: placed.hold.0,
                 position: placed.priority,
+                fee: placed.fee.map(|(due, amount)| PlacedFee {
+                    amount: amount.0,
+                    charged: match due {
+                        HoldFeeDue::Now => "now",
+                        HoldFeeDue::AtPickup => "at_pickup",
+                    },
+                }),
             },
         ),
         Ok(Ok(Some(Err(reason)))) => refused(reason),

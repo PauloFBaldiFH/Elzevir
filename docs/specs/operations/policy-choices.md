@@ -1032,7 +1032,6 @@
     `staff_settings`, empty at first: `staff.interface.own_branch_items`
     (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
     61. Its effect is in [listing](../catalog/listing.md), item 23b.
-
 70. **Where a staff session starts, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 380 adds three columns to
     `staff_settings`, empty at first:
@@ -1045,6 +1044,28 @@
     They need the system permission, have no key in the file, and are saved by
     the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
     items 57 to 60. With no network typed for any branch, nothing changes.
+71. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+    `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
+    when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
+    `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
+    title has. The amount is the circulation rule `hold_fee`, so with no such
+    rule neither changes anything. Both move money, so a change states its
+    reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
+    to 7.
+72. **The branch the screens of rules open at, in the group "Staff and access"**
+    (evolution roadmap item `R-02`, third part). Migration 384 adds two columns
+    to `staff_settings`, empty at first: `staff.accounts.loan_rules_at_session_branch`
+    (Koha: `DefaultToLoggedInLibraryCircRules`, no) and
+    `staff.accounts.overdue_notices_at_session_branch` (Koha:
+    `DefaultToLoggedInLibraryOverdueTriggers`, no). They need the system
+    permission, have no key in the file, and are saved by the switch from Koha.
+    Their effect is in [staff profiles](staff-profiles.md), item 61.
+73. **Suggestions in the search of patrons, in the group "Staff interface"**
+    (evolution roadmap item `W4-20`). Migration 385 adds one column to
+    `staff_settings`, empty at first: `staff.interface.patron_suggestions`
+    (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
+    is in [suggestions while typing](../interface/bar-suggestions.md), items
+    16 to 19.
 
 ## 2. Koha origins
 
