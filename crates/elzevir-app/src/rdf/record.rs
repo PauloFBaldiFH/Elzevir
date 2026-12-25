@@ -499,7 +499,7 @@ pub(super) mod tests {
             inventory_number: Some("T1".to_owned()),
             branch: BranchId(1),
             branch_name: "Biblioteca Central".to_owned(),
-            policy: "Empréstimo normal".to_owned(),
+            policy: Some("Empréstimo normal".to_owned()),
             call_number: Some("869.3 A848d".to_owned()),
             sublocation: Some("Estantes gerais".to_owned()),
             collection: Some("Literatura".to_owned()),
