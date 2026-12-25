@@ -1579,8 +1579,7 @@ fn serve_controlled(
         drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
-        drop(indexer);
-        drop(listeners);
+        drop((indexer, listeners));
         // The protocol servers' records, the list of servers and the index, which asks what the
         // public may not see, hold the store too.
         drop((catalog, sources, index));
