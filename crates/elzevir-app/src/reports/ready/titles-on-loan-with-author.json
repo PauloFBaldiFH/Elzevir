@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "show": {
+    "summary": {
+      "groups": [
+        {"field": "item.instance.work.id"},
+        {"field": "item.instance.title"},
+        {"field": "item.instance.work.primary_agent.heading"}
+      ],
+      "measures": [{"of": {"count": "id"}}],
+      "order": [{"by": {"measure": {"count": "id"}}, "descending": true}]
+    }
+  },
+  "filter": {"where": {"field": "open", "is": "yes"}},
+  "limit": 50
+}

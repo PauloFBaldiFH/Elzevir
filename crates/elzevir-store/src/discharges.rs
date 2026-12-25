@@ -1,19 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `circ.issue_discharge`: the statement that a patron owes nothing
+//! `circ.issue_discharge`, `circ.close_with_discharge` and `circ.reverse_discharge`: the
+//! statement that a patron owes nothing, and what the closing changes on the record
 //! (docs/specs/circulation/discharge.md).
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::discharges::{
     Discharge, DischargeCommand, DischargeId, DischargeReader, DischargeRefusal, IssueDischarge,
+    Reversal, ReverseDischarge,
 };
+use elzevir_app::holds::{HoldCancellation, HoldId};
+use elzevir_app::restrictions::RestrictionId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::discharge::{
     CODE_BYTES, DischargeCode, DischargeFacts, DischargeKind, discharge_obstacles,
 };
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::types::Type;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -30,14 +37,18 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-/// Applies one command on statements inside the writer's transaction.
+/// Applies one command on statements inside the writer's transaction. What was issued may be
+/// reversed also while the library does not issue them (item 11).
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &DischargeCommand) -> Applied {
-    if !tx.circulation_policy()?.use_discharge().value {
-        return Err(refused(DischargeRefusal::NotOffered));
-    }
-    match command {
-        DischargeCommand::IssueOnDate(issue) => issue_on_date(tx, issue),
-    }
+    let id = match command {
+        DischargeCommand::IssueOnDate(issue) => {
+            may_issue(tx, issue.patron)?;
+            write(tx, issue, DischargeKind::OnDate).map_err(storage)?
+        }
+        DischargeCommand::Close(issue) => close(tx, issue)?,
+        DischargeCommand::Reverse(reverse) => reverse_one(tx, reverse)?,
+    };
+    Ok(WriteOutput::Circulation(CirculationOutput::Discharge(id)))
 }
 
 /// What the statement asks of `patron`, read in the transaction that writes it (item 6).
@@ -61,41 +72,264 @@ fn new_code(connection: &Connection) -> rusqlite::Result<DischargeCode> {
         .map(DischargeCode::from_random)
 }
 
-/// Writes a statement "on the date" (items 6 to 8).
-fn issue_on_date(tx: &WriteTx<'_>, issue: &IssueDischarge) -> Applied {
+/// The closing of `patron` that nobody reversed: its moment and the account that issued it.
+fn closed(
+    connection: &Connection,
+    patron: PatronId,
+) -> rusqlite::Result<Option<(Zoned, Option<String>)>> {
+    connection
+        .prepare_cached(
+            "SELECT d.issued_at, s.login
+             FROM patron_discharges d LEFT JOIN staff_accounts s ON s.id = d.issued_by
+             WHERE d.patron_id = ?1 AND d.kind = 'closing' AND d.issued_at IS NOT NULL
+               AND d.reversed_at IS NULL
+             ORDER BY d.id DESC LIMIT 1",
+        )?
+        .query_row([patron.0], |row| {
+            Ok((crate::returns::moment(row, 0)?, row.get(1)?))
+        })
+        .optional()
+}
+
+/// Whether a closing in force placed this restriction (item 14).
+pub(crate) fn placed(
+    connection: &Connection,
+    restriction: RestrictionId,
+) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM patron_discharges d
+                          JOIN patron_restrictions r
+                            ON r.id = d.restriction_id AND r.patron_id = d.patron_id
+                         WHERE r.id = ?1 AND d.reversed_at IS NULL)",
+        [restriction.0],
+        |row| row.get(0),
+    )
+}
+
+/// Refuses what cannot be issued to `patron`, whatever the kind (items 1, 6, 11 and 16).
+///
+/// Koha: `Koha::Patron::can_be_discharged`
+fn may_issue(tx: &WriteTx<'_>, patron: PatronId) -> Result<(), CommandFailed<WriteRefusal>> {
+    if !tx.circulation_policy()?.use_discharge().value {
+        return Err(refused(DischargeRefusal::NotOffered));
+    }
     let connection = tx.connection();
     let known: bool = connection
         .query_row(
             "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL)",
-            [issue.patron.0],
+            [patron.0],
             |row| row.get(0),
         )
         .map_err(storage)?;
     if !known {
         return Err(refused(DischargeRefusal::UnknownPatron));
     }
-    let obstacles = discharge_obstacles(&facts(connection, issue.patron).map_err(storage)?);
+    if let Some((at, by)) = closed(connection, patron).map_err(storage)? {
+        return Err(refused(DischargeRefusal::ClosedAlready {
+            on: at.date(),
+            by,
+        }));
+    }
+    let obstacles = discharge_obstacles(&facts(connection, patron).map_err(storage)?);
     if !obstacles.is_empty() {
         return Err(refused(DischargeRefusal::Obstacles(obstacles)));
     }
-    let code = new_code(connection).map_err(storage)?;
+    Ok(())
+}
+
+/// Writes a statement (item 7).
+fn write(
+    tx: &WriteTx<'_>,
+    issue: &IssueDischarge,
+    kind: DischargeKind,
+) -> rusqlite::Result<DischargeId> {
+    let connection = tx.connection();
+    let code = new_code(connection)?;
+    connection.execute(
+        "INSERT INTO patron_discharges (patron_id, kind, issued_at, issued_by, branch_id, code)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            issue.patron.0,
+            kind.as_str(),
+            issue.at.to_string(),
+            tx.actor(),
+            issue.desk.0,
+            code.as_str(),
+        ],
+    )?;
+    Ok(DischargeId(connection.last_insert_rowid()))
+}
+
+/// Closes the record: cancels the holds, restricts the patron, ends the enrolment and writes
+/// the statement, all in the writer's transaction (items 12 to 15).
+///
+/// Koha: `Koha::Patron::Discharge::discharge`
+fn close(
+    tx: &WriteTx<'_>,
+    issue: &IssueDischarge,
+) -> Result<DischargeId, CommandFailed<WriteRefusal>> {
+    may_issue(tx, issue.patron)?;
+    let connection = tx.connection();
+    let holds: Vec<i64> = connection
+        .prepare_cached("SELECT id FROM holds WHERE patron_id = ?1 ORDER BY id")
+        .and_then(|mut holds| {
+            holds
+                .query_map([issue.patron.0], |row| row.get(0))?
+                .collect()
+        })
+        .map_err(storage)?;
+    for hold in holds {
+        // With no reason, nobody is sent a notice (item 13).
+        crate::holds::cancel_hold(
+            connection,
+            &HoldCancellation {
+                patron: issue.patron,
+                hold: HoldId(hold),
+                at: issue.at.clone(),
+                by_patron: false,
+                reason: None,
+            },
+        )?;
+    }
+    let id = write(tx, issue, DischargeKind::Closing).map_err(storage)?;
+    shut(tx, issue, id).map_err(storage)?;
+    Ok(id)
+}
+
+/// Restricts the record without an end and ends the enrolment, keeping with the statement
+/// what its reversal gives back (items 14 and 15).
+fn shut(tx: &WriteTx<'_>, issue: &IssueDischarge, id: DischargeId) -> rusqlite::Result<()> {
+    let connection = tx.connection();
+    // Stored among the staff's, whose number may be more than one: the statement says which
+    // one is the closing's.
+    connection.execute(
+        "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at, staff_id)
+         VALUES (?1, 'MANUAL', NULL, ?2, ?3)",
+        params![issue.patron.0, issue.at.to_string(), tx.actor()],
+    )?;
+    connection.execute(
+        "UPDATE patron_discharges SET restriction_id = ?2 WHERE id = ?1",
+        params![id.0, connection.last_insert_rowid()],
+    )?;
+    let expires = enrolment_end(connection, issue.patron)?;
+    let today = issue.at.date();
+    if expires > today {
+        connection.execute(
+            "UPDATE patrons SET expires = ?2, row_version = row_version + 1 WHERE id = ?1",
+            params![issue.patron.0, today.to_string()],
+        )?;
+        connection.execute(
+            "UPDATE patron_discharges SET enrolment_ended = 1, former_expires = ?2 WHERE id = ?1",
+            params![id.0, expires.to_string()],
+        )?;
+    }
+    Ok(())
+}
+
+fn enrolment_end(connection: &Connection, patron: PatronId) -> rusqlite::Result<Date> {
+    connection
+        .prepare_cached("SELECT expires FROM patrons WHERE id = ?1")?
+        .query_row([patron.0], |row| crate::baskets::day(row, 0))
+}
+
+/// What a reversal reads of the statement.
+struct Issued {
+    at: Zoned,
+    restriction: Option<i64>,
+    /// The end the enrolment had, when the closing changed it.
+    former_expires: Option<String>,
+    reversed: Option<(Zoned, Option<String>)>,
+}
+
+fn issued(connection: &Connection, asked: &ReverseDischarge) -> rusqlite::Result<Option<Issued>> {
+    connection
+        .prepare_cached(
+            "SELECT d.issued_at, d.restriction_id,
+                    CASE WHEN d.enrolment_ended = 1 THEN d.former_expires END,
+                    d.reversed_at, s.login
+             FROM patron_discharges d LEFT JOIN staff_accounts s ON s.id = d.reversed_by
+             WHERE d.id = ?1 AND d.patron_id = ?2 AND d.issued_at IS NOT NULL",
+        )?
+        .query_row(params![asked.discharge.0, asked.patron.0], |row| {
+            let reversed = row.get::<_, Option<String>>(3)?.is_some();
+            Ok(Issued {
+                at: crate::returns::moment(row, 0)?,
+                restriction: row.get(1)?,
+                former_expires: row.get(2)?,
+                reversed: reversed
+                    .then(|| {
+                        Ok::<_, rusqlite::Error>((crate::returns::moment(row, 3)?, row.get(4)?))
+                    })
+                    .transpose()?,
+            })
+        })
+        .optional()
+}
+
+/// Takes a statement back, with what a closing changed; the conditions are not checked, and
+/// the cancelled holds do not come back (items 17 to 19).
+///
+/// Koha: lifting the restriction `DISCHARGE`.
+fn reverse_one(
+    tx: &WriteTx<'_>,
+    asked: &ReverseDischarge,
+) -> Result<DischargeId, CommandFailed<WriteRefusal>> {
+    let reason = asked.checked_reason().map_err(refused)?;
+    let connection = tx.connection();
+    let found = issued(connection, asked)
+        .map_err(storage)?
+        .ok_or_else(|| refused(DischargeRefusal::UnknownDischarge))?;
+    if let Some((at, by)) = found.reversed {
+        return Err(refused(DischargeRefusal::ReversedAlready {
+            on: at.date(),
+            by,
+        }));
+    }
     connection
         .execute(
-            "INSERT INTO patron_discharges (patron_id, kind, issued_at, issued_by, branch_id, code)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![
-                issue.patron.0,
-                DischargeKind::OnDate.as_str(),
-                issue.at.to_string(),
-                tx.actor(),
-                issue.desk.0,
-                code.as_str(),
-            ],
+            "UPDATE patron_discharges
+             SET reversed_at = ?2, reversed_by = ?3, reversal_reason = ?4 WHERE id = ?1",
+            params![asked.discharge.0, asked.at.to_string(), tx.actor(), reason],
         )
         .map_err(storage)?;
-    Ok(WriteOutput::Circulation(CirculationOutput::Discharge(
-        DischargeId(connection.last_insert_rowid()),
-    )))
+    reopen(connection, asked.patron, &found).map_err(storage)?;
+    Ok(asked.discharge)
+}
+
+/// Gives back what the closing changed: the restriction goes, and the enrolment ends when it
+/// did, unless somebody moved its end since or another closing, come with a merged record,
+/// still holds (item 18).
+fn reopen(connection: &Connection, patron: PatronId, found: &Issued) -> rusqlite::Result<()> {
+    if let Some(restriction) = found.restriction {
+        connection.execute(
+            "DELETE FROM patron_restrictions WHERE id = ?1 AND patron_id = ?2",
+            params![restriction, patron.0],
+        )?;
+    }
+    if let Some(former) = &found.former_expires
+        && enrolment_end(connection, patron)? == found.at.date()
+        && closed(connection, patron)?.is_none()
+    {
+        connection.execute(
+            "UPDATE patrons SET expires = ?2, row_version = row_version + 1 WHERE id = ?1",
+            params![patron.0, former],
+        )?;
+    }
+    Ok(())
+}
+
+/// Anonymizing the patron takes the reasons of the reversals out of the audit log, whose
+/// commands name the patron by id (docs/specs/circulation/lgpd.md, item 5).
+pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE audit_log
+         SET command = json_set(command, '$.Circulation.Discharge.Reverse.reason', '')
+         WHERE kind = 'circ.reverse_discharge'
+           AND seq IN (SELECT audit_seq FROM audit_entities
+                       WHERE entity_kind = ?2 AND entity_id = ?1)",
+        params![patron.0, AuditEntity::Patron.number()],
+    )?;
+    Ok(())
 }
 
 fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
@@ -123,6 +357,16 @@ fn discharge(row: &rusqlite::Row<'_>) -> rusqlite::Result<Discharge> {
         code: code
             .map(|code| DischargeCode::parse(&code).ok_or_else(|| unknown(5, &code)))
             .transpose()?,
+        reversed: row
+            .get::<_, Option<String>>(6)?
+            .map(|_| {
+                Ok::<_, rusqlite::Error>(Reversal {
+                    at: crate::returns::moment(row, 6)?,
+                    by: row.get(7)?,
+                    reason: row.get(8)?,
+                })
+            })
+            .transpose()?,
     })
 }
 
@@ -131,9 +375,11 @@ impl DischargeReader for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.prepare_cached(
-                    "SELECT d.id, d.kind, d.issued_at, s.login, b.name, d.code
+                    "SELECT d.id, d.kind, d.issued_at, s.login, b.name, d.code,
+                            d.reversed_at, r.login, d.reversal_reason
                      FROM patron_discharges d
                      LEFT JOIN staff_accounts s ON s.id = d.issued_by
+                     LEFT JOIN staff_accounts r ON r.id = d.reversed_by
                      LEFT JOIN branches b ON b.id = d.branch_id
                      WHERE d.patron_id = ?1 AND d.issued_at IS NOT NULL
                      ORDER BY d.id DESC",

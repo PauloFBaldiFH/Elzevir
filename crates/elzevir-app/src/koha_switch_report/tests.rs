@@ -24,9 +24,9 @@ const PREFERENCES: [(&str, &str); 14] = [
     ("LocalPreference", "x"),
     ("SMSSendPassword", "fictional"),
     ("virtualshelves", "0"),
-    ("OPACUserCSS", "#logo { display: none; }"),
+    ("OPACUserJS", "void 0;"),
     ("UsageStats", "1"),
-    ("EDIFACT", "1"),
+    ("PreservationModule", "1"),
     ("UseCourseReserves", "1"),
     ("useDaysMode", "Days"),
     ("finesCalendar", "ignoreCalendar"),
@@ -61,9 +61,12 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     assert_eq!(fate(lines, "LocalPreference"), PreferenceFate::NotInVersion);
     assert_eq!(fate(lines, "SMSSendPassword"), PreferenceFate::Secret);
     assert_eq!(fate(lines, "virtualshelves"), PreferenceFate::Fixed);
-    assert_eq!(fate(lines, "OPACUserCSS"), PreferenceFate::Interface);
+    assert_eq!(fate(lines, "OPACUserJS"), PreferenceFate::Interface);
     assert_eq!(fate(lines, "UsageStats"), PreferenceFate::Platform);
-    assert_eq!(fate(lines, "EDIFACT"), PreferenceFate::LaterModule);
+    assert_eq!(
+        fate(lines, "PreservationModule"),
+        PreferenceFate::LaterModule
+    );
     // A choice a roadmap card creates, and a field still to be written.
     assert_eq!(fate(lines, "UseCourseReserves"), PreferenceFate::NoFieldYet);
     assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);

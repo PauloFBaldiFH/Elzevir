@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "entity": "work",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {
+    "rows": {
+      "columns": [{"field": "id"}, {"field": "title"}, {"field": "classification"}],
+      "order": [{"by": "id"}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "id", "is": {"at_least": {"question": "from"}}}},
+      {"where": {"field": "id", "is": {"at_most": {"question": "to"}}}}
+    ]
+  }
+}
