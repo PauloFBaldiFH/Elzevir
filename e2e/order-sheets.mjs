@@ -119,11 +119,18 @@ async function pressAt(page, name, label, most = 60) {
   assert.fail(`${name}: "${label}" was not reached in ${most} tabs`);
 }
 
-async function addLine(page, base, record, price) {
+/** Fills a new line; with scripts, the fund's money follows the form before it is saved. */
+async function addLine(page, base, record, price, left) {
   await page.goto(`${base}${BASKET}/linhas/nova?registro=${record}`);
   await page.fill('input[name="quantity"]', "2");
   await page.fill('input[name="list_price"]', price);
+  await page.locator('select[name="fund"]').focus();
   await page.selectOption('select[name="fund"]', "1");
+  if (left) {
+    const figures = page.locator("#order-line-fund-figures");
+    await figures.getByText(`Left after this line: ${left}`).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.name), "fund", "the focus stays on the form");
+  }
   await page.locator('input[name="list_price"]').press("Enter");
   await page.waitForURL(/linhas\/\d+\?salvo=1/);
 }
@@ -137,8 +144,8 @@ async function check(name, browser, javaScriptEnabled, viewport) {
   page.on("pageerror", (error) => errors.push(String(error)));
   try {
     await signIn(page, base);
-    await addLine(page, base, 1, "20");
-    await addLine(page, base, 2, "30");
+    await addLine(page, base, 1, "20", javaScriptEnabled && "960.00");
+    await addLine(page, base, 2, "30", javaScriptEnabled && "900.00");
     const [first, second] = lines(dir).map(([title]) => title);
 
     await page.goto(`${base}${BASKET}`);

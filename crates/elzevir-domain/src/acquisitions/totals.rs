@@ -478,6 +478,21 @@ pub struct Thresholds {
     pub amount: Option<Amount>,
 }
 
+impl Thresholds {
+    /// These thresholds, or 90% of what the fund was given when it has neither, for the
+    /// list of the funds near their limit (docs/specs/acquisitions/fund-in-view.md, item 5).
+    #[must_use]
+    pub fn or_usual(self) -> Self {
+        if self.percent.is_some() || self.amount.is_some() {
+            return self;
+        }
+        Self {
+            percent: Some(Percent::NEAR_LIMIT),
+            ..self
+        }
+    }
+}
+
 /// The warnings a fund gives when `adding` is ordered on top of its own ordered and
 /// spent (item 16); with `adding` zero, the warnings of its list. Each limit is passed
 /// only when strictly exceeded. A line that costs more than is available gives that

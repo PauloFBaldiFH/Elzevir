@@ -280,6 +280,20 @@ impl ListParams {
     }
 }
 
+/// How many invoices are open and the address of the list with only them, for the hub
+/// (docs/specs/acquisitions/fund-in-view.md, item 10); `None` when it cannot be read.
+pub(crate) async fn open_count(state: &AppState) -> Option<(u64, Option<String>)> {
+    let invoices = state.invoices.clone()?;
+    let params = ListParams {
+        situacao: "abertas".to_owned(),
+        ..ListParams::default()
+    };
+    let filter = params.filter();
+    let read = tokio::task::spawn_blocking(move || invoices.find_invoices(&filter, 0));
+    let found = read.await.ok()?.ok()?;
+    Some((u64::try_from(found.total).ok()?, Some(params.page_url(1))))
+}
+
 /// `GET /equipe/aquisicao/notas-fiscais` (item 9): the invoices the filters find, open
 /// ones first, twenty to a page.
 pub(crate) async fn list(

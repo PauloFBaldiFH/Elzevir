@@ -121,6 +121,8 @@ Order lines arrived with task 11.4, and invoices with their shipping costs and a
 
 Budgets are not one of CLAUDE.md's parity areas, but doc 03 asks that each fund's and subtree's ordered and spent amounts equal Koha's cent for cent for the same lines, with tax included and excluded and with rounding off and to the cent, so a library sees the same figures after the switch. The intentional differences are refusals where Koha only warns, ignores what was typed or deletes too much (items 5, 10, 13 and 24), the ISO 4217 code in place of a free name (item 1), and the rate of the active currency set to 1 on activation (item 3).
 
+The figures of the chosen fund on the line form, and the list of the funds near their limit, are in [the fund in view](fund-in-view.md).
+
 ## 5. Out of this version
 
 - Budget planning by statistical category (`aqbudgets_planning`, `planning_manage`) and the statistical fields `sort1` and `sort2` (doc 03, Phase 11).

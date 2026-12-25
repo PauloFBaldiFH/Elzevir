@@ -37,6 +37,7 @@ use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod fund_in_view;
 mod order_line_from_source;
 mod order_on_the_way;
 mod order_sheet_back;
