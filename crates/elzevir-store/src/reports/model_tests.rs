@@ -601,7 +601,9 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
                     || [" ELSE ", "SELECT count("]
                         .iter()
                         .any(|always| is.contains(always))
-                    || is.ends_with(", 0) AS INTEGER)"),
+                    || is.ends_with(", 0) AS INTEGER)")
+                    // Whether something exists is always a yes or a no.
+                    || is.starts_with("CAST(EXISTS ("),
                 key,
             });
             let number = if is.parse::<u8>().is_ok() {
