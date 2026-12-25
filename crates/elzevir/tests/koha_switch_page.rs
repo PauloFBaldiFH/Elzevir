@@ -28,7 +28,7 @@ const LOCAL_PREFERENCES: usize = 55;
 const LEFT_TABLES: &str = "\
 CREATE TABLE `saved_sql` (`id` int(11) NOT NULL, `savedsql` mediumtext, `last_run` datetime, \
 `report_name` varchar(255) NOT NULL);
-INSERT INTO `saved_sql` VALUES (1,'SELECT example_column FROM items',NULL,'Shelf check'),\
+INSERT INTO `saved_sql` VALUES (1,'SELECT example_column FROM items JOIN aqorders_items USING (itemnumber)',NULL,'Shelf check'),\
 (2,'SELECT example_column FROM issues','2026-11-30 08:00:00','Loans of the month');
 CREATE TABLE `smtp_servers` (`id` int(11) NOT NULL, `host` varchar(255));
 INSERT INTO `smtp_servers` VALUES (1,'server.example'),(2,'other.example');
@@ -240,6 +240,24 @@ fn account(store: &ElzevirStore, login: &str, permission: Permission) {
         .unwrap();
 }
 
+/// An account that sees this page and the Report Studio.
+fn studio(store: &ElzevirStore, login: &str) {
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::System,
+                Permission::ReportStudio,
+            ]
+            .into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
 fn recorded_entries(data: &Path) -> i64 {
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     connection
@@ -426,9 +444,9 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
         "To finish in Koha before the switch: none",
         "To set up again in Elzevir (1): Elzevir has them, but the switch does not bring them: write them down and make them again.",
         "  mail servers: 2",
-        "Saved SQL reports (2): None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.",
-        "  \"Loans of the month\": last run on 2026-11-30",
-        "  \"Shelf check\": never run",
+        "Saved SQL reports (2): None is brought; the last to run come first. Each one says where to go on with it in Elzevir. Before leaving Koha, compare the answers of the ones in use and keep the results you need.",
+        "  \"Loans of the month\" (report 2 in Koha): last run on 2026-11-30. Ready report in Elzevir: \"Open loans\"",
+        "  \"Shelf check\" (report 1 in Koha): never run. To assemble in Elzevir, with: Item, Order line",
         "  circulation ODUE: 2 texts; write it in Administration > Notices",
         "  members LOCAL_CARD: 1 text; Elzevir has no such notice",
         "  files attached to patrons: 1",

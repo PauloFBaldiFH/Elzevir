@@ -363,6 +363,7 @@ fn remove_is_ignored_while_the_work_keeps_other_instances() {
                 title: "Dom Casmurro (2a ed.)".to_owned(),
                 ..NewInstance::default()
             },
+            source: None,
         })),
     ) else {
         panic!("no instance");

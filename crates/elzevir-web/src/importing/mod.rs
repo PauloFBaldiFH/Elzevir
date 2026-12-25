@@ -818,6 +818,7 @@ async fn change(
             | BatchReply::Registration(_)
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_)
+            | BatchReply::DumpTables(_)
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
             | BatchReply::PatronRecipe(_)

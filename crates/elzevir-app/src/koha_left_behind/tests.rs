@@ -111,7 +111,7 @@ fn reports_come_by_last_run_and_without_their_sql() {
     let names: Vec<_> = left
         .group(Group::SqlReports)
         .map(|line| match line {
-            LeftLine::Report { name, last_run } => {
+            LeftLine::Report { name, last_run, .. } => {
                 (name.as_str(), last_run.map(|day| day.to_string()))
             }
             other => panic!("not a report: {other:?}"),
@@ -300,7 +300,9 @@ fn an_older_koha_without_a_column_still_reads() {
         left.lines,
         [LeftLine::Report {
             name: "From an older Koha".to_owned(),
-            last_run: None
+            last_run: None,
+            number: 1,
+            destination: Some(Destination::NoSource(NoSource::Unread)),
         }]
     );
 }

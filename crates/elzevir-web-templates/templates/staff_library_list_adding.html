@@ -1,0 +1,34 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("library-list-join-title") }}{% endblock %}
+{% block content %}
+<div class="currencies library-lists">
+<nav><a href="/equipe/listas">{{ t.get("library-lists-back") }}</a></nav>
+<h1>{{ t.get("library-list-join-title") }}</h1>
+{% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert">{{ refusal }}</p>{% endif %}
+<p><strong>{{ count }}</strong></p>
+<p class="form-hint">{{ t.get("library-list-adding-hint") }}</p>
+{% if !lists.is_empty() %}<form class="currency-form" method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="instances" value="{{ instances }}">
+  <h2>{{ t.get("library-list-adding-existing") }}</h2>
+  <div class="currency-fields">
+    <label class="currency-field">
+      <span>{{ t.get("library-list-join-list") }}</span>
+      <select name="list"{% if name.is_empty() %} autofocus{% endif %}>{% for list in lists %}<option value="{{ list.id }}"{% if chosen.as_ref() == Some(list.id) %} selected{% endif %}>{{ list.name }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("library-list-add-button") }}</button></div>
+</form>{% endif %}
+<form class="currency-form library-list-new" method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="instances" value="{{ instances }}"><input type="hidden" name="list" value="new">
+  <h2>{{ t.get("library-lists-new") }}</h2>
+  <div class="currency-fields">
+    <label class="currency-field">
+      <span>{{ t.get("library-list-name") }}</span>
+      <input type="text" name="name" value="{{ name }}" maxlength="100" autocomplete="off" required{% if lists.is_empty() || !name.is_empty() %} autofocus{% endif %}>
+    </label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("library-lists-create") }}</button></div>
+</form>
+</div>
+{% endblock %}

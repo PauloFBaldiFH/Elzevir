@@ -20,7 +20,7 @@ use elzevir_app::catalog::{
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
 use elzevir_app::marc_mapping::SourceTitles;
-use elzevir_app::matching::{identifier_key, match_keys};
+use elzevir_app::matching::{control_number_of, keys_of};
 use elzevir_app::material::{Material, material_of};
 use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::search::REINDEX_INSTANCE;
@@ -281,19 +281,12 @@ fn add_instance_of_work(
         return Err(refused(CatalogRefusal::UnknownWork(new.work)));
     }
     let instance = InstanceId(add_instance(connection, new.work.0, &new.instance, None)?);
-    for key in new
-        .instance
-        .identifiers
-        .iter()
-        .filter_map(|identifier| identifier_key(identifier.kind, &identifier.value))
-    {
-        connection
-            .execute_cached(
-                "INSERT OR IGNORE INTO match_keys (rule, key, instance_id) VALUES (?1, ?2, ?3)",
-                params![key.rule.code(), key.key, instance.0],
-            )
-            .map_err(StoreError::from)?;
+    // A copied record is kept, with where it came from, as in a new family.
+    if let Some(source) = &new.source {
+        let titles = SourceTitles::read(source);
+        note_initial_article(connection, instance, &new.instance.title, &titles)?;
     }
+    store_source_and_keys(connection, instance, &new.instance, new.source.as_deref())?;
     reindex(tx, instance)?;
     Ok(CatalogOutput::InstanceAdded {
         work: new.work,
@@ -463,8 +456,13 @@ fn add_work_and_instance_from(
     let titles = source_titles(record);
     let work = add_work(connection, record, source, &titles, None)?;
     let instance = InstanceId(add_instance(connection, work.0, &record.instance, None)?);
-    note_initial_article(connection, instance, record, &titles)?;
-    store_source_and_keys(connection, instance, record)?;
+    note_initial_article(connection, instance, &record.instance.title, &titles)?;
+    store_source_and_keys(
+        connection,
+        instance,
+        &record.instance,
+        record.source.as_deref(),
+    )?;
     Ok((work, instance))
 }
 
@@ -506,8 +504,13 @@ pub(crate) fn store_numbered(
             .map_err(StoreError::from)?;
     }
     add_instance(connection, work.0, &record.instance, Some(instance))?;
-    note_initial_article(connection, instance, record, titles)?;
-    store_source_and_keys(connection, instance, record)?;
+    note_initial_article(connection, instance, &record.instance.title, titles)?;
+    store_source_and_keys(
+        connection,
+        instance,
+        &record.instance,
+        record.source.as_deref(),
+    )?;
     connection
         .execute_cached(
             "UPDATE instances SET row_version = ?2 WHERE id = ?1",
@@ -517,15 +520,15 @@ pub(crate) fn store_numbered(
     Ok(())
 }
 
-/// Stores the initial article that `titles`, of the source record, declare in the title of
-/// `instance`.
+/// Stores the initial article that `titles`, of the source record, declare in the `title`
+/// of `instance`.
 fn note_initial_article(
     connection: &Connection,
     instance: InstanceId,
-    record: &NewRecord,
+    title: &str,
     titles: &SourceTitles,
 ) -> Result<(), StoreError> {
-    if let Some(nonsort) = titles.of(&record.instance.title) {
+    if let Some(nonsort) = titles.of(title) {
         connection.execute_cached(
             "UPDATE instances SET nonsort = ?2 WHERE id = ?1",
             params![instance.0, nonsort],
@@ -607,41 +610,39 @@ pub(crate) fn source_titles(record: &NewRecord) -> SourceTitles {
         .unwrap_or_default()
 }
 
-/// Stores the source record and the match keys of `record` for `instance`.
+/// Stores the `source` record and the match keys of the Instance `new` for `instance`.
 pub(crate) fn store_source_and_keys(
     connection: &Connection,
     instance: InstanceId,
-    record: &NewRecord,
+    new: &NewInstance,
+    source: Option<&[u8]>,
 ) -> Result<(), StoreError> {
-    if let Some(origin) = &record.instance.origin {
+    if let Some(origin) = &new.origin {
         connection.execute_cached(
             "INSERT OR IGNORE INTO instance_origins(instance_id,origin) VALUES(?1,?2)",
             params![instance.0, origin],
         )?;
     }
-    if let (Some(origin), Some((system, value))) = (
-        &record.instance.origin,
-        elzevir_app::matching::source_control_number(record),
-    ) {
+    if let (Some(origin), Some((system, value))) = (&new.origin, control_number_of(new, source)) {
         connection.execute_cached(
             "INSERT OR IGNORE INTO import_identities(origin,entity,system,external_id,instance_id)
              VALUES (?1,'instance',?2,?3,?4)",
             params![origin, system, value, instance.0],
         )?;
     }
-    if let Some(raw) = &record.instance.original {
+    if let Some(raw) = &new.original {
         connection.execute_cached("INSERT INTO original_records(instance_id,original,declared,decoded,family,origin,serialization) VALUES(?1,?2,?3,?4,?5,?6,?7)
-        ON CONFLICT(instance_id) DO UPDATE SET original=excluded.original,declared=excluded.declared,decoded=excluded.decoded,family=excluded.family,origin=excluded.origin,serialization=excluded.serialization",params![instance.0,raw.bytes,raw.declared,raw.decoded,raw.family,record.instance.origin,raw.serialization])?;
+        ON CONFLICT(instance_id) DO UPDATE SET original=excluded.original,declared=excluded.declared,decoded=excluded.decoded,family=excluded.family,origin=excluded.origin,serialization=excluded.serialization",params![instance.0,raw.bytes,raw.declared,raw.decoded,raw.family,new.origin,raw.serialization])?;
     }
-    if let Some(source) = &record.source {
+    if let Some(source) = source {
         connection.execute_cached(
             "INSERT INTO source_records (instance_id, format, record) VALUES (?1, ?2, ?3)",
             params![instance.0, SourceFormat::Marc21Iso2709.code(), source],
         )?;
     }
-    for key in match_keys(record) {
+    for key in keys_of(new, source) {
         if key.rule == elzevir_domain::catalog::MatchRule::KohaBiblionumber
-            && let Some(origin) = &record.instance.origin
+            && let Some(origin) = &new.origin
         {
             connection.execute_cached(
                 "INSERT OR IGNORE INTO import_identities(origin,entity,system,external_id,instance_id)
