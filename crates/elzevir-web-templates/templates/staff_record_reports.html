@@ -1,0 +1,45 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("record-reports-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1>{{ t.get("record-reports-title") }}</h1>
+<p class="form-hint">{{ t.get("record-reports-intro") }}</p>
+{% if off %}<p class="codes-alert" role="status">{{ t.get("record-reports-off") }}{% if let Some(url) = choice_url %} <a href="{{ url }}">{{ t.get("record-reports-choice") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert codes-saved" role="status">{{ notice }}</p>{% endif %}
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}</p>{% endif %}
+<p class="muted">{{ total }} {% if all %}<a href="{{ path }}">{{ t.get("record-reports-show-waiting") }}</a>{% else %}<a href="{{ path }}?mostrar=todos">{{ t.get("record-reports-show-all") }}</a>{% endif %}</p>
+{% if !rows.is_empty() %}
+<div class="table-scroll">
+<table class="bin-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("record-reports-record") }}</th>
+    <th scope="col">{{ t.get("record-reports-text") }}</th>
+    <th scope="col">{{ t.get("record-reports-sent") }}</th>
+    <th scope="col"><span class="visually-hidden">{{ t.get("record-reports-action") }}</span></th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{% if let Some(href) = row.href %}<a href="{{ href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td>
+      <td><span class="loan-note-text">{{ row.text }}</span>{% if row.named %} <small class="muted">{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ t.get("record-reports-named-open") }}</a>{% else %}{{ t.get("record-reports-named") }}{% endif %}</small>{% endif %}</td>
+      <td>{{ row.sent }}{% if let Some(day) = row.solved %} <small class="muted">{{ t.get_with("record-reports-solved-on", "day", day) }}</small>{% endif %}</td>
+      <td><form method="post" action="{{ path }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="erro" value="{{ row.id }}">
+        {% if all %}<input type="hidden" name="mostrar" value="todos">{% endif %}
+        <input type="hidden" name="pagina" value="{{ page }}">
+        <input type="hidden" name="linha" value="{{ loop.index0 }}">
+        <button type="submit" class="quiet" name="acao" value="{% if row.solved.is_some() %}reaberto{% else %}resolvido{% endif %}" aria-label="{{ self.button_label(row) }}"{% if row.focused %} autofocus{% endif %}>{% if row.solved.is_some() %}{{ t.get("record-reports-reopen") }}{% else %}{{ t.get("record-reports-solve") }}{% endif %}</button>
+      </form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}
+<nav class="duplicate-pages" aria-label="{{ t.get("record-reports-pages") }}">{% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+{% endif %}
+</div>
+{% endblock %}
