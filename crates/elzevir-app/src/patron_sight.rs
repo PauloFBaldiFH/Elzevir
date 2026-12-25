@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Which patrons a command is about, so that the writer can ask whether the staff account
+//! that sent it sees them (docs/specs/operations/staff-profiles.md, item 42b).
+//!
+//! The `match` of each command has no wildcard: a new command says whom it names here, or it
+//! does not compile.
+
+#![deny(clippy::wildcard_enum_match_arm)]
+
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::guarantor::Guarantor;
+use elzevir_domain::patron::PatronId;
+
+use crate::circulation_rules::CirculationCommand;
+use crate::commands::WriteCommand;
+use crate::password_recovery::RecoveryCommand;
+use crate::patron_enrolment::EnrolmentCommand;
+use crate::patrons::PatronCommand;
+use crate::restrictions::StaffRestrictionCommand;
+
+/// The patrons a command names before it runs.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Named<'a> {
+    /// By id.
+    pub patrons: Vec<PatronId>,
+    /// Other patrons a link to the first one names. A link that already exists stays: only a
+    /// new one asks whether the account sees the other patron.
+    pub linked: Vec<PatronId>,
+    /// By a card number, current or former. Nobody the account sees with this number is
+    /// answered as nobody with this number.
+    pub card: Option<&'a str>,
+    /// The home branch the command gives a patron.
+    pub placed_at: Option<BranchId>,
+}
+
+impl Named<'_> {
+    fn patron(patron: PatronId) -> Self {
+        Self {
+            patrons: vec![patron],
+            ..Self::default()
+        }
+    }
+}
+
+/// The patrons `command` names. A command read by an Item's barcode, such as a check-in,
+/// names nobody: the Item is at the desk whoever had it, and the desk is asked instead.
+#[must_use]
+pub fn named(command: &WriteCommand) -> Named<'_> {
+    if let WriteCommand::Patrons(command) = command {
+        patrons(command)
+    } else if let WriteCommand::Circulation(command) = command {
+        circulation(command)
+    } else {
+        Named::default()
+    }
+}
+
+fn patrons(command: &PatronCommand) -> Named<'_> {
+    match command {
+        PatronCommand::Add(fields) => Named {
+            placed_at: Some(fields.branch),
+            ..Named::default()
+        },
+        PatronCommand::AddDependent(new) => Named {
+            placed_at: Some(new.fields.branch),
+            ..Named::patron(new.guarantor)
+        },
+        PatronCommand::Update(update) => Named {
+            placed_at: Some(update.fields.branch),
+            ..Named::patron(update.patron)
+        },
+        PatronCommand::SetGuarantors { patron, guarantors } => Named {
+            linked: guarantors
+                .iter()
+                .filter_map(|guarantor| match guarantor {
+                    Guarantor::Patron { patron, .. } => Some(*patron),
+                    Guarantor::Outside { .. } => None,
+                })
+                .collect(),
+            ..Named::patron(*patron)
+        },
+        PatronCommand::View(patron)
+        | PatronCommand::Consult(patron)
+        | PatronCommand::RevealCpf(patron)
+        | PatronCommand::Anonymize(patron)
+        | PatronCommand::Delete(patron)
+        | PatronCommand::Export(patron)
+        | PatronCommand::SetPassword { patron, .. }
+        | PatronCommand::ChangeOwnPassword { patron, .. }
+        | PatronCommand::SetReadingHistory { patron, .. }
+        | PatronCommand::ForgetOwnHistory { patron, .. }
+        | PatronCommand::SetDueNotices { patron, .. }
+        | PatronCommand::SetAutoRenew { patron, .. }
+        | PatronCommand::SetNoticeLanguage { patron, .. }
+        | PatronCommand::SetGuarantorView { patron, .. } => Named::patron(*patron),
+        PatronCommand::Recovery(command) => match command {
+            RecoveryCommand::Start { patron, .. } => Named::patron(*patron),
+            RecoveryCommand::Finish { .. } | RecoveryCommand::Withdraw { .. } => Named::default(),
+        },
+        PatronCommand::Enrolment(command) => match command {
+            EnrolmentCommand::Renew { patron, .. }
+            | EnrolmentCommand::RenewOwn { patron, .. }
+            | EnrolmentCommand::ReplaceCard { patron, .. }
+            | EnrolmentCommand::AcceptRegistration { patron, .. } => Named::patron(*patron),
+            EnrolmentCommand::Merge {
+                keeper, cardnumber, ..
+            } => Named {
+                card: Some(cardnumber),
+                ..Named::patron(*keeper)
+            },
+        },
+        PatronCommand::Details(command) => Named::patron(command.audited().0),
+        PatronCommand::Message(command) => Named::patron(command.patron()),
+        PatronCommand::Erasure(command) => Named::patron(command.patron()),
+        PatronCommand::AnswerPolicy(answer) => Named::patron(answer.patron),
+        PatronCommand::CloseAccount(close) => Named::patron(close.patron),
+        // Whoever is serving a patron who moved to another branch may still end the service.
+        PatronCommand::EndService(_)
+        // These record that a list of the branch's work was read.
+        | PatronCommand::ViewWaitingHolds { .. }
+        | PatronCommand::ViewHoldQueue { .. }
+        | PatronCommand::ViewNotices { .. }
+        // Many patrons at once: part 2 of roadmap item R-02 asks patron by patron.
+        | PatronCommand::ImportSheet(_)
+        | PatronCommand::Batch(_)
+        // Not a patron yet.
+        | PatronCommand::SelfRegister(_)
+        | PatronCommand::RegistrationRequest(_)
+        // Settings of the institution, and what the server or the Koha switch does.
+        | PatronCommand::ChangeCategory(_)
+        | PatronCommand::ChangeField(_)
+        | PatronCommand::SetRelationships(_)
+        | PatronCommand::CountSignIn { .. }
+        | PatronCommand::ApplyRetention { .. }
+        | PatronCommand::MigrateKoha(_)
+        | PatronCommand::MigrateKohaCirculation(_)
+        | PatronCommand::MigrateKohaAccounts(_)
+        | PatronCommand::MigrateKohaHistory(_)
+        | PatronCommand::MigrateKohaRules(_)
+        | PatronCommand::MigrateKohaCalendar(_)
+        | PatronCommand::MigrateKohaAttributes(_)
+        | PatronCommand::MigrateKohaStatuses(_)
+        | PatronCommand::MigrateKohaGuarantors(_) => Named::default(),
+    }
+}
+
+fn circulation(command: &CirculationCommand) -> Named<'_> {
+    let one = |patron: PatronId| Named::patron(patron);
+    match command {
+        CirculationCommand::Checkout(request) => one(request.patron),
+        CirculationCommand::UndoCheckout(request) => one(request.patron),
+        CirculationCommand::RehearseRenewals(asked) => one(asked.patron),
+        CirculationCommand::Pay(payment) => one(payment.patron),
+        CirculationCommand::VoidCredit(void) => one(void.patron),
+        CirculationCommand::PostManual(entry) => one(entry.patron),
+        CirculationCommand::ReduceCharge(request) => one(request.patron),
+        CirculationCommand::UseCredits(request) => one(request.patron),
+        CirculationCommand::ReturnClaim(command) => one(command.about().0),
+        CirculationCommand::Discharge(command) => one(command.patron()),
+        CirculationCommand::PlaceHold(request) => one(request.patron),
+        CirculationCommand::CancelHold(cancel) => one(cancel.patron),
+        CirculationCommand::RequestHoldCancellation(request) => one(request.patron),
+        CirculationCommand::SuspendHold(request) => one(request.patron),
+        CirculationCommand::ChangeHoldPickup(change) => one(change.patron),
+        CirculationCommand::LoanNote(command) => command
+            .audited()
+            .map_or_else(Named::default, |(patron, _)| one(patron)),
+        CirculationCommand::LiftRestriction { patron, .. } => one(*patron),
+        CirculationCommand::StaffRestriction(command) => match command {
+            StaffRestrictionCommand::Place(asked) => one(asked.patron),
+            StaffRestrictionCommand::Lift(lift) => one(lift.patron),
+            StaffRestrictionCommand::ChangeType(_) => Named::default(),
+        },
+        // The work of a branch on the Items it has at hand, whoever they are for.
+        CirculationCommand::Checkin(_)
+        | CirculationCommand::Renew(_)
+        | CirculationCommand::SetItemStatus(_)
+        | CirculationCommand::NotOnShelf(_)
+        | CirculationCommand::Transfer(_)
+        | CirculationCommand::CancelTransfer(_)
+        | CirculationCommand::SetHoldAside(_)
+        | CirculationCommand::ActOnWaitingHolds(_)
+        | CirculationCommand::CollectWaitingHold(_)
+        | CirculationCommand::MoveHold(_)
+        // Many patrons at once, and a notice by its number: part 2 of roadmap item R-02.
+        | CirculationCommand::DischargeClass(_)
+        | CirculationCommand::MarkNotice { .. }
+        | CirculationCommand::ResendNotice { .. }
+        // Settings of the institution, and what the server or the Koha switch does.
+        | CirculationCommand::SetRules(_)
+        | CirculationCommand::SetStartingRules { .. }
+        | CirculationCommand::ChangeCalendar(_)
+        | CirculationCommand::ChangePaymentMethod(_)
+        | CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeShelfRule(_)
+        | CirculationCommand::ChangeNoRenewal(_)
+        | CirculationCommand::SetLossCharge(_)
+        | CirculationCommand::ChangeDeskStatus(_)
+        | CirculationCommand::ChangeCancellationReason(_)
+        | CirculationCommand::ResumeSuspendedHolds { .. }
+        | CirculationCommand::ChargeOverdues { .. }
+        | CirculationCommand::MarkLongOverdue { .. }
+        | CirculationCommand::ForgetReturnClaims { .. }
+        | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::SetOverdueNoticeRule(_)
+        | CirculationCommand::SetNoticeText { .. }
+        | CirculationCommand::SetShortNoticeText { .. }
+        | CirculationCommand::MigrateKohaNoticeTexts(_)
+        | CirculationCommand::SetDueNotices { .. }
+        | CirculationCommand::ReadTelegram { .. }
+        | CirculationCommand::QueueOverdueNotices { .. }
+        | CirculationCommand::QueueDueNotices { .. }
+        | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::QueueAccountMessage { .. }
+        | CirculationCommand::AutoRenew { .. } => Named::default(),
+    }
+}

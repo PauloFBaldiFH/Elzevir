@@ -16,6 +16,9 @@ pub struct StaffPatrons<'a> {
     pub query: &'a str,
     /// Whether a search ran, so "nothing found" can show.
     pub searched: bool,
+    /// Whose patrons the account sees, when not every branch's (docs/specs/operations/
+    /// staff-profiles.md, item 42b).
+    pub sees_only: Option<String>,
     /// The patrons of the page shown.
     pub rows: Vec<PatronLine>,
     /// How many patrons the search found in all (docs/specs/circulation/patrons.md,

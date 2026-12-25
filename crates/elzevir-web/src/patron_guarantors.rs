@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{
     PatronCommand, PatronDesk, PatronDeskError, PatronQuery, PatronRefusal,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_domain::guarantor::{Guarantor, GuarantorRefusal, MAX_GUARANTORS};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{OpacGuarantorView, StaffPatronGuarantors};
@@ -173,22 +174,37 @@ fn typed(fields: &[(String, String)]) -> Shown {
     }
 }
 
-/// The guarantors `shown` names, each card number found among the patrons; `Err` when a
-/// card number is no patron's.
-fn guarantors(desk: &dyn PatronDesk, shown: &Shown) -> Result<Vec<Guarantor>, PatronDeskError> {
+/// The guarantors `shown` names for `patron`, each card number found among the ones they
+/// have or the patrons `actor` sees; `Err` when a card number is no such patron's.
+fn guarantors(
+    desk: &dyn PatronDesk,
+    actor: StaffId,
+    patron: PatronId,
+    shown: &Shown,
+) -> Result<Vec<Guarantor>, PatronDeskError> {
+    // One who already answers for the patron stays, whatever branch they are of
+    // (docs/specs/operations/staff-profiles.md, item 42b).
+    let linked = desk.guarantors(patron)?.guarantors;
     let mut found = Vec::with_capacity(shown.rows.len() + 1);
     for (card, relationship) in &shown.rows {
-        let patron = PatronQuery::parse(card)
-            .map(|query| desk.search(&query))
-            .transpose()?
-            .unwrap_or_default()
-            .into_iter()
-            .find(|row| row.cardnumber == *card)
-            .ok_or(PatronDeskError::Refused(PatronRefusal::Guarantors(
-                GuarantorRefusal::UnknownGuarantor,
-            )))?;
+        let kept = linked
+            .iter()
+            .find(|line| line.cardnumber.as_deref() == Some(card))
+            .and_then(|line| line.patron);
+        let guarantor = match (kept, PatronQuery::parse(card)) {
+            (Some(kept), _) => Some(kept),
+            (None, Some(query)) => desk
+                .search(actor, &query)?
+                .into_iter()
+                .find(|row| row.cardnumber == *card)
+                .map(|row| row.id),
+            (None, None) => None,
+        }
+        .ok_or(PatronDeskError::Refused(PatronRefusal::Guarantors(
+            GuarantorRefusal::UnknownGuarantor,
+        )))?;
         found.push(Guarantor::Patron {
-            patron: patron.id,
+            patron: guarantor,
             relationship: relationship.clone(),
         });
     }
@@ -225,7 +241,7 @@ pub(crate) async fn save(
     let patron = PatronId(id);
     let writer = Arc::clone(&desk);
     let Ok((shown, outcome)) = tokio::task::spawn_blocking(move || {
-        let outcome = guarantors(writer.as_ref(), &shown).and_then(|guarantors| {
+        let outcome = guarantors(writer.as_ref(), actor, patron, &shown).and_then(|guarantors| {
             writer.apply(actor, PatronCommand::SetGuarantors { patron, guarantors })
         });
         (shown, outcome)

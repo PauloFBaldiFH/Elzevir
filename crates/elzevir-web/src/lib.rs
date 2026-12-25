@@ -275,6 +275,7 @@ mod patron_recovery;
 mod patron_registration;
 mod patron_restrictions;
 mod patron_sheet;
+mod patron_sight;
 mod patron_situation;
 mod patron_trail;
 mod patrons;
@@ -2017,6 +2018,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             modules::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            patron_sight::gate,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

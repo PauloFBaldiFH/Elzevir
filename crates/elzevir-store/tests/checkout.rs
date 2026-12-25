@@ -2260,7 +2260,10 @@ fn the_patron_search_counts_open_loans_and_holds() {
         .unwrap();
     let rows = library
         .store
-        .search(&PatronQuery::parse("000124").unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("000124").unwrap(),
+        )
         .unwrap();
     let [row] = rows.as_slice() else {
         panic!("{rows:?}");
@@ -2271,7 +2274,10 @@ fn the_patron_search_counts_open_loans_and_holds() {
     assert_eq!(row.branch_name, "Central");
     let rows = library
         .store
-        .search(&PatronQuery::parse("000125").unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("000125").unwrap(),
+        )
         .unwrap();
     let [caio] = rows.as_slice() else {
         panic!("{rows:?}");
