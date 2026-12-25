@@ -1002,7 +1002,7 @@
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in
     [the patron's account](../opac/patron-account.md), item 23c.
-64. **The fields of an Item a limited account changes, in the group "Staff and
+67. **The fields of an Item a limited account changes, in the group "Staff and
     access"** (evolution roadmap item `W2-28`).
     `staff.accounts.limited_item_fields` (Koha:
     `SubfieldsToAllowForRestrictedBatchmod` and
@@ -1010,7 +1010,7 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-65. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+68. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
     `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
     when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
     `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
