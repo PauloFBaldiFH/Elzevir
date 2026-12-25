@@ -1,3 +1,6 @@
+-- Undo migration 378 (what on-site loans count for and become).
+ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
+ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;
 -- Undo migration 377 (what was confirmed to be written at once from a staged set).
 DROP TABLE IF EXISTS recipe_confirmation_changes;
 DROP TABLE IF EXISTS recipe_confirmations;

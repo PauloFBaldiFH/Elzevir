@@ -1347,6 +1347,32 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
+/// Whether an on-site loan counts toward the loan limit (migration 378;
+/// policy-choices.md, item 69), empty at first.
+const ON_SITE_COUNTS_IN_LIMIT_COLUMN: [(&str, &str); 1] = [(
+    "on_site_counts_in_limit",
+    "ALTER TABLE circulation_settings ADD COLUMN on_site_counts_in_limit INTEGER
+         CHECK (on_site_counts_in_limit IN (0, 1))",
+)];
+
+/// Migration 378: adds the column of the choice above.
+pub(crate) fn add_on_site_counts_in_limit_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_COUNTS_IN_LIMIT_COLUMN)
+}
+
+/// Whether an on-site loan becomes a regular one in one step (migration 378;
+/// policy-choices.md, item 70), empty at first.
+const SWITCH_ON_SITE_COLUMN: [(&str, &str); 1] = [(
+    "switch_on_site",
+    "ALTER TABLE circulation_settings ADD COLUMN switch_on_site INTEGER
+         CHECK (switch_on_site IN (0, 1))",
+)];
+
+/// Migration 378: adds the column of the choice above.
+pub(crate) fn add_switch_on_site_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SWITCH_ON_SITE_COLUMN)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1485,6 +1511,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",
+        ChoiceKey::SwitchOnSite => "switch_on_site",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",

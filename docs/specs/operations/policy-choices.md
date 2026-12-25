@@ -1023,6 +1023,17 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
+69. **On-site loans in the loan limit, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 378 adds
+    `circulation.loans.on_site_counts_in_limit` (Koha:
+    `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on), empty at first. It has no
+    key in the file, and the switch from Koha saves it. Its effect is in
+    [checkout](../circulation/checkout.md), item 4.
+70. **From on-site to regular in one step, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 378 also adds
+    `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
+    empty at first, with no key in the file; the switch from Koha saves it. Its
+    effect is in [checkout](../circulation/checkout.md), item 23.
 
 ## 2. Koha origins
 

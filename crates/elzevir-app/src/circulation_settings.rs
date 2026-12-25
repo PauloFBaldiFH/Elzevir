@@ -791,6 +791,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PassExpiredHoldOn => boolean(policy.pass_expired_hold_on()),
         ChoiceKey::PrintSlipWhenSetAside => boolean(policy.print_slip_when_set_aside()),
         ChoiceKey::SeveralTitles => boolean(policy.several_titles()),
+        ChoiceKey::OnSiteCountsInLimit => boolean(policy.on_site_counts_in_limit()),
+        ChoiceKey::SwitchOnSite => boolean(policy.switch_on_site()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),

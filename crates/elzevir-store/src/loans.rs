@@ -166,22 +166,26 @@ pub(crate) fn current_loans(
 fn holder(
     connection: &Connection,
     item: i64,
-    patron: PatronId,
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<LoanHolder>> {
-    let borrower: Option<i64> = connection
+    connection
         .query_row(
-            "SELECT patron_id FROM loans WHERE item_id = ?1",
+            "SELECT patron_id, on_site, issued_at FROM loans WHERE item_id = ?1",
             [item],
-            |row| row.get(0),
+            |row| {
+                if row.get::<_, i64>(0)? != request.patron.0 {
+                    return Ok(LoanHolder::AnotherPatron);
+                }
+                Ok(LoanHolder::this_patron(
+                    row.get(1)?,
+                    request.on_site,
+                    policy.switch_on_site().value,
+                    repeats(&crate::returns::moment(row, 2)?, &request.at),
+                ))
+            },
         )
-        .optional()?;
-    Ok(borrower.map(|borrower| {
-        if borrower == patron.0 {
-            LoanHolder::ThisPatron
-        } else {
-            LoanHolder::AnotherPatron
-        }
-    }))
+        .optional()
 }
 
 /// Whether the patron has another Item of the Item's Instance on loan. An Instance the
@@ -296,7 +300,9 @@ fn record_loan(
 }
 
 /// Returns an Item on loan to another patron before it is lent, and says who had it. An
-/// Item the patron already has is not lent again: the desk renews it.
+/// Item the patron already has is not lent again, the desk renews it, unless it is an
+/// on-site loan that becomes a regular one: that one ends first
+/// (docs/specs/circulation/checkout.md, item 23).
 ///
 /// Koha: `C4::Circulation::AddIssue`, which calls `AddReturn` at the desk's branch.
 fn return_first(
@@ -308,7 +314,7 @@ fn return_first(
     match holder {
         None => return Ok(None),
         Some(LoanHolder::ThisPatron) => return Err(refused(CheckoutRefusal::OnLoan)),
-        Some(LoanHolder::AnotherPatron) => {}
+        Some(LoanHolder::AnotherPatron | LoanHolder::ThisPatronOnSite) => {}
     }
     let checkin = CheckinRequest {
         barcode: request.barcode.clone(),
@@ -320,7 +326,9 @@ fn return_first(
     };
     let settings = policy.checkin().at_checkout();
     match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {
-        WriteOutput::Circulation(CirculationOutput::CheckedIn(back)) => Ok(back.patron),
+        WriteOutput::Circulation(CirculationOutput::CheckedIn(back)) => {
+            Ok(back.patron.filter(|patron| *patron != request.patron))
+        }
         _ => Err(refused(CheckoutRefusal::OnLoan)),
     }
 }
@@ -611,7 +619,7 @@ pub(crate) fn lend(
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
     known_branch(connection, request.desk)?;
-    item.facts.on_loan = holder(connection, item.id, request.patron).map_err(storage)?;
+    item.facts.on_loan = holder(connection, item.id, request, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
@@ -622,8 +630,8 @@ pub(crate) fn lend(
         category,
         policy: item.policy,
         on_site: request.on_site,
-        switching_on_site: false,
-        on_site_counts_as_normal: true,
+        switching_on_site: item.facts.on_loan == Some(LoanHolder::ThisPatronOnSite),
+        on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
     };
     let mut check = check_checkout(
         &CheckoutFacts {

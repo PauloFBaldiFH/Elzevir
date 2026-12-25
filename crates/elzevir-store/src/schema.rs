@@ -1510,6 +1510,10 @@ const MIGRATIONS: &[&str] = &[
     // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
     // "Confirming everything at once").
     include_str!("recipe_confirmations.sql"),
+    // 378: what on-site loans count for and become (policy-choices.md, items 69 and 70),
+    // columns added by `circulation_settings::add_on_site_counts_in_limit_column` and
+    // `circulation_settings::add_switch_on_site_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1772,6 +1776,8 @@ const FIRST_WEEKDAY_VERSION: i64 = 371;
 const RECORD_REPORTS_VERSION: i64 = 374;
 /// The migration that adds the fields of an Item a limited account changes.
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
+/// The migration of what on-site loans count for and become (W2-29).
+const ON_SITE_LOANS_VERSION: i64 = 378;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2180,6 +2186,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         RECORD_REPORTS_VERSION => crate::record_reports::add_choice(connection)?,
         LIMITED_ITEM_FIELDS_VERSION => {
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
+        }
+        ON_SITE_LOANS_VERSION => {
+            crate::circulation_settings::add_on_site_counts_in_limit_column(connection)?;
+            crate::circulation_settings::add_switch_on_site_column(connection)?;
         }
         _ => {}
     }

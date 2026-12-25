@@ -240,6 +240,10 @@ pub struct CirculationRow {
     pub print_slip_when_set_aside: Option<bool>,
     /// `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`).
     pub several_titles: Option<bool>,
+    /// `circulation.loans.on_site_counts_in_limit` (Koha: `ConsiderOnSiteCheckoutsAsNormalCheckouts`).
+    pub on_site_counts_in_limit: Option<bool>,
+    /// `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`).
+    pub switch_on_site: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
@@ -501,6 +505,8 @@ impl CirculationRow {
         pass_expired_hold_on: None,
         print_slip_when_set_aside: None,
         several_titles: None,
+        on_site_counts_in_limit: None,
+        switch_on_site: None,
         several_items: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
@@ -680,6 +686,8 @@ pub struct CirculationPolicy {
     pass_expired_hold_on: Resolved<bool>,
     print_slip_when_set_aside: Resolved<bool>,
     several_titles: Resolved<bool>,
+    on_site_counts_in_limit: Resolved<bool>,
+    switch_on_site: Resolved<bool>,
     several_items: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
@@ -1469,6 +1477,14 @@ impl CirculationPolicy {
             several_titles: saved_or_koha(
                 row.saved(row.several_titles),
                 koha_boolean(ChoiceKey::SeveralTitles),
+            ),
+            on_site_counts_in_limit: saved_or_koha(
+                row.saved(row.on_site_counts_in_limit),
+                koha_boolean(ChoiceKey::OnSiteCountsInLimit),
+            ),
+            switch_on_site: saved_or_koha(
+                row.saved(row.switch_on_site),
+                koha_boolean(ChoiceKey::SwitchOnSite),
             ),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
@@ -2542,6 +2558,20 @@ impl CirculationPolicy {
         self.several_titles
     }
 
+    /// Whether an on-site loan counts toward the loan limit too (Koha:
+    /// `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on).
+    #[must_use]
+    pub const fn on_site_counts_in_limit(&self) -> Resolved<bool> {
+        self.on_site_counts_in_limit
+    }
+
+    /// Whether an on-site loan becomes a regular one when the same patron borrows the Item
+    /// (Koha: `SwitchOnSiteCheckouts`, off).
+    #[must_use]
+    pub const fn switch_on_site(&self) -> Resolved<bool> {
+        self.switch_on_site
+    }
+
     /// Whether holds are placed on several Items of a title in one step (Koha:
     /// `DisplayMultiItemHolds`, off).
     #[must_use]
@@ -2878,6 +2908,10 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_on_site_oracle.rs"]
+mod on_site_oracle;
 
 #[cfg(test)]
 #[path = "policy_several_copies_oracle.rs"]
