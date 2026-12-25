@@ -4,13 +4,15 @@
 
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+
 use crate::source_servers::{ServerEntry, ServerPassword};
 
 /// Most characters of the word a test looks for.
 pub const MAX_WORD_CHARS: usize = 100;
 
 /// A step of the test, in the order they run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TestStep {
     /// Finding the address the server's name stands for.
     Name,
@@ -43,7 +45,7 @@ impl TestStep {
 }
 
 /// Why a step failed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TestFailure {
     /// No address has the server's name.
     NoAddress,
@@ -95,6 +97,8 @@ pub struct ServerTest {
     pub steps: Vec<(TestStep, Duration)>,
     /// How it ended.
     pub end: TestEnd,
+    /// The other address the server says it moved to, when it does.
+    pub moved_to: Option<String>,
 }
 
 /// Port: tests a server, whether or not it is in the list.
