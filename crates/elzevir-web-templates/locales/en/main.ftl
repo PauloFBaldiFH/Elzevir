@@ -6931,6 +6931,7 @@ opac-privacy-kept-lists = Lists you keep or that are shared with you
 opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
 opac-privacy-kept-routing-lists = Routing lists that name you
 opac-privacy-kept-card-batches = Card batches that name you
+opac-privacy-kept-report-results = Report results of the library that show you
 opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
