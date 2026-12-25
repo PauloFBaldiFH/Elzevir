@@ -1246,6 +1246,50 @@ pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
 
+/// Whether the staff may place a hold against the rules (migration 363; policy-choices.md,
+/// item 59), empty at first.
+const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
+    "allow_hold_policy_override",
+    "ALTER TABLE circulation_settings ADD COLUMN allow_hold_policy_override INTEGER
+         CHECK (allow_hold_policy_override IN (0, 1))",
+)];
+
+/// Migration 363: adds the column of the choice above.
+pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
+}
+
+/// Whether the Item of an expired hold goes to the next one (migration 363;
+/// policy-choices.md, item 63), empty at first.
+const PASS_ON_COLUMNS: [(&str, &str); 1] = [(
+    "pass_expired_hold_on",
+    "ALTER TABLE circulation_settings ADD COLUMN pass_expired_hold_on INTEGER
+         CHECK (pass_expired_hold_on IN (0, 1))",
+)];
+
+/// Migration 363: adds the column of the choice above, and to each hold the day the run gave
+/// it the Item of an expired one (holds.md, item 18b). No hold of before has one.
+pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PASS_ON_COLUMNS)?;
+    add_hold_column(
+        connection,
+        "passed_on",
+        "ALTER TABLE holds ADD COLUMN passed_on TEXT",
+    )
+}
+
+/// Whether the slip of a hold is printed at once (migration 363; policy-choices.md, item 64), empty at first.
+const PRINT_SLIP_COLUMNS: [(&str, &str); 1] = [(
+    "print_slip_when_set_aside",
+    "ALTER TABLE circulation_settings ADD COLUMN print_slip_when_set_aside INTEGER
+         CHECK (print_slip_when_set_aside IN (0, 1))",
+)];
+
+/// Migration 363: adds the column of the choice above.
+pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PRINT_SLIP_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1346,6 +1390,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
         ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
+        ChoiceKey::AllowHoldPolicyOverride => "allow_hold_policy_override",
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
         ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
@@ -1371,6 +1416,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
+        ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",
         ChoiceKey::TerminalHoldsWait => "terminal_holds_wait",
         ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",
         ChoiceKey::RequiredDays => "required_days",

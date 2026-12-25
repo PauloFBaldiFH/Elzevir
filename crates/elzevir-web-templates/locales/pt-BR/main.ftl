@@ -1628,6 +1628,8 @@ choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos q
 choice-allow-too-many-override-search = empréstimo, limite, máximo, exceção, passar por cima, impedimento, balcão, matriz, AllowTooManyOverride
 choice-allow-not-for-loan-override = Quem tem a permissão de exceção no balcão pode emprestar um exemplar não emprestável, dando um motivo?
 choice-allow-not-for-loan-override-search = não emprestável, consulta local, exemplar, exceção, passar por cima, impedimento, balcão, matriz, AllowNotForLoanOverride
+choice-allow-hold-policy-override = Quem tem a permissão de exceção no balcão pode fazer uma reserva que as regras recusam, dando um motivo?
+choice-allow-hold-policy-override-search = reserva, regra, limite, exceção, passar por cima, impedimento, balcão, matriz, AllowHoldPolicyOverride
 choice-lost-item-checkout = O que o balcão faz ao emprestar um exemplar marcado como perdido?
 choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avisar, balcão, matriz, IssueLostItem
 choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
@@ -1814,6 +1816,10 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
+choice-print-slip-when-set-aside-search = reserva, papeleta, imprimir, impressora, devolução, separar, automático, HoldsAutoFillPrintSlip
+choice-pass-expired-hold-on = Quando uma reserva que esperava a retirada é cancelada por ter passado do último dia, o exemplar passa na hora para a próxima reserva da fila?
+choice-pass-expired-hold-on-search = reserva, vencer, próxima, fila, retirada, passar adiante, último dia, ExpireReservesAutoFill, ExpireReservesAutoFillEmail
 choice-terminal-holds-wait = Quando um exemplar com reserva é devolvido no terminal de autoatendimento, ele espera a equipe ler o código para só então ser separado e o leitor ser avisado?
 choice-terminal-holds-wait-search = reserva, terminal, autoatendimento, devolução, separar, aviso, SIP2, HoldsNeedProcessingSIP
 choice-renew-when-copies-fill-holds = Um empréstimo pode ser renovado quando outros exemplares na estante bastam para todos os que esperam pelo título? Com "Não", qualquer reserva que o exemplar poderia atender impede a renovação.
@@ -2093,6 +2099,7 @@ block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
 block-matrix-lost-return = Devolver um exemplar marcado como perdido
 block-matrix-withdraw-on-loan = Retirar do acervo um exemplar emprestado
 block-matrix-withdraw-in-transit = Retirar do acervo um exemplar em trânsito para outra biblioteca
+block-matrix-hold-refused = Fazer uma reserva que as regras recusam
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -2276,6 +2283,14 @@ waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
 waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
 waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
+waiting-passed-on = Passados para a próxima reserva ({ $count })
+waiting-passed-on-hint = A reserva anterior terminou por ter passado do último dia, e o exemplar foi sozinho para a próxima da fila. Leia o código de barras na devolução, troque a papeleta, e ele sai desta parte da lista.
+waiting-passed-on-to = Agora é para
+waiting-passed-on-at = Na estante de reservas de
+waiting-passed-on-next = O que fazer
+waiting-passed-on-shelf = Mantenha na estante de reservas, com papeleta nova.
+waiting-passed-on-send = Envie para { $branch }.
+waiting-passed-on-since = Passou em
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -3711,6 +3726,9 @@ desk-exception-note = Observação (opcional)
 desk-exception-note-required = Motivo (a biblioteca ainda não tem lista de motivos, então escreva um)
 desk-exception-open = Abrir a exceção e emprestar
 desk-exception-renew = Abrir a exceção e renovar
+desk-exception-hold = Abrir a exceção e reservar
+hold-exception-next = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: dar o motivo na seção das reservas, abaixo.
+hold-exception-ask = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: pedir a quem tem a permissão Exceções no balcão que abra uma.
 desk-exception-error-reason = Escolha um dos motivos da biblioteca para a exceção.
 desk-exception-error-unknown = Esse motivo não é mais oferecido; escolha de novo na lista.
 desk-exception-error-note = Escreva o motivo da exceção.
@@ -4362,6 +4380,7 @@ trail-item-circ-renew = Renovado
 trail-item-circ-place-hold = Reserva feita por { $patron }
 trail-item-inventory-read = Lido na estante, em uma sessão de inventário
 trail-circ-set-hold-aside = Separado para uma reserva
+trail-circ-expire-holds = Separado sozinho, quando a reserva anterior terminou
 trail-circ-transfer = Enviado a outra biblioteca
 trail-catalog-add-item = Exemplar incluído
 trail-catalog-save-items = Alterado na grade de exemplares
@@ -12307,6 +12326,57 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# Os módulos (docs/specs/operations/modules.md, itens 21 a 26).
+modules-title = Módulos
+modules-intro = Módulo é uma parte do sistema que a biblioteca pode não querer. Desligado, ele sai de todos os menus, telas e endereços, como se nunca tivesse existido. Nada é apagado: ligado de novo, mostra o que tinha.
+modules-back = Voltar aos módulos
+modules-is-on = Ligado
+modules-is-off = Desligado
+modules-never-changed = Como toda biblioteca começa.
+modules-chosen = Escolhido pela biblioteca.
+modules-ask-off = Desligar…
+modules-ask-on = Ligar…
+modules-do-off = Desligar: { $module }
+modules-do-on = Ligar: { $module }
+modules-cancel = Cancelar
+modules-heading-off = Antes de desligar
+modules-heading-on = Antes de ligar
+modules-kept = Nada é apagado. As cópias de segurança e as regras de quanto tempo os dados ficam continuam como antes.
+modules-switched-off = O módulo “{ $module }” está desligado.
+modules-switched-on = O módulo “{ $module }” está ligado.
+modules-error-stale = Alguém ligou ou desligou este módulo depois que você abriu a página. Veja como ele está agora e decida de novo.
+modules-error-already-on = Este módulo já estava ligado.
+modules-error-already-off = Este módulo já estava desligado.
+trail-modules-off = Módulo “{ $module }” desligado
+trail-modules-on = Módulo “{ $module }” ligado
+module-repository = Repositório digital
+module-repository-about = Os arquivos que a biblioteca guarda ou publica, como teses, fotografias e documentos.
+module-repository-off = { $published ->
+        [0] Nenhum depósito publicado sai do portal.
+        [one] 1 depósito publicado sai do portal, com seus arquivos, e o endereço dele deixa de responder.
+       *[other] { $published } depósitos publicados saem do portal, com seus arquivos, e os endereços deles deixam de responder.
+    }
+module-repository-on = { $published ->
+        [0] Não há depósito publicado para mostrar no portal.
+        [one] 1 depósito publicado volta ao portal, com seus arquivos, no endereço que tinha.
+       *[other] { $published } depósitos publicados voltam ao portal, com seus arquivos, nos endereços que tinham.
+    }
+module-repository-holds = Ao todo, o repositório guarda { $drafts ->
+        [one] 1 rascunho
+       *[other] { $drafts } rascunhos
+    } e { $files ->
+        [one] 1 arquivo
+       *[other] { $files } arquivos
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 registro também sai do portal, porque o público não tem mais nada para usar nele.
+       *[other] { $records } registros também saem do portal, porque o público não tem mais nada para usar neles.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 registro volta ao portal com o seu depósito.
+       *[other] { $records } registros voltam ao portal com os seus depósitos.
+    }
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos

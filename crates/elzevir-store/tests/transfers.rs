@@ -236,6 +236,7 @@ impl Library {
         submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron,
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Record,

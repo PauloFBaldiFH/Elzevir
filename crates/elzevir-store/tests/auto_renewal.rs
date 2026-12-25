@@ -302,6 +302,7 @@ impl Library {
         let placed = submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron,
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Item,
@@ -468,6 +469,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
     let placed = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: bia,
             barcode: "0001".to_owned(),
             level: HoldLevel::Item,

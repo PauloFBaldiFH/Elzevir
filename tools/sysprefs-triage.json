@@ -164,9 +164,8 @@
       "nota": "A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together."
     },
     "AllowHoldPolicyOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_hold_policy_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 37), set under Administration."
     },
     "AllowHoldsOnDamagedItems": {
       "destino": "escolha",
@@ -1246,9 +1245,8 @@
       "nota": "The panel opens with its rows, filters and order in one place, by `Alt+K` (advanced-search.md, item 14)."
     },
     "ExpireReservesAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration."
     },
     "ExpireReservesAutoFillEmail": {
       "destino": "planejada",
@@ -1465,9 +1463,8 @@
       "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47)."
+      "destino": "escolha",
+      "nota": "`circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration."
     },
     "HoldsLog": {
       "destino": "fixo",

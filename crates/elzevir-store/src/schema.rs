@@ -1469,6 +1469,13 @@ const MIGRATIONS: &[&str] = &[
     // 362: whether accounts start with the sounds of the desk (policy-choices.md, item 61), a
     // column added by `circulation_settings::add_desk_sounds_column` when missing.
     "SELECT 1;",
+    // 363: the choices about holds at the desk (policy-choices.md, items 62 to 64), columns added
+    // by `circulation_settings::add_hold_override_column`,
+    // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
+    "",
+    // 364: which modules the library switched (docs/specs/operations/modules.md, item 21),
+    // and what the public sees with the repository off.
+    include_str!("module_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1717,6 +1724,8 @@ const STAFF_LANGUAGE_VERSION: i64 = 354;
 const TERMINAL_HOLDS_VERSION: i64 = 357;
 /// The migration of the choice about the sounds of the desk (W4-08).
 const DESK_SOUNDS_VERSION: i64 = 362;
+/// The migration that adds the choices about holds at the desk.
+const HOLD_DESK_CHOICES_VERSION: i64 = 363;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2108,6 +2117,11 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
         DESK_SOUNDS_VERSION => crate::circulation_settings::add_desk_sounds_column(connection)?,
+        HOLD_DESK_CHOICES_VERSION => {
+            crate::circulation_settings::add_hold_override_column(connection)?;
+            crate::circulation_settings::add_pass_on_columns(connection)?;
+            crate::circulation_settings::add_print_slip_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

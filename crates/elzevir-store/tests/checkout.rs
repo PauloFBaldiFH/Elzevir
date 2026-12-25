@@ -379,6 +379,7 @@ impl Library {
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron,
                 barcode: barcode.to_owned(),
                 level,

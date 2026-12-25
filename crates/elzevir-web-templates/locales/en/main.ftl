@@ -3373,6 +3373,8 @@ choice-allow-too-many-override = When the patron already has as many loans as th
 choice-allow-too-many-override-search = loan, limit, maximum, exception, override, block, desk, matrix, AllowTooManyOverride
 choice-allow-not-for-loan-override = May an account with the Desk exceptions permission lend an item that is not for loan, giving a reason?
 choice-allow-not-for-loan-override-search = not for loan, reference, item, exception, override, block, desk, matrix, AllowNotForLoanOverride
+choice-allow-hold-policy-override = May an account with the Desk exceptions permission place a hold that the rules refuse, giving a reason?
+choice-allow-hold-policy-override-search = hold, rule, limit, exception, override, block, desk, matrix, AllowHoldPolicyOverride
 choice-lost-item-checkout = What does the desk do when it lends an item marked as lost?
 choice-lost-item-checkout-search = lost, item, found, confirm, warn, desk, matrix, IssueLostItem
 choice-lost-item-checkout-confirm = Asks to confirm before lending
@@ -3557,6 +3559,10 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
+choice-print-slip-when-set-aside-search = hold, slip, print, printer, return desk, set aside, automatic, HoldsAutoFillPrintSlip
+choice-pass-expired-hold-on = When a hold waiting for pickup is cancelled for being past its last day, does its Item go at once to the next hold in the queue?
+choice-pass-expired-hold-on-search = hold, expire, next, queue, pickup, pass on, waiting, last day, ExpireReservesAutoFill, ExpireReservesAutoFillEmail
 choice-terminal-holds-wait = When an Item with a hold comes back at a self-service terminal, does it wait for the staff to read it in before it is set aside and the patron is told?
 choice-terminal-holds-wait-search = hold, terminal, self-service, return, set aside, notice, SIP2, HoldsNeedProcessingSIP
 choice-renew-when-copies-fill-holds = Can a loan be renewed when other copies on the shelf are enough for everyone waiting for the title? With "No", any hold the item could fill stops the renewal.
@@ -3836,6 +3842,7 @@ block-matrix-withdrawn-return = Returning an item withdrawn from the collection
 block-matrix-lost-return = Returning an item marked as lost
 block-matrix-withdraw-on-loan = Withdrawing an item that is on loan
 block-matrix-withdraw-in-transit = Withdrawing an item in transit to another branch
+block-matrix-hold-refused = Placing a hold that the rules refuse
 block-matrix-answer-blocks = Blocks
 block-matrix-answer-needs-exception = Needs an exception
 block-matrix-answer-asks-to-confirm = Asks to confirm
@@ -4019,6 +4026,14 @@ waiting-past = Past the pickup day, to collect ({ $count })
 waiting-past-hint = The last day has passed. Take the Item off the hold shelf and read its barcode above, which cancels the hold; when waiting holds expire, the hourly run cancels it.
 waiting-asked = Patron asked to cancel, to collect ({ $count })
 waiting-asked-hint = Take the Item off the hold shelf and read its barcode above, or check it in: either cancels the hold and says where the Item goes.
+waiting-passed-on = Passed to the next hold ({ $count })
+waiting-passed-on-hint = The hold before ended for being past its last day, and the Item went by itself to the next in the queue. Read its barcode at the return page, change the slip, and it leaves this part of the list.
+waiting-passed-on-to = Now for
+waiting-passed-on-at = On the hold shelf of
+waiting-passed-on-next = What to do
+waiting-passed-on-shelf = Keep it on the hold shelf with a new slip.
+waiting-passed-on-send = Send it to { $branch }.
+waiting-passed-on-since = Passed on
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -5449,6 +5464,9 @@ desk-exception-note = Note (optional)
 desk-exception-note-required = Reason (the library has no list of reasons yet, so write one)
 desk-exception-open = Open the exception and lend
 desk-exception-renew = Open the exception and renew
+desk-exception-hold = Open the exception and place the hold
+hold-exception-next = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: give the reason in the hold section, below.
+hold-exception-ask = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: ask someone with the Desk exceptions permission to open one.
 desk-exception-error-reason = Choose one of the library's reasons for the exception.
 desk-exception-error-unknown = That reason is no longer offered; choose one from the list again.
 desk-exception-error-note = Write the reason for the exception.
@@ -6102,6 +6120,7 @@ trail-item-circ-renew = Renewed
 trail-item-circ-place-hold = Hold placed by { $patron }
 trail-item-inventory-read = Read at the shelf, in an inventory session
 trail-circ-set-hold-aside = Set aside for a hold
+trail-circ-expire-holds = Set aside by itself, when the hold before it ended
 trail-circ-transfer = Sent to another branch
 trail-catalog-add-item = Item added
 trail-catalog-save-items = Changed in the Items grid
@@ -12306,6 +12325,57 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# The modules (docs/specs/operations/modules.md, items 21 to 26).
+modules-title = Modules
+modules-intro = A module is a part of the system that a library may not want. Switched off, it leaves every menu, page and address, as if it had never been here. Nothing is deleted: switched on again, it shows what it had.
+modules-back = Back to the modules
+modules-is-on = On
+modules-is-off = Off
+modules-never-changed = As every library starts.
+modules-chosen = Chosen by the library.
+modules-ask-off = Switch off…
+modules-ask-on = Switch on…
+modules-do-off = Switch off: { $module }
+modules-do-on = Switch on: { $module }
+modules-cancel = Cancel
+modules-heading-off = Before switching off
+modules-heading-on = Before switching on
+modules-kept = Nothing is deleted. Backups, and the rules about how long data is kept, go on as before.
+modules-switched-off = The module “{ $module }” is off.
+modules-switched-on = The module “{ $module }” is on.
+modules-error-stale = Someone switched this module after you opened the page. Read how it is now and decide again.
+modules-error-already-on = This module was already on.
+modules-error-already-off = This module was already off.
+trail-modules-off = Module “{ $module }” switched off
+trail-modules-on = Module “{ $module }” switched on
+module-repository = Digital repository
+module-repository-about = The files the library keeps or publishes, such as theses, photographs and documents.
+module-repository-off = { $published ->
+        [0] No published deposit leaves the portal.
+        [one] 1 published deposit leaves the portal, with its files, and its address stops answering.
+       *[other] { $published } published deposits leave the portal, with their files, and their addresses stop answering.
+    }
+module-repository-on = { $published ->
+        [0] There is no published deposit to show in the portal.
+        [one] 1 published deposit comes back to the portal, with its files, at the address it had.
+       *[other] { $published } published deposits come back to the portal, with their files, at the addresses they had.
+    }
+module-repository-holds = In all, the repository keeps { $drafts ->
+        [one] 1 draft
+       *[other] { $drafts } drafts
+    } and { $files ->
+        [one] 1 file
+       *[other] { $files } files
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 record leaves the portal too, because the public has nothing else to use in it.
+       *[other] { $records } records leave the portal too, because the public has nothing else to use in them.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 record comes back to the portal with its deposit.
+       *[other] { $records } records come back to the portal with their deposits.
+    }
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs
