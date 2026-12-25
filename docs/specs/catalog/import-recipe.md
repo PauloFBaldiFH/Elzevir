@@ -605,6 +605,42 @@ member.
     rows would read the million rows again
     ([measurements](../../evidence/import-v4/scale/README.md)).
 
+## Reviewing everything at once
+
+Delivery 2 of [ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md):
+one review of every row that is still to be written. It writes nothing in the
+catalog.
+
+1. **What it covers.** The rows from the cursor to the end of the member,
+   page by page, with the rules of "Writing a recipe". Each page is decided
+   with the pages before it in mind: a row that shares an identifier with a
+   row of an earlier page is `matched`, and a copy whose barcode or key was
+   already seen is refused, as they would be with those pages written. The
+   counts are therefore the sum of what the pages then do, if nothing else
+   changes the catalog meanwhile.
+2. **What it answers.** The counts of a page, added up, for titles, copies
+   and links; the preserved columns with their cells, and the members that
+   are not kept; the first records; and ten more, `spread`, the first new
+   record after the middle of each tenth of the rows.
+3. **Lists.** The titles and the copies that differ or are refused, all of
+   them, by number and reason and never with cells. An answer shows 100 of
+   each list. `listed_from` says how many come before those shown.
+4. **What is kept.** The sum and the four lists stay beside the batch, so
+   further rows are shown without reading the source again. They name the
+   question: person, batch and revision, recipe, member, matching choice,
+   the choice for Items without a barcode, and first row. Another question,
+   or another version of Elzevir, is reviewed again. The next review takes
+   the place of the last one. The sum holds the records shown, which are
+   cells of the source, so it counts against the staging quota and is
+   removed with the batch. A review that was interrupted leaves nothing to
+   show.
+5. **Stamp.** It covers the question and the outcome of every row and copy.
+   Nothing accepts it yet; the confirmation is delivery 3.
+6. **CLI.** `elzevir import recipe --write --all ...` reviews everything and
+   prints it as JSON. `--listed-from 100` with the same options prints the
+   rows after the first hundred of each list. `--all` cannot go with
+   `--approve` or `--patrons`: patrons stay page by page.
+
 ## When something fails
 
 What a library can count on while a recipe is being written (6c). Each line

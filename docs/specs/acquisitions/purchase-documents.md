@@ -17,6 +17,8 @@ The invoice, the commitment of the money, the quotes, the opinion and the contra
 9. **History.** Attaching and deleting show in the History of the basket or invoice, with who and when. The audit log keeps the content's SHA-256, never the file's name or description, so that deleting a document takes its words too.
 10. **Where the bytes stay.** In the storage of the [digital repository](../repository/deposit.md), `repository/objects/sha256` under the library's data folder, each file under its SHA-256. The area is the register: `purchase_files` is a table of its own, which the public repository, its search, OAI-PMH and the API do not read, and no public address takes a SHA-256. Every backup carries the documents. A deleted document's bytes leave the folder as the repository's unused files do: when who takes care of the server runs `elzevir repository maintain --apply`, seven days after an earlier run found them without use and with no backup that names them.
 11. **Personal data.** A document may name a vendor's people, their identity numbers and signatures. Elzevir does not read what is inside. The [privacy policy](../../../PRIVACY.md) says so.
+12. **From Koha.** `switch-from-koha` brings the files of the invoices it brings (`misc_files` with the tag `aqinvoices`), with their name, description and day, attached by nobody. Running it again brings no second copy. The report counts those that came and those left out, by reason: the invoice did not come, the file is empty or over 20 MB, the invoice has 100 documents, or all the files together pass the 512 MB that the switch reads.
+13. **A Koha file of another type** comes too, because the paper is the library's. It is delivered as every document is: saved, never shown.
 
 ## 2. Edge cases
 
