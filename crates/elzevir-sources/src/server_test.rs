@@ -20,6 +20,8 @@ use crate::{
 struct Clock {
     deadline: Instant,
     steps: Vec<(TestStep, Duration)>,
+    /// The other address an answer said the server moved to.
+    moved_to: Option<String>,
 }
 
 /// The step that failed, and why.
@@ -31,6 +33,7 @@ impl Clock {
         Self {
             deadline: now.checked_add(limit).unwrap_or(now),
             steps: Vec::new(),
+            moved_to: None,
         }
     }
 
@@ -81,6 +84,7 @@ pub fn test_server(
     ServerTest {
         end: end.unwrap_or_else(|(step, why)| TestEnd::Failed { step, why }),
         steps: clock.steps,
+        moved_to: clock.moved_to,
     }
 }
 
@@ -89,7 +93,7 @@ fn label(record: ReceivedRecord, records: ServerRecords) -> Option<String> {
     match records {
         ServerRecords::Bibliographic => record.draft("").map(|draft| draft.summary.title),
         ServerRecords::Authority => {
-            AuthorityDraft::of(&record.record, "").map(|draft| draft.heading.heading)
+            AuthorityDraft::of(record.record.marc()?, "").map(|draft| draft.heading.heading)
         }
     }
 }
@@ -175,10 +179,13 @@ fn sru(
     let took = started.elapsed();
     let (step, result) = match answer {
         Ok(answer) if answer.total == 0 => (TestStep::Search, Ok(TestEnd::NothingFound)),
-        Ok(answer) => match read_one(answer.total, answer.records, answer.skipped, read) {
-            Ok(end) => (TestStep::Search, Ok(end)),
-            Err(why) => (TestStep::Search, Err((TestStep::Record, why))),
-        },
+        Ok(answer) => {
+            clock.moved_to = answer.moved_to;
+            match read_one(answer.total, answer.records, answer.skipped, read) {
+                Ok(end) => (TestStep::Search, Ok(end)),
+                Err(why) => (TestStep::Search, Err((TestStep::Record, why))),
+            }
+        }
         Err(unanswered) => {
             let (step, why) = silent(unanswered);
             (step, Err((step, why)))

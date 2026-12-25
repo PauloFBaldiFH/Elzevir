@@ -93,6 +93,9 @@ pub enum CirculationCommand {
     ReturnClaim(crate::return_claims::ReturnClaimCommand),
     /// States that a patron owes nothing (docs/specs/circulation/discharge.md).
     Discharge(crate::discharges::DischargeCommand),
+    /// States it of many patrons at once (docs/specs/circulation/discharge.md, items 24 to
+    /// 24d).
+    DischargeClass(crate::discharge_classes::DischargeClassCommand),
     /// Says that an Item of the list of holds to pull is not on the shelf
     /// (docs/specs/circulation/holds-to-pull.md, item 10).
     NotOnShelf(crate::holds_to_pull::NotOnShelf),
@@ -317,7 +320,8 @@ impl CirculationCommand {
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
             Self::ReturnClaim(command) => Some(command.desk()),
-            Self::Discharge(command) => Some(command.desk()),
+            Self::Discharge(command) => command.desk(),
+            Self::DischargeClass(command) => Some(command.desk()),
             _ => None,
         }
     }
@@ -362,6 +366,7 @@ impl CirculationCommand {
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::ReturnClaim(command) => command.kind(),
             Self::Discharge(command) => command.kind(),
+            Self::DischargeClass(command) => command.kind(),
             Self::NotOnShelf(_) => "circ.not_on_shelf",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
@@ -619,6 +624,8 @@ pub enum CirculationOutput {
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
     /// The statement issued.
     Discharge(crate::discharges::DischargeId),
+    /// Statements of a class were issued or reversed.
+    DischargeClass(crate::discharge_classes::ClassSlice),
     /// What saying that an Item is not on the shelf did.
     NotOnShelf(crate::holds_to_pull::NotOnShelfDone),
     /// Settled claims were erased.

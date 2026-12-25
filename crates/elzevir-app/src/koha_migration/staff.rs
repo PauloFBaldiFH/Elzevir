@@ -212,7 +212,7 @@ pub fn koha_permissions(
                 sub(BORROWERS, "view_checkout_history") && sub(BORROWERS, "view_holds_history")
             }
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
-            Permission::ReportExport => sub(REPORTS, "execute_reports"),
+            Permission::RunReports | Permission::ReportExport => sub(REPORTS, "execute_reports"),
             // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
             Permission::SerialSettings => module(SERIALS),
             Permission::CreateSubscriptions => sub(SERIALS, "create_subscription"),
@@ -376,6 +376,7 @@ mod tests {
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::Holds,
+                Permission::RunReports,
                 Permission::ReportExport,
                 Permission::FastCataloging,
                 Permission::CatalogServers,

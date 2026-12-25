@@ -274,16 +274,16 @@ pub(crate) async fn account(
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
         notice: notice(t, &params, &circulation.loans, account.expires),
         can_renew: circulation.restrictions.is_empty() && !expired,
-        loans: circulation
-            .loans
-            .iter()
-            .map(|loan| OpacLoan {
-                note: own_note(loan, circulation.notes.as_deref()),
-                ..loan_line(t, loan, &moment)
-            })
-            .collect(),
+        loans: own_loans(t, &circulation, &moment),
         account: account_rows(t, &circulation.lines),
-        holds: hold_rows(t, &circulation.holds, policy.patrons_suspend_holds().value),
+        holds: hold_rows(
+            t,
+            &circulation.holds,
+            (
+                policy.patrons_suspend_holds().value,
+                policy.patron_hold_notes().value,
+            ),
+        ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: DueNoticesForm {
             languages: crate::due_notices::languages(&state, account.notice_language),
@@ -309,10 +309,23 @@ pub(crate) async fn account(
             .then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
+        discharges: crate::opac_discharges::link(&state, patron, &policy).await,
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: serial_alerts_link(&state),
         routing_lists,
     }))
+}
+
+/// The patron's loans, each with the note the patron may write.
+fn own_loans(t: &I18n, circulation: &Circulation, now: &Zoned) -> Vec<OpacLoan> {
+    circulation
+        .loans
+        .iter()
+        .map(|loan| OpacLoan {
+            note: own_note(loan, circulation.notes.as_deref()),
+            ..loan_line(t, loan, now)
+        })
+        .collect()
 }
 
 /// Where the patron's new-issue alerts are, while the library keeps subscriptions.

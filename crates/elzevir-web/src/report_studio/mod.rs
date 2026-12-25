@@ -13,6 +13,7 @@ mod circulation;
 mod editor;
 mod fund_orders;
 mod guided;
+pub(crate) mod institution;
 mod library_words;
 mod lines;
 #[cfg(test)]
@@ -38,6 +39,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::catalog::{
     BlockSource, BranchSource, Field, FieldComparison, FundOrders, InventorySource,
 };
+use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::studio::{
     Definition, Draft, Library, LibraryChange, PreviewError, valid_category,
 };
@@ -57,6 +59,11 @@ use crate::{AppState, render};
 /// account is read again on the page.
 pub(crate) fn uses_studio(state: &AppState, session: &ActiveSession) -> bool {
     state.reports.is_some() && session.identity.can(Permission::ReportStudio)
+}
+
+/// Whether the operator may run the reports of the institution, as `run_access` checks it.
+pub(crate) fn runs_reports(state: &AppState, session: &ActiveSession) -> bool {
+    state.reports.is_some() && may_run(&session.identity.permissions)
 }
 
 /// Whether the operator may describe a circulation report, as the guided page checks it.
@@ -157,6 +164,18 @@ async fn access(
 ) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
     let (session, account) = super::reports::staff_access(state, headers).await?;
     if !account.permissions.contains(&Permission::ReportStudio) {
+        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+    }
+    Ok((session, account))
+}
+
+/// The same for a page that an account that only runs reports opens as well.
+async fn run_access(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
+    let (session, account) = super::reports::staff_access(state, headers).await?;
+    if !may_run(&account.permissions) {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
     Ok((session, account))
@@ -285,6 +304,7 @@ fn screen<'a>(
         mode: &input.mode,
         value: input.value,
         message: None,
+        told: None,
         sql_position: None,
         result: None,
         circulation_notes: Vec::new(),
@@ -566,7 +586,7 @@ async fn history(
             .await;
     match history {
         Ok(Ok(Some(history))) => {
-            let Some(&(latest_revision, _, _)) = history.revisions.first() else {
+            let Some(latest_revision) = history.revisions.first().map(|last| last.number) else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
             let selected = history.selected;
@@ -614,7 +634,10 @@ async fn history(
                     .map(|query| asks::described(&state.inner.i18n, query))
                     .unwrap_or_default(),
                 edited_here,
-                revisions: &history.revisions,
+                revisions: (history.revisions.into_iter())
+                    .map(|one| (one.number, one.mode, one.saved_at, one.saved_by))
+                    .collect(),
+                of_institution: history.of_institution,
                 can_export: account.permissions.contains(&Permission::ReportExport),
             };
             ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
@@ -940,6 +963,10 @@ async fn save(
             page.message = Some("studio-save-refused");
             (StatusCode::CONFLICT, render(&page)).into_response()
         }
+        Ok(Err(PreviewError::Told(refusal))) => {
+            page.told = Some(institution::why(page.t, &refusal));
+            (StatusCode::CONFLICT, render(&page)).into_response()
+        }
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -1009,6 +1036,7 @@ fn library_routes() -> axum::Router<AppState> {
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
+        .merge(institution::routes())
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
             get(transfer::download),

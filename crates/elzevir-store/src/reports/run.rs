@@ -10,8 +10,8 @@ use elzevir_app::reports::compiler::{
     Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
     compile_across, names,
 };
+use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::model::{CodeList, EntityId};
-use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{
     Asked, Heads, Keys, Listed, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
     drawn as chart_lines,
@@ -49,7 +49,7 @@ pub(super) fn page_with(
     reading(
         db,
         operator,
-        STUDIO,
+        false,
         asked.filled,
         limit,
         |tx, query, (heads, stored), branches| {
@@ -134,7 +134,7 @@ pub(super) fn listed(
     most: u64,
     limit: Duration,
 ) -> Result<Listed, RunError> {
-    reading(db, operator, STUDIO, numbered, limit, |tx, query, _, _| {
+    reading(db, operator, false, numbered, limit, |tx, query, _, _| {
         let mut numbers = Vec::new();
         read(tx, &query.lines(0, most), |line| {
             if let Some(Some(Cell::Integer(number))) = line.last() {
@@ -159,11 +159,10 @@ pub(super) fn visit(
     limit: Duration,
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
 ) -> Result<Visited, RunError> {
-    let needed = [STUDIO, &[Permission::ReportExport]].concat();
     reading(
         db,
         operator,
-        &needed,
+        true,
         filled,
         limit,
         |tx, query, (heads, _), _| {
@@ -243,18 +242,18 @@ pub(super) enum Closed {
     Database(rusqlite::Error),
 }
 
-/// The account, enabled and with every permission needed.
+/// The account, enabled and with what `may` asks of its permissions.
 pub(super) fn account(
     db: &Connection,
     operator: StaffId,
-    needed: &[Permission],
+    may: impl Fn(&BTreeSet<Permission>) -> bool,
 ) -> Result<Account, Closed> {
     let standing =
         standing(db, operator.0).map_err(|error| Closed::Unavailable(error.to_string()))?;
     let Standing::Active(permissions) = standing else {
         return Err(Closed::NotAllowed);
     };
-    if !needed.iter().all(|needed| permissions.contains(needed)) {
+    if !may(&permissions) {
         return Err(Closed::NotAllowed);
     }
     let (branches, names) = super::circulation::assigned_to(db, operator)
@@ -270,11 +269,12 @@ pub(super) fn account(
     })
 }
 
-/// Reads a report as this account may, all of it at one instant, until the deadline.
+/// Reads a report as this account may, all of it at one instant, until the deadline. With
+/// `export` it leaves as a file.
 fn reading<T>(
     db: &mut Connection,
     operator: StaffId,
-    needed: &[Permission],
+    export: bool,
     filled: Filled<'_>,
     limit: Duration,
     read: impl FnOnce(&Connection, &Query, (Heads, Key), Vec<String>) -> rusqlite::Result<T>,
@@ -306,7 +306,12 @@ fn reading<T>(
         branches,
         names,
         funds,
-    } = account(&tx, operator, needed).map_err(|error| match error {
+    } = account(&tx, operator, |held| {
+        held.contains(&Permission::StaffInterface)
+            && may_run(held)
+            && (!export || held.contains(&Permission::ReportExport))
+    })
+    .map_err(|error| match error {
         Closed::NotAllowed => RunError::NotAllowed,
         Closed::Unavailable(error) => RunError::Unavailable(error),
         Closed::Database(error) => failed(error),

@@ -7,8 +7,11 @@ use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Field, Record, WriteError};
 use jiff::Timestamp;
 
+use crate::basic_records::{BasicAnswers, BasicIsbn};
 use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
+use crate::rdf::ForeignRecord;
+use crate::record_address::{AtAddress, RecordAddress};
 use crate::source_search::{AskedServer, Listener, NoAnswer, Stop, gathered, one_by_one};
 use crate::source_servers::{ServerId, ServerRecords};
 
@@ -292,16 +295,46 @@ pub struct DraftSummary {
     pub isbns: Vec<String>,
 }
 
+/// The record of another catalog, in the form its server sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FoundRecord {
+    /// MARC21 in UTF-8.
+    Marc(Record),
+    /// BIBFRAME, already read into the model (docs/specs/catalog/copy-cataloging.md, item
+    /// 33).
+    Bibframe(Box<ForeignRecord>),
+}
+
+impl From<Record> for FoundRecord {
+    fn from(record: Record) -> Self {
+        Self::Marc(record)
+    }
+}
+
+impl FoundRecord {
+    /// The MARC record, when it came in MARC.
+    #[must_use]
+    pub const fn marc(&self) -> Option<&Record> {
+        match self {
+            Self::Marc(record) => Some(record),
+            Self::Bibframe(_) => None,
+        }
+    }
+}
+
 /// The ordinary native mapping of an external description, excluding local holdings.
-pub(crate) fn draft_description(record: &Record) -> Result<NewRecord, MappingError> {
-    marc_to_bibframe(&without_local_fields(record), None)
+pub(crate) fn draft_description(record: &FoundRecord) -> Result<NewRecord, MappingError> {
+    match record {
+        FoundRecord::Marc(record) => marc_to_bibframe(&without_local_fields(record), None),
+        FoundRecord::Bibframe(found) => Ok(found.record.clone()),
+    }
 }
 
 impl DraftSummary {
-    /// The summary of a MARC21 record, by the same mapping as the import, without the
+    /// The summary of a record, a MARC21 one by the same mapping as the import, without the
     /// source library's `9XX` fields. A record the mapping refuses has no summary.
     #[must_use]
-    pub fn of(record: &Record) -> Option<Self> {
+    pub fn of(record: &FoundRecord) -> Option<Self> {
         let mapped = draft_description(record).ok()?;
         let instance = mapped.instance;
         let publication = [&instance.place, &instance.publisher, &instance.date]
@@ -335,12 +368,24 @@ impl DraftSummary {
 pub struct Draft {
     /// `sru:<server name>`, kept as the source record's origin on approval.
     pub origin: String,
-    /// The record, in MARC21 and UTF-8.
-    pub record: Record,
-    /// The UNIMARC record `record` is the projection of, when the source sent one.
+    /// The record.
+    pub record: FoundRecord,
+    /// The UNIMARC record `record` is the projection of, or the BIBFRAME document it was read
+    /// from, as the source sent it.
     pub original: Option<OriginalRecord>,
     /// What the list shows.
     pub summary: DraftSummary,
+}
+
+impl Draft {
+    /// The properties of a BIBFRAME record that have no place in the model, by local name.
+    #[must_use]
+    pub fn left_out(&self) -> &[String] {
+        match &self.record {
+            FoundRecord::Marc(_) => &[],
+            FoundRecord::Bibframe(found) => &found.left_out,
+        }
+    }
 }
 
 /// What one server answered: bibliographic [`Draft`]s, or authority drafts.
@@ -398,6 +443,20 @@ pub trait DraftSource: Send + Sync {
         self.search_one(server, query, page)
     }
 
+    /// What is at `address`, the address of one record of any catalog (docs/specs/catalog/
+    /// copy-cataloging.md, item 34). `None` when this source reads none.
+    fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
+        let _ = address;
+        None
+    }
+
+    /// What the services asked last know of `isbn`, when no server had it (item 35 there).
+    /// Nothing when this source asks none.
+    fn basic_records(&self, isbn: &BasicIsbn) -> BasicAnswers {
+        let _ = isbn;
+        BasicAnswers::new()
+    }
+
     /// Asks every server in use for page `page` of `query`, and tells `hear` each answer as
     /// it comes, until the last one or `stop` (docs/specs/catalog/copy-cataloging.md, items
     /// 13 to 15). One by one, unless the source knows better.
@@ -428,16 +487,22 @@ pub enum ApprovalError {
 /// The new family an approved draft starts (estacao-de-captura.md, items 11 and 13): the
 /// record's mapping without the source library's local `9XX` fields and without Items,
 /// with the record, also without `9XX`, as its source and the draft's origin as the
-/// Instance's. A UNIMARC record is kept beside its projection, as in the import.
+/// Instance's. A UNIMARC record is kept beside its projection, as in the import. A BIBFRAME
+/// record has no MARC source: the document it came in is kept as the original.
 ///
 /// # Errors
 ///
 /// When the mapping refuses the record, or it cannot be written as ISO 2709.
 pub fn approved(draft: &Draft) -> Result<NewRecord, ApprovalError> {
-    let record = without_local_fields(&draft.record);
-    let mut source = Vec::new();
-    record.write_iso2709(&mut source)?;
-    let mut new = marc_to_bibframe(&record, Some(source))?;
+    let mut new = match &draft.record {
+        FoundRecord::Marc(record) => {
+            let record = without_local_fields(record);
+            let mut source = Vec::new();
+            record.write_iso2709(&mut source)?;
+            marc_to_bibframe(&record, Some(source))?
+        }
+        FoundRecord::Bibframe(found) => found.record.clone(),
+    };
     new.items = RecordItems::default();
     new.instance.origin = Some(draft.origin.clone());
     new.instance.original.clone_from(&draft.original);
@@ -487,6 +552,7 @@ mod tests {
                 data(*b"999", &[(b'c', "4321")]),
             ],
         };
+        let record = FoundRecord::Marc(record);
         let summary = DraftSummary::of(&record).unwrap();
         let draft = Draft {
             origin: "sru:Exemplo".to_owned(),

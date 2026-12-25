@@ -14,6 +14,9 @@ use elzevir_marc::{
     Limits, MARCXML_COLLECTION_FOOTER, MARCXML_COLLECTION_HEADER, MarcReader, Record, RecordRef,
 };
 
+/// The MARC21 record an export writes.
+pub use elzevir_marc::Record as MarcRecord;
+
 use crate::catalog::{CatalogReadError, NewRecord, RecordItems};
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use crate::rdf::HeldItem;

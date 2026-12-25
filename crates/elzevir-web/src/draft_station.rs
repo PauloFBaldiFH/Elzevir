@@ -77,7 +77,7 @@ impl Drafts {
     }
 
     /// The search kept under `key`, or a new one when there is none (any more).
-    fn search(&self, key: &str) -> Option<String> {
+    pub(crate) fn search(&self, key: &str) -> Option<String> {
         let now = Instant::now();
         // A poisoned list still holds whole entries: each push and pop is one step.
         let mut searches = self.searches.lock().unwrap_or_else(PoisonError::into_inner);
@@ -152,12 +152,12 @@ impl Drafts {
 }
 
 /// Whose answer joins the lines of a search.
-struct Answered {
-    server: ServerId,
-    name: String,
-    page: u32,
+pub(crate) struct Answered {
+    pub(crate) server: ServerId,
+    pub(crate) name: String,
+    pub(crate) page: u32,
     /// Whether it takes the place of the one this page had.
-    again: bool,
+    pub(crate) again: bool,
 }
 
 /// The query string of one source's answer (item 7).
@@ -362,7 +362,7 @@ async fn result(
 
 /// The station's view of an answer whose drafts join the lines of the search `key`, and
 /// what changed in the lines. Without a search they stay with the answer.
-fn in_lines(
+pub(crate) fn in_lines(
     state: &AppState,
     drafts: &Drafts,
     key: Option<&str>,

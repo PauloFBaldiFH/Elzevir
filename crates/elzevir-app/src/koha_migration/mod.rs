@@ -37,6 +37,7 @@ mod contents_html;
 mod covers;
 mod currencies;
 mod desk_statuses;
+mod discharges;
 mod due_notices;
 mod dump;
 mod ended_holds;
@@ -60,11 +61,13 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod report_groups;
 mod restrictions;
 mod return_claims;
 mod rules;
 mod search_filters;
 mod serials;
+mod shelf_pickup;
 mod source_servers;
 mod staff;
 mod suggestions;
@@ -128,6 +131,7 @@ pub use currencies::{
     KohaCurrencyRow,
 };
 pub use desk_statuses::KohaDeskStatus;
+pub use discharges::KohaDischarge;
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
@@ -259,6 +263,10 @@ pub struct KohaCategory {
     /// item 25a); left out of the record when they are, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub long_overdue_spared: bool,
+    /// Its patrons may pick a hold up where the title is on the shelf (holds.md, item 4.10);
+    /// left out of the record when not, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shelf_pickup_allowed: bool,
 }
 
 /// What restricted a migrated patron.
@@ -289,6 +297,10 @@ pub struct KohaRestriction {
     pub expires: Option<Date>,
     /// When the earliest Koha restriction it joins was created, in the library's zone.
     pub created_at: String,
+    /// Whether it is Koha's `DISCHARGE`, which the last statement of the patron placed
+    /// (docs/specs/circulation/discharge.md, item 25a).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub discharge: bool,
 }
 
 /// A Koha patron, ready for the writer: every field already follows the Elzevir's rules.
@@ -336,6 +348,10 @@ pub struct KohaPatron {
     /// What the staff wrote about and to the patron (patron-messages.md, item 8).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<KohaMessage>,
+    /// The statements that they owed nothing, and the request for one, in Koha's order
+    /// (discharge.md, item 25).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub discharges: Vec<KohaDischarge>,
     /// The answer to the privacy policy (privacy-policy-consent.md, item 13).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub policy_answer: Option<KohaPolicyAnswer>,
@@ -454,6 +470,8 @@ pub struct KohaMigrated {
     pub restrictions: usize,
     /// Messages about and to the patrons added.
     pub messages: usize,
+    /// Statements that a patron owed nothing, and requests for one.
+    pub discharges: usize,
     /// Restriction types added to the register; one it already had is not counted.
     pub restriction_types: usize,
     /// Answers to the privacy policy added.
@@ -477,6 +495,7 @@ impl KohaMigrated {
         self.already_migrated += other.already_migrated;
         self.restrictions += other.restrictions;
         self.messages += other.messages;
+        self.discharges += other.discharges;
         self.restriction_types += other.restriction_types;
         self.policy_answers += other.policy_answers;
         self.payment_methods += other.payment_methods;
@@ -555,6 +574,9 @@ pub struct KohaPlan {
     /// Messages not brought: without a text, a type or a day, or of a patron that does not
     /// come.
     pub messages_left: usize,
+    /// Rows of `discharges` not brought: with no moment, of a patron that does not come, or a
+    /// request beside another one or on a closed record (discharge.md, item 25).
+    pub discharges_left: usize,
     /// The restriction types the library made (item 14a).
     pub restriction_types: Vec<String>,
     /// The payment methods, the `PAYMENT_TYPE` authorised values (koha-circulation.md,
@@ -665,6 +687,8 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// The statuses below zero whose items fill no hold (holds.md, item 13).
+    pub statuses_without_holds: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
     pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.
@@ -768,6 +792,10 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The groups and subgroups of Koha's saved reports, by name.
+    pub report_groups: Vec<crate::reports::institution::Shelf>,
+    /// Those without a name, or in a group that is not there.
+    pub report_groups_left: usize,
     /// The servers records are copied from (copy-cataloging.md, item 9).
     pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
@@ -853,6 +881,8 @@ pub fn plan_with(
         restrictions::read(rows(Table::Debarments), &types, today, zone, &mut plan);
     let (mut messages, unreadable) = messages::read(&tables.rows);
     plan.messages_left = unreadable;
+    let (mut discharges, unreadable) = discharges::read(rows(Table::Discharges), zone);
+    plan.discharges_left = unreadable;
     let mut policy_answers = policy_answers::read(rows(Table::PolicyAnswers), zone);
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
@@ -873,6 +903,9 @@ pub fn plan_with(
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
+                if let Some(rows) = discharges.remove(&patron.borrowernumber) {
+                    plan.discharges_left += discharges::give(&mut patron, rows, today, zone);
+                }
                 patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
                 patron.password_set_by_staff =
@@ -886,6 +919,7 @@ pub fn plan_with(
         }
     }
     plan.messages_left += messages.values().map(Vec::len).sum::<usize>();
+    plan.discharges_left += discharges.values().map(Vec::len).sum::<usize>();
     circulation::read(&tables.rows, zone, &mut plan);
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
@@ -900,20 +934,13 @@ pub fn plan_with(
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
-    serials::read(&tables.rows, &mut plan);
-    serials::subscriptions::read(&tables.rows, &mut plan);
-    serials::subscriptions::alerts::read(&tables.rows, &mut plan);
-    serials::subscriptions::routing::read(&tables.rows, &mut plan);
-    serials::issues::read(&tables.rows, &mut plan);
+    serials(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
     acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
-    print_settings::read(&tables.rows, &mut plan);
-    label_layouts::read(&tables.rows, &mut plan);
-    card_layouts::read(&tables.rows, &mut plan);
-    label_batches::read(&tables.rows, &mut plan);
-    card_batches::read(&tables.rows, &mut plan);
+    labels_and_cards(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    report_groups::read(&tables.rows, &mut plan);
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     notice_languages::read(&tables.rows, &mut plan);
@@ -928,7 +955,17 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
+    shelf_pickup::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The tables of the serials module. The issues name the subscriptions.
+fn serials(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    serials::read(rows, plan);
+    serials::subscriptions::read(rows, plan);
+    serials::subscriptions::alerts::read(rows, plan);
+    serials::subscriptions::routing::read(rows, plan);
+    serials::issues::read(rows, plan);
 }
 
 /// The tables of the acquisitions module. The orders name the vendors and the funds.
@@ -940,6 +977,15 @@ fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     baskets::read(rows, plan);
     order_lines::read(rows, plan);
     order_claims::read(rows, plan);
+}
+
+/// The layouts and batches of the labels and the patron cards, and how they are printed.
+fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    print_settings::read(rows, plan);
+    label_layouts::read(rows, plan);
+    card_layouts::read(rows, plan);
+    label_batches::read(rows, plan);
+    card_batches::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
@@ -1077,6 +1123,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             self_renewal: self_renewal(row),
             ages: category_ages(row),
             long_overdue_spared: false,
+            shelf_pickup_allowed: false,
         },
         default,
     ))
@@ -1162,6 +1209,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         },
         restrictions: Vec::new(),
         messages: Vec::new(),
+        discharges: Vec::new(),
         policy_answer: None,
         due_notices: DueNotices::default(),
         password_hash: None,

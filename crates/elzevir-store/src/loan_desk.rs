@@ -475,7 +475,7 @@ impl LoanDesk for ElzevirStore {
 }
 
 impl ElzevirStore {
-    fn patron_command(
+    pub(crate) fn patron_command(
         &self,
         command: CirculationCommand,
     ) -> Result<CirculationOutput, CirculationDeskError> {

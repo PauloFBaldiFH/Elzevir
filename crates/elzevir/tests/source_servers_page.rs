@@ -1036,3 +1036,46 @@ fn the_preview_explains_each_server_that_does_not_enter() {
     }
     assert_eq!(names(&ana.get(LIST)), ["Alfa"]);
 }
+
+/// Whether a box of a server of `page` comes ticked.
+fn ticked(page: &str) -> bool {
+    let mut boxes = page.split("name=\"servidor\"").skip(1);
+    boxes.any(|rest| rest.split('>').next().unwrap().contains(" checked"))
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 40a.
+#[test]
+fn the_public_servers_come_unticked_and_only_the_chosen_enter() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let empty = ana.get(LIST);
+    assert!(
+        empty.contains("shows public servers to choose from"),
+        "{empty}"
+    );
+    let import = ana.get(&format!("{LIST}/importar"));
+    assert!(
+        import.contains("/equipe/admin/servidores/lista-inicial"),
+        "{import}"
+    );
+
+    let page = ana.get(&format!("{LIST}/lista-inicial"));
+    let new = page.matches("name=\"servidor\"").count();
+    assert!(new > 100, "{new}");
+    assert!(!ticked(&page), "none is ticked");
+    assert!(
+        page.contains("Published at www.z-brary.com. Last answered on 2026"),
+        "{page}"
+    );
+
+    // The second of the list enters, listed and not in use.
+    let row = page.split("name=\"servidor\" value=\"2\"").nth(1).unwrap();
+    let name = between(row, "<th scope=\"row\">", '<').to_owned();
+    ana.confirm(&page, &[2]);
+    let list = ana.get(LIST) + &ana.get(&format!("{LIST}?tipo=authority"));
+    assert!(list.contains(&name), "{name}: {list}");
+    assert!(list.contains("No search asks a server.") || !list.contains("A search asks 1"));
+    let again = ana.get(&format!("{LIST}/lista-inicial"));
+    assert_eq!(again.matches("name=\"servidor\"").count(), new - 1);
+}

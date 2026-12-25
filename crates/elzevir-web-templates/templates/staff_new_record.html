@@ -22,6 +22,8 @@
   <div class="draft-note" data-draft="{{ draft.key }}">
     <p>{{ t.get("draft-from") }} {{ draft.source }}</p>
     {% if let Some(work) = draft.work %}<p>{{ t.get_with("draft-under-work", "work", work) }}</p>{% endif %}
+    {% if draft.basic %}<p>{{ t.get("draft-basic") }}</p>{% endif %}
+    {% if let Some(left_out) = draft.left_out %}<p>{{ t.get_with("draft-left-out", "properties", left_out) }}</p>{% endif %}
     {% for isbn in draft.duplicates %}
     <p class="draft-duplicate">{{ t.get("draft-duplicate") }} {{ isbn }}. <a href="/equipe/acervo?q={{ isbn }}">{{ t.get("draft-duplicate-open") }}</a></p>
     {% endfor %}
@@ -58,8 +60,20 @@
       <button type="button" data-action="draft-back">{{ t.get("draft-back") }}</button>
     </div>
     <p class="draft-query-error" role="alert" hidden></p>
+    <details class="draft-by-address" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-address-failed") }}">
+      <summary>{{ t.get("draft-by-address") }}</summary>
+      <label>{{ t.get("draft-address") }} <input type="url" name="address" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="https://" aria-describedby="draft-address-hint"></label>
+      <button type="button" data-action="draft-address">{{ t.get("draft-address-read") }}</button>
+      <p class="form-hint" id="draft-address-hint">{{ t.get("draft-address-hint") }}</p>
+      <div class="draft-answer" role="status"></div>
+    </details>
     {% if let Some(choice) = sources.choice %}<div class="draft-choice-box">{% include "staff_source_choice.html" %}</div>{% endif %}
     {% include "staff_search_state.html" %}
+    <div class="draft-last" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-last-failed") }}" hidden>
+      <p>{{ t.get("draft-last-hint") }}</p>
+      <button type="button" data-action="draft-last">{{ t.get("draft-last") }}</button>
+      <div class="draft-answer" role="status"></div>
+    </div>
     <p class="form-hint draft-keys">{{ t.get("draft-keys") }}</p>
     <ol class="draft-list draft-lines" aria-label="{{ t.get("draft-lines") }}"></ol>
     <ol class="draft-sources" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}">

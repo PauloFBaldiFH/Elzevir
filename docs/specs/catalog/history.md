@@ -139,3 +139,7 @@ The page of section 8 also serves the last entities of section 4: a patron categ
 5. **No patron.** These Histories name no patron; a category's History does not list its patrons.
 
 Tests: `crates/elzevir/tests/entity_history/settings.rs` (a category and the rules through the server, the settings' empty Histories, the links on each page and the refusals).
+
+## 12. The History of a report (`RS6-01`)
+
+The page of section 8 also serves the reports of the Studio, at `GET /equipe/relatorios/estudio/{id}/alteracoes`, linked from a report's revision history and from the page of a report of the institution. A personal report's History is its owner's. That of a report of the institution, or of a deleted one, is for every account with the Studio permission, and a report written in SQL asks the SQL permission as well while it exists. It holds each save, being given to the institution, being put in a group, and being deleted, with the title at that time, and never the text of the report. Each run stays in the History of the account that ran it (section 10). See [Reports of the institution](../operations/reports.md).

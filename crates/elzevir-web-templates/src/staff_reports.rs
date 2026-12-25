@@ -8,9 +8,15 @@ use crate::I18n;
 /// The reports page.
 #[derive(Template)]
 #[template(path = "staff_reports.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one permission of the account"
+)]
 pub struct StaffReports<'a> {
     /// Show the inventory authoring entry point.
     pub studio: bool,
+    /// Whether the account runs the reports of the institution.
+    pub runs: bool,
     /// Show the branch-scoped circulation report link.
     pub circulation: bool,
     /// Show the report of the payments received.
@@ -145,6 +151,8 @@ pub struct ReportTemplates<'a> {
 pub struct ReadyGroup {
     /// The key of its name.
     pub title: &'static str,
+    /// The key of what an operator has to know before using them.
+    pub note: Option<&'static str>,
     /// The name and the key of the title of each.
     pub reports: Vec<(&'static str, &'static str)>,
 }
@@ -273,6 +281,8 @@ pub struct ReportStudio<'a> {
     pub mode: &'a str,
     /// Safe diagnostic message key.
     pub message: Option<&'static str>,
+    /// Why the report was not saved, when it takes more than a fixed sentence.
+    pub told: Option<String>,
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
     /// Localized notes for the last authorized circulation preview only.
@@ -311,8 +321,10 @@ pub struct ReportHistory<'a> {
     pub asks: Vec<(String, Option<String>, String)>,
     /// Whether the block editor opens this revision, to change or copy it.
     pub edited_here: bool,
-    /// Revision number, mode and UTC save time.
-    pub revisions: &'a [(i64, String, String)],
+    /// Revision number, mode, UTC save time, and the login of who saved it.
+    pub revisions: Vec<(i64, String, String, Option<String>)>,
+    /// Whether it is of the institution, and not of the person who opened it.
+    pub of_institution: bool,
 }
 
 /// What the page of the Studio edits besides the reports in blocks of the catalog.

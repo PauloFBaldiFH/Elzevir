@@ -9,9 +9,14 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::circulation_rules::CirculationDeskError;
+use crate::discharge_classes::{ClassPage, ClassPreview, ClassRow};
+use crate::patron_batches::BatchId;
 
-/// Most characters of the reason of a reversal.
-pub const MAX_REVERSAL_REASON_CHARS: usize = 500;
+/// Most characters of the reason of a reversal, or of a request declined.
+pub const MAX_REASON_CHARS: usize = 500;
+
+/// How many requests a page of the staff list has (item 21a).
+pub const REQUESTS_PER_PAGE: usize = 50;
 
 /// A statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -50,18 +55,70 @@ impl ReverseDischarge {
     ///
     /// A [`DischargeRefusal`] for a missing or too long reason.
     pub fn checked_reason(&self) -> Result<&str, DischargeRefusal> {
-        let reason = self.reason.trim();
-        match reason.chars().count() {
-            0 => Err(DischargeRefusal::ReasonRequired),
-            length if length > MAX_REVERSAL_REASON_CHARS => {
-                Err(DischargeRefusal::ReasonTooLong { length })
-            }
-            _ => Ok(reason),
-        }
+        checked(&self.reason)
     }
 }
 
-/// What the staff do with statements.
+/// Asks for a statement (item 21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskDischarge {
+    /// The patron.
+    pub patron: PatronId,
+    /// Which of the two kinds.
+    pub kind: DischargeKind,
+    /// The desk that records it in the patron's name; `None` when the patron asks.
+    pub desk: Option<BranchId>,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// The patron takes back a request that waits (item 21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WithdrawDischarge {
+    /// The patron.
+    pub patron: PatronId,
+    /// Their request.
+    pub request: DischargeId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// The staff decline a request that waits (item 21a).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeclineDischarge {
+    /// The patron.
+    pub patron: PatronId,
+    /// Their request.
+    pub request: DischargeId,
+    /// Why, for the patron to read.
+    pub reason: String,
+    /// The desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+impl DeclineDischarge {
+    /// The reason as stored: trimmed.
+    ///
+    /// # Errors
+    ///
+    /// A [`DischargeRefusal`] for a missing or too long reason.
+    pub fn checked_reason(&self) -> Result<&str, DischargeRefusal> {
+        checked(&self.reason)
+    }
+}
+
+fn checked(reason: &str) -> Result<&str, DischargeRefusal> {
+    let reason = reason.trim();
+    match reason.chars().count() {
+        0 => Err(DischargeRefusal::ReasonRequired),
+        length if length > MAX_REASON_CHARS => Err(DischargeRefusal::ReasonTooLong { length }),
+        _ => Ok(reason),
+    }
+}
+
+/// What the staff do with statements, and the patron with their request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DischargeCommand {
     /// Issues one "on the date", which changes nothing else.
@@ -70,6 +127,12 @@ pub enum DischargeCommand {
     Close(IssueDischarge),
     /// Takes one back.
     Reverse(ReverseDischarge),
+    /// Asks for one (item 21).
+    Ask(AskDischarge),
+    /// The patron takes their request back.
+    Withdraw(WithdrawDischarge),
+    /// Declines a request.
+    Decline(DeclineDischarge),
 }
 
 impl DischargeCommand {
@@ -80,15 +143,21 @@ impl DischargeCommand {
             Self::IssueOnDate(_) => "circ.issue_discharge",
             Self::Close(_) => "circ.close_with_discharge",
             Self::Reverse(_) => "circ.reverse_discharge",
+            Self::Ask(_) => "circ.ask_discharge",
+            Self::Withdraw(_) => "circ.withdraw_discharge_request",
+            Self::Decline(_) => "circ.decline_discharge_request",
         }
     }
 
-    /// The desk that sends it.
+    /// The desk that sends it; `None` when the patron does.
     #[must_use]
-    pub const fn desk(&self) -> BranchId {
+    pub const fn desk(&self) -> Option<BranchId> {
         match self {
-            Self::IssueOnDate(issue) | Self::Close(issue) => issue.desk,
-            Self::Reverse(reverse) => reverse.desk,
+            Self::IssueOnDate(issue) | Self::Close(issue) => Some(issue.desk),
+            Self::Reverse(reverse) => Some(reverse.desk),
+            Self::Ask(ask) => ask.desk,
+            Self::Withdraw(_) => None,
+            Self::Decline(decline) => Some(decline.desk),
         }
     }
 
@@ -98,6 +167,9 @@ impl DischargeCommand {
         match self {
             Self::IssueOnDate(issue) | Self::Close(issue) => issue.patron,
             Self::Reverse(reverse) => reverse.patron,
+            Self::Ask(ask) => ask.patron,
+            Self::Withdraw(withdraw) => withdraw.patron,
+            Self::Decline(decline) => decline.patron,
         }
     }
 }
@@ -133,11 +205,32 @@ pub enum DischargeRefusal {
         /// The account that reversed it, while it exists.
         by: Option<String>,
     },
+    /// The patron already has a request waiting, which nothing changed (item 21).
+    #[error("a request waits since {on}")]
+    AskedAlready {
+        /// The day it was made.
+        on: Date,
+    },
+    /// The request no longer waits: withdrawn, or answered at another desk (edge case 3b).
+    #[error("the request no longer waits")]
+    NotWaiting,
+    /// No class has this number.
+    #[error("there is no such class")]
+    UnknownClass,
+    /// The class ended, or was reversed.
+    #[error("the class has ended")]
+    ClassEnded,
+    /// The whole class was reversed before (item 24d).
+    #[error("the class was reversed")]
+    ClassReversed,
+    /// Nobody, or more patrons than a slice of a class takes.
+    #[error("a slice of a class has another size")]
+    ClassSize,
     /// No reason was written.
-    #[error("a reversal needs a reason")]
+    #[error("a reversal, or declining a request, needs a reason")]
     ReasonRequired,
-    /// The reason is longer than [`MAX_REVERSAL_REASON_CHARS`].
-    #[error("the reason has {length} characters, more than {MAX_REVERSAL_REASON_CHARS}")]
+    /// The reason is longer than [`MAX_REASON_CHARS`].
+    #[error("the reason has {length} characters, more than {MAX_REASON_CHARS}")]
     ReasonTooLong {
         /// How many characters it has.
         length: usize,
@@ -155,6 +248,12 @@ impl DischargeRefusal {
             Self::ClosedAlready { .. } => "discharges-closed-already",
             Self::UnknownDischarge => "discharges-unknown",
             Self::ReversedAlready { .. } => "discharges-reversed-already",
+            Self::AskedAlready { .. } => "discharges-asked-already",
+            Self::NotWaiting => "discharges-not-waiting",
+            Self::UnknownClass => "discharge-class-unknown",
+            Self::ClassEnded => "discharge-class-ended",
+            Self::ClassReversed => "discharge-class-reversed-already",
+            Self::ClassSize => "discharge-class-size",
             Self::ReasonRequired => "discharges-reason-required",
             Self::ReasonTooLong { .. } => "discharges-reason-long",
         }
@@ -199,8 +298,87 @@ pub struct Reversal {
     pub reason: Option<String>,
 }
 
-/// Reads the statements.
-pub trait DischargeReader: Send + Sync {
+/// A request that waits for the library (item 21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DischargeRequest {
+    /// The request, which becomes the statement when it is met.
+    pub id: DischargeId,
+    /// The kind asked for.
+    pub kind: DischargeKind,
+    /// When.
+    pub asked: Zoned,
+    /// Who recorded it at the desk.
+    pub recorded: Recorded,
+}
+
+/// Who made a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Recorded {
+    /// The patron, on their account.
+    ByPatron,
+    /// The staff, in the patron's name, with their account while it exists.
+    AtDesk(Option<String>),
+}
+
+/// A request the library declined (item 21a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclinedRequest {
+    /// The kind asked for.
+    pub kind: DischargeKind,
+    /// When it was declined.
+    pub at: Zoned,
+    /// Why, for the patron to read.
+    pub reason: String,
+}
+
+/// What became of the patron's last request.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronRequests {
+    /// The one that waits.
+    pub waiting: Option<DischargeRequest>,
+    /// The last one, declined, while nothing came after it (item 21b).
+    pub declined: Option<DeclinedRequest>,
+}
+
+/// One line of the staff list of requests (item 21a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WaitingDischarge {
+    /// The request.
+    pub request: DischargeRequest,
+    /// Whose.
+    pub patron: PatronId,
+    /// Their name, first name first.
+    pub name: String,
+    /// Their card number.
+    pub cardnumber: String,
+    /// What stops it now; empty when it can be issued.
+    pub obstacles: Vec<DischargeObstacle>,
+}
+
+/// A page of the staff list of requests.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WaitingDischarges {
+    /// How many wait, on every page.
+    pub total: usize,
+    /// The page's, oldest first.
+    pub rows: Vec<WaitingDischarge>,
+}
+
+/// All that a code tells whoever has it (item 23): never the name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfirmedDischarge {
+    /// The kind.
+    pub kind: DischargeKind,
+    /// When it was issued.
+    pub issued: Zoned,
+    /// The branch that issued it, while it exists.
+    pub branch: Option<String>,
+    /// The patron's initials.
+    pub initials: String,
+}
+
+/// Reads the statements and the requests, and writes what the patrons do with theirs.
+pub trait Discharges: Send + Sync {
     /// The statements issued to `patron`, newest first.
     ///
     /// # Errors
@@ -215,4 +393,76 @@ pub trait DischargeReader: Send + Sync {
     ///
     /// When storage fails.
     fn guarantees_owe(&self, patron: PatronId) -> Result<Money, CirculationDeskError>;
+
+    /// The request of `patron` that waits, or the last one, declined.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn requests(&self, patron: PatronId) -> Result<PatronRequests, CirculationDeskError>;
+
+    /// The requests that wait, oldest first: `page`, from 1.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn waiting(&self, page: usize) -> Result<WaitingDischarges, CirculationDeskError>;
+
+    /// What `code` confirms; `None`, with no reason, for one that confirms nothing.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn confirm(
+        &self,
+        code: &DischargeCode,
+    ) -> Result<Option<ConfirmedDischarge>, CirculationDeskError>;
+
+    /// What a class with the patrons of these card numbers would do (item 24a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn class_preview(&self, cards: &[String]) -> Result<ClassPreview, CirculationDeskError>;
+
+    /// The classes, the newest first: `page`, from 1, of
+    /// [`BATCH_PAGE`](crate::patron_batches::BATCH_PAGE); and how many there are.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn classes(&self, page: usize) -> Result<(Vec<ClassRow>, usize), CirculationDeskError>;
+
+    /// One class, with a page of its statements, from 1; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn class(&self, id: BatchId, page: usize) -> Result<Option<ClassPage>, CirculationDeskError>;
+
+    /// The patron asks or withdraws, with no staff member acting.
+    ///
+    /// # Errors
+    ///
+    /// When the rules refuse it, when storage fails, or when only the staff may send the
+    /// command.
+    fn send_own(&self, command: DischargeCommand) -> Result<DischargeId, CirculationDeskError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reason_is_needed_and_fits() {
+        assert_eq!(checked("  Falta um livro. "), Ok("Falta um livro."));
+        assert_eq!(checked(" \n"), Err(DischargeRefusal::ReasonRequired));
+        assert!(checked(&"á".repeat(MAX_REASON_CHARS)).is_ok());
+        assert_eq!(
+            checked(&"á".repeat(MAX_REASON_CHARS + 1)),
+            Err(DischargeRefusal::ReasonTooLong {
+                length: MAX_REASON_CHARS + 1
+            })
+        );
+    }
 }

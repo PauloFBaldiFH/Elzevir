@@ -124,13 +124,20 @@ pub fn may_travel(
     from == to || !limits.contains(&TransferLimit { policy, from, to })
 }
 
-/// Whether an Item fills no hold at all: it is not for loan, or damaged in a library where
-/// `holds_on_damaged` is off. An Item on order (a negative status) may fill one.
+/// Whether an Item fills no hold at all: it is not for loan, its status is one of the library's
+/// `left_out`, or it is damaged in a library where `holds_on_damaged` is off. An Item with
+/// another negative status, such as on order, may fill one.
 ///
-/// Koha: `C4::Reserves::CheckReserves` (`AllowHoldsOnDamagedItems`; `TrapHoldsOnOrder` on).
+/// Koha: `C4::Reserves::CheckReserves` (`AllowHoldsOnDamagedItems`,
+/// `SkipHoldTrapOnNotForLoanValue`; `TrapHoldsOnOrder` on).
 #[must_use]
-pub const fn kept_from_holds(not_for_loan: i64, damaged: bool, holds_on_damaged: bool) -> bool {
-    not_for_loan > 0 || (damaged && !holds_on_damaged)
+pub fn kept_from_holds(
+    not_for_loan: i64,
+    left_out: &[i64],
+    damaged: bool,
+    holds_on_damaged: bool,
+) -> bool {
+    not_for_loan > 0 || left_out.contains(&not_for_loan) || (damaged && !holds_on_damaged)
 }
 
 /// The hold the Item answers, if any: a hold already set aside with it, or else the first
@@ -333,6 +340,10 @@ pub enum HoldRefusal {
     /// then (`alreadypossession`).
     #[error("the patron already has this title on loan")]
     AlreadyLent,
+    /// The title is on the shelf of the pickup branch, and the library has this patron fetch
+    /// it there (`items_available`).
+    #[error("the pickup branch has the title on the shelf")]
+    TitleAtPickup,
 }
 
 impl HoldRefusal {
@@ -362,6 +373,7 @@ impl HoldRefusal {
             Self::ItemChoiceRequired => "itemHoldRequired",
             Self::Damaged => "damaged",
             Self::AlreadyLent => "alreadypossession",
+            Self::TitleAtPickup => "items_available",
         }
     }
 }
@@ -564,6 +576,8 @@ pub struct HoldChoices {
     pub any_item: bool,
     /// The Items the patron may choose, in the record's order.
     pub items: Vec<ItemId>,
+    /// The branches shown but closed: the title is on the shelf there.
+    pub closed: Vec<BranchId>,
 }
 
 /// What is asked for.
@@ -599,6 +613,37 @@ pub struct HoldRequestFacts<'a> {
     /// The patron has an Item of the Instance on loan, in a library that takes no hold on it
     /// then (Koha: `AllowHoldsOnPatronsPossessions` off).
     pub already_lent: bool,
+    /// The pickup branches closed to this patron, from [`closed_pickups`].
+    pub closed: &'a [BranchId],
+}
+
+/// An Item as the pickup rule of a title on the shelf reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemAtBranch {
+    /// Where it is now.
+    pub holding: BranchId,
+    /// Its "not for loan" value.
+    pub not_for_loan: i64,
+    /// Whether it is on loan.
+    pub lent: bool,
+}
+
+/// The branches with an Item of the title on the shelf, where a patron told to fetch it
+/// there picks up no hold (docs/specs/circulation/holds.md, item 4.10). As in Koha, only a
+/// loan and a "not for loan" value take the Item off the shelf here: one that is lost,
+/// damaged, withdrawn or waiting for another patron still closes its branch.
+///
+/// Koha: `opac-reserve.pl` (`not_available_at`).
+#[must_use]
+pub fn closed_pickups(items: &[ItemAtBranch]) -> Vec<BranchId> {
+    let mut closed: Vec<BranchId> = items
+        .iter()
+        .filter(|item| item.not_for_loan == 0 && !item.lent)
+        .map(|item| item.holding)
+        .collect();
+    closed.sort_unstable();
+    closed.dedup();
+    closed
 }
 
 /// Whether a hold of `target` for pickup at `pickup` can be placed.
@@ -630,6 +675,9 @@ pub fn check_hold(
         return Err(HoldRefusal::PickupNotValid);
     }
     check_patron(facts.patron, facts.holds.len(), settings)?;
+    if facts.closed.contains(&pickup) {
+        return Err(HoldRefusal::TitleAtPickup);
+    }
     // Koha: `CanBookBeReserved` asks it of the record before any of its Items.
     if facts.already_lent && target == HoldTarget::Record {
         return Err(HoldRefusal::AlreadyLent);
@@ -697,10 +745,20 @@ fn offered<'a>(
 /// What the patron's hold form offers: "the next Item available" when some Item may be
 /// held and none forces a choice, and each Item whose `opacitemholds` is not "N".
 ///
+/// Nothing is offered when every branch is closed to the patron.
+///
 /// Koha: `opac-reserve.pl` (`holdable`, `itemholdable` and `force_hold`).
 #[must_use]
 pub fn hold_choices(facts: &HoldRequestFacts<'_>) -> HoldChoices {
-    let offered: Vec<(ItemId, OpacItemHolds)> = offered(facts).collect();
+    let nowhere = facts
+        .branches
+        .iter()
+        .all(|branch| facts.closed.contains(branch));
+    let offered: Vec<(ItemId, OpacItemHolds)> = if nowhere {
+        Vec::new()
+    } else {
+        offered(facts).collect()
+    };
     HoldChoices {
         any_item: !offered.is_empty()
             && offered
@@ -711,6 +769,7 @@ pub fn hold_choices(facts: &HoldRequestFacts<'_>) -> HoldChoices {
             .filter(|(_, choice)| *choice != OpacItemHolds::NotAllowed)
             .map(|(item, _)| *item)
             .collect(),
+        closed: facts.closed.to_vec(),
     }
 }
 
@@ -1123,6 +1182,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            closed: &[],
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
     }
@@ -1177,13 +1237,25 @@ mod tests {
             Some(HoldMatch::Waiting(HoldId(4)))
         );
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, kept_from_holds(1, false, true)),
+            hold_for_item(
+                &[],
+                &[],
+                &queue,
+                &book,
+                kept_from_holds(1, &[], false, true)
+            ),
             None,
             "not for loan"
         );
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, kept_from_holds(-1, true, true))
-                .map(HoldMatch::hold),
+            hold_for_item(
+                &[],
+                &[],
+                &queue,
+                &book,
+                kept_from_holds(-1, &[-2], true, true)
+            )
+            .map(HoldMatch::hold),
             Some(HoldId(2))
         );
     }
@@ -1268,6 +1340,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            closed: &[],
         };
         let settings = HoldSettings::default();
         let only = lent(&[annex_book]);
@@ -1560,6 +1633,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            closed: &[],
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
     }
@@ -1660,6 +1734,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            closed: &[],
         };
         assert_eq!(
             check_hold(
@@ -1726,6 +1801,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Patron,
             already_lent: false,
+            closed: &[],
         })
     }
 
@@ -1734,6 +1810,7 @@ mod tests {
         let form = |any_item, items: &[i64]| HoldChoices {
             any_item,
             items: items.iter().copied().map(ItemId).collect(),
+            closed: Vec::new(),
         };
         assert_eq!(opac_choices(None, None), form(true, &[1, 2]));
         assert_eq!(opac_choices(Some("N"), Some("N")), form(true, &[]));
