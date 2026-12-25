@@ -24,6 +24,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::discharge_classes::DischargeClassCommand;
 use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
@@ -677,6 +678,10 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The command belongs to a module that is off (docs/specs/operations/modules.md,
+    /// item 15).
+    #[error("the module is off")]
+    ModuleOff(elzevir_data::module::Module),
     /// A daily limit of requests to the AI provider leaves no room for another.
     #[error("daily limit of {} requests reached", .0.limit)]
     CaptureDailyLimit(crate::capture_usage::DailyLimit),
@@ -1851,10 +1856,13 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
         // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
-        CirculationCommand::Discharge(DischargeCommand::Reverse(_)) => {
+        CirculationCommand::Discharge(DischargeCommand::Reverse(_))
+        | CirculationCommand::DischargeClass(DischargeClassCommand::Reverse { .. }) => {
             Permission::ReverseDischarges
         }
-        CirculationCommand::Discharge(_) => Permission::IssueDischarges,
+        CirculationCommand::Discharge(_) | CirculationCommand::DischargeClass(_) => {
+            Permission::IssueDischarges
+        }
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The statements that a patron owes nothing, on SQLite: "on the date", "closing" and
-//! the reversal (docs/specs/circulation/discharge.md, items 1 to 23b and 26; evolution roadmap item
+//! the reversal (docs/specs/circulation/discharge.md, items 1 to 24d and 26; evolution roadmap item
 //! Q-01).
 #![expect(
     clippy::unwrap_used,
@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod class;
 mod closing;
 mod oracle;
 mod requests;

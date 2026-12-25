@@ -1489,7 +1489,6 @@ koha-left-topic-search-history = buscas feitas
 koha-left-topic-last-borrowers = últimos leitores que levaram cada exemplar
 koha-left-topic-pseudonymized-circulation = eventos de circulação pseudonimizados
 koha-left-topic-patron-consents = consentimentos de leitores criados por um plugin
-koha-left-topic-discharges = declarações de quitação de leitores
 koha-left-topic-vendor-messages = mensagens EDIFACT
 koha-left-topic-link-clicks = cliques em links do portal
 rules-error-unknown-branch = Essa unidade não existe mais.
@@ -5456,6 +5455,9 @@ trail-circ-reverse-discharge = Declaração de nada consta estornada
 trail-circ-ask-discharge = Declaração de nada consta pedida
 trail-circ-withdraw-discharge-request = Pedido de nada consta retirado pelo leitor
 trail-circ-decline-discharge-request = Pedido de nada consta recusado
+trail-circ-issue-discharge-class = Declaração de nada consta emitida, com uma turma
+trail-circ-reverse-discharge-class = Declaração de nada consta estornada, com a turma
+trail-circ-open-discharge-class = Emissão de nada consta para uma turma iniciada
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -6109,6 +6111,7 @@ discharges-reverse = Estornar a declaração
 discharges-reversed = Declaração estornada.
 discharges-reversed-by = Estornada por { $login } em { $date }.
 discharges-reversed-on = Estornada em { $date }.
+discharges-lifted-before = Veio do sistema anterior, onde já não mantinha o cadastro encerrado.
 discharges-reversed-already = Ela já tinha sido estornada, e nada mudou agora.
 discharges-unknown = Esta declaração não existe mais. Abra a página de novo.
 discharges-reason-required = Escreva o motivo: sem ele a declaração não é estornada.
@@ -6171,6 +6174,67 @@ discharges-ask-hint = A sua conta não emite a declaração. Registre o pedido e
 discharges-ask-kind = Qual declaração
 discharges-ask-closing-hint = O leitor está deixando a biblioteca. Quando ela for emitida, as reservas são canceladas e o cadastro é encerrado.
 discharges-ask = Registrar o pedido
+discharge-class-title = Nada consta para uma turma
+discharge-class-hint = Emita a declaração de que nada devem para muitos leitores de uma vez, como uma turma que se forma. Primeiro você vê quem pode receber e quem não pode; nada é emitido antes de você confirmar.
+discharge-class-on-date-hint = Eles continuam usando a biblioteca, e nada mais muda.
+discharge-class-closing-hint = Eles deixam a biblioteca: as reservas são canceladas, o cadastro é restringido e a inscrição termina.
+discharge-class-leaving = Todos estes leitores estão deixando a biblioteca
+discharge-class-unconfirmed = Nada mudou. Para encerrar os cadastros, marque "Todos estes leitores estão deixando a biblioteca" e envie de novo.
+discharge-class-see = Ver quem pode receber
+discharge-class-preview = Nada foi emitido ainda
+discharge-class-count = { $count ->
+    [0] Nenhum destes leitores pode receber a declaração agora
+    [one] 1 leitor pode receber a declaração
+   *[other] { $count } leitores podem receber a declaração
+}
+discharge-class-closes = Os cadastros deles são encerrados: não pegam mais emprestado nem reservam, até o encerramento ser estornado
+discharge-class-holds = { $count ->
+    [one] 1 reserva deles é cancelada
+   *[other] { $count } reservas deles são canceladas
+}
+discharge-class-cannot = { $count ->
+    [one] 1 leitor não pode receber; o motivo está abaixo
+   *[other] { $count } leitores não podem receber; os motivos estão abaixo
+}
+discharge-class-do = { $count ->
+    [one] Emitir 1 declaração
+   *[other] Emitir { $count } declarações
+}
+discharge-class-left = Quem ficou de fora, e por quê
+discharge-class-left-hint = O motivo é o do dia em que as declarações foram emitidas. Depois de resolvido, emita a declaração na página do leitor, ou em outra turma.
+discharge-class-can = Quem pode receber
+discharge-class-empty = Nenhum leitor foi escolhido. Digite ou leia os números de carteirinha.
+discharge-class-long = Foram digitados { $count } números de carteirinha, e uma turma aceita no máximo { $limit }. Divida a lista.
+discharge-class-moved = Nada foi emitido. A prévia dizia { $seen } leitores, e agora { $now } podem receber a declaração: algo mudou em outro balcão nesse meio-tempo. Veja a nova prévia e confirme de novo.
+discharge-class-stopped = A emissão parou antes do fim. As declarações já emitidas ficam, e estão na lista de turmas abaixo.
+discharge-class-closed-before = O cadastro já estava encerrado
+discharge-class-before = Turmas anteriores
+discharge-class-none = Nenhuma turma ainda.
+discharge-class-number = Turma
+discharge-class-when = Quando
+discharge-class-result = Resultado
+discharge-class-one = Turma { $class }
+discharge-class-state-done = { $issued } de { $asked } leitores têm a declaração
+discharge-class-state-stopped = Não terminou: { $issued } de { $asked } leitores têm a declaração
+discharge-class-state-reversed = Estornada; { $issued } de { $asked } leitores tinham a declaração
+discharge-class-done = Declarações emitidas. Imprima cada uma abaixo.
+discharge-class-reversed-now = As declarações da turma foram estornadas.
+discharge-class-reversed = Estornada em { $about }
+discharge-class-paper = Papel
+discharge-class-print-of = Imprimir a declaração de { $name }
+discharge-class-is-reversed = Estornada
+discharge-class-nobody = Nenhuma declaração desta turma está nos cadastros.
+discharge-class-reverse = Estornar a turma inteira
+discharge-class-reversal-on-date = Os códigos deixam de valer. Nada mais muda.
+discharge-class-reversal-closing = Os códigos deixam de valer e as restrições saem. Cada inscrição volta a terminar no dia de antes, a não ser que tenha sido renovada depois. As reservas canceladas não voltam.
+discharge-class-reverse-do = { $count ->
+    [one] Estornar 1 declaração
+   *[other] Estornar { $count } declarações
+}
+discharge-class-unknown = Esta turma não existe mais. Abra a lista de novo.
+discharge-class-ended = Esta turma já terminou. Emita as declarações que faltam em outra turma.
+discharge-class-reversed-already = Esta turma já tinha sido estornada, e nada mudou agora.
+discharge-class-size = O número de leitores enviado não cabe em uma etapa. Abra a página de novo e veja a prévia.
 discharge-requests-title = Pedidos de nada consta
 discharge-requests-hint = Os leitores que pediram a declaração de que nada devem, do pedido mais antigo para o mais novo. Abra o leitor para emitir a declaração ou recusar o pedido.
 discharge-requests-none = Nenhum pedido aguardando.
@@ -6202,6 +6266,7 @@ opac-discharge-refused = O pedido não foi enviado: você tem empréstimo ou dé
 opac-discharge-not-offered = A biblioteca não emite a declaração por aqui no momento. Pergunte no balcão.
 opac-discharge-not-waiting = Este pedido não está mais aguardando: a biblioteca já respondeu, ou você desistiu dele.
 opac-discharge-reversed = A biblioteca estornou esta declaração em { $date }, e o código não vale mais.
+opac-discharge-lifted-before = Veio do sistema anterior, onde já não valia.
 discharge-check-title = Conferir uma declaração de nada consta
 discharge-check-hint = Digite o código impresso no pé da declaração: 16 letras e números.
 discharge-check-code = Código
@@ -7769,6 +7834,7 @@ studio-block-measure-average = média
 studio-block-measure-least = menor ou mais antigo
 studio-block-measure-greatest = maior ou mais recente
 studio-block-kept = { $measure }: { $field }
+studio-block-counted = da lista { $many }, { $measure }: { $field }
 studio-block-question = perguntar por { $title }
 studio-block-test-equal = é
 studio-block-test-not-equal = não é
