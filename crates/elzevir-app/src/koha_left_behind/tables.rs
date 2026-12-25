@@ -139,7 +139,7 @@ topics! {
         Comments,
         /// Stars patrons gave to titles.
         Ratings,
-        /// Catalog concerns, with their replies.
+        /// What was answered to the catalog concerns (record-reports.md, item 21).
         CatalogConcerns,
         /// Problems reported from a page of the OPAC.
         ProblemReports,
@@ -369,6 +369,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "subscriptionroutinglist"
         | "suggestions"
         | "systempreferences"
+        | "tickets"
         | "uploaded_files"
         | "user_permissions"
         | "virtualshelfcontents"
@@ -512,8 +513,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "stockrotationstages"
         | "tags"
         | "tags_approval"
-        | "tags_index"
-        | "ticket_updates" => Place::Detail,
+        | "tags_index" => Place::Detail,
 
         "pending_offline_operations" => counted(Topic::OfflineOperations),
         "borrower_modifications" => counted(Topic::PatronChanges),
@@ -543,7 +543,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "tags_all" => counted(Topic::Tags),
         "reviews" => counted(Topic::Comments),
         "ratings" => counted(Topic::Ratings),
-        "tickets" => counted(Topic::CatalogConcerns),
+        "ticket_updates" => counted(Topic::CatalogConcerns),
         "problem_reports" => counted(Topic::ProblemReports),
         "item_groups" => counted(Topic::ItemGroups),
         "item_bundles" => counted(Topic::ItemBundles),

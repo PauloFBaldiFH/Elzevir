@@ -1,6 +1,16 @@
 {% extends "staff_base.html" %}
 {% block scope %}leitores{% endblock %}
 {% block title %}{{ name }}{% endblock %}
+{# The reason and the note of a desk exception and, when the account may not open one, who authorizes it here with their password, which is never written back (desk-exceptions.md, items 10 and 39). #}
+{% macro exception_fields(prefix, fields, focus) %}{% if !fields.reasons.is_empty() %}<label for="{{ prefix }}exception-reason">{{ t.get("desk-exception-reason") }}</label>
+  <select id="{{ prefix }}exception-reason" name="exception_reason"{% if focus %} autofocus{% endif %}><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in &fields.reasons %}<option value="{{ reason }}|{{ name }}"{% if *reason == fields.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
+  <label for="{{ prefix }}exception-note">{% if fields.reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
+  <textarea id="{{ prefix }}exception-note" name="exception_note" maxlength="500" rows="2"{% if fields.reasons.is_empty() && focus %} autofocus{% endif %}>{{ fields.note }}</textarea>
+  {% if let Some(login) = &fields.authorizer %}<p id="{{ prefix }}authorizer-hint" class="form-hint">{{ t.get("desk-exception-authorize-hint") }}</p>
+  <label for="{{ prefix }}authorizer-login">{{ t.get("desk-exception-authorize-login") }}</label>
+  <input type="text" id="{{ prefix }}authorizer-login" name="authorizer_login" value="{{ login }}" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="{{ prefix }}authorizer-hint">
+  <label for="{{ prefix }}authorizer-password">{{ t.get("staff-login-password") }}</label>
+  <input type="password" id="{{ prefix }}authorizer-password" name="authorizer_password" autocomplete="new-password">{% endif %}{% endmacro %}
 {% block content %}
 <div class="patron-page" data-zoom="{{ zoom }}" data-zoom-screen="patron">
 <div class="patron-toolbar">
@@ -112,13 +122,11 @@
 {# The refused code waits here, out of the field, with its action (barcode-scan.md, item 13). #}
 {% if confirm %}<p class="codes-alert codes-refused pending-code"><span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}{% if keep_offer %} <label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %} <button type="submit" name="op" value="confirm:{{ barcode }}">{{ t.get("checkout-confirm") }}</button></p>{% endif %}
 {# What the block matrix sends to an exception passes only with its reason (desk-exceptions.md, items 10, 21 and 22). #}
-{% if let Some(reasons) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
+{% if let Some(fields) = exception %}<fieldset class="codes-alert codes-refused pending-code desk-exception">
   <legend>{% if exception_op == "undo" %}{{ t.get("undo-checkout-why") }}{% else %}{{ t.get("desk-exception-title") }}{% endif %}</legend>
   <span class="pending-barcode">{{ barcode }}</span>{% if let Some(due) = due_awaiting %} <span class="due-awaiting">{{ due }}</span>{% endif %}
-  {% if !reasons.is_empty() %}<label for="exception-reason">{{ t.get("desk-exception-reason") }}</label>
-  <select id="exception-reason" name="exception_reason"{% if exception_focus %} autofocus{% endif %}><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
-  <label for="exception-note">{% if reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
-  <textarea id="exception-note" name="exception_note" maxlength="500" rows="2"{% if reasons.is_empty() && exception_focus %} autofocus{% endif %}>{{ exception_note }}</textarea>
+  {% call exception_fields("", fields, exception_focus) %}{% endcall %}
+  <input type="hidden" name="exception_for" value="{{ exception_op }}:{{ barcode }}">
   {% if keep_offer %}<label><input type="checkbox" name="keep_loan_period" value="1"> {{ t.get("checkout-keep-loan-period") }}</label>{% endif %}
   <button type="submit"{% if exception_op == "undo" %} formaction="/equipe/leitores/{{ id }}/desfazer"{% endif %} name="op" value="{{ exception_op }}:{{ barcode }}">{% if exception_op == "undo" %}{{ t.get("undo-checkout") }}{% else if exception_op == "renew-except" %}{{ t.get("desk-exception-renew") }}{% else %}{{ t.get("desk-exception-open") }}{% endif %}</button>
 </fieldset>{% endif %}
@@ -209,10 +217,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
     {% for (name, value) in &asked.kept %}{% if name == "barcode" %}<span class="pending-barcode">{{ value }}</span>{% endif %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-    {% if !asked.reasons.is_empty() %}<label for="hold-exception-reason">{{ t.get("desk-exception-reason") }}</label>
-    <select id="hold-exception-reason" name="exception_reason" autofocus><option value="">{{ t.get("desk-exception-pick") }}</option>{% for (reason, name) in &asked.reasons %}<option value="{{ reason }}|{{ name }}">{{ name }}</option>{% endfor %}</select>{% endif %}
-    <label for="hold-exception-note">{% if asked.reasons.is_empty() %}{{ t.get("desk-exception-note-required") }}{% else %}{{ t.get("desk-exception-note") }}{% endif %}</label>
-    <textarea id="hold-exception-note" name="exception_note" maxlength="500" rows="2"{% if asked.reasons.is_empty() %} autofocus{% endif %}></textarea>
+    {% call exception_fields("hold-", asked.fields, true) %}{% endcall %}
     <button type="submit" name="op" value="place-except">{{ t.get("desk-exception-hold") }}</button>
   </fieldset></form>{% endif %}
   {% if may_hold %}<fieldset class="hold-place">

@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A desk exception that someone else authorizes at the desk of the operator, with their own
+//! password and for that operation alone (docs/specs/circulation/desk-exceptions.md, items
+//! 39 to 43).
+
+use elzevir_app::desk_exceptions::{Authorizer, DeskException, ExceptionReasonId, GivenReason};
+use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::BranchId;
+
+use crate::AppState;
+use crate::session::ActiveSession;
+use crate::staff::{PasswordRefused, check_password, wait_text};
+use crate::staff_sign_in::Origin;
+
+/// What a form of an exception sends.
+#[derive(Default)]
+pub(crate) struct PostedException {
+    /// The reason as `{id}|{name}`, empty when none was picked.
+    pub(crate) reason: String,
+    /// The free text.
+    pub(crate) note: String,
+    /// The login of who authorizes it.
+    pub(crate) login: String,
+    /// Their password, which is checked and goes nowhere else.
+    pub(crate) password: String,
+}
+
+impl PostedException {
+    /// The exception of the first two fields. A reason that does not read as `{id}|{name}`
+    /// is one the register does not offer, so the server refuses it (item 12).
+    pub(crate) fn exception(&self) -> DeskException {
+        let reason = match self.reason.split_once('|') {
+            Some((id, name)) => Some(GivenReason {
+                id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
+                name: name.to_owned(),
+            }),
+            None if self.reason.trim().is_empty() => None,
+            None => Some(GivenReason {
+                id: ExceptionReasonId(0),
+                name: self.reason.clone(),
+            }),
+        };
+        DeskException {
+            reason,
+            note: self.note.trim().to_owned(),
+            authorized_by: None,
+        }
+    }
+
+    /// The fields of the form shown again after a refusal: what was typed, but the password.
+    /// The login has a field only for an account without the permission.
+    pub(crate) fn fields(
+        &self,
+        session: &ActiveSession,
+        reasons: Vec<(i64, String)>,
+    ) -> elzevir_web_templates::ExceptionFields {
+        elzevir_web_templates::ExceptionFields {
+            authorizer: (!opens(session)).then(|| self.login.trim().to_owned()),
+            ..self.why(reasons)
+        }
+    }
+
+    /// The fields of the reason and the note alone, for what asks why and needs nobody to
+    /// authorize it.
+    pub(crate) fn why(
+        &self,
+        reasons: Vec<(i64, String)>,
+    ) -> elzevir_web_templates::ExceptionFields {
+        let reason = self.reason.split_once('|');
+        elzevir_web_templates::ExceptionFields {
+            chosen: reason
+                .and_then(|(id, _)| id.trim().parse().ok())
+                .unwrap_or(0),
+            reasons,
+            note: self.note.clone(),
+            authorizer: None,
+        }
+    }
+}
+
+/// Whether the account opens an exception by itself.
+fn opens(session: &ActiveSession) -> bool {
+    session.identity.can(Permission::DeskException)
+}
+
+/// The exception as posted. When the account that operates may not open one, it names who
+/// authorized it, whose password is checked here as at a sign-in.
+///
+/// # Errors
+/// What to tell the desk when nobody authorized it: nothing is written then.
+pub(crate) async fn given(
+    state: &AppState,
+    session: &ActiveSession,
+    (origin, desk): (Origin, Option<BranchId>),
+    posted: &PostedException,
+) -> Result<DeskException, String> {
+    let mut exception = posted.exception();
+    if opens(session) {
+        return Ok(exception);
+    }
+    let t = &state.inner.i18n;
+    let login = posted.login.trim();
+    if login.is_empty() || posted.password.is_empty() {
+        return Err(t.get("desk-exception-authorize-missing"));
+    }
+    let password = posted.password.clone();
+    let identity = check_password(state, (login, password), origin)
+        .await
+        .map_err(|refused| refusal(state, refused))?;
+    if !identity.can(Permission::DeskException) {
+        return Err(t.get_with("desk-exception-authorize-lacks", "login", &identity.login));
+    }
+    if let Some(desk) = desk
+        && !crate::active_branch::covers(state, identity.id, desk).await
+    {
+        return Err(t.get_with("desk-exception-authorize-beyond", "login", &identity.login));
+    }
+    exception.authorized_by = Some(Authorizer {
+        id: identity.id,
+        login: identity.login,
+    });
+    Ok(exception)
+}
+
+/// The words of a refused password, those of the sign-in page.
+fn refusal(state: &AppState, refused: PasswordRefused) -> String {
+    let t = &state.inner.i18n;
+    let (key, wait) = match refused {
+        PasswordRefused::Waiting(left) => ("staff-login-waiting", Some(left)),
+        PasswordRefused::Wrong(wait) => ("staff-login-invalid", wait),
+        PasswordRefused::NotStaff => ("staff-login-not-staff", None),
+        PasswordRefused::Disabled => ("staff-login-disabled", None),
+        PasswordRefused::Unavailable => ("staff-login-unavailable", None),
+    };
+    match wait {
+        Some(wait) => format!("{} {}", t.get(key), wait_text(state, wait)),
+        None => t.get(key),
+    }
+}
