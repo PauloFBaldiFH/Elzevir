@@ -1,3 +1,5 @@
+-- Undo migration 381 (the page of the most used titles, whose column goes with
+-- `catalog_settings` below).
 -- Undo migration 380 (the last discovery of servers to copy records from).
 DROP TABLE discovered_servers;
 DROP TABLE server_discovery;

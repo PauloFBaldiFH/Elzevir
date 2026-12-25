@@ -2633,9 +2633,8 @@
       "nota": "It chooses a folder of Koha's page templates. Elzevir has one set of pages, with the logo and the color of the library (appearance.md)."
     },
     "OpacTopissue": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase of the most borrowed titles, counted over everyone and with no reader identified."
+      "destino": "escolha",
+      "nota": "`catalog.portal.popular_titles` of data/elzevir/policy-choices.json (docs/specs/opac/showcases-of-use.md, item 5), set under Administration > What the public does not see. The page counts the loans of the period, with a minimum of three people."
     },
     "OpacTrustedCheckout": {
       "destino": "planejada",
