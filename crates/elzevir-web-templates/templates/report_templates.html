@@ -10,7 +10,7 @@
 <h2 id="studio-ready">{{ t.get("studio-ready") }}</h2>
 <p class="form-hint">{{ t.get("studio-ready-hint") }}</p>
 <input type="hidden" name="csrf" value="{{ csrf }}">
-{% for group in ready %}<fieldset><legend>{{ t.get(group.title) }}</legend><div class="studio-bar">
+{% for group in ready %}<fieldset><legend>{{ t.get(group.title) }}</legend>{% if let Some(note) = group.note %}<p class="form-hint">{{ t.get(note) }}</p>{% endif %}<div class="studio-bar">
 {% for (name, title) in group.reports %}<button name="report" value="{{ name }}">{{ t.get(title) }}</button>
 {% endfor %}</div></fieldset>
 {% endfor %}</form>
