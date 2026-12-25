@@ -1002,7 +1002,7 @@
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in
     [the patron's account](../opac/patron-account.md), item 23c.
-64. **The fields of an Item a limited account changes, in the group "Staff and
+67. **The fields of an Item a limited account changes, in the group "Staff and
     access"** (evolution roadmap item `W2-28`).
     `staff.accounts.limited_item_fields` (Koha:
     `SubfieldsToAllowForRestrictedBatchmod` and
@@ -1010,7 +1010,7 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-65. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+68. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
     `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
     when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
     `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
@@ -1018,7 +1018,7 @@
     rule neither changes anything. Both move money, so a change states its
     reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
     to 7.
-66. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
+69. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
     days", `circulation.closed_days.rental_skips_closed_days` (on) says whether
     the days the library is closed cost nothing in a fee by the day or by the
     hour. Koha asks it of each item type (`rentalcharge_daily_calendar`,
