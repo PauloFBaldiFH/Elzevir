@@ -77,7 +77,8 @@ impl DraftSource for Sources {
                 .into_iter()
                 .chain(values.iter().map(|v| field(*b"020", v)))
                 .collect(),
-            },
+            }
+            .into(),
             original: None,
             summary: DraftSummary {
                 title: "Title as printed".into(),
@@ -91,7 +92,11 @@ impl DraftSource for Sources {
             panic!("fixture needs two ISBN candidates");
         };
         let mut malformed = matching.clone();
-        malformed.record.fields.clear();
+        malformed.record = Record {
+            leader: *b"00000nam a2200000 a 4500",
+            fields: Vec::new(),
+        }
+        .into();
         let mut unrelated = different.clone();
         unrelated.summary.clone_from(&matching.summary);
         drafts.extend([malformed, unrelated]);

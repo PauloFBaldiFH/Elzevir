@@ -15,7 +15,7 @@ impl DraftSource for PartialSource {
         if let SourceOutcome::Found { drafts, .. } = &mut results.first_mut().unwrap().outcome {
             let mut record = stored(10).record;
             record.contributions.clear();
-            let record = bibframe_to_marc(&record, None);
+            let record = bibframe_to_marc(&record, None).into();
             drafts.push(Draft {
                 origin: "sru:Exemplo".to_owned(),
                 summary: DraftSummary::of(&record).unwrap(),
