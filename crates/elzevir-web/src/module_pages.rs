@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The page where the library switches its modules on and off
+//! (docs/specs/operations/modules.md, items 21 to 26).
+
+use std::sync::Arc;
+
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use axum::{Form, Router};
+use elzevir_app::modules::{
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse,
+    RepositoryUse,
+};
+use elzevir_app::staff::Permission;
+use elzevir_data::module::Module;
+use elzevir_web_templates::{I18n, ModuleSwitchForm, ModuleView, ModulesPage};
+use serde::Deserialize;
+
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
+use crate::staff::current_session;
+use crate::{AppState, render};
+
+/// The address of the page.
+pub(crate) const PAGE: &str = "/equipe/admin/modulos";
+
+/// The addresses of this page; the History is with the others.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route("/equipe/admin/modulos", get(show).post(change))
+}
+
+/// Whether the operator switches the modules.
+pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
+    state.modules.settings.is_some() && session.identity.can(Permission::System)
+}
+
+type Port = Arc<dyn ModuleSettings>;
+
+/// The signed-in operator and the modules, or the answer that ends the request.
+fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Port), Box<Response>> {
+    let Some(session) = current_session(state, headers) else {
+        return Err(Box::new(Redirect::to("/equipe/login").into_response()));
+    };
+    let Some(port) = state.modules.settings.clone() else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    if !session.identity.can(Permission::System) {
+        return Err(Box::new(crate::refusal::lacks(&[Permission::System])));
+    }
+    Ok((session, port))
+}
+
+fn unavailable() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        [(header::RETRY_AFTER, "1")],
+    )
+        .into_response()
+}
+
+/// The name of a module.
+const fn name_key(module: Module) -> &'static str {
+    match module {
+        Module::Repository => "module-repository",
+    }
+}
+
+/// What a module is for.
+const fn about_key(module: Module) -> &'static str {
+    match module {
+        Module::Repository => "module-repository-about",
+    }
+}
+
+/// What leaves the library's pages, or comes back to them, with the module (item 23).
+fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
+    let ModuleUse::Repository(RepositoryUse {
+        published,
+        drafts,
+        files,
+        only_for_deposit,
+    }) = *kept;
+    let either = |if_on, if_off| if on { if_on } else { if_off };
+    let mut lines = vec![t.get_numbers(
+        either("module-repository-on", "module-repository-off"),
+        &[("published", published)],
+    )];
+    if only_for_deposit > 0 {
+        lines.push(t.get_numbers(
+            either(
+                "module-repository-records-on",
+                "module-repository-records-off",
+            ),
+            &[("records", only_for_deposit)],
+        ));
+    }
+    lines.push(t.get_numbers(
+        "module-repository-holds",
+        &[("drafts", drafts), ("files", files)],
+    ));
+    lines
+}
+
+/// A module as the page shows it; with what it keeps, the preview of switching it.
+fn view(t: &I18n, state: ModuleState, kept: Option<&ModuleUse>) -> ModuleView {
+    let name = t.get(name_key(state.module));
+    let on = !state.on;
+    let either = |if_on, if_off| if on { if_on } else { if_off };
+    ModuleView {
+        key: state.module.info().key,
+        about: t.get(about_key(state.module)),
+        on: state.on,
+        chosen: state.row_version > 0,
+        form: kept.map(|kept| ModuleSwitchForm {
+            heading: t.get(either("modules-heading-on", "modules-heading-off")),
+            lines: changes(t, kept, on),
+            on,
+            row_version: state.row_version,
+            button: t.get_with(either("modules-do-on", "modules-do-off"), "module", &name),
+        }),
+        name,
+    }
+}
+
+/// Draws the page, with the preview of switching `asked`.
+async fn page(
+    state: &AppState,
+    session: &ActiveSession,
+    port: Port,
+    asked: Option<Module>,
+    notice: Option<String>,
+    refused: Option<String>,
+) -> Response {
+    let read = tokio::task::spawn_blocking(move || {
+        let kept = asked.map(|module| port.use_of(module)).transpose()?;
+        Ok::<_, ModuleError>((port.modules()?, kept))
+    });
+    let Ok(Ok((modules, kept))) = read.await else {
+        return unavailable();
+    };
+    let t = &state.inner.i18n;
+    let status = if refused.is_some() {
+        StatusCode::CONFLICT
+    } else {
+        StatusCode::OK
+    };
+    let body = render(&ModulesPage {
+        t,
+        csrf: &session.csrf,
+        modules: modules
+            .into_iter()
+            .map(|each| {
+                view(
+                    t,
+                    each,
+                    kept.as_ref().filter(|_| asked == Some(each.module)),
+                )
+            })
+            .collect(),
+        notice,
+        refused,
+    });
+    (status, body).into_response()
+}
+
+/// What the address asks for.
+#[derive(Deserialize)]
+struct Asked {
+    /// The module to preview.
+    #[serde(default)]
+    modulo: String,
+    /// The module that was just switched.
+    #[serde(default)]
+    feito: String,
+}
+
+/// `GET /equipe/admin/modulos`: every module; `?modulo=` previews switching one.
+async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(asked): Query<Asked>,
+) -> Response {
+    let (session, port) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let notice = Module::from_key(&asked.feito).map(|module| {
+        let key = if state.module_switches().is_on(module) {
+            "modules-switched-on"
+        } else {
+            "modules-switched-off"
+        };
+        t.get_with(key, "module", &t.get(name_key(module)))
+    });
+    let asked = Module::from_key(&asked.modulo);
+    page(&state, &session, port, asked, notice, None).await
+}
+
+/// The form of the preview.
+#[derive(Deserialize)]
+struct Posted {
+    #[serde(default)]
+    csrf: String,
+    modulo: String,
+    ligar: String,
+    row_version: i64,
+}
+
+/// `POST /equipe/admin/modulos`: switches a module (item 24).
+async fn change(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(posted): Form<Posted>,
+) -> Response {
+    let (session, port) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &posted.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let on = match posted.ligar.as_str() {
+        "sim" => true,
+        "nao" => false,
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let Some(module) = Module::from_key(&posted.modulo) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let command = ModuleCommand::Switch {
+        module,
+        on,
+        row_version: posted.row_version,
+    };
+    let (writer, actor) = (Arc::clone(&port), session.identity.id);
+    let changed = tokio::task::spawn_blocking(move || writer.change_module(actor, command)).await;
+    match changed {
+        Ok(Ok(())) => Redirect::to(&format!("{PAGE}?feito={}", module.info().key)).into_response(),
+        Ok(Err(ModuleError::Refused(refusal))) => {
+            let key = match refusal {
+                ModuleRefusal::Stale => "modules-error-stale",
+                ModuleRefusal::Already { on: true } => "modules-error-already-on",
+                ModuleRefusal::Already { on: false } => "modules-error-already-off",
+            };
+            let said = state.inner.i18n.get(key);
+            page(&state, &session, port, Some(module), None, Some(said)).await
+        }
+        Ok(Err(ModuleError::Denied)) => crate::refusal::lacks(&[Permission::System]),
+        _ => unavailable(),
+    }
+}
+
+/// A change, as a line of the History (item 25).
+pub(crate) fn said(t: &I18n, module: Module, on: bool) -> String {
+    let key = if on {
+        "trail-modules-on"
+    } else {
+        "trail-modules-off"
+    };
+    t.get_with(key, "module", &t.get(name_key(module)))
+}

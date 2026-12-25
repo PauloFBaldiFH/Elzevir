@@ -1,3 +1,8 @@
+-- Undo migration 364 (which modules the library switched). The view stands empty until the
+-- migration makes it again: the triggers that read it must find one.
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP TABLE IF EXISTS module_settings;
+CREATE VIEW opac_hidden_instances (id) AS SELECT NULL WHERE 0;
 -- Undo migration 363 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
