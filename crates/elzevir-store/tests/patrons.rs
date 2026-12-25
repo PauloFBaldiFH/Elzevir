@@ -403,7 +403,11 @@ fn a_search_pages_by_fifty_and_counts_every_match() {
     // One of the 121 leaves: 120 remain.
     run(&store, PatronCommand::Anonymize(first.unwrap())).unwrap();
     let query = PatronQuery::parse("costa").unwrap();
-    let page = |offset| store.search_page(&query, offset).unwrap();
+    let page = |offset| {
+        store
+            .search_page(elzevir_app::staff::StaffId(0), &query, offset)
+            .unwrap()
+    };
     let names = |offset| -> Vec<String> {
         page(offset)
             .rows
@@ -421,14 +425,22 @@ fn a_search_pages_by_fifty_and_counts_every_match() {
     // A first page that is not full counts what it shows.
     assert_eq!(
         store
-            .search_page(&PatronQuery::parse("leitor 05").unwrap(), 0)
+            .search_page(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse("leitor 05").unwrap(),
+                0
+            )
             .unwrap()
             .total,
         10
     );
     // The exact step pages too.
     let exact = store
-        .search_page(&PatronQuery::parse("C002").unwrap(), 0)
+        .search_page(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("C002").unwrap(),
+            0,
+        )
         .unwrap();
     assert_eq!((exact.total, exact.rows.len()), (1, 1));
 }

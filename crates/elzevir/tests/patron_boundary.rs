@@ -328,6 +328,68 @@ fn only_marked_staff_pages_show_a_patron() {
     drop(server);
 }
 
+/// The staff pages that still name a patron of a branch the account does not see. The second
+/// part of roadmap item R-02 takes each one out of here; a new page is never added.
+const AWAITING_THE_LISTS: [&str; 0] = [];
+
+/// An account limited to a branch that is not the patron's, with every permission but the
+/// one to see the patrons of other branches (staff-profiles.md, item 42b): no address of
+/// the staff interface names the patron to it, and the record says why.
+#[test]
+fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
+    let data = library();
+    Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (9001, 'Unidade Fictícia');
+             INSERT INTO staff_reach (staff_id)
+                 SELECT id FROM staff_accounts WHERE login = 'all';
+             INSERT INTO staff_reach_branches (staff_id, branch_id)
+                 SELECT id, 9001 FROM staff_accounts WHERE login = 'all';
+             DELETE FROM staff_permissions
+                 WHERE permission = 'see_other_branch_patrons'
+                   AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'all');",
+        )
+        .unwrap();
+    let (server, address) = start(data.path());
+    let (session, token) = sign_in(address, "all", "synthetic-password");
+    let html = format!("{session}Accept: text/html\r\n");
+    let showing = naming_the_patron(address, &session, &staff_addresses());
+    let awaiting: BTreeSet<String> = AWAITING_THE_LISTS.map(str::to_owned).into();
+    assert_eq!(showing, awaiting, "pages that name a patron out of sight");
+    // The record is refused in words, for reading and for a form made by hand.
+    let record = request(address, "GET", "/equipe/leitores/1", &html, "");
+    assert!(record.starts_with("HTTP/1.1 403"), "{record}");
+    assert!(record.contains("Unidade Fictícia"), "{record}");
+    let posted = request(
+        address,
+        "POST",
+        "/equipe/leitores/1/cpf",
+        &format!("{html}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}"),
+    );
+    assert!(posted.starts_with("HTTP/1.1 403"), "{posted}");
+    // The search says whose patrons it looked at, the same for somebody and for nobody.
+    let search = |typed: &str| {
+        let path = format!("/equipe/leitores?q={typed}");
+        let page = request(address, "GET", &path, &html, "");
+        assert!(page.contains("Unidade Fictícia"), "{page}");
+        page.matches("role=\"status\"").count()
+    };
+    assert_eq!(search("Zebedeu"), search("Ninguem"));
+    // Nothing was opened, so the record's History has no line of this account.
+    drop(server);
+    let opened: i64 = Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE kind IN ('patrons.view', 'patrons.reveal_cpf')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(opened, 0);
+}
+
 /// The barcode of Item 1, on loan to the patron, and of a returnable Item whose record the
 /// patron is given a hold on here, so a check-in finds it.
 fn barcodes(database: &Path, branch: i64) -> [String; 2] {

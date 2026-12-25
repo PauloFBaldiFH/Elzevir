@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Which patrons a staff account sees (docs/specs/operations/staff-profiles.md, item 42b):
+//! the one rule of [`Reach::over_patrons`], read from the database at each question, so that a
+//! changed reach or permission holds at once.
+
+use std::collections::BTreeSet;
+
+use elzevir_app::commands::{WriteCommand, WriteRefusal};
+use elzevir_app::patron_sight::named;
+use elzevir_app::patrons::PatronRefusal;
+use elzevir_app::staff::Permission;
+use elzevir_app::staff_profiles::Reach;
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::cached::CachedStatements;
+use crate::staff_profiles::{Failed, Standing, read_reach, standing};
+use crate::{CommandFailed, StoreError, WriteTx};
+
+/// The home branches whose patrons `actor` sees. An actor that is not a staff account comes
+/// from the code itself, as in [`crate::staff_profiles::check_actor`], and sees them all.
+pub(crate) fn sight(connection: &Connection, actor: i64) -> Result<Reach, StoreError> {
+    match standing(connection, actor)? {
+        Standing::NoAccount => Ok(Reach::Everywhere),
+        // A disabled account sees nobody, whatever it holds (item 14).
+        Standing::Disabled => Ok(Reach::Only(BTreeSet::new())),
+        Standing::Active(granted) => Ok(read_reach(connection, actor)?.over_patrons(&granted)),
+    }
+}
+
+/// The branches of `sight` as the JSON list the searches bind; `None` for every branch.
+pub(crate) fn branches(sight: &Reach) -> Option<String> {
+    match sight {
+        Reach::Everywhere => None,
+        Reach::Only(branches) => {
+            let ids: Vec<String> = branches.iter().map(|branch| branch.0.to_string()).collect();
+            Some(format!("[{}]", ids.join(",")))
+        }
+    }
+}
+
+/// The home branch of `patron` when it is outside `sight`; `None` for a patron in sight and
+/// for one that does not exist, which each command refuses in its own words.
+pub(crate) fn out_of_sight(
+    connection: &Connection,
+    sight: &Reach,
+    patron: PatronId,
+) -> Result<Option<BranchId>, StoreError> {
+    if *sight == Reach::Everywhere {
+        return Ok(None);
+    }
+    let home = connection
+        .query_row_cached(
+            "SELECT branch_id FROM patrons WHERE id = ?1",
+            params![patron.0],
+            |row| row.get(0).map(BranchId),
+        )
+        .optional()?;
+    Ok(home.filter(|branch| !sight.covers(*branch)))
+}
+
+/// Refuses a command that names a patron `actor`, who holds `granted`, does not see.
+pub(crate) fn check(
+    tx: &WriteTx<'_>,
+    actor: i64,
+    granted: &BTreeSet<Permission>,
+    command: &WriteCommand,
+) -> Result<(), Failed> {
+    let connection = tx.connection();
+    let named = named(command);
+    if named.patrons.is_empty() && named.placed_at.is_none() {
+        return Ok(());
+    }
+    let sight = read_reach(connection, actor)?.over_patrons(granted);
+    if sight == Reach::Everywhere {
+        return Ok(());
+    }
+    let refused = |branch| CommandFailed::Rejected(WriteRefusal::PatronOutOfSight(branch));
+    for patron in &named.patrons {
+        if let Some(branch) = out_of_sight(connection, &sight, *patron)? {
+            return Err(refused(branch));
+        }
+    }
+    for guarantor in &named.linked {
+        if let Some(branch) = out_of_sight(connection, &sight, *guarantor)?
+            && !already_linked(connection, &named.patrons, *guarantor)?
+        {
+            return Err(refused(branch));
+        }
+    }
+    if let Some(card) = named.card {
+        let found = crate::card_batch_reads::read_by_card(connection, &[card.trim().to_owned()])
+            .map_err(StoreError::from)?;
+        for patron in found.into_iter().flatten() {
+            if out_of_sight(connection, &sight, patron)?.is_some() {
+                // The answer to a number nobody has: a search does not tell.
+                return Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+                    PatronRefusal::NoCardholder,
+                )));
+            }
+        }
+    }
+    match named.placed_at {
+        Some(branch) if !sight.covers(branch) => Err(refused(branch)),
+        _ => Ok(()),
+    }
+}
+
+/// Whether `guarantor` already answers for one of `patrons`.
+fn already_linked(
+    connection: &Connection,
+    patrons: &[PatronId],
+    guarantor: PatronId,
+) -> Result<bool, StoreError> {
+    for patron in patrons {
+        let linked: bool = connection.query_row_cached(
+            "SELECT EXISTS(SELECT 1 FROM patron_guarantors
+                           WHERE guarantee_id = ?1 AND guarantor_id = ?2)",
+            params![patron.0, guarantor.0],
+            |row| row.get(0),
+        )?;
+        if linked {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}

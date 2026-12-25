@@ -365,7 +365,10 @@ fn the_messages_of_koha_come_with_their_authors_and_what_was_left_is_counted() {
         );
     }
     let ana = store
-        .search(&PatronQuery::parse("A0001").unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("A0001").unwrap(),
+        )
         .unwrap()
         .into_iter()
         .find(|patron| patron.cardnumber == "A0001")

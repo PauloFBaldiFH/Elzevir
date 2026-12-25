@@ -437,7 +437,9 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // (desk-exceptions.md; checkout.md, item 36).
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
+        // Seeing the patrons of other branches opens nothing by itself (item 42b).
         Permission::SeePatrons
+        | Permission::SeeOtherBranchPatrons
         | Permission::ReportSql
         | Permission::RunReports
         | Permission::ReportExport

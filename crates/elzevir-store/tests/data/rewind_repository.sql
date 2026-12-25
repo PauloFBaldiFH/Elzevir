@@ -1,3 +1,6 @@
+-- Undo migration 353 (the permission to see the patrons of other branches).
+DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
+DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).

@@ -1437,6 +1437,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 352: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
+    // 353: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
+    include_str!("other_branch_patrons.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -766,6 +766,10 @@ pub enum PatronRefusal {
     /// No such patron.
     #[error("no such patron")]
     UnknownPatron,
+    /// The patron is of a branch whose patrons the staff account does not see
+    /// (docs/specs/operations/staff-profiles.md, item 42b).
+    #[error("this staff account does not see the patrons of branch {}", .0.0)]
+    OtherBranch(BranchId),
     /// The patron changed since the form was read.
     #[error("the patron changed since it was read")]
     Stale,
@@ -939,6 +943,7 @@ impl PatronRefusal {
             Self::UnknownCategory => "patron-error-unknown-category",
             Self::UnknownBranch => "patron-error-unknown-branch",
             Self::UnknownPatron => "patron-error-unknown",
+            Self::OtherBranch(_) => "patron-error-other-branch",
             Self::Stale => "patron-error-stale",
             Self::HasLoans => "patron-error-has-loans",
             Self::HasHolds => "patron-error-has-holds",
@@ -1364,26 +1369,46 @@ pub trait PatronDesk: Send + Sync {
     /// When storage fails.
     fn patron(&self, id: PatronId) -> Result<Option<Patron>, PatronDeskError>;
 
+    /// The home branch of the patron, when `actor` does not see the patrons of that branch
+    /// (docs/specs/operations/staff-profiles.md, item 42b); `None` for a patron they see and
+    /// for one that does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn out_of_sight(
+        &self,
+        actor: StaffId,
+        id: PatronId,
+    ) -> Result<Option<BranchId>, PatronDeskError>;
+
     /// The first page of [`PatronDesk::search_page`].
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError> {
-        self.search_page(query, 0).map(|page| page.rows)
+    fn search(
+        &self,
+        actor: StaffId,
+        query: &PatronQuery,
+    ) -> Result<Vec<PatronRow>, PatronDeskError> {
+        self.search_page(actor, query, 0).map(|page| page.rows)
     }
 
     /// The patrons whose card number, former card number or CPF is the query; only when
     /// none is, those with every typed word at the beginning of a word of their name or
     /// searchable additional fields; only when none is, those who have the text inside one
     /// of these. By surname, at most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the
-    /// total found (docs/specs/circulation/patrons.md, items 10 and 52).
+    /// total found (docs/specs/circulation/patrons.md, items 10 and 52). Only patrons that
+    /// `actor` sees are found and counted, and nothing says that others exist
+    /// (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn search_page(
         &self,
+        actor: StaffId,
         query: &PatronQuery,
         offset: usize,
     ) -> Result<PatronPage, PatronDeskError>;
@@ -1438,13 +1463,14 @@ pub trait PatronDesk: Send + Sync {
 
     /// The patrons on file, not anonymized, who may be the person typed at the desk, by
     /// surname (docs/specs/circulation/patrons.md, item 18c): at most
-    /// [`MAX_DUPLICATES`], with how many there are in all.
+    /// [`MAX_DUPLICATES`], with how many there are in all. Only those `actor` sees.
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn possible_duplicates(
         &self,
+        actor: StaffId,
         typed: &TypedPerson,
     ) -> Result<PossibleDuplicates, PatronDeskError>;
 }
