@@ -7,6 +7,7 @@ use elzevir_domain::serial::frequency::FrequencyRule;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::renewal::{Expiry, IssuesSoFar, RenewalForm, expiry};
 use elzevir_domain::serial::subscription::LengthUnit;
+use serde::{Deserialize, Serialize};
 
 use crate::serial_issues::Issue;
 use crate::subscriptions::Subscription;

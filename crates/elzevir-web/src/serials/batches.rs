@@ -256,7 +256,10 @@ fn outcome(t: &I18n, row: &SubscriptionBatchRow) -> String {
         Some(why) => t.get(why.message_key()),
         None => changed,
     };
-    t.get_texts("subscription-batch-planned", &[("day", &day), ("what", &what)])
+    t.get_texts(
+        "subscription-batch-planned",
+        &[("day", &day), ("what", &what)],
+    )
 }
 
 fn line(state: &AppState, names: &Names, row: &SubscriptionBatchRow) -> SubscriptionBatchLine {
@@ -445,7 +448,10 @@ async fn call_off(
 ) -> Response {
     take_back(state, headers, id, form, |batch, renewal| {
         let at = Timestamp::now();
-        (SubscriptionCommand::CallOffSeveral { batch, renewal, at }, 4)
+        (
+            SubscriptionCommand::CallOffSeveral { batch, renewal, at },
+            4,
+        )
     })
     .await
 }

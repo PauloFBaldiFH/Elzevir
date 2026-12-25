@@ -9,8 +9,9 @@ use elzevir_app::patron_batches::{BATCH_PAGE, BatchId};
 use elzevir_app::purchase_suggestions::{SuggestionFields, SuggestionId};
 use elzevir_app::subscription_batches::{
     BatchDecision, BatchRowState, ChangedSubscription, DueBatch, HeldBySubscription, KeptChange,
-    MAX_SUBSCRIPTIONS, NewSubscriptionBatch, PickedSubscription, Plan, SubscriptionBatchDone, SubscriptionBatchPage,
-    SubscriptionBatchRow, SubscriptionBatches, SubscriptionChange, SubscriptionTerm, decided,
+    MAX_SUBSCRIPTIONS, NewSubscriptionBatch, PickedSubscription, Plan, SubscriptionBatchDone,
+    SubscriptionBatchPage, SubscriptionBatchRow, SubscriptionBatches, SubscriptionChange,
+    SubscriptionTerm, decided,
 };
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SubscriptionsError,

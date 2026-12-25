@@ -15,11 +15,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::patron_batches::BatchId;
 use crate::purchase_suggestions::SuggestionFields;
-use crate::subscription_expiry::{SkippedRenewal, renewal_of_several};
 use crate::staff::StaffId;
-use crate::subscriptions::{
-    Subscription, SubscriptionId, SubscriptionRefusal, SubscriptionsError,
-};
+use crate::subscription_expiry::{SkippedRenewal, renewal_of_several};
+use crate::subscriptions::{Subscription, SubscriptionId, SubscriptionRefusal, SubscriptionsError};
 use crate::vendors::VendorId;
 
 /// Most subscriptions of one batch, which is one transaction of the writer (item 3).

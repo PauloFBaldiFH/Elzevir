@@ -13259,6 +13259,7 @@ worklist-fund = Fund: { $fund }
 worklist-total = Total: { $total }
 worklist-show-archived = Show archived
 worklist-filter = Filter
+worklist-report = See these suggestions in a report
 worklist-empty = No suggestions here.
 worklist-search = Search
 worklist-search-hint = Words of the title, author, publisher or series, an ISBN, or a patron's card number

@@ -14,7 +14,8 @@ use elzevir_app::serials::FrequencyId;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_batches::{
     BatchDecision, ItemPlace, MAX_SUBSCRIPTIONS, NewSubscriptionBatch, PickedSubscription,
-    SubscriptionChange, decided, can_wait_for};
+    SubscriptionChange, can_wait_for, decided,
+};
 use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionId, SubscriptionLine, SubscriptionOutput, SubscriptionRefusal,
     SubscriptionsError,
@@ -410,7 +411,10 @@ fn preview(
         left,
         again: form.again(&library.lines),
         day: form.day.clone(),
-        from: library.today.tomorrow().map_or_else(|_| String::new(), |day| day.to_string()),
+        from: library
+            .today
+            .tomorrow()
+            .map_or_else(|_| String::new(), |day| day.to_string()),
     }
 }
 
@@ -676,7 +680,11 @@ mod tests {
         let on = jiff::civil::date(2027, 1, 2);
         assert_eq!(day("agendar", "2027-01-02"), Ok(Some(on)));
         for wrong in ["", "2026-12-25", "2026-12-24", "2028-01-01", "02/01/2027"] {
-            assert_eq!(day("agendar", wrong), Err("subscription-batch-bad-day"), "{wrong}");
+            assert_eq!(
+                day("agendar", wrong),
+                Err("subscription-batch-bad-day"),
+                "{wrong}"
+            );
         }
     }
 }
