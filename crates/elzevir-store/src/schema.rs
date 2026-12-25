@@ -2204,8 +2204,6 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         LIMITED_ITEM_FIELDS_VERSION => {
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
         }
-        HOLD_FEES_VERSION => crate::circulation_settings::add_hold_fee_columns(connection)?,
-        RENTAL_FEES_VERSION => crate::circulation_settings::add_rental_fee_columns(connection)?,
         OWN_BRANCH_ITEMS_VERSION => {
             crate::circulation_settings::add_own_branch_items_columns(connection)?;
         }
@@ -2219,6 +2217,17 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == SESSION_BRANCH_VERSION {
         crate::circulation_settings::add_session_branch_columns(connection)?;
+    }
+    add_fee_choice_columns(connection, version)
+}
+
+/// The columns of the choices about the fees of holds and loans.
+fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == HOLD_FEES_VERSION {
+        crate::circulation_settings::add_hold_fee_columns(connection)?;
+    }
+    if version == RENTAL_FEES_VERSION {
+        crate::circulation_settings::add_rental_fee_columns(connection)?;
     }
     Ok(())
 }
