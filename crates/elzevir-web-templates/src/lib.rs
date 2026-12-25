@@ -52,6 +52,7 @@ mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
 mod link_lines;
+mod list_choices;
 pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
@@ -213,6 +214,7 @@ pub use contents::{
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
+pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{

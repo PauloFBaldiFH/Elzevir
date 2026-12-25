@@ -4,6 +4,8 @@
 //! (docs/specs/interface/account-preferences.md). A preference never changes what the
 //! account may do. Screens are names of the registry the web crate holds.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{StaffDirectoryError, StaffId};
@@ -102,6 +104,30 @@ pub struct PreferencesSaved {
     pub preferences: Preferences,
 }
 
+/// How an account sees one list (items 16 to 24): the default is the list as everyone sees it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListView {
+    /// The columns left out, by the key of their name. What is kept is what was left out, so
+    /// a column that a later version brings shows.
+    pub hidden: BTreeSet<String>,
+    /// The order the list opens in, by the name its address gives it.
+    pub order: Option<String>,
+}
+
+/// The lists an account changed, by the route of their screens.
+pub type ListViews = BTreeMap<String, ListView>;
+
+/// An account keeps how it sees one list, in place of what it kept for that list before.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListViewSaved {
+    /// The account, which sends the command itself.
+    pub staff: StaffId,
+    /// The route of the list's screen, as the registry declares it.
+    pub list: String,
+    /// What it sees.
+    pub view: ListView,
+}
+
 /// Why a saving did not happen.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PreferencesError {
@@ -128,6 +154,20 @@ pub trait StaffPreferences: Send + Sync {
     ///
     /// Preferences saved elsewhere meanwhile, and storage failures.
     fn save_preferences(&self, saved: PreferencesSaved) -> Result<(), PreferencesError>;
+
+    /// The lists `staff` changed; none for an account that never did.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn list_views(&self, staff: StaffId) -> Result<ListViews, StaffDirectoryError>;
+
+    /// Stores how the account sees one list; the default forgets the list.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn save_list_view(&self, saved: ListViewSaved) -> Result<(), StaffDirectoryError>;
 }
 
 #[cfg(test)]

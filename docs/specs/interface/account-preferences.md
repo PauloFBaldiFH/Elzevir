@@ -25,13 +25,45 @@ Two people who share a desk do not read a screen in the same way: one wants tigh
 11. **Screens with a compact and a full view** (the patron record, the patron list and the catalog; interface §24): the account may open all of them compact, or all of them full. The standard is the one of each screen.
 12. `Alt+Z` still changes the screen at hand, and the browser still remembers it (interface §24.1, item 7). What was chosen last wins: the preference counts from the sign-in, or from its saving, until `Alt+Z` is used on that screen. An account without this preference leaves what the browser remembers alone.
 
+## Columns and order of the lists
+
+16. **Where.** The staff lists below have, over their table, "Columns" (or "Order of the list", when only its order may be chosen): the columns that may be left out, each with a box, and, where item 19 says so, the order. It is on the list and not on "My preferences", because what a column is worth shows only with the list at hand.
+
+    | List | Columns that may be left out | Order |
+    | --- | --- | --- |
+    | Overdue loans | days late, barcode | yes |
+    | Enrolments ending | card number, category | yes |
+    | Hold queues | Items in circulation, oldest hold | yes |
+    | Holds to pull | none: it is not a table | yes |
+    | Holds waiting for pickup | barcode, pickup branch, since | no |
+    | Transfers | from, barcode, reason | no |
+    | Notes on loans | branch, state | no |
+    | Items found | every one but the title | no |
+    | Desk records to catalog | since, by, what is missing | no |
+    | Invoices | vendor, shipped, billed, shipping cost, received, state | no |
+    | Late orders | every one but the box and the order line | no |
+    | Order lines | vendor, basket, fund, status, copies, ordered | no |
+    | Gifts | received on, donor, branch, the three counts | no |
+    | Subscriptions | branch, frequency, expected, end, state | no |
+    | Subscriptions ending | branch, the two notes, end | no |
+
+17. **A column left out** is not shown, not read by a screen reader and not printed. What names the line (its title, its number) and what acts on it (the box, the link, the button) cannot be left out, so no list becomes one that nobody can work with. Leaving a column out hides no fact from anyone: the record of the line still has it, the filters still work on it, and **a CSV file still brings every column**, because a file goes to other people and to other programs.
+18. **What is stored is what was left out.** A column that a later version brings shows, and so does one that was given another name.
+19. **The order** may be kept on the lists whose order is a way to work them: overdue loans, enrolments ending, hold queues and holds to pull. "Always open this list in the order it has now" is offered on a list whose address names its order. After that, the list's own address, as every entry of the interface writes it, opens in that order; an address that says anything of its own, such as another order, a branch or a page, is left as it is. On a page that shows another order the box is not ticked, and saving the columns there does not lose the order kept. The catalog and the items found stay out: there the order belongs to each search, and one kept from another search would put the best answer out of sight.
+20. **Stored on the server, by account and by list** (tables `staff_list_views` and `staff_list_hidden_columns`, written by the writer thread). A list seen as everyone sees it keeps no row. Each saving changes one list alone and takes effect at once in every open session of the account. There is no revision, unlike item 2: the last saving of a list wins, because the form says everything that is stored for it.
+21. **"Back to the standard"** shows every column and forgets the order, for that list alone.
+22. **What the server refuses:** a list that is no screen or that the account may not open, and names that no list would send. A list kept before a permission was lost stays stored and is not shown.
+23. **How a list takes part.** Its template has the mark `data-list-choices` before the table and `data-col`, with the message key of the name, on each heading that may be left out; the form is drawn in place of the mark when the page goes out. A table whose lines have joined cells cannot take part as it is.
+24. **History.** Each saving is an entry of the staff account's History ("Own columns and order of a list changed").
+
 ## Koha
 
-13. Koha has no first screen by account and no density. The preferences that this item takes from the Koha of the library (`AudioAlerts`, `StaffLangSelectorMode`, `StaffInterfaceLanguages`, `CalendarFirstDayOfWeek`, `FilterSearchResultsByLoggedInBranch`) and the table settings come with the next parts of the item, and are the starting value of the accounts.
+25. Koha has no first screen by account and no density. Its staff tables have a button to hide columns, which the browser keeps in its local storage (`datatables.js`, `stateSaveCallback`), so it stays on that computer and is of whoever uses it, and the library's own choice of columns (`admin/table_settings.yml`). Here the choice is of the account. The preferences that this item takes from the Koha of the library (`AudioAlerts`, `StaffLangSelectorMode`, `StaffInterfaceLanguages`, `CalendarFirstDayOfWeek`, `FilterSearchResultsByLoggedInBranch`) come with the last part of the item, and are the starting value of the accounts.
 
 ## Left out
 
-14. The theme, light or dark, stays in the browser (interface §22, item 9): it depends on the light of the room and on the screen, not on the person.
-15. A starting set for each kind of library waits for the segment profiles (`W4-19`).
+26. The theme, light or dark, stays in the browser (interface §22, item 9): it depends on the light of the room and on the screen, not on the person.
+27. A starting set for each kind of library waits for the segment profiles (`W4-19`).
+28. The claims of serials, drawn as one table for each vendor, and the item grid, which has its own arrangement, have no choice of columns.
 
-Tests: `crates/elzevir-app/src/staff_preferences.rs`, `crates/elzevir-store/tests/staff_preferences.rs` (stored, replaced, refused when stale, in the History), `crates/elzevir/tests/entries/preferences.rs` (through the server: the first screen, a lost permission, two sessions of one account, another account untouched, the density and the zoom, the refusals), `e2e/staff-entries.mjs` (by keyboard, in two browsers).
+Tests: `crates/elzevir-app/src/staff_preferences.rs`, `crates/elzevir-store/tests/staff_preferences.rs` (stored, replaced, refused when stale, by list, in the History), `crates/elzevir/tests/entries/preferences.rs` (through the server: the first screen, a lost permission, two sessions of one account, another account untouched, the density and the zoom, the refusals), `crates/elzevir-web/src/list_views.rs` (each list is a screen and names its columns), `crates/elzevir/tests/overdue_list/mod.rs` (the columns and the order of a list through the server, another account untouched, the refusals, after a restart), `e2e/staff-entries.mjs` and, for the lists, `e2e/hold-queue.mjs` (by keyboard, in two browsers).

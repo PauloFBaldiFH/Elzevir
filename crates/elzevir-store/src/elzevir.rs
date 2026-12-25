@@ -283,6 +283,7 @@ fn staff(
             crate::what_changed::see(tx, seen).map_err(StoreError::from)?;
             Ok(WriteOutput::ChangesSeen)
         }
+        StaffCommand::ListView(saved) => crate::staff_preferences::save_list(tx, saved),
     }
 }
 
