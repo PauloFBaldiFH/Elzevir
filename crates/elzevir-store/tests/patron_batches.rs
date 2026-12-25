@@ -334,6 +334,12 @@ fn patrons_are_chosen_by_a_list_or_a_filter() {
         (seen.right, seen.not_found),
         (1, vec!["X1".to_owned(), "C14".to_owned()])
     );
+    // Another page sends the numbers of the records.
+    let sent = Choice::Patrons([9, 14, 7, 10, 7, 999].map(PatronId).to_vec());
+    let seen = library.preview(&sent, &change);
+    assert_eq!(seen.changing, [PatronId(7), PatronId(9)]);
+    assert_eq!((seen.right, seen.gone), (1, 2));
+    assert!(seen.not_found.is_empty());
     let filter = |filter: PatronFilter| library.preview(&Choice::Filter(filter), &change).changing;
     assert_eq!(
         filter(PatronFilter {

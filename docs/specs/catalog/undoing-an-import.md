@@ -66,6 +66,17 @@ A library imports the wrong file, or the right file with the wrong rule, and has
 26. **Permission:** the one that deletes records, because that is what it does. Importing asks for cataloging.
 27. **Refused, with the reason:** a number that is no import, an import already undone, and one of which nothing is kept.
 
+### The screen
+
+28. **Imports of records** (`/equipe/acervo/importacoes`), reached from the hub of the catalog and from the Import page: every import with a number, the newest first, 50 to a page, with the total. Each line says the number, the way in with the name of the file and the origin, who imported and when, and how many records entered or changed.
+29. The list says what is not in it: the switch from Koha, undone by the backup made before it, and the imports from before this item.
+30. **The page of an import** says what it created, what it changed and how many records the file had, and leads to its undoing. The answer of the Import page leads there. After an undoing it says who asked for it and when, how many records were undone, and the ones that stayed: how many for each reason, and every one by name, 100 to a page.
+31. **Nothing is undone without seeing what goes.** The page of the undoing says how many records go to the bin, how many go back to what they were, and which ones stay and why, by the same rules as the writer and with nothing written. It names the first 100 that stay. The button says how many records it undoes. Between the page and the button the catalog may change: each record is judged again when its turn comes, and what stayed is on the page of the import.
+32. When no record can go, there is no button, and the page says so.
+33. **A long undoing does not hold the browser.** The button waits 5 seconds. An undoing that takes longer goes on by itself, and the page of the import shows how far it is, read again every 3 seconds. A second click, or another person, is led to the one that goes on.
+34. An undoing that stopped (the program was closed, the writer refused) is said on the page of the import, with how many records are still to be looked at, and the same button goes on from there (item 25).
+35. **Permissions:** who catalogs sees the list and the pages; undoing needs the permission to delete records (item 26), and without it there is no button.
+
 ## 2. In Koha
 
 Koha stages each file in `import_batches` and `import_records`, keeps the record it wrote over in `marcxml_old`, and reverts the batch with `C4::ImportBatch::BatchRevertRecords` (`tools/manage-marc-import.pl`). It deletes the items the batch added and the record it created, and puts `marcxml_old` back over a replaced one, even when it was edited since. An item on loan is not deleted and its record stays, counted without being named. The differences here are to list what stays with the reason, and never to write over a later edit. Its `import_batches` do not come in the switch.
@@ -97,3 +108,5 @@ That is about 0.08 ms for each record, 12% of the writing itself, and less of a 
 | **Slices of 5**, second run | 24.5 ms | 45.2 ms | 57.9 ms | 5.2 s |
 
 Before the correction below, an undoing took 128 s and kept a checkout waiting 1.4 s: the deletion of any record read the whole table of statements twice. The index of what a statement names, and asking only for the first statements of a record, are for every deletion, not only for the undoing.
+
+**PR 3 (N2).** `past_import_pages.rs` in `crates/elzevir/tests/item_history/`: the list, the page, a preview that writes nothing, the undoing from the button, the record that stays with its reason, and who may not delete records. `e2e/past-imports.mjs`: the same path by keyboard, with the focus of each page, in Chromium and Firefox.
