@@ -469,17 +469,23 @@ impl PurchaseSuggestions for ElzevirStore {
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 
-    fn card_holder(&self, card: &str) -> Result<Option<CardHolder>, SuggestionsUnavailable> {
+    fn card_holder(
+        &self,
+        actor: StaffId,
+        card: &str,
+    ) -> Result<Option<CardHolder>, SuggestionsUnavailable> {
         let card = card.trim();
         if card.is_empty() {
             return Ok(None);
         }
         self.readers()
             .read(|c| {
-                c.query_row(
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                Ok(c.query_row(
                     "SELECT id, surname, coalesce(preferred_name, first_name), branch_id FROM patrons
-                     WHERE cardnumber = ?1 AND anonymized_at IS NULL",
-                    [card],
+                     WHERE cardnumber = ?1 AND anonymized_at IS NULL
+                       AND (?2 IS NULL OR branch_id IN (SELECT value FROM json_each(?2)))",
+                    params![card, sight],
                     |row| {
                         Ok(CardHolder {
                             patron: PatronId(row.get(0)?),
@@ -489,9 +495,9 @@ impl PurchaseSuggestions for ElzevirStore {
                         })
                     },
                 )
-                .optional()
+                .optional()?)
             })
-            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+            .map_err(|error: StoreError| SuggestionsUnavailable(error.to_string()))
     }
 
     fn create(
@@ -533,7 +539,7 @@ impl PurchaseSuggestions for ElzevirStore {
     fn worklist(&self, query: WorklistQuery) -> Result<Worklist, SuggestionsUnavailable> {
         self.readers()
             .read(|c| crate::suggestion_worklist::worklist(c, &query))
-            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+            .map_err(|error: StoreError| SuggestionsUnavailable(error.to_string()))
     }
 
     fn change_many(
