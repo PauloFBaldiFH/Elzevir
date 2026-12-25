@@ -3,10 +3,12 @@
 //! the shelving places and collections of each branch, and circulation policies
 //! (docs/specs/catalog/complete-bibframe.md, items 23a to 23d and 23f), and the barcode
 //! prefix of each branch (docs/specs/catalog/automatic-barcodes.md, item 6) and where its
-//! new Items start (docs/specs/catalog/items.md, items 44 to 47).
+//! new Items start (docs/specs/catalog/items.md, items 44 to 47), and the network its computers
+//! are on (docs/specs/operations/staff-profiles.md, item 57).
 
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Serialize};
 
 /// Longest name of a registry row.
@@ -87,6 +89,14 @@ pub enum RegistryChange {
         /// The prefix as typed, or `None` to remove it.
         prefix: Option<String>,
     },
+    /// Sets or removes the network the computers of a branch are on
+    /// (docs/specs/operations/staff-profiles.md, item 57).
+    WorkNetwork {
+        /// The branch.
+        branch: BranchId,
+        /// Its addresses as typed, or `None` for no network.
+        network: Option<String>,
+    },
     /// Sets or removes the shelving place where the new Items of a branch start
     /// (docs/specs/catalog/items.md, item 44).
     NewItemPlace {
@@ -118,6 +128,8 @@ pub enum RegistryRefusal {
     BadPrefix,
     /// Another branch has this barcode prefix, case ignored.
     PrefixTaken,
+    /// The network of a branch has a part that is not an address, or too many parts.
+    BadNetwork,
 }
 
 impl RegistryRefusal {
@@ -131,17 +143,20 @@ impl RegistryRefusal {
             Self::Unknown => "registries-error-unknown",
             Self::BadPrefix => "registries-error-prefix",
             Self::PrefixTaken => "registries-error-prefix-taken",
+            Self::BadNetwork => "registries-error-network",
         }
     }
 }
 
 /// The change trimmed as it is stored: names trimmed and not empty, contact fields
-/// trimmed and empty ones dropped, a barcode prefix trimmed and empty meaning none.
+/// trimmed and empty ones dropped, a barcode prefix trimmed and empty meaning none, and a
+/// network written one way whatever way it was typed.
 ///
 /// # Errors
 ///
 /// [`RegistryRefusal::BadName`] when a name is empty or a text is too long, and
-/// [`RegistryRefusal::BadPrefix`] when a typed prefix is not one.
+/// [`RegistryRefusal::BadPrefix`] or [`RegistryRefusal::BadNetwork`] when a typed prefix or
+/// network is not one.
 pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal> {
     let name = |name: String| {
         let trimmed = name.trim();
@@ -179,6 +194,12 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
                 email: field(contact.email)?,
                 url: field(contact.url)?,
             },
+        },
+        RegistryChange::WorkNetwork { branch, network } => RegistryChange::WorkNetwork {
+            branch,
+            network: WorkNetwork::parse(network.as_deref().unwrap_or_default())
+                .map_err(|_| RegistryRefusal::BadNetwork)?
+                .map(|network| network.to_string()),
         },
         RegistryChange::BarcodePrefix { branch, prefix } => RegistryChange::BarcodePrefix {
             branch,
@@ -236,6 +257,26 @@ mod tests {
         assert_eq!(contact.address.as_deref(), Some("Rua A, 1"));
         assert_eq!(contact.phone, None);
         assert_eq!(contact.url.as_deref(), Some("https://biblioteca.example"));
+    }
+
+    #[test]
+    fn a_network_is_written_one_way_checked_or_removed() {
+        let network = |typed: Option<&str>| {
+            checked(RegistryChange::WorkNetwork {
+                branch: BranchId(1),
+                network: typed.map(str::to_owned),
+            })
+        };
+        let kept = |text: Option<&str>| {
+            Ok(RegistryChange::WorkNetwork {
+                branch: BranchId(1),
+                network: text.map(str::to_owned),
+            })
+        };
+        assert_eq!(network(Some(" 10.0.1.* ")), kept(Some("10.0.1.0/24")));
+        assert_eq!(network(Some("  ")), kept(None));
+        assert_eq!(network(None), kept(None));
+        assert_eq!(network(Some("desk 1")), Err(RegistryRefusal::BadNetwork));
     }
 
     #[test]

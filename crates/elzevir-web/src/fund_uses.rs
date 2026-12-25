@@ -28,7 +28,7 @@ fn sums(t: &I18n, totals: Totals, available: Balance) -> FundUseSums {
 }
 
 /// What a warning says.
-fn warning_text(t: &I18n, warning: FundWarning) -> String {
+pub(crate) fn warning_text(t: &I18n, warning: FundWarning) -> String {
     match warning {
         // With nothing being ordered this fires only once the fund is overdrawn,
         // which the available column already shows in figures.

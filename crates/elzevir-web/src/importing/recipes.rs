@@ -269,12 +269,7 @@ pub(super) fn present_page(
         batch,
         revision,
         canonical,
-        matching: match matching {
-            Matching::Default => "default",
-            Matching::Isbn => "isbn",
-            Matching::Issn => "issn",
-            Matching::None => "none",
-        },
+        matching: matching_name(matching),
         create: on_match == OnMatch::Create,
         rule,
         committed: review.page.committed,
@@ -356,6 +351,16 @@ pub(super) fn present_page(
         links: page_links(roles, &review.links),
         patrons: false,
         extent: ReviewExtent::Page,
+    }
+}
+
+/// The operator's matching pick as the forms send it.
+pub(super) const fn matching_name(matching: Matching) -> &'static str {
+    match matching {
+        Matching::Default => "default",
+        Matching::Isbn => "isbn",
+        Matching::Issn => "issn",
+        Matching::None => "none",
     }
 }
 

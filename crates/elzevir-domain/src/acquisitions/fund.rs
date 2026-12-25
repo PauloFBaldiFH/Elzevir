@@ -92,6 +92,9 @@ impl From<Percent> for i64 {
 }
 
 impl Percent {
+    /// The share at which a fund without a warning of its own is near its limit: 90%.
+    pub const NEAR_LIMIT: Self = Self(9_000);
+
     /// A percentage of `hundredths`, above zero and at most 1,000%.
     ///
     /// # Errors

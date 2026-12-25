@@ -110,6 +110,12 @@ pub struct StaffRow {
     pub wrong_passwords_before_wait: Option<u32>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
+    /// `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`).
+    pub ask_branch: Option<bool>,
+    /// `staff.accounts.branch_by_network` (Koha: `StaffLoginLibraryBasedOnIP`).
+    pub branch_by_network: Option<bool>,
+    /// `staff.accounts.branch_only_from_network` (Koha: `StaffLoginRestrictLibraryByIP`).
+    pub branch_only_from_network: Option<bool>,
     /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
     pub desk_sounds: Option<bool>,
     /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
@@ -117,6 +123,8 @@ pub struct StaffRow {
     /// `staff.accounts.limited_item_fields` (Koha: `SubfieldsToAllowForRestrictedBatchmod`,
     /// `SubfieldsToAllowForRestrictedEditing`).
     pub limited_item_fields: Option<ItemFields>,
+    /// `staff.interface.own_branch_items` (Koha: `FilterSearchResultsByLoggedInBranch`).
+    pub own_branch_items: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -128,9 +136,13 @@ impl StaffRow {
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
         session_minutes: None,
+        ask_branch: None,
+        branch_by_network: None,
+        branch_only_from_network: None,
         desk_sounds: None,
         first_weekday: None,
         limited_item_fields: None,
+        own_branch_items: None,
         row_version: 0,
     };
 
@@ -163,9 +175,13 @@ pub struct StaffPolicy {
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
     session_minutes: Resolved<u32>,
+    ask_branch: Resolved<bool>,
+    branch_by_network: Resolved<bool>,
+    branch_only_from_network: Resolved<bool>,
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
+    own_branch_items: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -187,9 +203,22 @@ impl StaffPolicy {
                 row.session_minutes,
                 koha_whole_number(ChoiceKey::SessionMinutes),
             ),
+            ask_branch: row.saved_or(row.ask_branch, koha_boolean(ChoiceKey::AskBranch)),
+            branch_by_network: row.saved_or(
+                row.branch_by_network,
+                koha_boolean(ChoiceKey::BranchByNetwork),
+            ),
+            branch_only_from_network: row.saved_or(
+                row.branch_only_from_network,
+                koha_boolean(ChoiceKey::BranchOnlyFromNetwork),
+            ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
             limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
+            own_branch_items: row.saved_or(
+                row.own_branch_items,
+                koha_boolean(ChoiceKey::OwnBranchItems),
+            ),
         }
     }
 
@@ -226,6 +255,27 @@ impl StaffPolicy {
         self.session_minutes
     }
 
+    /// Whether signing in asks at which branch
+    /// (Koha: `ForceLibrarySelection`, off).
+    #[must_use]
+    pub const fn ask_branch(&self) -> Resolved<bool> {
+        self.ask_branch
+    }
+
+    /// Whether a session starts at the branch whose network the computer is on
+    /// (Koha: `StaffLoginLibraryBasedOnIP`, on).
+    #[must_use]
+    pub const fn branch_by_network(&self) -> Resolved<bool> {
+        self.branch_by_network
+    }
+
+    /// Whether a branch with a network is worked at only from it
+    /// (Koha: `StaffLoginRestrictLibraryByIP`, off).
+    #[must_use]
+    pub const fn branch_only_from_network(&self) -> Resolved<bool> {
+        self.branch_only_from_network
+    }
+
     /// Whether the accounts that chose nothing hear the sounds of the desk
     /// (docs/specs/interface/account-preferences.md, item 31; Koha: `AudioAlerts`, off).
     #[must_use]
@@ -246,6 +296,14 @@ impl StaffPolicy {
     #[must_use]
     pub const fn limited_item_fields(&self) -> Resolved<ItemFields> {
         self.limited_item_fields
+    }
+
+    /// Whether the catalog shows only the Items of the branch the session is at, for the
+    /// accounts that chose nothing (docs/specs/catalog/listing.md, item 23b; Koha:
+    /// `FilterSearchResultsByLoggedInBranch`, no).
+    #[must_use]
+    pub const fn own_branch_items(&self) -> Resolved<bool> {
+        self.own_branch_items
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
@@ -283,6 +341,7 @@ mod tests {
         );
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
         assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
+        assert_eq!(policy.own_branch_items(), Resolved::koha_default(false));
     }
 
     #[test]

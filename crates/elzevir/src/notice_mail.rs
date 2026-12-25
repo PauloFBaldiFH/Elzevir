@@ -94,7 +94,7 @@ impl std::fmt::Debug for MailSettings {
 }
 
 impl MailSettings {
-    fn transport(&self) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
+    pub(crate) fn transport(&self) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
         let builder = match self.security {
             Security::Tls => SmtpTransport::relay(&self.host)?,
             Security::StartTls => SmtpTransport::starttls_relay(&self.host)?,
@@ -114,7 +114,7 @@ impl MailSettings {
     /// not into the message.
     ///
     /// Koha: `Koha::Email::send_or_die`
-    fn send(
+    pub(crate) fn send(
         &self,
         transport: &SmtpTransport,
         message: &Message,
@@ -626,7 +626,7 @@ pub(crate) async fn run(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use elzevir_app::notices::OverdueReport;
     use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem};
@@ -815,7 +815,7 @@ mod tests {
 
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
     /// and hands back what it was given: who from, who to and the message.
-    fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
+    pub(crate) fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
@@ -859,7 +859,7 @@ mod tests {
         (port, server)
     }
 
-    fn settings(port: u16) -> MailSettings {
+    pub(crate) fn settings(port: u16) -> MailSettings {
         MailSettings {
             from: "Biblioteca <biblioteca@example.org>".parse().unwrap(),
             host: "127.0.0.1".to_owned(),

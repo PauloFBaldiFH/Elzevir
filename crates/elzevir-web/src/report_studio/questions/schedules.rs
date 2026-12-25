@@ -12,14 +12,18 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use elzevir_app::reports::ReportError;
 use elzevir_app::reports::definition::Question;
+use elzevir_app::reports::delivery::{
+    Delivery, Destination, DestinationId, MOST_RECIPIENTS, Outcome, Recipients,
+};
 use elzevir_app::reports::schedule::{
     Days, Ended, LastRun, MOST_RESULTS, MOST_SCHEDULES, MonthDay, Place, Plan, SCHEDULE_NAME,
     Schedule, ScheduleChange, ScheduleId, Stopped, Weekdays, When,
 };
 use elzevir_app::reports::studio::PreviewError;
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{
     I18n, Notice, ReportAnswer, ReportQuestion, ReportSchedules, ScheduleForm, ScheduleRow,
+    ScheduleSends,
 };
 use jiff::civil::{Time, Weekday};
 use jiff::{Timestamp, Zoned};
@@ -98,6 +102,14 @@ fn why(t: &I18n, stopped: &Stopped) -> String {
     t.get(&format!("report-schedule-stopped-{}", stopped.code()))
 }
 
+/// What became of a delivery, with what to do when it was refused.
+pub(crate) fn outcome(t: &I18n, outcome: Outcome) -> String {
+    t.get(&format!(
+        "report-delivery-{}",
+        outcome.code().replace('_', "-")
+    ))
+}
+
 /// One schedule in words, for the account that looks.
 fn row(t: &I18n, now: &Zoned, operator: StaffId, schedule: &Schedule) -> ScheduleRow {
     let report = schedule.report_id;
@@ -122,6 +134,7 @@ fn row(t: &I18n, now: &Zoned, operator: StaffId, schedule: &Schedule) -> Schedul
             let (ended, address) = ended(last);
             (moment(t, &last.at.to_zoned(zone.clone())), ended, address)
         }),
+        deliveries: Vec::new(),
         next: schedule.next(now).map(|next| moment(t, &next)),
         paused: schedule.paused,
         mine: schedule.account == operator,
@@ -162,7 +175,12 @@ impl Sent {
 
     /// The form of a schedule as it is.
     fn of(schedule: &Schedule) -> Self {
-        let Plan { name, when, typed } = &schedule.plan;
+        let Plan {
+            name,
+            when,
+            typed,
+            to,
+        } = &schedule.plan;
         let mut fields = vec![
             ("nome".to_owned(), name.clone()),
             ("hora".to_owned(), when.at.strftime("%H:%M").to_string()),
@@ -179,6 +197,13 @@ impl Sent {
             }
         }
         fields.extend(typed.iter().cloned());
+        let accounts = to.accounts.iter().map(|it| ("conta", it.0));
+        let destinations = to.destinations.iter().map(|it| ("destino", it.0));
+        let named = accounts.chain(destinations);
+        fields.extend(named.map(|(field, id)| (field.to_owned(), id.to_string())));
+        if to.empty {
+            fields.push(("vazio".to_owned(), "sim".to_owned()));
+        }
         Self {
             typed: fields,
             ..Self::default()
@@ -203,6 +228,21 @@ impl Sent {
             .and_then(|typed| Time::strptime("%H:%M", typed).ok())
             .ok_or("report-schedule-no-time")?;
         Ok(When { days, at })
+    }
+
+    /// Who the results go to.
+    fn recipients(&self) -> Recipients {
+        let numbers = |field| values(&self.typed, field).filter_map(|id| id.parse().ok());
+        Recipients {
+            accounts: numbers("conta").map(StaffId).collect(),
+            destinations: numbers("destino").map(DestinationId).collect(),
+            empty: self.field("vazio") == "sim",
+        }
+    }
+
+    /// Whether this one is among those picked in a list.
+    fn picked(&self, field: &str, id: i64) -> bool {
+        values(&self.typed, field).any(|picked| picked == id.to_string())
     }
 
     /// The answers of the questions, with the day a place was not picked for.
@@ -287,6 +327,11 @@ struct Page {
     opened: Opened,
     report: i64,
     schedules: Vec<Schedule>,
+    /// What became of the last result of each.
+    deliveries: Vec<Delivery>,
+    /// The accounts that run the report.
+    accounts: Vec<(StaffId, String)>,
+    destinations: Vec<Destination>,
 }
 
 impl Page {
@@ -294,14 +339,24 @@ impl Page {
         let opened = open(state, headers, Saved::Own(id), None).await?;
         let reader = Arc::clone(&opened.running.reader);
         let operator = opened.running.operator;
-        let schedules = tokio::task::spawn_blocking(move || reader.schedules(operator, id)).await;
-        let Ok(Ok(schedules)) = schedules else {
+        let read = tokio::task::spawn_blocking(move || {
+            Ok::<_, ReportError>((
+                reader.schedules(operator, id)?,
+                reader.deliveries(operator, id)?,
+                reader.delivery_accounts(operator, id)?,
+                reader.destinations()?,
+            ))
+        });
+        let Ok(Ok((schedules, deliveries, accounts, destinations))) = read.await else {
             return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()));
         };
         Ok(Self {
             opened,
             report: id,
             schedules,
+            deliveries,
+            accounts,
+            destinations,
         })
     }
 
@@ -311,6 +366,55 @@ impl Page {
 
     fn mine(&self, schedule: &Schedule) -> bool {
         schedule.account == self.opened.running.operator
+    }
+
+    /// To whom the last result of a schedule went, and what became of it.
+    fn became(&self, t: &I18n, now: &Zoned, schedule: ScheduleId) -> Vec<String> {
+        (self.deliveries.iter())
+            .filter(|delivery| delivery.schedule == schedule)
+            .map(|delivery| {
+                let how = outcome(t, delivery.outcome);
+                let at = moment(t, &delivery.at.to_zoned(now.time_zone().clone()));
+                let texts = [("to", &*delivery.to), ("how", &how), ("when", &at)];
+                t.get_texts("report-delivery-became", &texts)
+            })
+            .collect()
+    }
+
+    /// Who the results of a schedule can go to: whoever runs the report, and the destinations
+    /// when a file can go to them. Those it already names stay in the list.
+    fn sends(&self, state: &AppState, changed: Option<ScheduleId>, sent: &Sent) -> ScheduleSends {
+        let t = &state.inner.i18n;
+        let before = (self.schedules.iter()).find(|it| Some(it.id) == changed);
+        let named = before.map(|it| it.plan.to.clone()).unwrap_or_default();
+        let closed = if state.server.report_mail.is_none() {
+            Some(t.get("report-delivery-no-mail"))
+        } else if !self.opened.running.can_export {
+            Some(t.get("report-delivery-no-export"))
+        } else if self.destinations.is_empty() {
+            Some(t.get("report-delivery-no-destination"))
+        } else {
+            None
+        };
+        let left = (named.accounts.iter())
+            .filter(|named| !self.accounts.iter().any(|(id, _)| id == *named))
+            .map(|named| (*named, t.get("report-delivery-account-lost")));
+        ScheduleSends {
+            accounts: (self.accounts.iter().cloned().chain(left))
+                .map(|(id, login)| (id.0, login, sent.picked("conta", id.0)))
+                .collect(),
+            destinations: (self.destinations.iter())
+                .filter(|it| closed.is_none() || named.destinations.contains(&it.id))
+                .map(|it| {
+                    let fields = &it.fields;
+                    let picked = sent.picked("destino", it.id.0);
+                    (it.id.0, fields.name.clone(), fields.personal, picked)
+                })
+                .collect(),
+            closed,
+            empty: sent.field("vazio") == "sim",
+            administers: (self.opened.session.identity).can(Permission::System),
+        }
     }
 
     /// The questions, as a schedule answers them.
@@ -364,6 +468,7 @@ impl Page {
                 .collect(),
             at: sent.field("hora").to_owned(),
             questions: self.questions(t, sent),
+            sends: self.sends(state, changed, sent),
             unsaved,
         });
         let html = ReportSchedules {
@@ -378,12 +483,11 @@ impl Page {
             } else {
                 let rows = self.schedules.iter();
                 rows.map(|schedule| {
-                    row(
-                        &state.inner.i18n,
-                        &now,
-                        self.opened.running.operator,
-                        schedule,
-                    )
+                    let operator = self.opened.running.operator;
+                    ScheduleRow {
+                        deliveries: self.became(t, &now, schedule.id),
+                        ..row(t, &now, operator, schedule)
+                    }
                 })
                 .collect()
             },
@@ -465,6 +569,12 @@ impl Page {
         } else if let Err(why) = when {
             sent.notice = Some(refused(t.get(why)));
         }
+        let to = sent.recipients();
+        if sent.notice.is_none() && !to.fit() {
+            let most = MOST_RECIPIENTS.to_string();
+            let why = t.get_with("report-delivery-many", "most", &most);
+            sent.notice = Some(refused(why));
+        }
         if sent.notice.is_some() || !sent.mistakes.is_empty() {
             return None;
         }
@@ -472,6 +582,7 @@ impl Page {
             name: name?,
             when: when.ok()?,
             typed,
+            to,
         })
     }
 }

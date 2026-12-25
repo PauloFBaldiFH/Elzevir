@@ -1,6 +1,25 @@
--- Undo migration 378 (what on-site loans count for and become).
+-- Undo migration 383 (what on-site loans count for and become).
 ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;
+-- Undo migration 382 (the page of the most used titles, whose column goes with
+-- `catalog_settings` below).
+-- Undo migration 381 (the last discovery of servers to copy records from).
+DROP TABLE discovered_servers;
+DROP TABLE server_discovery;
+-- Undo migration 380 (the network of each branch and where a staff session starts).
+DROP TABLE branch_work_networks;
+ALTER TABLE staff_settings DROP COLUMN branch_only_from_network;
+ALTER TABLE staff_settings DROP COLUMN branch_by_network;
+ALTER TABLE staff_settings DROP COLUMN ask_branch;
+-- Undo migration 379 (the Items of one's own branch in the catalog; the accounts' column
+-- goes with `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN own_branch_items;
+-- Undo migration 378 (who gets the results of a schedule).
+DROP TABLE report_deliveries;
+DROP TABLE report_sent_empty;
+DROP TABLE report_recipients;
+DROP TABLE report_account_mail;
+DROP TABLE report_destinations;
 -- Undo migration 377 (what was confirmed to be written at once from a staged set).
 DROP TABLE IF EXISTS recipe_confirmation_changes;
 DROP TABLE IF EXISTS recipe_confirmations;

@@ -11,7 +11,7 @@ use elzevir_app::hub_series::looks_like_series;
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom, BrowsePage};
@@ -24,8 +24,8 @@ use elzevir_app::export::{
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
 use elzevir_app::listing::{
-    self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match, Scan,
-    SignalCount, WorkRow,
+    self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match,
+    OwnItems, Scan, SignalCount, WorkRow,
 };
 use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
@@ -36,7 +36,7 @@ use elzevir_app::search::{
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
-use elzevir_domain::catalog::{AgentKind, InstanceId};
+use elzevir_domain::catalog::{AgentKind, BranchId, InstanceId};
 use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
@@ -435,7 +435,10 @@ fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, ShownCover>) 
 
 /// The ports a page reads, borrowed.
 struct Readers<'a> {
+    /// The families to show, with the Items the account asked for (listing.md, item 23b).
     listing: &'a dyn CatalogListing,
+    /// The families with every Item, for a code that was read.
+    whole: &'a dyn CatalogListing,
     index: &'a dyn SearchIndex,
     catalog: &'a dyn CatalogReader,
     work_lists: &'a dyn WorkListReader,
@@ -448,6 +451,7 @@ impl<'a> Readers<'a> {
     fn of(state: &'a AppState) -> Self {
         Self {
             listing: &*state.inner.staff_ports.listing,
+            whole: &*state.inner.staff_ports.listing,
             index: &*state.inner.opac.index,
             catalog: &*state.inner.opac.catalog,
             work_lists: &*state.inner.staff_ports.work_lists,
@@ -468,6 +472,7 @@ fn read_rows(
 ) -> Result<Page, ()> {
     let Readers {
         listing,
+        whole,
         index,
         work_lists,
         ..
@@ -514,7 +519,8 @@ fn read_rows(
         // One field for everything (docs/specs/catalog/barcode-scan.md).
         let scan = listing::scan(listing, &params.q).map_err(drop)?;
         match &scan {
-            Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
+            // The Item in the reader's hand shows, whatever branch it is of.
+            Scan::Known(owner) => listing::scanned_page(whole, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
                 listing::search(index, listing, &SearchQuery::words(params.words()), 0)
                     .map_err(drop)
@@ -615,6 +621,7 @@ fn facet_strip(
 pub(crate) async fn catalog(
     State(state): State<AppState>,
     headers: HeaderMap,
+    uri: Uri,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let Some(session) = current_session(&state, &headers) else {
@@ -645,6 +652,7 @@ pub(crate) async fn catalog(
         rows_only,
         can_catalogue,
         crate::record_order_lines::sees_lines(&state, &session),
+        crate::own_items::branch(&state, &session).await,
     )
     .await
     else {
@@ -665,6 +673,7 @@ pub(crate) async fn catalog(
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
     if let Some(strip) = &mut strip {
         link_whole_listing(strip, &state, &session, &params);
+        strip.own_items = crate::own_items::switch(&state, &session, &uri, &codes);
     }
     let zoom = zoom(&headers, &session, ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
@@ -809,13 +818,22 @@ async fn read_with_covers(
     rows_only: bool,
     catalogues: bool,
     sees_lines: bool,
+    own: Option<BranchId>,
 ) -> Option<(Read, Decor)> {
     let reading = state.clone();
     let slot = state.search_slot().await;
     tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let params = params.narrowed(&reading).ok()?;
-        let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
+        let mut readers = Readers::of(&reading);
+        let own = own.map(|branch| OwnItems {
+            listing: readers.whole,
+            branch,
+        });
+        if let Some(own) = &own {
+            readers.listing = own;
+        }
+        let read = read_page(&readers, params, list, rows_only).ok()?;
         let covers = main_covers(&reading, &read.page);
         let instances = page_instances(&read.page);
         let deposits = crate::repository_staff::deposit_states(&reading, catalogues, &instances);
@@ -1386,6 +1404,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         cover_image: None,
         cover_sketch: None,
         items: instance.items,
+        elsewhere: instance.elsewhere,
         serial: instance.material.content == Some(elzevir_app::material::ContentKind::Serial),
         signals: instance
             .signals

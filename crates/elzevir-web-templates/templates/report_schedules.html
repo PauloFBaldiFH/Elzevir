@@ -14,7 +14,8 @@
 <tbody>{% for row in rows %}<tr>
 <th scope="row">{% if row.mine %}<a href="{{ row.address }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</th>
 <td>{{ row.when }}</td>
-<td>{% if let Some((at, ended, address)) = row.last %}{{ at }} · {% if let Some(address) = address %}<a href="{{ address }}">{{ ended }}</a>{% else %}{{ ended }}{% endif %}{% else %}{{ t.get("report-schedule-never") }}{% endif %}</td>
+<td>{% if let Some((at, ended, address)) = row.last %}{{ at }} · {% if let Some(address) = address %}<a href="{{ address }}">{{ ended }}</a>{% else %}{{ ended }}{% endif %}{% else %}{{ t.get("report-schedule-never") }}{% endif %}
+{% if !row.deliveries.is_empty() %}<ul>{% for delivery in row.deliveries %}<li>{{ delivery }}</li>{% endfor %}</ul>{% endif %}</td>
 <td>{% if row.paused %}{{ t.get("report-schedule-is-paused") }}{% else if let Some(next) = row.next %}{{ next }}{% endif %}</td>
 <td>{{ row.login }}</td>
 <td>{% if !row.paused || row.mine %}<form method="post" action="{{ row.address }}/pausar">
@@ -45,6 +46,13 @@
 {% if !questions.is_empty() %}<h3>{{ t.get("report-schedule-answers") }}</h3>
 <p class="form-hint">{{ t.get("report-schedule-answers-hint") }}</p>{% endif %}
 {% call asking::fields(questions, t) %}{% endcall %}
+{% let sends = &form.sends %}<fieldset><legend>{{ t.get("report-delivery-title") }}</legend>
+<p class="form-hint">{{ t.get("report-delivery-hint") }} <a href="/equipe/relatorios/entregas">{{ t.get("report-sent-title") }}</a></p>
+<div class="report-weekdays" role="group" aria-label="{{ t.get("report-delivery-accounts") }}"><span aria-hidden="true">{{ t.get("report-delivery-accounts") }}</span>{% for (id, login, picked) in sends.accounts %}<label><input type="checkbox" name="conta" value="{{ id }}"{% if *picked %} checked{% endif %}> {{ login }}</label>{% endfor %}</div>
+{% if !sends.destinations.is_empty() %}<div class="report-weekdays" role="group" aria-label="{{ t.get("report-delivery-destinations") }}"><span aria-hidden="true">{{ t.get("report-delivery-destinations") }}</span>{% for (id, name, personal, picked) in sends.destinations %}<label><input type="checkbox" name="destino" value="{{ id }}"{% if *picked %} checked{% endif %}> {{ name }}{% if !*personal %} ({{ t.get("report-delivery-not-personal") }}){% endif %}</label>{% endfor %}</div>{% endif %}
+{% if let Some(closed) = sends.closed %}<p class="form-hint">{{ closed }}</p>{% endif %}
+{% if sends.administers %}<p><a href="/equipe/relatorios/destinos">{{ t.get("report-destinations-title") }}</a></p>{% endif %}
+<label><input type="checkbox" name="vazio" value="sim"{% if sends.empty %} checked{% endif %}> {{ t.get("report-delivery-empty") }}</label></fieldset>
 <button>{% if form.changes %}{{ t.get("report-schedule-save") }}{% else %}{{ t.get("report-schedule-make") }}{% endif %}</button>
 </form>{% endif %}
 </div>

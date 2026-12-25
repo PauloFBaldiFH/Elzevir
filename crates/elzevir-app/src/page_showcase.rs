@@ -4,6 +4,7 @@
 
 use crate::carousel::{CarouselCount, CarouselSettings, CarouselSource};
 use crate::page_document::{BlockFieldError, DocumentProblem, ShortField, TypedBlock, short_text};
+use crate::popular::{Use, UsePeriod};
 use crate::record_lists::ListId;
 use crate::repository::DigitalCollectionId;
 use crate::saved_searches::SavedSearchId;
@@ -19,11 +20,15 @@ pub enum ShowcaseSource {
     Collection(DigitalCollectionId),
     /// A saved search of the staff, in its own sort, as the OPAC reads it (task 9.10c).
     Search(SavedSearchId),
+    /// The most borrowed or most held titles of a period, over everyone
+    /// (docs/specs/opac/showcases-of-use.md).
+    Popular(Use, UsePeriod),
 }
 
 impl ShowcaseSource {
     /// Its value in the form's `<select>`: `new-titles`, `list-{id}`,
-    /// `collection-{32 hexadecimal digits}` or `search-{id}`.
+    /// `collection-{32 hexadecimal digits}`, `search-{id}`, or `borrowed-{months}` and
+    /// `held-{months}`.
     #[must_use]
     pub fn value(self) -> String {
         match self {
@@ -31,6 +36,7 @@ impl ShowcaseSource {
             Self::List(list) => format!("{LIST}{}", list.0),
             Self::Collection(collection) => format!("{COLLECTION}{:032x}", collection.0),
             Self::Search(search) => format!("{SEARCH}{}", search.0),
+            Self::Popular(what, period) => format!("{}-{}", what.as_str(), period.months()),
         }
     }
 
@@ -50,7 +56,14 @@ impl ShowcaseSource {
         if let Some(id) = value.strip_prefix(SEARCH) {
             return positive(id).map(|id| Self::Search(SavedSearchId(id)));
         }
-        positive(value.strip_prefix(LIST)?).map(|id| Self::List(ListId(id)))
+        if let Some(id) = value.strip_prefix(LIST) {
+            return positive(id).map(|id| Self::List(ListId(id)));
+        }
+        // Only what the form writes: `borrowed-3`, never `borrowed-03`.
+        Use::ALL
+            .into_iter()
+            .flat_map(|what| UsePeriod::ALL.map(|period| Self::Popular(what, period)))
+            .find(|source| source.value() == value)
     }
 }
 
@@ -107,13 +120,16 @@ impl Showcase {
 
     /// What the carousel reads for it, when its source is one the home carousel also
     /// has: the new titles or a list; `None` for a digital collection or a saved search,
-    /// which are read as searches ([`crate::carousel::Carousel::showcase_matching`]).
+    /// which are read as searches ([`crate::carousel::Carousel::showcase_matching`]), and
+    /// for the most used titles, which are counted.
     #[must_use]
     pub const fn settings(&self) -> Option<CarouselSettings> {
         let source = match self.source {
             ShowcaseSource::NewTitles => CarouselSource::NewTitles,
             ShowcaseSource::List(list) => CarouselSource::List(list),
-            ShowcaseSource::Collection(_) | ShowcaseSource::Search(_) => return None,
+            ShowcaseSource::Collection(_)
+            | ShowcaseSource::Search(_)
+            | ShowcaseSource::Popular(..) => return None,
         };
         Some(CarouselSettings {
             source,
@@ -231,6 +247,25 @@ mod tests {
     }
 
     #[test]
+    fn the_most_used_titles_are_a_source_and_are_stored_by_use_and_months() {
+        use crate::page_document::PageDocument;
+        for what in Use::ALL {
+            for period in UsePeriod::ALL {
+                let source = ShowcaseSource::Popular(what, period);
+                assert_eq!(ShowcaseSource::from_value(&source.value()), Some(source));
+            }
+        }
+        let popular = PageDocument::typed(&[typed("Mais lidos", "borrowed-3", "12")]).unwrap();
+        let json = popular.to_json();
+        assert!(
+            json.contains(r#""source":{"kind":"borrowed","months":3}"#),
+            "{json}"
+        );
+        assert_eq!(PageDocument::from_json(&json).unwrap(), popular);
+        assert!(PageDocument::from_json(&json.replace("\"months\":3", "\"months\":2")).is_err());
+    }
+
+    #[test]
     fn an_empty_block_starts_with_the_new_titles_and_twelve() {
         let empty = TypedBlock::empty(BlockType::Showcase);
         assert_eq!(empty.source, "new-titles");
@@ -268,6 +303,10 @@ mod tests {
             "collection-2a",
             "collection-+123456789abcdef0123456789abcdef",
             "collection-0123456789abcdef0123456789abcdeg",
+            "borrowed",
+            "borrowed-2",
+            "borrowed-03",
+            "held-",
         ] {
             assert_eq!(
                 problem(&typed("A", source, "12")),

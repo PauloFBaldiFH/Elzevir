@@ -1058,6 +1058,28 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
+/// Migration 380: where a staff session starts (staff-profiles.md, items 58 to 60), empty
+/// at first, so Koha's defaults hold and, with no network typed, nothing changes.
+pub(crate) fn add_session_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for column in [
+        "ask_branch",
+        "branch_by_network",
+        "branch_only_from_network",
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings') WHERE name = ?1)",
+            [column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(&format!(
+                "ALTER TABLE staff_settings ADD COLUMN {column} INTEGER CHECK ({column} IN (0, 1))"
+            ))?;
+        }
+    }
+    Ok(())
+}
+
 /// Whether accounts start with the sounds of the desk (migration 362; policy-choices.md, item
 /// 61), empty at first.
 pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1119,6 +1141,33 @@ pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlit
         "ALTER TABLE staff_settings ADD COLUMN limited_item_fields TEXT
              CHECK (length(limited_item_fields) <= 256)",
     )
+}
+
+/// Whether the catalog shows only the Items of the branch the session is at, of the library
+/// and of each account (migration 379; policy-choices.md, item 69), empty at first.
+pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, sql) in [
+        (
+            "staff_settings",
+            "ALTER TABLE staff_settings ADD COLUMN own_branch_items INTEGER
+                 CHECK (own_branch_items IN (0, 1))",
+        ),
+        (
+            "staff_preferences",
+            "ALTER TABLE staff_preferences ADD COLUMN own_branch_items INTEGER
+                 CHECK (own_branch_items IN (0, 1))",
+        ),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'own_branch_items')",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
 }
 
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
@@ -1347,8 +1396,8 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// What on-site loans count for and become (migration 378;
-/// policy-choices.md, items 69 and 70), empty at first.
+/// What on-site loans count for and become (migration 383;
+/// policy-choices.md, items 71 and 72), empty at first.
 const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
     (
         "on_site_counts_in_limit",
@@ -1362,7 +1411,7 @@ const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 378: adds the columns above.
+/// Migration 383: adds the columns above.
 pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &ON_SITE_LOANS_COLUMNS)
 }
@@ -1530,9 +1579,13 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
         ChoiceKey::SessionMinutes => "session_minutes",
+        ChoiceKey::AskBranch => "ask_branch",
+        ChoiceKey::BranchByNetwork => "branch_by_network",
+        ChoiceKey::BranchOnlyFromNetwork => "branch_only_from_network",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
+        ChoiceKey::OwnBranchItems => "own_branch_items",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
