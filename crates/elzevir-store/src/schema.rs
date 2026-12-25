@@ -1458,6 +1458,12 @@ const MIGRATIONS: &[&str] = &[
     // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
+    // 360: the reports on the manager's page (reports.md, "Manager's page", item 4).
+    "CREATE TABLE IF NOT EXISTS report_pins (
+         report_id INTEGER PRIMARY KEY,
+         revision INTEGER NOT NULL,
+         FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.
