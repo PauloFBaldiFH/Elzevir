@@ -81,5 +81,23 @@
   <button type="submit" name="acao" value="desfazer" formnovalidate>{{ t.get("choices-undo") }}</button></p>{% endif %}
 </form>
 {% endif %}
+{% if let Some(reports) = who_reports %}
+<form method="post" action="/equipe/admin/visibilidade/erros" class="policy-choice" id="erros">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ reports.row_version }}">
+  <h2>{{ t.get("record-reports-title") }}</h2>
+  <fieldset aria-describedby="record-reports-waiting">
+    <legend>{{ t.get("choice-record-reports") }}</legend>
+    {% for (value, text, chosen) in reports.options %}<label><input type="radio" name="quem" value="{{ value }}"{% if *chosen %} checked{% endif %}> {{ text }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="form-hint" id="record-reports-waiting">{{ reports.waiting }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &reports.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
 </div>
 {% endblock %}

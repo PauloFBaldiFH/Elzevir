@@ -3,11 +3,12 @@
 //! catalog showed (spec `import-recipe.md`, Writing a recipe, points 4 and
 //! 5; ADR 0016). The store gathers what it saw for each row; the decision
 //! itself is here, with no I/O, so preview and writer decide alike.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeSet, HashMap};
 
 use elzevir_domain::catalog::{IdentifierKind, MatchRule};
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 
 use super::item_write::{ItemChoice, ItemReview};
 use super::project::{LeftOutTitleLink, ProjectedRow, SYSTEM};
@@ -138,7 +139,22 @@ pub enum Seen {
 /// the same outcome wherever a page ends (ADR 0048, item 4).
 #[derive(Debug, Clone, Default)]
 pub struct Earlier {
-    created: BTreeMap<MatchKey, u64>,
+    /// By digest, since the review of a whole source holds every key of it.
+    /// All are of the one rule of a [`Choice`].
+    created: HashMap<Short, u64>,
+}
+
+/// The first half of a SHA-256, enough to tell the values of a source apart
+/// in a fraction of their size.
+pub(super) type Short = [u8; 16];
+
+/// The [`Short`] digest of a value.
+pub(super) fn short(value: &str) -> Short {
+    let mut short = Short::default();
+    for (to, from) in short.iter_mut().zip(Sha256::digest(value.as_bytes())) {
+        *to = from;
+    }
+    short
 }
 
 impl Earlier {
@@ -147,7 +163,7 @@ impl Earlier {
     pub fn add(&mut self, row: &ProjectedRow, outcome: &Outcome, choice: Choice) {
         if matches!(outcome, Outcome::New) && choice.on_match == OnMatch::Keep {
             for key in choice.keys(&row.record) {
-                self.created.entry(key).or_insert(row.row);
+                self.created.entry(short(&key.key)).or_insert(row.row);
             }
         }
     }
@@ -157,13 +173,13 @@ impl Earlier {
         choice
             .keys(&row.record)
             .iter()
-            .filter_map(|key| self.created.get(key).copied())
+            .filter_map(|key| self.created.get(&short(&key.key)).copied())
             .collect()
     }
 }
 
 /// Why a row cannot be written.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
     /// Its identifier matches more than one record, stored or created by an
@@ -178,7 +194,7 @@ pub enum Refusal {
 /// Why an already imported row now differs (spec `import-recipe.md`,
 /// Keeping preserved cells and lineage, point 4). Nothing is overwritten in
 /// either case.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Change {
     /// The source row reads as it did when imported: the record was edited.
@@ -399,7 +415,7 @@ fn statements(description: &Description, property: &str) -> BTreeSet<String> {
 }
 
 /// Outcome counts for a preview, with what version 1 leaves out.
-#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct Counts {
     /// Rows that create a record.
     pub new: u64,
@@ -433,18 +449,29 @@ impl Counts {
         };
         *count += 1;
     }
+
+    /// Adds another page of the same member; the columns and members left
+    /// out are those of the recipe, the same on every page.
+    pub(super) const fn absorb(&mut self, next: &Self) {
+        self.new += next.new;
+        self.imported += next.imported;
+        self.differs += next.differs;
+        self.matched += next.matched;
+        self.refused += next.refused;
+        self.blank += next.blank;
+    }
 }
 
 /// Records a preview shows as they will be written.
 pub const SAMPLE: usize = 5;
 
 /// A row the preview lists by number, with no cell values.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
     /// Logical row, counting the header as 1.
     pub row: u64,
     /// For `differs`, the mapped targets whose values differ.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<String>,
     /// For `differs`, which side changed, when that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -460,7 +487,7 @@ pub struct Listed {
 /// One `preserve` column in a page review: its header and how many
 /// non-blank cells the page keeps (spec `import-recipe.md`, Keeping
 /// preserved cells and lineage, point 5).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Kept {
     /// The column's header, as read.
     pub header: String,
@@ -470,7 +497,7 @@ pub struct Kept {
 
 /// The links one link mapping gives the titles of a page (spec
 /// `import-recipe.md`, Writing links, point 9).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct PageLinks {
     /// 1-based place in `mapping.links`.
     pub index: usize,
@@ -478,7 +505,7 @@ pub struct PageLinks {
     pub links: u64,
     /// Link rows of the page's titles left out for a confirmed orphan
     /// reference (ADR 0022).
-    #[serde(skip_serializing_if = "is_zero_u64")]
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub left_out: u64,
     /// The first of them.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -494,7 +521,7 @@ fn is_zero_u64(count: &u64) -> bool {
 }
 
 /// What confirming one page would do.
-#[derive(Serialize, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct Review {
     /// Rows committed before this page, its end and the member's total.
     pub page: joint_catalog::Page,
@@ -516,7 +543,7 @@ pub struct Review {
     pub items: Option<ItemReview>,
     /// Per link mapping, in order, the links of the page; empty for a
     /// recipe without link mappings.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<PageLinks>,
 }
 

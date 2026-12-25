@@ -36,6 +36,7 @@ const FATES: &[(&str, Merging)] = &[
     ("subscriptions", Moves),
     ("order_lines", Moves),
     ("suggestions", Moves),
+    ("record_reports", Moves),
     ("gift_titles", Moves),
     ("record_list_entries", Moves),
     ("covers", Moves),
@@ -173,6 +174,8 @@ pub(crate) fn surrounded() -> Library {
              FROM items WHERE id = {item};
          UPDATE subscriptions SET instance_id = {instance};
          UPDATE order_lines SET status = 'ordered';
+         INSERT INTO record_reports (id, instance_id, note, patron_id, reported_at)
+             VALUES (5, {instance}, 'O autor é outro.', 51, 1);
          INSERT INTO repo_deposits (id, instance_id, state, created_at)
              VALUES (x'000000000000000000000000000000AB', {instance}, 'draft', 1);
          INSERT INTO record_lists (id, name, sort, created_at, changed_at)
@@ -208,6 +211,7 @@ pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "subscriptions",
         "order_lines",
         "suggestions",
+        "record_reports",
         "gift_titles",
         "item_sources",
         "repo_deposits",
@@ -294,6 +298,7 @@ fn a_merge_leaves_no_reference_and_its_undoing_leaves_everything_as_it_was() {
             ("subscriptions", 1),
             ("order_lines", 1),
             ("suggestions", 1),
+            ("record_reports", 1),
             ("gift_titles", 1),
             ("record_list_entries", 2),
             ("covers", 3),

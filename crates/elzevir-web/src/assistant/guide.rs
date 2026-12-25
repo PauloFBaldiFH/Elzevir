@@ -113,6 +113,11 @@ impl Guide<'_> {
             CatalogChoiceKey::OpacOnOrder => &["opac-on-order-no", "opac-on-order-yes"],
             CatalogChoiceKey::MissedSearchDays => &["missed-days-hint"],
             CatalogChoiceKey::HarvestItems => &["harvest-items-no", "harvest-items-yes"],
+            CatalogChoiceKey::RecordReports => &[
+                "record-reports-option-nobody",
+                "record-reports-option-patrons",
+                "record-reports-option-anyone",
+            ],
         };
         for line in said {
             text.push('\n');
@@ -124,9 +129,9 @@ impl Guide<'_> {
                 area: t.get(info.group),
                 href: match key {
                     CatalogChoiceKey::BinDays | CatalogChoiceKey::BinAutoPurge => bin_period::PAGE,
-                    CatalogChoiceKey::OpacOnOrder | CatalogChoiceKey::MissedSearchDays => {
-                        crate::opac_rules::PAGE
-                    }
+                    CatalogChoiceKey::OpacOnOrder
+                    | CatalogChoiceKey::MissedSearchDays
+                    | CatalogChoiceKey::RecordReports => crate::opac_rules::PAGE,
                     CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
                 }
                 .to_owned(),
@@ -148,6 +153,9 @@ impl Guide<'_> {
                 }
                 CatalogChoiceKey::HarvestItems => {
                     CatalogChoice::HarvestItems(settings.harvest_items)
+                }
+                CatalogChoiceKey::RecordReports => {
+                    CatalogChoice::RecordReports(settings.record_reports)
                 }
             };
             bin_period::value_text(t, choice)

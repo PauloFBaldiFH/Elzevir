@@ -9,6 +9,7 @@ use elzevir_domain::bin_period::BinPeriod;
 use serde::{Deserialize, Serialize};
 
 use crate::missed_searches::KeptDays;
+use crate::record_reports::WhoReports;
 use crate::staff::StaffId;
 
 pub use elzevir_data::policy_choice::CatalogChoiceKey;
@@ -35,6 +36,10 @@ pub enum CatalogChoice {
     ///
     /// Koha: `include_items` of the file named by `OAI-PMH:ConfFile`.
     HarvestItems(bool),
+    /// Who may report a mistake in a record (docs/specs/opac/record-reports.md, item 1).
+    ///
+    /// Koha: `OpacCatalogConcerns`.
+    RecordReports(WhoReports),
 }
 
 impl CatalogChoice {
@@ -47,6 +52,7 @@ impl CatalogChoice {
             Self::OpacOnOrder(_) => CatalogChoiceKey::OpacOnOrder,
             Self::MissedSearchDays(_) => CatalogChoiceKey::MissedSearchDays,
             Self::HarvestItems(_) => CatalogChoiceKey::HarvestItems,
+            Self::RecordReports(_) => CatalogChoiceKey::RecordReports,
         }
     }
 
@@ -59,6 +65,7 @@ impl CatalogChoice {
             CatalogChoiceKey::OpacOnOrder => Self::OpacOnOrder(false),
             CatalogChoiceKey::MissedSearchDays => Self::MissedSearchDays(None),
             CatalogChoiceKey::HarvestItems => Self::HarvestItems(false),
+            CatalogChoiceKey::RecordReports => Self::RecordReports(WhoReports::Nobody),
         }
     }
 }
@@ -117,6 +124,8 @@ pub struct CatalogSettings {
     pub missed_search_days: Option<KeptDays>,
     /// Whether the Items go out with the records that others harvest.
     pub harvest_items: bool,
+    /// Who may report a mistake in a record.
+    pub record_reports: WhoReports,
     /// Its version, for an edit.
     pub row_version: i64,
 }
