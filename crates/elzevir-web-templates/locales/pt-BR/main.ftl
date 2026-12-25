@@ -2513,6 +2513,39 @@ hub-pending-health-troubles = { $count ->
    *[other] { $count } partes do sistema precisam de atenção
 }
 
+## O que uma atualização mudou (docs/specs/operations/what-changed.md)
+
+changes-title = O que mudou
+changes-intro = As telas da equipe e as escolhas da biblioteca que são diferentes entre duas versões do Elzevir. Uma escolha nova faz o que o valor dela diz, até alguém mudar.
+changes-first = Não há versão anterior para comparar. Depois da próxima atualização, esta página mostra o que mudou.
+changes-since = Comparar com a versão
+changes-compare = Comparar
+changes-between = Da versão { $since } para a versão { $version }, que está em uso agora.
+changes-none = As duas versões têm as mesmas telas e as mesmas escolhas.
+changes-name = Nome
+changes-place = Onde fica
+changes-factory = Valor com que veio
+changes-new-choices = Escolhas novas
+changes-other-factory = Escolhas que agora vêm com outro valor
+changes-new-screens = Telas novas
+changes-gone-choices = Escolhas que saíram
+changes-gone-screens = Telas que saíram
+changes-notice-title = O Elzevir foi atualizado para a versão { $version }
+changes-notice-screens = { $count ->
+    [one] 1 tela nova.
+   *[other] { $count } telas novas.
+}
+changes-notice-choices = { $count ->
+    [one] 1 escolha nova.
+   *[other] { $count } escolhas novas.
+}
+changes-notice-gone = { $count ->
+    [one] 1 tela ou escolha saiu.
+   *[other] { $count } telas ou escolhas saíram.
+}
+changes-notice-see = Ver o que mudou
+changes-notice-close = Fechar este aviso
+
 ## A saúde do sistema (docs/specs/operations/system-health.md)
 
 health-title = Saúde do sistema

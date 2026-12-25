@@ -3,7 +3,7 @@
 //! the library reads what changed (docs/specs/operations/what-changed.md, items 1 to 4).
 
 use elzevir_app::commands::WriteCommand;
-use elzevir_app::what_changed::{Entry, Photograph, to_record};
+use elzevir_app::what_changed::{Entry, Photograph, ReleaseHistory as _, to_record};
 use elzevir_store::ElzevirStore;
 use elzevir_web_templates::I18n;
 use jiff::Timestamp;
