@@ -141,6 +141,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.loans.on_site_counts_in_limit",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["ConsiderOnSiteCheckoutsAsNormalCheckouts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-on-site-counts-in-limit",
+      "search_words": "choice-on-site-counts-in-limit-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.loans.switch_on_site",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["SwitchOnSiteCheckouts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-switch-on-site",
+      "search_words": "choice-switch-on-site-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.loans.record_local_use",
       "type": "boolean",
       "koha_default": false,

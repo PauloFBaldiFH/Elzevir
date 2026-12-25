@@ -135,6 +135,7 @@ async function run(name) {
     const cells = () => page.locator("main tbody tr:first-child > td").evaluateAll((all) => all.filter((cell) => cell.checkVisibility()).length);
     await page.goto(`${titles}?ordem=espera`);
     assert.ok(await oldest.isVisible());
+    assert.ok(await page.getByRole("columnheader", { name: "Items to buy" }).isVisible());
     assert.equal(await cells(), 5);
     await page.locator("#colunas > summary").focus();
     await page.keyboard.press("Enter");

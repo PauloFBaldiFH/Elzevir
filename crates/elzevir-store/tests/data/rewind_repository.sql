@@ -1,3 +1,6 @@
+-- Undo migration 390 (what on-site loans count for and become).
+ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
+ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;
 -- Undo migration 389 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;

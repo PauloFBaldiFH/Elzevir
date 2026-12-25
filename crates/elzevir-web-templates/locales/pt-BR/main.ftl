@@ -1563,6 +1563,10 @@ choice-renew-when-fine-is-paid = Quando a multa de um empréstimo atrasado é pa
 choice-renew-when-fine-is-paid-search = renovar, renovação, multa, pagar, pagamento, atraso, atrasado, perdoar, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da biblioteca, com devolução no mesmo dia?
 choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
+choice-switch-on-site = Quando o leitor leva emprestado o exemplar que usa dentro da biblioteca, o empréstimo local termina e o comum começa em um passo só? Com "Não", o balcão devolve o exemplar antes.
+choice-switch-on-site-search = empréstimo local, sala de leitura, dentro da biblioteca, levar para casa, trocar, mudar, empréstimo comum, SwitchOnSiteCheckouts
+choice-on-site-counts-in-limit = O exemplar emprestado para uso dentro da biblioteca conta no limite de empréstimos? Com "Não", ele só conta no limite dos empréstimos locais.
+choice-on-site-counts-in-limit-search = empréstimo local, sala de leitura, dentro da biblioteca, limite, máximo, contar, quantos, ConsiderOnSiteCheckoutsAsNormalCheckouts
 choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
 choice-record-local-use-search = uso local, consulta, devolução, estatística, RecordLocalUseOnReturn
 choice-later-day = Uma reserva pode ser feita para um dia futuro, entrando na fila só nesse dia?
@@ -3879,6 +3883,7 @@ loan-renewal-fee = renovar custa { $amount }
 checkout-confirm-rental-fee = Este empréstimo tem tarifa de { $amount }, lançada na conta do leitor.
 loan-next-confirm-rental-fee = Para emprestar, diga o valor ao leitor e confirme.
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
+checkout-alert-switched-from-on-site = Estava emprestado para uso dentro da biblioteca; aquele empréstimo terminou e este ficou no lugar.
 checkout-alert-shortened = Prazo reduzido para { $days ->
     [one] 1 dia
    *[other] { $days } dias
