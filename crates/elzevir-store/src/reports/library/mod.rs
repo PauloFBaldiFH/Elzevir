@@ -19,6 +19,8 @@ pub(crate) mod schedules;
 #[cfg(test)]
 mod schedules_tests;
 pub(super) mod sharing;
+#[cfg(test)]
+mod upgrade_tests;
 
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
