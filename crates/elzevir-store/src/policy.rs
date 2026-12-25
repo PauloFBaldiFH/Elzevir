@@ -147,7 +147,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
             "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes, limited_item_fields, desk_sounds
+                    wrong_passwords_before_wait, session_minutes, desk_sounds,
+                    first_weekday, limited_item_fields
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -157,10 +158,11 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     row_version: row.get(2)?,
                     wrong_passwords_before_wait: row.get(3)?,
                     session_minutes: row.get(4)?,
+                    desk_sounds: flag(row, 5)?,
+                    first_weekday: named(row, 6, FirstWeekday::from_koha)?,
                     limited_item_fields: row
-                        .get::<_, Option<String>>(5)?
+                        .get::<_, Option<String>>(7)?
                         .map(|names| ItemFields::from_names(&names)),
-                    desk_sounds: flag(row, 6)?,
                 })
             },
         )
