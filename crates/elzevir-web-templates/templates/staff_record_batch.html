@@ -11,19 +11,21 @@
 {% else %}
 <p>{{ t.get("record-batch-records") }} <strong>{{ works }}</strong>, <strong>{{ instances }}</strong>.</p>
 {% if !templates.is_empty() %}
-<form method="get" action="/equipe/acervo/registros/lote" class="record-batch-template">
+<form {% if posts %}method="post" action="/equipe/acervo/registros/lote/escolhidos"{% else %}method="get" action="/equipe/acervo/registros/lote"{% endif %} class="record-batch-template">
+  {% if posts %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}
   <input type="hidden" name="which" value="{{ which }}">
   <p><label for="batch-template">{{ t.get("record-batch-template") }}</label>
   <select id="batch-template" name="modelo"><option value="">{{ t.get("record-batch-template-none") }}</option>{% for choice in templates %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
   <button type="submit">{{ t.get("record-batch-continue") }}</button></p>
 </form>
 {% endif %}
-<form method="get" action="/equipe/acervo/registros/lote" class="record-batch-what">
+<form {% if posts %}method="post" action="/equipe/acervo/registros/lote/escolhidos"{% else %}method="get" action="/equipe/acervo/registros/lote"{% endif %} class="record-batch-what">
+  {% if posts %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}
   <input type="hidden" name="which" value="{{ which }}">
   <p><label for="batch-what">{{ t.get("record-batch-what") }}</label>
   <select id="batch-what" name="what" required{% if values.is_none() && using.is_none() %} autofocus{% endif %}>
     <option value="">{{ t.get("record-batch-pick") }}</option>
-    <optgroup label="{{ t.get("record-batch-of-instance") }}">{% for choice in of_instance %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>
+    {% if !of_instance.is_empty() %}<optgroup label="{{ t.get("record-batch-of-instance") }}">{% for choice in of_instance %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endif %}
     <optgroup label="{{ t.get("record-batch-of-work") }}">{% for choice in of_work %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>
   </select></p>
   {% if !actions.is_empty() %}<fieldset><legend>{{ t.get("record-batch-how") }}</legend>
