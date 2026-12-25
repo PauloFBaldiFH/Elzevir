@@ -54,6 +54,28 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `catalog.portal.harvest_items`.
+const HARVEST_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.harvest_items",
+    domain: ChoiceDomain::Catalog,
+    column: "harvest_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OAI-PMH:ConfFile"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "harvest-sets-title",
+    question: "choice-harvest-items",
+    search_words: "choice-harvest-items-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Harvest],
+};
+
 /// `catalog.portal.missed_search_days`.
 const MISSED_SEARCH_DAYS: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.missed_search_days",
@@ -3678,6 +3700,8 @@ pub enum CatalogChoiceKey {
     BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
+    /// `catalog.portal.harvest_items`.
+    HarvestItems,
     /// `catalog.portal.missed_search_days`.
     MissedSearchDays,
     /// `catalog.portal.opac_on_order`.
@@ -3686,9 +3710,10 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::BinAutoPurge,
         Self::BinDays,
+        Self::HarvestItems,
         Self::MissedSearchDays,
         Self::OpacOnOrder,
     ];
@@ -3699,6 +3724,7 @@ impl CatalogChoiceKey {
         match self {
             Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
+            Self::HarvestItems => &HARVEST_ITEMS,
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
         }

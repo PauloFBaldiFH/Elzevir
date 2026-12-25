@@ -110,7 +110,7 @@ struct Answer {
 
 async fn site() -> Site {
     let mut site = tokio::task::block_in_place(built);
-    site.admin = site.sign_in().await;
+    site.admin = site.sign_in("fictional-admin").await;
     site
 }
 
@@ -166,7 +166,9 @@ fn built() -> Site {
     .with_reports(Arc::clone(&store) as _)
     .with_contents(Arc::clone(&store) as _)
     .with_cords(Arc::clone(&store) as _)
-    .with_pending(Arc::clone(&store) as _);
+    .with_pending(Arc::clone(&store) as _)
+    .with_trail(Arc::clone(&store) as _)
+    .with_module_settings(Arc::clone(&store) as _);
     let modules = store.module_switches();
     let state = state.with_module_switches(modules.clone());
     Site {
@@ -239,12 +241,12 @@ impl Site {
         self.send("GET", path, &self.admin, "").await
     }
 
-    async fn sign_in(&self) -> String {
+    async fn sign_in(&self, login: &str) -> String {
         let page = self.send("GET", "/equipe/login", "", "").await;
         let cookie = page.cookie("elzevir").expect("a cookie for the form");
         let csrf = page.body.split_once("name=\"csrf\" value=\"").unwrap().1;
         let csrf = csrf.split_once('"').unwrap().0;
-        let form = format!("login=fictional-admin&password=s3cret&csrf={csrf}");
+        let form = format!("login={login}&password=s3cret&csrf={csrf}");
         let signed = self.send("POST", "/equipe/login", &cookie, &form).await;
         signed.cookie("elzevir_session=").expect("a session")
     }
@@ -538,4 +540,129 @@ async fn the_filters_of_a_repository_that_is_off_find_nothing() {
     let unknown = site.get("/equipe/busca?escopo=never&q=").await;
     let gone = site.get(scope).await;
     assert_eq!((gone.status, gone.body), (unknown.status, unknown.body));
+}
+
+const MODULES_PAGE: &str = "/equipe/admin/modulos";
+
+impl Site {
+    /// Sends the form of the preview, with the token of the session.
+    async fn switch(&self, on: &str, row_version: i64) -> Answer {
+        let page = self.get(MODULES_PAGE).await.body;
+        let csrf = page.split_once("name=\"csrf\" value=\"").unwrap().1;
+        let csrf = csrf.split_once('"').unwrap().0;
+        let form = format!("csrf={csrf}&modulo=repository&ligar={on}&row_version={row_version}");
+        self.send("POST", MODULES_PAGE, &self.admin, &form).await
+    }
+}
+
+/// The library switches a module by the page, with no restart (items 21 to 26).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_library_switches_a_module_on_the_page() {
+    let site = site().await;
+    let deposit = site.address("/repository/{deposit}");
+    let list = site.get(MODULES_PAGE).await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    for said in [
+        "Digital repository",
+        "As every library starts.",
+        "Switch off…",
+    ] {
+        assert!(list.body.contains(said), "{said}: {}", list.body);
+    }
+    // Asking changes nothing, and says what would change.
+    let asked = site.get(&format!("{MODULES_PAGE}?modulo=repository")).await;
+    for said in [
+        "1 published deposit leaves the portal",
+        "keeps 0 drafts and 1 file.",
+        "Nothing is deleted.",
+        "name=\"row_version\" value=\"0\"",
+        "name=\"ligar\" value=\"nao\"",
+    ] {
+        let body = asked.body.replace(['\u{2068}', '\u{2069}'], "");
+        assert!(body.contains(said), "{said}: {body}");
+    }
+    assert_eq!(site.get(&deposit).await.status, StatusCode::OK);
+
+    let done = site.switch("nao", 0).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    assert_eq!(site.get(&deposit).await.status, StatusCode::NOT_FOUND);
+    let told = site.get(&format!("{MODULES_PAGE}?feito=repository")).await;
+    assert!(told.body.contains("is off."), "{}", told.body);
+    assert!(told.body.contains("Switch on…"), "{}", told.body);
+
+    // From a page opened before: how it is now, and the version to decide again.
+    let stale = site.switch("nao", 0).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert!(stale.body.contains("after you opened the page"));
+    assert!(stale.body.contains("name=\"row_version\" value=\"1\""));
+    let already = site.switch("nao", 1).await;
+    assert_eq!(already.status, StatusCode::CONFLICT);
+    assert!(already.body.contains("was already off"));
+    for wrong in [
+        site.switch("talvez", 1).await,
+        site.send(
+            "POST",
+            MODULES_PAGE,
+            &site.admin,
+            "modulo=repository&ligar=sim&row_version=1",
+        )
+        .await,
+    ] {
+        assert!(wrong.status.is_client_error(), "{}", wrong.status);
+    }
+    assert!(!site.modules.is_on(Module::Repository));
+
+    let done = site.switch("sim", 1).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    assert_eq!(site.get(&deposit).await.status, StatusCode::OK);
+
+    // Both are in the History, by who did them, and nothing refused is.
+    let history = site.get(&format!("{MODULES_PAGE}/historico")).await;
+    assert_eq!(history.status, StatusCode::OK);
+    let body = history.body.replace(['\u{2068}', '\u{2069}'], "");
+    for said in ["switched off", "switched on"] {
+        assert_eq!(body.matches(said).count(), 1, "{said}: {body}");
+    }
+    assert!(body.contains("fictional-admin"), "{body}");
+}
+
+/// Without the permission, the page explains (item 24).
+#[tokio::test(flavor = "multi_thread")]
+async fn who_may_not_switch_modules_is_told_why() {
+    let site = site().await;
+    tokio::task::block_in_place(|| {
+        let create = WriteCommand::Staff(StaffCommand::Create {
+            login: "fictional-cataloger".into(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::Cataloguing].into(),
+        });
+        site.store.submit(create).unwrap().wait().unwrap();
+    });
+    let cataloger = site.sign_in("fictional-cataloger").await;
+    for method in ["GET", "POST"] {
+        let form = "csrf=x&modulo=repository&ligar=nao&row_version=0";
+        let answer = site.send(method, MODULES_PAGE, &cataloger, form).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{method}");
+        let visitor = site.send(method, MODULES_PAGE, "", form).await;
+        assert_eq!(visitor.status, StatusCode::SEE_OTHER, "{method}");
+    }
+    assert!(site.modules.is_on(Module::Repository));
+}
+
+/// Every module of the registry has its texts in both languages.
+#[test]
+fn every_module_has_its_texts() {
+    for language in ["en", "pt-BR"] {
+        let texts = std::fs::read_to_string(format!(
+            "{}/../elzevir-web-templates/locales/{language}/main.ftl",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap();
+        for info in MODULES {
+            let name = format!("module-{}", info.key.replace('_', "-"));
+            for key in [name.clone(), format!("{name}-about")] {
+                assert!(texts.contains(&format!("\n{key} = ")), "{language}: {key}");
+            }
+        }
+    }
 }

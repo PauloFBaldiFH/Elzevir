@@ -36,11 +36,13 @@ pub(crate) async fn look_up(state: &AppState, created: Created) -> Vec<Candidate
     let listing = Arc::clone(&state.inner.staff_ports.listing);
     let index = Arc::clone(&state.inner.opac.index);
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let lone = state.lone_works.clone();
     let found = tokio::task::spawn_blocking(move || {
         let sources = Sources {
             listing: &*listing,
             index: &*index,
             catalog: &*catalog,
+            lone: lone.as_deref(),
         };
         match &created {
             Created::Family(record) => candidates(sources, Creating::Family(record)),

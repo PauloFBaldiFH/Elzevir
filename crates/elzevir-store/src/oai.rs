@@ -69,6 +69,12 @@ impl OaiCatalog for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn sends_items(&self) -> Result<bool, OaiUnavailable> {
+        self.readers()
+            .read(crate::harvest_items::sent)
+            .map_err(|error: rusqlite::Error| unavailable(error))
+    }
+
     fn oai_sets(&self) -> Result<Vec<OaiSet>, OaiUnavailable> {
         self.readers()
             .read(crate::oai_sets::sets)

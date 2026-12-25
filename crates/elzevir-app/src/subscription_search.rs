@@ -249,6 +249,7 @@ where
                 | Effect::ReindexOrderLine(_)
                 | Effect::ReindexInvoice(_)
                 | Effect::ReindexAuthority(_)
+                | Effect::ReindexLoneWork(_)
                 | Effect::ReindexPages
                 | Effect::Other => {}
             }

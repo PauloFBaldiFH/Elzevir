@@ -9,6 +9,7 @@ use elzevir_domain::catalog::{IdentifierKind, InstanceId, isbn13};
 use crate::catalog::{CatalogReadError, CatalogReader, NewInstance, NewRecord};
 use crate::instance_move::MoveWork;
 use crate::listing::{CatalogListing, ScanCode, sort_key};
+use crate::lone_works::{self, LoneWorkIndex};
 use crate::search::{SearchIndex, SearchQuery, SearchScope};
 
 /// Most candidates listed (item 32).
@@ -26,12 +27,12 @@ pub enum Likeness {
     SameTitleAndAuthor,
 }
 
-/// A stored Instance the new record may repeat.
+/// A stored Instance the new record may repeat, or a Work that has none yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
-    /// The Instance.
-    pub instance: InstanceId,
-    /// Its title.
+    /// The Instance; `None` for a Work with no Instance (moving.md, item 31).
+    pub instance: Option<InstanceId>,
+    /// Its title, or the Work's.
     pub title: String,
     /// Its date of publication.
     pub date: Option<String>,
@@ -59,6 +60,17 @@ pub struct Sources<'a> {
     pub index: &'a dyn SearchIndex,
     /// The Instances and Works found, as the panel names them.
     pub catalog: &'a dyn CatalogReader,
+    /// The Works with no Instance (docs/specs/catalog/moving.md, item 28).
+    pub lone: Option<&'a dyn LoneWorkIndex>,
+}
+
+impl Sources<'_> {
+    /// The Works with no Instance that have every word of `text`.
+    pub(crate) fn lone_works(self, text: &str) -> Result<Vec<MoveWork>, CatalogReadError> {
+        self.lone.map_or(Ok(Vec::new()), |lone| {
+            lone_works::find(lone, self.catalog, text, HITS)
+        })
+    }
 }
 
 /// The stored records the new one may repeat, at most [`MAX_CANDIDATES`], ISBN ones first
@@ -85,7 +97,7 @@ pub fn candidates(
         };
         if found
             .iter()
-            .any(|c: &Candidate| c.instance == owner.instance)
+            .any(|c: &Candidate| c.instance == Some(owner.instance))
         {
             continue;
         }
@@ -138,7 +150,7 @@ fn same_work(
         }
         let known = found
             .iter()
-            .any(|c| c.instance == hit.instance || c.work.id == hit.work);
+            .any(|c| c.instance == Some(hit.instance) || c.work.id == hit.work);
         if known
             || !same_title(&record.work_title, &hit.title)
             || !same_author(contributor, hit.main_contributor.as_deref())
@@ -150,6 +162,22 @@ fn same_work(
             hit.instance,
             Likeness::SameTitleAndAuthor,
         )?);
+    }
+    for work in sources.lone_works(&text)? {
+        if found.len() == MAX_CANDIDATES {
+            break;
+        }
+        if same_title(&record.work_title, &work.title)
+            && same_author(contributor, work.agent.as_deref())
+        {
+            found.push(Candidate {
+                instance: None,
+                title: work.title.clone(),
+                date: None,
+                work,
+                likeness: Likeness::SameTitleAndAuthor,
+            });
+        }
     }
     Ok(())
 }
@@ -170,7 +198,7 @@ fn named(
     likeness: Likeness,
 ) -> Result<Option<Candidate>, CatalogReadError> {
     Ok(catalog.moving_instance(instance)?.map(|stored| Candidate {
-        instance,
+        instance: Some(instance),
         title: stored.title,
         date: stored.date,
         work: stored.from,
