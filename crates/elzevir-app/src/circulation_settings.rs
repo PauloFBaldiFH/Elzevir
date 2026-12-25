@@ -815,6 +815,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::TitleHoldFee => named_by(policy.title_hold_fee(), TitleHoldFee::koha_name),
         ChoiceKey::HoldsPerItem => whole(policy.holds_per_item()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
+        ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
+        ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),

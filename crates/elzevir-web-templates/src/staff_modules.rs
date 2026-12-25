@@ -16,6 +16,8 @@ pub struct ModuleSwitchForm {
     pub on: bool,
     /// The version read; 0 while the library never chose.
     pub row_version: i64,
+    /// The page where what stops it is settled, with the words of the link.
+    pub way: Option<(&'static str, String)>,
     /// The button.
     pub button: String,
 }

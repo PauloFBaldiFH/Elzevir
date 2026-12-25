@@ -60,6 +60,8 @@ pub struct PermissionBox {
     pub about: String,
     /// Whether it is ticked.
     pub checked: bool,
+    /// Whether it is of a module that is off: the form keeps it, and shows nothing.
+    pub hidden: bool,
 }
 
 /// One staff account and the profiles it may follow.

@@ -1537,6 +1537,9 @@ const MIGRATIONS: &[&str] = &[
     // 386: the holds for each Item above which a queue is long (policy-choices.md, item 74), a
     // column added by `circulation_settings::add_holds_per_item_column`.
     "",
+    // 387: the permission of the offline desks (circulation/offline.md, item 28); their two
+    // choices are columns that `circulation_settings::add_offline_columns` adds when missing.
+    include_str!("offline_module.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1813,6 +1816,8 @@ const HOLD_FEES_VERSION: i64 = 383;
 const PATRON_SUGGESTIONS_VERSION: i64 = 385;
 /// The migration that adds the holds for each Item above which a queue is long (W4-01).
 const HOLDS_PER_ITEM_VERSION: i64 = 386;
+/// The migration of the choices about offline desks.
+const OFFLINE_CHOICES_VERSION: i64 = 387;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1843,6 +1848,15 @@ pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
          PRAGMA temp_store = MEMORY;",
     )?;
     migrate(&mut connection)?;
+    Ok(connection)
+}
+
+/// A new database with the first `version` migrations only, as the program of that time left it.
+#[cfg(test)]
+pub(crate) fn open_as_of(path: &Path, version: i64) -> Result<Connection, StoreError> {
+    let mut connection = Connection::open(path)?;
+    migrate_range(&mut connection, 0, 60.min(version), true)?;
+    migrate_range(&mut connection, 60, version, true)?;
     Ok(connection)
 }
 
@@ -2232,8 +2246,8 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 
 /// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
 /// items 57 to 61), and of the suggestions of patrons (bar-suggestions.md, item 16)
-/// and of when a hold queue is long (policy-choices.md, item 74), one arm for each migration,
-/// in order.
+/// and of when a hold queue is long (policy-choices.md, item 74), and of the desks without the
+/// server (items 75 and 76 there), one arm for each migration, in order.
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         SESSION_BRANCH_VERSION => {
@@ -2248,6 +2262,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         HOLDS_PER_ITEM_VERSION => {
             crate::circulation_settings::add_holds_per_item_column(connection)?;
         }
+        OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)

@@ -1,0 +1,63 @@
+{# What the desks did without the server (docs/specs/circulation/offline.md, items 29 to 33). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("offline-title") }}{% endblock %}
+{% block content %}
+<div class="registries offline">
+<h1>{{ t.get("offline-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ t.get("offline-hint") }}</p>
+<section aria-labelledby="offline-send">
+<h2 id="offline-send">{{ t.get("offline-send") }}</h2>
+{% if branches.is_empty() %}<p>{{ t.get("staff-reach-nowhere") }}</p>
+{% else %}
+<form method="post" action="/equipe/circulacao/offline" enctype="multipart/form-data" class="registry-row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("offline-where") }} <select name="biblioteca">{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("offline-file") }} <input type="file" name="arquivo" accept=".koc,.xlsx,.ods,.csv,.tsv,.txt" required aria-describedby="offline-file-hint"{% if rows.is_empty() %} autofocus{% endif %}></label>
+  <button type="submit">{{ t.get("offline-check") }}</button>
+</form>
+<p class="form-hint" id="offline-file-hint">{{ t.get("offline-file-hint") }} <a href="/equipe/circulacao/offline/planilha">{{ t.get("offline-blank") }}</a></p>
+{% endif %}
+</section>
+<section aria-labelledby="offline-waiting">
+<h2 id="offline-waiting">{{ t.get("offline-waiting") }}</h2>
+<form method="get" action="/equipe/circulacao/offline" class="waiting-filter">
+  <label>{{ t.get("offline-branch") }} <select name="biblioteca">{% if every %}<option value="">{{ t.get("waiting-every-branch") }}</option>{% endif %}{% for branch in at %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("loan-notes-filter") }}</button>
+</form>
+<p class="muted">{{ status }}</p>
+{% if !rows.is_empty() %}
+<div class="table-scroll">
+<table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("offline-when") }}</th><th scope="col">{{ t.get("offline-act") }}</th><th scope="col">{{ t.get("offline-card") }}</th><th scope="col">{{ t.get("offline-what") }}</th><th scope="col">{{ t.get("offline-why") }}</th></tr></thead>
+  <tbody>
+  {% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}"{% if loop.first %} autofocus{% endif %}>{{ row.when }}</a></th><td>{{ row.act }}</td><td>{{ row.card }}</td><td>{{ row.what }}</td><td>{% for wait in row.waits %}<div>{{ wait }}</div>{% endfor %}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% if turn.previous_url.is_some() || turn.next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("offline-waiting-pages") }}">
+{% if let Some(url) = turn.previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+{% if let Some(url) = turn.next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}
+</section>
+<section aria-labelledby="offline-files">
+<h2 id="offline-files">{{ t.get("offline-files") }}</h2>
+<p class="muted">{{ files_status }}</p>
+{% if !files.is_empty() %}
+<div class="table-scroll">
+<table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("offline-number") }}</th><th scope="col">{{ t.get("offline-sent") }}</th><th scope="col">{{ t.get("offline-branch") }}</th><th scope="col">{{ t.get("offline-lines") }}</th><th scope="col">{{ t.get("offline-state") }}</th></tr></thead>
+  <tbody>
+  {% for file in files %}<tr><th scope="row"><a href="{{ file.href }}">{{ file.number }}</a></th><td>{{ file.sent }}</td><td>{{ file.branch }}</td><td>{{ file.read }}</td><td>{{ file.state }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% if files_turn.previous_url.is_some() || files_turn.next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("offline-files-pages") }}">
+{% if let Some(url) = files_turn.previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+{% if let Some(url) = files_turn.next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}
+</section>
+</div>
+{% endblock %}

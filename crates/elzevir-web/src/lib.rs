@@ -213,6 +213,7 @@ mod notice_center;
 mod notice_preview;
 mod notice_rules;
 mod oai;
+mod offline;
 mod opac;
 mod opac_account;
 mod opac_discharges;
@@ -716,6 +717,9 @@ pub struct AppState {
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
 }
 
+/// How many reports run at once for the staff. The last place is never of a schedule.
+const REPORT_PLACES: usize = 2;
+
 /// What a request reads in the language of whoever asks, and what it shares with every
 /// other (docs/specs/opac/language.md, item 8).
 struct Inner {
@@ -812,7 +816,7 @@ impl Shared {
             sessions: Sessions::new(config.session_idle),
             patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
             api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
-            report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            report_slots: Arc::new(tokio::sync::Semaphore::new(REPORT_PLACES)),
             public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
@@ -2713,6 +2717,7 @@ fn block_routes() -> Router<AppState> {
         .merge(titles_to_catalog::routes())
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
+        .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
         .merge(module_pages::routes())

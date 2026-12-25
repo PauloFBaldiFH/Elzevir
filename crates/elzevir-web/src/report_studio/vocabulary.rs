@@ -9,6 +9,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::reports::definition::{Answer, Choice};
 use elzevir_app::reports::model::{DayPart, EntityId, Field, Kind};
 use elzevir_app::reports::{ReportError, ReportReader};
@@ -188,7 +189,8 @@ pub(super) async fn vocabulary(State(state): State<AppState>, headers: HeaderMap
     let own = state.clone();
     let Ok(Ok(data)) = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        write(&own.inner.i18n, reader.as_ref(), &account.permissions)
+        let may = (&account.permissions, &own.module_switches());
+        write(&own.inner.i18n, reader.as_ref(), may)
     })
     .await
     else {
@@ -205,7 +207,7 @@ pub(super) async fn vocabulary(State(state): State<AppState>, headers: HeaderMap
 fn write(
     t: &I18n,
     reader: &dyn ReportReader,
-    permissions: &BTreeSet<Permission>,
+    (permissions, modules): (&BTreeSet<Permission>, &ModuleSwitches),
 ) -> Result<Value, ReportError> {
     let mut offered = Vec::new();
     let open: Vec<_> = (EntityId::ALL.into_iter())
@@ -214,7 +216,7 @@ fn write(
     let order: Vec<_> = open.iter().map(|id| id.entity().name).collect();
     let entities: Map<_, _> = (open.into_iter())
         .map(|id| {
-            let entity = entity(t, id, permissions, &mut offered);
+            let entity = entity(t, id, (permissions, modules), &mut offered);
             (id.entity().name.to_owned(), entity)
         })
         .collect();
@@ -290,9 +292,13 @@ pub(super) fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
     needs.is_empty() || needs.iter().any(|needed| permissions.contains(needed))
 }
 
-/// Whether the account can read this field.
-pub(super) fn visible(field: &Field, permissions: &BTreeSet<Permission>) -> bool {
-    field.exposure.open_to(permissions)
+/// Whether the account can read this field, and the library has the module it belongs to.
+pub(super) fn visible(
+    field: &Field,
+    permissions: &BTreeSet<Permission>,
+    modules: &ModuleSwitches,
+) -> bool {
+    field.module.is_none_or(|module| modules.is_on(module)) && field.exposure.open_to(permissions)
 }
 
 /// The place of a list among the ones offered, where it goes once.
@@ -308,12 +314,12 @@ fn place(offered: &mut Vec<Choice>, choice: Choice) -> usize {
 fn entity(
     t: &I18n,
     id: EntityId,
-    permissions: &BTreeSet<Permission>,
+    (permissions, modules): (&BTreeSet<Permission>, &ModuleSwitches),
     offered: &mut Vec<Choice>,
 ) -> Value {
     let entity = id.entity();
     let fields: Vec<_> = (entity.fields.iter())
-        .filter(|field| visible(field, permissions))
+        .filter(|field| visible(field, permissions, modules))
         .map(|field| {
             json!({
                 "name": field.name,
