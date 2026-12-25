@@ -1151,7 +1151,7 @@ mod field_explorer {
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
-            if !shown.contains(&m.get("folder-loading")) {
+            if !shown.contains(&m.get("folder-loading")) && !explorer.is_finding_places() {
                 return (shown, scene);
             }
             std::thread::yield_now();
