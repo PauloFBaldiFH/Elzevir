@@ -183,7 +183,7 @@ pub(crate) async fn read_card(
 ) -> Result<CardRead, Box<Response>> {
     let (desk, code) = (Arc::clone(patrons), code.to_owned());
     let read = tokio::task::spawn_blocking(move || {
-        let holder = card_holder(desk.as_ref(), &code);
+        let holder = card_holder(desk.as_ref(), actor, &code);
         if holder.is_some_and(|holder| holder != served) {
             log_end(desk.as_ref(), actor, served)?;
         }

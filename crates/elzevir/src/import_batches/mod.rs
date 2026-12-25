@@ -25,6 +25,7 @@ mod expiry;
 mod item_index;
 mod link_index;
 mod relations;
+mod row_index;
 mod scratch;
 mod source_set;
 mod table_set;
@@ -548,6 +549,7 @@ impl Batches {
         scratch::remove(&dir)?;
         item_index::remove(&dir)?;
         link_index::remove(&dir)?;
+        row_index::remove(&dir)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
             return Err("unexpected batch files prevented cleanup".into());
         }
@@ -794,6 +796,10 @@ fn size(dir: &Dir) -> Result<u64, String> {
         }
         if name == link_index::DIRECTORY {
             length = length.saturating_add(link_index::size(dir)?);
+            continue;
+        }
+        if let Some(index) = row_index::named(&name) {
+            length = length.saturating_add(row_index::size(dir, index)?);
             continue;
         }
         let review_file = name == READER_LOCK || name == CANCEL_READ;
