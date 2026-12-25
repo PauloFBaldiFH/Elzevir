@@ -14,6 +14,7 @@ use serde::Serialize;
 use tokio::sync::oneshot;
 
 use crate::cached::CachedStatements;
+use crate::window::{Place, Window};
 use crate::{CommandFailed, StoreConfig, StoreError, SubmitError};
 
 /// Applies typed commands to the database. Implemented once per application, by the layer
@@ -216,6 +217,8 @@ struct Request<H: CommandHandler> {
     /// The staff account the command comes from; `None` for imports and the command line.
     actor: Option<i64>,
     reply: oneshot::Sender<Outcome<H>>,
+    /// The place of bulk work it holds while it waits; `None` for the desk and the forms.
+    place: Option<Place>,
 }
 
 /// Owns the queue sender and the writer thread.
@@ -223,6 +226,7 @@ pub(crate) struct WriterHandle<H: CommandHandler> {
     queue: Option<SyncSender<Request<H>>>,
     thread: Option<JoinHandle<Result<(), StoreError>>>,
     watch: Arc<QueueWatch>,
+    window: Arc<Window>,
 }
 
 impl<H: CommandHandler> WriterHandle<H> {
@@ -264,6 +268,7 @@ impl<H: CommandHandler> WriterHandle<H> {
             queue: Some(queue),
             thread: Some(thread),
             watch,
+            window: Window::of(config.bulk_window.get()),
         })
     }
 
@@ -284,6 +289,7 @@ impl<H: CommandHandler> WriterHandle<H> {
             command,
             actor,
             reply,
+            place: None,
         });
         match sent {
             Ok(()) => {
@@ -305,18 +311,21 @@ impl<H: CommandHandler> WriterHandle<H> {
 }
 
 impl<H: CommandHandler> WriterHandle<H> {
+    /// Queues a command of bulk work when one of the window's places is free.
     pub(crate) fn submit_waiting(
         &self,
         actor: Option<i64>,
         command: H::Command,
     ) -> Result<Pending<H>, SubmitError> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
+        let place = self.window.enter();
         let (reply, receiver) = oneshot::channel();
         let waiting = self.watch.entering();
         let request = Request {
             command,
             actor,
             reply,
+            place: Some(place),
         };
         if queue.send(request).is_err() {
             self.watch.left();
@@ -358,15 +367,11 @@ fn run<H: CommandHandler>(
     watch: &QueueWatch,
 ) -> Result<(), StoreError> {
     while let Ok(first) = requests.recv() {
-        watch.left();
         let mut batch = Vec::with_capacity(max_batch);
-        batch.push(first);
+        take(first, &mut batch, watch);
         while batch.len() < max_batch {
             match requests.try_recv() {
-                Ok(next) => {
-                    watch.left();
-                    batch.push(next);
-                }
+                Ok(next) => take(next, &mut batch, watch),
                 Err(_) => break,
             }
         }
@@ -382,6 +387,17 @@ fn run<H: CommandHandler>(
     } else {
         Err(StoreError::CheckpointBusy)
     }
+}
+
+/// Moves a command from the queue to the batch, which frees its place in the window.
+fn take<H: CommandHandler>(
+    mut request: Request<H>,
+    batch: &mut Vec<Request<H>>,
+    watch: &QueueWatch,
+) {
+    watch.left();
+    drop(request.place.take());
+    batch.push(request);
 }
 
 /// Writes down the commands refused since the last time. When it cannot, they stay to be

@@ -13,6 +13,9 @@ use jiff::tz::TimeZone;
 pub struct StoreConfig {
     /// Commands that may wait in the writer queue before [`crate::SubmitError::Busy`].
     pub queue_capacity: NonZeroUsize,
+    /// Commands of bulk work that may wait in that queue at once, all of it together
+    /// (docs/performance/t-med-01-writer-queue.md). A desk waits behind at most these.
+    pub bulk_window: NonZeroUsize,
     /// Most commands the writer commits in one transaction.
     pub max_batch: NonZeroUsize,
     /// Read-only connections in the pool.
@@ -32,6 +35,7 @@ impl Default for StoreConfig {
     fn default() -> Self {
         Self {
             queue_capacity: NonZeroUsize::new(1024).unwrap_or(NonZeroUsize::MIN),
+            bulk_window: NonZeroUsize::new(8).unwrap_or(NonZeroUsize::MIN),
             max_batch: NonZeroUsize::new(256).unwrap_or(NonZeroUsize::MIN),
             readers: NonZeroUsize::new(4).unwrap_or(NonZeroUsize::MIN),
             circulation: CirculationFile::default(),
