@@ -1,0 +1,29 @@
+{% extends "staff_base.html" %}
+{% import "report_lines.html" as shared %}
+{% block title %}{{ name }} · {{ t.get("report-kept-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="{{ run_again }}">{{ t.get("report-kept-open-report") }}</a></nav>
+<h1>{{ name }}</h1>
+{% if !about.is_empty() %}<p>{{ about }}</p>{% endif %}
+{% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
+{% if !answers.is_empty() %}<h2 id="kept-answers">{{ t.get("report-kept-answers") }}</h2>
+<dl aria-labelledby="kept-answers">{% for (question, given) in answers %}<dt>{{ question }}</dt>
+{% for answer in given %}<dd>{{ answer }}</dd>{% endfor %}
+{% endfor %}</dl>{% endif %}
+{% if !typed.is_empty() %}<form method="post" action="{{ run_again }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% for (field, value) in typed %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endfor %}
+<button>{{ t.get("report-kept-run-again") }}</button>
+</form>{% endif %}
+{% if let Some(result) = result %}
+{% call shared::lines(result, csrf, action, t) %}{% endcall %}
+{% endif %}
+{% if may_delete %}<details><summary>{{ t.get("report-kept-delete") }}</summary>
+<p>{{ t.get("report-kept-delete-about") }}</p>
+<form method="post" action="{{ action }}/apagar">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button>{{ t.get("report-kept-delete-now") }}</button>
+</form></details>{% endif %}
+</div>
+{% endblock %}

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::reports::behind::Key;
 use elzevir_app::reports::compiler::{
     Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
-    compile_across, names,
+    compile_across, compile_traced, names,
 };
 use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::model::{CodeList, EntityId};
@@ -27,6 +27,34 @@ use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
 use crate::funds::may_name;
 use crate::staff_profiles::{Standing, standing};
+
+/// What a report is read for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum For {
+    Page,
+    File,
+    /// To be kept: each line also says which patrons are behind its personal fields.
+    Keeping,
+}
+
+/// What an account may read now.
+pub(super) struct Granted {
+    pub(super) permissions: BTreeSet<Permission>,
+    pub(super) branches: Vec<BranchId>,
+    /// Their names, in the same order.
+    pub(super) names: Vec<String>,
+    pub(super) funds: Vec<FundId>,
+}
+
+impl Granted {
+    pub(super) fn access(&self) -> Access<'_> {
+        Access {
+            branches: &self.branches,
+            permissions: &self.permissions,
+            funds: &self.funds,
+        }
+    }
+}
 
 /// The caller owns this dedicated reader, so its deadline cannot affect pooled reads.
 pub(super) fn page(
@@ -49,10 +77,10 @@ pub(super) fn page_with(
     reading(
         db,
         operator,
-        false,
+        For::Page,
         asked.filled,
         limit,
-        |tx, query, (heads, stored), branches| {
+        |tx, query, (heads, stored), granted| {
             let most = asked.most.min(MAX_PAGE);
             let (page, keys) = keyed(tx, query, &query.lines(asked.skip, most))?;
             // The first page often has every line of the chart.
@@ -79,7 +107,7 @@ pub(super) fn page_with(
                     lines: keys,
                     heads: stored,
                 },
-                branches: query.of_branches().then_some(branches),
+                branches: query.of_branches().then_some(granted.names),
                 personal: query.personal().to_vec(),
             })
         },
@@ -87,7 +115,7 @@ pub(super) fn page_with(
 }
 
 /// How many lines there are, and what their columns come to when the report has totals.
-fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Totals>)> {
+pub(super) fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Totals>)> {
     let statement = query.total();
     let mut prepared = db.prepare(&statement.sql)?;
     let width = prepared.column_count();
@@ -134,20 +162,27 @@ pub(super) fn listed(
     most: u64,
     limit: Duration,
 ) -> Result<Listed, RunError> {
-    reading(db, operator, false, numbered, limit, |tx, query, _, _| {
-        let mut numbers = Vec::new();
-        read(tx, &query.lines(0, most), |line| {
-            if let Some(Some(Cell::Integer(number))) = line.last() {
-                numbers.push(*number);
-            }
-            ControlFlow::Continue(())
-        })?;
-        Ok(Listed {
-            numbers,
-            total: totals(tx, query)?.0,
-            personal: query.personal().to_vec(),
-        })
-    })
+    reading(
+        db,
+        operator,
+        For::Page,
+        numbered,
+        limit,
+        |tx, query, _, _| {
+            let mut numbers = Vec::new();
+            read(tx, &query.lines(0, most), |line| {
+                if let Some(Some(Cell::Integer(number))) = line.last() {
+                    numbers.push(*number);
+                }
+                ControlFlow::Continue(())
+            })?;
+            Ok(Listed {
+                numbers,
+                total: totals(tx, query)?.0,
+                personal: query.personal().to_vec(),
+            })
+        },
+    )
 }
 
 /// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
@@ -162,7 +197,7 @@ pub(super) fn visit(
     reading(
         db,
         operator,
-        true,
+        For::File,
         filled,
         limit,
         |tx, query, (heads, _), _| {
@@ -225,16 +260,6 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// What the account that runs a report may read.
-pub(super) struct Account {
-    pub(super) permissions: BTreeSet<Permission>,
-    pub(super) branches: Vec<BranchId>,
-    /// The names of the branches, in their order.
-    pub(super) names: Vec<String>,
-    /// The funds it may use.
-    pub(super) funds: Vec<FundId>,
-}
-
 /// Why an account runs nothing.
 pub(super) enum Closed {
     NotAllowed,
@@ -247,7 +272,7 @@ pub(super) fn account(
     db: &Connection,
     operator: StaffId,
     may: impl Fn(&BTreeSet<Permission>) -> bool,
-) -> Result<Account, Closed> {
+) -> Result<Granted, Closed> {
     let standing =
         standing(db, operator.0).map_err(|error| Closed::Unavailable(error.to_string()))?;
     let Standing::Active(permissions) = standing else {
@@ -261,7 +286,7 @@ pub(super) fn account(
         .into_iter()
         .unzip();
     let funds = usable_funds(db, operator, &permissions).map_err(Closed::Database)?;
-    Ok(Account {
+    Ok(Granted {
         permissions,
         branches,
         names,
@@ -269,15 +294,32 @@ pub(super) fn account(
     })
 }
 
-/// Reads a report as this account may, all of it at one instant, until the deadline. With
-/// `export` it leaves as a file.
-fn reading<T>(
-    db: &mut Connection,
+/// What this account may read now, if it runs reports.
+pub(super) fn granted(
+    db: &Connection,
     operator: StaffId,
     export: bool,
+) -> Result<Granted, RunError> {
+    account(db, operator, |held| {
+        held.contains(&Permission::StaffInterface)
+            && may_run(held)
+            && (!export || held.contains(&Permission::ReportExport))
+    })
+    .map_err(|error| match error {
+        Closed::NotAllowed => RunError::NotAllowed,
+        Closed::Unavailable(error) => RunError::Unavailable(error),
+        Closed::Database(error) => RunError::Unavailable(error.to_string()),
+    })
+}
+
+/// Reads a report as this account may, all of it at one instant, until the deadline.
+pub(super) fn reading<T>(
+    db: &mut Connection,
+    operator: StaffId,
+    what: For,
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query, (Heads, Key), Vec<String>) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, (Heads, Key), Granted) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -301,40 +343,25 @@ fn reading<T>(
         .map_err(failed)?;
     // What the account may read and what it reads are of one instant.
     let tx = db.transaction().map_err(failed)?;
-    let Account {
-        permissions,
-        branches,
-        names,
-        funds,
-    } = account(&tx, operator, |held| {
-        held.contains(&Permission::StaffInterface)
-            && may_run(held)
-            && (!export || held.contains(&Permission::ReportExport))
-    })
-    .map_err(|error| match error {
-        Closed::NotAllowed => RunError::NotAllowed,
-        Closed::Unavailable(error) => RunError::Unavailable(error),
-        Closed::Database(error) => failed(error),
-    })?;
-    let access = Access {
-        branches: &branches,
-        permissions: &permissions,
-        funds: &funds,
-    };
+    let granted = granted(&tx, operator, what == For::File)?;
+    let access = granted.access();
     let mut query = compile(filled, access)?;
-    let mut across_it = (Heads::new(), Key::new());
-    if let Some(across) = query.across() {
-        let (values, cells): (Vec<_>, Heads) = heads(&tx, &across.heads)
+    let mut shown = Heads::new();
+    let mut across = Vec::new();
+    if let Some(columns) = query.across() {
+        (across, shown) = heads(&tx, &columns.heads)
             .map_err(failed)?
             .into_iter()
             .unzip();
-        if values.len() > across.most {
-            return Err(RunError::TooWide { most: across.most });
+        if across.len() > columns.most {
+            return Err(RunError::TooWide { most: columns.most });
         }
-        query = compile_across(filled, access, &values)?;
-        across_it = (cells, values);
+        query = compile_across(filled, access, &across)?;
     }
-    read(&tx, &query, across_it, names).map_err(failed)
+    if what == For::Keeping {
+        query = compile_traced(filled, access, &across)?;
+    }
+    read(&tx, &query, (shown, across), granted).map_err(failed)
 }
 
 /// Each value of the field across, as it is stored and as it is shown.
@@ -391,7 +418,7 @@ pub(super) fn choices(db: &Connection, list: CodeList) -> rusqlite::Result<Vec<(
     Ok(choices)
 }
 
-fn read(
+pub(super) fn read(
     db: &Connection,
     statement: &Statement,
     mut visit: impl FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
