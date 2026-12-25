@@ -1,3 +1,6 @@
+-- Undo migration 361 (the permission to see the patrons of other branches).
+DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
+DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
 -- Undo migration 360 (the reports on the manager's page).
 DROP TABLE report_pins;
 -- Undo migration 359 (the results of reports that are kept).

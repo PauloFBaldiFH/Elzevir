@@ -1464,6 +1464,8 @@ const MIGRATIONS: &[&str] = &[
          revision INTEGER NOT NULL,
          FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
      ) STRICT;",
+    // 361: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
+    include_str!("other_branch_patrons.sql"),
 ];
 
 /// The migration that creates `match_keys`.
