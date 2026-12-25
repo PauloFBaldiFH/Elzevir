@@ -402,15 +402,19 @@ async function check(name, browser, base, dir) {
   // The due date is told before any reading.
   assert.match(await desk.page.locator("#checkout-due").textContent(), /^Livro: due \d{4}-\d\d-\d\d$/, `${name}: the due date before the checkout`);
   await refusedAsListed(desk.page, first, `${name}, desk`);
-  assert.equal(await desk.page.locator("button[value^='except:']").count(), 0, `${name}: no exception button`);
-  const forged = await desk.page.evaluate(async (code) => {
+  // The exception asks who authorizes it, and nobody without the permission can (desk-exceptions.md, items 39 and 40).
+  assert.equal(await desk.page.locator("[name=authorizer_password]").count(), 1, `${name}: who authorizes is asked for`);
+  const forge = (login, secret) => desk.page.evaluate(async ([code, login, secret]) => {
     const form = document.getElementById("checkout-barcode").form;
     const body = new URLSearchParams(new FormData(form));
     body.set("op", `except:${code}`);
     body.set("exception_note", "forged");
+    body.set("authorizer_login", login);
+    body.set("authorizer_password", secret);
     return (await fetch(form.action, { method: "POST", body })).text();
-  }, first);
-  assert.match(forged, /does not have the Desk exceptions permission/, `${name}: the server refuses a forged exception`);
+  }, [first, login, secret]);
+  assert.match(await forge("", ""), /the username and the password of who authorizes the exception are missing/, `${name}: the server refuses an exception nobody authorizes`);
+  assert.match(await forge("desk", password), /desk does not have the Desk exceptions permission/, `${name}: the server refuses who has no permission`);
   assert.equal(loans(dir), 0, `${name}: nothing was lent`);
   await desk.context.close();
 
@@ -418,6 +422,7 @@ async function check(name, browser, base, dir) {
   const { context, page, records } = await open(browser, base, "senior", OWING.card);
   await refusedAsListed(page, first, `${name}, senior`);
   await until(page, async () => (await focus(page)).id === "exception-note", "the focus in the exception's reason");
+  assert.equal(await page.locator("[name=authorizer_password]").count(), 0, `${name}: who has the permission authorizes alone`);
   assert.match(await page.locator(".desk-exception .due-awaiting").textContent(), /^Due \d{4}-\d\d-\d\d$/, `${name}: the due date of the Item that waits`);
   await page.click(`button[value='except:${first}']`);
   await until(page, async () => (await notices(page)).some((text) => /Write the reason/.test(text)), "the reason asked for");

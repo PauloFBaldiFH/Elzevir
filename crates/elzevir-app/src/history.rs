@@ -560,6 +560,7 @@ fn reported(command: &RecordReportCommand) -> Change {
     match command {
         RecordReportCommand::Report(_) => Change::MistakeReported,
         RecordReportCommand::Solve { solved, .. } => Change::ReportSolved { solved: *solved },
+        RecordReportCommand::MigrateKoha(_) => Change::Other,
     }
 }
 

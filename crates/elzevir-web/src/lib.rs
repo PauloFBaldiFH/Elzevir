@@ -216,6 +216,7 @@ mod notice_preview;
 mod notice_rules;
 mod oai;
 mod offline;
+mod on_the_spot;
 mod opac;
 mod opac_account;
 mod opac_closed;

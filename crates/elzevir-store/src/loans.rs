@@ -358,7 +358,7 @@ fn check_exception(
     let Some(exception) = &request.exception else {
         return Err(refused(CheckoutRefusal::NeedsException(confirm.to_vec())));
     };
-    if !crate::desk_exceptions::may_open(connection, actor)? {
+    if !crate::desk_exceptions::allowed(connection, (actor, Some(request.desk)), Some(exception))? {
         return Err(refused(CheckoutRefusal::ExceptionNotPermitted(
             confirm.to_vec(),
         )));

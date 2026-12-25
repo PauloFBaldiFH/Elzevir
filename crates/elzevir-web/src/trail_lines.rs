@@ -585,19 +585,27 @@ fn done_text(
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,
 /// item 14), or an undone checkout with why (checkout.md, item 42): the reason as it was
-/// named then, and what the desk wrote. `key` is the sentence, and with `-note` the one
-/// that has both.
+/// named then, what the desk wrote, and who authorized it there when that was another account
+/// (item 41). `key` is the sentence, and with `-note` the one that has both.
 fn exception_text(t: &I18n, key: &str, exception: DeskException) -> String {
+    let authorized = exception
+        .authorized_by
+        .as_ref()
+        .map(|by| t.get_with("trail-desk-exception-authorized", "login", &by.login));
     let reason = exception
         .reason
         .map_or_else(|| exception.note.clone(), |reason| reason.name);
-    if exception.note.is_empty() || reason == exception.note {
+    let why = if exception.note.is_empty() || reason == exception.note {
         t.get_with(key, "reason", &reason)
     } else {
         t.get_texts(
             &format!("{key}-note"),
             &[("reason", &reason), ("note", &exception.note)],
         )
+    };
+    match authorized {
+        Some(authorized) => format!("{why} {authorized}"),
+        None => why,
     }
 }
 

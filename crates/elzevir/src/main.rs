@@ -86,6 +86,7 @@ mod koha_statuses_cli;
 mod koha_suggestions_cli;
 mod koha_switch_preview_cli;
 mod koha_switch_report_cli;
+mod koha_tickets_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
 mod late_issues_run;

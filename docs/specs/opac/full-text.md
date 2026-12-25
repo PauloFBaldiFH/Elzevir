@@ -17,6 +17,11 @@ A specialized library pays for journals and databases that open only from inside
 9. A resolver's address with a query of its own (`?sid=…`) keeps it.
 10. **Where it is set**: "Full text by subscription" on the Appearance page, with its permission and its History. A change shows at the next request.
 
+### Switching from Koha
+
+11. While `OPACShowOpenURL` is on, `OpenURLResolverURL` becomes the resolver and `OpenURLText` its words, without them when they pass 60 characters. An address that is not of the web is left out, and the report of the switch says so.
+12. The resolver is offered for every kind of title: `OPACOpenURLItemTypes` has codes of item types, which say nothing of the content here. The report of the switch asks to choose the kinds.
+
 ## 2. Refusals
 
 1. An address that is not of the web, or longer than 500 characters.

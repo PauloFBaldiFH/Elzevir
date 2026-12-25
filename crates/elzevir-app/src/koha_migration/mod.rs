@@ -78,6 +78,7 @@ mod shelf_rules;
 mod source_servers;
 mod staff;
 mod suggestions;
+mod tickets;
 mod transfer_limits;
 mod transfers;
 mod uploads;
@@ -211,6 +212,7 @@ pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
     KohaSuggestionsMigrated, SuggestionLeftover, SuggestionsRead,
 };
+pub use tickets::{KohaTicket, KohaTickets, KohaTicketsMigrated};
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};
 pub use uploads::{
@@ -766,6 +768,8 @@ pub struct KohaPlan {
     pub subscription_histories: Vec<KohaHistoryRow>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
     pub suggestions: Vec<KohaSuggestionRow>,
+    /// The catalog concerns (record-reports.md, item 19).
+    pub tickets: KohaTickets,
     /// The rows of `currency` (budgets.md, item 7).
     pub currencies: Vec<KohaCurrencyRow>,
     /// The rows of `aqbudgetperiods`, by Koha number (budgets.md, item 22).
@@ -969,6 +973,7 @@ pub fn plan_with(
     uploads::read(&tables.rows, &mut plan);
     serials(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
+    plan.tickets = tickets::read(&tables.rows);
     acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     labels_and_cards(&tables.rows, &mut plan);

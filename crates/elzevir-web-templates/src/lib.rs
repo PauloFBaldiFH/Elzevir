@@ -517,8 +517,8 @@ pub use staff_past_imports::{
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
-    DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
-    FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
+    DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExceptionFields, ExtraInput,
+    FieldRule, FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection,
     PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
     PatronWarnings, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
