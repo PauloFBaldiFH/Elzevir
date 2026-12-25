@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::order_lines::StoredLine;
 
+pub mod changes;
+pub mod reading;
 #[cfg(test)]
 mod tests;
 
