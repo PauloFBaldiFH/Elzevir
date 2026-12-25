@@ -1497,6 +1497,8 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 372: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
+    // 373: what the desks did while the server was out (circulation/offline.md, item 17).
+    include_str!("offline_lines.sql"),
 ];
 
 /// The migration that creates `match_keys`.
