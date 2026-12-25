@@ -43,6 +43,16 @@ pub enum TableDigits {
 }
 
 impl TableDigits {
+    /// Whether this rule was made for tables of `system`. The PHA rules shorten or refuse
+    /// numbers, so they fit PHA only; keeping the printed number fits every table.
+    #[must_use]
+    pub const fn fits(self, system: super::System) -> bool {
+        matches!(
+            (self, system),
+            (Self::Original, _) | (_, super::System::Pha)
+        )
+    }
+
     fn display(self, number: &str) -> Result<&str, Issue> {
         match (self, number.len()) {
             (Self::Original, _) | (_, 0..=2) | (Self::PhaThree, 3) => Ok(number),
@@ -259,6 +269,13 @@ impl Profile {
         self.table_name == section
             && matches!(self.method, Method::Table | Method::Title)
             && self.layout.contains("{notation}")
+    }
+
+    /// Whether this layout reads `section` with a number rule made for another system
+    /// than the declared one. Advice only: generation and the profile stay as they are.
+    #[must_use]
+    pub fn misfits(&self, section: &str, system: Option<super::System>) -> bool {
+        self.uses_section(section) && system.is_some_and(|system| !self.digits.fits(system))
     }
 
     fn parts(&self) -> Result<Vec<Part<'_>>, Issue> {

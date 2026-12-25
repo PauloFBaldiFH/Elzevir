@@ -1,10 +1,11 @@
 # ADR 0047: The tables of a database dump as members of a source set
 
-- **Status:** proposed. No code before Paulo's approval.
+- **Status:** accepted (Paulo, 2026-12-25), with decisions 1 to 7 and the
+  four deliveries in this order.
 - **Track:** step 6a of the
   [universal import v4 track](../architecture/03-reconstruction-strategy.md#universal-import-v4-track).
-  Paulo approved the split of step 6 into 6a to 6e on 2026-12-25; that
-  approval covers the split and its order, not this record.
+  Paulo approved the split of step 6 into 6a to 6e on the same day, in a
+  separate answer.
 - **Builds on:** [ADR 0015](0015-executable-import-recipe.md) (the recipe),
   [ADR 0017](0017-import-preserved-data-and-lineage.md) (lineage and
   retention) and
@@ -143,7 +144,3 @@ exits at N2:
   refused rather than skipped.
 - A dump's declared keys reduce the review most on systems whose tables
   declare them; Q7 and OpenBiblio declare none and gain nothing there.
-
-## Question for Paulo
-
-Approve decisions 1 to 7 and the four deliveries in this order?

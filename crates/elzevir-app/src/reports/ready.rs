@@ -62,7 +62,7 @@ impl Group {
 
 /// Every one, in the order they are offered. `C-` is the entry of the acceptance corpus it
 /// answers (docs/specs/operations/report-acceptance-corpus.md).
-pub const READY: [Ready; 30] = [
+pub const READY: [Ready; 33] = [
     // Items by main class and kind of content, as the fixed report of the collection.
     Ready {
         name: "collection",
@@ -151,6 +151,14 @@ pub const READY: [Ready; 30] = [
         needs: &[Permission::Cataloguing],
         definition: include_str!("ready/withdrawn-items.json"),
     },
+    // The lost Items, by branch and by when they were lost, with what replacing them costs.
+    Ready {
+        name: "lost",
+        title: "studio-ready-lost",
+        group: Group::Items,
+        needs: &[],
+        definition: include_str!("ready/lost.json"),
+    },
     // What the desk did in a period by branch and patron category, as the fixed report of
     // circulation.
     Ready {
@@ -191,6 +199,14 @@ pub const READY: [Ready; 30] = [
         group: Group::Loans,
         needs: &[Permission::OperateDesk],
         definition: include_str!("ready/titles-on-loan-with-author.json"),
+    },
+    // The desk exceptions of a period, by branch, reason, and operation.
+    Ready {
+        name: "exceptions",
+        title: "studio-ready-exceptions",
+        group: Group::Loans,
+        needs: &[Permission::OperateDesk],
+        definition: include_str!("ready/exceptions.json"),
     },
     // C-03 for a library with no additional field.
     Ready {
@@ -303,6 +319,14 @@ pub const READY: [Ready; 30] = [
         group: Group::Patrons,
         needs: &[Permission::Holds, Permission::SeePatrons],
         definition: include_str!("ready/holds-from-patrons.json"),
+    },
+    // How many times patrons signed in to the OPAC in a period, by branch and category (C-15).
+    Ready {
+        name: "sign-ins",
+        title: "studio-ready-sign-ins",
+        group: Group::Patrons,
+        needs: &[Permission::OperateDesk],
+        definition: include_str!("ready/sign-ins.json"),
     },
 ];
 

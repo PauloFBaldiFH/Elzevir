@@ -59,7 +59,7 @@
 </template>
 {% for profile in profiles %}
 <details{% if profile.name.is_empty() %} id="call-new"{% if profiles.len() == 1 || self.started() %} open{% endif %}{% endif %}>
-<summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}</summary>
+<summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}{% if profile.misfit.is_some() %} — {{ t.get("call-digits-check") }}{% endif %}</summary>
 {% if profile.name.is_empty() %}<nav class="call-starters" aria-labelledby="call-starters-title">
 <h3 id="call-starters-title">{{ t.get("call-starters") }}</h3>
 <p class="form-hint">{{ t.get("call-starters-hint") }}</p>
@@ -105,11 +105,12 @@
 {% endfor %}
 </select></label>
 {% endif %}
-<label>{{ t.get("call-digits") }}<select name="digits">
+<label>{{ t.get("call-digits") }}<select name="digits"{% if profile.misfit.is_some() %} aria-describedby="digits-misfit-{{ loop.index }}"{% endif %}>
 <option value="original"{% if profile.digits == "original" %} selected{% endif %}>{{ t.get("call-digits-original") }}</option>
 <option value="pha_three"{% if profile.digits == "pha_three" %} selected{% endif %}>{{ t.get("call-digits-three") }}</option>
 <option value="pha_two"{% if profile.digits == "pha_two" %} selected{% endif %}>{{ t.get("call-digits-two") }}</option>
 </select><small>{{ t.get("call-digits-help") }}</small></label>
+{% if let Some(text) = profile.misfit %}<p class="call-wide digits-misfit" role="note" id="digits-misfit-{{ loop.index }}">{{ text }}</p>{% endif %}
 <label>{{ t.get("filing-personal") }}<select name="personal">
 <option value="recorded"{% if profile.personal == "recorded" %} selected{% endif %}>{{ t.get("filing-recorded") }}</option>
 <option value="base"{% if profile.personal == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
