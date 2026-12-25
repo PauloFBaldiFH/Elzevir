@@ -1164,6 +1164,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.holds_per_item",
+      "type": "whole_number",
+      "koha_default": "3",
+      "exceptions": [],
+      "koha_origin": ["HoldRatioDefault"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-holds-per-item",
+      "search_words": "choice-holds-per-item-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.holds.several_items",
       "type": "boolean",
       "koha_default": false,

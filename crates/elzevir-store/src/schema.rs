@@ -1510,6 +1510,9 @@ const MIGRATIONS: &[&str] = &[
     // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
     // "Confirming everything at once").
     include_str!("recipe_confirmations.sql"),
+    // 378: the holds for each Item above which a queue is long (policy-choices.md, item 69), a
+    // column added by `circulation_settings::add_holds_per_item_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1772,6 +1775,8 @@ const FIRST_WEEKDAY_VERSION: i64 = 371;
 const RECORD_REPORTS_VERSION: i64 = 374;
 /// The migration that adds the fields of an Item a limited account changes.
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
+/// The migration that adds the holds for each Item above which a queue is long (W4-01).
+const HOLDS_PER_ITEM_VERSION: i64 = 378;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2180,6 +2185,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         RECORD_REPORTS_VERSION => crate::record_reports::add_choice(connection)?,
         LIMITED_ITEM_FIELDS_VERSION => {
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
+        }
+        HOLDS_PER_ITEM_VERSION => {
+            crate::circulation_settings::add_holds_per_item_column(connection)?;
         }
         _ => {}
     }

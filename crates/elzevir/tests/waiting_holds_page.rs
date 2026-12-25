@@ -329,6 +329,7 @@ fn library(data: &Path) -> Vec<i64> {
     for (login, permissions) in [
         ("res", vec![Permission::OperateDesk, Permission::Holds]),
         ("cir", vec![Permission::OperateDesk]),
+        ("regras", vec![Permission::CirculationPolicy]),
         (
             "fila",
             vec![

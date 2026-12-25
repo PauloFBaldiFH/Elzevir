@@ -32,6 +32,7 @@ use crate::hold::{HoldPickup, HoldSettings};
 use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_pickup::MovableStatuses;
+use crate::hold_queue::HoldsPerItem;
 use crate::holds_to_pull::PullLoss;
 use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
@@ -242,6 +243,8 @@ pub struct CirculationRow {
     pub several_titles: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
+    /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
+    pub holds_per_item: Option<u32>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -502,6 +505,7 @@ impl CirculationRow {
         print_slip_when_set_aside: None,
         several_titles: None,
         several_items: None,
+        holds_per_item: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -681,6 +685,7 @@ pub struct CirculationPolicy {
     print_slip_when_set_aside: Resolved<bool>,
     several_titles: Resolved<bool>,
     several_items: Resolved<bool>,
+    holds_per_item: Resolved<u32>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1473,6 +1478,10 @@ impl CirculationPolicy {
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
+            ),
+            holds_per_item: saved_or_koha(
+                row.saved(row.holds_per_item),
+                koha_whole_number(ChoiceKey::HoldsPerItem),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -2547,6 +2556,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn several_items(&self) -> Resolved<bool> {
         self.several_items
+    }
+
+    /// How many holds for each Item in circulation a queue has before it is long, as saved
+    /// (Koha: `HoldRatioDefault`, 3).
+    #[must_use]
+    pub const fn holds_per_item(&self) -> Resolved<u32> {
+        self.holds_per_item
+    }
+
+    /// The same, as the queues of the titles read it: zero stands for one.
+    #[must_use]
+    pub const fn long_queue(&self) -> HoldsPerItem {
+        HoldsPerItem::chosen(self.holds_per_item.value)
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

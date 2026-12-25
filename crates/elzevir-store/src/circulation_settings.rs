@@ -16,6 +16,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::hold_queue::HoldsPerItem;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -1359,6 +1360,18 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
+/// How many holds for each Item a queue has before it is long (migration 378; policy-choices.md, item 69), empty at first.
+const HOLDS_PER_ITEM_COLUMNS: [(&str, &str); 1] = [(
+    "holds_per_item",
+    "ALTER TABLE circulation_settings ADD COLUMN holds_per_item INTEGER
+         CHECK (holds_per_item BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 378: adds the column of the choice above.
+pub(crate) fn add_holds_per_item_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLDS_PER_ITEM_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1485,6 +1498,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::HoldsPerItem => "holds_per_item",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
@@ -1844,6 +1858,11 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
                 crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::HoldsPerItem, ChoiceValue::WholeNumber(after)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let after = HoldsPerItem::chosen(after);
+                crate::hold_queue::impact(connection, policy.long_queue(), after).map(Some)
             }
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
                 departure_impact(connection, &self.circulation, at.date(), days).map(Some)

@@ -89,6 +89,7 @@
     "circulation.holds.hold_for_suggester": false,
     "circulation.holds.holds_on_damaged_items": true,
     "circulation.holds.holds_on_own_loans": true,
+    "circulation.holds.holds_per_item": "3",
     "circulation.holds.later_day": false,
     "circulation.holds.later_day_blocks_renewal": false,
     "circulation.holds.pass_expired_hold_on": false,

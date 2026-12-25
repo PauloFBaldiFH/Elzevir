@@ -3603,6 +3603,8 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-holds-per-item = How many holds for each item in circulation may a queue have before it is long and calls for buying more? Zero counts as one.
+choice-holds-per-item-search = hold, queue, long, items, copies, buy, purchase, suggestion, ratio, HoldRatioDefault
 choice-several-items = Can holds be placed on several items of a title in one step?
 choice-several-items-search = hold, several items, volumes, which item, one step, DisplayMultiItemHolds
 choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
@@ -3773,6 +3775,8 @@ choice-preview-debt-limit =
     Patrons who owe more than the limit: { $now } now, { $after } with { $value }. Only the next operations change.
 choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
+choice-preview-long-queues =
+    Titles whose hold queue is long: { $now } now, { $after } with "{ $value }". Counted at this moment; no hold and no suggestion already made changes.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
 choice-preview-patrons-to-move = { $patrons ->
@@ -4178,6 +4182,17 @@ queues-summary = { $count ->
     [one] One title has holds in its queue.
    *[other] { $count } titles have holds in their queue.
 }
+queues-long-summary = { $count ->
+    [0] No queue has more than { $limit } holds for each Item in circulation.
+    [one] One queue has more than { $limit } holds for each Item in circulation.
+   *[other] { $count } queues have more than { $limit } holds for each Item in circulation.
+}
+queues-show-long = { $count ->
+    [one] See only the long queue (more than { $limit } holds for each Item)
+   *[other] See only the { $count } long queues (more than { $limit } holds for each Item)
+}
+queues-show-all = See every queue
+queues-to-buy = Items to buy
 queues-range = Titles { $first } to { $last } of { $total }.
 queues-order = Order by
 queues-order-longest = longest queue

@@ -1023,6 +1023,13 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
+69. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
+    `W4-01`). Migration 378 adds `circulation.holds.holds_per_item` (Koha:
+    `HoldRatioDefault`, 3), empty at first: past that many holds for each Item
+    in circulation, a queue calls for buying more. Zero counts as one. It has
+    no key in the file, and the switch from Koha saves it. Its preview counts
+    the titles whose queue is long now and with the number typed. Its effect is
+    in [holds](../circulation/holds.md), item 61.
 
 ## 2. Koha origins
 

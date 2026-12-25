@@ -1,3 +1,5 @@
+-- Undo migration 378 (the holds for each Item above which a queue is long).
+ALTER TABLE circulation_settings DROP COLUMN holds_per_item;
 -- Undo migration 377 (what was confirmed to be written at once from a staged set).
 DROP TABLE IF EXISTS recipe_confirmation_changes;
 DROP TABLE IF EXISTS recipe_confirmations;

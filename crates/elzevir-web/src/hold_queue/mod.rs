@@ -21,11 +21,10 @@ use elzevir_app::staff::Permission;
 use elzevir_app::suggestion_catalog::in_progress;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldId};
-use elzevir_domain::hold_queue::{HOLDS_PER_ITEM, items_to_buy};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     DeskOption, I18n, MoveForm, Notice, QueuePurchase, QueueRowView, QueueSuggestion,
-    QueuedTitleView, StaffHoldQueue, StaffHoldQueues,
+    QueuedTitleView, QueuesShown, StaffHoldQueue, StaffHoldQueues,
 };
 use serde::Deserialize;
 
@@ -81,10 +80,11 @@ fn range<T>(t: &I18n, key: &str, page: &PageOf<T>) -> Option<String> {
     })
 }
 
-/// Query string of the titles: their order and the page.
+/// Query string of the titles: their order, whether only the long queues, and the page.
 #[derive(Deserialize)]
 pub(crate) struct TitlesParams {
     ordem: Option<String>,
+    longas: Option<String>,
     pagina: Option<String>,
 }
 
@@ -95,12 +95,14 @@ const ORDERS: [(TitleOrder, &str, &str); 3] = [
     (TitleOrder::Oldest, "espera", "queues-order-oldest"),
 ];
 
-/// The address of `page` of the titles in the order named `order`.
-fn titles_url(order: &str, page: usize) -> String {
+/// The address of `page` of the titles in the order named `order`, or of the long queues
+/// alone.
+fn titles_url(order: &str, only_long: bool, page: usize) -> String {
+    let long = if only_long { "&longas=1" } else { "" };
     if page > 1 {
-        format!("{PATH}?ordem={order}&pagina={page}")
+        format!("{PATH}?ordem={order}{long}&pagina={page}")
     } else {
-        format!("{PATH}?ordem={order}")
+        format!("{PATH}?ordem={order}{long}")
     }
 }
 
@@ -124,34 +126,62 @@ pub(crate) async fn titles(
         return (StatusCode::BAD_REQUEST, "unknown order").into_response();
     };
     let wanted = page_number(params.pagina.as_deref());
+    let only_long = params.longas.as_deref() == Some("1");
     let read = tokio::task::spawn_blocking(move || {
-        loans
-            .queued_titles()
-            .map(|titles| titles_page(titles, order, wanted))
+        loans.queued_titles().map(|read| {
+            let (long, long_past) = (read.long(), read.long_past);
+            let page = titles_page(read.kept(only_long), order, wanted);
+            (page, long, long_past)
+        })
     })
     .await;
-    let Ok(Ok(page)) = read else {
+    let Ok(Ok((page, long, long_past))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     // A page past the end goes to the last one, as the other lists do.
     if page.page < wanted {
-        return Redirect::to(&titles_url(name, page.page)).into_response();
+        return Redirect::to(&titles_url(name, only_long, page.page)).into_response();
     }
     let t = &state.inner.i18n;
     render(&StaffHoldQueues {
         t,
-        summary: t.get_numbers("queues-summary", &[("count", number(page.total))]),
+        summary: t.get_numbers(
+            if only_long {
+                "queues-long-summary"
+            } else {
+                "queues-summary"
+            },
+            &[
+                ("count", number(page.total)),
+                ("limit", u64::from(long_past.get())),
+            ],
+        ),
+        long: (only_long || long > 0).then(|| QueuesShown {
+            url: titles_url(name, !only_long, 1),
+            text: if only_long {
+                t.get("queues-show-all")
+            } else {
+                t.get_numbers(
+                    "queues-show-long",
+                    &[
+                        ("count", number(long)),
+                        ("limit", u64::from(long_past.get())),
+                    ],
+                )
+            },
+        }),
         range: range(t, "queues-range", &page),
         orders: ORDERS
             .into_iter()
-            .map(|(_, other, label)| (titles_url(other, 1), t.get(label), other == name))
+            .map(|(_, other, label)| (titles_url(other, only_long, 1), t.get(label), other == name))
             .collect(),
-        previous_url: (page.page > 1).then(|| titles_url(name, page.page - 1)),
-        next_url: (page.page < page.pages).then(|| titles_url(name, page.page + 1)),
+        previous_url: (page.page > 1).then(|| titles_url(name, only_long, page.page - 1)),
+        next_url: (page.page < page.pages).then(|| titles_url(name, only_long, page.page + 1)),
         rows: page
             .rows
             .into_iter()
             .map(|title| QueuedTitleView {
+                to_buy: title.to_buy(long_past),
                 url: url(title.instance.0),
                 title: title.title,
                 author: title.author,
@@ -321,12 +351,12 @@ fn purchase(
     queue: &TitleQueue,
     buys: Option<(InstanceId, Option<Suggestion>)>,
 ) -> Option<QueuePurchase> {
-    let long = items_to_buy(queue.queued(), queue.in_circulation()).map(|more| {
+    let long = queue.to_buy().map(|more| {
         t.get_numbers(
             "queue-long",
             &[
                 ("copies", u64::from(queue.in_circulation())),
-                ("limit", u64::from(HOLDS_PER_ITEM)),
+                ("limit", u64::from(queue.long_past.get())),
                 ("more", u64::from(more)),
             ],
         )
@@ -493,12 +523,22 @@ mod tests {
 
     #[test]
     fn the_addresses_keep_the_order_the_branch_and_the_page() {
-        assert_eq!(titles_url("fila", 1), format!("{PATH}?ordem=fila"));
-        assert_eq!(titles_url("fila", 2), format!("{PATH}?ordem=fila&pagina=2"));
-        assert_eq!(titles_url("espera", 1), format!("{PATH}?ordem=espera"));
+        assert_eq!(titles_url("fila", false, 1), format!("{PATH}?ordem=fila"));
         assert_eq!(
-            titles_url("espera", 3),
+            titles_url("fila", false, 2),
+            format!("{PATH}?ordem=fila&pagina=2")
+        );
+        assert_eq!(
+            titles_url("espera", false, 1),
+            format!("{PATH}?ordem=espera")
+        );
+        assert_eq!(
+            titles_url("espera", false, 3),
             format!("{PATH}?ordem=espera&pagina=3")
+        );
+        assert_eq!(
+            titles_url("fila", true, 2),
+            format!("{PATH}?ordem=fila&longas=1&pagina=2")
         );
         let place = |pickup| Place {
             instance: InstanceId(7),

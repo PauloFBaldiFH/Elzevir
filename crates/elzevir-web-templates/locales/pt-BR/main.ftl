@@ -1848,6 +1848,8 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-holds-per-item = Quantas reservas por exemplar em circulação uma fila pode ter antes de ser longa e pedir a compra de mais? Zero vale como um.
+choice-holds-per-item-search = reserva, fila, longa, exemplares, comprar, compra, sugestão, proporção, HoldRatioDefault
 choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
 choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
 choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
@@ -2018,6 +2020,8 @@ choice-preview-debt-limit =
     Leitores com dívida acima do limite: { $now } agora, { $after } com { $value }. Só as próximas operações mudam.
 choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
+choice-preview-long-queues =
+    Títulos com fila de reservas longa: { $now } agora, { $after } com "{ $value }". Contados neste momento; nenhuma reserva nem sugestão já feita muda.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
 choice-preview-patrons-to-move = { $patrons ->
@@ -2423,6 +2427,17 @@ queues-summary = { $count ->
     [one] Um título tem reservas na fila.
    *[other] { $count } títulos têm reservas na fila.
 }
+queues-long-summary = { $count ->
+    [0] Nenhuma fila tem mais de { $limit } reservas por exemplar em circulação.
+    [one] Uma fila tem mais de { $limit } reservas por exemplar em circulação.
+   *[other] { $count } filas têm mais de { $limit } reservas por exemplar em circulação.
+}
+queues-show-long = { $count ->
+    [one] Ver só a fila longa (mais de { $limit } reservas por exemplar)
+   *[other] Ver só as { $count } filas longas (mais de { $limit } reservas por exemplar)
+}
+queues-show-all = Ver todas as filas
+queues-to-buy = Exemplares a comprar
 queues-range = Títulos { $first } a { $last } de { $total }.
 queues-order = Ordenar por
 queues-order-longest = fila mais longa

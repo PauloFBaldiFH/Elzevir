@@ -327,7 +327,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `HidePersonalPatronDetailOnCirculation` | `0` | Planned choice (`W4-18`): The patron record shows the contacts to whoever has the circulation permission. A desk with the screen facing the public may need them hidden, so it becomes a choice of the group "Privacy and retention". |
 | `HoldCancellationRequestSIP` | `0` | Planned choice (`W4-16`): A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13). |
 | `HoldFeeMode` | `not_always` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
-| `HoldRatioDefault` | `3` | Planned choice (`W4-01`): There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number. |
+| `HoldRatioDefault` | `3` | Policy choice: `circulation.holds.holds_per_item` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/circulation/holds.md, item 61), set under Administration. |
 | `HoldsAutoFill` | `0` | Policy choice: `circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration. |
 | `HoldsAutoFillPrintSlip` | `0` | Policy choice: `circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration. |
 | `HoldsNeedProcessingSIP` | `0` | Policy choice: `circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration. |

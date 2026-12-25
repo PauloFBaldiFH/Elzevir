@@ -579,6 +579,14 @@ pub enum Impact {
         /// Every hold.
         holds: u64,
     },
+    /// The holds for each Item above which a queue is long: the titles whose queue is, now
+    /// and with the value previewed (docs/specs/circulation/holds.md, item 61).
+    LongQueues {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -791,6 +799,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PassExpiredHoldOn => boolean(policy.pass_expired_hold_on()),
         ChoiceKey::PrintSlipWhenSetAside => boolean(policy.print_slip_when_set_aside()),
         ChoiceKey::SeveralTitles => boolean(policy.several_titles()),
+        ChoiceKey::HoldsPerItem => whole(policy.holds_per_item()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),

@@ -301,6 +301,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::EnrolmentsEnding { now, after } => {
             return counts(t, "choice-preview-ending-soon", now, after, &shown_value);
         }
+        Impact::LongQueues { now, after } => {
+            return counts(t, "choice-preview-long-queues", now, after, &shown_value);
+        }
         Impact::LoansNotRenewing { now, after } => {
             return counts(t, "choice-preview-not-renewing", now, after, &shown_value);
         }
@@ -484,6 +487,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PassExpiredHoldOn => row.pass_expired_hold_on.is_some(),
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
+        ChoiceKey::HoldsPerItem => row.holds_per_item.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),

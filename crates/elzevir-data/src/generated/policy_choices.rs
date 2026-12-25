@@ -1992,6 +1992,26 @@ const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.holds_per_item`.
+const HOLDS_PER_ITEM: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_per_item",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_per_item",
+    value: ChoiceType::WholeNumber { koha_default: 3 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldRatioDefault"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-per-item",
+    search_words: "choice-holds-per-item-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.later_day`.
 const LATER_DAY: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.later_day",
@@ -3343,6 +3363,8 @@ pub enum ChoiceKey {
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
     HoldsOnOwnLoans,
+    /// `circulation.holds.holds_per_item`.
+    HoldsPerItem,
     /// `circulation.holds.later_day`.
     LaterDay,
     /// `circulation.holds.later_day_blocks_renewal`.
@@ -3453,7 +3475,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 135] = [
+    pub const ALL: [Self; 136] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3536,6 +3558,7 @@ impl ChoiceKey {
         Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
+        Self::HoldsPerItem,
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
         Self::PassExpiredHoldOn,
@@ -3680,6 +3703,7 @@ impl ChoiceKey {
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
+            Self::HoldsPerItem => &HOLDS_PER_ITEM,
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PassExpiredHoldOn => &PASS_EXPIRED_HOLD_ON,
