@@ -189,6 +189,7 @@
 88. **The API** answers 403 `password_change_required` on the patron's own addresses, except their account and their token ([API](api.md), item 3). The password is changed on the website. SIP2 only says whether the password is right, as in Koha: a self-check machine keeps lending.
 89. **Turning it on.** The next page of the account asks, for whoever has the mark; the preview counts them. Passwords from before the update that brought this have no mark, because nothing says who set them. Turning it off opens every account.
 90. **At the desk.** With the choice on, the form that sets a password says that the patron has to choose another one the first time they sign in.
+91. **The statement that the patron owes nothing.** While the library issues discharges, or the patron has one or a request, the account leads to `/conta/nada-consta`, where they ask for it, withdraw the request, read the answer and print it ([discharge](../circulation/discharge.md), items 21 to 22).
 
 Koha gives this only to a patron created with a password, by making it expire that day; a password the staff set later on the record lasts. Elzevir asks in both cases, because the staff know the password in both, and because here a patron never gets a password while being created.
 
