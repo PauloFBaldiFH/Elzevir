@@ -128,6 +128,7 @@ mod facets;
 mod family_deletion;
 mod form_sections;
 mod form_settings;
+mod found_by;
 mod fund_form;
 mod fund_uses;
 mod funds;

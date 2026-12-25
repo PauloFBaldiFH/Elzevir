@@ -94,6 +94,7 @@ pub mod export;
 pub mod expression;
 pub mod field_search;
 pub mod file_ordering;
+pub mod found_by;
 pub mod gifts;
 pub mod guarantors;
 pub mod history;
