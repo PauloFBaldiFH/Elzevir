@@ -80,7 +80,13 @@ macro_rules! enrolments {
 fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Result<Vec<Ending>> {
     read(
         connection,
-        enrolments!("p.expires BETWEEN ?1 AND ?2"),
+        // A closing ended the enrolment on purpose: nobody is asked to renew it.
+        enrolments!(
+            "p.expires BETWEEN ?1 AND ?2 AND NOT EXISTS (
+                 SELECT 1 FROM patron_discharges c
+                 WHERE c.patron_id = p.id AND c.kind = 'closing' AND c.issued_at IS NOT NULL
+                   AND c.reversed_at IS NULL)"
+        ),
         params![first.to_string(), last.to_string()],
     )
 }
@@ -256,8 +262,12 @@ pub(crate) fn ending_soon(
         .checked_add(jiff::Span::new().days(i64::from(days).min(3_660_000)))
         .unwrap_or(Date::MAX);
     let patrons: i64 = connection.query_row(
-        "SELECT count(*) FROM patrons
-         WHERE expires BETWEEN ?1 AND ?2 AND anonymized_at IS NULL",
+        "SELECT count(*) FROM patrons p
+         WHERE p.expires BETWEEN ?1 AND ?2 AND p.anonymized_at IS NULL
+           AND NOT EXISTS (
+                 SELECT 1 FROM patron_discharges c
+                 WHERE c.patron_id = p.id AND c.kind = 'closing' AND c.issued_at IS NOT NULL
+                   AND c.reversed_at IS NULL)",
         params![today.to_string(), last.to_string()],
         |row| row.get(0),
     )?;

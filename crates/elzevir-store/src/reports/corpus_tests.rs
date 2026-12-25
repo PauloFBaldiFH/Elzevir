@@ -5,7 +5,6 @@
 use elzevir_app::description::concept;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::open;
-use elzevir_app::reports::ready::Ready;
 use elzevir_app::reports::run::{Asked, DEADLINE};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
@@ -13,7 +12,8 @@ use elzevir_domain::item_note::ItemNotes;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use serde_json::Value;
 
-use super::{corpus, run};
+use super::corpus::ready;
+use super::run;
 
 /// Five Items of three Instances: a book whose Items differ in every way the reports look
 /// at, a recording, and a Work with almost nothing recorded.
@@ -126,7 +126,7 @@ fn c_01_lists_every_item_newest_accession_first() {
     // The Item without a call number shows the classification of its Work. What it is comes
     // as the number of its kind, which the screen names: text 1 on paper 1, audio 3.
     assert_eq!(
-        sheet(&corpus::c_01(), &[]),
+        sheet(&ready("items"), &[]),
         [
             "Cantos | Souza, Rui | - | 3 | - | 780 S725c | - | Som | B1 | West | 2025-07-01 | 1",
             "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.3 L732r | Recife | Casa Azul | A1 | East | 2024-02-10 | 0",
@@ -139,7 +139,7 @@ fn c_01_lists_every_item_newest_accession_first() {
 
 #[test]
 fn c_02_lists_the_works_in_a_range_of_record_numbers() {
-    let between = |from, to| sheet(&corpus::c_02(), &[from, to].map(Given::Number));
+    let between = |from, to| sheet(&ready("works-by-number"), &[from, to].map(Given::Number));
     assert_eq!(
         between(100, 101),
         ["100 | Rios | 869.3", "101 | Cantos | 780"]
@@ -151,7 +151,7 @@ fn c_02_lists_the_works_in_a_range_of_record_numbers() {
 #[test]
 fn c_07_lists_the_withdrawn_items_with_both_branches_and_both_notes() {
     assert_eq!(
-        sheet(&corpus::c_07(), &[]),
+        sheet(&ready("withdrawn-items"), &[]),
         [
             "Rios | Lima, Ada | A2 | 869.12 L732r | 1 | East | West | Tower | 0 | Signed | Water damage | 2023-01-05"
         ]
@@ -161,7 +161,7 @@ fn c_07_lists_the_withdrawn_items_with_both_branches_and_both_notes() {
 #[test]
 fn c_13_lists_the_items_with_no_barcode_or_an_empty_one() {
     assert_eq!(
-        sheet(&corpus::c_13(), &[]),
+        sheet(&ready("items-without-barcode"), &[]),
         ["3 | Rios | -", "5 | Sem dados | 1000"]
     );
 }
@@ -170,7 +170,7 @@ fn c_13_lists_the_items_with_no_barcode_or_an_empty_one() {
 fn c_14_lists_the_items_not_seen_since_a_day_or_never() {
     let since = Given::Day(jiff::civil::date(2026, 1, 1));
     assert_eq!(
-        sheet(&corpus::c_14(), &[since]),
+        sheet(&ready("items-not-seen"), &[since]),
         [
             "- | Rios | -",
             "- | Sem dados | -",
@@ -181,7 +181,7 @@ fn c_14_lists_the_items_not_seen_since_a_day_or_never() {
 
 #[test]
 fn c_17_shows_every_item_in_full() {
-    let lines = sheet(&corpus::c_17(), &[]);
+    let lines = sheet(&ready("items-in-full"), &[]);
     let columns: Vec<_> = lines.iter().map(|line| line.split(" | ").count()).collect();
     assert_eq!(columns, [46; 5]);
     assert_eq!(
@@ -197,7 +197,7 @@ fn c_17_shows_every_item_in_full() {
 fn c_21_lists_a_stretch_of_the_shelf() {
     // As text, "1000" would come before "780", and "869.12" before "869.3" by its digits.
     assert_eq!(
-        sheet(&corpus::c_21(), &texts("780", "869.2")),
+        sheet(&ready("items-on-the-shelf"), &texts("780", "869.2")),
         [
             "780 S725c | Cantos | Souza, Rui | B1",
             "869.12 L732r | Rios | Lima, Ada | A2"
@@ -207,7 +207,7 @@ fn c_21_lists_a_stretch_of_the_shelf() {
 
 #[test]
 fn c_23_lists_what_was_published_between_two_years() {
-    let between = |from, to| sheet(&corpus::c_23(), &[from, to].map(Given::Number));
+    let between = |from, to| sheet(&ready("publication-years"), &[from, to].map(Given::Number));
     assert_eq!(
         between(1990, 2005),
         [
@@ -216,10 +216,6 @@ fn c_23_lists_what_was_published_between_two_years() {
         ]
     );
     assert!(between(1999, 2004).is_empty());
-}
-
-fn ready(ready: Ready) -> Value {
-    serde_json::from_str(ready.definition()).unwrap()
 }
 
 #[test]
@@ -235,7 +231,7 @@ fn c_16_counts_the_works_of_each_author_once() {
     )
     .unwrap();
     assert_eq!(
-        sheet_of(&dir, &ready(Ready::Authors), &[]),
+        sheet_of(&dir, &ready("authors"), &[]),
         ["Ávila, Bia | 1", "Lima, Ada | 1", "Souza, Rui | 2"]
     );
 }
@@ -252,7 +248,7 @@ fn c_24_ranks_the_50_publishers_with_the_most_titles() {
          INSERT INTO instances (work_id, title, publisher) VALUES (102, 'T', '');",
     )
     .unwrap();
-    let lines = sheet_of(&dir, &ready(Ready::Publishers), &[]);
+    let lines = sheet_of(&dir, &ready("publishers"), &[]);
     let expected: Vec<_> = (11..=60)
         .rev()
         .map(|n| format!("House {n:02} | {n}"))

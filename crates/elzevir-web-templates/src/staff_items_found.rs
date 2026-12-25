@@ -58,6 +58,15 @@ pub struct ItemColumn {
     pub sorted: Option<&'static str>,
 }
 
+impl ItemColumn {
+    /// Whether an account may leave it out: every column but the title, which says what the
+    /// line is.
+    #[must_use]
+    pub fn optional(&self) -> bool {
+        self.key != "items-found-title"
+    }
+}
+
 /// One Item. It never says who has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FoundItemLine {

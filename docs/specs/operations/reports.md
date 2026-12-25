@@ -690,23 +690,24 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
 
 ## From a result to a tool
 
-> Status: `RS5-03`, Items and patrons. Records come next.
+> Status: `RS5-03`, Items, patrons, and the change of records in batch. Lists and the deletion of records come next.
 
-A list of Items or of patrons goes from a report to the tools that work on many of them, without a file or a pasted list.
+A list of Items, of patrons, or of records goes from a report to the tools that work on many of them, without a file or a pasted list.
 
-1. **What can be sent.** A report that lists Items or patrons, saved, shared, or still in the blocks, and those behind a number ("From a number to its rows"). A summary is not a list of them: its numbers open one. A report in SQL is not sent.
+1. **What can be sent.** A report that lists Items, patrons, Works, or Instances, saved, shared, or still in the blocks, and those behind a number ("From a number to its rows"). A summary is not a list of them: its numbers open one. A report in SQL is not sent.
 2. **Where.** **Send the whole result to a tool** offers each tool the account can use:
 
    | Tool | Takes at a time | Permission, asked by the tool |
    |---|---|---|
    | change or delete in batch ([item batches](../catalog/item-batches.md)) | 1,000 Items | cataloguing, or deleting Items |
    | add to a label batch ([labels](../catalog/labels.md), item 56) | 1,000 Items | cataloguing |
+   | change records in batch ([record batches](../catalog/record-batches.md), items 26 and 27) | 5,000 Works or Instances | cataloguing |
    | change patrons in batch ([patron batches](../circulation/patron-batches.md), item 5) | 20,000 patrons | registering and editing patrons |
    | add to a card batch ([patron cards](../circulation/patron-cards.md), item 35) | 1,000 patrons | seeing patrons, or the desk |
 
    Koha also changes many holds at once. Elzevir has no such tool yet, and a report that lists holds says so in the same place.
 
-3. **What goes.** Every Item or patron of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The numbers of the records go, so an Item with no barcode is not left out, and no name or card number of a patron leaves the server.
+3. **What goes.** Every Item, patron, or record of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The numbers of the records go, so an Item with no barcode is not left out, and no name or card number of a patron leaves the server.
 4. **Nothing is lost in silence.** The page says how many go. More than the tool takes are divided in parts, each with its button, so 30,000 Items arrive whole in 30 parts. One page has at most 50,000; past that it says how many are not there and what to do. A label batch holds 5,000 labels, and says itself when a part does not fit.
 5. **Patrons.** Only an account that sees patrons has the report ("Patrons in a report"). Each sending writes a line in the History of the staff account before anything leaves: which report, which tool, and which personal fields were read, the number of the record always among them, also when no column is personal.
 6. **Nothing is written here.** The tool gets the numbers as if they were typed in it. Its own reading, preview, refusals, confirmation, and History are the ones of any use of it, and its permission is asked again. Without a permission the button is not there, and a request that names the tool is answered on the page of the report, with which permission is missing and who gives it.
@@ -729,16 +730,27 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06` and `RS4-06`.
+> Status: `RS2-06`, `RS4-06`, and `RS7-04`.
 
-Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
+Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`), by what they are about. They are definitions of version 2, like one an operator writes, with no code of any library: what a library names is asked when the report runs. Each is offered to the accounts that may see what it shows.
 
 1. **Collection by class and content.** The fixed report of items 5 to 7, rebuilt: the Items not withdrawn, main classes down the side and kinds of content along the top, with totals. It has the same counts. What differs is the shape: a cell with no Item is 0, where the fixed report has no line, and what has no class or no content comes first, as in every report of the Studio. The fixed report stays on its page, because an account without the Studio opens it there.
 2. **Titles by author.** Each heading of an Agent with how many Works name it in any role, in the order of the headings. A Work that names it twice counts once (corpus `C-16`).
 3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
 4. **Checkouts, returns, renewals, and in-house uses by branch.** The fixed report of [circulation](#circulation), rebuilt: branches and patron categories down the side and each kind of movement along the top, for the days asked, with totals. It has the same counts for the account's report branches, and the renewals besides. A movement of nobody's category, as every in-house use, is in the line with no category. It is offered to whoever operates the desk.
 5. **Registered and active patrons by category.** The fixed report of patrons, rebuilt: each category with its patrons in the branches picked, and how many of them borrowed since the day asked, with totals. It has the same counts for the account's report branches, and a category without patrons shows zero. It is offered to whoever sees patrons. Both fixed reports stay on their page, for accounts without the Studio.
-6. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+6. **Every accepted entry of the [acceptance corpus](report-acceptance-corpus.md).** Besides `C-16` and `C-24` above:
+
+   | About | Ready reports, with their entry |
+   |---|---|
+   | Catalog | Works in a range of numbers (`C-02`), publications between two years (`C-23`) |
+   | Items | every Item, newest first (`C-01`), and in full (`C-17`), between two call numbers (`C-21`), with no barcode (`C-13`), not seen since a day (`C-14`), withdrawn (`C-07`) |
+   | Loans | checkouts of each day from Monday to Friday (`C-19`), titles by returned loans (`C-08`), the 20 and the 50 titles most on loan (`C-20`, `C-26`) |
+   | Loans, with the patron | open loans, with and without an additional field of the patron picked when it runs (`C-03`), overdue (`C-05`), due today (`C-25`), made today, all or of one material (`C-27`, `C-28`), returned (`C-09`), open and returned (`C-11`), the 200 latest renewals (`C-10`) |
+   | Patrons | by day of enrolment (`C-04`), the 10 with the most returned loans (`C-12`), the 50 who owe the most (`C-22`), the holds they placed themselves (`C-06`) |
+
+   `C-18` has no counterpart, because the core keeps no MARC record. `C-15` is a count, and comes with its source (`RS5-04`).
+7. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 

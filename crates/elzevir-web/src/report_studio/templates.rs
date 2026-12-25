@@ -12,10 +12,10 @@ use elzevir_app::reports::catalog::{
     Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
 use elzevir_app::reports::definition::{self, Condition, Filter, Operand, Test};
-use elzevir_app::reports::ready::Ready;
+use elzevir_app::reports::ready::{Group, READY, Ready};
 use elzevir_app::reports::studio::{Definition, Draft, Predicate, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount, StaffId};
-use elzevir_web_templates::I18n;
+use elzevir_web_templates::{I18n, ReadyGroup};
 use serde::Deserialize;
 
 use super::questions::Saved;
@@ -133,10 +133,7 @@ async fn page(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         refused,
-        ready: (Ready::ALL.into_iter())
-            .filter(|ready| may_run(&account.permissions, *ready))
-            .map(|ready| (ready.name(), ready.title()))
-            .collect(),
+        ready: offered(&account.permissions),
         branches,
         operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
@@ -145,11 +142,25 @@ async fn page(
     (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
+/// The ready reports an account with these permissions can run, by what they are about.
+fn offered(permissions: &BTreeSet<Permission>) -> Vec<ReadyGroup> {
+    (Group::ALL.into_iter())
+        .map(|group| {
+            let reports = (READY.iter())
+                .filter(|ready| ready.group == group && may_run(permissions, ready))
+                .map(|ready| (ready.name, ready.title));
+            ReadyGroup {
+                title: group.title(),
+                reports: reports.collect(),
+            }
+        })
+        .filter(|group| !group.reports.is_empty())
+        .collect()
+}
+
 /// Whether an account with these permissions sees what a ready report is about.
-fn may_run(permissions: &BTreeSet<Permission>, ready: Ready) -> bool {
-    ready
-        .needs()
-        .is_none_or(|needed| permissions.contains(&needed))
+fn may_run(permissions: &BTreeSet<Permission>, ready: &Ready) -> bool {
+    (ready.needs.iter()).all(|needed| permissions.contains(needed))
 }
 
 #[derive(Deserialize)]
@@ -181,7 +192,7 @@ pub(super) async fn take(
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
-    let title = t.get(ready.title());
+    let title = t.get(ready.title);
     let Ok(definition) = ready.written(|key| t.get(key)) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };

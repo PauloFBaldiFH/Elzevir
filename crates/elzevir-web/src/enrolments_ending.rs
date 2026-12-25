@@ -28,7 +28,10 @@ pub(crate) const PATH: &str = "/equipe/leitores/vencimentos";
 /// Most pages asked for; a list is far shorter.
 const MAX_PAGE: usize = 100_000;
 
-/// `ordem` of the list by name; any other value is the default, by the last day.
+/// `ordem` of the list by the last day, the default; any other value opens it too.
+const BY_DAY: &str = "dia";
+
+/// `ordem` of the list by name.
 const BY_NAME: &str = "nome";
 
 /// Query string of the page.
@@ -165,8 +168,8 @@ fn pages(total: u64) -> usize {
 /// The address of `page` of the list in `order`.
 fn address(order: EndingOrder, page: usize) -> String {
     match (order, page) {
-        (EndingOrder::Day, 0 | 1) => PATH.to_owned(),
-        (EndingOrder::Day, page) => format!("{PATH}?pagina={page}"),
+        (EndingOrder::Day, 0 | 1) => format!("{PATH}?ordem={BY_DAY}"),
+        (EndingOrder::Day, page) => format!("{PATH}?ordem={BY_DAY}&pagina={page}"),
         (EndingOrder::Name, 0 | 1) => format!("{PATH}?ordem={BY_NAME}"),
         (EndingOrder::Name, page) => format!("{PATH}?ordem={BY_NAME}&pagina={page}"),
     }
@@ -244,9 +247,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn addresses_name_only_what_differs_from_the_opening() {
-        assert_eq!(address(EndingOrder::Day, 1), PATH);
-        assert_eq!(address(EndingOrder::Day, 2), format!("{PATH}?pagina=2"));
+    fn addresses_always_name_the_order() {
+        assert_eq!(address(EndingOrder::Day, 1), format!("{PATH}?ordem=dia"));
+        assert_eq!(
+            address(EndingOrder::Day, 2),
+            format!("{PATH}?ordem=dia&pagina=2")
+        );
         assert_eq!(address(EndingOrder::Name, 1), format!("{PATH}?ordem=nome"));
         assert_eq!(
             address(EndingOrder::Name, 3),

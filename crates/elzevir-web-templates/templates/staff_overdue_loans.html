@@ -7,12 +7,13 @@
 <p class="muted" role="status">{{ status }}</p>
 {% if !rows.is_empty() %}
 <p class="list-orders">{{ t.get("overdue-sorted") }} {% for order in orders %}{% if !loop.first %} · {% endif %}{% if order.current %}<strong>{{ order.text }}</strong>{% else %}<a href="{{ order.href }}">{{ order.text }}</a>{% endif %}{% endfor %}</p>
+<div data-list-choices="ordem"></div>
 <table class="waiting-table">
   <thead><tr>
     <th scope="col">{{ t.get("overdue-due") }}</th>
-    <th scope="col">{{ t.get("overdue-late") }}</th>
+    <th scope="col" data-col="overdue-late">{{ t.get("overdue-late") }}</th>
     <th scope="col">{{ t.get("waiting-hold-title") }}</th>
-    <th scope="col">{{ t.get("waiting-barcode") }}</th>
+    <th scope="col" data-col="waiting-barcode">{{ t.get("waiting-barcode") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}

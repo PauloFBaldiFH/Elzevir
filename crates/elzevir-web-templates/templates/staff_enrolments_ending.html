@@ -9,12 +9,13 @@
 {% if let Some(url) = change_url %}<p><a href="{{ url }}">{{ t.get("ending-change-all") }}</a></p>{% endif %}
 {% if !rows.is_empty() %}
 <p class="list-orders">{{ t.get("overdue-sorted") }} {% for order in orders %}{% if !loop.first %} · {% endif %}{% if order.current %}<strong>{{ order.text }}</strong>{% else %}<a href="{{ order.href }}">{{ order.text }}</a>{% endif %}{% endfor %}</p>
+<div data-list-choices="ordem"></div>
 <table class="waiting-table">
   <thead><tr>
     <th scope="col">{{ t.get("ending-last-day") }}</th>
     <th scope="col">{{ t.get("patron-name") }}</th>
-    <th scope="col">{{ t.get("patron-cardnumber") }}</th>
-    <th scope="col">{{ t.get("patron-category") }}</th>
+    <th scope="col" data-col="patron-cardnumber">{{ t.get("patron-cardnumber") }}</th>
+    <th scope="col" data-col="patron-category">{{ t.get("patron-category") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}

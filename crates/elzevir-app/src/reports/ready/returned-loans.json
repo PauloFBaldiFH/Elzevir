@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "returned_at"},
+        {"field": "item.instance.title"},
+        {"field": "item.instance.work.primary_agent.heading"},
+        {"field": "item.barcode"},
+        {"field": "patron.card_number"},
+        {"field": "patron.name"}
+      ],
+      "order": [{"by": "returned_at", "descending": true}]
+    }
+  },
+  "filter": {"where": {"field": "open", "is": "no"}}
+}

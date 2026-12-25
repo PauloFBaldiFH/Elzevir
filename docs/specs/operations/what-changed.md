@@ -21,6 +21,17 @@ An update brings screens and choices that nobody at the library was told about. 
 8. **No photograph before, nothing to compare.** That is a new library, and also the first start of a library that comes from a version older than this item.
 9. **A factory value never changes.** A library that never answered a choice follows its factory value, so changing one would change that library in silence. `data/elzevir/factory-values.json` keeps the value each choice was born with. `cargo xtask codegen` adds the new choices to it, and refuses any other value than the one written there. To change one, a migration first stores the value in force for the libraries that never answered. If it still happens, the comparison lists it.
 
+### The page
+
+10. **What changed** (`/equipe/admin/o-que-mudou`, in Administration, Operation). For whoever answers for something an update may change: one of the permissions system, automatic tasks, circulation policy, money policy, privacy policy, and catalog policy. It only reads.
+11. **What it lists**, between the version that runs and the one before it, or an earlier one the operator picks: the new choices with their group and the value they came with, the choices with another factory value, the new screens with their module, and the choices and screens that are gone, by the name they had. A name links to its screen when this operator can open it. A screen that needs something chosen first, such as a record, is listed without a link. Equal versions and an installation with no earlier version say so.
+
+### The notice
+
+12. **Once per account.** After an update that changed something, the board of the staff home shows, to the accounts of item 10, how many screens and choices are new or gone. "See what changed" opens the page from the version that account saw last, and "Close this notice" only closes it. Either way it does not come back to that account until another update changes something. Opening the page from the menu closes nothing.
+13. **What each account saw last.** An account created later starts at the version of that day, so nothing older is new to it. An account from before the first photograph starts at the oldest version kept. When the library goes back to an earlier version, whoever saw the newer one is at the version in use.
+14. **A failure** to read it leaves the home without the notice.
+
 ## 2. Koha origins
 
 `about.pl` shows the text of the release and its list of people. Koha has no comparison between two versions of an installation: new preferences come by `installer/data/mysql/db_revs/` with their factory value, and whoever runs the update sees them in the installer's output.
