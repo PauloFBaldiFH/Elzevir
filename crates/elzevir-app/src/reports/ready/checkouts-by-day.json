@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {
+    "summary": {
+      "groups": [{"field": "issued_on"}, {"field": "issued_on.weekday"}],
+      "measures": [{"of": {"count": "id"}}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "issued_on", "is": {"at_least": {"question": "from"}}}},
+      {"where": {"field": "issued_on", "is": {"at_most": {"question": "to"}}}},
+      {
+        "where": {
+          "field": "issued_on.weekday",
+          "is": {
+            "one_of": [{"number": 1}, {"number": 2}, {"number": 3}, {"number": 4}, {"number": 5}]
+          }
+        }
+      }
+    ]
+  }
+}
