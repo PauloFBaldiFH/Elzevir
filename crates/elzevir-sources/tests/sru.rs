@@ -264,12 +264,14 @@ fn a_repeated_search_sends_nothing_until_it_is_asked_again() {
     };
     // A page that is not whole is not kept, so here the server has just what it sends.
     let whole = String::from_utf8_lossy(TWO_RECORDS).replace(">37<", ">3<");
+    // "Query syntax error": there is no simpler way to ask.
+    let refusal = String::from_utf8_lossy(DIAGNOSTIC).replace("1/16", "1/10");
     let answers = || {
         vec![
             ("https://quieta.example.org/", ok(whole.as_bytes())),
             ("https://sru.example.org/", ok(whole.as_bytes())),
             ("https://vazia.example.org/", ok(EMPTY)),
-            ("https://recusa.example.org/", ok(DIAGNOSTIC)),
+            ("https://recusa.example.org/", ok(refusal.as_bytes())),
         ]
     };
     let kept = Arc::new(KeptAnswers::default());
@@ -317,6 +319,87 @@ fn a_repeated_search_sends_nothing_until_it_is_asked_again() {
     assert!(when(&alone(0).outcome).is_some(), "it is still kept");
     // Another page is another question.
     assert!(when(&second.search_one(ServerId(1), &query, 2).unwrap().outcome).is_none());
+}
+
+/// Has no index of ISBN, and says so to whoever asks for it.
+struct NoIsbn {
+    asked: Mutex<Vec<String>>,
+}
+
+impl Transport for NoIsbn {
+    fn get(
+        &self,
+        url: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        self.asked.lock().unwrap().push(url.to_owned());
+        ok(if url.contains("bath.isbn") {
+            DIAGNOSTIC
+        } else {
+            TWO_RECORDS
+        })
+    }
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 16e and 16f.
+#[test]
+fn a_server_without_an_index_is_asked_again_for_the_words_anywhere() {
+    let kept = Arc::new(KeptAnswers::default());
+    let ask = |changed: bool| {
+        let mut server = server("Exemplo", "https://sru.example.org/cat");
+        if changed {
+            server.record_schema = "marc21".to_owned();
+        }
+        let transport = NoIsbn {
+            asked: Mutex::default(),
+        };
+        let sources = DraftSources::new(
+            vec![(ServerId(0), DraftServer::Sru(server))],
+            transport,
+            NoDialer,
+        )
+        .keeping(Arc::clone(&kept));
+        let found = sources.search_again(ServerId(0), &isbn_and_title(), 1);
+        let SourceOutcome::Found {
+            total, loosened, ..
+        } = found.unwrap().outcome
+        else {
+            panic!("the server answers without the index");
+        };
+        assert_eq!((total, &loosened[..]), (37, &[DraftField::Isbn][..]));
+        let asked = sources.transport().asked.lock().unwrap();
+        // The rest of the page is asked for in the same way.
+        let usual = asked.iter().filter(|url| url.contains("bath.isbn")).count();
+        assert!(asked.len() > usual);
+        for url in asked.iter().skip(usual) {
+            assert!(url.contains("cql.anywhere"), "{url}");
+            assert!(url.contains("dc.title"), "{url}");
+        }
+        usual
+    };
+    assert_eq!(ask(false), 1, "as Koha asks, and then more simply");
+    assert_eq!(ask(false), 0, "the way it understood is remembered");
+    assert_eq!(ask(true), 1, "a changed server is asked as Koha asks");
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 16e.
+#[test]
+fn a_server_that_refuses_every_index_is_asked_three_times_at_most() {
+    let asked = sources(
+        vec![server("Recusa", "https://recusa.example.org/sru")],
+        vec![("https://recusa.example.org/", ok(DIAGNOSTIC))],
+    );
+    let outcome = asked
+        .search_one(ServerId(0), &isbn_and_title(), 1)
+        .unwrap()
+        .outcome;
+    assert!(
+        matches!(&outcome, SourceOutcome::Refused(said) if said.contains("bath.isbn")),
+        "{outcome:?}"
+    );
+    assert_eq!(asked_urls(&asked).len(), 3);
 }
 
 #[test]
@@ -408,6 +491,7 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         results[4].outcome,
         SourceOutcome::Found {
             kept: None,
+            loosened: Vec::new(),
             total: 0,
             drafts: Vec::new(),
             skipped: 0,

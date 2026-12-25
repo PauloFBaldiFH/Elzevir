@@ -8,8 +8,8 @@
 <p role="status">{{ count }}</p>
 {% if let Some(left) = left %}<p class="codes-alert codes-refused">{{ left }}</p>{% endif %}
 {% if let Some(in_parts) = in_parts %}<p>{{ in_parts }}</p>{% endif %}
-{% for part in parts %}<form {% if posts %}method="post" enctype="multipart/form-data"{% else %}method="get"{% endif %} action="{{ action }}"{% if parts.len() > 1 %} target="_blank"{% endif %}>
-{% if posts %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}{% for (name, value) in part.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% for part in parts %}<form {% if let Some(kind) = posts %}method="post" enctype="{{ kind }}"{% else %}method="get"{% endif %} action="{{ action }}"{% if parts.len() > 1 %} target="_blank"{% endif %}>
+{% if posts.is_some() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}{% for (name, value) in part.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 <button{% if loop.first %} autofocus{% endif %}>{{ part.label }}</button></form>
 {% endfor %}</section>
 </div>
