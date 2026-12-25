@@ -5263,6 +5263,19 @@ opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida �
 opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
+opac-cite = Citar
+opac-cite-list = Citar estes títulos
+opac-cite-title = Citar
+opac-cite-back = Voltar ao registro
+opac-cite-back-list = Voltar à lista
+opac-cite-copy-all = Copiar todas
+opac-cite-copy-failed = O navegador não deixou copiar o texto. Selecione-o e copie à mão.
+opac-cite-check = Feita a partir do registro da biblioteca. Confira com a obra antes de entregar o seu texto.
+opac-cite-files = Arquivos para gerenciadores de referências
+opac-cite-left-out = { $count ->
+    [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
+   *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
+}
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
