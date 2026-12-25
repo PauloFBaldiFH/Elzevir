@@ -1009,7 +1009,7 @@
     is as in item 61. Its effect is in
     [account preferences](../interface/account-preferences.md), item 31, and
     [calendar](../circulation/calendar.md), item 11.
-67. **The fields of an Item a limited account changes, in the group "Staff and
+68. **The fields of an Item a limited account changes, in the group "Staff and
     access"** (evolution roadmap item `W2-28`).
     `staff.accounts.limited_item_fields` (Koha:
     `SubfieldsToAllowForRestrictedBatchmod` and
