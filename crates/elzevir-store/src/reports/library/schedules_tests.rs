@@ -14,6 +14,7 @@ use elzevir_app::reports::studio::{LibraryChange, PreviewError};
 use elzevir_app::staff::StaffId;
 use jiff::civil::{Date, Weekday, date, time};
 use jiff::{Timestamp, ToSpan};
+use serde_json::Value;
 
 use super::kept_tests::{Library, RUI, TODAY, answered, branches, library, patrons};
 use crate::reports::patron_tests::{DESK, EAST};
@@ -63,8 +64,16 @@ impl Library {
     }
 
     fn gives(&self, report_id: i64, schedule: ScheduleId) -> Result<ResultId, PreviewError> {
-        let body = branches();
-        let whole = self.whole(&body).unwrap();
+        self.gives_of(report_id, schedule, &branches())
+    }
+
+    fn gives_of(
+        &self,
+        report_id: i64,
+        schedule: ScheduleId,
+        body: &Value,
+    ) -> Result<ResultId, PreviewError> {
+        let whole = self.whole(body).unwrap();
         let keep = Keep {
             report_id,
             revision: 1,
@@ -166,7 +175,7 @@ fn a_day_is_claimed_once() {
     let kept = library.gives(report, id).unwrap();
     let last = library.schedules(EAST, report)[0].last.clone().unwrap();
     let lines = library.whole(&branches()).unwrap().lines.len() as u64;
-    let result = Some(kept);
+    let (result, lines) = (Some(kept), Some(lines));
     assert_eq!(last.ended, Ended::Kept { result, lines });
     let listed = library.listed(report, TODAY);
     let from = KeptFrom::Schedule("Every week".to_owned());
@@ -315,4 +324,40 @@ fn the_list_of_every_schedule_names_only_the_reports_the_account_opens() {
         [(id, login.clone(), Some("Branches".to_owned()))]
     );
     assert_eq!(listed(DESK), [(id, login, None)]);
+}
+
+#[test]
+fn how_many_lines_a_run_gave_is_told_only_to_whom_the_result_opens_for() {
+    let library = library();
+    let report = library.save("Patrons", &patrons());
+    library.give(report, "Patrons of the library");
+    let id = library.make(report, "Every week");
+    assert!(library.note(id, TODAY, ScheduleRun::Claim));
+    let kept = library.gives_of(report, id, &patrons()).unwrap();
+    let told = |who| {
+        let on_its_page = library.schedules(who, report)[0]
+            .last
+            .clone()
+            .unwrap()
+            .ended;
+        let every = library.store.every_schedule(StaffId(who)).unwrap();
+        assert_eq!(every[0].schedule.last.as_ref().unwrap().ended, on_its_page);
+        let Ended::Kept { result, lines } = on_its_page else {
+            panic!("{on_its_page:?}")
+        };
+        assert_eq!(result, Some(kept));
+        lines
+    };
+    let lines = Some(library.whole(&patrons()).unwrap().lines.len() as u64);
+    assert_eq!(told(EAST), lines);
+    // The desk minds the schedules of the institution, and does not see patrons.
+    assert_eq!(told(DESK), None);
+    let grant = |sql: &str| library.db.execute_batch(sql).unwrap();
+    grant("INSERT INTO staff_permissions (staff_id, permission) VALUES (8, 'see_patrons')");
+    assert_eq!(told(DESK), lines);
+    // Nor what a run read with a branch it lacks.
+    grant("UPDATE report_branch_grants SET branch_id = 2 WHERE staff_id = 8");
+    assert_eq!(told(DESK), None);
+    grant("INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (8, 1)");
+    assert_eq!(told(DESK), lines);
 }

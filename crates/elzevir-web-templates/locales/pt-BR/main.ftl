@@ -7632,6 +7632,7 @@ report-schedule-stopped-questions = Sem resultado: o relatório mudou e pergunta
 report-schedule-stopped-slow = Sem resultado: o relatório demorou demais. Peça menos, como um período mais curto.
 report-schedule-stopped-large = Sem resultado: ele é maior do que o que se guarda. Peça menos, como um período mais curto.
 report-schedule-stopped-failed = Sem resultado: o servidor falhou ou algo do resultado mudou durante a execução. A próxima execução segue a programação.
+report-schedule-gave = Deu um resultado
 report-schedule-lines = { $lines ->
     [one] { $lines } linha
    *[other] { $lines } linhas

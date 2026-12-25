@@ -9227,6 +9227,7 @@ report-schedule-stopped-questions = No result: the report changed and asks somet
 report-schedule-stopped-slow = No result: the report took too long. Ask for less, such as a shorter period.
 report-schedule-stopped-large = No result: it is larger than what is kept. Ask for less, such as a shorter period.
 report-schedule-stopped-failed = No result: the server failed, or something in the result changed while it ran. The next run follows the schedule.
+report-schedule-gave = Gave a result
 report-schedule-lines = { $lines ->
     [one] { $lines } line
    *[other] { $lines } lines

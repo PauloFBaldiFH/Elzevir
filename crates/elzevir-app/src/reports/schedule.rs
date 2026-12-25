@@ -350,8 +350,8 @@ pub enum Ended {
     Kept {
         /// The result, while it is there.
         result: Option<ResultId>,
-        /// How many lines it had.
-        lines: u64,
+        /// How many lines it had, for an account the result opens for.
+        lines: Option<u64>,
     },
     /// It gave none.
     Stopped(Stopped),
