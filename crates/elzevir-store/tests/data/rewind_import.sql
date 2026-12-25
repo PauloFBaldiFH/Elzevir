@@ -1,5 +1,7 @@
--- Undo migration 382 (the suggestions in the search of patrons).
+-- Undo migration 383 (the suggestions in the search of patrons).
 ALTER TABLE staff_settings DROP COLUMN patron_suggestions;
+-- Undo migration 382 (the page of the most used titles, whose column goes with
+-- `catalog_settings` below).
 -- Undo migration 381 (the last discovery of servers to copy records from).
 DROP TABLE discovered_servers;
 DROP TABLE server_discovery;

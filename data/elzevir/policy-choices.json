@@ -1856,6 +1856,21 @@
       "consumers": ["opac"]
     },
     {
+      "key": "catalog.portal.popular_titles",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacTopissue"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-popular-titles",
+      "search_words": "choice-popular-titles-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,

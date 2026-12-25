@@ -468,6 +468,10 @@
     ([mistakes reported](../opac/record-reports.md), item 1), from Koha's
     `OpacCatalogConcerns`, nobody by default. The switch saves `patrons`
     where Koha had it on.
+    Its seventh is `catalog.portal.popular_titles` (item `W4-11`): whether the
+    OPAC has the page of the most borrowed and most held titles
+    ([showcases of use](../opac/showcases-of-use.md), item 5), from Koha's
+    `OpacTopissue`, off by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -1028,13 +1032,6 @@
     `staff_settings`, empty at first: `staff.interface.own_branch_items`
     (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
     61. Its effect is in [listing](../catalog/listing.md), item 23b.
-71. **Suggestions in the search of patrons, in the group "Staff interface"**
-    (evolution roadmap item `W4-20`). Migration 382 adds one column to
-    `staff_settings`, empty at first: `staff.interface.patron_suggestions`
-    (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
-    is in [suggestions while typing](../interface/bar-suggestions.md), items
-    16 to 19.
-
 70. **Where a staff session starts, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 380 adds three columns to
     `staff_settings`, empty at first:
@@ -1043,6 +1040,12 @@
       yes);
     - `staff.accounts.branch_only_from_network` (Koha:
       `StaffLoginRestrictLibraryByIP`, no).
+71. **Suggestions in the search of patrons, in the group "Staff interface"**
+    (evolution roadmap item `W4-20`). Migration 383 adds one column to
+    `staff_settings`, empty at first: `staff.interface.patron_suggestions`
+    (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
+    is in [suggestions while typing](../interface/bar-suggestions.md), items
+    16 to 19.
 
     They need the system permission, have no key in the file, and are saved by
     the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),

@@ -1170,7 +1170,7 @@ pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite:
     Ok(())
 }
 
-/// Whether the search of the Patrons module suggests patrons (migration 382;
+/// Whether the search of the Patrons module suggests patrons (migration 383;
 /// policy-choices.md, item 71), empty at first.
 pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(

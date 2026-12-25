@@ -257,6 +257,9 @@ pub struct PrefsReport {
     /// Who may report a mistake in a record, from Koha's `OpacCatalogConcerns`, when the dump
     /// has it (docs/specs/opac/record-reports.md, item 18).
     pub record_reports: Option<crate::record_reports::WhoReports>,
+    /// Whether the OPAC has the page of the most used titles, from Koha's `OpacTopissue`,
+    /// when the dump has it (docs/specs/opac/showcases-of-use.md, item 11).
+    pub popular_titles: Option<bool>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -1042,6 +1045,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
         record_reports: record_reports(&values),
+        popular_titles: popular_titles(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1112,6 +1116,12 @@ fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
 /// Whether Koha's OPAC said how many copies were on order, when the dump says it.
 fn opac_on_order(values: &Values) -> Option<bool> {
     let name = "OPACAcquisitionDetails";
+    values.has(name).then(|| koha_yes(values.get(name)))
+}
+
+/// Whether Koha's OPAC had the page of the most borrowed titles.
+fn popular_titles(values: &Values) -> Option<bool> {
+    let name = "OpacTopissue";
     values.has(name).then(|| koha_yes(values.get(name)))
 }
 
