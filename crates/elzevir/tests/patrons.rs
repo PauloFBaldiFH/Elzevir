@@ -52,6 +52,7 @@ mod hold_notes;
 mod hold_pickup_change;
 mod holds_filled_at_checkin;
 mod item_history;
+mod limited_items;
 mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;

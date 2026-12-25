@@ -12,12 +12,13 @@ use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, Place};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::item_list::{
     FormChoice, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListLoans, ListSet,
-    ListedOutcome,
+    ListedOutcome, may_change_lists,
 };
 use elzevir_app::item_status::{ItemStatusRefusal, StatusKind, StatusName};
 use elzevir_app::items::ItemColumn;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
+use elzevir_domain::item_fields::ItemFields;
 use elzevir_web_templates::{
     BatchNote, BatchOption, BatchOutcomeRow, BatchSelect, BatchText, I18n, ItemBatchChange,
     ItemBatchResult,
@@ -190,6 +191,19 @@ pub(crate) async fn status_names_for(
     })
 }
 
+/// The fields `session` changes: every one with cataloguing, and the ones the library chose
+/// otherwise (items 40 and 41).
+pub(crate) async fn fields_for(
+    state: &AppState,
+    session: &crate::session::ActiveSession,
+) -> Result<ItemFields, StatusCode> {
+    if session.identity.can(Permission::Cataloguing) {
+        return Ok(ItemFields::NONE);
+    }
+    let policy = crate::policy_in_force::read_staff(state).await?;
+    Ok(policy.limited_item_fields().value)
+}
+
 /// `POST /equipe/acervo/exemplares/lote/alteracao`: the change of the Items found, and
 /// the result per Item (items 8 to 10).
 pub(crate) async fn change(
@@ -202,7 +216,7 @@ pub(crate) async fn change(
         Err(response) => return *response,
     };
     // Staff who may only delete Items open the screen but change nothing (item 22).
-    if !session.identity.can(Permission::Cataloguing)
+    if !may_change_lists(&session.identity.permissions)
         || !tokens_match(&session.csrf, value(&pairs, "csrf").unwrap_or_default())
     {
         return StatusCode::FORBIDDEN.into_response();
@@ -294,8 +308,12 @@ async fn again(
             Ok((lines, repeated, codes)) => {
                 let t = &state.inner.i18n;
                 let (read, found) = report(t, &lines, repeated, &codes);
+                let fields = match fields_for(state, session).await {
+                    Ok(fields) => fields,
+                    Err(status) => return (status, "library choices unavailable").into_response(),
+                };
                 let statuses = status_names_for(state, session).await;
-                shown.change = form_of(t, &codes, &found, statuses.as_deref(), pairs);
+                shown.change = form_of(t, &codes, &found, (statuses.as_deref(), fields), pairs);
                 shown.deletion =
                     crate::item_batch_delete::form_of(t, session, &found, false, false);
                 shown.report = Some(read);
@@ -313,13 +331,13 @@ async fn again(
 }
 
 /// The change form for the Items found, with the values of `pairs` (empty for a blank
-/// form), and the status fields when `statuses` names the numbers; `None` when the list
-/// found no Item.
+/// form), the status fields when `statuses` names the numbers, and only the `fields` the
+/// account changes (item 41); `None` when the list found no Item.
 pub(crate) fn form_of(
     t: &I18n,
     codes: &CodeLists,
     found: &Found,
-    statuses: Option<&[StatusName]>,
+    (statuses, fields): (Option<&[StatusName]>, ItemFields),
     pairs: &Pairs,
 ) -> Option<ItemBatchChange> {
     if found.items.is_empty() {
@@ -353,7 +371,7 @@ pub(crate) fn form_of(
         .iter()
         .map(|policy| (policy.id.0, policy.name.clone()))
         .collect();
-    let selects = vec![
+    let mut selects = vec![
         select(ListColumn::HomeBranch, branches.clone()),
         select(ListColumn::HoldingBranch, branches),
         select(ListColumn::Policy, policies),
@@ -366,9 +384,10 @@ pub(crate) fn form_of(
             placed(codes, &codes.collections, |id| id.0),
         ),
     ];
+    selects.retain(|select| fields.allows(select.name));
     let texts = ListColumn::ALL
         .into_iter()
-        .filter(|column| !is_select(*column))
+        .filter(|column| !is_select(*column) && fields.allows(column.name()))
         .map(|column| BatchText {
             name: column.name(),
             label: t.get(&field_key(column.name())),
@@ -383,6 +402,7 @@ pub(crate) fn form_of(
         .collect();
     let notes = ListColumn::NOTES
         .into_iter()
+        .filter(|column| fields.allows(column.name()))
         .map(|column| {
             let label = t.get(&field_key(column.name()));
             BatchNote {
@@ -399,12 +419,14 @@ pub(crate) fn form_of(
     let status_selects = statuses.map_or_else(Vec::new, |names| {
         ListColumn::STATUSES
             .into_iter()
+            .filter(|column| fields.allows(column.name()))
             .map(|column| select(column, status_options(t, names, column)))
             .collect()
     });
     Some(ItemBatchChange {
         items: found.items.iter().map(|item| item.0).collect(),
         missing: found.missing,
+        limited: fields != ItemFields::NONE,
         selects,
         texts,
         notes,

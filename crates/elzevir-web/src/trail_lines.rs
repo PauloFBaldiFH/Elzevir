@@ -9,6 +9,7 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
+use elzevir_app::offline::ActKind;
 use elzevir_app::reports::delivery::Outcome;
 use elzevir_app::trail::{
     AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
@@ -207,6 +208,15 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Offline {
+                act,
+                barcode,
+                amount,
+                moment,
+            } => (
+                offline_text(t, act, (&barcode, amount), moment.datetime()),
+                Vec::new(),
+            ),
             What::Restricted { until, reason } => {
                 (restricted_text(t, said(&[]), until, &reason), Vec::new())
             }
@@ -503,6 +513,26 @@ fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
         PaymentKind::Compensation => "trail-paid-compensation",
     };
     t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// What a desk did while the server was out, and when (offline.md, item 29).
+fn offline_text(
+    t: &I18n,
+    act: ActKind,
+    (barcode, amount): (&str, Option<Money>),
+    at: jiff::civil::DateTime,
+) -> String {
+    let key = match act {
+        ActKind::Checkout => "trail-offline-checkout",
+        ActKind::Return => "trail-offline-return",
+        ActKind::Payment => "trail-offline-payment",
+    };
+    let amount = amount.map_or_else(String::new, |amount| crate::circulation::money(t, amount));
+    let date = crate::return_when::moment(t, at);
+    t.get_texts(
+        key,
+        &[("barcode", barcode), ("amount", &amount), ("date", &date)],
+    )
 }
 
 /// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why

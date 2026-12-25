@@ -59,6 +59,15 @@
       "anonymize": "unlink"
     },
     {
+      "table": "offline_lines",
+      "links": ["patron_id"],
+      "personal": ["card"],
+      "other": ["id", "file_id", "identity", "branch_id", "made_at", "act", "barcode", "amount", "is_repeat", "state", "waits", "passed", "item_id", "loan_id", "credit_id", "settled_by", "settled_at", "reason"],
+      "export": ["offline_lines"],
+      "movement": {},
+      "anonymize": "unlink"
+    },
+    {
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],
@@ -339,6 +348,15 @@
       "personal": ["note"],
       "other": ["id", "title", "author", "publisher", "place", "series", "isbn", "year", "quantity", "format", "reader_reason", "branch_id", "instance_id", "status", "suggested_on", "created_by", "managed_on", "managed_by", "accepted_on", "accepted_by", "rejected_on", "rejected_by", "changed_on", "changed_by", "manager_id", "staff_reason", "staff_note", "archived"],
       "export": ["suggestions"],
+      "movement": {"patron_id": "requests"},
+      "anonymize": "unlink"
+    },
+    {
+      "table": "record_reports",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["id", "instance_id", "note", "reported_at", "solved_at"],
+      "export": ["record_reports"],
       "movement": {"patron_id": "requests"},
       "anonymize": "unlink"
     },

@@ -64,6 +64,7 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod purchase_fields;
 mod report_groups;
 mod restrictions;
 mod return_claims;
@@ -177,6 +178,7 @@ pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
+pub use purchase_fields::{KohaPurchaseField, koha_field_place};
 use restrictions::RestrictionTypes;
 pub use return_claims::KohaClaim;
 pub use rules::{
@@ -779,6 +781,8 @@ pub struct KohaPlan {
     pub invoices: KohaInvoiceRows,
     /// The files of invoices (purchase-documents.md, item 12).
     pub invoice_files: KohaInvoiceFiles,
+    /// The additional fields of baskets and invoices (purchase-fields.md, item 16).
+    pub purchase_fields: Vec<KohaPurchaseField>,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).

@@ -1,0 +1,42 @@
+{# One of the library's own fields on purchases (docs/specs/acquisitions/purchase-fields.md, items 1 to 5). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/campos">{{ t.get("purchase-fields-back") }}</a></p>
+<h1>{{ title }}</h1>
+<p class="form-hint">{{ place_text }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert codes-refused" role="alert">{{ notice.text }}</p>{% endif %}
+<form class="currency-form basket-form" method="post" action="{{ action }}" data-unsaved="{{ t.get("purchase-fields-unsaved") }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <input type="hidden" name="place" value="{{ place }}">
+  <div class="currency-fields">
+    <label class="currency-field vendor-name-field"><span>{{ t.get("purchase-field-name") }}</span><input type="text" name="name" value="{{ name }}" maxlength="256" required autofocus autocomplete="off"{% if refused == Some("name") %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("purchase-field-kind") }}</span><select name="kind">{% for choice in kinds %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="currency-check"><input type="checkbox" name="repeatable" value="1"{% if repeatable %} checked{% endif %}><span>{{ t.get("purchase-field-repeatable-hint") }}</span></label>
+  <label class="currency-check"><input type="checkbox" name="searchable" value="1"{% if searchable %} checked{% endif %}><span>{{ t.get("purchase-field-searchable-hint") }}</span></label>
+  <fieldset>
+    <legend>{{ t.get("purchase-field-options") }}</legend>
+    <p class="form-hint" id="purchase-field-options-hint">{{ t.get("purchase-field-options-hint") }}</p>
+    {% for (id, label) in options %}<label class="currency-field"><span class="visually-hidden">{{ t.get("purchase-field-option") }}</span><input type="text" name="option.{{ id }}" value="{{ label }}" maxlength="256" autocomplete="off"{% if refused == Some("new_options") %} aria-invalid="true"{% endif %}></label>{% endfor %}
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("purchase-field-new-options") }}</span><textarea name="new_options" rows="4" aria-describedby="purchase-field-options-hint"{% if refused == Some("new_options") %} aria-invalid="true"{% endif %}>{{ new_options }}</textarea></label>
+  </fieldset>
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+{% if let Some(delete) = delete %}
+{% if used > 0 %}<p class="form-hint">{{ t.get_numbers("purchase-field-error-in-use", [("count", used as u64)]) }}</p>{% else %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("purchase-field-delete") }}</summary>
+  <form method="post" action="{{ delete }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("purchase-field-delete-hint") }}</p>
+    <button type="submit" class="danger">{{ t.get("purchase-field-delete-confirm") }}</button>
+  </form>
+</details>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

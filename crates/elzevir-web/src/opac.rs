@@ -853,12 +853,13 @@ pub(crate) async fn record_page(
             family,
             deposit,
             (covers, hosts, links, subscriptions, on_the_way),
+            crate::record_reports::offered(&worker_state, id),
             sight,
         )))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit, blocks, sight)))) => {
+        Ok(Ok(Some((record, items, family, deposit, blocks, report_url, sight)))) => {
             let (covers, hosts, links, subscriptions, on_the_way) = blocks;
             let t = &state.inner.i18n;
             let origin = crate::catalog::request_origin(&state, headers);
@@ -885,6 +886,7 @@ pub(crate) async fn record_page(
                 // A list keeps public records only.
                 list_url: (state.keeps_patron_lists() && record.public)
                     .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),
+                report_url,
                 items,
                 online: record.online,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
