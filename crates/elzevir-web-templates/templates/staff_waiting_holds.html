@@ -5,7 +5,7 @@
 <h1>{{ t.get("waiting-title") }}</h1>
 <p class="form-hint">{{ t.get("waiting-intro") }}</p>
 <form method="get" action="/equipe/circulacao/aguardando" class="pull-filter">
-  <label>{{ t.get("waiting-branch") }} <select name="biblioteca"><option value="">{{ t.get("waiting-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("waiting-branch") }} <select name="biblioteca">{% if every %}<option value="">{{ t.get("waiting-every-branch") }}</option>{% endif %}{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("waiting-show") }}</button>
 </form>
 <form method="post" action="/equipe/circulacao/aguardando" class="checkout-box">
@@ -35,7 +35,7 @@
   </tr></thead>
   <tbody>
   {% for row in passed_on %}
-    <tr><td>{{ row.barcode }}</td><td>{{ row.title }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.at }}</td><td>{{ row.next }}</td><td>{{ row.since }}</td><td>{% if let Some(url) = row.slip_url %}<a href="{{ url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a>{% endif %}</td></tr>
+    <tr><td>{{ row.barcode }}</td><td>{{ row.title }}</td><td>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %}</td><td>{{ row.at }}</td><td>{{ row.next }}</td><td>{{ row.since }}</td><td>{% if let Some(url) = row.slip_url %}<a href="{{ url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>
@@ -73,7 +73,7 @@
   </tr></thead>
   <tbody>
   {% for row in group.rows %}
-    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td><td><a href="{{ row.slip_url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a></td></tr>
+    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.last_day }}</label></td><td>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %}</td><td>{{ row.title }}</td><td>{{ row.barcode }}</td><td>{{ row.pickup }}</td><td>{{ row.since }}</td><td><a href="{{ row.slip_url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", row.title) }}">{{ t.get("hold-slip-link") }}</a></td></tr>
   {% endfor %}
   </tbody>
 </table>

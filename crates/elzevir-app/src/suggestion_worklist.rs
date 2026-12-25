@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::purchase_suggestions::{
     MAX_NOTE_CHARS, MAX_REASON_CHARS, SuggestionField, SuggestionId, SuggestionRefusal,
 };
+use crate::staff::StaffId;
 use crate::suggestion_cost::FundChoice;
 
 /// The most rows one change takes, so one request cannot hold the writer for long.
@@ -37,7 +38,7 @@ pub enum StaffChange {
     /// Deleted for good (item 20).
     Delete,
     /// Given a manager, or none (item 19).
-    Manager(Option<crate::staff::StaffId>),
+    Manager(Option<StaffId>),
 }
 
 impl StaffChange {
@@ -136,6 +137,9 @@ pub struct WorklistQuery {
     pub search: Option<WorklistSearch>,
     /// Only the suggestions with this fund, or with none (budgets.md, item 21).
     pub fund: FundFilter,
+    /// The account that asks: the card number of a patron it does not see finds nothing.
+    /// None for the code itself.
+    pub asked_by: Option<StaffId>,
 }
 
 /// The worklist's fund filter (budgets.md, item 21).

@@ -144,8 +144,8 @@ pub struct QueueRowView {
     pub chosen: bool,
     /// The patron, surname first.
     pub patron: String,
-    /// The holds part of the patron's record.
-    pub patron_url: String,
+    /// The holds part of the patron's record. None for a patron out of sight.
+    pub patron_url: Option<String>,
     /// The day it was placed, as shown.
     pub placed_on: String,
     /// The pickup branch.
@@ -157,5 +157,5 @@ pub struct QueueRowView {
     /// The Item it asks for, or the one set aside for it.
     pub barcode: Option<String>,
     /// The History of the hold.
-    pub history_url: String,
+    pub history_url: Option<String>,
 }

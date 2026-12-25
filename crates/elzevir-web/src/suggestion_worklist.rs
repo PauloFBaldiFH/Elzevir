@@ -17,7 +17,8 @@ use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_figures;
 use elzevir_app::suggestion_record::ManagerChoice;
 use elzevir_app::suggestion_worklist::{
-    FundFilter, StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow, WorklistSearch,
+    FundFilter, StaffChange, SuggestionBatch, Worklist, WorklistPatron, WorklistQuery, WorklistRow,
+    WorklistSearch,
 };
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -33,6 +34,7 @@ use crate::budgets::amount_text;
 use crate::circulation::{ok, refused};
 use crate::icons::content_badge;
 use crate::opac_suggestions::refusal_text;
+use crate::patron_sight::Elsewhere;
 use crate::patrons::{full_name, sees_patrons, shown};
 use crate::purchase_suggestions::open;
 use crate::security::tokens_match;
@@ -137,7 +139,7 @@ impl Filters {
     }
 
     /// The query of these filters, with what the index `found` for the search.
-    fn query(&self, found: Vec<SuggestionId>) -> WorklistQuery {
+    fn query(&self, asked_by: Option<StaffId>, found: Vec<SuggestionId>) -> WorklistQuery {
         WorklistQuery {
             status: self.status,
             branch: self.branch,
@@ -147,6 +149,7 @@ impl Filters {
                 card: card.clone(),
             }),
             fund: self.fund,
+            asked_by,
         }
     }
 }
@@ -185,17 +188,30 @@ fn status_label(t: &I18n, status: SuggestionStatus) -> String {
 /// Who made a suggestion, named only for staff who may see patrons: the worklist belongs to
 /// Acquisitions, and outside Patrons and Circulation a patron is shown only to them (doc 05,
 /// section 6, rule 3; docs/specs/circulation/lgpd.md, item 30).
-pub(crate) fn suggested_by(session: &ActiveSession, reader: Option<WorklistReader>) -> SuggestedBy {
-    match reader {
-        None => SuggestedBy::Library,
-        Some(_) if !sees_patrons(session) => SuggestedBy::Withheld,
-        Some(reader) => SuggestedBy::Patron(reader),
+pub(crate) fn suggested_by(
+    session: &ActiveSession,
+    elsewhere: &Elsewhere,
+    patron: Option<&WorklistPatron>,
+) -> SuggestedBy {
+    let Some(patron) = patron else {
+        return SuggestedBy::Library;
+    };
+    if !sees_patrons(session) {
+        return SuggestedBy::Withheld;
     }
+    if let Some(words) = elsewhere.words(patron.id) {
+        return SuggestedBy::Elsewhere(words.to_owned());
+    }
+    SuggestedBy::Patron(WorklistReader {
+        name: full_name(&patron.surname, patron.first_name.as_deref()),
+        card: patron.card.clone(),
+        url: format!("/equipe/leitores/{}", patron.id.0),
+    })
 }
 
 fn line(
     t: &I18n,
-    session: &ActiveSession,
+    (session, elsewhere): (&ActiveSession, &Elsewhere),
     row: WorklistRow,
     currency: Option<CurrencyCode>,
 ) -> WorklistLine {
@@ -212,14 +228,7 @@ fn line(
                 let badge = content_badge(kind);
                 (badge.icon, t.get(badge.label_key))
             }),
-        reader: suggested_by(
-            session,
-            row.patron.map(|patron| WorklistReader {
-                name: full_name(&patron.surname, patron.first_name.as_deref()),
-                card: patron.card,
-                url: format!("/equipe/leitores/{}", patron.id.0),
-            }),
-        ),
+        reader: suggested_by(session, elsewhere, row.patron.as_ref()),
         branch: row.branch,
         suggested_on: shown(t, row.suggested_on),
         manager: row.manager,
@@ -276,6 +285,7 @@ struct Choices {
 async fn read(
     state: &AppState,
     port: Arc<dyn PurchaseSuggestions>,
+    actor: StaffId,
     filters: Filters,
 ) -> Option<(Worklist, Choices)> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
@@ -285,7 +295,7 @@ async fn read(
             (Some(text), Some(index)) => index.find_suggestions(text).ok()?,
             _ => Vec::new(),
         };
-        let worklist = port.worklist(filters.query(found)).ok()?;
+        let worklist = port.worklist(filters.query(Some(actor), found)).ok()?;
         let reasons = port.reasons().ok()?;
         let codes = catalog.codes().ok()?;
         let choices = Choices {
@@ -314,7 +324,8 @@ async fn page(
     filters: Filters,
     notice: Option<Notice>,
 ) -> Response {
-    let Some((worklist, choices)) = read(state, port, filters.clone()).await else {
+    let Some((worklist, choices)) = read(state, port, session.identity.id, filters.clone()).await
+    else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -328,6 +339,14 @@ async fn page(
             current: status == filters.status,
         })
         .collect();
+    let named = (worklist.rows.iter())
+        .filter_map(|row| row.patron.as_ref())
+        .map(|patron| patron.id)
+        .collect();
+    let elsewhere = match Elsewhere::among(state, session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let refusal = notice.as_ref().is_some_and(|notice| notice.refused);
     let mut response = render(&StaffSuggestions {
         t,
@@ -358,7 +377,7 @@ async fn page(
         rows: worklist
             .rows
             .into_iter()
-            .map(|row| line(t, session, row, worklist.currency))
+            .map(|row| line(t, (session, &elsewhere), row, worklist.currency))
             .collect(),
         statuses: SuggestionStatus::ALL
             .into_iter()
@@ -411,7 +430,7 @@ pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
     let port = state.suggestions.clone()?;
     let filters = Filters::read(None, None, None);
     let status = filters.status;
-    let read = tokio::task::spawn_blocking(move || port.worklist(filters.query(Vec::new())));
+    let read = tokio::task::spawn_blocking(move || port.worklist(filters.query(None, Vec::new())));
     let worklist = read.await.ok()?.ok()?;
     worklist
         .counts

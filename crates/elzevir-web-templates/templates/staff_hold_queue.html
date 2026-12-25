@@ -25,7 +25,7 @@
 <section aria-labelledby="queue-set-aside">
 <h2 id="queue-set-aside">{{ t.get_numbers("queue-set-aside", [("count", set_aside.len() as u64)]) }}</h2>
 <p class="form-hint">{{ t.get("queue-set-aside-hint") }}</p>
-<ul>{% for row in set_aside %}<li><a href="{{ row.patron_url }}">{{ row.patron }}</a> · {{ row.state }} · {{ row.pickup }}{% if let Some(barcode) = row.barcode %} · <code>{{ barcode }}</code>{% endif %}</li>{% endfor %}</ul>
+<ul>{% for row in set_aside %}<li>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %} · {{ row.state }} · {{ row.pickup }}{% if let Some(barcode) = row.barcode %} · <code>{{ barcode }}</code>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 <section aria-labelledby="queue-line">
@@ -58,7 +58,7 @@
   </tr></thead>
   <tbody>
   {% for row in rows %}
-    <tr{% if row.chosen %} class="queue-chosen"{% endif %}>{% if move_form.is_some() %}<td><input type="radio" name="reserva" value="{{ row.hold }}:{{ row.position }}" id="queue-{{ row.hold }}" data-position="{{ row.position }}" aria-label="{{ t.get_texts("queue-choose-row", [("patron", row.patron.as_str()), ("position", row.position.to_string().as_str())]) }}"{% if row.chosen %} checked{% endif %}{% if self.focused(loop.index0) %} autofocus{% endif %}></td>{% endif %}<td>{{ row.position }}</td><td><a href="{{ row.patron_url }}">{{ row.patron }}</a></td><td>{{ row.placed_on }}</td><td>{{ row.pickup }}</td><td>{{ row.wants }}</td><td>{{ row.state }}</td><td><a href="{{ row.history_url }}" aria-label="{{ t.get_with("queue-history-row", "patron", row.patron) }}">{{ t.get("queue-history") }}</a></td></tr>
+    <tr{% if row.chosen %} class="queue-chosen"{% endif %}>{% if move_form.is_some() %}<td><input type="radio" name="reserva" value="{{ row.hold }}:{{ row.position }}" id="queue-{{ row.hold }}" data-position="{{ row.position }}" aria-label="{{ t.get_texts("queue-choose-row", [("patron", row.patron.as_str()), ("position", row.position.to_string().as_str())]) }}"{% if row.chosen %} checked{% endif %}{% if self.focused(loop.index0) %} autofocus{% endif %}></td>{% endif %}<td>{{ row.position }}</td><td>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %}</td><td>{{ row.placed_on }}</td><td>{{ row.pickup }}</td><td>{{ row.wants }}</td><td>{{ row.state }}</td><td>{% if let Some(url) = row.history_url %}<a href="{{ url }}" aria-label="{{ t.get_with("queue-history-row", "patron", row.patron) }}">{{ t.get("queue-history") }}</a>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

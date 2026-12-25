@@ -3,15 +3,21 @@
 //! the web boundary: the gate in front of every address of a patron's record, and the words
 //! that say whose patrons a search looked at. The rule itself is the store's.
 
+use std::collections::BTreeMap;
+
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use elzevir_app::staff::Permission;
+use elzevir_app::catalog::Named;
+use elzevir_app::patrons::{PatronDesk, PatronDeskError};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::DeskOption;
 
 use crate::AppState;
-use crate::active_branch::{branches, institution_branches, refusal_page};
+use crate::active_branch::{branches, institution_branches, refusal_page, within_reach};
 use crate::patrons::sees_patrons;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -75,6 +81,152 @@ async fn refused(state: &AppState, session: &ActiveSession, branch: &str, part: 
         lines,
         "/equipe/leitores",
     )
+}
+
+/// The patrons of a list whom the account does not see, each with the words that stand in
+/// the person's place (item 42c). The row stays: the Item, the hold or the suggestion is
+/// work of a branch of the account.
+#[derive(Default)]
+pub(crate) struct Elsewhere(BTreeMap<PatronId, String>);
+
+impl Elsewhere {
+    /// Those of `patrons` out of the account's sight; the answer that ends the request when
+    /// it cannot be asked, so that no name leaves the server unasked.
+    pub(crate) async fn among(
+        state: &AppState,
+        session: &ActiveSession,
+        patrons: Vec<PatronId>,
+    ) -> Result<Self, StatusCode> {
+        let Some(desk) = state.patrons.clone().filter(|_| !patrons.is_empty()) else {
+            return Ok(Self::default());
+        };
+        let actor = session.identity.id;
+        let read = tokio::task::spawn_blocking(move || desk.elsewhere(actor, &patrons)).await;
+        let Ok(Ok(found)) = read else {
+            return Err(StatusCode::SERVICE_UNAVAILABLE);
+        };
+        Ok(Self::said(state, found).await)
+    }
+
+    /// The patrons `found` out of sight, in words.
+    pub(crate) async fn said(state: &AppState, found: BTreeMap<PatronId, BranchId>) -> Self {
+        if found.is_empty() {
+            return Self::default();
+        }
+        let names = institution_branches(state).await;
+        let t = &state.inner.i18n;
+        let said = |(patron, branch): (PatronId, BranchId)| {
+            let name = names.get(&branch.0).map_or("", String::as_str);
+            (patron, t.get_with("patron-sight-elsewhere", "branch", name))
+        };
+        Self(found.into_iter().map(said).collect())
+    }
+
+    /// The words in the place of `patron`; `None` for a patron the account sees.
+    pub(crate) fn words(&self, patron: PatronId) -> Option<&str> {
+        self.0.get(&patron).map(String::as_str)
+    }
+
+    /// The name and the address of `patron` as a row shows them.
+    pub(crate) fn person(
+        &self,
+        patron: PatronId,
+        name: String,
+        url: String,
+    ) -> (String, Option<String>) {
+        match self.words(patron) {
+            Some(words) => (words.to_owned(), None),
+            None => (name, Some(url)),
+        }
+    }
+
+    /// The card number of `patron` as a row shows it.
+    pub(crate) fn card(&self, patron: PatronId, card: String) -> String {
+        self.words(patron).map_or(card, |_| "—".to_owned())
+    }
+}
+
+/// The branch whose work a list shows, and the ones it offers (item 42c).
+pub(crate) struct WorkAt {
+    /// The branch; none for every branch, which only an account that sees every branch's
+    /// patrons may ask for.
+    pub(crate) branch: Option<BranchId>,
+    /// The branches offered when they are not all.
+    only: Option<Vec<i64>>,
+}
+
+impl WorkAt {
+    /// Whether the list offers "every branch".
+    pub(crate) fn every(&self) -> bool {
+        self.only.is_none()
+    }
+
+    /// The branches the list offers, with the one it shows chosen.
+    pub(crate) fn options(&self, branches: Vec<Named<BranchId>>) -> Vec<DeskOption> {
+        branches
+            .into_iter()
+            .filter(|branch| (self.only.as_ref()).is_none_or(|only| only.contains(&branch.id.0)))
+            .map(|branch| DeskOption {
+                id: branch.id.0,
+                selected: Some(branch.id) == self.branch,
+                name: branch.name,
+            })
+            .collect()
+    }
+}
+
+/// Where a list of a branch's work opens when the address asks for `chosen`: an account that
+/// does not see the patrons of every branch starts at the branch it is at, and one of another
+/// branch is refused, as a command there is.
+pub(crate) async fn work_at(
+    state: &AppState,
+    session: &ActiveSession,
+    chosen: Option<BranchId>,
+    permission: Permission,
+) -> Result<WorkAt, Response> {
+    let within = branches(state, session).await;
+    if session.identity.can(Permission::SeeOtherBranchPatrons)
+        || within.len() == institution_branches(state).await.len()
+    {
+        return Ok(WorkAt {
+            branch: chosen,
+            only: None,
+        });
+    }
+    let Some(branch) = chosen.or_else(|| {
+        let at = within.iter().find(|branch| branch.selected);
+        at.or(within.first()).map(|branch| BranchId(branch.id))
+    }) else {
+        let t = &state.inner.i18n;
+        return Err(refusal_page(
+            state,
+            StatusCode::FORBIDDEN,
+            t.get("staff-reach-refused-title"),
+            t.get("patron-sight-nobody"),
+            Vec::new(),
+            "/equipe",
+        ));
+    };
+    within_reach(state, session, branch, permission).await?;
+    Ok(WorkAt {
+        branch: Some(branch),
+        only: Some(within.iter().map(|branch| branch.id).collect()),
+    })
+}
+
+/// Of the patrons `named` on a list, those `actor` sees, whose names the list shows and its
+/// History line keeps, and the others.
+pub(crate) fn split(
+    desk: &dyn PatronDesk,
+    actor: StaffId,
+    named: Vec<PatronId>,
+) -> Result<(Vec<PatronId>, BTreeMap<PatronId, BranchId>), PatronDeskError> {
+    let elsewhere = desk.elsewhere(actor, &named)?;
+    let seen = named
+        .into_iter()
+        .filter(|patron| !elsewhere.contains_key(patron))
+        .collect();
+    Ok((seen, elsewhere))
 }
 
 /// Whose patrons the account sees, in words; `None` when it sees every branch's. It is said

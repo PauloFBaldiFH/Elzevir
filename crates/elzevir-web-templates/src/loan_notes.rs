@@ -44,6 +44,8 @@ pub struct StaffLoanNotes<'a> {
     pub off: bool,
     /// The list has the seen notes as well.
     pub all: bool,
+    /// Whether the list offers every branch at once.
+    pub every: bool,
     /// The branches the list may be cut to, the one chosen marked.
     pub branches: Vec<DeskOption>,
     /// The branch chosen.

@@ -267,6 +267,8 @@ pub enum SuggestedBy {
     Patron(WorklistReader),
     /// A patron, not named: the staff member may not see patrons.
     Withheld,
+    /// A patron of a branch whose patrons the account does not see, in words.
+    Elsewhere(String),
 }
 
 /// One row of the staff worklist (item 16).

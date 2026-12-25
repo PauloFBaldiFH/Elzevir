@@ -8,7 +8,7 @@
 <h1>{{ heading }}</h1>
 <div class="suggestion-summary">
   <p class="suggestion-chips"><span class="suggestion-status {{ status.1 }}">{{ status.0 }}</span>{% if archived %} <span class="suggestion-status status-expired">{{ t.get("worklist-archived-chip") }}</span>{% endif %}</p>
-  <p>{% match reader %}{% when SuggestedBy::Patron(reader) %}{{ t.get("suggestion-edit-reader") }} <a href="{{ reader.url }}">{{ reader.name }}</a> <span class="muted">{{ reader.card }}</span>{% when SuggestedBy::Withheld %}{{ t.get("worklist-reader-withheld") }}{% when SuggestedBy::Library %}{{ t.get("worklist-library-own") }}{% endmatch %}</p>
+  <p>{% match reader %}{% when SuggestedBy::Patron(reader) %}{{ t.get("suggestion-edit-reader") }} <a href="{{ reader.url }}">{{ reader.name }}</a> <span class="muted">{{ reader.card }}</span>{% when SuggestedBy::Withheld %}{{ t.get("worklist-reader-withheld") }}{% when SuggestedBy::Elsewhere(words) %}{{ words }}{% when SuggestedBy::Library %}{{ t.get("worklist-library-own") }}{% endmatch %}</p>
   {% if let Some(reason) = reason %}<p>{{ t.get_with("worklist-reason", "reason", reason) }}</p>{% endif %}
   <ul class="suggestion-history">{% for line in history %}<li>{{ line }}</li>{% endfor %}</ul>
 </div>

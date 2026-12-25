@@ -17,6 +17,7 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
+use crate::patron_sight::{Elsewhere, work_at};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -111,6 +112,21 @@ async fn page(
     let Some(notes) = state.loan_words.notes.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let at = match work_at(
+        state,
+        session,
+        ask.branch,
+        Permission::CirculationBackOffice,
+    )
+    .await
+    {
+        Ok(at) => at,
+        Err(response) => return response,
+    };
+    let ask = NotesAsk {
+        branch: at.branch,
+        ..ask
+    };
     let read = tokio::task::spawn_blocking(move || {
         Ok::<_, CirculationDeskError>((notes.taken()?, notes.staff_notes(ask)?))
     });
@@ -133,6 +149,12 @@ async fn page(
             name: branch.name,
         })
         .collect();
+    let named = found.notes.iter().filter_map(|note| note.patron.as_ref());
+    let named = named.map(|(id, _)| *id).collect();
+    let elsewhere = match Elsewhere::among(state, session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let zone = &state.inner.config.time_zone;
     let links = Links {
         items: crate::item_status::marks_items(state, session),
@@ -153,6 +175,7 @@ async fn page(
         notice,
         off: !taken,
         all: ask.all,
+        every: at.every(),
         branches,
         branch: ask.branch.map(|branch| branch.0),
         page: shown.page,
@@ -160,7 +183,7 @@ async fn page(
         rows: found
             .notes
             .iter()
-            .map(|note| row(t, note, zone, links))
+            .map(|note| row(t, note, zone, links, &elsewhere))
             .collect(),
         previous_url: (shown.page > 1).then(|| turned(shown.page - 1)),
         next_url: (shown.page < last).then(|| turned(shown.page + 1)),
@@ -174,7 +197,13 @@ struct Links {
     patrons: bool,
 }
 
-fn row(t: &I18n, line: &StaffNote, zone: &TimeZone, links: Links) -> LoanNoteRow {
+fn row(
+    t: &I18n,
+    line: &StaffNote,
+    zone: &TimeZone,
+    links: Links,
+    elsewhere: &Elsewhere,
+) -> LoanNoteRow {
     LoanNoteRow {
         mark: format!("{}:{}", line.loan.0, line.note.at.as_millisecond()),
         title: line.title.clone(),
@@ -189,8 +218,9 @@ fn row(t: &I18n, line: &StaffNote, zone: &TimeZone, links: Links) -> LoanNoteRow
         day: day(t, line.note.at, zone),
         branch: line.branch.clone(),
         patron: line.patron.as_ref().map(|(id, name)| {
-            let url = links.patrons.then(|| format!("/equipe/leitores/{}", id.0));
-            (name.clone(), url)
+            let url = format!("/equipe/leitores/{}", id.0);
+            let (name, url) = elsewhere.person(*id, name.clone(), url);
+            (name, url.filter(|_| links.patrons))
         }),
         seen: line.seen,
     }

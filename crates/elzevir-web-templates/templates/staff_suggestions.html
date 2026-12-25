@@ -50,7 +50,7 @@
         {% if let Some(reason) = row.reason %}<span class="worklist-reason">{{ t.get_with("worklist-reason", "reason", reason) }}</span>{% endif %}
       </div>
       <div class="worklist-who">
-        {% match row.reader %}{% when SuggestedBy::Patron(reader) %}<a href="{{ reader.url }}">{{ reader.name }}</a> <span class="muted">{{ reader.card }}</span>{% when SuggestedBy::Withheld %}<span class="muted">{{ t.get("worklist-reader-withheld") }}</span>{% when SuggestedBy::Library %}<span class="muted">{{ t.get("worklist-library-own") }}</span>{% endmatch %}
+        {% match row.reader %}{% when SuggestedBy::Patron(reader) %}<a href="{{ reader.url }}">{{ reader.name }}</a> <span class="muted">{{ reader.card }}</span>{% when SuggestedBy::Withheld %}<span class="muted">{{ t.get("worklist-reader-withheld") }}</span>{% when SuggestedBy::Elsewhere(words) %}<span class="muted">{{ words }}</span>{% when SuggestedBy::Library %}<span class="muted">{{ t.get("worklist-library-own") }}</span>{% endmatch %}
         <span class="muted">{% if let Some(branch) = row.branch %}{{ branch }} · {% endif %}{{ row.suggested_on }}</span>
         {% if row.fund.is_some() || row.total.is_some() %}<span class="muted worklist-cost">{% if let Some(fund) = row.fund %}{{ t.get_with("worklist-fund", "fund", fund) }}{% endif %}{% if let Some(total) = row.total %}{% if row.fund.is_some() %} · {% endif %}{{ t.get_with("worklist-total", "total", total) }}{% endif %}</span>{% endif %}
         {% if let Some(manager) = row.manager %}<span class="muted">{{ t.get_with("worklist-manager", "login", manager) }}</span>{% endif %}

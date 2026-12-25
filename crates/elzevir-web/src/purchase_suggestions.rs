@@ -12,7 +12,7 @@ use elzevir_app::purchase_suggestions::{
     CardHolder, NewSuggestion, PurchaseSuggestions, ReasonChange, ReasonId, ReasonList,
     SuggestionFields, SuggestionForm as ShownFields, SuggestionRefusal, checked_fields, identical,
 };
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::suggestion_catalog::queue_suggestion;
 use elzevir_app::suggestion_cost::{CostRead, SuggestionCost};
 use elzevir_domain::catalog::InstanceId;
@@ -232,11 +232,22 @@ async fn staff_page(
 
 /// The card number of the patron whose record the form comes from (item 12); empty when
 /// there is none or the patron pages are off.
-async fn card_of(state: &AppState, patron: Option<i64>) -> Result<String, Response> {
+async fn card_of(
+    state: &AppState,
+    actor: StaffId,
+    patron: Option<i64>,
+) -> Result<String, Response> {
     let (Some(id), Some(desk)) = (patron, state.patrons.clone()) else {
         return Ok(String::new());
     };
-    match tokio::task::spawn_blocking(move || desk.patron(PatronId(id))).await {
+    let read = tokio::task::spawn_blocking(move || {
+        // One the account does not see is answered as one that does not exist.
+        if desk.out_of_sight(actor, PatronId(id))?.is_some() {
+            return Ok(None);
+        }
+        desk.patron(PatronId(id))
+    });
+    match read.await {
         Ok(Ok(Some(patron))) => Ok(patron.fields.cardnumber),
         Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -246,6 +257,7 @@ async fn card_of(state: &AppState, patron: Option<i64>) -> Result<String, Respon
 /// The patron a card names; `Ok(None)` for an empty card, a refusal for an unknown one.
 async fn holder_of(
     port: &Arc<dyn PurchaseSuggestions>,
+    actor: StaffId,
     card: &str,
 ) -> Result<Result<Option<CardHolder>, SuggestionRefusal>, Response> {
     let card = card.trim().to_owned();
@@ -253,7 +265,7 @@ async fn holder_of(
         return Ok(Ok(None));
     }
     let port = Arc::clone(port);
-    match tokio::task::spawn_blocking(move || port.card_holder(&card)).await {
+    match tokio::task::spawn_blocking(move || port.card_holder(actor, &card)).await {
         Ok(Ok(Some(holder))) => Ok(Ok(Some(holder))),
         Ok(Ok(None)) => Ok(Err(SuggestionRefusal::UnknownPatron)),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -298,11 +310,11 @@ pub(crate) async fn new_form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let card = match card_of(&state, params.leitor).await {
+    let card = match card_of(&state, session.identity.id, params.leitor).await {
         Ok(card) => card,
         Err(response) => return response,
     };
-    let holder = match holder_of(&port, &card).await {
+    let holder = match holder_of(&port, session.identity.id, &card).await {
         Ok(found) => found.ok().flatten(),
         Err(response) => return response,
     };
@@ -400,7 +412,7 @@ pub(crate) async fn create(
         cost: cost.clone(),
         status: StatusCode::UNPROCESSABLE_ENTITY,
     };
-    let holder = match holder_of(&port, &card).await {
+    let holder = match holder_of(&port, session.identity.id, &card).await {
         Ok(Ok(holder)) => holder,
         Ok(Err(refusal)) => {
             let page = refused_page(typed, None, refusal);
