@@ -1,5 +1,6 @@
 {# The staff worklist of purchase suggestions (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19, 20 and 25). #}
 {% extends "staff_base.html" %}
+{% import "staff_figure_rows.html" as figures %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("worklist-title") }}{% endblock %}
 {% block content %}
@@ -28,6 +29,7 @@
   {% if !search.is_empty() %}<a href="{{ clear_url }}">{{ t.get("worklist-search-clear") }}</a>{% endif %}
 </form>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if report.is_some() %}<div class="worklist-report">{% call figures::figure(t.get("worklist-report"), report, t.get("worklist-title"), csrf, t) %}{% endcall %}</div>{% endif %}
 {% if rows.is_empty() %}
 <p class="worklist-empty">{% if search.is_empty() %}{{ t.get("worklist-empty") }}{% else %}{{ t.get_with("worklist-empty-search", "search", search) }}{% endif %}</p>
 {% else %}
