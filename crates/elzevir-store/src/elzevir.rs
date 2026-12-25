@@ -242,6 +242,10 @@ fn dispatch(
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
+        WriteCommand::Photograph(ask) => {
+            crate::what_changed::record(tx, ask).map_err(StoreError::from)?;
+            Ok(WriteOutput::Photographed)
+        }
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),

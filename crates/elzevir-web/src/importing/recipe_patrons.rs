@@ -3,6 +3,7 @@
 //! patrons, and the patron pages of a mixed set after its catalog pages
 //! (spec `import-recipe.md`, "Writing patrons", point 12). The pages show
 //! counts, decisions and row numbers, never a patron's data.
+use super::recipe_columns;
 use super::scoped::{root, select};
 use super::{AppState, ImportSession, tokens_match};
 use axum::extract::{Form, Path, State};
@@ -86,6 +87,7 @@ fn patrons_only(
             target.trim().clone_into(&mut decision.target);
         }
     }
+    recipe_columns::declare(&mut recipe.source, fields)?;
     Ok(recipe)
 }
 
@@ -352,6 +354,11 @@ fn present(review: SourceReview<PatronRecipeReview>) -> Result<PatronRecipeView,
         sha256: rehearsal.recipe_sha256.clone(),
         complete: rehearsal.status == Status::Complete,
         offerable,
+        diagnosis: recipe_columns::view(
+            &recipe.source,
+            Some(recipe.mapping.patrons.member),
+            &rehearsal.columns,
+        ),
         part: part(recipe.mapping.patrons, Some(&rehearsal.patrons)),
         canonical,
         proposal: proposal.map(proposal_view),

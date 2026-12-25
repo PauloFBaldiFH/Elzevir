@@ -28,6 +28,7 @@ mod transfer;
 mod vocabulary;
 
 pub(crate) use assisted::{Shelf, card as assistant_card, new_card as assistant_new_card};
+pub(crate) use questions::tool_label;
 
 use std::sync::Arc;
 
@@ -311,7 +312,7 @@ async fn start(
     input: &Input,
     copied: Option<(String, i64)>,
 ) -> Response {
-    if let Some(shown) = editor::Shown::unsaved(input, copied.clone()) {
+    if let Some(shown) = editor::Shown::unsaved(&state.inner.i18n, input, copied.clone()) {
         return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
     }
     if let Some(shown) = statement::Shown::unsaved(input, copied.clone()) {
@@ -335,6 +336,9 @@ pub(crate) struct Open {
     id: i64,
     #[serde(skip_serializing)]
     copy_revision: Option<i64>,
+    /// Whether to change the report in the form instead of running it.
+    #[serde(skip_serializing)]
+    form: bool,
     q: String,
     method: String,
     order: String,
@@ -456,7 +460,7 @@ pub(crate) async fn page(
             input.revision = 0;
             return start(&state, &session, &account, &input, Some(copied)).await;
         }
-        if questions::runs_here(&d) {
+        if !open.form && questions::runs_here(&d) {
             return Redirect::to(&questions::Saved::Own(d.id).address()).into_response();
         }
         input = d.into();
@@ -568,18 +572,25 @@ async fn history(
             let selected = history.selected;
             let edited_here = !questions::runs_here(&selected);
             if query.edit {
-                if !edited_here {
-                    let blocks = if selected.mode == "sql" {
-                        statement::address(id)
-                    } else {
-                        editor::address(id)
-                    };
-                    return Redirect::to(&format!("{blocks}?revision={}", selected.revision))
+                let t = &state.inner.i18n;
+                let page = if selected.mode == "sql" {
+                    (!edited_here).then(|| statement::address(id))
+                } else {
+                    editor::in_blocks(t, &selected.mode, &selected.body)
+                        .map(|_| editor::address(id))
+                };
+                if let Some(page) = page {
+                    return Redirect::to(&format!("{page}?revision={}", selected.revision))
                         .into_response();
                 }
                 if selected.revision == latest_revision {
-                    return Redirect::to(&format!("/equipe/relatorios/estudio?id={id}"))
-                        .into_response();
+                    let plain = format!("/equipe/relatorios/estudio?id={id}");
+                    let form = if edited_here {
+                        plain
+                    } else {
+                        editor::form_address(id)
+                    };
+                    return Redirect::to(&form).into_response();
                 }
                 let mut input = Input::from(selected);
                 input.source_revision = Some(input.revision);
@@ -627,7 +638,7 @@ fn convert(
             };
             input.definition = json;
             input.mode = "blocks".into();
-            if let Some(shown) = editor::Shown::unsaved(input, None) {
+            if let Some(shown) = editor::Shown::unsaved(&state.inner.i18n, input, None) {
                 return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
             }
             input.mode = "sql".into();

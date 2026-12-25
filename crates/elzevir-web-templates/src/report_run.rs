@@ -116,6 +116,10 @@ pub struct ReportRunLines {
     pub pages: u64,
     /// Lines of a page, and whether they are the ones chosen.
     pub sizes: Vec<(u64, bool)>,
+    /// The tools the whole of it can be sent to.
+    pub sends: Vec<ReportSend>,
+    /// What sending does, or that no tool takes many of what it lists.
+    pub sends_note: Option<String>,
     /// How a CSV file starts out, for an account that may download the report.
     pub file: Option<CsvOptions>,
 }
@@ -216,4 +220,46 @@ pub struct ReportHeading {
     pub sorts: Option<String>,
     /// `ascending` or `descending`, when the lines follow it.
     pub sorted: Option<&'static str>,
+}
+
+/// A tool that takes the records of a report.
+pub struct ReportSend {
+    /// How the form names it.
+    pub name: &'static str,
+    /// What its button says.
+    pub label: String,
+}
+
+/// The records of a report on their way to a tool.
+#[derive(Template)]
+#[template(path = "report_sent.html")]
+pub struct ReportSent<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session token of the forms.
+    pub csrf: &'a str,
+    /// Title of the report.
+    pub name: &'a str,
+    /// The name of the tool.
+    pub tool: String,
+    /// How many records go.
+    pub count: String,
+    /// How many do not, when some do not fit.
+    pub left: Option<String>,
+    /// How they are divided, when in several parts.
+    pub in_parts: Option<String>,
+    /// Where the tool takes them.
+    pub action: &'a str,
+    /// How it takes a form that is posted; nothing when it takes them in its address.
+    pub posts: Option<&'static str>,
+    /// Each part.
+    pub parts: Vec<ReportSendPart>,
+}
+
+/// As many records as the tool takes at a time.
+pub struct ReportSendPart {
+    /// Which they are.
+    pub label: String,
+    /// The fields of the form of the tool.
+    pub fields: Vec<(&'static str, String)>,
 }

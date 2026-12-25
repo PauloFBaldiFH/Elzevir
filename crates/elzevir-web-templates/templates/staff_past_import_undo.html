@@ -1,0 +1,27 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1>{{ title }}</h1>
+<p>{{ from }}</p>
+<p class="muted">{{ who }}</p>
+{% if let Some(problem) = problem %}<p class="form-alert" role="alert">{{ problem }}</p>{% endif %}
+{% if let Some(text) = button %}
+<ul>{% for line in does %}<li><strong>{{ line }}</strong></li>{% endfor %}</ul>
+<p class="form-hint">{{ t.get("past-import-undo-hint") }}</p>
+<form method="post" action="{{ endpoint }}" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" autofocus>{{ text }}</button>
+  <a class="button-link" href="{{ import_url }}">{{ t.get("past-import-undo-cancel") }}</a>
+</form>
+{% else %}
+<p role="status">{{ t.get("past-import-undo-none") }}</p>
+<p><a href="{{ import_url }}" autofocus>{{ t.get("past-import-undo-cancel") }}</a></p>
+{% endif %}
+{% if !left.counts.is_empty() %}
+<h2>{{ t.get("past-import-stay-title") }}</h2>
+{% include "past_import_left.html" %}
+{% endif %}
+</div>
+{% endblock %}

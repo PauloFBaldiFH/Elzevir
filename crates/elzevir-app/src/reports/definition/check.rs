@@ -3,8 +3,8 @@
 
 use super::{
     By, Chart, Column, Condition, Definition, Drawing, Filter, Keep, ListColumn, MAX_TEXT, Measure,
-    Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related,
-    Rows, Series, Show, Shown, Summary, Test,
+    Measured, Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read,
+    Related, Rows, Series, Show, Shown, Summary, Test,
 };
 use crate::reports::model::{
     BRANCHES, BUDGETS, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
@@ -338,6 +338,25 @@ impl Checked {
         Some(report)
     }
 
+    /// The same rows in the same order, each with only the number of its record, in the last
+    /// column. The columns stay where the order counts on their places. Nothing for a summary.
+    #[must_use]
+    pub fn numbered(&self) -> Option<Self> {
+        let mut report = self.clone();
+        let Show::Rows(rows) = &mut report.definition.show else {
+            return None;
+        };
+        if !(rows.order.iter()).any(|level| matches!(level.by, By::Column { .. })) {
+            rows.columns.clear();
+        }
+        rows.totals.clear();
+        rows.columns.push(Shown::Field(Column {
+            field: reach(self.definition.entity, &Path("id".into())).ok()?,
+            title: None,
+        }));
+        Some(report)
+    }
+
     /// Each question with what it takes, in the order they are asked.
     pub fn questions(&self) -> impl Iterator<Item = (&Question, Asked)> {
         self.definition
@@ -582,7 +601,28 @@ impl Check {
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => Filter::Some(self.related(entity, list, depth)?),
+            Filter::Measured(measured) => {
+                let Measured { list, measure, is } = *measured;
+                let list = self.related(entity, list, depth)?;
+                let measure = self.measure_test(list.of.many.target, measure, &is)?;
+                Filter::Measured(Box::new(Measured { list, measure, is }))
+            }
         })
+    }
+
+    /// A test of what some rows of an entity come to.
+    fn measure_test(
+        &mut self,
+        entity: EntityId,
+        of: Measurement,
+        is: &Test,
+    ) -> Result<Measurement<Reach>, Flaw> {
+        let path = of.field().clone();
+        let measure = measurement(entity, of)?;
+        // How many there are is always a number; the others can have nothing to measure.
+        let counts = matches!(measure, Measurement::Count(_) | Measurement::Distinct(_));
+        self.test(path, measure.asked(), !counts, is)?;
+        Ok(measure)
     }
 
     fn related(
@@ -717,14 +757,11 @@ impl Check {
             Filter::Any(parts) => Filter::Any(group(self, parts)?),
             Filter::Not(part) => Filter::Not(Box::new(self.keep(entity, *part, depth + 1)?)),
             Filter::Where(Condition { field: of, is }) => {
-                let path = of.field().clone();
-                let field = measurement(entity, of)?;
-                // How many there are is always a number; the others can have nothing to measure.
-                let counts = matches!(field, Measurement::Count(_) | Measurement::Distinct(_));
-                self.test(path, field.asked(), !counts, &is)?;
+                let field = self.measure_test(entity, of, &is)?;
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => match list.of {},
+            Filter::Measured(measured) => match measured.list.of {},
         })
     }
 

@@ -3,7 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
+use elzevir_app::loans::{RenewRefusal, RenewRequest, RenewalChannel, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_app::tasks::Task;
@@ -144,8 +144,8 @@ pub(crate) fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Re
 /// A suspended hold does not count (Koha: `current_holds` asks for `suspend = 0`).
 ///
 /// Koha: `Koha::Item::current_holds` and `C4::Reserves::CheckReserves` in
-/// `CanBookBeRenewed`, with `AllowRenewalIfOtherItemsAvailable` as resolved;
-/// `FutureHoldsBlockRenewals` is off.
+/// `CanBookBeRenewed`, with `AllowRenewalIfOtherItemsAvailable` and
+/// `FutureHoldsBlockRenewals` as resolved.
 fn on_hold(
     connection: &Connection,
     rules: &[CirculationRule],
@@ -154,8 +154,12 @@ fn on_hold(
 ) -> rusqlite::Result<bool> {
     let on_item: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM holds
-                 WHERE item_id = ?1 AND found IS NULL AND suspended = 0)",
-        [loan.item.0],
+                 WHERE item_id = ?1 AND found IS NULL AND suspended = 0
+                   AND (starts_on IS NULL OR starts_on <= ?2))",
+        params![
+            loan.item.0,
+            policy.renewal_holds_until(now.date()).to_string()
+        ],
         |row| row.get(0),
     )?;
     if on_item {
@@ -167,7 +171,15 @@ fn on_hold(
         holding: loan.branch,
         policy: loan.policy,
     };
-    if hold_for_checkout(connection, rules, &item, loan.instance, policy)?.is_none() {
+    if hold_for_checkout(
+        connection,
+        rules,
+        &item,
+        loan.instance,
+        (now.date(), policy),
+    )?
+    .is_none()
+    {
         return Ok(false);
     }
     Ok(!(policy.renew_when_copies_fill_holds().value
@@ -364,6 +376,8 @@ pub(crate) fn renew(
         return Err(refused(RenewRefusal::Changed));
     }
     let from = request.desk.unwrap_or(loan.branch);
+    let who = crate::loan_renewals::channel(request);
+    note(connection, (&loan, from), &request.at, who).map_err(storage)?;
     tell(connection, (&loan, from), &applied.due, &request.at, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
         Renewed {
@@ -373,6 +387,17 @@ pub(crate) fn renew(
             fine: applied.fine,
         },
     )))
+}
+
+/// Keeps the renewal as a row of its own (item 6c).
+fn note(
+    connection: &Connection,
+    (loan, from): (&Loan, BranchId),
+    at: &Zoned,
+    channel: RenewalChannel,
+) -> rusqlite::Result<()> {
+    let made = (loan.id, loan.item.0, from.0);
+    crate::loan_renewals::note(connection, made, &at.to_string(), channel)
 }
 
 /// Queues the notice of a renewal, from the branch it was made at, when the library sends it
@@ -607,6 +632,12 @@ fn auto_renew_loan(
         else {
             return Ok(None);
         };
+        note(
+            connection,
+            (&loan, loan.branch),
+            now,
+            RenewalChannel::Automatic,
+        )?;
         tell(connection, (&loan, loan.branch), &applied.due, now, policy)?;
     }
     let previous: Option<String> = connection.query_row(
