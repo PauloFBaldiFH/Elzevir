@@ -1,3 +1,9 @@
+-- Undo migration 376 (the fields of an Item a limited account changes).
+ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
+-- Undo migration 375 (the library's own fields on purchases).
+DROP TABLE purchase_field_values;
+DROP TABLE purchase_field_options;
+DROP TABLE purchase_fields;
 -- Undo migration 374 (the mistakes the public reports; the choice's column goes with
 -- `catalog_settings` below).
 DROP TABLE record_reports;

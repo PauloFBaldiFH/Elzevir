@@ -3541,14 +3541,12 @@
       "nota": "Always: spaces and line breaks around a value are removed when it is saved. They are never part of a title or a name, and they make two equal headings look different."
     },
     "SubfieldsToAllowForRestrictedBatchmod": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A profile may edit items or not, whole (item-batches.md). An assistant who may change only the location or the status is common, so limiting the fields becomes a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.limited_item_fields` of data/elzevir/policy-choices.json, in the group \"Staff and access\" (docs/specs/catalog/item-batches.md, items 40 to 44), for accounts with the permission `change_item_fields`; Koha's list for the batch form, and Elzevir keeps one list for both, with the fields every filled list allows."
     },
     "SubfieldsToAllowForRestrictedEditing": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A profile may edit items or not, whole (item-batches.md). An assistant who may change only the location or the status is common, so limiting the fields becomes a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.limited_item_fields` of data/elzevir/policy-choices.json, in the group \"Staff and access\" (docs/specs/catalog/item-batches.md, items 40 to 44), for accounts with the permission `change_item_fields`; Koha's list for one Item, and Elzevir keeps one list for both, with the fields every filled list allows."
     },
     "SubfieldsToUseWhenPrefill": {
       "destino": "interface",

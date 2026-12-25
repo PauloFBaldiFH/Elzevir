@@ -35,6 +35,8 @@ pub(crate) struct SearchParams {
     #[serde(default)]
     cesta: String,
     #[serde(default)]
+    campos: String,
+    #[serde(default)]
     fundo: String,
     #[serde(default)]
     situacao: String,
@@ -110,6 +112,7 @@ fn query_of(params: &SearchParams) -> (LineQuery, bool) {
         isbn: kept(&params.isbn),
         vendor: kept(&params.fornecedor),
         basket: kept(&params.cesta),
+        own: kept(&params.campos),
         fund: params.fundo.trim().parse().ok().map(FundId),
         status: status_wanted(params.situacao.trim()),
         from: from.unwrap_or_default(),
@@ -199,6 +202,10 @@ pub(crate) async fn search(
         Ok(read) => read,
         Err(response) => return *response,
     };
+    let own_fields = match crate::purchase_fields::searches_baskets(&state).await {
+        Ok(own_fields) => own_fields,
+        Err(response) => return *response,
+    };
     let t = &state.inner.i18n;
     let mut notices = Vec::new();
     if bad_day {
@@ -223,6 +230,8 @@ pub(crate) async fn search(
         isbn: query.isbn,
         vendor: query.vendor,
         basket: query.basket,
+        own_fields: own_fields || !query.own.is_empty(),
+        own: query.own,
         funds: fund_groups(t, &funds, params.fundo.trim()),
         statuses: status_choices(t, query.status),
         from: kept(params.de.trim()),

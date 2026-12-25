@@ -10,7 +10,7 @@
 /equipe/acervo/duplicados: merge_records
 /equipe/acervo/erros-apontados: cataloguing
 /equipe/acervo/exemplares: cataloguing
-/equipe/acervo/exemplares/lote: cataloguing delete_items
+/equipe/acervo/exemplares/lote: cataloguing change_item_fields delete_items
 /equipe/acervo/exemplares/numeros: cataloguing
 /equipe/acervo/importacoes: cataloguing
 /equipe/acervo/importar: cataloguing
@@ -60,6 +60,8 @@
 /equipe/admin/valores-padrao/historico: catalog_policy
 /equipe/admin/visibilidade: catalog_policy
 /equipe/admin/visibilidade/historico: catalog_policy
+/equipe/aquisicao/campos: orders all_orders invoices
+/equipe/aquisicao/campos/novo: orders all_orders invoices
 /equipe/aquisicao/cestas: orders all_orders
 /equipe/aquisicao/doacoes: gifts
 /equipe/aquisicao/doacoes/nova: gifts

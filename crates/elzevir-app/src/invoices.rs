@@ -264,6 +264,10 @@ pub enum InvoiceChangeRefusal {
     /// The invoice has documents, so it is not deleted (purchase-documents.md, item 7).
     #[error("the invoice has {0} documents")]
     HasDocuments(u32),
+    /// A field of the library's takes one value and the invoices of a merge have different
+    /// ones, or all of theirs pass what it takes (purchase-fields.md, item 11).
+    #[error("the invoices have different values in a field that takes one")]
+    FieldsDiffer,
     /// The line does not wait to be received, or the copies are out of range (items 11
     /// and 12).
     #[error(transparent)]
@@ -358,6 +362,7 @@ impl InvoiceChangeRefusal {
             Self::UnknownReason(_) => "adjustment-reasons-error-unknown",
             Self::HasLines(_) => "invoice-error-has-lines",
             Self::HasDocuments(_) => "invoice-error-has-documents",
+            Self::FieldsDiffer => "invoice-error-fields-differ",
             Self::Receipt(refusal) => refusal.message_key(),
             Self::UnknownLine(_) => "receipt-error-unknown-line",
             Self::LineStale => "receipt-error-line-stale",

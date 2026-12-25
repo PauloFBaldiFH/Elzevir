@@ -294,6 +294,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod purchase_fields;
 mod purchase_files;
 mod purchase_ports;
 mod purchase_routes;
