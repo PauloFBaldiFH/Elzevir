@@ -1646,7 +1646,14 @@ fn a_hold_waiting_elsewhere_goes_back_to_the_queue_and_its_item_in_transit() {
         .unwrap();
     assert_eq!(queue(&library), "0W1 0W2");
     let now: jiff::Timestamp = "2026-11-22T15:00:00Z".parse().unwrap();
-    assert_eq!(library.store.pending(now, None).unwrap().waiting_holds, 2);
+    assert_eq!(
+        library
+            .store
+            .pending(elzevir_app::staff::StaffId(0), now, None)
+            .unwrap()
+            .waiting_holds,
+        2
+    );
     let shown = library.store.holds(bia).unwrap();
     assert_eq!(
         (shown[0].found, shown[0].expires_on),
