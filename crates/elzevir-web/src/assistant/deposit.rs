@@ -19,7 +19,7 @@ use crate::repository_staff::{deposit_page, new_deposit, role_key};
 /// The digital files of the library, for an account that may manage them.
 pub(super) fn side<'a>(state: &'a AppState, identity: &StaffIdentity) -> Option<DepositSide<'a>> {
     Some(DepositSide {
-        desk: state.desk.as_ref()?.port(),
+        desk: state.modules.repository_desk()?.port(),
         actor: Operator::try_from(identity).ok()?,
     })
 }

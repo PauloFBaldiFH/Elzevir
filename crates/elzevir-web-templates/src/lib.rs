@@ -65,11 +65,16 @@ mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
 mod markdown;
 mod opac_account;
+pub use harvest_sets::{
+    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+};
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+mod opac_cite;
 mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
@@ -227,7 +232,7 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
-pub use markdown::{markdown_excerpt, markdown_html};
+pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use opac_account::{
     HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
     OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
@@ -235,6 +240,7 @@ pub use opac_account::{
     OpacRegistration, OpacRelative, OpacSeveralHolds, OwnPasswordStep, PatronPanel, PickupChoice,
     PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
+pub use opac_cite::{CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
@@ -317,7 +323,8 @@ pub use staff_bin::{
 pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
-    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
+    FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
+    RecordsDeletedPage,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{
@@ -388,14 +395,14 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    AlternativeOption, AlternativesView, BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice,
-    ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
-    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
-    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
-    SourceMemberRow,
+    AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
+    DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
+    ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview,
+    ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
+    LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
+    PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -435,8 +442,8 @@ pub use staff_library_lists::{
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
 pub use staff_missed_searches::{
-    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
-    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
+    MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
@@ -446,7 +453,7 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_opac_rules::{
-    OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+    MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -504,12 +511,12 @@ pub use staff_record_duplicates::{
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
-    AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
-    DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, LibraryNote, LibraryOffer,
-    NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
-    StartOption,
+    AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
+    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
+    FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
+    IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
+    JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
+    RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
@@ -657,6 +664,9 @@ pub struct SiteBlocks {
     pub day: String,
     /// The OPAC's patron sign-in panel.
     pub opac_sign_in: Vec<String>,
+    /// Under a search of the OPAC that found nothing, before the words searched take their
+    /// place in it (`with_words`).
+    pub opac_no_results: Vec<String>,
     /// The staff sign-in page.
     pub staff_sign_in: Vec<String>,
 }
@@ -1376,6 +1386,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// What the library says to who found nothing
+    /// (docs/specs/opac/searches-without-result.md, item 23), as safe HTML.
+    pub no_results: Vec<String>,
     /// The headings to see, when the words are a variant form of them
     /// (docs/specs/opac/search-and-record.md, item 27).
     pub see: Vec<SeeLine>,

@@ -1836,6 +1836,22 @@
       "consumers": ["opac"]
     },
     {
+      "key": "catalog.portal.missed_search_days",
+      "type": "whole_number",
+      "koha_default": "180",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-missed-search-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-missed-search-days",
+      "search_words": "choice-missed-search-days-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "periodic_run"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,

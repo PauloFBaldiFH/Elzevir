@@ -35,8 +35,8 @@ pub(crate) fn deposit_states(
     catalogues: bool,
     instances: &[r::InstanceId],
 ) -> Option<DepositStates> {
-    let repository = state.repository.as_ref().filter(|_| catalogues)?;
-    state.desk.as_ref()?;
+    let repository = state.modules.repository().filter(|_| catalogues)?;
+    state.modules.repository_desk()?;
     // An unreadable batch leaves the offers, so the canvas still opens; the deposit
     // screen reports the failure when the operator acts.
     Some(

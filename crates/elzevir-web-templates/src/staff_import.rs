@@ -108,7 +108,11 @@ pub enum ImportView {
     /// Single-class capture and previously staged batches.
     ClassHome(String, Vec<String>),
     /// Selected members and their digests for an independent review.
-    ClassMember(String, String, u64, Vec<(String, String)>),
+    ClassMember(String, String, u64, Vec<(String, String)>, DumpSources),
+    /// The tables of a dump, to choose the ones a new set takes.
+    DumpTables(Box<DumpTablesView>),
+    /// A member that no dump reader takes, with the page of its set.
+    DumpUnread(String),
     /// Private aggregate review or receipt for native patron enrolment.
     Registration {
         /// Selects authority or registration copy and the matching confirmation action.
@@ -133,7 +137,8 @@ pub enum ImportView {
     /// Every operator's staged batches, for staff with the source inventory permission.
     Library(Vec<LibraryBatchRow>),
     /// Scoped member identities in a private batch.
-    /// The last field is the localized removal notice, when the daily removal runs.
+    /// Then the localized removal notice, when the daily removal runs, and what
+    /// the set has to do with a dump.
     Sources(
         String,
         u64,
@@ -141,6 +146,7 @@ pub enum ImportView {
         Option<String>,
         Vec<SourceMemberRow>,
         Option<String>,
+        DumpSources,
     ),
     /// Structural counts for a preserved source with its complete evidence.
     Inspection {
@@ -213,9 +219,14 @@ pub struct ProposalView {
     pub members: Vec<(usize, usize, String)>,
     /// Proposal number of the table that describes the titles.
     pub subject: usize,
-    /// Child and parent of each reference written into the draft, and
-    /// whether the operator chose it.
-    pub written: Vec<(String, String, bool)>,
+    /// Primary keys of the draft, all declared by the source.
+    pub primary: Vec<String>,
+    /// Child and parent of each reference written into the draft, and the
+    /// message that says who decided it.
+    pub written: Vec<(String, String, &'static str)>,
+    /// References for which the source declares one table and its values
+    /// point to another.
+    pub disagreements: Vec<AlternativesView>,
     /// Child, parent, orphan rows and distinct orphan values of each
     /// reference with orphans listed apart (ADR 0022).
     pub with_orphans: Vec<(String, String, u64, u64)>,
@@ -247,6 +258,8 @@ pub struct AlternativeOption {
     pub value: String,
     /// The parent key, as table and column names.
     pub parent: String,
+    /// Whether the source declares it; then there are no numbers to show.
+    pub declared: bool,
     /// Child rows whose value one parent row holds.
     pub matched: u64,
     /// Child rows whose value no parent row holds.
@@ -612,6 +625,75 @@ pub struct SourceMemberRow {
     pub format: String,
     /// Position of the first identical original.
     pub duplicate_of: Option<usize>,
+}
+
+/// What a source set has to do with database dumps.
+#[derive(Default)]
+pub struct DumpSources {
+    /// Position and name of the members that may be a dump.
+    pub candidates: Vec<(usize, String)>,
+    /// The dump the set's tables came from, still staged.
+    pub offer: Option<DumpOffer>,
+}
+
+/// A dump that can be removed now that its tables are a set.
+pub struct DumpOffer {
+    /// Batch that holds it.
+    pub batch: String,
+    /// Its current revision.
+    pub revision: u64,
+    /// Every file the removal deletes.
+    pub files: Vec<String>,
+    /// Localized notice of the daily removal.
+    pub removal: Option<String>,
+}
+
+/// The tables of a dump and what the operator marked.
+pub struct DumpTablesView {
+    /// Where the choice is sent.
+    pub action: String,
+    /// The set that holds the dump.
+    pub back: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Position of the dump in its set.
+    pub member: usize,
+    /// Its file name.
+    pub name: String,
+    /// Whether the form was refused and holds what was marked.
+    pub typed: bool,
+    /// Large objects of an archive, which are not table rows.
+    pub large_objects: u64,
+    /// The tables, by name.
+    pub tables: Vec<DumpTableRow>,
+}
+
+/// One table of a dump.
+pub struct DumpTableRow {
+    /// Name as the dump writes it.
+    pub name: String,
+    /// Field that leaves out one of its columns.
+    pub field: String,
+    /// Rows of data.
+    pub rows: u64,
+    /// Whether it is marked.
+    pub chosen: bool,
+    /// Whether the dump gives its rows no column names, so it cannot be used.
+    pub unnamed: bool,
+    /// Columns marked to be left out.
+    pub left_out: usize,
+    /// Its columns, in dump order.
+    pub columns: Vec<DumpColumnRow>,
+}
+
+/// One column of a dump's table.
+pub struct DumpColumnRow {
+    /// Name as the dump writes it.
+    pub name: String,
+    /// Whether it is marked to be left out.
+    pub left_out: bool,
+    /// Whether some rows do not state it.
+    pub partial: bool,
 }
 
 /// Displayable source metadata and aggregate counts.

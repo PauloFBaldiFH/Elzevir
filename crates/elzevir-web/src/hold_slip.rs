@@ -66,7 +66,7 @@ pub(crate) async fn slip(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let t = &state.inner.i18n;
+    let t = state.library_texts();
     let moment = now(&state);
     let set_aside = slip.is_some();
     let mut response = render(&StaffHoldSlip {
