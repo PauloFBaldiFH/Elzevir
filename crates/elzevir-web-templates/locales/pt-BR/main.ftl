@@ -226,6 +226,12 @@ prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e 
 prefs-week = Primeiro dia da semana
 prefs-week-library = Como a biblioteca escolheu ({ $day })
 prefs-week-hint = Onde começam as semanas do calendário da biblioteca. Não muda nenhum dia fechado nem prazo.
+prefs-items = Exemplares mostrados no acervo
+prefs-items-library-all = Como a biblioteca escolheu (de todas as unidades)
+prefs-items-library-own = Como a biblioteca escolheu (só da sua unidade)
+prefs-items-all = De todas as unidades
+prefs-items-own = Só da unidade em que você está
+prefs-items-hint = Nenhum título deixa de aparecer: cada um diz quantos exemplares tem em outras unidades. Um código de barras lido mostra o exemplar, de qualquer unidade.
 prefs-sound = Sons do balcão
 prefs-sound-library-none = Como a biblioteca escolheu (sem som)
 prefs-sound-library-every = Como a biblioteca escolheu (com sons)
@@ -1638,6 +1644,8 @@ choice-limited-item-fields-not_for_loan = Não circula
 choice-limited-item-fields-restricted = Restrito
 choice-limited-item-fields-public_note = Nota pública
 choice-limited-item-fields-staff_note = Nota interna
+choice-own-branch-items = O acervo mostra só os exemplares da unidade em que a pessoa está, para as contas que não escolheram nada sobre isso?
+choice-own-branch-items-search = acervo, busca, resultados, exemplares, unidade, filial, local, própria, FilterSearchResultsByLoggedInBranch
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -9915,6 +9923,13 @@ items-column-price = Preço
 items-found = Exemplares em lista
 items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
 items-found-as-items = Ver como exemplares
+own-items-only = Mostrar só os exemplares da minha unidade
+own-items-all = Mostrar os exemplares de todas as unidades
+staff-items-none-here = Nenhum na sua unidade
+staff-items-elsewhere = { $count ->
+    [one] +1 em outra unidade
+   *[other] +{ $count } em outras unidades
+}
 items-found-as-titles = Ver como títulos
 items-found-words = Palavras
 items-found-acquired-from = Adquirido de

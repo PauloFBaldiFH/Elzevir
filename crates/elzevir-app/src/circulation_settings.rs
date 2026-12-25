@@ -734,6 +734,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
+        ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
         ChoiceKey::FirstWeekday => {
             named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
         }

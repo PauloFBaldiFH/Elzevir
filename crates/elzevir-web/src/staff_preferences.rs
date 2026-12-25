@@ -41,7 +41,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// What is stored for the account; `None` without the port or when it cannot be read.
-async fn stored(state: &AppState, staff: StaffId) -> Option<StoredPreferences> {
+pub(crate) async fn stored(state: &AppState, staff: StaffId) -> Option<StoredPreferences> {
     let accounts = Arc::clone(state.staff_navigations.as_ref()?);
     tokio::task::spawn_blocking(move || accounts.preferences(staff))
         .await
@@ -216,6 +216,8 @@ fn drawn<'a>(
             "calendar-weekday-{}",
             library_weekday(state).koha_name()
         )),
+        own_items: chosen.own_branch_items,
+        library_own_items: state.inner.own_branch_items.load(Ordering::Relaxed),
         library_sounds: state.inner.desk_sounds.load(Ordering::Relaxed),
     }
 }
@@ -238,6 +240,8 @@ struct Sent {
     som: String,
     #[serde(default)]
     semana: String,
+    #[serde(default)]
+    exemplares: String,
     /// Present on "Back to the standard".
     padrao: Option<String>,
 }
@@ -256,6 +260,7 @@ impl Sent {
             language: chosen(&self.lingua, Language::from_tag)?,
             sound: chosen(&self.som, Sound::parse)?,
             first_weekday: chosen(&self.semana, FirstWeekday::from_koha)?,
+            own_branch_items: chosen(&self.exemplares, crate::own_items::parse)?,
         })
     }
 }

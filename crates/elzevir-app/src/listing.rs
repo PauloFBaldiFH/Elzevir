@@ -273,6 +273,9 @@ pub struct FamilyInstance {
     pub material: Material,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
+    /// How many more it has in other branches, where only the Items of one were asked for
+    /// ([`OwnItems`]).
+    pub elsewhere: usize,
     /// Hidden from the public catalogue by its own flag.
     pub opac_hidden: bool,
     /// Hidden from the public catalogue because the rules hide every Item it has.
@@ -363,6 +366,48 @@ pub trait CatalogListing: Send + Sync {
     ///
     /// When storage fails.
     fn scanned(&self, code: ScanCode<'_>) -> Result<Option<Scanned>, CatalogReadError>;
+}
+
+/// The families of a listing with the Items of one branch, each Instance counting the ones it
+/// has elsewhere (docs/specs/catalog/listing.md, item 23b). No family is left out.
+pub struct OwnItems<'a> {
+    /// The listing with every Item.
+    pub listing: &'a dyn CatalogListing,
+    /// The branch.
+    pub branch: BranchId,
+}
+
+impl OwnItems<'_> {
+    fn of_branch(&self, mut families: Vec<Family>) -> Vec<Family> {
+        let works = families.iter_mut().flat_map(|family| &mut family.works);
+        for instance in works.flat_map(|work| &mut work.instances) {
+            let all = instance.items.len();
+            instance
+                .items
+                .retain(|item| item.home_branch == self.branch);
+            instance.elsewhere = all - instance.items.len();
+        }
+        families
+    }
+}
+
+impl CatalogListing for OwnItems<'_> {
+    fn families_after(
+        &self,
+        after: Option<&FamilyCursor>,
+        limit: NonZeroUsize,
+    ) -> Result<Vec<Family>, CatalogReadError> {
+        let families = self.listing.families_after(after, limit)?;
+        Ok(self.of_branch(families))
+    }
+
+    fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError> {
+        Ok(self.of_branch(self.listing.families(heads)?))
+    }
+
+    fn scanned(&self, code: ScanCode<'_>) -> Result<Option<Scanned>, CatalogReadError> {
+        self.listing.scanned(code)
+    }
 }
 
 /// A code looked up in the catalog.
@@ -576,6 +621,8 @@ pub struct InstanceRow {
     pub material: Material,
     /// Items in all.
     pub items: usize,
+    /// Items of other branches left out of the count ([`OwnItems`]).
+    pub elsewhere: usize,
     /// Items available.
     pub available: usize,
     /// How many Items show each signal, in [`ShelfSignal::ALL`] order, leaving out the
@@ -861,6 +908,7 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         isbn: instance.isbn,
         material: instance.material,
         items,
+        elsewhere: instance.elsewhere,
         available,
         signals,
         more_items: items.saturating_sub(pills.len()),
@@ -993,6 +1041,7 @@ mod tests {
         ];
         let instance = FamilyInstance {
             opac_hidden: false,
+            elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
@@ -1057,6 +1106,7 @@ mod tests {
         let ok = ItemStatus::default();
         let instance = FamilyInstance {
             opac_hidden: false,
+            elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
@@ -1089,6 +1139,7 @@ mod tests {
     fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
         let instance = FamilyInstance {
             opac_hidden: false,
+            elsewhere: 0,
             hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
@@ -1212,6 +1263,42 @@ mod tests {
             hub_title: None,
             works: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_items_of_one_branch_leave_no_family_out_and_count_the_others() {
+        let with = |work: i64, branches: &[i64]| {
+            let mut family = work_family(work, &[work * 10]);
+            family.works[0].instances[0].items = (1..)
+                .zip(branches)
+                .map(|(id, branch)| ItemView {
+                    home_branch: BranchId(*branch),
+                    ..item(id, "0001", ItemStatus::default())
+                })
+                .collect();
+            family
+        };
+        let whole = Fake(vec![with(1, &[1, 2, 2]), with(2, &[2]), with(3, &[])]);
+        let own = OwnItems {
+            listing: &whole,
+            branch: BranchId(1),
+        };
+        let counted = |rows: Vec<FamilyRow>| -> Vec<(usize, usize)> {
+            rows.iter()
+                .flat_map(|row| &row.works)
+                .flat_map(|work| &work.instances)
+                .map(|instance| (instance.items, instance.elsewhere))
+                .collect()
+        };
+        let expected = [(1, 2), (0, 1), (0, 0)];
+        assert_eq!(counted(browse(&own, None).unwrap().rows), expected);
+        let heads = [1, 2, 3].map(|work| FamilyHead::Work(WorkId(work)));
+        let rows = own.families(&heads).unwrap();
+        let rows = rows.into_iter().map(|family| row(family, &[])).collect();
+        assert_eq!(counted(rows), expected);
+        // Without it nothing is said to be elsewhere.
+        let every = counted(browse(&whole, None).unwrap().rows);
+        assert_eq!(every, [(3, 0), (1, 0), (0, 0)]);
     }
 
     #[test]
@@ -1358,6 +1445,7 @@ mod tests {
                     .iter()
                     .map(|id| FamilyInstance {
                         opac_hidden: false,
+                        elsewhere: 0,
                         hidden_by_rule: false,
                         id: InstanceId(*id),
                         version: 1,

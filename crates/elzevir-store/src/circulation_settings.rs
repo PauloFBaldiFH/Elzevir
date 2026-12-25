@@ -1121,6 +1121,33 @@ pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlit
     )
 }
 
+/// Whether the catalog shows only the Items of the branch the session is at, of the library
+/// and of each account (migration 377; policy-choices.md, item 69), empty at first.
+pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, sql) in [
+        (
+            "staff_settings",
+            "ALTER TABLE staff_settings ADD COLUMN own_branch_items INTEGER
+                 CHECK (own_branch_items IN (0, 1))",
+        ),
+        (
+            "staff_preferences",
+            "ALTER TABLE staff_preferences ADD COLUMN own_branch_items INTEGER
+                 CHECK (own_branch_items IN (0, 1))",
+        ),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'own_branch_items')",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
@@ -1511,6 +1538,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
+        ChoiceKey::OwnBranchItems => "own_branch_items",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
