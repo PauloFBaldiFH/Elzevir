@@ -111,6 +111,7 @@ mod discharge_check;
 mod discharge_requests;
 mod discharges;
 mod donors;
+mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -192,6 +193,7 @@ mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
 mod missed_searches;
+mod modules;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -214,6 +216,7 @@ mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_search_suggestions;
 mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -286,6 +289,7 @@ mod record_batches;
 mod record_batches_done;
 mod record_comparing;
 mod record_defaults;
+mod record_deletion;
 mod record_duplicates;
 mod record_fields;
 mod record_form;
@@ -538,8 +542,7 @@ pub struct AppState {
     photos: PhotoStation,
     assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
-    repository: Option<repository::Access>,
-    desk: Option<repository_staff::Desk>,
+    modules: modules::Modules,
     imports: Option<Arc<importing::Imports>>,
     patrons: Option<Arc<dyn elzevir_app::patrons::PatronDesk>>,
     loans: Option<Arc<dyn elzevir_app::loans::LoanDesk>>,
@@ -833,8 +836,7 @@ impl AppState {
             photos: PhotoStation::default(),
             assistant: AssistantStation::default(),
             capture_writer: None,
-            repository: None,
-            desk: None,
+            modules: modules::Modules::default(),
             patrons: None,
             loans: None,
             item_statuses: None,
@@ -926,25 +928,6 @@ impl AppState {
         }
     }
 
-    /// Attach staff repository operations to the institution's existing writer.
-    #[must_use]
-    pub fn with_repository_desk(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::RepositoryDesk>,
-    ) -> Self {
-        self.desk = Some(repository_staff::Desk::new(port));
-        self
-    }
-    /// Connect public deposit pages and downloads for this institution.
-    #[must_use]
-    pub fn with_repository(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::PublicRepository>,
-    ) -> Self {
-        self.repository = Some(repository::Access::new(port));
-        self.inner.i18n.set_repository(true);
-        self
-    }
     /// Connects the prepared imports for this institution.
     ///
     /// # Errors
@@ -1890,8 +1873,7 @@ pub fn router(state: AppState) -> Router {
 fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
-        .route("/search", get(opac::search))
-        .route("/search/contagem", get(opac::count))
+        .merge(opac_search_suggestions::routes())
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
@@ -2019,6 +2001,12 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        // Closest to the routes: an address of a module that is off then passes through
+        // the rest like one that never existed.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            modules::gate,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
@@ -2758,7 +2746,9 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
+        .merge(draft_comparing::routes())
         .merge(family_deletion::routes())
+        .merge(record_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),

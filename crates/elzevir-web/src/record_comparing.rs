@@ -82,13 +82,13 @@ impl Names<'_> {
         lines
     }
 
-    fn property(&self, name: &str) -> String {
+    pub(crate) fn property(&self, name: &str) -> String {
         let label = bibframe::property(name).map_or(name, |property| property.label);
         self.t.ontology(name, label)
     }
 
     /// The value of a statement in one line, with what is said of it after it.
-    fn said(&self, statement: &Statement) -> FieldValue {
+    pub(crate) fn said(&self, statement: &Statement) -> FieldValue {
         match &statement.value {
             Value::Literal { text, language } => FieldValue {
                 text: text.clone(),

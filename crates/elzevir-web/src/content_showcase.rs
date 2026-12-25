@@ -75,8 +75,8 @@ pub(crate) async fn offered(
 /// The repository's port, when the institution has one.
 fn repository(state: &AppState) -> Option<Arc<dyn PublicRepository>> {
     state
-        .repository
-        .as_ref()
+        .modules
+        .repository()
         .map(|access| Arc::clone(&access.port))
 }
 
@@ -200,7 +200,7 @@ fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, String)> 
                 .address
         }
     };
-    let params = SearchParams::of_address(&address, state.repository.is_some());
+    let params = SearchParams::of_address(&address, state.modules.repository().is_some());
     let query = params.showcase_query()?;
     let titles = carousel
         .showcase_matching(&address, &query, key.count, index)

@@ -1,0 +1,22 @@
+{
+  "_comment": "The modules a library can switch off (docs/specs/operations/modules.md, ADR 0038). `cargo xtask codegen` writes the table the server reads, and `cargo xtask check-entries` compares it with the router.",
+  "modules": [
+    {
+      "key": "repository",
+      "starts_on": true,
+      "hub": "repository",
+      "sources": ["repository.rs", "repository_staff/"],
+      "routes": [
+        "/equipe/acervo/instancia/{instance}/deposito",
+        "/equipe/acervo/instancia/{instance}/deposito/arquivos",
+        "/equipe/repositorio",
+        "/equipe/repositorio/{deposit}",
+        "/equipe/repositorio/{deposit}/files/{file}/download",
+        "/equipe/repositorio/{deposit}/files/{file}/upload",
+        "/repository",
+        "/repository/{deposit}",
+        "/repository/{deposit}/files/{file}/versions/{seq}"
+      ]
+    }
+  ]
+}

@@ -4,7 +4,8 @@
 //!
 //! It refuses a staff page route without an entry, an entry whose route the router does not
 //! have, a shortcut taken twice or reserved, and an entry whose text is missing in either
-//! language. The routes are read from the web crate's source with the Rust lexer: every
+//! language. It also compares the registry of modules with the router
+//! ([`crate::modules`]). The routes are read from the web crate's source with the Rust lexer: every
 //! `.route(path, …)` whose method router has `get(`, with `path` a string literal or a
 //! constant holding one. Whether the registry's access test is the one the route applies is
 //! a question for a running server, and the entries tests answer it
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use ra_ap_rustc_lexer::{FrontmatterAllowed, LiteralKind, TokenKind, tokenize};
 
-use crate::screens;
+use crate::{modules, screens};
 
 /// The web crate's sources.
 const WEB_SOURCES: &str = "crates/elzevir-web/src";
@@ -32,6 +33,13 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     let registry = screens::read(&json)?;
     let routes = staff_page_routes(&root.join(WEB_SOURCES))?;
     let mut errors = compare(&registry, &routes);
+    let modules = read(&root.join(modules::JSON))?;
+    let modules = serde_json::from_str(&modules).map_err(|e| format!("{}: {e}", modules::JSON))?;
+    let modules = modules::read(&modules)?;
+    let declared = declared_routes(&root.join(WEB_SOURCES), &|file, _| {
+        modules.iter().any(|module| module.declares(file))
+    })?;
+    errors.extend(modules::compare(&modules, &declared, &registry));
     for path in FLUENT {
         let source = read(&root.join(path))?;
         let keys = fluent_keys(&source);
@@ -111,7 +119,7 @@ fn closest_route<'a>(routes: &'a BTreeMap<String, String>, declared: &str) -> Op
 /// Whether `address` is `route`, or `route` with its `{…}` segments filled in: a screen may be
 /// one value of a route's parameter, such as `/equipe/importar/leitores` of
 /// `/equipe/importar/{classe}`.
-fn instantiates(route: &str, address: &str) -> bool {
+pub(crate) fn instantiates(route: &str, address: &str) -> bool {
     let mut segments = address.split('/');
     route.split('/').all(|expected| {
         segments.next().is_some_and(|segment| {
@@ -256,7 +264,7 @@ struct Module {
     file: PathBuf,
 }
 
-fn modules(sources: &Path) -> Result<Vec<Module>, String> {
+fn modules_of(sources: &Path) -> Result<Vec<Module>, String> {
     let mut found = Vec::new();
     let mut pending = vec![sources.to_path_buf()];
     while let Some(directory) = pending.pop() {
@@ -387,9 +395,28 @@ fn joined(tokens: &[Token<'_>]) -> String {
 
 /// The staff routes (under `/equipe`) that answer `GET`, each with the file declaring it.
 fn staff_page_routes(sources: &Path) -> Result<BTreeMap<String, String>, String> {
-    let modules = modules(sources)?;
+    Ok(declared_routes(sources, &|_, answers_get| answers_get)?
+        .into_iter()
+        .filter(|(route, _)| route == "/equipe" || route.starts_with("/equipe/"))
+        .collect())
+}
+
+/// The routes that `wanted` accepts by the file declaring them (from the sources, with
+/// `/`) and whether they answer `GET`, each with that file.
+fn declared_routes(
+    sources: &Path,
+    wanted: &dyn Fn(&str, bool) -> bool,
+) -> Result<BTreeMap<String, String>, String> {
+    let modules = modules_of(sources)?;
     let mut routes = BTreeMap::new();
     for module in &modules {
+        let file = module
+            .file
+            .strip_prefix(sources)
+            .unwrap_or(&module.file)
+            .display()
+            .to_string()
+            .replace('\\', "/");
         let source = read(&module.file)?;
         let tokens = production_tokens(&source);
         let mut index = 0;
@@ -414,17 +441,11 @@ fn staff_page_routes(sources: &Path) -> Result<BTreeMap<String, String>, String>
                 ));
             };
             let answers_get = handler.windows(2).any(|pair| spells(pair, &["get", "("]));
-            if !answers_get {
+            if !wanted(&file, answers_get) {
                 continue;
             }
             let route = route_path(path, module, &tokens, &modules)?;
-            if route == "/equipe" || route.starts_with("/equipe/") {
-                let file = module.file.strip_prefix(sources).map_or_else(
-                    |_| module.file.display().to_string(),
-                    |f| f.display().to_string(),
-                );
-                routes.insert(route, file);
-            }
+            routes.insert(route, file.clone());
         }
     }
     Ok(routes)
