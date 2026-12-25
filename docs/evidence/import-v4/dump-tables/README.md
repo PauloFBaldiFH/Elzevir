@@ -23,6 +23,16 @@ pg_restore -f dump.sql biblivre_teste.dump
 python3 -I oracle.py copy dump.sql
 ```
 
+**Declared keys (6a.4).** `biblivre-keys.tsv` holds the 60 primary and 21
+foreign keys of the Biblivre archive, read from the text of `pg_restore`
+17.10 by `declared_keys.py`, which shares no code with Elzevir. The test
+`declared_keys_are_the_ones_pg_restore_writes` compares them with what
+Elzevir reads from the archive and from the text.
+
+```sh
+python3 -I declared_keys.py dump.sql
+```
+
 **Key discovery.** On 2026-12-25 `keys.py predict` ran on the CSVs of the
 script and on the 9 members `elzevir import table-set` had written from the
 same Q7 dump. Both gave the same 1,068 pairs, byte for byte (4

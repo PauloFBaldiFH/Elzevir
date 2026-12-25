@@ -206,3 +206,45 @@ fn the_reader_is_told_by_the_first_bytes() {
         assert_eq!(DumpReader::of(prefix), reader);
     }
 }
+
+#[test]
+fn declared_keys_follow_the_chosen_tables_and_columns() {
+    let dump = "CREATE TABLE `obras` (`capa` blob, `Id` int, `lang` text, PRIMARY KEY (`Id`,`lang`(5)));
+CREATE TABLE `copias` (`id` int NOT NULL PRIMARY KEY, `obra` int, `lang` text, `de` int,
+  KEY `k` (`obra`), CONSTRAINT `f` FOREIGN KEY (`obra`, `lang`) REFERENCES `obras` (`Id`, `lang`) ON DELETE CASCADE,
+  FOREIGN KEY (`de`) REFERENCES `copias` (`id`));
+CREATE TABLE `solta` (`x` int);
+ALTER TABLE `solta` ADD PRIMARY KEY (`x`);
+"
+    .as_bytes();
+    let listed = list(dump, DumpReader::of(dump)).unwrap();
+    let keys = serde_json::to_value(&listed.tables).unwrap();
+    assert_eq!(
+        keys[0],
+        serde_json::json!({"name": "copias", "columns": ["id", "obra", "lang", "de"], "rows": 0,
+            "primary_key": ["id"], "foreign_keys": [
+                {"columns": ["obra", "lang"], "table": "obras", "key": ["id", "lang"]},
+                {"columns": ["de"], "table": "copias", "key": ["id"]}]})
+    );
+    assert_eq!(keys[2]["primary_key"], serde_json::json!(["x"]));
+
+    let kept = |choices: &[TableChoice]| written(dump, choices).unwrap().1;
+    let reference = |columns: &[usize], member, key: &[usize]| MemberReference {
+        columns: columns.to_vec(),
+        member,
+        key: key.to_vec(),
+    };
+    // Positions are those of the members written, without the cover.
+    let all = kept(&[choice("copias", &[]), choice("obras", &["capa"])]);
+    assert_eq!(all[1].primary_key, Some(vec![1, 2]));
+    assert_eq!(
+        all[0].foreign_keys,
+        [reference(&[2, 3], 2, &[1, 2]), reference(&[4], 1, &[1])]
+    );
+    // Half a key is no key, and neither is one to a table left behind.
+    let half = kept(&[choice("copias", &["id"]), choice("obras", &["lang"])]);
+    assert!(half[0].primary_key.is_none() && half[0].foreign_keys.is_empty());
+    assert!(half[1].primary_key.is_none());
+    let alone = kept(&[choice("copias", &[])]);
+    assert_eq!(alone[0].foreign_keys, [reference(&[4], 1, &[1])]);
+}
