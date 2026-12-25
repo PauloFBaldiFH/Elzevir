@@ -313,6 +313,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_reports;
 mod record_templates;
 mod record_unmerging;
 mod record_use;
@@ -322,6 +323,7 @@ mod relation_map;
 mod release_inventory;
 mod renewal_desk;
 mod rental_fee_texts;
+mod report_choice;
 mod report_download;
 mod report_studio;
 mod reports;
@@ -765,6 +767,8 @@ struct Shared {
     missed: Arc<elzevir_app::missed_searches::MissedSearches>,
     /// What the server wrote of it, once connected.
     missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
+    /// The mistakes the public reports in the records, when they are connected.
+    record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
 }
 
@@ -811,6 +815,7 @@ impl Shared {
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
+            record_reports: OnceLock::new(),
             config,
         }
     }
@@ -2332,10 +2337,8 @@ fn appearance_routes() -> Router<AppState> {
         .merge(language_settings::routes())
         .merge(form_settings::routes())
         .merge(discovery::routes())
-        .route(
-            "/equipe/admin/aparencia/carrossel",
-            post(carousel_settings::save),
-        )
+        .merge(record_reports::routes())
+        .merge(carousel_settings::routes())
 }
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).

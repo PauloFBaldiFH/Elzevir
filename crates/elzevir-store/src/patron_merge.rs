@@ -24,6 +24,7 @@ const MOVED: [&str; 21] = [
     "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE record_reports SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",
     // One request for a discharge waits at a time: the kept record's stays (discharge.md,
     // edge case 3a).

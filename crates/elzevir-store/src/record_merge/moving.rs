@@ -64,6 +64,9 @@ pub(super) fn to_kept(
         suggestions: moved(
             "UPDATE suggestions SET instance_id = ?2 WHERE instance_id = ?1 RETURNING id",
         )?,
+        reports: moved(
+            "UPDATE record_reports SET instance_id = ?2 WHERE instance_id = ?1 RETURNING id",
+        )?,
         gift_titles: moved(
             "UPDATE gift_titles SET instance_id = ?2, row_version = row_version + 1
              WHERE instance_id = ?1 RETURNING id",
@@ -247,6 +250,10 @@ pub(super) fn to_absorbed(
         (
             "UPDATE suggestions SET instance_id = ?2 WHERE id = ?3 AND instance_id = ?1",
             &moved.suggestions,
+        ),
+        (
+            "UPDATE record_reports SET instance_id = ?2 WHERE id = ?3 AND instance_id = ?1",
+            &moved.reports,
         ),
         (
             "UPDATE gift_titles SET instance_id = ?2, row_version = row_version + 1

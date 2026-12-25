@@ -9,6 +9,7 @@ use elzevir_app::catalog_settings::{
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::missed_searches::KeptDays;
+use elzevir_app::record_reports::WhoReports;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::BarcodePrefix;
@@ -163,6 +164,11 @@ fn choose(
         CatalogChoice::HarvestItems(on) => {
             crate::harvest_items::choose(connection, on, row_version)
         }
+        CatalogChoice::RecordReports(who) => connection.execute(
+            "UPDATE catalog_settings SET record_reports = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![who.as_str(), row_version],
+        ),
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
@@ -290,7 +296,7 @@ impl CatalogSettingsStore for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order,
-                            missed_search_days, harvest_items
+                            missed_search_days, harvest_items, record_reports
                      FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
@@ -317,6 +323,8 @@ impl CatalogSettingsStore for ElzevirStore {
                                 .get::<_, Option<u16>>(5)?
                                 .and_then(KeptDays::new),
                             harvest_items: row.get(6)?,
+                            record_reports: WhoReports::from_text(&row.get::<_, String>(7)?)
+                                .unwrap_or_default(),
                         })
                     },
                 )
