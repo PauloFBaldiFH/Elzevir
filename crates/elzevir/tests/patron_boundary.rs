@@ -480,7 +480,9 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     let opened: i64 = Connection::open(data.path().join("elzevir.db"))
         .unwrap()
         .query_row(
-            "SELECT count(*) FROM audit_log WHERE kind IN ('patrons.view', 'patrons.reveal_cpf')",
+            "SELECT count(*) FROM audit_log
+                 WHERE kind IN ('patrons.view', 'patrons.reveal_cpf')
+                   AND actor = (SELECT id FROM staff_accounts WHERE login = 'all')",
             [],
             |row| row.get(0),
         )
