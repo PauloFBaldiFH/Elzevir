@@ -67,7 +67,7 @@ async fn old_search(
     State(state): State<AppState>,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Result<Redirect, StatusCode> {
-    if state.repository.is_none() {
+    if state.modules.repository().is_none() {
         return Err(StatusCode::NOT_FOUND);
     }
     let last = |name: &str| {
@@ -116,7 +116,7 @@ async fn page(
     Path(deposit): Path<String>,
 ) -> Result<Response, StatusCode> {
     let deposit = DepositId(id(&deposit)?);
-    let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let access = state.modules.repository().ok_or(StatusCode::NOT_FOUND)?;
     let port = Arc::clone(&access.port);
     let page = tokio::task::spawn_blocking(move || port.page(deposit))
         .await
@@ -150,7 +150,7 @@ async fn download(
         file: FileId(id(&file)?),
         seq,
     };
-    let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let access = state.modules.repository().ok_or(StatusCode::NOT_FOUND)?;
     let permit = access.transfer_slot()?;
     let port = Arc::clone(&access.port);
     // Authorization and the SHA-256 check of the whole object come before any range

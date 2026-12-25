@@ -2101,6 +2101,29 @@ draft-bring-instance = Only the Instance, in this Work
 draft-bring-expression = As another Work of this family
 draft-under-work = New Instance of the Work “{ $work }”, which does not change.
 draft-keys = Arrows walk the records. 1 brings the Work and the Instance, 2 only the Instance into the Work this catalog has.
+draft-compare = Compare and complete
+draft-beside = The two records side by side
+draft-beside-work = Work
+draft-beside-instance = Instance
+draft-beside-stored = This catalog
+draft-beside-found = Record found
+draft-beside-standing = Comparison
+draft-beside-equal = Equal
+draft-beside-here = Only in this catalog
+draft-beside-there = Only in the record found
+draft-beside-different = Different
+draft-beside-adds = can be added
+draft-beside-nothing = The record found has nothing to add here.
+draft-mark-all = Mark everything that can be added
+draft-complete-work = Add the marked parts to the Work
+draft-complete-instance = Add the marked parts to the Instance
+draft-complete-done = Added. What was stored before is still there.
+draft-complete-none = No part is marked. Next step: mark at least one box in this table.
+draft-complete-nothing = The marked parts have nothing to add. Next step: compare again.
+draft-complete-stale = Someone changed this record in the meantime, and nothing was added. The table now shows it as it is. Next step: mark the parts again.
+draft-complete-failed = The system did not answer, and nothing was added. Next step: try again.
+draft-complete-unsaved = Some marked parts were not added yet. Press Esc again to close without adding them.
+draft-items = Open its Items next, ready to read a barcode
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
 draft-duplicate-open = Open its items
@@ -6149,6 +6172,13 @@ trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
 trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
+trail-reports-give = Given to the institution as "{ $name }"
+trail-reports-shelve = Put in another group
+trail-reports-remove = Deleted for everyone: "{ $name }"
+trail-reports-group = Group of reports changed
+trail-report-about = History of the report "{ $name }"
+trail-report-gone = History of report { $number }, which was deleted
+trail-report-back = Back to the report
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
 trail-catalog-change-registry-create = Added: { $name }
@@ -7739,6 +7769,26 @@ import-pg-empty = Empty fields
 import-pg-large-objects = Large objects not read
 import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
+import-dump-file = Database dump
+import-dump-open = See the tables of the dump
+import-dump-help = A database dump has many tables in one file. Choose the tables that a recipe will read. Only names and row counts are shown, never what is in the rows.
+import-dump-title = Tables of the dump
+import-dump-choose-help = Mark the tables you want. Under each one, mark the columns that should stay out, such as passwords and images. The chosen tables become a new source set, and the dump stays as it is.
+import-dump-total = Tables in the dump: { $count }
+import-dump-leave-out = Columns to leave out
+import-dump-columns = Columns: { $count }
+import-dump-partial = missing in some rows, so it has to stay out
+import-dump-unnamed = The dump does not say the names of its columns, so it cannot be used.
+import-dump-empty = This dump has no table.
+import-dump-stage = Make a source set with these tables
+import-dump-choose = No table was marked. Mark at least one.
+import-dump-too-many = A source set takes up to 64 tables. Mark fewer, and make another set with the rest.
+import-dump-refused = The set was not made, and what you marked is still here. The details say which table, column and row were refused. Next: mark that column to stay out, or take the table off.
+import-dump-unread = The tables of this file could not be read. The details say where the reading stopped. Next: check that the file is a PostgreSQL or MySQL dump, and bring it again if it is cut short.
+import-dump-kept = The dump is still stored
+import-dump-kept-help = Its chosen tables are in this set now. If you need no other table, you can delete the set that holds the dump, with these files:
+import-dump-remove = Delete the dump
+
 import-source-set = Source set
 import-source-files = Files from the same source installation
 import-source-stage = Stage source set
@@ -8459,6 +8509,7 @@ studio-relation-related-work = Related Work
 studio-many-instances = Instances
 studio-many-assignments = Works with this subject
 studio-field-has-items = Has Items
+studio-field-thesis = Thesis or course completion paper
 studio-field-has-works = Has Works
 studio-field-has-contributions = Credited on a Work
 studio-field-has-assignments = Used on a Work
@@ -8750,6 +8801,47 @@ studio-library-added = Report added to favorites.
 studio-library-removed = Report removed from favorites.
 studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
+report-all-title = Reports of the institution
+report-all-about = Everyone who opens the Report Studio opens, runs, and changes these reports. Each account still sees only what its own permissions let it see.
+report-all-empty = The institution has no report yet. Give it one of yours, from its revision history, in the
+report-all-count = { $total ->
+    [one] 1 report. Page { $page } of { $pages }.
+   *[other] { $total } reports. Page { $page } of { $pages }.
+ }
+report-all-open = Details
+report-all-saved-by = Revision { $number }, saved by { $who } at { $when } (UTC).
+report-all-saved = Revision { $number }, saved at { $when } (UTC).
+report-all-delete = Delete this report
+report-all-delete-about = It stops existing for everyone, with all its revisions. Copies already made stay with whoever made them. The History keeps its title.
+report-all-delete-now = Delete for everyone
+report-all-refused = Nothing was changed: the report or the group is not there any more, or your account may not change it. Open the page again to see how it stands.
+report-all-behind = Nothing was saved: { $who } saved a newer revision at { $when } (UTC). Open the current revision and make your change there.
+report-all-taken = Nothing was saved: another report has this title. Choose another one.
+report-all-full = Nothing was saved: there can be { $most } reports here, and all are in use. Delete one first.
+report-group = Group
+report-subgroup = Subgroup
+report-group-any = Any group
+report-group-none = No group
+report-group-invalid = A name takes up to 60 characters in one line, and a subgroup needs a group.
+report-shelf-title = Where it stands
+report-shelf-hint = Pick a group that is there or write a new one. Without a group, the report is listed first.
+report-groups-title = Groups of reports
+report-groups-about = Giving a group the name of another joins the two.
+report-groups-empty = There is no group yet. One is created when a report is put in it.
+report-group-count = { $count ->
+    [0] No reports
+    [one] 1 report
+   *[other] { $count } reports
+ }
+report-group-rename = Rename
+report-group-delete = Delete
+report-group-delete-about = Its reports stay, with no group. The subgroups inside it are deleted too.
+report-group-delete-now = Delete the group
+report-give-title = Give to the institution
+report-give-about = The report leaves yours, with its revisions, and becomes everyone's. Whoever opens the Report Studio can run it, change it, and delete it. To keep one for yourself, make a copy.
+report-give-name = Write a title of up to 100 characters.
+report-give-now = Give to everyone
+studio-saved-by = Saved by
 studio-received = Shared with me
 studio-sharing = Share this revision
 studio-sharing-note = Review the title and definition before sharing. The recipient can save a private copy. Revoking access or saving a new revision prevents future opens. Copies already made stay with the recipient.
@@ -8834,6 +8926,7 @@ studio-send-none-holds = Elzevir has no tool yet that changes many holds at once
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-record-batch = Change records in batch
 studio-send-library-list = Add to a library list
+studio-send-record-deletion = Delete records in batch
 studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
@@ -9237,6 +9330,15 @@ studio-ready-group-items = Items
 studio-ready-group-loans = Loans
 studio-ready-group-loans-patrons = Loans, with the patron
 studio-ready-group-patrons = Patrons
+studio-ready-group-census = Census of Higher Education (Inep, Brazil), library
+studio-ready-group-census-note = They follow the 2025 manual of the institution module. Answer the day with December 31 of the year of the Census, and the loans with January 1 and December 31. First run the titles to check: what is there is in none of the counts. Seats, trained patrons, loans between libraries, and copies of documents are not recorded in Elzevir: fill them in by hand.
+studio-ready-census-day = Day of reference
+studio-ready-census-printed-books = Census: titles of printed books
+studio-ready-census-printed-serials = Census: titles of printed serials
+studio-ready-census-other-titles = Census: titles of other materials
+studio-ready-census-online-titles = Census: electronic titles
+studio-ready-census-home-loans = Census: loans to take home
+studio-ready-census-titles-to-check = Census: titles to check before counting
 studio-ready-works-by-number = Works in a range of numbers
 studio-ready-publication-years = Publications between two years
 studio-ready-items = Every Item, newest accession first
@@ -10327,6 +10429,41 @@ delete-selection-left = { $count ->
     [one] The catalog stopped answering: 1 family was not tried, and is still selected.
    *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
 }
+delete-records-title = Delete the records of the report
+delete-records-confirm = { $count ->
+    [one] Delete 1 record
+   *[other] Delete { $count } records
+}
+delete-records-kept = { $count ->
+    [one] 1 record stays
+   *[other] { $count } records stay
+}
+delete-records-gone = { $count ->
+    [one] 1 record of the report is no longer in the catalog.
+   *[other] { $count } records of the report are no longer in the catalog.
+}
+delete-records-done = { $count ->
+    [0] No record was deleted
+    [one] 1 record sent to the bin
+   *[other] { $count } records sent to the bin
+}
+delete-records-stayed = { $count ->
+    [one] 1 record stayed
+   *[other] { $count } records stayed
+}
+delete-records-left = { $count ->
+    [one] The catalog stopped answering: 1 record was not tried. Run the report again to send it.
+   *[other] The catalog stopped answering: { $count } records were not tried. Run the report again to send them.
+}
+delete-records-changed = It changed since the preview. Run the report again before you delete it.
+delete-records-work-question = If a Work is left without Instances, what happens to it?
+delete-records-work-stays = It stays, without Instances
+delete-records-work-goes = It goes too, and its Hub stays
+delete-records-work-and-hub-go = It goes too, and so does a Hub left without Works
+delete-records-hub-question = If a Hub is left without Works, what happens to it?
+delete-records-hub-stays = It stays, without Works
+delete-records-hub-goes = It goes too
+delete-records-bin = Open the bin
 history-block-deleted = Deleted: { $block }
 
 # Undoing a change (docs/specs/catalog/undo.md)
