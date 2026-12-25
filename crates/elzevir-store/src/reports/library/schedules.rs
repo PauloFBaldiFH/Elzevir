@@ -294,7 +294,7 @@ impl ReportSchedules for ElzevirStore {
         self.readers()
             .read(|db| {
                 if !kept::runs(db, operator, report)? {
-                    return Ok(Vec::new());
+                    return Ok::<_, rusqlite::Error>(Vec::new());
                 }
                 let all = of_institution(db, report)? && sharing::rights(db, operator)?.is_some();
                 let mut listed = db.prepare_cached(&format!(
@@ -304,6 +304,7 @@ impl ReportSchedules for ElzevirStore {
                 let every = listed
                     .query_map(params![report, operator.0, all], schedule)?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
+                // An account that is granted nothing still sees the schedules, without the lines.
                 let granted = granted(db, operator, false).ok();
                 let seen = |schedule| seen(db, granted.as_ref(), schedule);
                 Ok(every.into_iter().map(seen).collect())
@@ -336,6 +337,7 @@ impl ReportSchedules for ElzevirStore {
                 let every = listed
                     .query_map([], schedule)?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
+                // An account that is granted nothing still sees the schedules, without the lines.
                 let granted = granted(db, operator, false).ok();
                 let mut named =
                     db.prepare_cached("SELECT name FROM report_definitions WHERE id = ?1")?;
