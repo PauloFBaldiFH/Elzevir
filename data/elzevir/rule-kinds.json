@@ -7,6 +7,27 @@
       "scope": ["categorycode"],
       "can_be_blank": false,
       "is_monetary": true
+    },
+    {
+      "name": "rental_fee",
+      "koha": "itemtypes.rentalcharge",
+      "scope": ["branchcode", "categorycode", "itemtype"],
+      "can_be_blank": false,
+      "is_monetary": true
+    },
+    {
+      "name": "rental_fee_daily",
+      "koha": "itemtypes.rentalcharge_daily",
+      "scope": ["branchcode", "categorycode", "itemtype"],
+      "can_be_blank": false,
+      "is_monetary": true
+    },
+    {
+      "name": "rental_fee_hourly",
+      "koha": "itemtypes.rentalcharge_hourly",
+      "scope": ["branchcode", "categorycode", "itemtype"],
+      "can_be_blank": false,
+      "is_monetary": true
     }
   ]
 }

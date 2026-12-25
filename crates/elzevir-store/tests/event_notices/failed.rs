@@ -247,6 +247,7 @@ fn a_lifted_restriction_comes_back_only_with_a_new_failure() {
         at: at(DAY),
         chosen_due: None,
         automatic_renewal: false,
+        later_in_list: false,
     }));
     assert!(
         matches!(refused, Err(CommandFailed::Rejected(_))),

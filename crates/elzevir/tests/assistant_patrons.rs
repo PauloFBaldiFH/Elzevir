@@ -63,6 +63,7 @@ fn checkout(patron: PatronId, desk: BranchId, barcode: &str, at: Zoned) -> Write
         chosen_due: None,
         at,
         automatic_renewal: false,
+        later_in_list: false,
     }))
 }
 

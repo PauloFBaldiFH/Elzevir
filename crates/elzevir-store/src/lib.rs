@@ -322,6 +322,7 @@ mod record_use;
 mod registries;
 mod renewal_rehearsal;
 mod renewals;
+mod rental_fees;
 mod reports;
 pub mod repository;
 mod restrictions;

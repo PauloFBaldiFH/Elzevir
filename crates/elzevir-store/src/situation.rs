@@ -63,7 +63,7 @@ pub(crate) fn read(
         policy: elzevir_domain::catalog::PolicyId(0),
         on_site: false,
         switching_on_site: false,
-        on_site_counts_as_normal: true,
+        on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
     };
     let facts = SituationFacts {
         suspended: restricted(connection, patron, today)?,

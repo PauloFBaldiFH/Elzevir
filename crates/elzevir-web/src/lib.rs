@@ -330,6 +330,7 @@ mod registries;
 mod relation_map;
 mod release_inventory;
 mod renewal_desk;
+mod rental_fee_texts;
 mod report_choice;
 mod report_download;
 mod report_studio;

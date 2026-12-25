@@ -16,6 +16,7 @@ use rusqlite::{Connection, OptionalExtension};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::loans::{USE_DAYS_MODE, find_item, find_patron};
+use crate::rental_fees::LentBy;
 
 /// The policy of most of the latest 200 loans or, before the first loan, of most of the
 /// first 200 Items: a bounded read, however large the collection.
@@ -63,15 +64,27 @@ pub(crate) fn read(
         category: Some(category),
         policy: Some(policy),
     };
-    let rule = loan_rule(&read_rules(connection)?, &scope, USE_DAYS_MODE);
+    let rules = read_rules(connection)?;
+    let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     let calendar = read_calendar(connection, branch.0)?;
     let Ok(due) = checkout_due(now, &choices.due_date(&rule, &calendar, Some(expires))) else {
         return Ok(None);
     };
+    let lent = LentBy {
+        rules: &rules,
+        at: scope,
+        desk: Some(desk),
+        calendar: &calendar,
+    };
+    let rental = lent.fees((now, &due), choices);
     let policy = connection.query_row(
         "SELECT name FROM circulation_policies WHERE id = ?1",
         [policy.0],
         |row| row.get(0),
     )?;
-    Ok(Some(DuePreview { policy, due }))
+    Ok(Some(DuePreview {
+        policy,
+        due,
+        rental,
+    }))
 }

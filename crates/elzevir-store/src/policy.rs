@@ -255,7 +255,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
                     hold_fee_mode, title_hold_fee,
                     holds_per_item,
-                    offline_oldest_days, offline_payments
+                    offline_oldest_days, offline_payments, rental_skips_closed_days,
+                    confirm_rental_fee, list_asks_debt_once,
+                    on_site_counts_in_limit,
+                    switch_on_site
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -404,6 +407,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     holds_per_item: whole(row, 127)?,
                     offline_oldest_days: whole(row, 128)?,
                     offline_payments: flag(row, 129)?,
+                    rental_skips_closed_days: flag(row, 130)?,
+                    confirm_rental_fee: flag(row, 131)?,
+                    list_asks_debt_once: flag(row, 132)?,
+                    on_site_counts_in_limit: flag(row, 133)?,
+                    switch_on_site: flag(row, 134)?,
                 })
             },
         )

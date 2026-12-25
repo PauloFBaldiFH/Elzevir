@@ -1543,6 +1543,12 @@ const MIGRATIONS: &[&str] = &[
     // 388: the next shelf and how far it goes (next-shelf.md, item 1), a column that
     // `next_shelf::add_choice` adds when missing.
     "SELECT 1;",
+    // 389: the choices about the fees of loans (policy-choices.md, item 79), columns added by
+    // `circulation_settings::add_rental_fee_columns`.
+    "",
+    // 390: what on-site loans count for and become (policy-choices.md, items 77 and 78),
+    // columns added by `circulation_settings::add_on_site_loans_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1823,6 +1829,10 @@ const HOLDS_PER_ITEM_VERSION: i64 = 386;
 const OFFLINE_CHOICES_VERSION: i64 = 387;
 /// The migration of the next shelf (W4-11).
 const NEXT_SHELF_VERSION: i64 = 388;
+/// The migration that adds the choices about the fees of loans.
+const RENTAL_FEES_VERSION: i64 = 389;
+/// The migration of what on-site loans count for and become (W2-29).
+const ON_SITE_LOANS_VERSION: i64 = 390;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2288,6 +2298,19 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
 fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == HOLD_FEES_VERSION {
         crate::circulation_settings::add_hold_fee_columns(connection)?;
+        return Ok(());
+    }
+    add_loan_choice_columns(connection, version)
+}
+
+/// The columns of what the library chooses for the loans of its desk
+/// (docs/specs/circulation/checkout.md).
+fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == ON_SITE_LOANS_VERSION {
+        crate::circulation_settings::add_on_site_loans_columns(connection)?;
+    }
+    if version == RENTAL_FEES_VERSION {
+        crate::circulation_settings::add_rental_fee_columns(connection)?;
     }
     Ok(())
 }
