@@ -25,6 +25,11 @@ bar-hint-subscriptions = Título, ISSN ou número de chamada…
 bar-hint-orders = Título da obra pedida…
 bar-hint-contents = Palavras de uma notícia ou página…
 bar-advanced = Pesquisa avançada
+bar-suggestions = Sugestões
+bar-suggestions-count = { $count ->
+    [one] 1 sugestão. A seta para baixo escolhe.
+   *[other] { $count } sugestões. A seta para baixo escolhe uma.
+}
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
@@ -394,6 +399,107 @@ import-confirm-cancel = Apagar este lote
 import-acknowledge = Conferi o catálogo após a confirmação interrompida.
 import-result = Resultado da importação
 import-numbered = Esta é a importação { $number }. O que ela fez no acervo fica guardado com esse número.
+past-imports-title = Importações de registros
+past-imports-hint = Cada importação tem um número, que aparece também no histórico dos registros. Abra uma para ver o que ela fez, ou para desfazer.
+past-imports-koha = A mudança do Koha para o Elzevir não aparece aqui: ela se desfaz voltando à cópia de segurança feita antes. Também não aparecem as importações de quando elas ainda não tinham número.
+past-imports-found = { $count ->
+    [0] Nenhuma importação ainda
+    [one] { $count } importação
+   *[other] { $count } importações
+}
+past-imports-number = Importação
+past-imports-from = De onde veio
+past-imports-made = Feita
+past-imports-state = Resultado
+past-imports-open = Ver as importações já feitas, ou desfazer uma
+past-import-title = Importação { $number }
+past-import-way-file = Arquivo
+past-import-way-prepared = Arquivo conferido antes de importar
+past-import-way-recipe = Receita de importação
+past-import-way-mixed = Conjunto de arquivos
+past-import-origin = { $what } (de { $origin })
+past-import-by-command = Em { $when }, por um comando no servidor
+past-import-state-done = { $count ->
+    [one] { $count } registro entrou ou mudou
+   *[other] { $count } registros entraram ou mudaram
+}
+past-import-state-open = { $count ->
+    [one] Não terminou; { $count } registro entrou ou mudou
+   *[other] Não terminou; { $count } registros entraram ou mudaram
+}
+past-import-state-undoing = { $count ->
+    [one] Sendo desfeita; { $count } registro tinha entrado ou mudado
+   *[other] Sendo desfeita; { $count } registros tinham entrado ou mudado
+}
+past-import-state-undone = { $count ->
+    [one] Desfeita; { $count } registro tinha entrado ou mudado
+   *[other] Desfeita; { $count } registros tinham entrado ou mudado
+}
+past-import-created = { $count ->
+    [one] { $count } registro criado
+   *[other] { $count } registros criados
+}
+past-import-written-over = { $count ->
+    [one] { $count } registro que já estava no acervo mudou
+   *[other] { $count } registros que já estavam no acervo mudaram
+}
+past-import-read = { $count ->
+    [one] { $count } registro no arquivo
+   *[other] { $count } registros no arquivo
+}
+past-import-open = Esta importação não terminou: parou no meio, ou ainda está acontecendo. Desfazer encerra a importação.
+past-import-midway = { $count ->
+    [one] O desfazer parou no meio: falta olhar { $count } registro. Desfaça de novo para seguir dali.
+   *[other] O desfazer parou no meio: falta olhar { $count } registros. Desfaça de novo para seguir dali.
+}
+past-import-undoing = Desfazendo…
+past-import-refresh = Ver em que ponto está
+past-import-undo = Desfazer esta importação…
+past-import-undo-title = Desfazer a importação { $number }
+past-import-undone-who = Desfeita por { $who }, em { $when }
+past-import-back = { $count ->
+    [0] Nenhum registro foi desfeito
+    [one] { $count } registro foi desfeito
+   *[other] { $count } registros foram desfeitos
+}
+past-import-left-title = Registros que ficaram
+past-import-stay-title = Registros que vão ficar como estão
+past-import-shown = Os primeiros { $shown } de { $count }:
+past-import-goes = { $count ->
+    [one] { $count } registro vai para a lixeira, com os exemplares
+   *[other] { $count } registros vão para a lixeira, com os exemplares
+}
+past-import-restores = { $count ->
+    [one] { $count } registro volta ao que era antes da importação
+   *[other] { $count } registros voltam ao que eram antes da importação
+}
+past-import-undo-hint = Vai junto o que a importação criou e nenhum outro registro usa: autoridades, termos, localizações e coleções.
+past-import-undo-do = { $count ->
+    [one] Desfazer { $count } registro
+   *[other] Desfazer { $count } registros
+}
+past-import-undo-none = Nenhum registro desta importação pode ser desfeito agora.
+past-import-undo-cancel = Voltar à importação
+past-import-undo-stopped = O desfazer parou no meio. Os registros já desfeitos continuam assim. O botão segue com os que faltam.
+past-import-why-gone = Não está mais no acervo
+past-import-why-merged = Foi fundido em outro registro
+past-import-why-changed = Alguém mudou o registro depois da importação
+past-import-why-other-items = Tem exemplares que não vieram na importação
+past-import-why-on-hold = Há leitores esperando por ele
+past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que era dele
+past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
+past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
+past-import-why-item-on-loan = Um exemplar está emprestado
+past-import-why-item-fills-hold = Um exemplar está separado para uma reserva
+past-import-why-item-has-holds = Um exemplar tem reservas
+past-import-why-item-linked = Outra descrição cita um exemplar dele
+past-import-why-item-last-item-for-hold = Há leitores esperando pelo último exemplar
+past-import-why-item-in-transit = Um exemplar está a caminho de outra unidade
+past-import-why-kept-subscription = Tem uma assinatura
+past-import-why-kept-host-or-part = Outro registro é parte dele, ou ele é parte de outro
+past-import-why-kept-deposit = Tem um depósito de arquivos digitais
+past-import-why-kept-linked = Outra descrição cita este registro
+past-import-why-kept-order = Está em um pedido de compra
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
@@ -1378,6 +1484,30 @@ choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da bibl
 choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
 choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
 choice-record-local-use-search = uso local, consulta, devolução, estatística, RecordLocalUseOnReturn
+choice-later-day = Uma reserva pode ser feita para um dia futuro, entrando na fila só nesse dia?
+choice-later-day-search = reserva, futuro, futura, data, início, primeiro dia, AllowHoldDateInFuture
+choice-patrons-choose-later-day = O leitor também pode escolher esse dia futuro, no OPAC e na API? Depende de a resposta acima ser sim
+choice-patrons-choose-later-day-search = reserva, futuro, futura, data, início, leitor, OPAC, OPACAllowHoldDateInFuture
+choice-required-days = Que dias o leitor precisa informar ao reservar?
+choice-required-days-OFF = Nenhum
+choice-required-days-start = O primeiro dia, onde o leitor pode escolhê-lo
+choice-required-days-end = O último dia
+choice-required-days-both = Os dois
+choice-required-days-search = reserva, obrigatório, data, primeiro dia, último dia, OPAC, OPACMandatoryHoldDates
+choice-count-days-ahead = Quantos dias antes do primeiro dia a reserva já conta na devolução e na lista de reservas a separar?
+choice-count-days-ahead-search = reserva, futuro, antes, dias, devolução, separar, ConfirmFutureHolds
+choice-later-day-blocks-renewal = A reserva feita para aquele exemplar também impede a renovação dele com essa mesma antecedência?
+choice-later-day-blocks-renewal-search = reserva, futuro, renovação, renovar, impedir, FutureHoldsBlockRenewals
+choice-default-end = A reserva que ainda está na fila se encerra sozinha depois de um tempo?
+choice-default-end-search = reserva, fila, encerrar, vencer, validade, data, DefaultHoldExpirationdate
+choice-default-end-after = Depois de quantos dias, semanas, meses ou anos? Zero quer dizer nunca
+choice-default-end-after-search = reserva, fila, encerrar, vencer, tempo, prazo, DefaultHoldExpirationdatePeriod
+choice-default-end-unit = Em que se conta esse tempo?
+choice-default-end-unit-days = Dias
+choice-default-end-unit-weeks = Semanas
+choice-default-end-unit-months = Meses
+choice-default-end-unit-years = Anos
+choice-default-end-unit-search = reserva, fila, encerrar, vencer, unidade, dias, semanas, meses, anos, DefaultHoldExpirationdateUnitOfTime
 choice-default-pickup = Com que unidade de retirada começa uma reserva feita pela equipe?
 choice-default-pickup-loggedinlibrary = A unidade onde a pessoa da equipe trabalha
 choice-default-pickup-homebranch = A unidade de origem do exemplar
@@ -2230,7 +2360,7 @@ notice-center-runs = { $late ->
    *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
 }
 notice-center-run-never = Nunca rodou.
-notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
+notice-center-run-waiting-stay = Ela encerra as reservas que passaram do último dia na fila. A reserva que espera a retirada fica até a equipe cancelar; a biblioteca liga isso nas escolhas de política.
 notice-center-run-off-choice = Desligada nesta biblioteca: o número de dias é zero. Quem administra a biblioteca liga em Administração, Escolhas de política.
 notice-center-run-on = Rodou por último em { $date }.
 notice-center-run-queued = Rodou por último em { $date }: { $count ->
@@ -2586,6 +2716,12 @@ calendar-error-hours = O horário de { $weekday } não foi salvo: escreva os hor
 calendar-error-dates = Essas datas não formam um intervalo: o último dia vem antes do primeiro, o dia não existe ou o intervalo passa de um ano.
 
 checkout-error-unknown-barcode = Nenhum exemplar tem este código de barras.
+hold-error-first-day-past = O primeiro dia escolhido para a reserva já passou. Escolha hoje ou um dia depois, ou deixe vazio.
+hold-error-later-day-not-allowed = A biblioteca não aceita reserva para um dia futuro. Origem: Escolhas de política, grupo "Reservas". Deixe o primeiro dia vazio ou mude essa escolha.
+hold-error-last-before-first = O último dia escolhido para a reserva vem antes do primeiro. Mude um dos dois.
+hold-error-first-day-missing = A biblioteca pede o primeiro dia da reserva. Escolha o dia e reserve de novo.
+hold-error-last-day-missing = A biblioteca pede o último dia da reserva. Escolha o dia e reserve de novo.
+checkout-error-hold-last-day = O último dia escolhido para a reserva já passou. Escolha hoje ou um dia depois, ou deixe vazio.
 checkout-error-unknown-patron = Este leitor não existe.
 checkout-error-impossible = Este exemplar não pode ser emprestado a este leitor.
 checkout-error-needs-confirmation = Este empréstimo precisa da sua confirmação.
@@ -3616,10 +3752,12 @@ patron-restricted-type = Tipo: { $type }.
 patron-restricted-reason = Motivo: { $reason }
 patron-restricted-placed-by = Registrada por { $login } em { $date }.
 patron-restricted-placed = Registrada em { $date }.
+patron-restricted-closing = Cadastro encerrado com a declaração de nada consta: sem empréstimos nem reservas até o encerramento ser estornado.
 restriction-error-reason = Escreva o motivo: sem ele a restrição não é registrada nem retirada.
 restriction-error-long = O texto passou do limite: escreva no máximo 500 caracteres.
 restriction-error-ended = Esse dia já chegou, e a restrição não impediria nada. Escolha um dia posterior ou deixe em branco, para valer até a equipe retirar.
 restriction-error-gone = Essa restrição não existe mais; recarregue a página.
+restriction-error-closing = Esta restrição veio com o encerramento do cadastro. Para retirá-la, estorne o encerramento, na página Nada consta do leitor.
 patron-methods-title = Formas de pagamento dos leitores
 patron-methods-hint = O que o balcão escolhe ao receber um pagamento, como dinheiro, cartão ou Pix. Uma forma renomeada ou retirada da lista deixa os pagamentos já recebidos com o nome que tinham. As formas de pagar fornecedores são outra lista, nas Aquisições.
 patron-methods-empty = Ainda não há formas. Os pagamentos são recebidos sem informar uma.
@@ -3673,6 +3811,7 @@ restrictions-title = Restrições
 restrictions-place-link = Restringir este leitor ou retirar uma restrição
 restrictions-none = Nenhuma restrição vale hoje.
 restrictions-lift-on-record = Foi uma regra que a criou: retire na Situação do cadastro.
+restrictions-lift-by-reversal = Ela veio com o encerramento do cadastro: estorne o encerramento.
 restrictions-lift-reason = Por que está sendo retirada
 restrictions-place-title = Restringir este leitor
 restrictions-hint = O leitor restrito não pega emprestado nem reserva, e só renova se a biblioteca permitir a renovação a quem tem restrição.
@@ -4371,6 +4510,12 @@ holds-level-item = Este exemplar
 holds-pickup-label = Retirar em
 holds-pickup-item-home = A unidade de origem do exemplar
 holds-pickup-item-holding = A unidade onde o exemplar está
+holds-first-day = Primeiro dia em que interessa (opcional)
+holds-first-day-required = Primeiro dia em que interessa
+holds-last-day = Último dia em que ainda interessa (opcional)
+holds-last-day-required = Último dia em que ainda interessa
+holds-starts = a partir de { $date }
+holds-ends = até { $date }
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
@@ -5113,6 +5258,8 @@ trail-circ-settle-return-claim-lost = Devolução alegada pelo leitor: o exempla
 trail-circ-settle-return-claim-withdrawn = Devolução alegada pelo leitor: registrada por engano e retirada
 trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leitor trouxe o exemplar
 trail-circ-issue-discharge = Declaração de nada consta emitida, na data
+trail-circ-close-with-discharge = Declaração de nada consta emitida, com o cadastro encerrado
+trail-circ-reverse-discharge = Declaração de nada consta estornada
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5125,6 +5272,14 @@ notice-loan-note-body = { $name } escreveu uma nota sobre “{ $title }” ({ $b
     As notas dos leitores nos empréstimos estão em Circulação.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
+opac-hold-first-day-hint = A reserva guarda o lugar na fila, e nenhum exemplar é separado para você antes disso.
+opac-hold-first-day-past = O primeiro dia já passou; escolha hoje ou um dia depois.
+opac-hold-first-day-missing = Escolha o primeiro dia em que interessa.
+opac-hold-later-day-not-allowed = A biblioteca não aceita reserva para um dia futuro; deixe o primeiro dia vazio.
+opac-hold-last-before-first = O último dia vem antes do primeiro; mude um dos dois.
+opac-hold-last-day-missing = Escolha o último dia em que ainda interessa.
+opac-hold-last-day-hint = Se nenhum exemplar ficar livre até lá, a reserva se encerra sozinha.
+opac-hold-last-day-past = O último dia já passou; escolha hoje ou um dia depois.
 opac-hold-unknown = Esta reserva não foi encontrada na sua conta.
 opac-hold-restricted = Enquanto houver uma suspensão, as reservas são feitas no balcão da biblioteca.
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
@@ -5206,6 +5361,7 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-restricted-closing = Seu cadastro na biblioteca foi encerrado em { $date }, com a declaração de que você nada devia. Para voltar a pegar emprestado, fale com a biblioteca.
 opac-suspension-ask = Pergunte o motivo à biblioteca.
 opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em { $due }, com { $late ->
     [one] 1 dia de atraso.
@@ -5387,9 +5543,29 @@ draft-wrong-certificate = Não consultado: o certificado do servidor não é vá
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
+draft-lines = Registros achados
+draft-line-sources = { $records } registros de { $sources ->
+    [one] 1 fonte
+   *[other] { $sources } fontes
+}
+draft-completeness = Completude { $points } de { $most }
+draft-has-contributors = { $count ->
+    [one] 1 contribuição
+   *[other] { $count } contribuições
+}
+draft-has-subjects = { $count ->
+    [one] 1 assunto
+   *[other] { $count } assuntos
+}
+draft-has-edition = edição
+draft-has-language = idioma
+draft-has-extent = extensão
+draft-has-classification = classificação
+draft-has-rules = regras de descrição
 draft-next = Próxima página
 draft-kept = Resposta guardada: o servidor a enviou em { $when }.
 draft-again = Perguntar de novo
+draft-loosened = Este servidor não busca por: { $fields }. As palavras foram procuradas em qualquer campo.
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.
@@ -5659,6 +5835,34 @@ discharges-title = Nada consta
 discharges-record-link = Emitir a declaração de nada consta deste leitor
 discharges-on-date-title = Declaração na data
 discharges-on-date-hint = Diz que hoje o leitor não tem empréstimos e nada deve. Nada mais muda: ele continua emprestando.
+discharges-closing-title = Encerrar o cadastro
+discharges-closing-hint = Para o leitor que deixa a biblioteca: formatura, transferência, mudança. Emite a mesma declaração e encerra o cadastro, tudo de uma vez:
+discharges-closing-holds = { $count ->
+    [one] A reserva é cancelada, sem aviso. Ela não volta, mesmo que o encerramento seja estornado.
+   *[other] As { $count } reservas são canceladas, sem aviso. Elas não voltam, mesmo que o encerramento seja estornado.
+}
+discharges-closing-restricts = O leitor não pega mais emprestado nem reserva, até o encerramento ser estornado.
+discharges-closing-enrolment = A inscrição, válida até { $date }, termina hoje.
+discharges-closing-confirm = O leitor está deixando a biblioteca
+discharges-close = Encerrar o cadastro e emitir a declaração
+discharges-closing-unconfirmed = Nada mudou. Para encerrar o cadastro, marque "O leitor está deixando a biblioteca" e envie de novo.
+discharges-closed = Cadastro encerrado e declaração emitida. Imprima abaixo.
+discharges-closed-now = O cadastro está encerrado.
+discharges-closed-by = Encerrado por { $login } em { $date }.
+discharges-closed-on = Encerrado em { $date }.
+discharges-closed-hint = Enquanto o encerramento valer, nenhuma outra declaração é emitida. Se o leitor voltou, ou se foi engano, estorne o encerramento abaixo.
+discharges-closed-already = A declaração não foi emitida: o cadastro já está encerrado.
+discharges-reversal-reason = Por que está sendo estornada
+discharges-reversal-on-date = Com o estorno, o código deixa de valer. Nada mais muda.
+discharges-reversal-closing = Com o estorno, o código deixa de valer e a restrição sai. A inscrição volta a terminar no dia de antes, a não ser que tenha sido renovada depois. As reservas canceladas não voltam.
+discharges-reverse = Estornar a declaração
+discharges-reversed = Declaração estornada.
+discharges-reversed-by = Estornada por { $login } em { $date }.
+discharges-reversed-on = Estornada em { $date }.
+discharges-reversed-already = Ela já tinha sido estornada, e nada mudou agora.
+discharges-unknown = Esta declaração não existe mais. Abra a página de novo.
+discharges-reason-required = Escreva o motivo: sem ele a declaração não é estornada.
+discharges-reason-long = O motivo passou do limite: escreva no máximo 500 caracteres.
 discharges-warnings = Nada disto impede a declaração, mas confira antes:
 discharges-warn-credit = O leitor tem { $amount } de crédito sem usar.
 discharges-warn-guarantees = Os leitores de quem ele é fiador devem { $amount }.
@@ -5671,6 +5875,7 @@ discharges-warn-restrictions = { $count ->
    *[other] O leitor tem { $count } restrições em vigor.
 }
 discharges-issue = Emitir a declaração na data
+discharges-stopped-title = O que impede a declaração
 discharges-stopped = A biblioteca só emite a declaração para quem não tem empréstimo nem débito. O que impede agora:
 discharges-stopped-loans = { $count ->
     [one] 1 exemplar emprestado
@@ -5750,13 +5955,15 @@ found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga h�
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
-import-postgres-file = Dump textual do PostgreSQL
+import-postgres-file = Dump do PostgreSQL (texto ou formato custom)
 import-postgres-inventory = Inventariar tabelas PostgreSQL
 import-pg-table = Tabela de origem
 import-pg-columns = Colunas do COPY
 import-pg-rows = Linhas
 import-pg-nulls = Campos nulos
 import-pg-empty = Campos vazios
+import-pg-large-objects = Objetos grandes não lidos
+import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
@@ -5845,7 +6052,36 @@ import-recipe-ignore = Ignorar: não guardar nada desta coluna
 import-recipe-download = Baixar a receita guardada
 import-recipe-columns = Destino de cada coluna
 import-recipe-header = Cabeçalho
-import-recipe-apply = Ensaiar com estes destinos
+import-recipe-apply = Ensaiar com estas escolhas
+import-recipe-diagnosis = Diagnóstico por coluna
+import-recipe-diagnosis-help = O que o ensaio viu em cada coluna com destino ou em chave, antes de você decidir. A limpeza muda só como o valor é lido; o arquivo que você enviou continua como está.
+import-recipe-column-values = Valores preenchidos
+import-recipe-column-findings = O que foi visto
+import-recipe-column-step = Limpeza
+import-recipe-column-key = Só chave
+import-recipe-column-first = primeira na linha
+import-recipe-column-refused = Recusados pelo destino
+import-recipe-column-refused-before = Recusados sem a limpeza
+import-recipe-column-cleaned = Reescritos pela limpeza
+import-recipe-column-several = Mais de um valor onde cabe um
+import-recipe-column-blank = Em branco
+import-recipe-column-blank-required = Em branco, mas obrigatório
+import-recipe-column-spaced = Com espaços em volta do valor
+import-recipe-form-plain = Só dígitos
+import-recipe-form-separated = Dígitos com separadores
+import-recipe-form-iso = Data como ano-mês-dia
+import-recipe-form-day-first = Data com o dia primeiro
+import-recipe-form-month-first = Data com o mês primeiro
+import-recipe-form-day-or-month-first = Data com o dia ou o mês primeiro
+import-recipe-form-year-first = Data com o ano primeiro, em outra escrita
+import-recipe-form-other = Em outra forma
+import-recipe-step-none = Sem limpeza
+import-recipe-step-trim = Tirar espaços em volta do valor
+import-recipe-step-identifier = Tirar hífens, espaços e pontos de números
+import-recipe-step-date-dmy = Ler datas como dia, mês, ano
+import-recipe-step-date-mdy = Ler datas como mês, dia, ano
+import-recipe-step-date-ymd = Ler datas como ano, mês, dia
+import-recipe-step-left = recusados que restariam:
 import-recipe-canonical = Receita na forma canônica
 import-recipe-again = Ensaiar de novo
 import-recipe-write = Gravar no catálogo
@@ -6488,6 +6724,30 @@ studio-field-open-loan-count = Exemplares emprestados agora
 studio-field-anonymized = Anonimizado
 studio-relation-loan-branch = Unidade do empréstimo
 studio-relation-return-branch = Unidade da devolução
+studio-entity-movement = Movimento de circulação
+studio-many-movements = Movimentos de circulação
+studio-many-patrons = Leitores
+studio-field-branch-granted = É uma das minhas unidades de relatório
+studio-field-patron-category-id = Número da categoria de leitor
+studio-field-movement-kind = Movimento
+studio-field-happened-on = Aconteceu em
+studio-field-happened-at = Aconteceu em, com a hora
+studio-field-happened-hour = Hora em que aconteceu
+studio-field-renewed-by = Renovado por
+studio-relation-movement-branch = Unidade do movimento
+studio-movement-checkout = Empréstimo
+studio-movement-return = Devolução
+studio-movement-renewal = Renovação
+studio-movement-in-house = Uso local
+studio-renewed-by-staff = Equipe, em um balcão
+studio-renewed-by-patron = O leitor, no OPAC ou pela API
+studio-renewed-by-self-check = O leitor, no autoatendimento
+studio-renewed-by-automatic = Renovação automática
+studio-renewed-imported = Trazida de outro sistema
+studio-entity-patron-field-value = Campo adicional de um leitor
+studio-field-patron-field-value-id = Número do valor do campo adicional
+studio-field-patron-field = Campo adicional
+studio-field-patron-field-value = Valor do campo adicional
 studio-entity-hold = Reserva
 studio-many-holds = Reservas
 studio-field-hold-id = Número da reserva
@@ -6500,6 +6760,8 @@ studio-field-item-level = De um exemplar só
 studio-field-suspended-until = Suspensa até
 studio-field-waiting-since = Aguarda retirada desde
 studio-field-pickup-by = Retirar até
+studio-field-hold-starts-on = Primeiro dia em que interessa
+studio-field-hold-wanted-until = Último dia em que ainda interessa
 studio-field-cancel-requested = Leitor pediu para cancelar
 studio-field-hold-ended-on = Encerrada em
 studio-field-hold-ended-at = Dia e hora do encerramento
@@ -7175,6 +7437,46 @@ studio-ready = Relatórios prontos
 studio-ready-hint = Cada um abre como uma cópia salva em Meus relatórios, pronta para rodar.
 studio-ready-authors = Títulos por autor
 studio-ready-publishers = Editoras com mais títulos
+studio-ready-circulation = Empréstimos, devoluções, renovações e usos locais por unidade
+studio-ready-patrons = Leitores cadastrados e ativos por categoria
+studio-ready-from = De
+studio-ready-to = Até
+studio-ready-branches = Unidades
+studio-ready-since = Ativo se fez empréstimo desde
+studio-ready-registered = Leitores cadastrados
+studio-ready-active = Leitores ativos
+studio-ready-group-catalog = Catálogo
+studio-ready-group-items = Exemplares
+studio-ready-group-loans = Empréstimos
+studio-ready-group-loans-patrons = Empréstimos, com o leitor
+studio-ready-group-patrons = Leitores
+studio-ready-works-by-number = Obras em um intervalo de números
+studio-ready-publication-years = Publicações entre dois anos
+studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
+studio-ready-items-in-full = Todos os exemplares, com todos os dados
+studio-ready-items-on-the-shelf = Exemplares entre dois números de chamada
+studio-ready-items-without-barcode = Exemplares sem código de barras
+studio-ready-items-not-seen = Exemplares não vistos desde um dia
+studio-ready-withdrawn-items = Exemplares baixados
+studio-ready-checkouts-by-day = Empréstimos de cada dia, de segunda a sexta
+studio-ready-titles-by-loans = Títulos por empréstimos devolvidos
+studio-ready-titles-on-loan = Os 20 títulos mais emprestados agora
+studio-ready-titles-on-loan-with-author = Os 50 títulos mais emprestados agora, com o autor
+studio-ready-open-loans = Empréstimos abertos
+studio-ready-open-loans-with-field = Empréstimos abertos, com um campo adicional do leitor
+studio-ready-overdue-loans = Empréstimos atrasados, do maior atraso ao menor
+studio-ready-due-today = Empréstimos que vencem hoje
+studio-ready-lent-today = Empréstimos feitos hoje
+studio-ready-lent-today-by-material = Empréstimos feitos hoje, de um material
+studio-ready-returned-loans = Empréstimos devolvidos, do mais recente ao mais antigo
+studio-ready-loan-history = Todos os empréstimos, abertos e devolvidos
+studio-ready-latest-renewals = As 200 renovações mais recentes
+studio-ready-patrons-by-enrolment = Leitores por dia de cadastro
+studio-ready-patrons-by-loans = Os 10 leitores com mais empréstimos devolvidos
+studio-ready-patrons-who-owe = Os 50 leitores que mais devem
+studio-ready-holds-from-patrons = Reservas feitas pelos próprios leitores
+studio-ready-not-seen-since = Não visto desde
+studio-ready-additional = Campo adicional
 studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
@@ -9305,6 +9607,7 @@ staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
 staff-permission-reorder_holds = Mudar a ordem de uma fila de reservas
 staff-permission-issue_discharges = Emitir a declaração de nada consta
+staff-permission-reverse_discharges = Estornar a declaração de nada consta
 staff-permission-receive_payments = Receber pagamentos e quitar débitos
 staff-permission-write_off = Abonar débitos e estornar créditos
 staff-permission-manual_charges = Cobranças e créditos manuais: lançar na conta de um leitor, com um motivo
@@ -9373,6 +9676,7 @@ staff-permission-about-report_export = No Estúdio de relatórios, baixa as linh
 staff-permission-about-holds = Abre Reservas aguardando retirada e Filas de reservas por título, e faz, cancela e suspende reservas no cadastro do leitor.
 staff-permission-about-reorder_holds = Na fila de reservas de um título, muda uma reserva de posição, com um motivo que fica no Histórico. Anda junto com Reservas para leitores, que abre a fila.
 staff-permission-about-issue_discharges = Na ficha do leitor, emite e imprime a declaração de que o leitor não tem empréstimos e nada deve. Anda junto com Operar o balcão, que abre a ficha.
+staff-permission-about-reverse_discharges = Na ficha do leitor, estorna, com um motivo, a declaração de que ele nada deve. Se ela encerrou o cadastro, o leitor pode voltar a pegar emprestado. Anda junto com Operar o balcão, que abre a ficha.
 staff-permission-about-receive_payments = Na conta do leitor, registra um pagamento, ou quita um débito por reposição ou compensação. Não abona débitos.
 staff-permission-about-write_off = Na conta do leitor, abona um débito ou estorna um crédito. Risco: a biblioteca abre mão de um valor que lhe era devido.
 staff-permission-about-manual_charges = No cadastro do leitor, lança na conta uma dívida ou um valor a favor dele. Anda junto com o balcão.
@@ -10013,8 +10317,8 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo.
 }
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
@@ -10039,12 +10343,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
 }
 bin-past-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
 }
 bin-past-emptied = { $count ->
-    [one] 1 mudança em muitos registros não pode mais ser desfeita.
-   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
+    [one] 1 mudança em muitos registros ou importação não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros e importações não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
@@ -14769,6 +15073,8 @@ inspect-next = Próxima página
 inspect-failure = Não foi possível consultar a tabela. Tente novamente ou confira sua sessão.
 inspect-origin-file = Origem: arquivo de inicialização. Os números de linha se referem a esse arquivo.
 inspect-origin-managed = Origem: versão salva { $version } (revisão { $revision }), { $source }, edição { $edition }. Os números de linha se referem à versão salva.
+inspect-origin-system = Sistema de notação: { $system }, declarado pela biblioteca.
+inspect-origin-no-system = A biblioteca não declarou um sistema de notação para esta versão.
 inspect-origin-shadow = Esta versão salva substitui a seção de mesmo nome do arquivo de inicialização, que a geração não lê mais.
 inspect-unverified = A versão salva selecionada falhou na verificação. A geração recusa os perfis que usam esta seção. Peça a um administrador que confira o histórico da tabela de autores.
 author-table-default-section = a seção padrão
@@ -14832,6 +15138,11 @@ tp-publication = Publicar como versão
 tp-publication-help = Publicar salva o arquivo como nova versão da seção escolhida, que a geração passa a ler. As versões anteriores continuam salvas e podem ser selecionadas de novo. Os exemplares salvos mantêm o número de chamada.
 tp-source = Fonte da tabela
 tp-edition = Edição ou revisão local
+table-system-none = Não declarado
+table-system-pha = PHA (Heloísa de Almeida Prado)
+table-system-cutter-sanborn = Cutter-Sanborn
+tp-system = Sistema de notação
+tp-system-hint = Diga qual sistema a sua cópia segue. O Elzevir registra o que você declara e não confere a tabela com a edição impressa.
 tp-review = Revisar para publicar
 tp-publish = Publicar esta versão
 tp-publish-confirm = Publicar o arquivo revisado na seção indicada? A geração passa a lê-lo na hora, prévias feitas antes são recusadas ao aplicar, e os exemplares salvos mantêm o número de chamada.
@@ -14842,6 +15153,7 @@ versions-revision = revisão
 versions-version = Versão
 versions-source = Fonte
 versions-edition = Edição
+versions-system = Sistema de notação
 versions-digest = Impressão digital
 versions-state = Em uso
 versions-baseline = arquivo de inicialização antes da substituição

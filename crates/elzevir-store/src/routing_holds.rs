@@ -8,15 +8,15 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::holds::HoldChannel;
 use elzevir_app::routing_lists::{RoutingHoldsOutput, RoutingListRefusal};
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::hold_end::queue_end;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::serial::routing::moved;
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::holds::fix_priority;
 use crate::routing_lists::slip_branch;
-use crate::{CommandFailed, StoreError};
+use crate::{CommandFailed, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -49,11 +49,12 @@ enum Held {
 /// queue again in priority order (`_ShiftPriority` runs only with `AllowHoldDateInFuture`,
 /// which Elzevir keeps off).
 pub(crate) fn place(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     subscription: SubscriptionId,
     list: &[PatronId],
-    (at, policy): (&Zoned, &CirculationPolicy),
+    at: &Zoned,
 ) -> Result<RoutingHoldsOutput, Failed> {
+    let connection = tx.connection();
     let unknown = || refused(RoutingListRefusal::UnknownSubscription(subscription));
     let instance: i64 = connection
         .query_row(
@@ -67,6 +68,8 @@ pub(crate) fn place(
     let branch = slip_branch(connection, subscription)
         .map_err(storage)?
         .ok_or_else(unknown)?;
+    let policy = tx.circulation_policy()?;
+    let end = queue_end(at.date(), None, policy.hold_end()).map(|day| day.to_string());
     let mut output = RoutingHoldsOutput::default();
     for (position, patron) in (1_i64..).zip(list) {
         match held(connection, instance, patron.0).map_err(storage)? {
@@ -74,8 +77,9 @@ pub(crate) fn place(
                 connection
                     .execute(
                         "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority,
-                                            placed_on, created_at, item_level, channel)
-                         VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 0, ?7)",
+                                            placed_on, created_at, item_level, channel,
+                                            expires_on)
+                         VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 0, ?7, ?8)",
                         params![
                             patron.0,
                             instance,
@@ -83,13 +87,15 @@ pub(crate) fn place(
                             position,
                             at.date().to_string(),
                             at.to_string(),
-                            HoldChannel::RoutingList.code()
+                            HoldChannel::RoutingList.code(),
+                            end
                         ],
                     )
                     .map_err(storage)?;
                 let hold = connection.last_insert_rowid();
                 fix_priority(connection, instance).map_err(storage)?;
-                crate::hold_placed_notices::queue(connection, hold, at, policy).map_err(storage)?;
+                crate::hold_placed_notices::queue(connection, hold, at, &policy)
+                    .map_err(storage)?;
                 output.placed += 1;
             }
             Held::Queued(hold) => {

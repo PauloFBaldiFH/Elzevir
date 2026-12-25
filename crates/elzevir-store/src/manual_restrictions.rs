@@ -97,6 +97,9 @@ fn restrict(connection: &Connection, asked: &RestrictPatron, actor: Option<i64>)
 /// Koha: `Koha::Patron::Debarments::DelDebarment`.
 fn lift(connection: &Connection, asked: &LiftManualRestriction) -> Applied {
     let asked = asked.checked().map_err(refused)?;
+    if crate::discharges::placed(connection, asked.restriction).map_err(storage)? {
+        return Err(refused(RestrictionRefusal::OfClosing));
+    }
     let lifted = connection
         .execute(
             "DELETE FROM patron_restrictions
@@ -168,7 +171,8 @@ pub(crate) fn types(connection: &Connection) -> rusqlite::Result<Vec<Restriction
 
 /// The restrictions of a merged record go to the one kept, and so do their entries in the
 /// History: the merged record is deleted, and an entry only it had would be out of reach,
-/// also of the anonymization (item 19).
+/// also of the anonymization (item 19). The same goes for the statements that the patron owes
+/// nothing (docs/specs/circulation/discharge.md, item 26).
 pub(crate) fn merge_history(
     connection: &Connection,
     keeper: PatronId,
@@ -179,7 +183,9 @@ pub(crate) fn merge_history(
          SELECT e.entity_kind, ?1, e.audit_seq
          FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
          WHERE e.entity_kind = ?3 AND e.entity_id = ?2
-           AND l.kind IN ('circ.restrict', 'circ.lift_manual_restriction')",
+           AND l.kind IN ('circ.restrict', 'circ.lift_manual_restriction',
+                          'circ.issue_discharge', 'circ.close_with_discharge',
+                          'circ.reverse_discharge')",
         params![keeper.0, merged.0, AuditEntity::Patron.number()],
     )?;
     Ok(())

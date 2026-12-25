@@ -78,7 +78,7 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// Whether `session` changes many records.
 pub(crate) fn changes(state: &AppState, session: &ActiveSession) -> bool {
-    state.record_batches.is_some() && session.identity.can(Permission::Cataloguing)
+    state.batches.records.is_some() && session.identity.can(Permission::Cataloguing)
 }
 
 /// The address that takes everything a search found or a saved list holds (item 26); `None`
@@ -487,7 +487,7 @@ fn values(t: &I18n, asked: What, how: &str) -> RecordBatchValues {
 
 /// The templates; `None` when they cannot be read.
 async fn templates(state: &AppState) -> Option<Vec<ChangeTemplate>> {
-    let reader = Arc::clone(state.record_batches.as_ref()?);
+    let reader = Arc::clone(state.batches.records.as_ref()?);
     tokio::task::spawn_blocking(move || reader.change_templates())
         .await
         .ok()?
@@ -500,7 +500,7 @@ async fn counted(
     session: &ActiveSession,
     which: &Which,
 ) -> Option<(usize, usize)> {
-    let reader = Arc::clone(state.record_batches.as_ref()?);
+    let reader = Arc::clone(state.batches.records.as_ref()?);
     let (state, session, which) = (state.clone(), session.clone(), which.clone());
     tokio::task::spawn_blocking(move || {
         let count = |entity| {
@@ -649,7 +649,7 @@ async fn previewed(
     } else {
         asked.change().map_err(|key| refused(t, t.get(key)))?
     };
-    let reader = state.record_batches.clone().ok_or_else(unavailable)?;
+    let reader = state.batches.records.clone().ok_or_else(unavailable)?;
     let which = Which::parse(&asked.which);
     let (reading, by, wanted) = (state.clone(), session.clone(), change.clone());
     let read = tokio::task::spawn_blocking(move || {

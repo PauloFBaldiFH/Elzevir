@@ -10,10 +10,13 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::bin_listing::BinQuery;
+use elzevir_app::bin_purge::Kept;
 use elzevir_app::catalog_settings::{
     CatalogChoice, CatalogChoiceKey, CatalogSettings, CatalogSettingsCommand, CatalogSettingsError,
     CatalogSettingsRefusal, LastCatalogChoice, last_choice,
 };
+use elzevir_app::import::past::PastImportReader;
+use elzevir_app::record_batches::RecordBatchReader;
 use elzevir_domain::bin_period::{BinDays, BinPeriod};
 use elzevir_web_templates::{AutoPurgeView, BinPeriodPage, I18n};
 use jiff::civil::Date;
@@ -65,14 +68,14 @@ pub(crate) async fn past(state: &AppState, period: BinPeriod) -> Option<Past> {
         page: 1,
         ..BinQuery::default()
     };
-    let batches = state.record_batches.clone();
+    let (batches, imports) = (
+        state.batches.records.clone(),
+        state.batches.imports.reader.clone(),
+    );
     let (found, batches) = tokio::task::spawn_blocking(move || {
         let found = catalog.deletions(&query).ok()?;
-        let batches = match batches {
-            Some(reader) => reader.past_batches(until).ok()?.len(),
-            None => 0,
-        };
-        Some((found, batches))
+        let kept = kept_until(batches.as_deref(), imports.as_deref(), until)?;
+        Some((found, kept.len()))
     })
     .await
     .ok()??;
@@ -81,6 +84,23 @@ pub(crate) async fn past(state: &AppState, period: BinPeriod) -> Option<Past> {
         count: found.total,
         batches,
     })
+}
+
+/// The batches of changes and the imports from up to the day `until` that still keep something
+/// for their undoing. `None` when they cannot be read.
+pub(crate) fn kept_until(
+    batches: Option<&dyn RecordBatchReader>,
+    imports: Option<&dyn PastImportReader>,
+    until: Date,
+) -> Option<Vec<Kept>> {
+    let batches = batches.map_or_else(|| Ok(Vec::new()), |reader| reader.past_batches(until));
+    let imports = imports.map_or_else(|| Ok(Vec::new()), |reader| reader.kept_imports(until));
+    let batches = batches.ok()?.into_iter().map(Kept::Batch);
+    Some(
+        batches
+            .chain(imports.ok()?.into_iter().map(Kept::Import))
+            .collect(),
+    )
 }
 
 /// The line of the Catalog hub's "Pending" section (item 50).

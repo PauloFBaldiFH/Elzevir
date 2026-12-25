@@ -302,6 +302,17 @@ pub(crate) async fn pile_script() -> impl IntoResponse {
     )
 }
 
+/// The suggestions of the top bar (docs/specs/interface/bar-suggestions.md).
+pub(crate) async fn suggest_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-suggest.js"),
+    )
+}
+
 /// What is picked in the list of Items (items-as-a-list.md, item 10).
 pub(crate) async fn items_script() -> impl IntoResponse {
     (

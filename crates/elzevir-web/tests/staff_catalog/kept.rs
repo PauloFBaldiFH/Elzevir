@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_app::drafts::DraftField;
+
 use super::*;
 
 /// [`Sources`] with the answer of `Exemplo` kept from the day before, and `Fora` with
@@ -32,7 +34,11 @@ impl DraftSource for KeptSources {
                 skipped: 0,
                 missing: 0,
                 kept: None,
+                loosened: Vec::new(),
             };
+        }
+        if let SourceOutcome::Found { loosened, .. } = &mut answer.outcome {
+            *loosened = vec![DraftField::Isbn, DraftField::ControlNumber];
         }
         Some(answer)
     }
@@ -53,6 +59,11 @@ async fn a_kept_answer_says_when_it_came_and_offers_to_ask_again() {
         );
         assert!(kept.contains("2027"), "{kept}");
         assert!(kept.contains(r#"data-action="draft-again""#), "{kept}");
+        // Item 16e.
+        assert!(
+            kept.contains("This server does not search by: ISBN, "),
+            "{kept}"
+        );
         let again = format!("{search}&again=1");
         let anew = body(send(&app, get(&again, Some(&ana), None)).await).await;
         assert!(!anew.contains("Kept answer"), "{anew}");

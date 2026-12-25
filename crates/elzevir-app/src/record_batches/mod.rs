@@ -37,7 +37,7 @@ pub use templates::{
     ChangeTemplate, MAX_TEMPLATE_NAME, SeenTemplate, TemplateEdit, TemplateId, TemplateRefusal,
 };
 pub use typed::{form_change, of_instance, of_work};
-pub use undoing::{BatchUndoing, RecordBatchUndone, empty_batch, goes_back, undo_all};
+pub use undoing::{BatchUndoing, RecordBatchUndone, goes_back, undo_all};
 
 /// Most records of one batch (item 4).
 pub const MAX_RECORDS: usize = 5_000;

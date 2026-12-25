@@ -247,7 +247,10 @@ impl CirculationPending for ElzevirStore {
                         c,
                         PullFilter {
                             branch,
-                            ..PullFilter::opening(now.date())
+                            ..PullFilter::opening(
+                                now.date(),
+                                policy.holds_counted_until(now.date()),
+                            )
                         },
                         &policy,
                     )?)
