@@ -1245,9 +1245,9 @@
       "nota": "`circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration."
     },
     "ExpireReservesAutoFillEmail": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice."
+      "destino": "config",
+      "campo": "[notices] passed_on_report_to",
+      "nota": "See docs/specs/circulation/holds.md, item 18b.6."
     },
     "ExpireReservesMaxPickUpDelay": {
       "destino": "escolha",

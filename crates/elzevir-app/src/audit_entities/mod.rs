@@ -444,6 +444,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::ImportRegistrations(_)
         | WriteCommand::CancelImportBatch(_)
         | WriteCommand::ImportRecipe(_)
+        | WriteCommand::ConfirmRecipe(_)
         | WriteCommand::ImportRecipePatrons(_) => Touched::Nothing(Untouched::Bulk),
         WriteCommand::Staff(command) => staff(command, output),
         // A command's output always comes from its own family; another output would be a
@@ -1100,6 +1101,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
         | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::MarkPassedOnReport { .. }
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)

@@ -75,7 +75,7 @@ fn own(owed: i64, limit: i64, origin: Source) -> Owed {
     }
 }
 
-fn soonest() -> jiff::Zoned {
+fn soonest() -> Zoned {
     "2026-12-28T10:00[America/Sao_Paulo]".parse().unwrap()
 }
 

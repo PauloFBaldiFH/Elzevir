@@ -23,21 +23,21 @@ use elzevir_store::RecipeReviewer;
 use std::path::{Path, PathBuf};
 
 /// What a request asks, read from its recipe and its choices.
-struct Asked<'a> {
-    actor: i64,
-    id: String,
-    projector: Projector<'a>,
-    choice: Choice,
-    items: Option<ItemChoice>,
+pub(super) struct Asked<'a> {
+    pub(super) actor: i64,
+    pub(super) id: String,
+    pub(super) projector: Projector<'a>,
+    pub(super) choice: Choice,
+    pub(super) items: Option<ItemChoice>,
     /// Names the batch, the recipe and the matching in the page cursor.
-    selection: String,
+    pub(super) selection: String,
     /// Data rows written already.
-    committed: usize,
-    db: PathBuf,
+    pub(super) committed: usize,
+    pub(super) db: PathBuf,
 }
 
 impl<'a> Asked<'a> {
-    fn of(
+    pub(super) fn of(
         data: &Path,
         operator: u64,
         batch: &Batch,
@@ -89,7 +89,7 @@ impl<'a> Asked<'a> {
 
     /// Names what a review of everything answers: who asks, what is read, how
     /// it is matched and where it starts.
-    fn question(&self, batch: &Batch) -> Result<String, BatchError> {
+    pub(super) fn question(&self, batch: &Batch) -> Result<String, BatchError> {
         fingerprint(&(
             "recipe-catalog-whole-v1",
             self.actor,
@@ -273,7 +273,7 @@ pub(super) fn whole(
 
 /// The kept review that answers what was asked, with the rows it listed
 /// after the first `from` of each list.
-fn kept(
+pub(super) fn kept(
     batches: &Batches,
     batch: &Batch,
     asked: &Asked<'_>,
@@ -318,7 +318,7 @@ pub(super) fn last(
 /// What a written page records about its import (spec `import-recipe.md`,
 /// Keeping preserved cells and lineage, point 1). The clock is read here,
 /// at the boundary.
-fn lineage(projector: &Projector<'_>, recipe: &Recipe) -> Result<Lineage, BatchError> {
+pub(super) fn lineage(projector: &Projector<'_>, recipe: &Recipe) -> Result<Lineage, BatchError> {
     let subject = projector.subject();
     let engine = serde_json::to_string(&serde_json::json!({
         "recipe": recipe.version,
