@@ -22,6 +22,7 @@
       6. `holds_per_day` (item 4.3) counts the hold on its first day, and the library's time to end by itself (item 9a) runs from that day, both as in Koha.
       The patron record, the OPAC and the API show the day beside the place in the queue.
 4. **Rules for an item** (Koha: `CanItemBeReserved`), checked with the patron's branch (`ReservesControlBranch` = `PatronLibrary`), patron category, and item policy, in this order:
+   Before them, a patron younger than the audience of the work is refused (`ageRestricted`) while the library minds it (`W2-29`; [checkout](checkout.md), items 23d to 23f).
    1. the patron already has a hold on this item: reject (`itemAlreadyOnHold`);
    2. `holds_per_record` (default 1 when there is no rule): zero rejects (`noReservesAllowed`). A patron already with that many holds on the Instance is rejected (`tooManyHoldsForThisRecord`);
    3. `holds_per_day`, when set: reject a patron who has already placed that many holds today (`tooManyReservesToday`);

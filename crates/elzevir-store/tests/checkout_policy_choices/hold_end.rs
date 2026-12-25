@@ -14,7 +14,8 @@ pub(super) fn choose(library: &Library, choice: ChoiceKey, value: ChoiceValue) {
             choice: Choice(choice),
             value,
             row_version: library.store.circulation_row().unwrap().row_version,
-            reason: None,
+            // A choice that lets more go by asks for it.
+            reason: Some("A decision of the library".to_owned()),
         },
     )
     .unwrap();
