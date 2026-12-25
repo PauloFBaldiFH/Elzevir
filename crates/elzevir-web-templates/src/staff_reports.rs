@@ -273,6 +273,8 @@ pub struct ReportStudio<'a> {
     pub mode: &'a str,
     /// Safe diagnostic message key.
     pub message: Option<&'static str>,
+    /// Why the report was not saved, when it takes more than a fixed sentence.
+    pub told: Option<String>,
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
     /// Localized notes for the last authorized circulation preview only.
@@ -311,8 +313,10 @@ pub struct ReportHistory<'a> {
     pub asks: Vec<(String, Option<String>, String)>,
     /// Whether the block editor opens this revision, to change or copy it.
     pub edited_here: bool,
-    /// Revision number, mode and UTC save time.
-    pub revisions: &'a [(i64, String, String)],
+    /// Revision number, mode, UTC save time, and the login of who saved it.
+    pub revisions: Vec<(i64, String, String, Option<String>)>,
+    /// Whether it is of the institution, and not of the person who opened it.
+    pub of_institution: bool,
 }
 
 /// What the page of the Studio edits besides the reports in blocks of the catalog.
