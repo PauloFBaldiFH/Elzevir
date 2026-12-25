@@ -949,7 +949,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AuthorityXSLTResultsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
 | `Display856uAsImage` | `OFF` | Interface: An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses. |
 | `DisplayIconsXSLT` | `1` | Interface: Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide. |
-| `FilterSearchResultsByLoggedInBranch` | `0` | Planned choice (`W4-08`): The filter by branch is one click away and starts empty. Starting at the branch of the session is a preference of each person. |
+| `FilterSearchResultsByLoggedInBranch` | `0` | Policy choice: `staff.interface.own_branch_items` of data/elzevir/policy-choices.json (docs/specs/catalog/listing.md, item 23b), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose otherwise, on the catalog itself. |
 | `HidePatronName` | `0` | Interface: The catalog never has patron data: an item says it is on loan and until when, and not to whom (interaction specification). The name appears only on the pages that need the circulation permission, with the opening recorded. |
 | `IntranetAddMastheadLibraryPulldown` | `0` | Interface: The branch is a filter of the list and of the panel, with how many families each one has (facets.md). |
 | `IntranetCatalogSearchPulldown` | `0` | Interface: One box searches every field, and the panel opened with `Alt+K` chooses the field of each row (advanced-search.md, item 14). |

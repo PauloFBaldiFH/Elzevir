@@ -1510,6 +1510,12 @@ const MIGRATIONS: &[&str] = &[
     // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
     // "Confirming everything at once").
     include_str!("recipe_confirmations.sql"),
+    // 378: who gets the results of a schedule (reports.md, "Delivery of a report").
+    include_str!("report_deliveries.sql"),
+    // 379: whether the catalog shows only the Items of the session's branch
+    // (policy-choices.md, item 69), columns added by
+    // `circulation_settings::add_own_branch_items_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1772,6 +1778,8 @@ const FIRST_WEEKDAY_VERSION: i64 = 371;
 const RECORD_REPORTS_VERSION: i64 = 374;
 /// The migration that adds the fields of an Item a limited account changes.
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
+/// The migration of the Items of one's own branch in the catalog (W4-08).
+const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2180,6 +2188,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         RECORD_REPORTS_VERSION => crate::record_reports::add_choice(connection)?,
         LIMITED_ITEM_FIELDS_VERSION => {
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
+        }
+        OWN_BRANCH_ITEMS_VERSION => {
+            crate::circulation_settings::add_own_branch_items_columns(connection)?;
         }
         _ => {}
     }

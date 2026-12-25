@@ -9,6 +9,7 @@ mod bar_suggestions;
 pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_delivery;
 mod report_editor;
 mod report_institution;
 mod report_kept;
@@ -293,6 +294,9 @@ pub use record_reports::{
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
+pub use report_delivery::{
+    DestinationForm, DestinationRow, ReportDestinations, ReportsSent, ScheduleSends, SentRow,
+};
 pub use report_editor::ReportEditor;
 pub use report_institution::{
     InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
@@ -374,9 +378,9 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, LoneWorkLine, LoneWorksLine, PhotoSubjects, PillInstance, PillLine, SavedListLink,
-    SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed,
-    WorkLine, WorkListLink,
+    ListAdding, LoneWorkLine, LoneWorksLine, OwnItemsSwitch, PhotoSubjects, PillInstance, PillLine,
+    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
+    StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,

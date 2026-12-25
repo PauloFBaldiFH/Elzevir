@@ -137,6 +137,7 @@
     {% if !strip.deposits.is_empty() %}<nav class="work-lists deposit-states" aria-label="{{ t.get("facet-deposit") }}">{% for segment in strip.deposits %}<a href="{{ segment.url }}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }}</a>{% endfor %}</nav>{% endif %}
     {% if let Some(text) = strip.families_text(t) %}<span class="facet-families muted">{{ text }}</span>{% endif %}
     {% if let Some(url) = strip.items_url.as_ref() %}<a class="facet-items" href="{{ url }}">{{ t.get("items-found-as-items") }}</a>{% endif %}
+    {% if let Some(own) = strip.own_items.as_ref() %}<form class="own-items" method="post" action="/equipe/preferencias/exemplares"><input type="hidden" name="csrf" value="{{ own.csrf }}"><input type="hidden" name="volta" value="{{ own.back }}"><button type="submit" id="own-items" name="exemplares" value="{% if own.on %}todos{% else %}meus{% endif %}">{% if own.on %}{{ t.get("own-items-all") }}{% else %}{{ t.get("own-items-only") }}{% endif %}</button></form>{% endif %}
     {% if let Some(url) = strip.batch_url.as_ref() %}<a class="facet-batch" href="{{ url }}">{{ t.get("record-batch-all") }}</a>{% endif %}
     {% include "facet_menus.html" %}
     {% if strip.panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
@@ -179,10 +180,11 @@
               {% if let Some(series) = instance.series %}<span class="compact-meta"><span><strong>{{ t.get("staff-compact-series") }}:</strong> {{ series }}</span></span>{% endif %}
             </span>
             <span class="compact-items">
-              {% if instance.items == 0 %}<span class="compact-none">{{ t.get("opac-availability-no-items") }}</span>{% else %}
+              {% if instance.items == 0 %}<span class="compact-none">{% if instance.elsewhere > 0 %}{{ t.get("staff-items-none-here") }}{% else %}{{ t.get("opac-availability-no-items") }}{% endif %}</span>{% else %}
               <span class="items-summary"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</span>
               {% for pill in instance.compact_pills() %}<span class="compact-pill-row"><span class="compact-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="compact-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}{% if let Some(barcode) = pill.barcode %}<span class="pill-barcode">#{{ barcode }}</span>{% endif %}</span>{% if loop.last && instance.compact_more() > 0 %}<span class="compact-more" title="{{ instance.more_items_label(t) }}" aria-label="{{ instance.more_items_label(t) }}">(+{{ instance.compact_more() }})</span>{% endif %}</span>{% endfor %}
               {% endif %}
+              {% if instance.elsewhere > 0 %}<span class="items-elsewhere">{{ instance.elsewhere_text(t) }}</span>{% endif %}
             </span>
           </span>
           {% endfor %}
@@ -383,8 +385,9 @@
           <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>
           {% endif %}
           {% if instance.items == 0 %}
-          <li class="item-pill item-none" data-parent="i{{ instance.id }}">{{ t.get("opac-availability-no-items") }}</li>
+          <li class="item-pill item-none" data-parent="i{{ instance.id }}">{% if instance.elsewhere > 0 %}{{ t.get("staff-items-none-here") }}{% else %}{{ t.get("opac-availability-no-items") }}{% endif %}</li>
           {% endif %}
+          {% if instance.elsewhere > 0 %}<li class="items-elsewhere"><a href="/record/{{ instance.id }}">{{ instance.elsewhere_text(t) }}</a></li>{% endif %}
           {% if let Some(state_key) = instance.digital_state() %}
           <li class="digital-card" data-parent="i{{ instance.id }}" data-cord-label="{{ t.get("staff-cord-digital") }}">
             <div class="digital-card-head"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-repositories"></use></svg><strong>{{ t.get("digital-card-title") }}</strong> <span class="digital-state">{{ t.get(state_key) }}</span></div>

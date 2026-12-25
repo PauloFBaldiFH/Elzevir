@@ -1,3 +1,12 @@
+-- Undo migration 379 (the Items of one's own branch in the catalog; the accounts' column
+-- goes with `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN own_branch_items;
+-- Undo migration 378 (who gets the results of a schedule).
+DROP TABLE report_deliveries;
+DROP TABLE report_sent_empty;
+DROP TABLE report_recipients;
+DROP TABLE report_account_mail;
+DROP TABLE report_destinations;
 -- Undo migration 377 (what was confirmed to be written at once from a staged set).
 DROP TABLE IF EXISTS recipe_confirmation_changes;
 DROP TABLE IF EXISTS recipe_confirmations;
