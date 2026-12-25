@@ -141,6 +141,7 @@ mod gift_titles;
 mod gifts;
 mod harvest_sets;
 mod history;
+mod hold_fee_texts;
 mod hold_history;
 mod hold_queue;
 mod hold_reasons;
@@ -284,6 +285,7 @@ mod patron_restrictions;
 mod patron_sheet;
 mod patron_sight;
 mod patron_situation;
+mod patron_suggestions;
 mod patron_trail;
 mod patrons;
 mod payment_methods;
@@ -764,6 +766,8 @@ struct Shared {
     first_weekday: std::sync::atomic::AtomicU8,
     /// Whether they see in the catalog only the Items of their branch.
     own_branch_items: std::sync::atomic::AtomicBool,
+    /// Whether the search of patrons suggests while someone types.
+    patron_suggestions: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -820,6 +824,7 @@ impl Shared {
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),
             own_branch_items: std::sync::atomic::AtomicBool::new(false),
+            patron_suggestions: std::sync::atomic::AtomicBool::new(true),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
@@ -1932,6 +1937,7 @@ fn routes(state: AppState) -> Router {
         .route("/equipe/acervo/contagem", get(advanced_panel::count))
         .merge(report_studio::routes())
         .route("/equipe/leitores", get(patrons::search))
+        .route(patron_suggestions::PATH, get(patron_suggestions::suggest))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
         .route(
             "/equipe/leitores/categorias",

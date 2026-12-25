@@ -16,7 +16,6 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::suggestion_catalog::queue_suggestion;
 use elzevir_app::suggestion_cost::{CostRead, SuggestionCost};
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::hold_queue::items_to_buy;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     Notice, ReasonListView, StaffSuggestionForm, StaffSuggestionReasons, SuggestionDuplicate,
@@ -293,7 +292,7 @@ async fn from_queue(state: &AppState, instance: InstanceId) -> Result<Suggestion
                 &[("holds", u64::from(holds)), ("copies", u64::from(copies))],
                 &[("date", &shown(t, today(state)))],
             );
-            Ok(queue_suggestion(&view, items_to_buy(holds, copies), note))
+            Ok(queue_suggestion(&view, queue.to_buy(), note))
         }
         Ok(Some(None)) => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(None) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),

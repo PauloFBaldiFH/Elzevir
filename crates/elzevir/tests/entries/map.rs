@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use super::{request, sign_in, start, status, with_accounts};
+use super::{every_module_on, request, sign_in, start, status, with_accounts};
 
 /// The screens the map lists for an account with every permission, from the registry.
 fn listed_screens() -> Vec<String> {

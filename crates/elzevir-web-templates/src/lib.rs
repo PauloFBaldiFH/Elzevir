@@ -415,8 +415,8 @@ pub use staff_gifts::{
 };
 pub use staff_health::{HealthPart, StaffHealth};
 pub use staff_hold_queue::{
-    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
-    StaffHoldQueues,
+    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, QueuesShown,
+    StaffHoldQueue, StaffHoldQueues,
 };
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};

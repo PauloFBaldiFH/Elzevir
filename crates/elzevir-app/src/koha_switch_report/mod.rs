@@ -89,6 +89,10 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),
     ("ReservesMaxPickUpDelay", SwitchStep::GeneralRule),
+    (
+        "ExpireReservesMaxPickUpDelayCharge",
+        SwitchStep::GeneralRule,
+    ),
     ("hidelostitems", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsHidesRecord", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsExceptions", SwitchStep::PublicVisibility),

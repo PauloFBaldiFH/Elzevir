@@ -16,6 +16,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::hold_queue::HoldsPerItem;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -1061,11 +1062,31 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
 /// Migration 380: where a staff session starts (staff-profiles.md, items 58 to 60), empty
 /// at first, so Koha's defaults hold and, with no network typed, nothing changes.
 pub(crate) fn add_session_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
-    for column in [
-        "ask_branch",
-        "branch_by_network",
-        "branch_only_from_network",
-    ] {
+    add_staff_flags(
+        connection,
+        &[
+            "ask_branch",
+            "branch_by_network",
+            "branch_only_from_network",
+        ],
+    )
+}
+
+/// Migration 384: which screens of rules open at the branch the session is at
+/// (staff-profiles.md, item 61), empty at first, so they open at every branch as they did.
+pub(crate) fn add_opening_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(
+        connection,
+        &[
+            "loan_rules_at_session_branch",
+            "overdue_notices_at_session_branch",
+        ],
+    )
+}
+
+/// Adds to `staff_settings` the yes-or-no columns it lacks.
+fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
+    for column in columns {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings') WHERE name = ?1)",
             [column],
@@ -1168,6 +1189,24 @@ pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite:
         }
     }
     Ok(())
+}
+
+/// Whether the search of the Patrons module suggests patrons (migration 385;
+/// policy-choices.md, item 73), empty at first.
+pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'patron_suggestions')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN patron_suggestions INTEGER
+             CHECK (patron_suggestions IN (0, 1));",
+    )
 }
 
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
@@ -1408,7 +1447,40 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about offline desks (migration 383; policy-choices.md, items 71 and 72), empty
+/// The choices about the fees of holds (migration 383; policy-choices.md, item 71), empty at
+/// first.
+const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "hold_fee_mode",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_fee_mode TEXT
+             CHECK (hold_fee_mode IN ('not_always', 'any_time_is_placed',
+                                      'any_time_is_collected'))",
+    ),
+    (
+        "title_hold_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN title_hold_fee TEXT
+             CHECK (title_hold_fee IN ('highest', 'lowest', 'most_common'))",
+    ),
+];
+
+/// Migration 383: adds the columns of the choices above.
+pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_FEE_COLUMNS)
+}
+
+/// How many holds for each Item a queue has before it is long (migration 386; policy-choices.md, item 74), empty at first.
+const HOLDS_PER_ITEM_COLUMNS: [(&str, &str); 1] = [(
+    "holds_per_item",
+    "ALTER TABLE circulation_settings ADD COLUMN holds_per_item INTEGER
+         CHECK (holds_per_item BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 386: adds the column of the choice above.
+pub(crate) fn add_holds_per_item_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLDS_PER_ITEM_COLUMNS)
+}
+
+/// The choices about offline desks (migration 387; policy-choices.md, items 75 and 76), empty
 /// at first.
 const OFFLINE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1423,7 +1495,7 @@ const OFFLINE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 383: adds the columns of the choices above.
+/// Migration 387: adds the columns of the choices above.
 pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OFFLINE_COLUMNS)
 }
@@ -1554,6 +1626,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::HoldFeeMode => "hold_fee_mode",
+        ChoiceKey::TitleHoldFee => "title_hold_fee",
+        ChoiceKey::HoldsPerItem => "holds_per_item",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
@@ -1582,10 +1657,13 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AskBranch => "ask_branch",
         ChoiceKey::BranchByNetwork => "branch_by_network",
         ChoiceKey::BranchOnlyFromNetwork => "branch_only_from_network",
+        ChoiceKey::LoanRulesAtSessionBranch => "loan_rules_at_session_branch",
+        ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
+        ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
@@ -1919,6 +1997,11 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
                 crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::HoldsPerItem, ChoiceValue::WholeNumber(after)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let after = HoldsPerItem::chosen(after);
+                crate::hold_queue::impact(connection, policy.long_queue(), after).map(Some)
             }
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
                 departure_impact(connection, &self.circulation, at.date(), days).map(Some)

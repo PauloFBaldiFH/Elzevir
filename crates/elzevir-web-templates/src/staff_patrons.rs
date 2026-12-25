@@ -14,6 +14,8 @@ pub struct StaffPatrons<'a> {
     pub t: &'a I18n,
     /// What was typed.
     pub query: &'a str,
+    /// Where the field asks for suggestions, when the library wants them.
+    pub suggests: Option<&'static str>,
     /// Whether a search ran, so "nothing found" can show.
     pub searched: bool,
     /// Whose patrons the account sees, when not every branch's (docs/specs/operations/

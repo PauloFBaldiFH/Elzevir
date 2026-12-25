@@ -33,11 +33,11 @@
 ### Declared effect of each kind (W1-4)
 
 16. Every kind has a **declared effect**, a pure domain function with an exhaustive `match` (`rule_effect`), so a kind added to `$RULE_KINDS` without one does not compile. The effect is not "some code reads it": it is whether a stored value changes a result (Pass 3, document 10, section 3, and decision D3 of the v7.5 audit).
-    - **Decides** (42 kinds): a value changes a checkout, renewal, fine, suspension, hold, check-in or enrolment.
+    - **Decides** (44 kinds): a value changes a checkout, renewal, fine, suspension, hold, check-in or enrolment.
     - **Note** (1, `note`): the text that goes with a rule line; it decides nothing and promises nothing.
-    - **Stored, no effect yet** (3): legitimate Koha rules this version keeps but does not apply. Each names the roadmap item that gives it effect.
+    - **Stored, no effect yet** (1): a legitimate Koha rule this version keeps but does not apply. It names the roadmap item that gives it effect.
     - **Hidden** (12): rules of modules this version does not have. Each names the module.
-17. The screen shows the 43 kinds that decide or annotate as before, shows the 3 stored kinds with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version, and does not show the 12 hidden kinds. A group left with no kind (recalls, bookings, article requests) is not shown. 43 + 3 + 12 = 58.
+17. The screen shows the 45 kinds that decide or annotate as before, shows the stored kind `rentaldiscount` with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version, and does not show the 12 hidden kinds. A group left with no kind (recalls, bookings, article requests) is not shown. 42 + 3 + 12 = 57.
 18. **No value is lost.** Hidden kinds keep their stored values: the Koha migration still writes them (`patrons.migrate_koha_rules`, decision D3), the overview still counts them, and the cutover report lists them (W1-3). They come back on the screen when their module arrives.
 19. `circ.set_rules` refuses a hidden kind (`HiddenRule`), so a form posted by hand to `/equipe/admin/regras` cannot change one. The refusal says which rule, that its module does not exist in this version, and that its value is kept. The Koha migration does not go through the command's check, so migrated values are still written.
 
@@ -48,7 +48,8 @@
 | `decreaseloanholds` | Decides | The shorter loan, in days, when more patrons wait than the library allows; a value, even 0, wins over `decreaseLoanHighHoldsDuration`, an empty one does not ([high holds](high-holds.md); W2-20, PR 3) |
 | `waiting_hold_cancellation` | Decides | Whether the patron may ask, on the OPAC and the API, to cancel a hold waiting for pickup: any value but 0 and empty; without a rule, no ([holds](holds.md), items 41 and 42; W2-22, PR 3) |
 | `enrolment_fee` | Decides | The fee of an enrolment and of its renewal, by patron category; no rule, blank or zero is no fee. Koha keeps it in the category ([the enrolment fee](enrolment-fee.md); W2-24) |
-| `hold_fee`, `expire_reserves_charge`, `rentaldiscount` | Stored, no effect yet | Charges without a fee policy that feeds them; W2-33 |
+| `hold_fee`, `expire_reserves_charge` | Decides | The fee of a hold, when the library charges it, and of a hold not picked up in time; no rule, blank or zero is no fee ([hold fees](hold-fees.md); W2-33, PR 1) |
+| `rentaldiscount` | Stored, no effect yet | A discount without the rental fee it applies to; W2-33, PR 2 |
 | `recalls_allowed`, `recalls_per_record`, `on_shelf_recalls`, `recall_due_date_interval`, `recall_overdue_fine`, `recall_shelf_time` | Hidden | Recalls do not exist; `recall_overdue_fine` has a reader in the fine calculation, but no recall ever triggers it. Horizon item H-01 |
 | `bookings_lead_period`, `bookings_trail_period` | Hidden | Item bookings do not exist; horizon item H-01 |
 | `article_requests`, `article_request_fee`, `open_article_requests_limit` | Hidden | Article requests are out of scope (doc 03, Block B) |
