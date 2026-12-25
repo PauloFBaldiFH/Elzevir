@@ -7,6 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::discharges::{DischargeCommand, DischargeId, IssueDischarge, ReverseDischarge};
 use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
@@ -139,15 +140,6 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 reason: None,
             }))
         }
-        Permission::IssueDischarges => WriteCommand::Circulation(CirculationCommand::Discharge(
-            elzevir_app::discharges::DischargeCommand::IssueOnDate(
-                elzevir_app::discharges::IssueDischarge {
-                    patron: PatronId(1),
-                    desk: BranchId(1),
-                    at,
-                },
-            ),
-        )),
         Permission::ReorderHolds => WriteCommand::Circulation(CirculationCommand::MoveHold(
             elzevir_app::hold_queue::HoldMove {
                 hold: HoldId(1),
@@ -205,8 +197,27 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 at,
             }))
         }
-        _ => panic!("{permission:?} is not a circulation permission"),
+        _ => discharge_command(permission, at),
     }
+}
+
+/// A command on the statements that a patron owes nothing (staff-profiles.md, items 43l and
+/// 43m).
+fn discharge_command(permission: Permission, at: jiff::Zoned) -> WriteCommand {
+    let (patron, desk) = (PatronId(1), BranchId(1));
+    WriteCommand::Circulation(CirculationCommand::Discharge(match permission {
+        Permission::IssueDischarges => {
+            DischargeCommand::IssueOnDate(IssueDischarge { patron, desk, at })
+        }
+        Permission::ReverseDischarges => DischargeCommand::Reverse(ReverseDischarge {
+            patron,
+            discharge: DischargeId(1),
+            reason: "Engano".to_owned(),
+            desk,
+            at,
+        }),
+        _ => panic!("{permission:?} is not a circulation permission"),
+    }))
 }
 
 /// A command of the patron permissions (staff-profiles.md, item 43b).
@@ -322,6 +333,14 @@ fn task_command(at: &jiff::Zoned) -> WriteCommand {
     })
 }
 
+fn routing_command() -> WriteCommand {
+    WriteCommand::RoutingLists(elzevir_app::routing_lists::RoutingListCommand {
+        subscription: SubscriptionId(1),
+        row_version: 0,
+        change: elzevir_app::routing_lists::RoutingChange::Delete,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -364,6 +383,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::Holds
         | Permission::ReorderHolds
         | Permission::IssueDischarges
+        | Permission::ReverseDischarges
         | Permission::ReceivePayments
         | Permission::WriteOff
         | Permission::ManualCharges
@@ -388,13 +408,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::RenewSubscriptions => subscription_command(permission),
         Permission::ReceiveIssues => issue_command(),
         Permission::ClaimIssues => claim_command(),
-        Permission::RoutingLists => {
-            WriteCommand::RoutingLists(elzevir_app::routing_lists::RoutingListCommand {
-                subscription: SubscriptionId(1),
-                row_version: 0,
-                change: elzevir_app::routing_lists::RoutingChange::Delete,
-            })
-        }
+        Permission::RoutingLists => routing_command(),
         Permission::PurchaseSuggestions
         | Permission::Currencies
         | Permission::Budgets

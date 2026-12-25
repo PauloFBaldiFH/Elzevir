@@ -174,7 +174,7 @@ async fn with_authority_sources_the_list_ends_with_searching_them() {
     assert!(!page.contains(r#"<template id="row-sources">"#));
 
     let editor = Arc::new(common::Editor::default());
-    let app = router(state(editor).with_authority_sources(Arc::new(Authorities)));
+    let app = router(state(editor).with_authority_sources(Arc::new(authority_form::Authorities)));
     let ana = signed_in(&app).await;
     let typed = read(
         &app,

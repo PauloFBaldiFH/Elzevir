@@ -12,7 +12,7 @@
 <p class="form-hint">{{ period }}</p>
 <p>{{ total }}{% if let Some(text) = most %} {{ text }}{% endif %}</p>
 {% if let Some(text) = described %}<p class="form-hint">{{ text }}</p>{% endif %}
-{% if let Some(text) = batches %}<p>{{ text }}{% if let Some(href) = batch_list %} <a href="{{ href }}">{{ t.get("record-batches-title") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(text) = batches %}<p>{{ text }}{% if let Some(href) = batch_list %} <a href="{{ href }}">{{ t.get("record-batches-title") }}</a>{% endif %}{% if let Some(href) = import_list %} · <a href="{{ href }}">{{ t.get("past-imports-title") }}</a>{% endif %}</p>{% endif %}
 {% if offers %}
 <p>{{ t.get("bin-purge-warning") }}</p>
 <p class="form-hint">{{ t.get("bin-purge-stays") }}</p>

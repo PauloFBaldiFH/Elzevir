@@ -12,9 +12,14 @@ use rusqlite::{Connection, named_params};
 use crate::ElzevirStore;
 
 /// The patrons on the list, for the rows and for the count; `patrons_by_expiry` finds them.
+/// One whose record a discharge closed is not to be renewed
+/// (docs/specs/circulation/discharge.md, item 15).
 const ON_THE_LIST: &str = "p.anonymized_at IS NULL AND p.expires BETWEEN :from AND :to
       AND (:branch IS NULL OR p.branch_id = :branch)
-      AND (:waiting IS NULL OR p.category_id <> :waiting)";
+      AND (:waiting IS NULL OR p.category_id <> :waiting)
+      AND NOT EXISTS (SELECT 1 FROM patron_discharges c
+                      WHERE c.patron_id = p.id AND c.kind = 'closing'
+                        AND c.issued_at IS NOT NULL AND c.reversed_at IS NULL)";
 
 impl EndingReader for ElzevirStore {
     fn enrolments_ending(

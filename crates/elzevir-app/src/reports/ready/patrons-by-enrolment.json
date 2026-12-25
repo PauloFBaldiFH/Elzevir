@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "entity": "patron",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "enrolled_on"},
+        {"field": "name"},
+        {"field": "category"},
+        {"field": "email"},
+        {"field": "phone"},
+        {"field": "card_number"}
+      ],
+      "order": [{"by": "enrolled_on"}]
+    }
+  },
+  "filter": {"where": {"field": "anonymized", "is": "no"}}
+}

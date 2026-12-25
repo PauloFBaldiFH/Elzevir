@@ -23,6 +23,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
 use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
@@ -282,6 +283,11 @@ pub enum StaffCommand {
     /// An account saved its interface preferences
     /// (docs/specs/interface/account-preferences.md).
     Preferences(crate::staff_preferences::PreferencesSaved),
+    /// An account saw what changed up to a version.
+    ChangesSeen(crate::what_changed::ChangesSeen),
+    /// An account chose the columns and the order of one list (the same specification,
+    /// items 16 to 24).
+    ListView(crate::staff_preferences::ListViewSaved),
 }
 
 #[derive(Serialize)]
@@ -566,6 +572,8 @@ pub enum WriteOutput {
     Tasks(crate::tasks::TaskOutput),
     /// What the version that started has was recorded.
     Photographed,
+    /// That an account saw what changed was recorded.
+    ChangesSeen,
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -917,6 +925,8 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Preferences(_) => "staff.preferences",
+        StaffCommand::ChangesSeen(_) => "staff.changes_seen",
+        StaffCommand::ListView(_) => "staff.list_view",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1294,7 +1304,9 @@ impl WriteCommand {
                 StaffCommand::ActiveBranch(_)
                 | StaffCommand::SignedIn(_)
                 | StaffCommand::Navigation(_)
-                | StaffCommand::Preferences(_),
+                | StaffCommand::Preferences(_)
+                | StaffCommand::ChangesSeen(_)
+                | StaffCommand::ListView(_),
             ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
@@ -1624,6 +1636,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
         // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
+        CirculationCommand::Discharge(DischargeCommand::Reverse(_)) => {
+            Permission::ReverseDischarges
+        }
         CirculationCommand::Discharge(_) => Permission::IssueDischarges,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)

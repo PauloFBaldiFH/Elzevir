@@ -1417,10 +1417,14 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 345: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 345: what each account saw of it (what-changed.md, items 12 and 13).
+    include_str!("changes_seen.sql"),
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
+    // 347: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 346: the statuses whose Items fill no hold (holds.md, item 13).
+    // 348: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
 ];
 
@@ -1652,7 +1656,7 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// The migration that adds the choices about an ended enrolment and about renewals.
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 345;
+const HOLD_PLACES_VERSION: i64 = 347;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1666,6 +1670,13 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(any(test, feature = "ready-database"))]
+    crate::ready_database::place(path)?;
+    open_and_migrate(path)
+}
+
+/// [`open_writer`], always from what is at `path`: a new database runs every migration.
+pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
