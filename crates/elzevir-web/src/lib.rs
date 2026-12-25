@@ -734,6 +734,8 @@ struct Shared {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// The one report that runs for the public at a time.
+    public_report_slot: Arc<tokio::sync::Semaphore>,
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
@@ -785,6 +787,7 @@ impl Shared {
             patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
             api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
             report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),

@@ -283,8 +283,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
-    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
-    ReportsOfAll,
+    InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
+    ReportOfAll, ReportShelf, ReportsOfAll,
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{

@@ -381,6 +381,13 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         }
         WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
+        WriteCommand::ChangeReportAddress(staff, change) => {
+            use crate::reports::address::AddressChange as C;
+            match change {
+                C::Mark { report_id, .. } | C::Publish { report_id, .. } => of_report(*staff, *report_id),
+                C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
+            }
+        }
         WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
