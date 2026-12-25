@@ -1527,6 +1527,9 @@ const MIGRATIONS: &[&str] = &[
     // 383: the choices about the fees of holds (policy-choices.md, item 71), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
+    // 384: which screens of rules open at the branch of the session (staff-profiles.md, item
+    // 61), columns added by `circulation_settings::add_opening_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1665,6 +1668,8 @@ const INSTITUTION_REPORTS_VERSION: i64 = 349;
 const KEPT_REPORTS_VERSION: i64 = 359;
 /// The migration of the network of each branch and of where a session starts (R-02).
 const SESSION_BRANCH_VERSION: i64 = 380;
+/// The migration of the branch the screens of rules open at (R-02).
+const OPENING_BRANCH_VERSION: i64 = 384;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2216,10 +2221,16 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 }
 
 /// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
-/// items 57 to 60).
+/// items 57 to 61), one arm for each migration, in order.
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    if version == SESSION_BRANCH_VERSION {
-        crate::circulation_settings::add_session_branch_columns(connection)?;
+    match version {
+        SESSION_BRANCH_VERSION => {
+            crate::circulation_settings::add_session_branch_columns(connection)?;
+        }
+        OPENING_BRANCH_VERSION => {
+            crate::circulation_settings::add_opening_branch_columns(connection)?;
+        }
+        _ => {}
     }
     add_portal_columns(connection, version)
 }

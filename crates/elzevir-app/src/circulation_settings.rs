@@ -737,6 +737,12 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),
         ChoiceKey::BranchByNetwork => boolean(policies.staff.branch_by_network()),
         ChoiceKey::BranchOnlyFromNetwork => boolean(policies.staff.branch_only_from_network()),
+        ChoiceKey::LoanRulesAtSessionBranch => {
+            boolean(policies.staff.loan_rules_at_session_branch())
+        }
+        ChoiceKey::OverdueNoticesAtSessionBranch => {
+            boolean(policies.staff.overdue_notices_at_session_branch())
+        }
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
         ChoiceKey::FirstWeekday => {

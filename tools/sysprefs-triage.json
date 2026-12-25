@@ -971,19 +971,17 @@
       "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "DefaultToLoggedInLibraryCircRules": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.loan_rules_at_session_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 61), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultToLoggedInLibraryNoticesSlips": {
       "destino": "planejada",
-      "item": "R-02",
-      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
+      "item": "R-05",
+      "nota": "The text of a notice is the institution's, with no text by branch, so there is no branch to open at. It comes with the texts of each branch."
     },
     "DefaultToLoggedInLibraryOverdueTriggers": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.overdue_notices_at_session_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 61), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "Display856uAsImage": {
       "destino": "interface",
