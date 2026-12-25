@@ -1458,7 +1458,7 @@ const MIGRATIONS: &[&str] = &[
     // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 360: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 360: the choices about holds at the desk (policy-choices.md, items 61 to 63), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
