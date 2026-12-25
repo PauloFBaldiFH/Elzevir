@@ -636,8 +636,15 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 4o, merged | More detectors under the 4i contract, ISMN first. |
 | ADR 0022 (before 4p), merged | ADR 0022 (orphan references as graded evidence, option C): contract, `candidate_with_orphans` in key discovery, the proposal list and per-band scoring. The holdout engine freeze moves to its merge. Writer step merged after it: a recipe reference confirmed with `"orphans": "leave_out"` is offerable within the 5% review band; orphan link rows are left out, orphan Item rows are never written, and both are listed in the write review (key engine unchanged). |
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
-| 5 | Advanced review and binaries in separate deliveries. Require a layout and oracle before accepting Biblioteca Fácil, PGDMP, or ISIS records. |
-| 6 | Measure scale, authorized pilot, operation, and retention. Optional AI can propose a reviewable recipe using permitted data. |
+| 5a to 5c, merged | [ADR 0036](../adr/0036-import-step-5-review-and-binary-sources.md), merged by 2026-12-25: choosing among ambiguous references, column diagnosis with declared cleaning, and the PostgreSQL custom archive, version 1.16. |
+| 5d and 5e, blocked | Biblioteca Fácil, and ISIS and PHL. No reader until there is a sample without personal data, its layout and version, and totals from the system itself. |
+| 6a | The tables of a database dump as the source of a recipe, without a script outside the product. Its record, [ADR 0047](../adr/0047-tables-of-a-dump-as-recipe-members.md), needs its own approval before code. |
+| 6b | Scale: rehearsal, writing, resuming and undoing measured at 1,000, 100,000 and 1,000,000 rows, and what is slow corrected. Includes the desk's wait during an import, about 0.9 s at the 95th percentile against a budget of 50 ms ([T-MED-01](../performance/t-med-01-writer-queue.md)). |
+| 6c | Operation: full disk, a stop in the middle and a restored backup, tested, and a guide. Removal of idle batches and undoing an import of records already exist. |
+| 6d | Authorized pilot with one library's copy, on Paulo's machine or the oracle VM, with reports free of personal data. Paulo names the library and gets its authorization. Exit N4. |
+| 6e | Optional AI that proposes a reviewable recipe from column names and counts. Decided after the pilot. |
+
+Paulo approved the split of step 6 into 6a to 6e, in this order, on 2026-12-25.
 
 ### Evolution roadmap (v7.5 audit)
 
@@ -1592,7 +1599,7 @@ The import track keeps its own numbering and runs as a parallel lane beside wave
 | `W1-10`, `W1-10-E` and `T-ADR-02` | Before step 4p, the blind evaluation that closes phase 4 (D6) |
 | Step 4m (lineage of an import) | Before `W3-06` (undoing an imported batch) |
 | Step 4n, patrons | After `W2-09` (personal data marked at the source) |
-| Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; step 6 with the Beta and the pilot cutover |
+| Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; 6a to 6c from 2026-12-25, 6d with the Beta and the pilot cutover |
 
 The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources). Its plan is [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md), with stages E1 to E9 (Paulo, 2026-12-21); its reports stage waits for the engine of ADR 0027. The copy cataloging lane (ADR 0032) also stays outside the waves; its points of contact are in its own section above.
 

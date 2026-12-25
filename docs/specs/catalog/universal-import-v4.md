@@ -144,6 +144,57 @@ CSV/binary data, and physical continuations require another reader or export.
 DDL statements are structural evidence. The inventory disregards recognized
 auxiliary pg_dump metadata.
 
+## PostgreSQL custom archive (5c)
+
+Delivery 5c of [ADR 0036](../../adr/0036-import-step-5-review-and-binary-sources.md)
+(Paulo, 2026-12-24). `pg_dump --format=custom` writes a binary archive that
+starts with `PGDMP`. Biblivre's own backups are one. Every place that reads
+a text COPY dump also reads this archive, by its first bytes: the inventory
+of the CLI and Staff, the mixed review, the `copy` projections of records,
+catalog, registrations and circulation. Nothing is executed and no
+PostgreSQL program is needed.
+
+1. **What is read.** The header, the table of contents and the data of each
+   `TABLE DATA` entry, whose bytes are COPY text. The entry's own `COPY`
+   statement gives the table and its columns, and the rows go through the
+   same rules and limits as the text reader: 1,024 tables, 256 columns,
+   lines up to 4 MiB, fields up to 1 MiB, simple ASCII identifiers. A
+   `TABLE` entry without data appears with zero rows, as a declaration
+   without COPY does. Functions, sequences, constraints and other entries
+   are structure: they are skipped by length and never parsed as SQL, so an
+   archive with functions is read where its text form is refused.
+2. **Versions.** Only archive version 1.16 is accepted, which `pg_dump` 17
+   and 18 write. Another version is refused naming the version found. A
+   version is added with a fixture written by its `pg_dump` and that
+   version's `pg_restore` reading as the oracle.
+3. **Compression.** Data stored without compression or compressed with
+   zlib (`gzip` in `pg_dump`, its default). `lz4` and `zstd` are refused by
+   name.
+4. **Refused by name.** The tar format, whose archive starts with a tar
+   header, and the contents file of a directory dump, `toc.dat`, which
+   starts with `PGDMP` and holds no rows; a dump made with `--inserts`, whose data is
+   SQL and not COPY; an encoding other than UTF-8; data for an entry the
+   contents do not list, or data twice for one; and an archive that ends
+   before every listed table has its data. Each refusal names the way out
+   when there is one (`pg_dump --format=custom --compress=gzip`).
+5. **Large objects** are not table rows. They are skipped by length, and
+   the inventory says that the archive holds some, since a system may keep
+   files such as covers or digital copies there.
+6. **Limits.** The archive as stored and its rows as text are each limited
+   to 512 MiB. The contents are limited to 65,536 entries, 16 MiB of text
+   in all and 1 MiB per text. Expanding stops at the limit, so a small
+   archive cannot expand without bound. Sizes that are negative or larger
+   than what is left are refused before anything is reserved.
+7. **Errors** give the byte of the archive and the reason, never a value.
+
+**Evidence.** The oracle is `pg_restore` 17.10 (from Ubuntu's own archive),
+recorded as text so that CI needs no PostgreSQL: for each table, its rows
+and the SHA-256 of its COPY lines. `biblivre_teste.dump` (`pg_dump` 17.7,
+zlib) agrees on its 61 tables, byte for byte. Synthetic archives written by
+`pg_dump` 17.10 from a fictional database cover data without compression,
+nulls, empty text, escapes, quoted names, an empty table and large objects.
+Exit class N2 for version 1.16.
+
 ## Private source set (1b)
 
 Staff select 1 to 64 local files from the same compatible export and provide

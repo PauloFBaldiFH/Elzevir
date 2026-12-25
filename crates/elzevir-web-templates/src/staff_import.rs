@@ -176,8 +176,9 @@ pub enum ImportView {
     PatronRecipe(Box<PatronRecipeView>),
     /// The review of the next patron page, or what writing it did.
     PatronWrite(Box<PatronWriteView>),
-    /// Structural counts for a private `PostgreSQL` upload.
-    Postgres(Vec<PostgresTable>),
+    /// Structural counts for a private `PostgreSQL` upload, and the large
+    /// objects of an archive, which were not read.
+    Postgres(Vec<PostgresTable>, u64),
     /// A draft or review page.
     Draft(Box<ImportDraft>),
     /// The writer's outcome.
