@@ -23,6 +23,12 @@ pub struct Evidence {
     /// The day it last found a record and sent it. Every server that comes with Elzevir has
     /// one; a server only collected has none yet.
     pub checked: Option<jiff::civil::Date>,
+    /// The day it entered the list. Absent in the servers of the first list.
+    pub added: Option<jiff::civil::Date>,
+    /// The days it was asked since then and could not be used, one for each month
+    /// (item 40c).
+    #[serde(default)]
+    pub missed: Vec<jiff::civil::Date>,
 }
 
 /// The starting list, as a file of servers with what is known of each.
@@ -86,8 +92,18 @@ pub fn write_starting_list(servers: &[(ServerEntry, Evidence)]) -> String {
                 serde_json::from_str(&compact(&[entry])).unwrap_or_default();
             let mut line = written.into_iter().next().unwrap_or_default();
             line.insert("published".to_owned(), evidence.published.clone().into());
-            if let Some(day) = evidence.checked {
-                line.insert("checked".to_owned(), day.to_string().into());
+            for (key, day) in [("checked", evidence.checked), ("added", evidence.added)] {
+                if let Some(day) = day {
+                    line.insert(key.to_owned(), day.to_string().into());
+                }
+            }
+            if !evidence.missed.is_empty() {
+                let days: Vec<Value> = evidence
+                    .missed
+                    .iter()
+                    .map(|day| day.to_string().into())
+                    .collect();
+                line.insert("missed".to_owned(), days.into());
             }
             line.into()
         })
@@ -132,5 +148,24 @@ mod tests {
         assert_eq!(keys.len(), servers.len(), "each server is there once");
         servers.reverse();
         assert_eq!(write_starting_list(&servers), FILE);
+    }
+
+    /// Item 40c.
+    #[test]
+    fn the_months_a_server_missed_are_kept_in_the_file() {
+        let list = starting_list().unwrap();
+        let entry = list.read.lines[0].entry.clone().unwrap();
+        let evidence = Evidence {
+            added: Some(jiff::civil::date(2026, 10, 5)),
+            missed: vec![
+                jiff::civil::date(2026, 11, 5),
+                jiff::civil::date(2026, 12, 5),
+            ],
+            ..list.evidence[0].clone()
+        };
+        let written = write_starting_list(&[(entry.clone(), evidence.clone())]);
+        let again = read_starting_list(&written).unwrap();
+        assert_eq!(again.read.lines[0].entry, Ok(entry));
+        assert_eq!(again.evidence, [evidence]);
     }
 }
