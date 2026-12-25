@@ -1871,6 +1871,15 @@ pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     Ok(connection)
 }
 
+/// A new database with the first `version` migrations only, as the program of that time left it.
+#[cfg(test)]
+pub(crate) fn open_as_of(path: &Path, version: i64) -> Result<Connection, StoreError> {
+    let mut connection = Connection::open(path)?;
+    migrate_range(&mut connection, 0, 60.min(version), true)?;
+    migrate_range(&mut connection, 60, version, true)?;
+    Ok(connection)
+}
+
 /// Opens a read-only connection for the pool.
 pub(crate) fn open_reader(path: &Path) -> Result<Connection, StoreError> {
     let connection = Connection::open_with_flags(
