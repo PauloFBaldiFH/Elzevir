@@ -4373,6 +4373,10 @@ trail-return-date-terminal = com a data de devolução enviada pelo autoatendime
 trail-circ-renew = Renovado { $barcode }
 trail-circ-rehearse-renewals = Renovação dos empréstimos preparada, ainda sem renovar nada
 trail-circ-pay = Pagamento recebido
+trail-offline-checkout = Emprestado { $barcode } sem o servidor em { $date }, lançado pelo arquivo do balcão
+trail-offline-return = Devolvido { $barcode } sem o servidor em { $date }, lançado pelo arquivo do balcão
+trail-offline-payment = Pagamento de { $amount } recebido sem o servidor em { $date }, lançado pelo arquivo do balcão
+trail-offline-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa sem o servidor
 trail-circ-void = Crédito anulado
 trail-circ-manual-charge = Cobrança manual lançada
 trail-circ-manual-credit = Crédito manual lançado
@@ -5262,6 +5266,7 @@ opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
 opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
 opac-privacy-kept-return-claims = Livros que você disse já ter devolvido
+opac-privacy-kept-offline-lines = O que você fez no balcão enquanto o sistema estava fora do ar
 opac-privacy-kept-discharges = Declarações de que você nada devia
 opac-privacy-kept-restrictions = Suspensões e bloqueios
 opac-privacy-kept-notices = Avisos enviados a você
@@ -5277,6 +5282,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
@@ -9499,6 +9505,9 @@ history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
+history-mistake-reported = O público apontou um erro
+history-report-solved = Um erro apontado pelo público foi marcado como resolvido
+history-report-reopened = Um erro apontado pelo público foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
@@ -12751,6 +12760,64 @@ opac-on-the-way = { $count ->
 }
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
+opac-report-link = Apontar um erro
+opac-report-title = Apontar um erro neste registro
+opac-report-intro = Alguma coisa está errada nesta página, como o autor, o título, o assunto ou a descrição? Conte para a biblioteca, e quem cuida do catálogo vai conferir.
+opac-report-label = O que está errado?
+opac-report-hint = Até { $most } caracteres. Diga o que está errado e, se souber, o que é o certo. Não escreva dados pessoais, como telefone ou documento.
+opac-report-named = Dizer à biblioteca quem eu sou, para ela poder me perguntar
+opac-report-send = Enviar
+opac-report-sent = Obrigado. A biblioteca recebeu a sua mensagem e vai conferir o registro.
+opac-report-back = Voltar ao registro
+opac-report-error-off = Nada foi enviado: a biblioteca não recebe mais estas mensagens por aqui. Fale no balcão.
+opac-report-error-record = Nada foi enviado: este registro não está mais no catálogo.
+opac-report-error-short = Nada foi enviado: escreva pelo menos { $least } caracteres.
+opac-report-error-long = Nada foi enviado: o texto passa de { $most } caracteres. Encurte e envie de novo.
+opac-report-error-record-full = Nada foi enviado: várias pessoas já apontaram erros neste registro, e a biblioteca ainda vai conferir. Obrigado por avisar.
+opac-report-error-too-many = Nada foi enviado: há mensagens demais esperando a biblioteca. Tente de novo em alguns dias, ou avise no balcão.
+record-reports-title = Erros apontados pelo público
+record-reports-intro = O que visitantes e leitores disseram que está errado em um registro, do mais antigo ao mais novo. Abra o registro, corrija o que for preciso e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
+record-reports-off = Ninguém pode apontar um erro agora: a escolha está desligada.
+record-reports-choice = Mudar quem pode apontar
+record-reports-total = { $count ->
+        [0] Nenhum erro esperando
+        [one] 1 erro esperando
+       *[other] { $count } erros esperando
+    }
+record-reports-total-all = { $count ->
+        [0] Nenhum erro apontado
+        [one] 1 erro apontado, contando os resolvidos
+       *[other] { $count } erros apontados, contando os resolvidos
+    }
+record-reports-show-all = Mostrar também os resolvidos
+record-reports-show-waiting = Mostrar só os que esperam
+record-reports-record = Registro
+record-reports-text = O que a pessoa escreveu
+record-reports-sent = Enviado em
+record-reports-action = Ação
+record-reports-named = Enviado por um leitor que se identificou. Quem trabalha com leitores pode ver quem é.
+record-reports-named-open = Abrir a ficha do leitor que enviou
+record-reports-solved-on = Resolvido em { $day }
+record-reports-solve = Resolvido
+record-reports-solve-of = Resolvido: { $title }
+record-reports-reopen = Reabrir
+record-reports-reopen-of = Reabrir: { $title }
+record-reports-solved-done = Marcado como resolvido.
+record-reports-reopened-done = Voltou a esperar na lista.
+record-reports-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes, ou o registro foi apagado.
+record-reports-pages = Páginas dos erros apontados
+choice-record-reports = Quem pode apontar um erro em um registro do OPAC?
+choice-record-reports-search = opac, portal, erro, errado, apontar, correção, registro, mensagem, OpacCatalogConcerns
+record-reports-option-nobody = Ninguém: o OPAC não oferece
+record-reports-option-patrons = Leitores que entraram na conta
+record-reports-option-anyone = Qualquer pessoa que lê o registro, sem entrar na conta. Um campo escondido e limites barram os programas
+record-reports-value-nobody = ninguém
+record-reports-value-patrons = leitores que entraram na conta
+record-reports-value-anyone = qualquer pessoa
+hub-pending-record-reports = { $count ->
+        [one] 1 erro apontado pelo público
+       *[other] { $count } erros apontados pelo público
+    }
 to-catalog-title = Títulos recebidos a catalogar
 to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
 to-catalog-total = { $count ->

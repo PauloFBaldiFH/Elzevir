@@ -31,6 +31,7 @@
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
    | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled"; for a `boolean`, `true` or `false`, when the preference holds more than a yes or no. |
+   | `koha_off` | The option that Koha's `0` stands for, where the preference answers yes or no and Elzevir's choice says more. |
    | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
    | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -462,6 +463,11 @@
     Koha it is `include_items` in the file `OAI-PMH:ConfFile` names. The dump
     does not have that file, so the switch saves nothing and asks the library
     to choose.
+    Its sixth is `catalog.portal.record_reports` (item `W4-11`): who may
+    report a mistake in a record of the OPAC
+    ([mistakes reported](../opac/record-reports.md), item 1), from Koha's
+    `OpacCatalogConcerns`, nobody by default. The switch saves `patrons`
+    where Koha had it on.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is

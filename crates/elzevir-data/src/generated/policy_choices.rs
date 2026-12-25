@@ -118,6 +118,29 @@ const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `catalog.portal.record_reports`.
+const RECORD_REPORTS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.record_reports",
+    domain: ChoiceDomain::Catalog,
+    column: "record_reports",
+    value: ChoiceType::Options {
+        values: &["nobody", "patrons", "anyone"],
+        koha_default: "nobody",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacCatalogConcerns"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-record-reports",
+    search_words: "choice-record-reports-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `circulation.account_messages.password_change_email`.
 const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.account_messages.password_change_email",
@@ -3684,16 +3707,19 @@ pub enum CatalogChoiceKey {
     MissedSearchDays,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
+    /// `catalog.portal.record_reports`.
+    RecordReports,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
         Self::OpacOnOrder,
+        Self::RecordReports,
     ];
 
     /// What the registry declares about this choice.
@@ -3705,6 +3731,7 @@ impl CatalogChoiceKey {
             Self::HarvestItems => &HARVEST_ITEMS,
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
+            Self::RecordReports => &RECORD_REPORTS,
         }
     }
 

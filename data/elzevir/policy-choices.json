@@ -1839,6 +1839,23 @@
       "consumers": ["opac", "periodic_run"]
     },
     {
+      "key": "catalog.portal.record_reports",
+      "type": "options",
+      "options": ["nobody", "patrons", "anyone"],
+      "koha_default": "nobody",
+      "koha_off": "nobody",
+      "exceptions": [],
+      "koha_origin": ["OpacCatalogConcerns"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-record-reports",
+      "search_words": "choice-record-reports-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,

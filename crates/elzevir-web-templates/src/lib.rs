@@ -136,6 +136,7 @@ mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod opac_discharges;
 mod patron_sections;
+mod record_reports;
 mod relation_map;
 mod staff_account;
 mod staff_call_audit;
@@ -283,6 +284,9 @@ pub use purchase_suggestions::{
     SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHoldRow,
     SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
     WorklistTab,
+};
+pub use record_reports::{
+    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, WhoReportsView,
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
@@ -1655,6 +1659,9 @@ pub struct OpacRecord<'a> {
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
+    /// The form that reports a mistake in the record, while the library takes reports
+    /// (docs/specs/opac/record-reports.md, item 2).
+    pub report_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
     /// Public Works of the family the canvas leaves out.

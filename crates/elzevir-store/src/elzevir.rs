@@ -224,9 +224,7 @@ fn dispatch(
         WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
         WriteCommand::OwnAi(command) => crate::own_ai_key::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
-        WriteCommand::AssistantTurn(scope, event) => {
-            crate::capture_usage::apply_turn(tx, *scope, event)
-        }
+        WriteCommand::AssistantTurn(s, event) => crate::capture_usage::apply_turn(tx, *s, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
         WriteCommand::Staff(command) => staff(tx, command),
@@ -236,17 +234,17 @@ fn dispatch(
         WriteCommand::Board(command) => crate::board::apply(tx, command),
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
         WriteCommand::MissedSearches(command) => crate::missed_searches::apply(tx, command),
+        WriteCommand::RecordReports(command) => crate::record_reports::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
+        WriteCommand::Offline(command) => crate::offline::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
-        WriteCommand::CirculationSettings(command) => {
-            crate::circulation_settings::apply(tx, command)
-        }
+        WriteCommand::CirculationSettings(cmd) => crate::circulation_settings::apply(tx, cmd),
         WriteCommand::Cover(command) => crate::covers::apply(tx, command),
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),

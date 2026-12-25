@@ -8,13 +8,14 @@ use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind, RecentLoan,
     checked_barcode,
 };
+use elzevir_app::offline::PassedRule;
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
-    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
-    LoanHolder, check_checkout, loan_rule, too_many,
+    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, Impossible, ItemFacts,
+    LimitQuery, LoanHolder, check_checkout, loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, chosen_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
@@ -55,11 +56,11 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 }
 
 pub(crate) struct Item {
-    id: i64,
+    pub(crate) id: i64,
     home_branch: BranchId,
     pub(crate) holding_branch: BranchId,
     pub(crate) policy: PolicyId,
-    instance: i64,
+    pub(crate) instance: i64,
     facts: ItemFacts,
 }
 
@@ -199,7 +200,7 @@ fn title_on_loan(connection: &Connection, item: &Item, patron: PatronId) -> rusq
 }
 
 /// The Item as the holds see it, and the hold it answers where it is now.
-fn item_hold(
+pub(crate) fn item_hold(
     connection: &Connection,
     (rules, today, policy): (&[CirculationRule], Date, &CirculationPolicy),
     item: &Item,
@@ -540,6 +541,67 @@ pub(crate) fn checkout(
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
+    lend(connection, (request, actor), policy, None)
+}
+
+/// Stops at the rules that refuse the checkout. When it already happened, at a desk without a
+/// server, a rule stops nothing: `past` takes those it went past
+/// (docs/specs/circulation/offline.md, item 20).
+fn past_the_rules(
+    check: &mut CheckoutCheck,
+    past: Option<&mut Vec<PassedRule>>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(past) = past else {
+        if check.impossible.is_empty() {
+            return Ok(());
+        }
+        let impossible = std::mem::take(&mut check.impossible);
+        return Err(refused(CheckoutRefusal::Impossible(impossible)));
+    };
+    past.extend(check.impossible.drain(..).map(|rule| match rule {
+        Impossible::Suspended(_) => PassedRule::Suspended,
+        Impossible::Overdue(_) => PassedRule::Overdue,
+        Impossible::PatronExpired(_) => PassedRule::Expired,
+        Impossible::GuaranteesDebt(_) => PassedRule::GuaranteesDebt,
+        Impossible::FamilyDebt(_) => PassedRule::FamilyDebt,
+        Impossible::Debt(_) => PassedRule::Debt,
+        Impossible::TooMany(_) => PassedRule::TooMany,
+        Impossible::NotForLoan(_) => PassedRule::NotForLoan,
+        Impossible::Withdrawn => PassedRule::Withdrawn,
+        Impossible::Restricted => PassedRule::Restricted,
+        Impossible::Held { .. } => PassedRule::Queue,
+    }));
+    past.extend(check.confirm.drain(..).filter_map(|rule| {
+        Some(match rule {
+            Confirm::Overdue(_) => PassedRule::Overdue,
+            Confirm::GuaranteesDebt(_) => PassedRule::GuaranteesDebt,
+            Confirm::FamilyDebt(_) => PassedRule::FamilyDebt,
+            Confirm::Debt(_) => PassedRule::Debt,
+            Confirm::PatronCannotBorrow => PassedRule::CannotBorrow,
+            Confirm::TooMany(_) => PassedRule::TooMany,
+            Confirm::NotForLoan(_) => PassedRule::NotForLoan,
+            Confirm::Lost { .. } => PassedRule::Lost,
+            Confirm::Held(_) => PassedRule::Queue,
+            Confirm::TitleOnLoan { .. } => PassedRule::TitleOnLoan,
+            // Who had the Item is told apart before the line is applied, and the rest is
+            // about dates that an offline line does not choose.
+            Confirm::Renew
+            | Confirm::IssuedToAnother
+            | Confirm::HighHolds { .. }
+            | Confirm::DuePast(_)
+            | Confirm::DueBeyond { .. } => return None,
+        })
+    }));
+    Ok(())
+}
+
+/// [`checkout`], or, with `past`, the record of one that already happened.
+pub(crate) fn lend(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+    past: Option<&mut Vec<PassedRule>>,
+) -> Applied {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let mut item = find_item(connection, barcode)
@@ -577,9 +639,7 @@ pub(crate) fn checkout(
         },
         &policy.checkout(),
     );
-    if !check.impossible.is_empty() {
-        return Err(refused(CheckoutRefusal::Impossible(check.impossible)));
-    }
+    past_the_rules(&mut check, past)?;
     let scope = RuleScopeKey {
         branch: Some(item.holding_branch),
         category: Some(category),

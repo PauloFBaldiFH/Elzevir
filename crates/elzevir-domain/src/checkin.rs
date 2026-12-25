@@ -78,6 +78,17 @@ impl CheckinSettings {
             ..self
         }
     }
+
+    /// The same settings for an Item that already came back, at a desk without a server:
+    /// nothing holds its return (docs/specs/circulation/offline.md, item 20).
+    #[must_use]
+    pub const fn of_the_past(self) -> Self {
+        Self {
+            block_withdrawn: false,
+            block_lost: false,
+            ..self
+        }
+    }
 }
 
 /// The Koha defaults, for unit tests; operations take theirs from

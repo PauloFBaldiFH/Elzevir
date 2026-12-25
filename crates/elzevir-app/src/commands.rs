@@ -38,6 +38,7 @@ use crate::purchase_files::PurchaseOwner;
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
+use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::source_servers::ServerCommand;
@@ -192,6 +193,9 @@ pub enum WriteCommand {
     /// items 10 and 18).
     #[serde(skip)]
     MissedSearches(MissedSearchCommand),
+    /// Writes on the mistakes the public reports in the records
+    /// (docs/specs/opac/record-reports.md).
+    RecordReports(RecordReportCommand),
     /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
@@ -204,6 +208,9 @@ pub enum WriteCommand {
     OaiSets(OaiSetCommand),
     /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
     Modules(ModuleCommand),
+    /// Receives or settles what a desk did without the server
+    /// (docs/specs/circulation/offline.md).
+    Offline(crate::offline::OfflineCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -613,6 +620,8 @@ pub enum WriteOutput {
     Content(ContentOutput),
     /// The searches without a result were written, or a mark of noise was.
     MissedSearchesKept,
+    /// A report of a mistake in this record was kept, solved or reopened.
+    RecordReported(elzevir_domain::catalog::InstanceId),
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
@@ -623,6 +632,8 @@ pub enum WriteOutput {
     OaiSets(OaiSetId),
     /// A module was switched on or off.
     Modules,
+    /// A file or a line of an offline desk was dealt with.
+    Offline(crate::offline::OfflineOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -802,9 +813,15 @@ pub enum WriteRefusal {
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
+    /// A file or a line of an offline desk was refused.
+    #[error(transparent)]
+    Offline(#[from] crate::offline::OfflineRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
+    /// A report of a mistake in a record was refused.
+    #[error(transparent)]
+    RecordReport(#[from] ReportRefusal),
     /// A change to the default values of a new record was refused.
     #[error(transparent)]
     RecordDefaults(#[from] RecordDefaultsRefusal),
@@ -1387,11 +1404,13 @@ impl WriteCommand {
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
             Self::MissedSearches(command) => command.kind(),
+            Self::RecordReports(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
             Self::Modules(command) => command.kind(),
+            Self::Offline(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1545,6 +1564,9 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            // An offline line goes past the rules of the desk, as an exception does, until the
+            // module brings the permission of its own (offline.md, item 28).
+            Self::Offline(_) => Permission::DeskException,
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
@@ -1568,8 +1590,10 @@ impl WriteCommand {
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
-            // need today (labels.md, item 58).
+            // need today (labels.md, item 58). The public's own report comes with no staff
+            // member (record-reports.md, item 12).
             Self::SourceServers(_)
+            | Self::RecordReports(_)
             | Self::LabelBatches(_)
             | Self::ShelfInventory(_)
             | Self::MigrateKohaLabelBatches(_)

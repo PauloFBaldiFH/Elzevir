@@ -8,6 +8,7 @@
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
 /equipe/acervo/duplicados: merge_records
+/equipe/acervo/erros-apontados: cataloguing
 /equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
 /equipe/acervo/exemplares/numeros: cataloguing

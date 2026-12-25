@@ -1582,6 +1582,9 @@ history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
+history-mistake-reported = The public reported a mistake
+history-report-solved = A mistake reported by the public was marked as solved
+history-report-reopened = A mistake reported by the public was reopened
 history-cataloging-finished = Cataloging said to be done
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
@@ -6122,6 +6125,10 @@ trail-return-date-terminal = with the return date the self-check terminal sent, 
 trail-circ-renew = Renewed { $barcode }
 trail-circ-rehearse-renewals = Renewal of the loans prepared, with nothing renewed yet
 trail-circ-pay = Payment taken
+trail-offline-checkout = Lent { $barcode } without the server on { $date }, recorded from the desk's file
+trail-offline-return = Returned { $barcode } without the server on { $date }, recorded from the desk's file
+trail-offline-payment = Payment of { $amount } taken without the server on { $date }, recorded from the desk's file
+trail-offline-returned-at-checkout = Returned { $barcode }, when it was lent to someone else without the server
 trail-circ-void = Credit voided
 trail-circ-manual-charge = Manual charge posted
 trail-circ-manual-credit = Manual credit posted
@@ -7008,6 +7015,7 @@ opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
 opac-privacy-kept-return-claims = Books you said you had already returned
+opac-privacy-kept-offline-lines = What you did at the desk while the system was out
 opac-privacy-kept-discharges = Statements that you owed nothing
 opac-privacy-kept-restrictions = Suspensions and blocks
 opac-privacy-kept-notices = Notices sent to you
@@ -7023,6 +7031,7 @@ opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
 opac-privacy-kept-lists = Lists you keep or that are shared with you
 opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
 opac-privacy-kept-routing-lists = Routing lists that name you
@@ -12750,6 +12759,64 @@ opac-on-the-way = { $count ->
 }
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
+opac-report-link = Report a mistake
+opac-report-title = Report a mistake in this record
+opac-report-intro = Is something wrong on this page, such as the author, the title, the subject or the description? Tell the library, and whoever looks after the catalog will check it.
+opac-report-label = What is wrong?
+opac-report-hint = Up to { $most } characters. Say what is wrong and, if you know, what is right. Do not write personal data, such as phone numbers or documents.
+opac-report-named = Tell the library who I am, so that it can ask me about it
+opac-report-send = Send
+opac-report-sent = Thank you. The library received your message and will check the record.
+opac-report-back = Back to the record
+opac-report-error-off = Nothing was sent: the library no longer takes these messages here. Ask at the desk.
+opac-report-error-record = Nothing was sent: this record is no longer in the catalog.
+opac-report-error-short = Nothing was sent: write at least { $least } characters.
+opac-report-error-long = Nothing was sent: the text is longer than { $most } characters. Shorten it and send again.
+opac-report-error-record-full = Nothing was sent: several people already reported mistakes in this record, and the library has yet to check them. Thank you for telling us.
+opac-report-error-too-many = Nothing was sent: too many messages are waiting for the library. Try again in a few days, or tell someone at the desk.
+record-reports-title = Mistakes reported by the public
+record-reports-intro = What visitors and patrons said is wrong in a record, the oldest first. Open the record, correct what has to be corrected, and mark the line as solved. A solved line is deleted after 180 days.
+record-reports-off = Nobody can report a mistake now: the choice is off.
+record-reports-choice = Change who can report
+record-reports-total = { $count ->
+        [0] No mistake waiting
+        [one] 1 mistake waiting
+       *[other] { $count } mistakes waiting
+    }
+record-reports-total-all = { $count ->
+        [0] No mistake reported
+        [one] 1 mistake reported, counting the solved ones
+       *[other] { $count } mistakes reported, counting the solved ones
+    }
+record-reports-show-all = Show the solved ones too
+record-reports-show-waiting = Show only those waiting
+record-reports-record = Record
+record-reports-text = What the person wrote
+record-reports-sent = Sent on
+record-reports-action = Action
+record-reports-named = Sent by a patron who said who they are. Whoever works with patrons can see who.
+record-reports-named-open = Open the record of the patron who sent it
+record-reports-solved-on = Solved on { $day }
+record-reports-solve = Solved
+record-reports-solve-of = Solved: { $title }
+record-reports-reopen = Reopen
+record-reports-reopen-of = Reopen: { $title }
+record-reports-solved-done = Marked as solved.
+record-reports-reopened-done = It waits on the list again.
+record-reports-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you, or the record was deleted.
+record-reports-pages = Pages of the mistakes reported
+choice-record-reports = Who can report a mistake in a record of the OPAC?
+choice-record-reports-search = opac, portal, mistake, error, wrong, report, correction, record, concern, OpacCatalogConcerns
+record-reports-option-nobody = Nobody: the OPAC does not offer it
+record-reports-option-patrons = Patrons signed in to their account
+record-reports-option-anyone = Anyone who reads the record, without signing in. A hidden field and limits keep programs out
+record-reports-value-nobody = nobody
+record-reports-value-patrons = patrons signed in
+record-reports-value-anyone = anyone
+hub-pending-record-reports = { $count ->
+        [one] 1 mistake reported by the public
+       *[other] { $count } mistakes reported by the public
+    }
 to-catalog-title = Titles received to catalog
 to-catalog-intro = The first copy of each of these titles came on an order, as a gift or in an exchange, and its record may still be as short as it was written then. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.
 to-catalog-total = { $count ->

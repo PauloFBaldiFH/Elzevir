@@ -106,4 +106,6 @@ pub struct OpacRulesPage<'a> {
     pub on_order: Option<OnOrderView>,
     /// The period of the searches without a result, when they are counted.
     pub missed_days: Option<MissedDaysView>,
+    /// Who may report a mistake in a record, when reports are kept.
+    pub who_reports: Option<crate::WhoReportsView>,
 }
