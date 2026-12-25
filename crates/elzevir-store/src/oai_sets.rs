@@ -5,13 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::oai::{
-    MAX_SETS, OaiSet, OaiSetCommand, OaiSetFields, OaiSetId, OaiSetRefresh, OaiSetRefusal,
-    OaiSetStore, OaiUnavailable,
+    MAX_SETS, OaiSet, OaiSetCommand, OaiSetEditor, OaiSetError, OaiSetFields, OaiSetId,
+    OaiSetRefresh, OaiSetRefusal, OaiSetStore, OaiUnavailable,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 /// Moves the OAI-PMH date of every record now in the set `?1`: its header names its sets.
 const DATE_RECORDS: &str =
@@ -270,5 +271,27 @@ impl OaiSetStore for ElzevirStore {
             .wait()
             .map(|_| ())
             .map_err(unavailable)
+    }
+}
+
+impl OaiSetEditor for ElzevirStore {
+    fn change_oai_sets(
+        &self,
+        actor: StaffId,
+        command: OaiSetCommand,
+    ) -> Result<OaiSetId, OaiSetError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::OaiSets(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => OaiSetError::Busy,
+                SubmitError::Closed => unavailable(error).into(),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::OaiSets(set)) => Ok(set),
+            Ok(_) => Err(unavailable("another command answered").into()),
+            Err(CommandFailed::Rejected(WriteRefusal::OaiSets(refusal))) => Err(refusal.into()),
+            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(OaiSetError::Denied),
+            Err(failure) => Err(unavailable(failure).into()),
+        }
     }
 }

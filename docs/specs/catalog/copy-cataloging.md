@@ -161,7 +161,7 @@ Tests of items 22 to 22d: `crates/elzevir-app/src/source_servers/reach.rs` (whic
    3. **Same title and author, language not stated** by one of them.
    4. **Same title and author in another language:** another expression of the family. It is never offered as the same Work.
    5. **Same title only,** when one of them names no contributor. A stored Work with another main contributor is a namesake and is not listed.
-26b. Titles and contributors read the same as in [record creation](record-creation.md), item 31. The codes `und`, `mul` and `zxx` state no language. A MARC record carries no identifier of its Work, so the strong tie of item 26 comes with BIBFRAME records (`CC5-01`). A look-up that fails says nothing.
+26b. Titles and contributors read the same as in [record creation](record-creation.md), item 31. The codes `und`, `mul` and `zxx` state no language. A MARC record carries no identifier of its Work, so the strong tie of item 26 comes with the addresses of BIBFRAME Works (`CC5-02`). A look-up that fails says nothing.
 27. The cataloger brings **both**, **only the Instance** under the chosen Work, or **only the Work**. With an Instance, one box also opens its Items (item 27d).
 27a. **By keyboard**, on a line: `1` brings both, and `2` only the Instance, which works only when the line has a Work of item 26a.2. The other suggestions take a press of their own button.
 27b. **Only the Instance** opens the form of a new Instance of that Work, filled from the record, and says which Work it is and that the Work does not change. The Work, its contributors and its subjects are not touched. The source record and its origin are kept with the Instance, as for a new family. The same goes for "Add as Instance of this Work" after the warning of [record creation](record-creation.md), item 34, when the form came from a draft.
@@ -182,7 +182,16 @@ Tests of items 23 to 24b: `crates/elzevir-app/src/draft_lines/tests.rs` (what jo
 ## 6. BIBFRAME and last resorts (`CC5-01`, `CC5-02`)
 
 32. An SRU server may be asked for a BIBFRAME schema (`bibframe2` at the Library of Congress, `lc_bf_instance` in Alma), confirmed by its `explain`. The answer is RDF/XML, read without a DTD, without fetching anything it cites, and within limits of size, depth and number of statements.
-33. Work and Instance arrive separate. Statements with no place in the model go to the gap list and stay in the kept record.
+32a. **Limits of the document.** At most 2 MiB, 64 elements deep and 50,000 elements. A document with a DTD is refused whole, so no entity is ever expanded. An address the document cites is text: nothing is fetched.
+33. **Work and Instance arrive separate**, each with what the source says of it. A resource described elsewhere in the same document is read where it is cited, within the same limits.
+33a. **Which one is the record.** The first Instance that no relation cites, with its Work. The Instances and Works named only as related, such as the online version of a printed book, stay inside the relation. An answer that describes an Instance and not its Work gives the Work the title of the Instance and nothing else.
+33b. **What is read as a MARC record would be**, so that the two kinds of answer join in one line (item 23) and tie to the same stored Work (item 26). The shape read is the one the Library of Congress converter writes (`marc2bibframe2`), and also the plain one of the ontology:
+   - the title is the main title, its parts, and ` : ` before the subtitle; a Work titled so keeps the title proper alone, as in the [MARC21 mapping](marc21-mapping.md), section 1.5;
+   - the publication comes from `bflc:simplePlace`, `simpleAgent` and `simpleDate`, or from the labels of place and agent, and the coded date and country stay a statement;
+   - the numbers that the source marks as cancelled or wrong stay out;
+   - the series, stated or as a relation, is the series of the Instance; a contents note on the Work is a note of the Instance; the note inside an extent is a note of the Instance;
+   - an agent or a subject keeps the address of its authority record, or of the thing itself, except when the address belongs to the record read. The parts of its name come from its MADS elements or from `bflc:marcKey`. A subject that states no source takes the list its address belongs to, such as `lcgft`.
+33c. **What has no place.** A BIBFRAME property the model does not take is not stored, and the form names it: "Not brought". Administrative metadata and other vocabularies are not named. The document as received is kept with the Instance, as a UNIMARC record is, so nothing is lost.
 34. The cataloger may paste the address of a record. Elzevir asks for RDF there under the rules of items 14, 18 and 22.
 35. When no server has the ISBN, Open Library and Crossref may be asked, only while cataloging and never in the OPAC. Their limits are respected, and the draft says it is a basic record.
 
