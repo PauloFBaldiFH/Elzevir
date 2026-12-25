@@ -283,8 +283,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
-    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
-    ReportsOfAll,
+    InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
+    ReportOfAll, ReportShelf, ReportsOfAll,
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
@@ -361,8 +361,9 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, PhotoSubjects, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine,
-    SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
+    ListAdding, LoneWorkLine, LoneWorksLine, PhotoSubjects, PillInstance, PillLine, SavedListLink,
+    SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed,
+    WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,

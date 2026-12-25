@@ -1476,6 +1476,10 @@ const MIGRATIONS: &[&str] = &[
     // 364: which modules the library switched (docs/specs/operations/modules.md, item 21),
     // and what the public sees with the repository off.
     include_str!("module_settings.sql"),
+    // 365: the Works with no Instance, in an index of their own (moving.md, item 28).
+    include_str!("lone_works.sql"),
+    // 366: the reports that answer by address (reports.md, "Reports by address").
+    include_str!("report_addresses.sql"),
 ];
 
 /// The migration that creates `match_keys`.

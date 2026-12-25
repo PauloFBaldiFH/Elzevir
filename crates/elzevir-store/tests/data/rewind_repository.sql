@@ -1,3 +1,19 @@
+-- Undo migration 366 (the reports that answer by address).
+DROP TABLE report_answers;
+DROP TABLE report_keys;
+DROP TABLE report_addresses;
+-- Undo migration 365 (the Works with no Instance, in an index of their own).
+DROP TRIGGER lone_work_contributor_renamed;
+DROP TRIGGER lone_work_contributor_removed;
+DROP TRIGGER lone_work_contributor_changed;
+DROP TRIGGER lone_work_contributor_added;
+DROP TRIGGER lone_work_instance_moved;
+DROP TRIGGER lone_work_last_instance;
+DROP TRIGGER lone_work_first_instance;
+DROP TRIGGER lone_work_removed;
+DROP TRIGGER lone_work_retitled;
+DROP TRIGGER lone_work_stored;
+DROP TABLE lone_work_changes;
 -- Undo migration 364 (which modules the library switched). The view stands empty until the
 -- migration makes it again: the triggers that read it must find one.
 DROP VIEW IF EXISTS opac_hidden_instances;

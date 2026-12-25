@@ -42,20 +42,24 @@ use crate::circulation::now;
 use crate::opac_account::refusal_code;
 use crate::patron_login::PATRON_IDLE;
 
-/// The token of the request and the patron behind it, while the token lives.
-pub(crate) fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
-    let token = headers
+/// What the request brings in the `Authorization` header.
+pub(crate) fn bearer_text(headers: &HeaderMap) -> Option<&str> {
+    headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .map(str::trim)
-        .filter(|token| !token.is_empty());
-    let token = token?;
+        .filter(|token| !token.is_empty())
+}
+
+/// The token of the request and the patron behind it, while the token lives.
+pub(crate) fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
+    let token = bearer_text(headers)?;
     let live = state.inner.api_tokens.touch(token)?;
     Some((token.to_owned(), live.identity))
 }
 
-fn unauthorized() -> Response {
+pub(crate) fn unauthorized() -> Response {
     let mut response = error(StatusCode::UNAUTHORIZED, "unauthorized");
     response
         .headers_mut()

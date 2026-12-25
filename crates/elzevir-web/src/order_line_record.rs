@@ -154,7 +154,9 @@ fn view(t: &I18n, candidate: &Candidate, form: &str) -> OrderLineDuplicate {
             Likeness::SameIsbn(_) => "duplicates-why-isbn",
             Likeness::SameTitleAndAuthor => "duplicates-why-title",
         }),
-        use_url: format!("{form}{}", candidate.instance.0),
+        use_url: candidate
+            .instance
+            .map(|instance| format!("{form}{}", instance.0)),
         open_url: page(candidate),
     }
 }

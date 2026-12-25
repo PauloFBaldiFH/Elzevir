@@ -8,21 +8,26 @@
 
 use std::num::NonZeroUsize;
 
+use elzevir_app::block_deletion::{BlockDeletion, BlockVersion};
 use elzevir_app::catalog::{
-    CatalogOutput, CatalogReader, CatalogRefusal, NewInstanceOfWork, NewRecord, WorkUpdate,
+    AgentChange, AgentUpdate, CatalogOutput, CatalogReader, CatalogRefusal, NewInstanceOfWork,
+    NewRecord, WorkChange, WorkUpdate,
 };
 use elzevir_app::draft_comparison::{Block, Part, compare, work_completion};
 use elzevir_app::drafts::{Draft, DraftSummary, approved};
-use elzevir_app::duplicates::Sources;
+use elzevir_app::duplicates::{Creating, Sources, candidates};
 use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::export::stored_record;
 use elzevir_app::in_library::{InLibrary, Tie, in_library};
+use elzevir_app::instance_move::{EmptiedWork, InstanceMove};
+use elzevir_app::lone_works::{LoneWorkIndex, index_lone_works_until};
 use elzevir_app::parallelism::Parallelism;
-use elzevir_app::search::{IndexOptions, index_pending};
+use elzevir_app::search::{Effect, EffectLog, IndexOptions, index_pending};
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{AgentId, InstanceId, WorkId};
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_marc::{Field, Record, Subfield, Tag};
-use elzevir_search::TantivyIndex;
+use elzevir_search::{TantivyIndex, TantivyLoneWorks};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 /// The record found in `source`, as approving it leaves it. Each field is
@@ -69,6 +74,7 @@ struct Library {
     _dir: tempfile::TempDir,
     store: ElzevirStore,
     index: TantivyIndex,
+    lone: TantivyLoneWorks,
 }
 
 impl Library {
@@ -79,6 +85,7 @@ impl Library {
         let library = Self {
             store: ElzevirStore::open(&path, &config, ElzevirHandler).unwrap(),
             index: TantivyIndex::in_memory(Parallelism::Serial).unwrap(),
+            lone: TantivyLoneWorks::in_memory().unwrap(),
             _dir: dir,
         };
         for record in records {
@@ -94,16 +101,45 @@ impl Library {
             batch: NonZeroUsize::new(16).unwrap(),
         };
         index_pending(&self.store, &self.store, &self.index, &options).unwrap();
+        let (store, batch) = (&self.store, options.batch);
+        index_lone_works_until(store, store, &self.lone, batch, || false).unwrap();
         output
     }
 
-    fn has(&self, record: &NewRecord) -> Vec<InLibrary> {
-        let sources = Sources {
+    fn sources(&self) -> Sources<'_> {
+        Sources {
             listing: &self.store,
             index: &self.index,
             catalog: &self.store,
-        };
-        in_library(sources, record).unwrap()
+            lone: Some(&self.lone),
+        }
+    }
+
+    fn has(&self, record: &NewRecord) -> Vec<InLibrary> {
+        in_library(self.sources(), record).unwrap()
+    }
+
+    /// The Works with no Instance that have every word of `text`.
+    fn lone(&self, text: &str) -> Vec<WorkId> {
+        self.lone.search(text, 8).unwrap().works
+    }
+
+    /// How many effects ever asked for a Work with no Instance to be read.
+    fn lone_effects(&self) -> usize {
+        let effects = self.store.after(0, 1000).unwrap();
+        let asks = |effect| matches!(effect, Effect::ReindexLoneWork(_));
+        effects.iter().filter(|logged| asks(logged.effect)).count()
+    }
+
+    fn move_to(&self, instance: i64, to: WorkId, emptied: EmptiedWork) {
+        let instance = InstanceId(instance);
+        let version = self.store.instance(instance).unwrap().unwrap().version;
+        self.apply(Edit::MoveInstance(InstanceMove {
+            instance,
+            version,
+            to,
+            emptied,
+        }));
     }
 
     /// Why each stored record is listed, and its Work.
@@ -168,7 +204,9 @@ fn the_instance_itself_is_found_by_its_numbers() {
     let instance = |record: &NewRecord| {
         let has = library.has(record);
         assert!(has.iter().all(|found| found.tie == Tie::SameInstance));
-        has.iter().map(|found| found.instance.0).collect::<Vec<_>>()
+        has.iter()
+            .map(|found| found.instance.unwrap().0)
+            .collect::<Vec<_>>()
     };
     // The ten digits of the same ISBN. The Work is not suggested too.
     let ten = found("Outra", &["020 $a8535910662", MACHADO, CASMURRO]);
@@ -226,6 +264,75 @@ fn only_the_instance_goes_under_the_work_and_the_work_does_not_change() {
     // Found again in the same source, it is this Instance.
     let again = found("Outra", &["001 88", "003 YY", "245 $aDom Casmurro"]);
     assert_eq!(library.ties(&again), [(Tie::SameInstance, work)]);
+}
+
+/// docs/specs/catalog/moving.md, items 28 and 31.
+#[test]
+fn a_work_with_no_instance_is_found_until_it_has_one() {
+    let library = Library::new(&[
+        found("Casa", &[MACHADO, CASMURRO, PORTUGUESE]),
+        found("Casa", &[MACHADO, "245 $aHelena", PORTUGUESE]),
+    ]);
+    let (casmurro, helena) = (library.work_of(1), library.work_of(2));
+    // A Work stored with its Instance asks for nothing.
+    assert_eq!((library.lone("assis"), library.lone_effects()), (vec![], 0));
+
+    library.move_to(1, helena, EmptiedWork::Keep);
+    assert_eq!(library.lone("casmurro assis"), [casmurro]);
+    let same = found("Outra", &["100 $aAssis, M. de", CASMURRO, PORTUGUESE]);
+    // The book that moved kept its title, so its Instance is listed too.
+    let lone = |record: &NewRecord| {
+        let has = library.has(record).into_iter();
+        has.filter(|has| has.instance.is_none())
+            .map(|has| (has.tie, has.work.id))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lone(&same), [(Tie::SameWork, casmurro)]);
+    let translated = found("Outra", &[MACHADO, CASMURRO, "041 $aeng"]);
+    assert_eq!(lone(&translated), [(Tie::OtherLanguage, casmurro)]);
+    let repeats = candidates(library.sources(), Creating::Family(&same)).unwrap();
+    let repeats: Vec<_> = repeats
+        .iter()
+        .filter(|repeat| repeat.instance.is_none())
+        .map(|repeat| repeat.work.id)
+        .collect();
+    assert_eq!(repeats, [casmurro]);
+
+    // A new title and a corrected name are read again.
+    let version = |sql: &str| -> i64 {
+        let read = |c: &rusqlite::Connection| c.query_row(sql, [], |row| row.get(0));
+        library.store.readers().read(read).unwrap()
+    };
+    library.apply(Edit::Work(WorkUpdate {
+        work: casmurro,
+        row_version: version("SELECT row_version FROM works WHERE title = 'Dom Casmurro'"),
+        changes: vec![WorkChange::Title("Dom Casmurro : romance".to_owned())],
+    }));
+    library.apply(Edit::Agent(Box::new(AgentUpdate {
+        agent: AgentId(version("SELECT id FROM agents")),
+        row_version: version("SELECT row_version FROM agents"),
+        changes: vec![AgentChange::Heading("Machado de Assis, J. M.".to_owned())],
+        works: None,
+    })));
+    assert_eq!(library.lone("romance machado j"), [casmurro]);
+
+    // Its first Instance takes it out, and so does its deletion.
+    library.move_to(1, casmurro, EmptiedWork::Keep);
+    assert_eq!(library.lone("machado"), []);
+    library.move_to(1, helena, EmptiedWork::Keep);
+    assert_eq!(library.lone("machado"), [casmurro]);
+    let block = EntityRef {
+        entity: EntityKind::Work,
+        id: casmurro.0,
+    };
+    let version = version("SELECT row_version FROM works WHERE title LIKE 'Dom Casmurro%'");
+    library.apply(Edit::DeleteBlock(BlockDeletion {
+        block,
+        read: vec![BlockVersion { block, version }],
+        with_items: false,
+        emptied: None,
+    }));
+    assert_eq!(library.lone("machado"), []);
 }
 
 /// Item 29: completing goes by the command of the Work, over the catalog as it is stored.
