@@ -23,8 +23,8 @@ pub struct HeldItem {
     pub branch: BranchId,
     /// The unit's name.
     pub branch_name: String,
-    /// The name of its circulation policy.
-    pub policy: String,
+    /// The name of its circulation policy; `None` where only the library knows it.
+    pub policy: Option<String>,
     /// Call number.
     pub call_number: Option<String>,
     /// The name of its shelving location.
@@ -109,10 +109,9 @@ pub(super) fn item_node(item: &HeldItem, instance: &str, base: &IriBase) -> Node
         }
         node.node("immediateAcquisition", acquisition);
     }
-    node.node(
-        "usageAndAccessPolicy",
-        Node::labelled("UsePolicy", &item.policy),
-    );
+    if let Some(policy) = &item.policy {
+        node.node("usageAndAccessPolicy", Node::labelled("UsePolicy", policy));
+    }
     if item.status.restricted != 0 {
         node.node(
             "usageAndAccessPolicy",
