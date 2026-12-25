@@ -335,7 +335,8 @@ fn new_notice(
     let asked = pairs
         .iter()
         .any(|(name, value)| name == "novo" && value == "deposito");
-    (asked && can_catalogue && state.desk.is_some()).then_some("digital-card-new-notice")
+    (asked && can_catalogue && state.modules.repository_desk().is_some())
+        .then_some("digital-card-new-notice")
 }
 
 /// What a page's lines carry besides their rows, read with them.
@@ -427,8 +428,8 @@ impl<'a> Readers<'a> {
             catalog: &*state.inner.opac.catalog,
             work_lists: &*state.inner.staff_ports.work_lists,
             repository: state
-                .repository
-                .as_ref()
+                .modules
+                .repository()
                 .map(|access| &*access.port as &dyn DiscoveryReader),
         }
     }

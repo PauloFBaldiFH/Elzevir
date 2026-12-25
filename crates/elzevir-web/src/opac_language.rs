@@ -313,7 +313,7 @@ async fn answer(State(answering): State<Arc<Answering>>, request: Request) -> Re
 
 async fn sent(router: Router, request: Request) -> Response {
     match router.oneshot(request).await {
-        Ok(response) => response,
+        Ok(response) => crate::modules::without_methods(response),
         Err(never) => match never {},
     }
 }
