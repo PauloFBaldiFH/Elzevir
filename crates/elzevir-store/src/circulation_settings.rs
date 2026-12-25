@@ -1103,7 +1103,7 @@ pub(crate) fn add_first_weekday_columns(connection: &Connection) -> rusqlite::Re
     Ok(())
 }
 
-/// Migration 374: the fields of an Item that a limited account changes (policy-choices.md,
+/// Migration 375: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 68), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1359,7 +1359,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 375; policy-choices.md, item 69), empty at
+/// The choices about the fees of holds (migration 376; policy-choices.md, item 69), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1375,7 +1375,7 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 375: adds the columns of the choices above.
+/// Migration 376: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }

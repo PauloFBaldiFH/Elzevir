@@ -23,6 +23,12 @@ const MAX_CONTENTS_HTML_BYTES: usize = 256 * 1024 * 1024;
 const MAX_COVER_IMAGE_BYTES: usize = 16 * 1024 * 1024;
 /// Most bytes of cover and card images read from one dump, all together.
 const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
+/// Most bytes of one file of an invoice, `misc_files.file_content`: more than the packet
+/// of Koha's database takes by default (purchase-documents.md, item 12).
+const MAX_INVOICE_FILE_BYTES: usize = 64 * 1024 * 1024;
+/// Most bytes of the files of invoices read from one dump, all together. The bytes past it
+/// are left out and counted, and the switch goes on.
+const MAX_INVOICE_FILES_BYTES: usize = 512 * 1024 * 1024;
 
 /// The columns kept of `uploaded_files` (deposit.md, item 28).
 const UPLOADED_FILES: &[&str] = &[
@@ -351,6 +357,8 @@ pub(super) enum Table {
     CoverImages,
     /// `uploaded_files`, the files Koha keeps outside the database (deposit.md, item 28).
     UploadedFiles,
+    /// `misc_files`, the files of invoices (purchase-documents.md, item 12).
+    InvoiceFiles,
     /// `subscription_frequencies` (frequencies-and-patterns.md, item 21).
     SerialFrequencies,
     /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
@@ -1004,6 +1012,15 @@ impl Table {
                 "contractdescription",
                 "booksellerid",
             ],
+            Self::InvoiceFiles => &[
+                "file_id",
+                "table_tag",
+                "record_id",
+                "file_name",
+                "file_description",
+                "file_content",
+                "date_uploaded",
+            ],
             Self::Invoices => &[
                 "invoiceid",
                 "invoicenumber",
@@ -1159,6 +1176,7 @@ impl Table {
             Self::FundPlanning => "plan_id",
             Self::VendorAliases => "vendor_alias_id",
             Self::Contracts => "contractnumber",
+            Self::InvoiceFiles => "file_id",
             Self::Invoices => "invoiceid",
             Self::InvoiceAdjustments => "adjustment_id",
             Self::Baskets | Self::BasketUsers => "basketno",
@@ -1290,6 +1308,45 @@ pub(super) struct KohaTables {
     contents_html: usize,
     /// Bytes of cover images kept so far.
     cover_images: usize,
+    /// Bytes of files of invoices kept so far.
+    invoice_files: usize,
+}
+
+impl KohaTables {
+    /// Counts the image of `cells` to the most images one dump may have.
+    fn count_image(&mut self, offset: u64, cells: &Row) -> Result<(), DumpError> {
+        let bytes = cells
+            .iter()
+            .find(|(column, _)| *column == "imagefile")
+            .and_then(|(_, value)| value.as_ref().map(Vec::len))
+            .unwrap_or(0);
+        self.cover_images = self.cover_images.saturating_add(bytes);
+        if self.cover_images > MAX_COVER_IMAGES_BYTES {
+            return Err(DumpError {
+                offset,
+                problem: DumpProblem::Limit("bytes of images"),
+            });
+        }
+        Ok(())
+    }
+
+    /// Drops the bytes of an invoice's file once all of them pass the most one dump
+    /// brings; the row stays, to be counted.
+    fn spare(&mut self, cells: &mut Row) {
+        for (_, value) in cells
+            .iter_mut()
+            .filter(|(column, _)| *column == "file_content")
+        {
+            let kept = self
+                .invoice_files
+                .saturating_add(value.as_ref().map_or(0, Vec::len));
+            if kept > MAX_INVOICE_FILES_BYTES {
+                *value = None;
+            } else {
+                self.invoice_files = kept;
+            }
+        }
+    }
 }
 
 impl Target for KohaTables {
@@ -1355,6 +1412,7 @@ impl Target for KohaTables {
             "aqbookseller_aliases" => Some(Table::VendorAliases),
             "aqcontract" => Some(Table::Contracts),
             "aqinvoices" => Some(Table::Invoices),
+            "misc_files" => Some(Table::InvoiceFiles),
             "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
             "letter" => Some(Table::Letters),
             "aqbasket" => Some(Table::Baskets),
@@ -1410,6 +1468,7 @@ impl Target for KohaTables {
         match column {
             "content" => MAX_CONTENT_HTML_BYTES,
             "imagefile" => MAX_COVER_IMAGE_BYTES,
+            "file_content" => MAX_INVOICE_FILE_BYTES,
             _ => MAX_SQL_VALUE_BYTES,
         }
     }
@@ -1418,7 +1477,7 @@ impl Target for KohaTables {
         layout.contains(&Some(table.key()))
     }
 
-    fn push(&mut self, table: Table, offset: u64, cells: Row) -> Result<(), DumpError> {
+    fn push(&mut self, table: Table, offset: u64, mut cells: Row) -> Result<(), DumpError> {
         // Of `statistics` only the in-house uses come; the rest never counts to the limit.
         if table == Table::Statistics
             && !cells
@@ -1483,18 +1542,10 @@ impl Target for KohaTables {
             }
         }
         if matches!(table, Table::CoverImages | Table::LibraryImages) {
-            let bytes = cells
-                .iter()
-                .find(|(column, _)| *column == "imagefile")
-                .and_then(|(_, value)| value.as_ref().map(Vec::len))
-                .unwrap_or(0);
-            self.cover_images = self.cover_images.saturating_add(bytes);
-            if self.cover_images > MAX_COVER_IMAGES_BYTES {
-                return Err(DumpError {
-                    offset,
-                    problem: DumpProblem::Limit("bytes of images"),
-                });
-            }
+            self.count_image(offset, &cells)?;
+        }
+        if table == Table::InvoiceFiles {
+            self.spare(&mut cells);
         }
         let rows = self.rows.entry(table).or_default();
         let most = if table.is_small() {

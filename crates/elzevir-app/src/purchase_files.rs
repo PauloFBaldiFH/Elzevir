@@ -21,6 +21,9 @@ pub const MAX_DOCUMENT_BYTES: usize = 20 * 1024 * 1024;
 /// Most documents of one basket or invoice (item 4).
 pub const MAX_DOCUMENTS: usize = 100;
 
+/// The media type of a file of Koha's that is of no type taken.
+const OTHER_TYPE: &str = "application/octet-stream";
+
 /// Longest file name, and longest description, in characters; Koha's `misc_files` keeps
 /// 255 of each.
 pub const MAX_DOCUMENT_TEXT: usize = 255;
@@ -335,13 +338,13 @@ pub trait PurchaseFileRegister {
     /// [`PurchaseFilesError::Unavailable`] when storage fails.
     fn files_of(&self, owner: PurchaseOwner) -> Result<Vec<PurchaseFile>, PurchaseFilesError>;
 
-    /// Applies `command` as `actor`, waiting for the writer.
+    /// Applies `command` as `actor`, waiting for the writer; the switch from Koha has none.
     ///
     /// # Errors
     /// [`PurchaseFilesError`] when it is refused or storage fails.
     fn change_files(
         &self,
-        actor: StaffId,
+        actor: Option<StaffId>,
         command: PurchaseFileCommand,
     ) -> Result<(), PurchaseFilesError>;
 }
@@ -417,6 +420,68 @@ impl<R: PurchaseFileRegister, O: ObjectStore> KeptPurchaseFiles<R, O> {
             keeping: Mutex::new(()),
         }
     }
+
+    /// Attaches a document that Koha kept, at `at` in seconds, by nobody. A file of a type
+    /// not taken today comes too, because the paper is the library's: it is saved and never
+    /// shown, like the others (item 13).
+    ///
+    /// # Errors
+    /// [`PurchaseFilesError`] when it is refused, there is no room or storage fails.
+    pub fn bring(
+        &self,
+        owner: PurchaseOwner,
+        document: SentDocument,
+        at: i64,
+    ) -> Result<(), PurchaseFilesError> {
+        let name = document_name(&document.name);
+        let media_type =
+            DocumentType::read(&name, &document.bytes).map_or(OTHER_TYPE, |kind| kind.media_type);
+        self.keep(None, owner, document, (name, media_type), at)
+    }
+
+    fn keep(
+        &self,
+        actor: Option<StaffId>,
+        owner: PurchaseOwner,
+        document: SentDocument,
+        (name, media_type): (String, &str),
+        at: i64,
+    ) -> Result<(), PurchaseFilesError> {
+        fits(&document.bytes)?;
+        let description = checked_description(&document.description)?;
+        // Nothing is kept behind this lock, so one poisoned by a panic is as good as new.
+        let _keeping = self.keeping.lock().unwrap_or_else(PoisonError::into_inner);
+        // Held until the register names it, so that maintenance does not take the bytes.
+        let installed = self
+            .objects
+            .install(&mut Cursor::new(document.bytes), None, at)?;
+        let info = installed.info();
+        self.register.change_files(
+            actor,
+            PurchaseFileCommand::Attach {
+                owner,
+                file: NewPurchaseFile {
+                    name,
+                    description,
+                    media_type: media_type.to_owned(),
+                    sha256: info.hash.0,
+                    bytes: info.bytes,
+                    at,
+                },
+            },
+        )
+    }
+}
+
+/// Refuses a file without bytes or with too many.
+const fn fits(bytes: &[u8]) -> Result<(), PurchaseFileRefusal> {
+    if bytes.is_empty() {
+        Err(PurchaseFileRefusal::Empty)
+    } else if bytes.len() > MAX_DOCUMENT_BYTES {
+        Err(PurchaseFileRefusal::TooLarge)
+    } else {
+        Ok(())
+    }
 }
 
 /// `text` without the spaces around it, when it fits in a description.
@@ -444,36 +509,11 @@ where
         document: SentDocument,
         now: i64,
     ) -> Result<(), PurchaseFilesError> {
-        if document.bytes.is_empty() {
-            return Err(PurchaseFileRefusal::Empty.into());
-        }
-        if document.bytes.len() > MAX_DOCUMENT_BYTES {
-            return Err(PurchaseFileRefusal::TooLarge.into());
-        }
+        fits(&document.bytes)?;
+        fits(&document.bytes)?;
         let name = document_name(&document.name);
         let kind = DocumentType::read(&name, &document.bytes)?;
-        let description = checked_description(&document.description)?;
-        // Nothing is kept behind this lock, so one poisoned by a panic is as good as new.
-        let _keeping = self.keeping.lock().unwrap_or_else(PoisonError::into_inner);
-        // Held until the register names it, so that maintenance does not take the bytes.
-        let installed = self
-            .objects
-            .install(&mut Cursor::new(document.bytes), None, now)?;
-        let info = installed.info();
-        self.register.change_files(
-            actor,
-            PurchaseFileCommand::Attach {
-                owner,
-                file: NewPurchaseFile {
-                    name,
-                    description,
-                    media_type: kind.media_type.to_owned(),
-                    sha256: info.hash.0,
-                    bytes: info.bytes,
-                    at: now,
-                },
-            },
-        )
+        self.keep(Some(actor), owner, document, (name, kind.media_type), now)
     }
 
     fn detach(
@@ -483,7 +523,7 @@ where
         id: PurchaseFileId,
     ) -> Result<(), PurchaseFilesError> {
         self.register
-            .change_files(actor, PurchaseFileCommand::Detach { owner, id })
+            .change_files(Some(actor), PurchaseFileCommand::Detach { owner, id })
     }
 
     fn open(

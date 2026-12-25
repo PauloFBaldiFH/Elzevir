@@ -313,6 +313,9 @@ pub struct Moved {
     pub order_lines: Vec<i64>,
     /// Purchase suggestions.
     pub suggestions: Vec<i64>,
+    /// Mistakes the public reported (docs/specs/opac/record-reports.md, item 9).
+    #[serde(default)]
+    pub reports: Vec<i64>,
     /// Titles of gifts and exchanges. A merge made before they existed moved none.
     #[serde(default)]
     pub gift_titles: Vec<i64>,
