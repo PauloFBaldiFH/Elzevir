@@ -63,6 +63,8 @@ pub(crate) fn anonymize(
         return Err(refused(PatronRefusal::HasHolds));
     }
     forget_identity(connection, patron)?;
+    // A kept result that shows them is a copy of their data (reports.md, "Kept results").
+    crate::reports::library::kept::forget_patron(connection, patron).map_err(StoreError::from)?;
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     crate::discharges::scrub_history(connection, patron).map_err(StoreError::from)?;
     crate::accounts::scrub_history(connection, patron).map_err(StoreError::from)?;

@@ -1,8 +1,14 @@
--- Undo migration 359 (the choices about holds at the desk).
+-- Undo migration 360 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
+-- Undo migration 359 (the results of reports that are kept).
+DROP TABLE report_result_patrons;
+DROP TABLE report_result_lines;
+DROP TABLE report_results;
+ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
+ALTER TABLE circulation_settings DROP COLUMN kept_reports;
 -- Undo migration 358 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
 -- Undo migration 357 (whether a hold filled at a terminal waits for the staff).

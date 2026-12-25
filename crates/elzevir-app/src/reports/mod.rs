@@ -10,6 +10,7 @@ pub mod explanation;
 pub mod file;
 pub mod guided;
 pub mod institution;
+pub mod kept;
 pub mod model;
 pub mod projections;
 pub mod questions;
@@ -263,7 +264,7 @@ pub struct ReturnLine {
 pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
-pub trait ReportReader: Send + Sync {
+pub trait ReportReader: kept::KeptReports {
     /// One page of a block report with its total, both from one snapshot, as this operator
     /// may read it now.
     ///
@@ -338,6 +339,15 @@ pub trait ReportReader: Send + Sync {
         definition: &studio::Definition,
         amount: elzevir_domain::acquisitions::amount::Amount,
     ) -> Result<Option<catalog::FundOrders<studio::Preview>>, ReportError>;
+
+    /// The branches whose rows this operator reads in reports.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn granted_branches(
+        &self,
+        operator: crate::staff::StaffId,
+    ) -> Result<Vec<BranchId>, ReportError>;
 
     /// Assigned circulation desks available to this Studio operator.
     ///

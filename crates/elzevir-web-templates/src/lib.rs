@@ -11,6 +11,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_institution;
+mod report_kept;
 mod report_run;
 mod report_statement;
 mod self_renewal;
@@ -284,6 +285,7 @@ pub use report_institution::{
     InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
     ReportsOfAll,
 };
+pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
@@ -538,12 +540,13 @@ pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRouti
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
     ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,
-    DeleteConfirm, ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
-    ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
-    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
-    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
-    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
+    DeleteConfirm, ExpiryWarning, FigureRows, GenerateFields, IssueRow, PartBody, PatternPart,
+    ReceiveBlock, ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving,
+    StaffSerialClaims, StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows,
+    StaffSubscription, StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost,
+    SubscriptionFact, SubscriptionFigure, SubscriptionIssue, SubscriptionLink,
+    SubscriptionOrderRow, SubscriptionPanel, SubscriptionRow, SubscriptionSituation,
+    SubscriptionYear, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
