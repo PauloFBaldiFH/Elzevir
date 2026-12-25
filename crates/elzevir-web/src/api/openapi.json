@@ -2262,6 +2262,7 @@
               "pickup",
               "first_day",
               "last_day",
+              "note",
               "unknown_hold",
               "set_aside",
               "debt",
@@ -2574,7 +2575,8 @@
           "suspended",
           "suspended_until",
           "cancellation",
-          "pickup_may_change"
+          "pickup_may_change",
+          "note"
         ],
         "properties": {
           "hold": {
@@ -2637,6 +2639,11 @@
           "pickup_may_change": {
             "type": "boolean",
             "description": "Whether the patron may move the hold to another pickup branch as it stands now."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its note, where the library lets patrons write one; otherwise null."
           }
         },
         "additionalProperties": false
@@ -2671,6 +2678,12 @@
             "format": "date",
             "nullable": true,
             "description": "The last day the patron still wants it, today or later; absent or null for the library's own rule."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true,
+            "description": "What the patron writes for the library, where it lets patrons write one; absent, null or empty for none."
           }
         },
         "additionalProperties": false

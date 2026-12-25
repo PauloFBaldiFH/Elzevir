@@ -186,7 +186,9 @@ fn table(entry: &Value) -> Result<Table, String> {
         "Cleared" if personal.is_empty() => {
             return Err(context("`clear` needs personal columns"));
         }
-        "Kept" | "Refused" if !personal.is_empty() => {
+        // While a row of a refused table is there the patron is not anonymized, so none of its
+        // columns stays behind.
+        "Kept" if !personal.is_empty() => {
             return Err(context(
                 "a table with personal columns must lose them at anonymization",
             ));
@@ -450,6 +452,12 @@ mod tests {
         .err()
         .unwrap();
         assert!(error.contains("must lose them"), "{error}");
+        // A row that keeps the patron from being anonymized leaves nothing behind.
+        one(
+            r#"{"table":"h","links":["patron_id"],"movement":{"patron_id":"holds"},
+                "personal":["note"],"other":[],"export":["h"],"anonymize":"refused","why":"open"}"#,
+        )
+        .unwrap();
     }
 
     #[test]
