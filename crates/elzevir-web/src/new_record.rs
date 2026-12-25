@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::basic_records::is_basic;
 use elzevir_app::catalog::{CatalogReadError, NewIdentifier, NewInstance, NewRecord};
 use elzevir_app::description::printed_book;
 use elzevir_app::drafts::approved;
@@ -162,6 +163,7 @@ pub(crate) fn drafted(state: &AppState, key: &str) -> Result<Drafted, Box<Respon
                 .to_owned(),
             duplicates: Vec::new(),
             work: None,
+            basic: is_basic(&draft.origin),
             left_out: joined(draft.left_out().iter().map(|name| {
                 let label = bibframe::property(name).map_or(name.as_str(), |found| found.label);
                 state.inner.i18n.ontology(name, label)
