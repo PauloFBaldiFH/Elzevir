@@ -53,6 +53,7 @@ mod previous_loan;
 mod renew_when_paid;
 mod renewal_fines;
 mod renewal_rehearsal;
+mod rental_fees;
 mod several_copies;
 mod shelf_pickup;
 mod shelf_rules;

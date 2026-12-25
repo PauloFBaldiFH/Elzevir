@@ -9,6 +9,7 @@ use elzevir_domain::bin_period::BinPeriod;
 use serde::{Deserialize, Serialize};
 
 use crate::missed_searches::KeptDays;
+use crate::next_shelf::NextShelf;
 use crate::record_reports::WhoReports;
 use crate::staff::StaffId;
 
@@ -45,6 +46,11 @@ pub enum CatalogChoice {
     ///
     /// Koha: `OpacTopissue`.
     PopularTitles(bool),
+    /// Whether the OPAC offers the next shelf, and how far a shelf goes
+    /// (docs/specs/opac/next-shelf.md, item 1).
+    ///
+    /// Koha: `OPACShelfBrowser` and the three `ShelfBrowserUses…`.
+    NextShelf(NextShelf),
 }
 
 impl CatalogChoice {
@@ -59,6 +65,7 @@ impl CatalogChoice {
             Self::HarvestItems(_) => CatalogChoiceKey::HarvestItems,
             Self::RecordReports(_) => CatalogChoiceKey::RecordReports,
             Self::PopularTitles(_) => CatalogChoiceKey::PopularTitles,
+            Self::NextShelf(_) => CatalogChoiceKey::NextShelf,
         }
     }
 
@@ -73,6 +80,7 @@ impl CatalogChoice {
             CatalogChoiceKey::HarvestItems => Self::HarvestItems(false),
             CatalogChoiceKey::RecordReports => Self::RecordReports(WhoReports::Nobody),
             CatalogChoiceKey::PopularTitles => Self::PopularTitles(false),
+            CatalogChoiceKey::NextShelf => Self::NextShelf(NextShelf::ALL),
         }
     }
 }
@@ -139,6 +147,8 @@ pub struct CatalogSettings {
     pub record_reports: WhoReports,
     /// Whether the OPAC has the page of the most borrowed and most held titles.
     pub popular_titles: bool,
+    /// Whether the OPAC offers the next shelf, and how far a shelf goes.
+    pub next_shelf: NextShelf,
     /// Its version, for an edit.
     pub row_version: i64,
 }

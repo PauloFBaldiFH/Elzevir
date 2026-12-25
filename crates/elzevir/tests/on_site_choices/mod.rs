@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The choices about on-site loans at the desk (docs/specs/circulation/checkout.md, items 4
-//! and 23 to 23c).
+//! The choices about on-site loans, the audience's age and a title had before, at the desk
+//! (docs/specs/circulation/checkout.md, items 4 and 23 to 23i).
 
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionName,
 };
 
 use super::*;
@@ -12,21 +13,26 @@ use super::*;
 fn reading_room(data: &Path, choices: &[ChoiceKey]) -> i64 {
     let ana = library(data);
     stock(data);
-    let store = open(data);
     for choice in choices {
-        let row_version = store.rows().unwrap().version(*choice);
-        submit(
-            &store,
-            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
-                choice: Choice(*choice),
-                value: ChoiceValue::Boolean(true),
-                row_version,
-                reason: None,
-            }),
-        );
+        choose(data, *choice, ChoiceValue::Boolean(true));
     }
-    store.shutdown().unwrap();
     ana
+}
+
+/// The library answers `choice` with `value`.
+fn choose(data: &Path, choice: ChoiceKey, value: ChoiceValue) {
+    let store = open(data);
+    let row_version = store.rows().unwrap().version(choice);
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value,
+            row_version,
+            reason: Some("A decision of the library".to_owned()),
+        }),
+    );
+    store.shutdown().unwrap();
 }
 
 /// The desk's answer to reading the Item on the record of the patron, with `fields`.
@@ -108,5 +114,88 @@ fn what_is_not_lent_is_read_in_the_library_and_the_box_stays_checked() {
             && on_site.contains("loan-on-site")
             && on_site.contains(checked),
         "{on_site}"
+    );
+}
+
+#[test]
+fn a_younger_patron_is_asked_about_or_refused_with_the_age() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = reading_room(data.path(), &[]);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE works SET audience = '18 anos';
+             UPDATE patrons SET date_of_birth = '2024-01-01';",
+        )
+        .unwrap();
+    let answers = [
+        (
+            "block",
+            "",
+            "Next: lend another title. If the audience or the date of birth is wrong",
+        ),
+        (
+            "confirmation",
+            "",
+            "Next: confirm to lend it anyway, or lend another title.",
+        ),
+        ("confirmation", "&confirm=1", "Lent until"),
+    ];
+    for (answer, fields, said) in answers {
+        choose(
+            data.path(),
+            ChoiceKey::YoungerThanAudience,
+            ChoiceValue::Option(OptionName(answer)),
+        );
+        let (_server, address) = start(data.path());
+        let staff = sign_in(address, "cir");
+        let page = lend(address, &staff, ana, fields);
+        assert!(page.contains(said), "{answer}{fields}: {page}");
+        assert_eq!(
+            page.contains("The audience of this title starts at 18 years"),
+            fields.is_empty(),
+            "{answer}{fields}: {page}"
+        );
+    }
+}
+
+#[test]
+fn a_title_had_before_is_said_only_of_who_keeps_a_reading_history() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = reading_room(data.path(), &[]);
+    choose(
+        data.path(),
+        ChoiceKey::AskPreviousLoan,
+        ChoiceValue::Option(OptionName("hardyes")),
+    );
+    let sql = |sql: &str| {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .execute_batch(sql)
+            .unwrap();
+    };
+    sql(
+        "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
+                                     returned_at, return_branch_id)
+         SELECT i.id, p.id, i.holding_branch, '2024-03-01T10:00:00-03:00[America/Sao_Paulo]',
+                '2024-03-08T23:59:00-03:00[America/Sao_Paulo]', 0,
+                '2024-03-05T10:00:00-03:00[America/Sao_Paulo]', i.holding_branch
+         FROM items i, patrons p WHERE i.barcode = '0001'",
+    );
+    sql("UPDATE patrons SET reading_history = 1");
+    let (_server, address) = start(data.path());
+    let staff = sign_in(address, "cir");
+    let asked = lend(address, &staff, ana, "");
+    assert!(
+        asked.contains("The patron has borrowed this title before.")
+            && !asked.contains("Lent until")
+            && !asked.contains("2024"),
+        "{asked}"
+    );
+    sql("UPDATE patrons SET reading_history = 0");
+    let lent = lend(address, &staff, ana, "");
+    assert!(
+        lent.contains("Lent until") && !lent.contains("borrowed this title before"),
+        "{lent}"
     );
 }

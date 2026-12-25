@@ -71,6 +71,7 @@ pub mod print_sheet;
 pub mod quality;
 pub mod record_list;
 pub mod renewal;
+pub mod rental_fee;
 pub mod repeated_reading;
 pub mod return_claim;
 pub mod self_renewal;

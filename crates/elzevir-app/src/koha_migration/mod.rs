@@ -66,6 +66,7 @@ mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
 mod purchase_fields;
+mod rental_fees;
 mod report_groups;
 mod restrictions;
 mod return_claims;
@@ -180,6 +181,7 @@ pub use print_settings::{
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
 pub use purchase_fields::{KohaPurchaseField, koha_field_place};
+pub use rental_fees::KohaRentalCalendar;
 use restrictions::RestrictionTypes;
 pub use return_claims::KohaClaim;
 pub use rules::{
@@ -654,6 +656,10 @@ pub struct KohaPlan {
     pub rules_of_preferences: Vec<KohaRule>,
     /// The rules made of the enrolment fees of the categories, without an `id` (item 7f).
     pub rules_of_categories: Vec<KohaRule>,
+    /// The rules made of the fees of the item types, without an `id` (item 7e).
+    pub rules_of_item_types: Vec<KohaRule>,
+    /// Whether the fees by day or by hour of the item types count the closed days.
+    pub rental_calendar: KohaRentalCalendar,
     /// The overdue notice rules that come, by `overduerules_id` (koha-cutover.md, item 7d).
     pub overdue_rules: Vec<KohaOverdueRule>,
     /// What reading the overdue notice rules left out or changed.
@@ -1027,6 +1033,7 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     overdue_rules::read(rows, plan);
     transfer_limits::read(rows, plan);
     loss_charges::read(rows, plan);
+    rental_fees::read(rows, plan);
     desk_statuses::read(rows, plan);
     shelf_rules::read(rows, plan);
     no_renewal::read(rows, plan);

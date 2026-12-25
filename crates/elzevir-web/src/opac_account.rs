@@ -92,7 +92,7 @@ fn circulation(
     desk: Option<&dyn LoanDesk>,
     notes: Option<&dyn LoanNotes>,
     patron: PatronId,
-    today: Date,
+    now: &Zoned,
 ) -> Result<Circulation, CirculationDeskError> {
     let Some(desk) = desk else {
         return Ok(Circulation {
@@ -110,8 +110,8 @@ fn circulation(
     };
     Ok(Circulation {
         notes,
-        loans: desk.loans(patron)?,
-        restrictions: desk.restrictions(patron, today)?,
+        loans: desk.loans_with_fees(patron, None, now)?,
+        restrictions: desk.restrictions(patron, now.date())?,
         owed: desk.owed(patron)?,
         lines: desk.account(patron)?,
         holds: desk.holds(patron)?,
@@ -142,7 +142,7 @@ type OwnRead = (
 fn read_own(
     (accounts, (desk, notes), suggestions, messages): &Ports,
     patron: PatronId,
-    today: Date,
+    now: &Zoned,
 ) -> Result<Option<OwnRead>, String> {
     let Some(account) = accounts
         .account(patron)
@@ -150,7 +150,7 @@ fn read_own(
     else {
         return Ok(None);
     };
-    let circulation = circulation(desk.as_deref(), notes.as_deref(), patron, today)
+    let circulation = circulation(desk.as_deref(), notes.as_deref(), patron, now)
         .map_err(|error| error.to_string())?;
     let relatives =
         relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
@@ -231,7 +231,8 @@ pub(crate) async fn account(
     let moment = now(&state);
     let today = moment.date();
     let ports = (accounts, desk, suggestions, messages);
-    let read = tokio::task::spawn_blocking(move || read_own(&ports, patron, today)).await;
+    let at = moment.clone();
+    let read = tokio::task::spawn_blocking(move || read_own(&ports, patron, &at)).await;
     let (account, circulation, relatives, standing, messages) = match read {
         Ok(Ok(Some(read))) => read,
         // The patron was removed while signed in.

@@ -603,6 +603,13 @@ pub enum Confirm {
         /// Where `CheckPrevCheckout`, which asks, comes from.
         origin: Source,
     },
+    /// The loan has a fee (`RENTALCHARGE`; docs/specs/circulation/rental-fees.md, item 11).
+    RentalFee {
+        /// How much it is in all.
+        amount: Money,
+        /// Where `RentalFeesCheckoutConfirmation`, which asks to confirm, comes from.
+        origin: Source,
+    },
 }
 
 impl Confirm {
@@ -628,7 +635,8 @@ impl Confirm {
             | Self::HighHolds { .. }
             | Self::TitleOnLoan { .. }
             | Self::TooYoung(_)
-            | Self::PreviousLoan { .. } => false,
+            | Self::PreviousLoan { .. }
+            | Self::RentalFee { .. } => false,
         }
     }
 
@@ -669,6 +677,7 @@ impl Confirm {
                 PreviousLoan::OnLoan => "CURRENTISSUE",
                 PreviousLoan::Returned => "PREVISSUE",
             },
+            Self::RentalFee { .. } => "RENTALCHARGE",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
             Self::DuePast(_) => "INVALID_DATE",

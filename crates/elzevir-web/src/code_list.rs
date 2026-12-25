@@ -56,6 +56,8 @@ fn lend_each(
     codes: Vec<String>,
 ) -> Vec<(String, Read)> {
     let mut answers = true;
+    // Whether a code of the list was lent (rental-fees.md, item 12).
+    let mut later = false;
     codes
         .into_iter()
         .map(|code| {
@@ -72,11 +74,15 @@ fn lend_each(
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                later_in_list: later,
                 chosen_due: lending.chosen.day,
                 at: at.clone(),
             });
             let read = match loans.circulate(actor, command) {
-                Ok(CirculationOutput::CheckedOut(lent)) => Read::Lent(lent, at),
+                Ok(CirculationOutput::CheckedOut(lent)) => {
+                    later = true;
+                    Read::Lent(lent, at)
+                }
                 Err(CirculationDeskError::Refused(refusal)) => Read::Refused(refusal),
                 Ok(_) | Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => {
                     answers = false;

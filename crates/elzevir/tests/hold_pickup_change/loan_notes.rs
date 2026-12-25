@@ -34,6 +34,7 @@ fn lent(data: &Path, on: bool) -> (Server, SocketAddr, i64) {
             at: jiff::Zoned::now(),
             chosen_due: None,
             automatic_renewal: false,
+            later_in_list: false,
         })),
     );
     store.shutdown().unwrap();

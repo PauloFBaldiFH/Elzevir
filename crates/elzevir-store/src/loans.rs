@@ -15,8 +15,8 @@ use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
-    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, Impossible, ItemFacts,
-    LimitQuery, LoanHolder, check_checkout, loan_rule, too_many,
+    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, FamilyDebt, HeldFor, Impossible,
+    ItemFacts, LimitQuery, LoanHolder, check_checkout, loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, chosen_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
@@ -26,6 +26,7 @@ use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::previous_loan::{AskPreviousLoan, PreviousLoan, returned_after};
+use elzevir_domain::rental_fee::RentalFees;
 use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
@@ -41,6 +42,7 @@ use crate::guarantors::family_debt;
 use crate::holds::{ItemHold, fill_at_checkout, high_holds_record, hold_for_checkout};
 use crate::patron_desk::optional_day;
 use crate::patron_reading_history::consents;
+use crate::rental_fees::LentBy;
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
 
@@ -66,6 +68,17 @@ pub(crate) struct Item {
     pub(crate) policy: PolicyId,
     pub(crate) instance: i64,
     facts: ItemFacts,
+}
+
+impl Item {
+    /// Whose rules lend the Item to a patron of `category`.
+    const fn rules_for(&self, category: PatronCategoryId) -> RuleScopeKey {
+        RuleScopeKey {
+            branch: Some(self.holding_branch),
+            category: Some(category),
+            policy: Some(self.policy),
+        }
+    }
 }
 
 pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
@@ -565,6 +578,63 @@ fn known_branch(
     }
 }
 
+/// What the check asks of the patron's and the family's debts. After the first loan of a list
+/// the family's is not asked again, nor the patron's own where the library says so
+/// (docs/specs/circulation/rental-fees.md, item 12).
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`$inprocess` and `IssuingInProcess`).
+fn debts_asked(
+    connection: &Connection,
+    request: &CheckoutRequest,
+    owed: Money,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<(Money, FamilyDebt)> {
+    if !request.later_in_list {
+        return Ok((owed, family_debt(connection, request.patron)?));
+    }
+    let owed = if policy.list_asks_debt_once().value {
+        Money(0)
+    } else {
+        owed
+    };
+    Ok((owed, FamilyDebt::default()))
+}
+
+/// When the loan is due once confirmed: the date chosen or the one of the period, or sooner
+/// when the queue shortens it.
+fn agreed_due(
+    due: &Zoned,
+    (chosen, shortened): (Option<&Zoned>, Option<&HighHolds>),
+    request: &CheckoutRequest,
+) -> Zoned {
+    let due = chosen.unwrap_or(due);
+    match shortened.filter(|_| !request.keep_loan_period) {
+        Some(shortened) if shortened.due < *due => shortened.due.clone(),
+        _ => due.clone(),
+    }
+}
+
+/// What the loan costs in the `period`, which the check asks to confirm where the library
+/// wants it.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`RENTALCHARGE`).
+fn ask_rental_fee(
+    check: &mut CheckoutCheck,
+    lent: &LentBy<'_>,
+    period: Option<(&Zoned, &Zoned)>,
+    policy: &CirculationPolicy,
+) -> RentalFees {
+    let fees = period.map_or_else(RentalFees::default, |period| lent.fees(period, policy));
+    let asks = policy.confirm_rental_fee();
+    if let Some(amount) = fees.total().filter(|_| asks.value) {
+        check.confirm.push(Confirm::RentalFee {
+            amount,
+            origin: asks.source,
+        });
+    }
+    fees
+}
+
 /// What the patron owes, the suspension that holds and how many loans are overdue, when the
 /// checkout is asked for.
 fn standing(
@@ -599,10 +669,13 @@ struct Agreed<'a> {
     /// The Item for its queue, and the hold that answered for it.
     hold: (&'a HoldItem, Option<ItemHold>),
     due: &'a Zoned,
+    /// What the loan costs.
+    rental: RentalFees,
     auto_renew: bool,
 }
 
-/// Writes the loan, fills the hold it answers and charges that hold's fee.
+/// Writes the loan and charges its fees, fills the hold it answers and charges that hold's
+/// fee.
 fn write_loan(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
@@ -619,6 +692,8 @@ fn write_loan(
     )?;
     let until = policy.holds_counted_until(request.at.date());
     let at = request.at.to_string();
+    let whose = (request.patron, item.id, Some(request.desk));
+    crate::rental_fees::charge_loan(connection, agreed.rental, whose, &at)?;
     let (hold_item, answered) = agreed.hold;
     before.hold = fill_at_checkout(
         connection,
@@ -725,9 +800,10 @@ fn past_the_rules(
             Confirm::TitleOnLoan { .. } => PassedRule::TitleOnLoan,
             Confirm::TooYoung(_) => PassedRule::TooYoung,
             // Who had the Item is told apart before the line is applied, a title had before
-            // is no rule and nobody else's to read, and the rest is about dates that an
-            // offline line does not choose.
+            // is no rule and nobody else's to read, the fee of the loan is asked later and
+            // charged, and the rest is about dates that an offline line does not choose.
             Confirm::Renew
+            | Confirm::RentalFee { .. }
             | Confirm::IssuedToAnother
             | Confirm::HighHolds { .. }
             | Confirm::PreviousLoan { .. }
@@ -758,6 +834,7 @@ pub(crate) fn lend(
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
+    let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
         item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;
     let query = LimitQuery {
@@ -774,7 +851,7 @@ pub(crate) fn lend(
             overdue,
             expired_on: (expires < request.at.date()).then_some(expires),
             owed,
-            family: family_debt(connection, request.patron).map_err(storage)?,
+            family,
             item: item.facts,
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
@@ -793,11 +870,7 @@ pub(crate) fn lend(
         check = check.on_site_anyway();
     }
     past_the_rules(&mut check, past)?;
-    let scope = RuleScopeKey {
-        branch: Some(item.holding_branch),
-        category: Some(category),
-        policy: Some(item.policy),
-    };
+    let scope = item.rules_for(category);
     let calendar = read_calendar(connection, item.holding_branch.0).map_err(storage)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     // The loan as the rules give it, on-site or not: what a shorter loan is measured
@@ -818,20 +891,32 @@ pub(crate) fn lend(
         ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
     }
     ask_past_due(&mut check, chosen.as_ref(), &request.at);
-    let mut check = confirmed(connection, (request, actor), check)?;
-    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = if request.on_site {
         on_site_due(&request.at)
     } else {
         regular_due
-    }
-    .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
+    };
+    let lent = LentBy {
+        rules: &rules,
+        at: scope,
+        desk: Some(request.desk),
+        calendar: &calendar,
+    };
+    let other = (chosen.as_ref(), shortened.as_ref());
+    // Without a due date the checkout is refused below.
+    let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
+    let period = until.as_ref().map(|until| (&request.at, until));
+    let rental = ask_rental_fee(&mut check, &lent, period, policy);
+    let mut check = confirmed(connection, (request, actor), check)?;
+    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
+    let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
     let agreed = Agreed {
         rules: &rules,
         item: &item,
         hold: (&hold_item, answered),
         due: &due,
+        rental,
         auto_renew: renews_itself(request, policy, &rules, &scope),
     };
     let (loan, before, hold_fee) =
@@ -844,6 +929,7 @@ pub(crate) fn lend(
             before,
             returned_from,
             hold_fee,
+            rental,
         },
     )))
 }
