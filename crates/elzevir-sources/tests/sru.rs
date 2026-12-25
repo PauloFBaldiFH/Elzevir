@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
-    DraftField, DraftQuery, DraftSource, DraftSummary, SourceOutcome, TypedQuery,
+    DraftField, DraftQuery, DraftSource, DraftSummary, SourceOutcome, TypedQuery, approved,
 };
 use elzevir_app::source_health::{Asked, PauseReason, Sign, Watch};
 use elzevir_app::source_search::NoAnswer;
@@ -817,4 +817,69 @@ fn unimarc_records_are_drafts_in_each_layout_servers_use() {
         assert_eq!(draft.summary.publication.as_deref(), Some("Margem"));
         assert_eq!(draft.original.unwrap().family, "UNIMARC");
     }
+}
+
+/// The BIBFRAME fixture of the mapping, as a document of its own.
+const BOOK: &str = include_str!("../../elzevir-app/tests/data/bibframe/book.rdf");
+
+/// A response in BIBFRAME: the records as `sent`, in the envelope of the Library of Congress.
+fn bibframe_response(sent: &[&str]) -> Vec<u8> {
+    let records: Vec<_> = sent
+        .iter()
+        .map(|sent| {
+            format!(
+                "<zs:record><zs:recordSchema>bibframe2</zs:recordSchema><zs:recordData>{sent}\
+                 </zs:recordData></zs:record>"
+            )
+        })
+        .collect();
+    format!(
+        "<?xml version=\"1.0\"?><zs:searchRetrieveResponse \
+         xmlns:zs=\"http://www.loc.gov/zing/srw/\"><zs:numberOfRecords>{}</zs:numberOfRecords>\
+         <zs:records>{}</zs:records></zs:searchRetrieveResponse>",
+        sent.len(),
+        records.concat()
+    )
+    .into_bytes()
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 32 to 33c.
+#[test]
+fn a_bibframe_answer_is_read_with_its_work_and_its_instance() {
+    let (_, book) = BOOK.split_once("?>").unwrap();
+    // The same resources with no `rdf:RDF` around them, and the namespaces said further up.
+    let (start, inside) = book.split_once("<rdf:RDF").unwrap();
+    assert!(start.trim().is_empty());
+    let (names, inside) = inside.split_once('>').unwrap();
+    let inside = inside.trim_end().strip_suffix("</rdf:RDF>").unwrap();
+    let bare = format!("</zs:recordData></zs:record><zs:record{names}><zs:recordData>{inside}");
+    let unreadable = "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>";
+    let body = bibframe_response(&[book, &bare, unreadable]);
+    let mut asked = server("Example", "https://sru.example.org/");
+    asked.record_schema = "bibframe2".to_owned();
+    let sources = sources(vec![asked], vec![("https://sru.example.org/", ok(&body))]);
+
+    let results = sources.search(&isbn_and_title(), 1);
+
+    let SourceOutcome::Found {
+        drafts, skipped, ..
+    } = &results[0].outcome
+    else {
+        panic!("the server answered: {results:?}");
+    };
+    assert_eq!((drafts.len(), *skipped), (2, 1));
+    for draft in drafts {
+        assert_eq!(draft.summary.title, "O rio das águas claras : romance");
+        assert_eq!(draft.summary.isbns, ["9780000000002"]);
+        let new = approved(draft).unwrap();
+        assert_eq!(new.instance.origin.as_deref(), Some("sru:Example"));
+        let original = new.instance.original.unwrap();
+        assert_eq!(&*original.family, "BIBFRAME");
+        // What is kept can be read again by itself.
+        let kept = std::str::from_utf8(&original.bytes).unwrap();
+        assert!(kept.contains("O rio das águas claras"));
+        assert!(elzevir_app::rdf::read_rdf_xml(&original.bytes).is_ok());
+    }
+    let (asked, _) = sources.transport().asked.lock().unwrap()[0].clone();
+    assert!(asked.contains("recordSchema=bibframe2"), "{asked}");
 }

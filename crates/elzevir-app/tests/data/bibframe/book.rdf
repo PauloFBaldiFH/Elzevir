@@ -1,0 +1,412 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#" xmlns:bf="http://id.loc.gov/ontologies/bibframe/" xmlns:bflc="http://id.loc.gov/ontologies/bflc/" xmlns:madsrdf="http://www.loc.gov/mads/rdf/v1#">
+  <bf:Work rdf:about="http://example.org/90000001#Work">
+    <bf:adminMetadata>
+      <bf:AdminMetadata>
+        <bf:status>
+          <bf:Status rdf:about="http://id.loc.gov/vocabulary/mstatus/n">
+            <rdfs:label>new</rdfs:label>
+          </bf:Status>
+        </bf:status>
+        <bf:date rdf:datatype="http://www.w3.org/2001/XMLSchema#dateTime">2020-01-01T00:00:00</bf:date>
+        <bf:agent>
+          <bf:Agent rdf:about="http://id.loc.gov/vocabulary/organizations/dlc">
+            <bf:code>DLC</bf:code>
+          </bf:Agent>
+        </bf:agent>
+      </bf:AdminMetadata>
+    </bf:adminMetadata>
+    <bf:adminMetadata>
+      <bf:AdminMetadata>
+        <bf:status>
+          <bf:Status rdf:about="http://id.loc.gov/vocabulary/mstatus/c">
+            <rdfs:label>changed</rdfs:label>
+          </bf:Status>
+        </bf:status>
+        <bf:generationProcess rdf:resource="https://github.com/lcnetdev/marc2bibframe2/releases/tag/v3.2.0"/>
+        <bf:date rdf:datatype="http://www.w3.org/2001/XMLSchema#dateTime">2020-01-02T03:04:05Z</bf:date>
+      </bf:AdminMetadata>
+    </bf:adminMetadata>
+    <bf:adminMetadata>
+      <bf:AdminMetadata>
+        <bf:descriptionLevel rdf:resource="http://id.loc.gov/ontologies/bibframe-3-0-1/"/>
+        <bflc:encodingLevel>
+          <bflc:EncodingLevel rdf:about="http://id.loc.gov/vocabulary/menclvl/f">
+            <rdfs:label>full</rdfs:label>
+          </bflc:EncodingLevel>
+        </bflc:encodingLevel>
+        <bf:descriptionConventions>
+          <bf:DescriptionConventions rdf:about="http://id.loc.gov/vocabulary/descriptionConventions/isbd">
+            <bf:code>isbd</bf:code>
+          </bf:DescriptionConventions>
+        </bf:descriptionConventions>
+        <bf:identifiedBy>
+          <bf:Local>
+            <rdf:value>90000001</rdf:value>
+            <bf:assigner>
+              <bf:Agent rdf:about="http://id.loc.gov/vocabulary/organizations/dlc">
+                <bf:code>DLC</bf:code>
+              </bf:Agent>
+            </bf:assigner>
+          </bf:Local>
+        </bf:identifiedBy>
+        <bf:descriptionLanguage>
+          <bf:Language rdf:about="http://id.loc.gov/vocabulary/languages/eng"/>
+        </bf:descriptionLanguage>
+        <bf:descriptionConventions>
+          <bf:DescriptionConventions rdf:about="http://id.loc.gov/vocabulary/descriptionConventions/rda">
+            <bf:code>rda</bf:code>
+          </bf:DescriptionConventions>
+        </bf:descriptionConventions>
+        <bf:note>
+          <bf:Note>
+            <rdf:type rdf:resource="http://id.loc.gov/vocabulary/mnotetype/internal"/>
+            <rdfs:label>040  $aDLC$beng$erda$cDLC</rdfs:label>
+          </bf:Note>
+        </bf:note>
+      </bf:AdminMetadata>
+    </bf:adminMetadata>
+    <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Text"/>
+    <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Monograph"/>
+    <bf:language rdf:resource="http://id.loc.gov/vocabulary/languages/por"/>
+    <bf:illustrativeContent>
+      <bf:Illustration rdf:about="http://id.loc.gov/vocabulary/millus/ill">
+        <rdfs:label>illustrations</rdfs:label>
+      </bf:Illustration>
+    </bf:illustrativeContent>
+    <bf:supplementaryContent>
+      <bf:SupplementaryContent rdf:about="http://id.loc.gov/vocabulary/msupplcont/bibliography">
+        <rdfs:label>bibliography</rdfs:label>
+      </bf:SupplementaryContent>
+    </bf:supplementaryContent>
+    <bf:supplementaryContent>
+      <bf:SupplementaryContent rdf:about="http://id.loc.gov/vocabulary/msupplcont/index">
+        <rdfs:label>index</rdfs:label>
+      </bf:SupplementaryContent>
+    </bf:supplementaryContent>
+    <bf:genreForm>
+      <bf:GenreForm rdf:about="http://id.loc.gov/authorities/genreForms/gf2014026339">
+        <rdfs:label>Fiction</rdfs:label>
+      </bf:GenreForm>
+    </bf:genreForm>
+    <bf:note>
+      <bf:Note>
+        <rdf:type rdf:resource="http://id.loc.gov/vocabulary/resourceComponents/otx"/>
+        <bf:language rdf:resource="http://id.loc.gov/vocabulary/languages/eng"/>
+      </bf:Note>
+    </bf:note>
+    <bf:classification>
+      <bf:ClassificationLcc>
+        <bf:classificationPortion>PQ9698</bf:classificationPortion>
+        <bf:itemPortion>.P73 2020</bf:itemPortion>
+        <bf:assigner rdf:resource="http://id.loc.gov/vocabulary/organizations/dlc"/>
+        <bf:status rdf:resource="http://id.loc.gov/vocabulary/mstatus/uba"/>
+      </bf:ClassificationLcc>
+    </bf:classification>
+    <bf:classification>
+      <bf:ClassificationDdc>
+        <bf:classificationPortion>869.3</bf:classificationPortion>
+        <bf:source>
+          <bf:Source>
+            <bf:code>23</bf:code>
+          </bf:Source>
+        </bf:source>
+        <bf:edition>full</bf:edition>
+        <bf:assigner>
+          <bf:Agent rdf:about="http://id.loc.gov/vocabulary/organizations/dlc"/>
+        </bf:assigner>
+      </bf:ClassificationDdc>
+    </bf:classification>
+    <bf:contribution>
+      <bf:Contribution>
+        <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/PrimaryContribution"/>
+        <bf:agent>
+          <bf:Agent rdf:about="http://example.org/90000001#Agent100-12">
+            <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Person"/>
+            <rdfs:label>Prado, Lia, 1950-</rdfs:label>
+            <bflc:marcKey>1001 $aPrado, Lia,$d1950-$eauthor.</bflc:marcKey>
+          </bf:Agent>
+        </bf:agent>
+        <bf:role>
+          <bf:Role>
+            <rdfs:label>author</rdfs:label>
+          </bf:Role>
+        </bf:role>
+      </bf:Contribution>
+    </bf:contribution>
+    <bf:title>
+      <bf:Title>
+        <bflc:nonSortNum>2</bflc:nonSortNum>
+        <bf:mainTitle>O rio das águas claras : romance</bf:mainTitle>
+      </bf:Title>
+    </bf:title>
+    <bf:content>
+      <bf:Content rdf:about="http://id.loc.gov/vocabulary/contentTypes/txt">
+        <rdfs:label>text</rdfs:label>
+        <bf:source>
+          <bf:Source rdf:about="http://id.loc.gov/vocabulary/genreFormSchemes/rdacontent"/>
+        </bf:source>
+      </bf:Content>
+    </bf:content>
+    <bf:relation>
+      <bf:Relation>
+        <bf:relationship>
+          <bf:Relationship rdf:about="http://id.loc.gov/vocabulary/relationship/series">
+            <rdfs:label>series</rdfs:label>
+          </bf:Relationship>
+        </bf:relationship>
+        <bf:associatedResource>
+          <bf:Series>
+            <bf:status>
+              <bf:Status rdf:about="http://id.loc.gov/vocabulary/mstatus/t">
+                <rdfs:label>transcribed</rdfs:label>
+              </bf:Status>
+            </bf:status>
+            <bf:title>
+              <bf:Title>
+                <bf:mainTitle>Coleção Margens</bf:mainTitle>
+              </bf:Title>
+            </bf:title>
+          </bf:Series>
+        </bf:associatedResource>
+        <bf:seriesEnumeration>3</bf:seriesEnumeration>
+      </bf:Relation>
+    </bf:relation>
+    <bf:relation>
+      <bf:Relation>
+        <bf:relationship>
+          <bf:Relationship rdf:about="http://id.loc.gov/vocabulary/relationship/series">
+            <rdfs:label>series</rdfs:label>
+          </bf:Relationship>
+        </bf:relationship>
+        <bf:associatedResource>
+          <bf:Series>
+            <bf:status>
+              <bf:Status rdf:about="http://id.loc.gov/vocabulary/mstatus/t">
+                <rdfs:label>transcribed</rdfs:label>
+              </bf:Status>
+            </bf:status>
+            <bf:title>
+              <bf:Title>
+                <bf:mainTitle>Coleção Margens</bf:mainTitle>
+              </bf:Title>
+            </bf:title>
+          </bf:Series>
+        </bf:associatedResource>
+        <bf:seriesEnumeration>3</bf:seriesEnumeration>
+      </bf:Relation>
+    </bf:relation>
+    <bf:tableOfContents>
+      <bf:TableOfContents>
+        <rdfs:label>A nascente -- A foz.</rdfs:label>
+      </bf:TableOfContents>
+    </bf:tableOfContents>
+    <bf:summary>
+      <bf:Summary>
+        <rdfs:label>Uma família vive junto ao rio.</rdfs:label>
+      </bf:Summary>
+    </bf:summary>
+    <bf:intendedAudience>
+      <bf:IntendedAudience>
+        <rdfs:label>Young readers.</rdfs:label>
+      </bf:IntendedAudience>
+    </bf:intendedAudience>
+    <bf:subject>
+      <bf:Agent rdf:about="http://example.org/90000001#Agent600-26">
+        <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Person"/>
+        <rdfs:label>Prado, Lia, 1950-</rdfs:label>
+        <bflc:marcKey>60010$aPrado, Lia,$d1950-</bflc:marcKey>
+        <bf:source rdf:resource="http://id.loc.gov/authorities/subjects"/>
+      </bf:Agent>
+    </bf:subject>
+    <bf:subject>
+      <bf:Topic rdf:about="http://example.org/90000001#Topic650-27">
+        <rdf:type rdf:resource="http://www.loc.gov/mads/rdf/v1#ComplexSubject"/>
+        <rdfs:label>Rivers--Brazil--Fiction</rdfs:label>
+        <madsrdf:authoritativeLabel>Rivers--Brazil--Fiction</madsrdf:authoritativeLabel>
+        <madsrdf:isMemberOfMADSScheme rdf:resource="http://id.loc.gov/authorities/subjects"/>
+        <madsrdf:componentList rdf:parseType="Collection">
+          <madsrdf:Topic>
+            <madsrdf:authoritativeLabel>Rivers</madsrdf:authoritativeLabel>
+          </madsrdf:Topic>
+          <madsrdf:Geographic>
+            <madsrdf:authoritativeLabel>Brazil</madsrdf:authoritativeLabel>
+          </madsrdf:Geographic>
+          <madsrdf:GenreForm>
+            <madsrdf:authoritativeLabel>Fiction</madsrdf:authoritativeLabel>
+          </madsrdf:GenreForm>
+        </madsrdf:componentList>
+        <bf:source rdf:resource="http://id.loc.gov/authorities/subjects"/>
+      </bf:Topic>
+    </bf:subject>
+    <bf:subject>
+      <bf:Place rdf:about="http://example.org/90000001#Place651-28">
+        <rdf:type rdf:resource="http://www.loc.gov/mads/rdf/v1#Geographic"/>
+        <rdfs:label>Recife (Brazil)</rdfs:label>
+        <madsrdf:authoritativeLabel>Recife (Brazil)</madsrdf:authoritativeLabel>
+        <madsrdf:isMemberOfMADSScheme rdf:resource="http://id.loc.gov/authorities/subjects"/>
+        <bf:source rdf:resource="http://id.loc.gov/authorities/subjects"/>
+      </bf:Place>
+    </bf:subject>
+    <bf:genreForm>
+      <bf:GenreForm rdf:about="http://example.org/90000001#GenreForm655-29">
+        <rdf:type rdf:resource="http://www.loc.gov/mads/rdf/v1#GenreForm"/>
+        <rdfs:label>Novels</rdfs:label>
+        <madsrdf:authoritativeLabel>Novels</madsrdf:authoritativeLabel>
+        <bf:source>
+          <bf:Source rdf:about="http://id.loc.gov/vocabulary/genreFormSchemes/lcgft">
+            <bf:code>lcgft</bf:code>
+          </bf:Source>
+        </bf:source>
+      </bf:GenreForm>
+    </bf:genreForm>
+    <bf:contribution>
+      <bf:Contribution>
+        <bf:agent>
+          <bf:Agent rdf:about="http://example.org/90000001#Agent700-30">
+            <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Person"/>
+            <rdfs:label>Alves, Rui</rdfs:label>
+            <bflc:marcKey>7001 $aAlves, Rui,$etranslator.</bflc:marcKey>
+          </bf:Agent>
+        </bf:agent>
+        <bf:role>
+          <bf:Role>
+            <rdfs:label>translator</rdfs:label>
+          </bf:Role>
+        </bf:role>
+      </bf:Contribution>
+    </bf:contribution>
+    <bf:contribution>
+      <bf:Contribution>
+        <bf:agent>
+          <bf:Agent rdf:about="http://example.org/90000001#Agent710-31">
+            <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Organization"/>
+            <rdfs:label>Fundação do Rio</rdfs:label>
+            <bflc:marcKey>7102 $aFundação do Rio.</bflc:marcKey>
+          </bf:Agent>
+        </bf:agent>
+        <bf:role>
+          <bf:Role rdf:about="http://id.loc.gov/vocabulary/relators/ctb"/>
+        </bf:role>
+      </bf:Contribution>
+    </bf:contribution>
+    <bf:relation>
+      <bf:Relation>
+        <bf:relationship rdf:resource="http://id.loc.gov/vocabulary/relationship/otherphysicalformat"/>
+        <bf:relationship>
+          <bf:Relationship>
+            <rdfs:label>Online version</rdfs:label>
+          </bf:Relationship>
+        </bf:relationship>
+        <bf:associatedResource>
+          <bf:Work rdf:about="http://example.org/90000001#Work776-32">
+            <bf:title>
+              <bf:Title>
+                <bf:mainTitle>Rio das águas claras</bf:mainTitle>
+              </bf:Title>
+            </bf:title>
+            <bf:hasInstance>
+              <bf:Instance rdf:about="http://example.org/90000001#Instance776-32">
+                <bf:title>
+                  <bf:Title>
+                    <bf:mainTitle>Rio das águas claras</bf:mainTitle>
+                  </bf:Title>
+                </bf:title>
+                <bf:identifiedBy>
+                  <bf:Isbn>
+                    <rdf:value>9780000000019</rdf:value>
+                  </bf:Isbn>
+                </bf:identifiedBy>
+                <bf:instanceOf rdf:resource="http://example.org/90000001#Work776-32"/>
+              </bf:Instance>
+            </bf:hasInstance>
+          </bf:Work>
+        </bf:associatedResource>
+      </bf:Relation>
+    </bf:relation>
+    <bf:hasInstance rdf:resource="http://example.org/90000001#Instance"/>
+  </bf:Work>
+  <bf:Instance rdf:about="http://example.org/90000001#Instance">
+    <bf:issuance rdf:resource="http://id.loc.gov/vocabulary/issuance/mono"/>
+    <bf:provisionActivity>
+      <bf:ProvisionActivity>
+        <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Publication"/>
+        <bflc:simplePlace>Recife</bflc:simplePlace>
+        <bflc:simpleAgent>Margem</bflc:simpleAgent>
+        <bflc:simpleDate>2020</bflc:simpleDate>
+      </bf:ProvisionActivity>
+    </bf:provisionActivity>
+    <bf:publicationStatement>Recife: Margem, 2020</bf:publicationStatement>
+    <bf:provisionActivity>
+      <bf:ProvisionActivity>
+        <rdf:type rdf:resource="http://id.loc.gov/ontologies/bibframe/Publication"/>
+        <bf:date rdf:datatype="http://id.loc.gov/datatypes/edtf">2020</bf:date>
+        <bf:place rdf:resource="http://id.loc.gov/vocabulary/countries/bl"/>
+        <bflc:simplePlace>Recife</bflc:simplePlace>
+        <bflc:simpleAgent>Margem</bflc:simpleAgent>
+        <bflc:simpleDate>2020</bflc:simpleDate>
+      </bf:ProvisionActivity>
+    </bf:provisionActivity>
+    <bf:publicationStatement>Recife: Margem, 2020</bf:publicationStatement>
+    <bf:identifiedBy>
+      <bf:Lccn>
+        <rdf:value>  2020000001</rdf:value>
+      </bf:Lccn>
+    </bf:identifiedBy>
+    <bf:identifiedBy>
+      <bf:Isbn>
+        <rdf:value>9780000000002</rdf:value>
+        <bf:qualifier>paperback</bf:qualifier>
+      </bf:Isbn>
+    </bf:identifiedBy>
+    <bf:responsibilityStatement>Lia Prado ; tradução de Rui Alves</bf:responsibilityStatement>
+    <bf:title>
+      <bf:Title>
+        <bflc:nonSortNum>2</bflc:nonSortNum>
+        <bf:mainTitle>O rio das águas claras</bf:mainTitle>
+        <bf:subtitle>romance</bf:subtitle>
+      </bf:Title>
+    </bf:title>
+    <bf:editionStatement>2a edição</bf:editionStatement>
+    <bf:extent>
+      <bf:Extent>
+        <rdfs:label>210 pages</rdfs:label>
+        <bf:note>
+          <bf:Note>
+            <rdf:type rdf:resource="http://id.loc.gov/vocabulary/mnotetype/physical"/>
+            <rdfs:label>illustrations</rdfs:label>
+          </bf:Note>
+        </bf:note>
+      </bf:Extent>
+    </bf:extent>
+    <bf:dimensions>21 cm</bf:dimensions>
+    <bf:media>
+      <bf:Media rdf:about="http://id.loc.gov/vocabulary/mediaTypes/n">
+        <rdfs:label>unmediated</rdfs:label>
+        <bf:source>
+          <bf:Source rdf:about="http://id.loc.gov/vocabulary/genreFormSchemes/rdamedia"/>
+        </bf:source>
+      </bf:Media>
+    </bf:media>
+    <bf:carrier>
+      <bf:Carrier rdf:about="http://id.loc.gov/vocabulary/carriers/nc">
+        <rdfs:label>volume</rdfs:label>
+        <bf:source>
+          <bf:Source rdf:about="http://id.loc.gov/vocabulary/genreFormSchemes/rdacarrier"/>
+        </bf:source>
+      </bf:Carrier>
+    </bf:carrier>
+    <bf:note>
+      <bf:Note>
+        <rdfs:label>Includes index.</rdfs:label>
+      </bf:Note>
+    </bf:note>
+    <bf:note>
+      <bf:Note>
+        <rdf:type rdf:resource="http://id.loc.gov/vocabulary/mnotetype/biblio"/>
+        <rdfs:label>Includes bibliographical references.</rdfs:label>
+      </bf:Note>
+    </bf:note>
+    <bf:instanceOf rdf:resource="http://example.org/90000001#Work"/>
+  </bf:Instance>
+</rdf:RDF>
