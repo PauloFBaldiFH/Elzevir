@@ -381,6 +381,10 @@ pub(super) static WORK: Entity = Entity {
         .optional(),
         Field::new("summary", "staff-fields-summary", Kind::Text).optional(),
         Field::new("audience", "staff-fields-audience", Kind::Text).optional(),
+        Field {
+            source: Source::Thesis,
+            ..Field::new("thesis", "studio-field-thesis", Kind::YesNo)
+        },
         Field::new("instance_count", "studio-instance-count", Kind::Number).rows(&["instances"]),
         item_count(&["instances", "items"]),
         withdrawn_count(&["instances", "items"]),

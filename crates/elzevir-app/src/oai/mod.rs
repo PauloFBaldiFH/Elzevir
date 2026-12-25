@@ -24,9 +24,9 @@ pub use response::marcxml_element;
 pub use response::{Answer, respond};
 pub(crate) use response::{dc_element, escape};
 pub use sets::{
-    MAX_SET_DESCRIPTION, MAX_SET_NAME, MAX_SETS, MAX_SPEC, OaiSet, OaiSetCommand, OaiSetFields,
-    OaiSetId, OaiSetRefresh, OaiSetRefusal, OaiSetStore, SetFinder, SetReader, SetsNotRead,
-    is_spec,
+    MAX_SET_DESCRIPTION, MAX_SET_NAME, MAX_SETS, MAX_SPEC, OaiSet, OaiSetCommand, OaiSetEditor,
+    OaiSetError, OaiSetFields, OaiSetId, OaiSetRefresh, OaiSetRefusal, OaiSetStore, SetFinder,
+    SetReader, SetsNotRead, is_spec,
 };
 
 /// `[oai]` of `elzevir.toml`, checked.

@@ -220,6 +220,17 @@ prefs-view-hint = O cadastro do leitor, a lista de leitores e o catálogo. Alt+Z
 prefs-view-standard = Cada tela como de costume
 prefs-view-compact = Abrir compactas
 prefs-view-full = Abrir completas
+prefs-language = Língua da área da equipe
+prefs-language-library = A da biblioteca ({ $language })
+prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e fornecedores, em papel ou por e-mail, continua na língua da biblioteca.
+prefs-sound = Sons do balcão
+prefs-sound-none = Sem som
+prefs-sound-attention = Só para o que pede atenção
+prefs-sound-every = Para o que pede atenção, e outro para o que deu certo
+prefs-sound-hint = Para quem lê códigos de barras sem olhar para a tela. O que o som diz está sempre escrito também.
+prefs-sound-try = Ouvir os sons
+prefs-sound-played = Primeiro o do que deu certo, depois o de atenção. Se você não ouviu nada, confira o volume deste computador.
+prefs-sound-blocked = Este navegador não deixou a página tocar som. Permita o som para este endereço nas configurações do navegador.
 prefs-save = Salvar minhas preferências
 prefs-saved = Suas preferências foram salvas.
 prefs-changed = Suas preferências foram salvas em outra janela ou em outro computador depois que esta página abriu. O que você escolheu continua aqui: salve de novo para pôr no lugar da outra.
@@ -4538,6 +4549,10 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-harvest-sets-about = Coleta por outros catálogos
+trail-harvest-sets-added = Conjunto “{ $name }” ({ $spec }) criado, com a busca { $search }
+trail-harvest-sets-changed = Conjunto “{ $name }” ({ $spec }) salvo, com a busca { $search }
+trail-harvest-sets-deleted = Conjunto “{ $name }” apagado
 trail-opac-rules-about = O que o público não vê
 trail-opac-rules-back = Voltar às regras
 trail-opac-rules-save = { $count ->
@@ -5355,6 +5370,19 @@ opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida �
 opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
+opac-cite = Citar
+opac-cite-list = Citar estes títulos
+opac-cite-title = Citar
+opac-cite-back = Voltar ao registro
+opac-cite-back-list = Voltar à lista
+opac-cite-copy-all = Copiar todas
+opac-cite-copy-failed = O navegador não deixou copiar o texto. Selecione-o e copie à mão.
+opac-cite-check = Feita a partir do registro da biblioteca. Confira com a obra antes de entregar o seu texto.
+opac-cite-files = Arquivos para gerenciadores de referências
+opac-cite-left-out = { $count ->
+    [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
+   *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
+}
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
@@ -5799,7 +5827,31 @@ draft-tie-title = Só o título é igual:
 draft-bring-instance = Só a Instância, nesta Obra
 draft-bring-expression = Como outra Obra desta família
 draft-under-work = Nova Instância da Obra “{ $work }”, que não muda.
+draft-left-out = Não veio, porque este catálogo não tem lugar para isso: { $properties }. O registro recebido fica guardado.
 draft-keys = As setas percorrem os registros. 1 traz a Obra e a Instância; 2, só a Instância para a Obra que este catálogo tem.
+draft-compare = Comparar e completar
+draft-beside = Os dois registros lado a lado
+draft-beside-work = Obra
+draft-beside-instance = Instância
+draft-beside-stored = Este catálogo
+draft-beside-found = Registro encontrado
+draft-beside-standing = Comparação
+draft-beside-equal = Igual
+draft-beside-here = Só neste catálogo
+draft-beside-there = Só no registro encontrado
+draft-beside-different = Diferente
+draft-beside-adds = pode ser acrescentado
+draft-beside-nothing = O registro encontrado não tem nada a acrescentar aqui.
+draft-mark-all = Marcar tudo o que pode ser acrescentado
+draft-complete-work = Acrescentar à Obra as partes marcadas
+draft-complete-instance = Acrescentar à Instância as partes marcadas
+draft-complete-done = Acrescentado. O que já estava guardado continua lá.
+draft-complete-none = Nenhuma parte está marcada. Próximo passo: marque ao menos uma caixa desta tabela.
+draft-complete-nothing = As partes marcadas não têm nada a acrescentar. Próximo passo: compare de novo.
+draft-complete-stale = Alguém mudou este registro nesse meio tempo, e nada foi acrescentado. A tabela já mostra como ele está. Próximo passo: marque as partes de novo.
+draft-complete-failed = O sistema não respondeu, e nada foi acrescentado. Próximo passo: tente de novo.
+draft-complete-unsaved = Há partes marcadas que ainda não foram acrescentadas. Aperte Esc de novo para fechar sem acrescentar.
+draft-items = Abrir os exemplares em seguida, prontos para ler o código de barras
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.
 authority-see-from = Variantes:
@@ -6305,6 +6357,26 @@ import-pg-empty = Campos vazios
 import-pg-large-objects = Objetos grandes não lidos
 import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
+import-dump-file = Dump de banco de dados
+import-dump-open = Ver as tabelas do dump
+import-dump-help = Um dump de banco de dados tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
+import-dump-title = Tabelas do dump
+import-dump-choose-help = Marque as tabelas que você quer. Em cada uma, marque as colunas que devem ficar de fora, como senhas e imagens. As tabelas escolhidas viram um novo conjunto de fontes, e o dump continua como está.
+import-dump-total = Tabelas no dump: { $count }
+import-dump-leave-out = Colunas que ficam de fora
+import-dump-columns = Colunas: { $count }
+import-dump-partial = falta em algumas linhas, por isso precisa ficar de fora
+import-dump-unnamed = O dump não diz os nomes das colunas desta tabela, por isso ela não pode ser usada.
+import-dump-empty = Este dump não tem tabelas.
+import-dump-stage = Criar conjunto de fontes com estas tabelas
+import-dump-choose = Nenhuma tabela foi marcada. Marque pelo menos uma.
+import-dump-too-many = Um conjunto de fontes aceita até 64 tabelas. Marque menos e crie outro conjunto com as restantes.
+import-dump-refused = O conjunto não foi criado, e o que você marcou continua aqui. Os detalhes dizem que tabela, coluna e linha foram recusadas. A seguir: marque essa coluna para ficar de fora ou desmarque a tabela.
+import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL e traga-o de novo se estiver cortado.
+import-dump-kept = O dump ainda está guardado
+import-dump-kept-help = As tabelas escolhidas já estão neste conjunto. Se você não precisa de outra tabela, pode apagar o conjunto que guarda o dump, com estes arquivos:
+import-dump-remove = Apagar o dump
+
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
 import-source-stage = Preparar conjunto de fontes
@@ -6357,6 +6429,11 @@ import-propose-parent = Aponta para
 import-propose-by = Decidido por
 import-propose-by-you = Você
 import-propose-by-values = Os valores
+import-propose-by-source = O dump
+import-propose-primary = Chaves primárias declaradas pelo dump
+import-propose-declared = declarada pelo dump
+import-propose-disagreements = O dump e os valores discordam
+import-propose-disagreements-help = O dump declara que estas colunas apontam para uma tabela, e os valores apontam para outra. Escolha a certa ou deixe sem decidir.
 import-propose-with-orphans = Referências com linhas que não encontram nada. Declare-as no texto da receita se confirmar.
 import-propose-orphans = Linhas que não encontram nada
 import-propose-orphan-values = Valores que não encontram nada
@@ -7025,6 +7102,7 @@ studio-relation-related-work = Obra relacionada
 studio-many-instances = Instâncias
 studio-many-assignments = Obras com este assunto
 studio-field-has-items = Tem exemplares
+studio-field-thesis = Tese, dissertação ou trabalho de conclusão
 studio-field-has-works = Tem obras
 studio-field-has-contributions = Creditado em uma obra
 studio-field-has-assignments = Usado em uma obra
@@ -7441,6 +7519,7 @@ studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muit
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-record-batch = Alterar registros em lote
 studio-send-library-list = Adicionar a uma lista da biblioteca
+studio-send-record-deletion = Apagar registros em lote
 studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
@@ -7844,6 +7923,15 @@ studio-ready-group-items = Exemplares
 studio-ready-group-loans = Empréstimos
 studio-ready-group-loans-patrons = Empréstimos, com o leitor
 studio-ready-group-patrons = Leitores
+studio-ready-group-census = Censo da Educação Superior (Inep), biblioteca
+studio-ready-group-census-note = Seguem o manual de 2025 do módulo IES. No dia de referência, responda 31 de dezembro do ano do Censo; nos empréstimos, 1º de janeiro e 31 de dezembro. Rode primeiro os títulos a conferir: o que aparece ali não entra em nenhuma das contagens. Assentos, leitores treinados, empréstimos entre bibliotecas e comutação não são registrados no Elzevir: preencha à mão.
+studio-ready-census-day = Dia de referência
+studio-ready-census-printed-books = Censo: títulos de livros impressos
+studio-ready-census-printed-serials = Censo: títulos de periódicos impressos
+studio-ready-census-other-titles = Censo: títulos de outros materiais
+studio-ready-census-online-titles = Censo: títulos eletrônicos
+studio-ready-census-home-loans = Censo: empréstimos domiciliares
+studio-ready-census-titles-to-check = Censo: títulos a conferir antes de contar
 studio-ready-works-by-number = Obras em um intervalo de números
 studio-ready-publication-years = Publicações entre dois anos
 studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
@@ -9690,10 +9778,11 @@ contents-none-areas = Nenhuma entrada de área ainda. Uma entrada de área é um
 contents-new-block-title = Nova entrada de área
 contents-edit-block-title = Editar entrada de área
 contents-field-place = Lugar
-contents-place-hint = O rodapé e os lugares de entrada mostram só blocos para todas as bibliotecas.
+contents-place-hint = O rodapé, os lugares de entrada e a busca sem resultado mostram só blocos para todas as bibliotecas. Num bloco da busca sem resultado, {"{words}"} vira o que o leitor procurou, no texto ou no endereço de um link.
 contents-place-opac-home = Início do OPAC, abaixo do mural
 contents-place-opac-footer = Rodapé de todas as páginas do OPAC
 contents-place-opac-sign-in = Entrada do leitor no OPAC
+contents-place-opac-no-results = Busca do OPAC sem resultado
 contents-place-staff-home = Início da equipe, abaixo do mural
 contents-place-staff-sign-in = Página de entrada da equipe
 contents-place-routing-slip = Guia de circulação de periódicos
@@ -10188,6 +10277,25 @@ staff-report-branch-gone = Uma unidade do formulário não existe mais; as outra
 missed-title = Buscas sem resultado
 missed-intro = O que o público procurou no catálogo e não achou. Um termo daqui pode ser um livro a comprar, outro nome de um assunto que a biblioteca tem, ou ruído.
 missed-limits = Não fica registrado quem procurou. Termos procurados uma única vez e números que parecem documento ou telefone nunca aparecem. Uma busca do último quarto de hora pode ainda não estar aqui, e se perde se faltar energia.
+missed-kept = Tudo fica guardado por { $value } e depois é apagado.
+missed-kept-nothing = A biblioteca escolheu não guardar estas buscas: nada é contado.
+missed-kept-change = Mudar o prazo
+choice-missed-search-days = Por quantos dias ficam guardadas as buscas do público sem resultado?
+choice-missed-search-days-search = opac, portal, busca, nada encontrado, sem resultado, termos, dias, prazo, guardar, retenção, privacidade
+choice-missed-search-days-no-origin = O Koha não tem preferência para isto: ele não conta as buscas que não acham nada.
+missed-days-hint = De 0 a 365. Zero não conta nada e apaga o que havia. Os termos marcados como ruído são esquecidos no mesmo prazo.
+missed-days-none = nenhum dia, nada é contado
+missed-days-unsaved = nada salvo (180 dias, do Elzevir)
+missed-days-source-default = Em vigor: { $value }, do Elzevir. A biblioteca não salvou prazo.
+missed-days-source-library = Em vigor: { $value }, salvo pela biblioteca.
+missed-days-preview = { $count ->
+    [0] nada do que está guardado hoje passou desse prazo.
+    [one] 1 termo tem buscas ou marca além desse prazo, que seriam apagadas.
+   *[other] { $count } termos têm buscas ou marca além desse prazo, que seriam apagadas.
+}
+missed-days-saved = Salvo. A lista já segue o prazo, e o que passou dele é apagado em até quinze minutos.
+missed-days-reset = Voltar a 180 dias
+missed-days-error-days = Nada foi salvo: digite um número de dias de 0 a { $most }.
 missed-period = Período
 missed-period-days = Últimos { $days } dias
 missed-total = { $count ->
@@ -10220,7 +10328,7 @@ missed-counted-again = Volta a ser contado a partir de agora: { $term }.
 missed-pages = Páginas das buscas sem resultado
 missed-back = Buscas sem resultado
 missed-noise-title = Termos marcados como ruído
-missed-noise-intro = Estes termos não são contados. Cada marca termina depois de 180 dias, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
+missed-noise-intro = Estes termos não são contados. Cada marca fica guardada por no máximo { $value }, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
 missed-noise-total = { $count ->
     [0] Nenhum termo está marcado como ruído.
     [one] 1 termo
@@ -10521,6 +10629,41 @@ delete-selection-left = { $count ->
     [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
+delete-records-title = Apagar os registros do relatório
+delete-records-confirm = { $count ->
+    [one] Apagar 1 registro
+   *[other] Apagar { $count } registros
+}
+delete-records-kept = { $count ->
+    [one] 1 registro fica
+   *[other] { $count } registros ficam
+}
+delete-records-gone = { $count ->
+    [one] 1 registro do relatório não está mais no acervo.
+   *[other] { $count } registros do relatório não estão mais no acervo.
+}
+delete-records-done = { $count ->
+    [0] Nenhum registro foi apagado
+    [one] 1 registro foi para a lixeira
+   *[other] { $count } registros foram para a lixeira
+}
+delete-records-stayed = { $count ->
+    [one] 1 registro ficou
+   *[other] { $count } registros ficaram
+}
+delete-records-left = { $count ->
+    [one] O acervo parou de responder: 1 registro não foi tentado. Rode o relatório de novo para enviá-lo.
+   *[other] O acervo parou de responder: { $count } registros não foram tentados. Rode o relatório de novo para enviá-los.
+}
+delete-records-changed = Mudou desde a prévia. Rode o relatório de novo antes de apagar.
+delete-records-work-question = Se uma obra ficar sem instâncias, o que acontece com ela?
+delete-records-work-stays = Ela fica, sem instâncias
+delete-records-work-goes = Ela vai junto, e o hub dela fica
+delete-records-work-and-hub-go = Ela vai junto, e também um hub que ficar sem obras
+delete-records-hub-question = Se um hub ficar sem obras, o que acontece com ele?
+delete-records-hub-stays = Ele fica, sem obras
+delete-records-hub-goes = Ele vai junto
+delete-records-bin = Abrir a lixeira
 history-block-deleted = Apagado: { $block }
 
 # Desfazer uma alteração (docs/specs/catalog/undo.md)
@@ -11331,6 +11474,7 @@ sources-charset-hint = Mude só quando os acentos saírem errados.
 sources-url = Endereço
 sources-version = Versão do SRU
 sources-schema = Esquema do registro
+sources-schema-hint = O comum é “marcxml”. Para registros em BIBFRAME, escreva o nome que este servidor dá, como “bibframe2” ou “lc_bf_instance”.
 sources-indexes = Índices de busca
 sources-indexes-hint = Como este servidor chama cada campo da busca, por exemplo “bath.isbn”. Um campo em branco é procurado no índice de qualquer campo.
 sources-attributes = Atributos de busca
@@ -12041,6 +12185,58 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Coleta por outros catálogos
+harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
+harvest-sets-address = Os outros catálogos coletam por este endereço:
+harvest-sets-off = Ninguém pode coletar agora: o servidor de coleta está desligado na configuração do servidor (a seção [oai] do elzevir.toml). Os conjuntos ficam guardados e passam a ser oferecidos quando ele for ligado.
+harvest-sets-total = { $count ->
+        [0] Nenhum conjunto ainda. Sem conjuntos, só o catálogo inteiro é oferecido.
+        [one] { $count } conjunto
+       *[other] { $count } conjuntos
+    }
+harvest-sets-new = Novo conjunto
+harvest-sets-one = Conjunto { $name }
+harvest-sets-back = Voltar aos conjuntos
+harvest-sets-name = Nome
+harvest-sets-spec = Código do conjunto (setSpec)
+harvest-sets-spec-hint = Os outros catálogos pedem o conjunto por este código. Use letras sem acento, números, hífen e sublinhado; dois-pontos põem um conjunto dentro de outro, como em teses:direito. Mudar o código interrompe quem já coleta o conjunto.
+harvest-sets-source = O que ele tem
+harvest-sets-other = Outra busca, escrita no campo seguinte
+harvest-sets-source-saved = Buscas salvas
+harvest-sets-search = Outra busca do OPAC
+harvest-sets-source-hint = Escolha na lista, ou deixe “Outra busca” e cole o endereço de uma busca feita no OPAC. Uma busca salva que o OPAC não consegue fazer inteira não aparece na lista.
+harvest-sets-description = Descrição (opcional)
+harvest-sets-description-hint = Para quem coleta: o que o conjunto tem e a quem interessa.
+harvest-sets-now = Registros agora
+harvest-sets-count = { $count ->
+        [0] Nenhum registro
+        [one] { $count } registro
+       *[other] { $count } registros
+    }
+harvest-sets-stopped = O OPAC já não faz esta busca inteira, por isso o conjunto parou de acompanhar o catálogo. Abra-o e escolha de novo.
+harvest-sets-preview = Ver quantos registros
+harvest-sets-previewed = { $count ->
+        [0] Ainda não foi salvo. Nenhum registro estaria neste conjunto agora.
+        [one] Ainda não foi salvo. { $count } registro estaria neste conjunto agora.
+       *[other] Ainda não foi salvo. { $count } registros estariam neste conjunto agora.
+    }
+harvest-sets-see = Ver no OPAC
+harvest-sets-saved = Conjunto salvo. A próxima coleta já o encontra.
+harvest-sets-deleted = Conjunto apagado. Os registros dele continuam no catálogo.
+harvest-sets-delete = Apagar este conjunto
+harvest-sets-delete-warning = Os outros catálogos não poderão mais pedir este conjunto, e o protocolo não tem como avisá-los. Nenhum registro é apagado do catálogo.
+harvest-sets-delete-confirm = Apagar o conjunto
+harvest-sets-error-spec = Nada foi salvo: o código tem de 1 a { $limit } caracteres, só letras sem acento, números e - _ . ! ~ * ' ( ), com dois-pontos entre os níveis.
+harvest-sets-error-taken = Nada foi salvo: outro conjunto já tem o código { $spec }. Escolha outro.
+harvest-sets-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+harvest-sets-error-description = Nada foi salvo: a descrição tem { $given } caracteres, e o máximo é { $limit }.
+harvest-sets-error-empty = Nada foi salvo: diga o que o conjunto tem. Escolha na lista, ou escreva outra busca.
+harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira, ou ela encontra o catálogo todo, e o conjunto teria mais do que você escolheu. Escolha na lista, ou faça a busca no OPAC e cole o endereço dela.
+harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
+harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
+harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê

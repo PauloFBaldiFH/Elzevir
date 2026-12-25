@@ -62,7 +62,7 @@ pub(crate) type Opened = (Live<PatronIdentity>, Arc<dyn PatronLists>);
 
 /// The signed-in patron and the lists, or the answer that ends the request: 404 while the
 /// library keeps no lists, the sign-in page without a session (item 15).
-fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let Some(lists) = state.patron_lists.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };

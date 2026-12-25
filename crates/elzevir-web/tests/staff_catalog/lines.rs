@@ -61,7 +61,7 @@ impl DraftSource for Casmurro {
         "Dom Casmurro".clone_into(&mut found.instance.title);
         "Dom Casmurro".clone_into(&mut found.work_title);
         found.languages = vec![self.0.to_owned()];
-        let record = bibframe_to_marc(&found, None);
+        let record = bibframe_to_marc(&found, None).into();
         Some(SourceResult {
             source: "Exemplo".to_owned(),
             outcome: SourceOutcome::Found {
@@ -184,4 +184,50 @@ async fn a_translation_is_offered_as_another_work_of_the_family() {
     let form = body(form).await;
     assert!(form.contains(r#"value="Dom Casmurro""#), "{form}");
     assert!(form.contains("Draft from Exemplo"), "{form}");
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 25 to 25b and 29.
+#[tokio::test]
+async fn the_marked_parts_complete_the_stored_work() {
+    let (app, editor, ana, answer) = casmurro("por").await;
+    let offered = answer
+        .split_once(r#"data-action="draft-compare""#)
+        .unwrap()
+        .1;
+    let draft = attribute(offered, "data-draft");
+    let comparison = attribute(offered, "data-comparison");
+    assert_eq!(comparison, "/equipe/acervo/instancia/10/comparar?so=obra");
+    let uri = format!("{comparison}&rascunho={draft}");
+    let bia = signed_in_as(&app, "bia").await;
+    let refused = send(&app, get(&uri, Some(&bia), None)).await;
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    let page = body(send(&app, get(&uri, Some(&ana), None)).await).await;
+    assert!(page.contains(r#"data-block="work""#), "{page}");
+    assert!(
+        !page.contains(r#"data-block="instance""#),
+        "another edition: {page}"
+    );
+    let whole = uri.replace("so=obra&", "");
+    let page = body(send(&app, get(&whole, Some(&ana), None)).await).await;
+    assert!(page.contains(r#"data-block="instance""#), "{page}");
+    let gone = whole.replace(draft, "nope");
+    let gone = send(&app, get(&gone, Some(&ana), None)).await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+
+    // What the record found lacks is only here, and nothing is offered for it.
+    assert!(page.contains("Only in this catalog"), "{page}");
+    let uri = "/equipe/acervo/instancia/10/completar";
+    let token = page_token(&app, &ana).await;
+    let before = editor.0.lock().unwrap().len();
+    let nothing = serde_json::json!({"draft": draft, "block": "work", "version": 1,
+        "parts": ["title", "price"]});
+    for (sent, says) in [
+        (nothing.to_string(), "draft-complete-nothing"),
+        (nothing.to_string().replace(draft, "nope"), "draft-expired"),
+    ] {
+        let refused = send(&app, post_json(uri, Some(&ana), Some(&token), &sent)).await;
+        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(body(refused).await.contains(says));
+    }
+    assert_eq!(editor.0.lock().unwrap().len(), before);
 }
