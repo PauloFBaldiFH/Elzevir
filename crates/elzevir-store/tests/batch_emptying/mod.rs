@@ -2,10 +2,10 @@
 //! What a batch keeps for its undoing goes once the period of the bin is over
 //! (docs/specs/catalog/record-batches.md, items 47 to 50), with fictitious records.
 
-use elzevir_app::editing::{CatalogEditor, Edit};
+use elzevir_app::bin_purge::{Kept, empty_kept};
+use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::record_batches::{
-    EMPTIED_AT_ONCE, RecordBatchCommand, RecordBatchReader, RecordBatchRefusal, empty_batch,
-    undo_all,
+    EMPTIED_AT_ONCE, RecordBatchCommand, RecordBatchReader, RecordBatchRefusal, undo_all,
 };
 use elzevir_domain::catalog::BatchId;
 use jiff::civil::date;
@@ -19,14 +19,16 @@ impl Library {
     /// Empties `batch`, and says in how many transactions.
     fn empty(&self, batch: BatchId) -> usize {
         let mut slices = 0;
-        empty_batch(batch, at(90), |command| {
-            slices += 1;
-            match self.command(command)? {
-                elzevir_app::catalog::CatalogOutput::Batch(slice) => Ok(slice),
-                other => panic!("{other:?}"),
-            }
-        })
-        .map_err(|error: elzevir_app::editing::EditFailed| error)
+        let other = || EditFailed::Unavailable("another result".to_owned());
+        empty_kept(
+            Kept::Batch(batch),
+            at(90),
+            |slice| {
+                slices += 1;
+                self.store.apply(CLERK, slice)
+            },
+            other,
+        )
         .unwrap();
         slices
     }
