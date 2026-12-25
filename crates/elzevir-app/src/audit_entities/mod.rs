@@ -390,7 +390,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             match change {
                 // What a person keeps for themselves changes nothing of the report.
                 C::Favorite(_) | C::Category(_) | C::Share { .. } => touched,
-                C::Give { .. } | C::Shelve(_) | C::Remove { .. } => touched.id(E::Report, *report_id),
+                C::Give { .. } | C::Shelve(_) | C::Remove { .. } | C::Pin { .. } => touched.id(E::Report, *report_id),
             }
             .or(Untouched::Bulk)
         }

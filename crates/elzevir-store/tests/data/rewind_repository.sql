@@ -1,3 +1,5 @@
+-- Undo migration 360 (the reports on the manager's page).
+DROP TABLE report_pins;
 -- Undo migration 359 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;

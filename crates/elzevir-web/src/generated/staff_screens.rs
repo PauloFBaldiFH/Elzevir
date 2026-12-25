@@ -1814,6 +1814,22 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::reports::reads_circulation,
     },
     Screen {
+        route: "/equipe/relatorios/painel",
+        name_key: "report-panel-title",
+        hub: "reports",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "manager",
+            "indicators",
+            "totals",
+            "gestor",
+            "indicadores",
+            "totais",
+        ],
+        allowed: crate::report_studio::runs_reports,
+    },
+    Screen {
         route: "/equipe/relatorios/estudio",
         name_key: "studio-title",
         hub: "reports",
