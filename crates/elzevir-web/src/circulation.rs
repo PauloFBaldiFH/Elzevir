@@ -1708,7 +1708,10 @@ async fn refused_checkout(
         if form.op == "lend" && is_unknown_code(refusal) {
             outcome.desk_record = crate::desk_record_loan::offer(state, session, &code).await;
         }
-        outcome.on_site = on_site && (outcome.found.is_some() || outcome.desk_record.is_some());
+        // The next form carries the boxes of this reading.
+        let offered = outcome.found.is_some() || outcome.desk_record.is_some();
+        outcome.on_site = on_site && offered;
+        outcome.automatic_renewal = form.automatic_renewal.is_some() && offered;
         return Ok(outcome);
     };
     outcome.barcode = code;
