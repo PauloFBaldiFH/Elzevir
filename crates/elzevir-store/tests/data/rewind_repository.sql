@@ -1,3 +1,5 @@
+-- Undo migration 362 (whether accounts start with the sounds of the desk).
+ALTER TABLE staff_settings DROP COLUMN desk_sounds;
 -- Undo migration 361 (the permission to see the patrons of other branches).
 DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
 DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
