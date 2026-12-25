@@ -53,6 +53,7 @@ fn held(data: &Path, statuses: &str, waits: bool) -> (Server, SocketAddr, i64) {
             by_patron: false,
             from: None,
             until: None,
+            note: None,
         })),
     ) else {
         panic!("no hold");

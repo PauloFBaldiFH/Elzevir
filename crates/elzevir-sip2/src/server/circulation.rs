@@ -465,7 +465,7 @@ fn take_back(
         }
         returned.destination = Some(name);
     }
-    if let Some(hold) = done.hold {
+    if let Some(hold) = &done.hold {
         response.alert_type = Some(if hold.pickup == unit { "01" } else { "02" }.to_owned());
         if let HoldMatch::Reserved(id) = hold.found {
             let aside = CirculationCommand::SetHoldAside(HoldAside {

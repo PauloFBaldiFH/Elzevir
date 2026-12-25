@@ -81,6 +81,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod cite_page;
 mod claims_to_look_for;
 mod code_list;
 mod concepts;
@@ -133,6 +134,7 @@ mod gift_accept;
 mod gift_papers;
 mod gift_titles;
 mod gifts;
+mod harvest_sets;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -2635,6 +2637,7 @@ fn content_routes() -> Router<AppState> {
         .merge(own_list_adding::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
+        .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),
@@ -2745,6 +2748,7 @@ fn block_routes() -> Router<AppState> {
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
+        .merge(harvest_sets::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())

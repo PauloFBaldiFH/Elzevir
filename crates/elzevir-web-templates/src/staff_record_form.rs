@@ -339,6 +339,9 @@ pub struct DraftNote {
     pub duplicates: Vec<String>,
     /// The title of the stored Work the new Instance goes under.
     pub work: Option<String>,
+    /// What the record says and this catalog has no place for, by the names of the
+    /// properties (docs/specs/catalog/copy-cataloging.md, item 33c).
+    pub left_out: Option<String>,
 }
 
 /// One source's answer in the capture station (item 5).

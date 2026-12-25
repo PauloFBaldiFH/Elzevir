@@ -42,6 +42,7 @@ fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, i64) {
             pickup: central,
             from: None,
             until: None,
+            note: None,
             at: jiff::Zoned::now(),
             by_patron: false,
         })),
