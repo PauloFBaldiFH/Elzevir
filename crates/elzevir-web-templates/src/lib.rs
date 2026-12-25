@@ -117,6 +117,7 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
+mod staff_order_sheets;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -459,6 +460,9 @@ pub use staff_order_lines::{
     StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_order_sheets::{
+    OrderSheetChoice, SheetColumnField, SheetModelRow, StaffSheetModel, StaffSheetModels,
+};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_past_imports::{

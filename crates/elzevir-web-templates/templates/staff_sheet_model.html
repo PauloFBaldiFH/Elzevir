@@ -1,0 +1,34 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/modelos-de-planilha">{{ t.get("order-sheet-models-back") }}</a></p>
+<h1>{{ title }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<form class="currency-form basket-form" method="post" action="{{ action }}" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <div class="currency-fields">
+    <label class="currency-field vendor-name-field"><span>{{ t.get("order-sheet-model-name") }}</span><input type="text" name="name" value="{{ name }}" maxlength="100" required autocomplete="off"{% if name_refused %} aria-invalid="true"{% endif %}></label>
+    <label class="currency-field"><span>{{ t.get("order-sheet-format") }}</span><select name="format">{% for choice in formats %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  </div>
+  <p class="form-hint" id="order-sheet-columns-hint">{{ t.get("order-sheet-columns-hint") }}</p>
+  <table class="currency-table" aria-describedby="order-sheet-columns-hint">
+    <thead><tr><th scope="col">{{ t.get("order-sheet-column") }}</th><th scope="col">{{ t.get("order-sheet-position") }}</th><th scope="col">{{ t.get("order-sheet-heading") }}</th></tr></thead>
+    <tbody>
+    {% for column in columns %}<tr><th scope="row" id="column-{{ column.name }}">{{ column.label }}</th><td data-label="{{ t.get("order-sheet-position") }}"><span class="currency-field"><input type="number" name="position-{{ column.name }}" value="{{ column.position }}" min="1" max="999" aria-label="{{ t.get_with("order-sheet-position-of", "column", column.label) }}"{% if column.refused %} aria-invalid="true"{% endif %}></span></td><td data-label="{{ t.get("order-sheet-heading") }}"><span class="currency-field"><input type="text" name="heading-{{ column.name }}" value="{{ column.heading }}" maxlength="100" autocomplete="off" aria-label="{{ t.get_with("order-sheet-heading-of", "column", column.label) }}"{% if column.refused %} aria-invalid="true"{% endif %}></span></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+{% if let Some(delete) = delete %}
+<form class="currency-form basket-delete" method="post" action="{{ delete }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <p class="form-hint">{{ t.get("order-sheet-model-delete-hint") }}</p>
+  <div class="currency-buttons"><button type="submit" class="danger">{{ t.get("order-sheet-model-delete") }}</button></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}
