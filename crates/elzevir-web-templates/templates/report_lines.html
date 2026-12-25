@@ -41,6 +41,10 @@
 <label><input type="checkbox" name="csv_semicolon" value="true"{% if csv.semicolon %} checked{% endif %}> {{ t.get("studio-csv-semicolon") }}</label>
 <label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label></fieldset>
 </details>{% endif %}
+{% if let Some(note) = result.sends_note %}<details><summary>{{ t.get("studio-send-title") }}</summary>
+<p id="report-send">{{ note }}</p>
+{% if !result.sends.is_empty() %}<div class="studio-bar" role="group" aria-labelledby="report-send">{% for one in result.sends %}<button name="to" value="{{ one.name }}" formaction="/equipe/relatorios/estudio/lista" formtarget="_blank">{{ one.label }}</button>
+{% endfor %}</div>{% endif %}</details>{% endif %}
 {% if let Some(chart) = result.chart %}{% call drawn(chart, t) %}{% endcall %}{% endif %}
 {% if let Some(opens) = result.opens %}<p>{{ opens }}</p>{% endif %}{% if let Some(apart) = result.apart %}<p>{{ apart }}</p>{% endif %}
 <div class="report-table"><table class="report-lines">

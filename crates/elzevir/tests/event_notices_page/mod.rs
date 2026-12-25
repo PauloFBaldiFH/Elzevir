@@ -140,6 +140,8 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             pickup: desk,
             at,
             by_patron: false,
+            from: None,
+            until: None,
         }),
     ] {
         submit(&store, WriteCommand::Circulation(command));

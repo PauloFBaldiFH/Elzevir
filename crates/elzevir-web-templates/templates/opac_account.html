@@ -82,7 +82,7 @@
   {% for hold in holds %}
     <li>
       <span class="loan-title">{{ hold.title }}</span>
-      <span class="loan-meta">{{ hold.status }} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }}</span>
+      <span class="loan-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }}</span>
       {% match hold.giving_up %}
       {% when HoldGivingUp::Cancel %}
       <form method="post" action="/conta/reservas/{{ hold.id }}/cancelar" class="loan-renew"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("holds-cancel") }}</button></form>

@@ -3,11 +3,17 @@
 
 #[cfg(test)]
 mod account_tests;
+#[cfg(test)]
+mod branch_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
 #[cfg(test)]
 mod corpus;
+#[cfg(test)]
+mod corpus_loan_tests;
+#[cfg(test)]
+mod corpus_loans;
 #[cfg(test)]
 mod corpus_tests;
 #[cfg(test)]
@@ -188,6 +194,19 @@ impl ReportReader for ElzevirStore {
             .export_reader()
             .map_err(|error| RunError::Unavailable(error.to_string()))?;
         run::page(&mut reader, operator, asked, DEADLINE)
+    }
+
+    fn list_records(
+        &self,
+        operator: StaffId,
+        numbered: elzevir_app::reports::compiler::Filled<'_>,
+        most: u64,
+    ) -> Result<elzevir_app::reports::run::Listed, RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::listed(&mut reader, operator, numbered, most, DEADLINE)
     }
 
     fn visit_report(

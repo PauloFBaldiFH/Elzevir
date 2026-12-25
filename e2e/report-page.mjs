@@ -3,7 +3,8 @@
 // a report is built with keys on the page itself, saved, run, opened again, and changed, and
 // what is not finished or is behind another revision is not saved and not lost. What is missing
 // is said on its block, and the blocks run beside themselves without being saved. A report of the
-// form editor opens as blocks, and runs with scripts off. A number of a report opens its rows.
+// form editor opens as blocks, and runs with scripts off. A number of a report opens its rows,
+// and what a report lists goes to the tools that work on many Items and patrons.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -22,7 +23,7 @@ const password = "synthetic-e2e-password";
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-page-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--report-studio"], {
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation", "--patrons", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));
@@ -42,6 +43,16 @@ Object.keys(browsers).forEach((name, place) => {
     JSON.stringify({ version: 1, columns: ["item_id"], filter: { equal: "item_id" } }),
   );
 });
+db.exec(`INSERT INTO patron_categories (id, name, enrolment_months) VALUES (71, 'Adult', 12);
+  INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires)
+    VALUES (1, 'P-1', 'Fictional', 'Ada', 71, 71, '2024-01-01', '2090-01-01'),
+           (2, 'P-2', 'Fictional', 'Bia', 71, 71, '2024-01-01', '2090-01-01');
+  INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (${author}, 71);
+  INSERT INTO report_definitions (id, owner, name, revision) VALUES (${OLD + 22}, ${author}, 'Readers', 1);`);
+db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+  OLD + 22,
+  JSON.stringify({ version: 2, entity: "patron", show: { rows: { columns: [{ field: "name" }] } } }),
+);
 // Two charts of the same prices, one of them of an Item with none.
 ["bars", "lines"].forEach((draw, place) => {
   const summary = { groups: [{ field: "barcode" }], measures: [{ of: { greatest: "price" } }], chart: { draw, measure: 1 } };
@@ -59,6 +70,11 @@ db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUE
     entity: "item",
     show: { summary: { groups: [{ field: "home_branch.name" }], measures: [{ of: { count: "id" }, title: "Copies" }] } },
   }),
+);
+db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, 'Every copy', 1)").run(OLD + 21, author);
+db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+  OLD + 21,
+  JSON.stringify({ version: 2, entity: "item", show: { rows: { columns: [{ field: "barcode" }], order: [{ by: "barcode", descending: true }] } } }),
 );
 db.exec("UPDATE items SET price_cents = 1000 * (2 * id - 1) WHERE id < 3");
 db.close();
@@ -172,6 +188,50 @@ async function numbers(name, page) {
   await beside.close();
   // The blocks and their result are as they were.
   assert.equal(await page.locator("#report-try tbody tr").count(), 1, name);
+}
+
+/** The whole of a report goes to the tools that work on many Items, from a saved report and from
+ * the blocks, with the keyboard. */
+async function sends(name, page) {
+  const press = async (from, ready = "3 Items of the report are ready to go.") => {
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), from.focus().then(() => page.keyboard.press("Enter"))]);
+    await tab.getByRole("status").getByText(ready).waitFor();
+    // The focus is on the only button.
+    await tab.keyboard.press("Enter");
+    return tab;
+  };
+  const own = `${base}/equipe/relatorios/estudio/${OLD + 21}`;
+  await page.goto(`${own}/rodar`);
+  await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  await page.locator("main").getByText("Send the whole result to a tool").click();
+  const batch = await press(page.getByRole("button", { name: "Change or delete in batch" }));
+  await batch.locator("#item-batch-change").waitFor();
+  assert.deepEqual(await batch.locator("tbody th").allTextContents(), ["E-3", "E-2", "E-1"], name);
+  await batch.close();
+
+  await page.goto(`${own}/montar`);
+  await ready(page);
+  await page.getByRole("button", { name: "Run report" }).click();
+  await page.locator("#report-try").getByText("Send the whole result to a tool").click();
+  const labels = await press(page.locator("#report-try").getByRole("button", { name: "Add to a label batch" }));
+  await labels.waitForURL(/etiquetas\/lotes\/adicionar/);
+  assert.deepEqual(await labels.locator("main input[name=item]").evaluateAll((all) => all.map((one) => one.value)), ["3", "2", "1"], name);
+  await labels.close();
+  assert.equal(await page.locator("#report-try tbody tr").count(), 3, name);
+
+  // Patrons go to the batch that changes them, which opens with them chosen.
+  await page.goto(`${base}/equipe/relatorios/estudio/${OLD + 22}/rodar`);
+  await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  await page.locator("main").getByText("Send the whole result to a tool").click();
+  const patrons = await press(page.getByRole("button", { name: "Change patrons in batch" }), "2 patrons of the report are ready to go.");
+  const chosen = patrons.getByRole("radio", { name: "2 patrons sent by another page" });
+  await chosen.waitFor();
+  assert.ok(await chosen.isChecked(), name);
+  await patrons.getByLabel("New end", { exact: false }).first().fill("2091-01-01");
+  await patrons.keyboard.press("Enter");
+  await patrons.getByRole("button", { name: "Change 2 patrons" }).waitFor();
+  assert.ok(await chosen.isChecked(), name);
+  await patrons.close();
 }
 
 async function run(name) {
@@ -337,6 +397,7 @@ async function run(name) {
 
     await charts(name, page);
     await numbers(name, page);
+    await sends(name, page);
     await old(name, page, browser);
     await context.close();
     return wrong;

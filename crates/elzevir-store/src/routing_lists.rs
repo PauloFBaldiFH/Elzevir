@@ -90,9 +90,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<Wr
         RoutingChange::PlaceHolds { at } => {
             // Printing changes the holds, not the list, so its version stays.
             output.row_version = version;
-            let policy = tx.circulation_policy()?;
-            output.holds =
-                crate::routing_holds::place(connection, subscription, &list, (at, &policy))?;
+            output.holds = crate::routing_holds::place(tx, subscription, &list, at)?;
             return Ok(WriteOutput::RoutingLists(output));
         }
         RoutingChange::Delete => {
