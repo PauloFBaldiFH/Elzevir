@@ -830,7 +830,9 @@ pub(crate) async fn basket_page_of(
         && state.order_mail.is_some()
         && lines.as_ref().is_some_and(|lines| !lines.is_empty()))
     .then(|| crate::basket_order_mail::send_order_of(stored.id));
-    let sheet = match crate::order_sheets::choice(state, &opened.session, &action).await {
+    let comes_back = new_line.is_some();
+    let sheet = match crate::order_sheets::choice(state, &opened.session, &action, comes_back).await
+    {
         Ok(sheet) => sheet,
         Err(response) => return *response,
     };
