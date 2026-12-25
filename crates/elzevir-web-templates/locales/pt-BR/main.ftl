@@ -7154,6 +7154,7 @@ studio-send-patron-cards = Adicionar a um lote de carteirinhas
 studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muitas reservas de uma vez. Cada uma se altera na ficha do título ou no cadastro do leitor.
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-record-batch = Alterar registros em lote
+studio-send-library-list = Adicionar a uma lista da biblioteca
 studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
@@ -7865,6 +7866,8 @@ library-list-join-close = Fechar
 library-list-join-apply = Adicionar
 library-list-join-failed = Não foi possível salvar a lista. Tente de novo.
 library-list-join-open = Abrir a lista
+library-list-adding-existing = Adicionar a uma lista que já existe
+library-list-adding-hint = Um título que já está na lista continua onde está. Cabem até 5.000 títulos em uma lista. Uma lista nova só aparece no OPAC depois de publicada.
 library-list-join-done = { $count ->
     [0] A lista "{ $name }" está vazia.
     [one] A lista "{ $name }" agora tem um título.
