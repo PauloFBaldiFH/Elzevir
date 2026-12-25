@@ -553,7 +553,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CalendarFirstDayOfWeek` | `0` | Planned choice (`W4-08`): The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person. |
 | `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
 | `OPACLanguages` | `en` | Interface: The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23). |
-| `StaffInterfaceLanguages` | `en` | Planned choice (`W4-08`): The staff interface has one language for everyone. Each account keeps its own with this card. |
+| `StaffInterfaceLanguages` | `en` | Interface: Each account reads the staff interface in the language it chooses on "My preferences", among all those the interface is written in, and starts in the library's, the one of elzevir.toml (docs/specs/interface/account-preferences.md, items 27 to 29). |
 | `TimeFormat` | `24hr` | Interface: The form of the times is chosen on the page Appearance (written-forms.md). The switch brings it (language.md, item 24). |
 | `TranslateNotices` | `0` | Interface: Each patron chooses the language of the messages while the OPAC offers more than one, and the library writes a text for each (notice-language.md). The switch reads the preference to decide whether the patrons' languages and the letters of a language come (language.md, items 26 and 27). |
 | `alphabet` | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | Interface: The mode "browse" starts at any text typed (advanced-search.md, item 58), so there is no row of letters to define. |
@@ -709,7 +709,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacLangSelectorMode` | `both` | Interface: Where visitors change the language is chosen on the page Appearance: in the bar, at the foot or both (language.md, item 15). The switch brings it with the languages (item 23). |
 | `OpacLocationBranchToDisplay` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
 | `OpacLocationOnDetail` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
-| `OpacMaintenance` | `0` | Planned choice (`W4-07`): While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first. |
+| `OpacMaintenance` | `0` | Policy choice: `opac.portal.maintenance` of data/elzevir/policy-choices.json (docs/specs/opac/maintenance.md), set under Administration > Policy choices. The switch does not bring an OPAC that Koha kept closed; it brings the text of OpacMaintenanceNotice. |
 | `OpacMaxItemsToDisplay` | `50` | Fixed behavior: The copies of the edition are all on its page. A list that stops at a number would hide the copy that is on the shelf. |
 | `OpacMetaDescription` | (empty) | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |
 | `OpacMetaRobots` | `noindex,nofollow` | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |
@@ -962,7 +962,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ReportsExportFormatODS` | `1` | Interface: Reports always offer ODS beside CSV, TSV, JSON and XLSX (reports.md). |
 | `ReportsExportLimit` | (empty) | Fixed behavior: A report has a limit of size for each file, and says so when it is reached (reports.md). The limit protects the server, and a report that needs fewer rows says how many. |
 | `StaffHighlightedWords` | `1` | Fixed behavior: The words searched are not marked, and the editions that answered the search are (listing.md, item 13). A record is also found by the stem of a word or a variant form of a name, which marking the typed text would hide. |
-| `StaffLangSelectorMode` | `footer` | Planned choice (`W4-08`): The staff interface has one language for everyone. Each account keeps its own with this card. |
+| `StaffLangSelectorMode` | `footer` | Interface: The language is chosen on "My preferences", in the menu of the account, and follows it to any computer (docs/specs/interface/account-preferences.md, item 27), so no place on the page is set aside for a selector. |
 | `TwoFactorAuthentication` | `disabled` | Planned choice (`U-02`): Staff sign in with a password only, with a growing wait after wrong ones (staff-profiles.md, item 22). The card brings the second factor, required by profile if the institution wants. |
 | `UseWYSIWYGinSystemPreferences` | `0` | Platform: It is an editor of HTML inside Koha's list of preferences. No choice here is written in HTML. |
 | `XSLTDetailsDisplay` | `default` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
