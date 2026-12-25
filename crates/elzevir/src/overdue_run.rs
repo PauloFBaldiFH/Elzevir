@@ -101,6 +101,7 @@ pub(crate) async fn retain(
                     kept: count(applied.kept),
                     suggestions: count(applied.suggestions),
                     donors: count(applied.donors),
+                    report_results: count(applied.report_results),
                 },
             );
         }
@@ -109,7 +110,8 @@ pub(crate) async fn retain(
             + applied.anonymized
             + applied.waiting
             + applied.suggestions
-            + applied.donors;
+            + applied.donors
+            + applied.report_results;
         TaskEnd::done(count(handled)).leaving(count(applied.kept))
     } else {
         logging::emit(instance, Event::RetentionFailed);

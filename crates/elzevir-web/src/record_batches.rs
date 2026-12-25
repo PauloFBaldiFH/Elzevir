@@ -195,7 +195,9 @@ impl Which {
         {
             return Some(Vec::new());
         }
-        let params = CatalogParams::from_pairs(&self.0).narrowed(state).ok()?;
+        let params = CatalogParams::from_pairs(&self.0, state.has_repository())
+            .narrowed(state)
+            .ok()?;
         let query = params.asked();
         if query.is_plain() {
             let Some(list) = params.work_list(state, session) else {

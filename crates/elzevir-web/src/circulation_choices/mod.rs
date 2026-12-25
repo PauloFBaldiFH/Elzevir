@@ -219,6 +219,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::NextServices => {
             return t.get_with("choice-preview-next-services", "value", &shown_value);
         }
+        Impact::KeptReports { now, over } => {
+            return t.get_numbers(
+                "choice-preview-kept-reports",
+                &[("now", now), ("over", over)],
+            );
+        }
         Impact::PatronsToTell { day, ending, told } => {
             return t.get_texts(
                 "choice-preview-expiry-notice",
@@ -432,6 +438,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
         ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
+        ChoiceKey::Maintenance => rows.opac.maintenance.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -468,6 +475,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::DefaultEndAfter => row.default_hold_end_after.is_some(),
         ChoiceKey::DefaultEndUnit => row.default_hold_end_unit.is_some(),
         ChoiceKey::LaterDay => row.holds_for_later_day.is_some(),
+        ChoiceKey::TerminalHoldsWait => row.terminal_holds_wait.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
@@ -548,6 +556,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
         ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
+        ChoiceKey::KeptPatronReports => row.kept_patron_reports.is_some(),
+        ChoiceKey::KeptReports => row.kept_reports.is_some(),
         ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
         ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
         ChoiceKey::LoanCountFields => row.loan_count_fields.is_some(),

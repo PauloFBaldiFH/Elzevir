@@ -10,7 +10,9 @@ pub mod explanation;
 pub mod file;
 pub mod guided;
 pub mod institution;
+pub mod kept;
 pub mod model;
+pub mod panel;
 pub mod projections;
 pub mod questions;
 pub mod ready;
@@ -263,7 +265,7 @@ pub struct ReturnLine {
 pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
-pub trait ReportReader: Send + Sync {
+pub trait ReportReader: kept::KeptReports {
     /// One page of a block report with its total, both from one snapshot, as this operator
     /// may read it now.
     ///
@@ -338,6 +340,19 @@ pub trait ReportReader: Send + Sync {
         definition: &studio::Definition,
         amount: elzevir_domain::acquisitions::amount::Amount,
     ) -> Result<Option<catalog::FundOrders<studio::Preview>>, ReportError>;
+
+    /// The reports pinned to the manager's page, by name, whoever pinned them.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn pinned_reports(&self) -> Result<Vec<panel::Pinned>, ReportError>;
+
+    /// The reports of the institution that the manager's page can show and does not show at
+    /// their current revision, by name.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn reports_to_pin(&self) -> Result<Vec<panel::Offered>, ReportError>;
 
     /// Assigned circulation desks available to this Studio operator.
     ///

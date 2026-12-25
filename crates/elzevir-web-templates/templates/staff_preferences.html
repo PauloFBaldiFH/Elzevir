@@ -2,6 +2,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("prefs-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-sound.js"></script>{% endblock %}
 {% block content %}
 <div class="content-form my-navigation">
 <h1>{{ t.get("prefs-title") }}</h1>
@@ -21,6 +22,13 @@
   <label for="prefs-view">{{ t.get("prefs-view") }}</label>
   <select id="prefs-view" name="vista" aria-describedby="prefs-view-hint"><option value="">{{ t.get("prefs-view-standard") }}</option><option value="compact"{% if opening_view == "compact" %} selected{% endif %}>{{ t.get("prefs-view-compact") }}</option><option value="full"{% if opening_view == "full" %} selected{% endif %}>{{ t.get("prefs-view-full") }}</option></select>
   <p class="form-hint" id="prefs-view-hint">{{ t.get("prefs-view-hint") }}</p>
+  <label for="prefs-language">{{ t.get("prefs-language") }}</label>
+  <select id="prefs-language" name="lingua" aria-describedby="prefs-language-hint"><option value="">{{ t.get_with("prefs-language-library", "language", library_language) }}</option>{% for (tag, name, chosen) in languages %}<option value="{{ tag }}" lang="{{ tag }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+  <p class="form-hint" id="prefs-language-hint">{{ t.get("prefs-language-hint") }}</p>
+  <label for="prefs-sound">{{ t.get("prefs-sound") }}</label>
+  <select id="prefs-sound" name="som" aria-describedby="prefs-sound-hint"><option value="">{{ t.get("prefs-sound-none") }}</option><option value="attention"{% if sound == "attention" %} selected{% endif %}>{{ t.get("prefs-sound-attention") }}</option><option value="every"{% if sound == "every" %} selected{% endif %}>{{ t.get("prefs-sound-every") }}</option></select>
+  <p class="form-hint" id="prefs-sound-hint">{{ t.get("prefs-sound-hint") }}</p>
+  <p class="sound-try" data-sound-try data-played="{{ t.get("prefs-sound-played") }}" data-blocked="{{ t.get("prefs-sound-blocked") }}" hidden><button type="button" class="tool-btn">{{ t.get("prefs-sound-try") }}</button> <span role="status"></span></p>
   <div class="form-actions">
     <button type="submit">{{ t.get("prefs-save") }}</button>
     <button type="submit" name="padrao" value="1" class="tool-btn">{{ t.get("nav-reset") }}</button>

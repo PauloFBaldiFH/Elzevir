@@ -512,6 +512,9 @@ pub struct RetentionApplied {
     pub suggestions: usize,
     /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
     pub donors: usize,
+    /// Results of reports deleted at the end of their validity
+    /// (docs/specs/operations/reports.md, "Kept results", item 5).
+    pub report_results: usize,
 }
 
 /// What a patron command returns.

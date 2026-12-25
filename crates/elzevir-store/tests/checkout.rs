@@ -619,6 +619,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             local_use: false,
             repeats: None,
             status: None,
+            place: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

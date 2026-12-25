@@ -76,6 +76,42 @@
   </form>
   {% endif %}
 </section>
+<section aria-labelledby="lugares">
+  <h2 id="lugares">{{ t.get("shelf-rule-title") }}</h2>
+  <p class="form-hint">{{ t.get("shelf-rule-hint") }}</p>
+  {% if shelves.lines.is_empty() %}<p>{{ t.get("shelf-rule-empty") }}</p>{% else %}
+  <table class="registry-table">
+    <thead><tr><th scope="col">{{ t.get("desk-status-moment") }}</th><th scope="col">{{ t.get("shelf-rule-branch") }}</th><th scope="col">{{ t.get("shelf-rule-from") }}</th><th scope="col">{{ t.get("shelf-rule-to") }}</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for line in shelves.lines %}
+    <tr>
+      <td>{{ line.moment_name }}</td>
+      <td>{{ line.branch_name }}</td>
+      <td>{{ line.items_name }}</td>
+      <td>{{ line.to_name }}</td>
+      <td>{% if shelves.locked.is_none() %}<form method="post" action="/equipe/circulacao/situacoes/lugares">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="momento" value="{{ line.moment }}">
+        <input type="hidden" name="de" value="{{ line.items }}">
+        <input type="hidden" name="remove" value="1">
+        <button type="submit" class="quiet" aria-label="{{ t.get("desk-status-remove") }}: {{ line.moment_name }}, {{ line.branch_name }}, {{ line.items_name }}">{{ t.get("desk-status-remove") }}</button>
+      </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if shelves.locked.is_none() %}
+  <form method="post" action="/equipe/circulacao/situacoes/lugares" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("desk-status-moment") }} <select name="momento"{% if shelves.refused %} autofocus{% endif %}><option value="devolucao">{{ t.get("desk-status-check-in") }}</option><option value="emprestimo"{% if shelves.lending %} selected{% endif %}>{{ t.get("desk-status-check-out") }}</option></select></label>
+    <label>{{ t.get("shelf-rule-from") }} <select name="de">{% for group in shelves.from %}<optgroup label="{{ group.label }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label>{{ t.get("shelf-rule-to") }} <select name="para">{% for choice in shelves.anywhere %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}{% for group in shelves.to %}<optgroup label="{{ group.label }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+    <label><input type="checkbox" name="passagem" value="1"{% if shelves.passing %} checked{% endif %}> {{ t.get("shelf-rule-passing") }}</label>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
+  {% endif %}
+</section>
 <section aria-labelledby="sem-reserva">
   <h2 id="sem-reserva">{{ t.get("no-hold-status-title") }}</h2>
   <p class="form-hint">{{ t.get("no-hold-status-hint") }}</p>
@@ -97,6 +133,30 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="momento" value="reservas">
     <label>{{ t.get("no-hold-status-number") }} <input type="number" name="from" min="-99" max="-1" required value="{{ desk.typed_status }}"{% if !desk.typed_status.is_empty() %} autofocus{% endif %}></label>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
+  {% endif %}
+</section>
+<section aria-labelledby="sem-renovacao">
+  <h2 id="sem-renovacao">{{ t.get("no-renewal-title") }}</h2>
+  <p class="form-hint">{{ t.get("no-renewal-hint") }}</p>
+  {% if renewals.lines.is_empty() %}<p>{{ t.get("no-renewal-empty") }}</p>{% else %}
+  <ul class="plain-list">
+    {% for (code, name) in &renewals.lines %}
+    <li>{{ name }}{% if renewals.locked.is_none() %}
+      <form method="post" action="/equipe/circulacao/situacoes/renovacao" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="itens" value="{{ code }}">
+        <input type="hidden" name="remove" value="1">
+        <button type="submit" class="quiet" aria-label="{{ t.get("no-renewal-remove") }}: {{ name }}">{{ t.get("no-renewal-remove") }}</button>
+      </form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if renewals.locked.is_none() %}
+  <form method="post" action="/equipe/circulacao/situacoes/renovacao" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("no-renewal-items") }} <select name="itens"{% if renewals.refused %} autofocus{% endif %}>{% for group in renewals.options %}{% if !group.choices.is_empty() %}<optgroup label="{{ group.label }}">{% for choice in group.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></label>
     <button type="submit">{{ t.get("registries-save") }}</button>
   </form>
   {% endif %}

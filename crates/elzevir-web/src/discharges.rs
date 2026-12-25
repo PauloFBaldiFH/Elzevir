@@ -686,7 +686,7 @@ async fn send(
     page(state, desk, patron, Said { notices, reversing }).await
 }
 
-/// The statement as printed, in the interface's language (item 9).
+/// The statement as printed, in the language of `t` (item 9).
 pub(crate) fn paper(
     t: &I18n,
     site: Option<&str>,
@@ -767,7 +767,7 @@ async fn print(
             return Ok(None);
         };
         Ok(Some(printer.discharge(&paper(
-            &words.inner.i18n,
+            words.library_texts(),
             words.inner.config.public_address.as_deref(),
             &patron,
             issued,
