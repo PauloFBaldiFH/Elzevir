@@ -111,6 +111,7 @@ impl Guide<'_> {
                 &["bin-auto-purge-option-no", "bin-auto-purge-option-yes"]
             }
             CatalogChoiceKey::OpacOnOrder => &["opac-on-order-no", "opac-on-order-yes"],
+            CatalogChoiceKey::MissedSearchDays => &["missed-days-hint"],
         };
         for line in said {
             text.push('\n');
@@ -122,7 +123,9 @@ impl Guide<'_> {
                 area: t.get(info.group),
                 href: match key {
                     CatalogChoiceKey::BinDays | CatalogChoiceKey::BinAutoPurge => bin_period::PAGE,
-                    CatalogChoiceKey::OpacOnOrder => crate::opac_rules::PAGE,
+                    CatalogChoiceKey::OpacOnOrder | CatalogChoiceKey::MissedSearchDays => {
+                        crate::opac_rules::PAGE
+                    }
                 }
                 .to_owned(),
             })
@@ -138,6 +141,9 @@ impl Guide<'_> {
                     CatalogChoice::BinAutoPurge(settings.bin_auto_purge)
                 }
                 CatalogChoiceKey::OpacOnOrder => CatalogChoice::OpacOnOrder(settings.opac_on_order),
+                CatalogChoiceKey::MissedSearchDays => {
+                    CatalogChoice::MissedSearchDays(settings.missed_search_days)
+                }
             };
             bin_period::value_text(t, choice)
         });

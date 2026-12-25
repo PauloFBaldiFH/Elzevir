@@ -192,6 +192,7 @@ mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
+mod missed_days;
 mod missed_searches;
 mod modules;
 mod move_search;
@@ -2226,6 +2227,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/visibilidade/a-caminho",
             post(opac_on_order::change),
         )
+        .route(missed_days::PATH, post(missed_days::change))
         .route(
             "/equipe/admin/qualidade",
             get(quality_rules::form).post(quality_rules::change),
