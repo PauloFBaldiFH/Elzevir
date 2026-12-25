@@ -1,4 +1,4 @@
--- Undo migration 341 (the Works with no Instance, in an index of their own).
+-- Undo migration 342 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
@@ -10,6 +10,7 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
+-- Undo migration 341 (one column: `author_table_versions` is dropped below).
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;

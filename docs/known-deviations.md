@@ -411,3 +411,16 @@ date: 2026-12-22
 ```
 
 With `ConfirmFutureHolds`, Koha sets an Item aside at check-in some days before the first day of a hold. `CheckReserves` at the checkout looks no day ahead, so until that day it does not see the hold though the Item waits on the shelf for its patron, and lends it to anyone with no warning. In Elzevir an Item set aside is its patron's at every desk, whatever the day. This is 14 of the 138 recorded cases; the other 124 are the same as Koha's ([holds](specs/circulation/holds.md), item 3b).
+
+## DEV-0030: Closing a record with a discharge ends the enrolment
+
+```deviation
+id: DEV-0030
+area: circulacao
+koha: Koha::Patron::Discharge::discharge
+scenarios: crates/elzevir-domain/tests/data/koha-discharges-oracle.tsv
+decided_by: Paulo
+date: 2026-12-19
+```
+
+Koha's discharge cancels the holds and restricts the patron, and leaves the enrolment with the end it had, sometimes years ahead. In Elzevir the closing also ends the enrolment, on the day of the statement; one that had already ended keeps its day. The time the library keeps the data of a patron who left then counts from the closing. Reversing the closing gives the former end back, unless the enrolment was renewed since. The holds and the restriction are the same as Koha's in the 27 recorded cases ([discharge](specs/circulation/discharge.md), items 13 to 15).

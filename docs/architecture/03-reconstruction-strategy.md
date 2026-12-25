@@ -608,7 +608,7 @@ After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became t
 - **"On the date"**: the patron owes nothing today. The statement changes nothing else, and the patron goes on borrowing. It serves a re-enrolment, a grant renewal, or an administrative process. Koha has no such kind.
 - **"Closing"**: the patron owes nothing and is leaving. It cancels the patron's holds and restricts the record, as Koha's discharge does (`Koha::Patron::Discharge`, `useDischarge`), and also ends the enrolment, which Koha does not. The conditions and effects the two share are proven against the oracle.
 
-Both ask for the same conditions Koha asks for, no loan in progress and no debt, and both carry a code that anyone can check on a public page that shows no patron data beyond the initials. The rest of Block B stays out of scope. The three other items the audit reopened wait for their ADRs and for `T-DOC-12`.
+Both ask for the same conditions Koha asks for, no loan in progress and no debt, and both carry a code that anyone can check on a public page that shows no patron data beyond the initials. The rest of Block B stays out of scope. The three other items the audit reopened wait for their ADRs and for `T-DOC-12`. On 2026-12-24 Paulo brought into the roadmap interlibrary loan, course reserves, offline circulation, recalls, the cash register and point of sale, EDIFACT, and ERM, and also stock rotation, article requests, home delivery, and item groups. The cards are in [Koha modules brought back](#koha-modules-brought-back-2026-12-24). Decision F-12 is reversed by it.
 
 Phase 12 is detailed as items interleaved in the evolution waves, and the work approved after Phase 11 is ordered in the [evolution roadmap](#evolution-roadmap-v75-audit) below ([Phase 12 items](#phase-12-reports-as-interleaved-items)).
 
@@ -636,8 +636,15 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 4o, merged | More detectors under the 4i contract, ISMN first. |
 | ADR 0022 (before 4p), merged | ADR 0022 (orphan references as graded evidence, option C): contract, `candidate_with_orphans` in key discovery, the proposal list and per-band scoring. The holdout engine freeze moves to its merge. Writer step merged after it: a recipe reference confirmed with `"orphans": "leave_out"` is offerable within the 5% review band; orphan link rows are left out, orphan Item rows are never written, and both are listed in the write review (key engine unchanged). |
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
-| 5 | Advanced review and binaries in separate deliveries. Require a layout and oracle before accepting Biblioteca Fácil, PGDMP, or ISIS records. |
-| 6 | Measure scale, authorized pilot, operation, and retention. Optional AI can propose a reviewable recipe using permitted data. |
+| 5a to 5c, merged | [ADR 0036](../adr/0036-import-step-5-review-and-binary-sources.md), merged by 2026-12-25: choosing among ambiguous references, column diagnosis with declared cleaning, and the PostgreSQL custom archive, version 1.16. |
+| 5d and 5e, blocked | Biblioteca Fácil, and ISIS and PHL. No reader until there is a sample without personal data, its layout and version, and totals from the system itself. |
+| 6a | The tables of a database dump as the source of a recipe, without a script outside the product. Its record, [ADR 0047](../adr/0047-tables-of-a-dump-as-recipe-members.md), needs its own approval before code. |
+| 6b | Scale: rehearsal, writing, resuming and undoing measured at 1,000, 100,000 and 1,000,000 rows, and what is slow corrected. Includes the desk's wait during an import, about 0.9 s at the 95th percentile against a budget of 50 ms ([T-MED-01](../performance/t-med-01-writer-queue.md)). |
+| 6c | Operation: full disk, a stop in the middle and a restored backup, tested, and a guide. Removal of idle batches and undoing an import of records already exist. |
+| 6d | Authorized pilot with one library's copy, on Paulo's machine or the oracle VM, with reports free of personal data. Paulo names the library and gets its authorization. Exit N4. |
+| 6e | Optional AI that proposes a reviewable recipe from column names and counts. Decided after the pilot. |
+
+Paulo approved the split of step 6 into 6a to 6e, in this order, on 2026-12-25.
 
 ### Evolution roadmap (v7.5 audit)
 
@@ -1227,9 +1234,11 @@ Discharge was reopened by Paulo (E9) in two kinds, "on the date" and "closing" (
 
 It may start: `W2-03`, `W2-11` and `W2-23` are on `main`.
 
+The three `W6` cards are completed in [Koha modules brought back](#koha-modules-brought-back-2026-12-24).
+
 #### Conditional and horizon items
 
-Conditional items have a place and start only when an outside condition holds: the ADR Paulo may or may not want (`X-01`), a legal review about data of minors (`X-02`), low priority (`X-03`), and sample databases without personal data (`X-04`). Horizon items are kept so they are not lost; they have no date.
+Conditional items have a place and start only when an outside condition holds: the ADR Paulo may or may not want (`X-01`), a legal review about data of minors (`X-02`), low priority (`X-03`), and sample databases without personal data (`X-04`). Horizon items are kept so they are not lost; they have no date. `H-01` to `H-03` were completed on 2026-12-24 and are in the next section.
 
 | # | Task | Depends on | Before code | Exit class |
 |---|---|---|---|---|
@@ -1240,6 +1249,94 @@ Conditional items have a place and start only when an outside condition holds: t
 | `H-01` | Recall and item booking | `U-03` | — | N3 |
 | `H-02` | Self-service in the browser | `W2-01` | — | N2 |
 | `H-03` | Offline circulation inside the desktop application | `W6-02` | — | N2 |
+
+#### Koha modules brought back (2026-12-24)
+
+**Paulo approved this section on 2026-12-24**, after the [study](koha-modules-study.md) he asked for: the order, with `W7-01`, `W6-02`, and `W7-02` before the stable version; a recalled book going to the first in the queue, with Koha's way as a choice; the evaluated fronts as recommended; and no plugins, with the library's own CSS and HTML entering in a safe form (`W7-18`).
+
+`W6-01`, `W6-02`, `W6-03`, `H-01`, `H-02`, and `H-03` keep their numbers and are completed here. What had no card gets one in **evolution wave 7**. These cards leave Block B with this section, which does the work of `T-DOC-12`; [account](../specs/circulation/account.md), item 53, changes with `W7-02`.
+
+**The seven modules, in order.**
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `W7-01` | A module that is off is absent: one registry for routes, commands, menus, API, SIP2, reports, and choices | `W1-5a`, `W1-8a`, on `main` | [ADR 0038](../adr/0038-module-switch.md) (`T-ADR-13`) | N2 |
+| `W6-02` | Offline circulation by file | `W7-01`; `W2-14`, `W2-16`, `W1-8c`, on `main` | [ADR 0041](../adr/0041-offline-circulation-by-file.md) (`T-ADR-12`), `T-DOC-12` | N3 for the due date of a past checkout; N2 for the rest |
+| `W7-02` | Cash register: sessions, counting, and movements | `W7-01`; `W2-13`, on `main` | [ADR 0043](../adr/0043-cash-sessions-and-anonymous-sales.md) (`T-ADR-15`), `T-DOC-12` | N3 for the sum; N2 for the rest, awaiting N4 |
+| `W6-01` | Course reserves and reading lists by course | `W7-01`, `W2-28`; `W3-05`, on `main` | [ADR 0039](../adr/0039-course-rules-as-an-overlay.md) (`T-ADR-09`), `T-DOC-12` | N3 for the migration; N2 for the rest |
+| `W6-03` | Interlibrary loan, by e-mail and then by ISO 18626 | `W7-01`; `W2-12`, `W3-16`, on `main` | [ADR 0040](../adr/0040-interlibrary-loan.md) (`T-ADR-10`), `T-DOC-12` | N3 for the loan of the temporary Item; N2 for the rest |
+| `H-01a` | Recall: asking for a loan to be returned sooner | `W7-01`, `W2-28` | [ADR 0042](../adr/0042-recall-and-booking-beside-the-hold-queue.md) (`T-ADR-14`) | N3, with a deviation on who gets the book |
+| `W7-04` | Subscribed resources: agreements, platforms, packages, and KBART | `W7-01`, `W4-14`, `W4-17` | [ADR 0044](../adr/0044-subscribed-electronic-resources.md) (`T-ADR-16`) | N3 for the migration; N2 for the rest |
+| `W7-05` | One online access in the OPAC: windows, audiences, proxy, embargo | `W7-04` | ADR 0044 | N2, awaiting N4 |
+| `W7-06` | Usage and cost per use (COUNTER) | `W7-04`, `W4-01` | ADR 0044 | N2 |
+| `H-01b` | Item booking, in whole days and then by the hour | `W7-01`, `W2-28`; `U-03` for hours only | ADR 0042 | N3 |
+| `W7-03` | Point of sale | `W7-02` | ADR 0043 | N3 for the sum; N2 for the rest |
+| `W7-07` | EDIFACT: orders and responses | `W7-01`, `W4-14` | [ADR 0045](../adr/0045-edifact-at-the-boundary.md) (`T-ADR-17`) | N3 for the text; awaiting a vendor in test mode |
+| `W7-08` | EDIFACT: quotes, invoices, and collection of files | `W7-07` | ADR 0045 | N3 for the reading; awaiting a vendor in test mode |
+| `H-03` | Offline circulation inside the desktop application | `W6-02` | ADR 0041 | N2 |
+
+**Evaluated fronts that enter.** Each is detailed at the level of the cards above when its turn comes.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `W7-09` | Balancing the collection among branches: stock rotation and floating limits | `R-04`, `R-05` | — | N3 for the plan of a rota and the branch chosen by the limits; N2 for the rest |
+| `W7-10` | Several desks in one branch | `R-04` | — | N2 |
+| `W7-11` | Copies of articles, over the interlibrary request | `W6-03` | ADR 0040 | N3 for the limit and the fee; N2 for the rest |
+| `W7-12` | Home delivery | `W7-01` | Review of sensitive data with Paulo | N2, awaiting N4 |
+| `H-02` | Self-service in the browser | `W7-01`; `W2-01`, on `main` | — | N2, awaiting N4 |
+| `W7-13` | Kits with counted pieces | — | — | N3 for pieces with barcodes; N2 for the list |
+| `W7-14` | Holding a volume of a work in several volumes | `W4-13` | — | N3 |
+| `W7-15` | Harvesting records by OAI-PMH, with review | `W4-17`, `W3-06` | — | N2 |
+| `W7-16` | Audio and video of the library on the record | — | — | N2 |
+| `W7-17` | Outgoing events, the controlled extension point | `U-04` | [ADR 0046](../adr/0046-controlled-extension-points.md) (`T-ADR-18`) | N2 |
+| `W7-18` | The library's own style and HTML on the public pages, checked by the server | `W4-11` | ADR 0046, items 7 to 9 | N2, awaiting N4 |
+
+Waiting for a stated condition: transport cost, pickup at the door, reading clubs, the preservation queue, comments and ratings, musical notation, and borrowing from e-book platforms. Not entering: readers' tags, plugins, and the library's own JavaScript. The reasons are in the study, section 10.
+
+Done when, card by card (the acceptance proof):
+
+| # | Done when |
+|---|---|
+| `W7-01` | With every module off, each route of a module gives 404 to an administrator, each kind of command leaves the digest unchanged, and the snapshots of screens, OpenAPI, SIP2, and OAI-PMH equal those of before. The repository passes the same test, moved to the registry |
+| `W6-02` | A file of 200 lines sent three times, once cut in half and once joined with another, gives the loans and payments of one time. Eight kinds of contradiction appear in the list, and none is applied until a person decides |
+| `W7-02` | A session with payments in cash and by card, a refund, and money taken to the bank closes with the right expected amount. A difference needs its reason. Two payments at the instant of closing fall each in one session |
+| `W6-01` | An Item set aside for a course is lent for two hours until 12 July and for fourteen days on 13 July, with no task having run. Two courses that disagree are refused with both named. The page of a list shows the copies and the online access against the places |
+| `W6-03` | A book asked to a partner is received, lent, renewed no further than the partner's date, returned, and sent back, and only then the request ends. No public page, protocol, or export shows the temporary Item. A book of ours lent to a partner makes the way there and back |
+| `H-01a` | A loan with ten days left comes back in five, the borrower is told without a name, and the book goes to the first in the queue. With the other choice it goes to who recalled. Every recorded scenario of holds passes unchanged |
+| `W7-04` | A package of 30,000 fictional rows enters without creating one Instance and without moving the checkout out of its budget. Next month's file shows what is new, changed, and gone. An agreement warns before the date to give notice |
+| `W7-05` | One title in the repository and in two packages has one page and one block. The day after the end the link is gone and "Available now" does not count it. Who is not entitled reads who is and does not receive the address |
+| `W7-06` | The same COUNTER file loaded twice gives the same numbers. The cost per use of a package equals the invoices divided by the uses |
+| `H-01b` | Two people book the same title for the same week with one copy: the second is refused with the next free day. A lost copy changes the booking to another. No checkout cancels a booking of somebody else |
+| `W7-03` | Three articles sold to nobody show in the takings by method, and one is refunded. The digest of the accounts of patrons is the same before and after the migration |
+| `W7-07` | The text of an order equals Koha's for the same basket, but for what the ADR changes. A response with a cancelled line cancels it after review. A server that does not answer receives one order, not two |
+| `W7-08` | Koha's sample files give the same lines, funds, and prices. An invoice sent twice under two names receives once. A fault in the last line leaves nothing received |
+| `H-03` | With the server stopped, ten operations are recorded; when it comes back they are sent once. The journal cannot be read outside the machine, and is gone after the confirmation |
+| `W7-09` to `W7-18`, `H-02` | Written at the opening of each one, from the study, section 10 |
+
+Koha migration, pull request slices, and lane:
+
+| # | Koha migration | Pull requests | Database migration |
+|---|---|---|---|
+| `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router; writer, tasks, reports, and API; switch screen, refusals, and the repository moved | One |
+| `W6-02` | None. The report says how many lines wait in Koha's queue | 3: lines and both files; applying and contradictions; screens and scenarios | One |
+| `W7-02` | `cash_registers`, `cash_register_actions` as sessions "not counted", `accountlines.register_id` | 4: registers and sessions; the line and what is expected; closing and movements; report and switch | One |
+| `W6-01` | `courses`, `course_instructors`, `course_items`, `course_reserves`, with the **stored** values as the Item's own | 5: overlay and scenarios; courses and lists; OPAC and API; end and counts; switch | One |
+| `W6-03` | `illrequests` with attributes, comments, and batches; patrons of `ILLPartnerCode` as partners | 7: partners; request and queue; temporary Item; lending ours; OPAC, notices, and cost; switch and report; ISO 18626 | Two |
+| `H-01a` | `recalls`: open ones as holds that ask for the return; five kinds of rule | 4: scenarios and rules; the act; fine, notices, and OPAC; switch | One |
+| `W7-04` | `erm_agreements`, `erm_licenses`, `erm_eholdings_*`; records made with only a title are listed | 4: agreement and warnings; platform and package; KBART; matching | One |
+| `W7-05` | None | 4: several sources and windows; audiences; proxy and embargo; light results | One |
+| `W7-06` | `erm_usage_*` by month, without the keys | 3: COUNTER files; cost and report; collection by itself and switch | One |
+| `H-01b` | `bookings` from today on; two kinds of rule; the bookable mark | 5: scenarios and overlap; entity and its test; calendar; OPAC and notices; switch | One |
+| `W7-03` | Lines with no patron, as sales; kinds with `can_be_sold` | 3: articles and the optional patron; sale and refund; switch | One, which rebuilds `account_lines` |
+| `W7-07` | `vendor_edi_accounts` without passwords, `edifact_ean`, `edifact_messages` as history | 4: reader and writer; connections and messages; order; response | One |
+| `W7-08` | `file_transports`, without passwords | 4: quote; invoice; collection and automatic application; switch and MARC files | None expected |
+| `H-03` | None | 3: journal; reduced screen; sending | None |
+
+**Lane M**, one card at a time and one pull request at a time, opened ready. Hot files: `schema.rs`, the `Permission` enumeration, `staff-screens.json`, `policy-choices.json`, both `main.ftl`; besides them, `holds.rs` for `H-01`, `account.rs` for `W7-02` and `W7-03`, the Acquisitions screens for `W7-07`. The turn to create a migration is asked for in the shared queue, and the approved roadmap goes first.
+
+**Milestone.** `W7-01`, `W6-02`, and `W7-02` go before the stable version, which does not wait for them if wave 4 ends first. The rest is `1.x`. The conditions of the stable version do not change.
+
+**Reversal.** Each card goes back by its pull requests and the rewind of its migration. Before that, the gentler way is to switch the module off. `W7-03` is the exception: the rewind has to refuse while there is an anonymous sale.
 
 #### Cross-cutting work
 
@@ -1284,6 +1381,7 @@ ADRs, each before the code of the item that waits for it. They take the next fre
 | `T-ADR-10` | Interlibrary loan | — | `W6-03`, `T-DOC-12` | After stable |
 | `T-ADR-11` | Chaining the audit trail (only if Paulo wants the feature) | `W1-15` | `X-01` | Conditional |
 | `T-ADR-12` | Offline circulation by file | — | `W6-02`, `T-DOC-12` | After stable |
+| `T-ADR-13` to `T-ADR-18`, proposed | Module switch; recall and booking; cash and sales; electronic resources; EDIFACT; extension points; ADRs 0038 and 0042 to 0046, accepted on 2026-12-24 | — | The cards of [Koha modules brought back](#koha-modules-brought-back-2026-12-24) | — |
 
 Measures that work as gates. The three the audit left open (`T-MED-01` to `T-MED-03`) are the first step of the item that depends on each one, measured on the code of the day and kept as benches (G-07).
 
@@ -1592,7 +1690,7 @@ The import track keeps its own numbering and runs as a parallel lane beside wave
 | `W1-10`, `W1-10-E` and `T-ADR-02` | Before step 4p, the blind evaluation that closes phase 4 (D6) |
 | Step 4m (lineage of an import) | Before `W3-06` (undoing an imported batch) |
 | Step 4n, patrons | After `W2-09` (personal data marked at the source) |
-| Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; step 6 with the Beta and the pilot cutover |
+| Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; 6a to 6c from 2026-12-25, 6d with the Beta and the pilot cutover |
 
 The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources). Its plan is [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md), with stages E1 to E9 (Paulo, 2026-12-21); its reports stage waits for the engine of ADR 0027. The copy cataloging lane (ADR 0032) also stays outside the waves; its points of contact are in its own section above.
 

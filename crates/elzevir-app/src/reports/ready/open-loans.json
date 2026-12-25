@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "patron.name"},
+        {"field": "patron.card_number"},
+        {"field": "patron.phone"},
+        {"field": "issued_on"},
+        {"field": "due_on"},
+        {"field": "item.instance.title"},
+        {"field": "item.barcode"},
+        {"field": "item.instance.content"},
+        {"field": "item.withdrawn_status"}
+      ],
+      "order": [{"by": "issued_at", "descending": true}]
+    }
+  },
+  "filter": {"where": {"field": "open", "is": "yes"}}
+}
