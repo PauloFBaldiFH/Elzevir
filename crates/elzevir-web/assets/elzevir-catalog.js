@@ -1890,6 +1890,7 @@ async function askServers(station, params, refine) {
   station.querySelector(".draft-query-error").hidden = true;
   station.dataset.asked = params.toString();
   station.querySelector(".draft-lines")?.replaceChildren();
+  offerLast(station);
   delete station.dataset.search;
   status.textContent = state.dataset.waiting;
   stop.hidden = false;
@@ -1952,6 +1953,7 @@ async function askServers(station, params, refine) {
     focusDrafts(station);
   }
   stop.hidden = true;
+  if (!stopped) offerLast(station, params);
 }
 
 // Asks one server: the next page of its answer, or one just added to the choice.
@@ -2050,6 +2052,67 @@ document.addEventListener("change", (event) => {
   const server = Number(input.dataset.server);
   changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
 });
+
+// Brings what is outside the list of servers, from `path`, to the lines of the search
+// (copy-cataloging.md, items 34 to 35d). Another request from the same `box` takes the place
+// of this one, and a refusal gives the focus to `input`.
+const outsideRequests = new WeakMap();
+async function bringOutside(station, box, path, params, input) {
+  const answer = box.querySelector(".draft-answer");
+  const request = {};
+  outsideRequests.set(box, request);
+  answer.textContent = box.dataset.waiting;
+  params.set("search", station.dataset.search ?? "");
+  let said = null;
+  let ok = false;
+  try {
+    const response = await fetch(`/equipe/acervo/fontes/${path}?${params}`, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
+    ok = response.ok;
+    if (ok || response.status === 422) said = await response.text();
+  } catch {
+    // Said below, as any other failure.
+  }
+  if (outsideRequests.get(box) !== request || !station.isConnected) return;
+  if (!ok) {
+    answer.textContent = said ?? box.dataset.failed;
+    if (said !== null) input.focus();
+    return;
+  }
+  // Server-rendered by Askama, which escapes every value.
+  answer.innerHTML = said;
+  const first = answer.querySelector(".draft-joined")?.content.querySelector(".draft-line:not([data-gone])")?.dataset.line;
+  joinLines(station, answer);
+  if (first && box.contains(document.activeElement)) {
+    station.querySelector(`.draft-lines [data-line="${CSS.escape(first)}"] [data-action="draft-approve"]`)?.focus();
+  }
+}
+
+function readAddress(form) {
+  const station = stationOf(form);
+  const box = station?.querySelector(".draft-by-address");
+  const input = box?.querySelector('input[name="address"]');
+  if (input) bringOutside(station, box, "endereco", new URLSearchParams({ address: input.value }), input);
+}
+
+function askLast(form) {
+  const station = stationOf(form);
+  const box = station?.querySelector(".draft-last");
+  const input = station?.querySelector('.draft-query input[name="isbn"]');
+  if (box) bringOutside(station, box, "ultimo-recurso", new URLSearchParams({ isbn: box.dataset.isbn }), input);
+}
+
+// The basic record is offered only after a search by ISBN that found nothing.
+function offerLast(station, params) {
+  const box = station.querySelector(".draft-last");
+  if (!box) return;
+  const isbn = params?.get("isbn") ?? "";
+  box.hidden = !isbn || station.querySelector(".draft-lines")?.childElementCount > 0;
+  box.dataset.isbn = isbn;
+  box.querySelector(".draft-answer").replaceChildren();
+}
 
 function searchStation(form) {
   const station = stationOf(form);
@@ -2263,6 +2326,12 @@ document.addEventListener("click", (event) => {
       case "draft-search":
         searchStation(form);
         break;
+      case "draft-address":
+        readAddress(form);
+        break;
+      case "draft-last":
+        askLast(form);
+        break;
       case "draft-stop":
         stopSearch(action.closest(".draft-station, .authority-station, .row-sources"));
         break;
@@ -2353,9 +2422,11 @@ document.addEventListener("keydown", (event) => {
   }
   if (stationOpen(form) && (event.key === "Escape" || event.key === "Enter")) {
     // The station is passing: Esc goes back to the form, Enter searches (items 2 and 3).
-    if (event.key === "Enter" && !event.target.closest(".draft-query input")) return;
+    const pasted = event.target.closest(".draft-by-address input");
+    if (event.key === "Enter" && !pasted && !event.target.closest(".draft-query input")) return;
     event.preventDefault();
     if (event.key === "Escape") toggleStation(form, false);
+    else if (pasted) readAddress(form);
     else searchStation(form);
     return;
   }

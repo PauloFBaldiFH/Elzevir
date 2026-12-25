@@ -91,6 +91,9 @@ pub(crate) enum Event {
     RetentionFailed,
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
     LateIssues(LateEvent),
+    /// A batch of subscriptions whose day came was not made, or, without a number, none could be
+    /// read.
+    SubscriptionBatchFailed(Option<i64>),
     /// Images of news and pages no text mentions, removed by the hourly run.
     ImagesForgotten(Option<u64>),
     /// The daily removal of staged import batches past their retention: batches removed,
@@ -145,7 +148,9 @@ pub(crate) enum Event {
     /// addresses (docs/specs/acquisitions/orders.md, item 8).
     OrderMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
-    /// its position among the draft sources in use, never its name or the query.
+    /// its position among the draft sources in use, never its name or the query. Position 0
+    /// is an address somebody pasted, or a service asked last (copy-cataloging.md, items 34
+    /// and 35).
     DraftSourceAnswered {
         position: u64,
         outcome: &'static str,
@@ -460,6 +465,10 @@ fn retention_failed(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
 }
 
+fn subscription_batch_failed(instance: &str, batch: Option<i64>) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "serials.batch_failed", batch, "batch of subscriptions not made on its day; retried next hour");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ReturnClaims(done) => return_claims(instance, done),
@@ -521,6 +530,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         ),
         Event::RetentionFailed => retention_failed(instance),
         Event::LateIssues(late) => late_issues(instance, late),
+        Event::SubscriptionBatchFailed(batch) => subscription_batch_failed(instance, batch),
         Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),

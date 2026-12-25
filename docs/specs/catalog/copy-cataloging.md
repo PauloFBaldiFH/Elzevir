@@ -181,7 +181,7 @@ Tests of items 23 to 24b: `crates/elzevir-app/src/draft_lines/tests.rs` (what jo
 
 ## 6. BIBFRAME and last resorts (`CC5-01`, `CC5-02`)
 
-32. An SRU server may be asked for a BIBFRAME schema (`bibframe2` at the Library of Congress, `lc_bf_instance` in Alma), confirmed by its `explain`. The answer is RDF/XML, read without a DTD, without fetching anything it cites, and within limits of size, depth and number of statements.
+32. An SRU server may be asked for a BIBFRAME schema (`bibframe2` at the Library of Congress, `lc_bf_instance` in Alma), written in the server's record schema; the test of the server says when no record comes that way. The answer is RDF/XML, read without a DTD, without fetching anything it cites, and within limits of size, depth and number of statements.
 32a. **Limits of the document.** At most 2 MiB, 64 elements deep and 50,000 elements. A document with a DTD is refused whole, so no entity is ever expanded. An address the document cites is text: nothing is fetched.
 33. **Work and Instance arrive separate**, each with what the source says of it. A resource described elsewhere in the same document is read where it is cited, within the same limits.
 33a. **Which one is the record.** The first Instance that no relation cites, with its Work. The Instances and Works named only as related, such as the online version of a printed book, stay inside the relation. An answer that describes an Instance and not its Work gives the Work the title of the Instance and nothing else.
@@ -192,8 +192,22 @@ Tests of items 23 to 24b: `crates/elzevir-app/src/draft_lines/tests.rs` (what jo
    - the series, stated or as a relation, is the series of the Instance; a contents note on the Work is a note of the Instance; the note inside an extent is a note of the Instance;
    - an agent or a subject keeps the address of its authority record, or of the thing itself, except when the address belongs to the record read. The parts of its name come from its MADS elements or from `bflc:marcKey`. A subject that states no source takes the list its address belongs to, such as `lcgft`.
 33c. **What has no place.** A BIBFRAME property the model does not take is not stored, and the form names it: "Not brought". Administrative metadata and other vocabularies are not named. The document as received is kept with the Instance, as a UNIMARC record is, so nothing is lost.
-34. The cataloger may paste the address of a record. Elzevir asks for RDF there under the rules of items 14, 18 and 22.
-35. When no server has the ISBN, Open Library and Crossref may be asked, only while cataloging and never in the OPAC. Their limits are respected, and the draft says it is a basic record.
+34. **The record at an address.** Under the search, "Read the record at an address" takes the address of one record in any catalog that publishes linked data. The record joins the lines of the search, says the host it came from, and is brought, compared and completed as any other (items 23 to 31). Its origin is `address:<host>`. Reading another address takes the place of this one.
+34a. **What is asked for.** RDF/XML, then Turtle, then MARCXML, in one request to the address, within the limits of item 32a, and one to each address of item 34b. Nothing else that the record cites is fetched. All of them have 20 seconds together, with the limits of item 14 for each step. Only public addresses are read (item 22), with no exception, and a redirection is followed as in item 19.
+34b. **The Work and the Instance apart.** Catalogs such as the Library of Congress give each one its own address. When the Instance only names its Work, the address of the Work is asked for too. When the address is of a Work, its first three Instances are asked for, and each one is a line. An address of another host is not asked for: the record then has what the first document says. The document kept is the one of the Instance, which cites the other.
+34c. **What is refused** says why: a text that is no `http` or `https` address, one with a login in it, an address inside a private network, a site that did not answer, one that has no record there, and a page or a document that describes no book. Nothing is counted in the health of the servers (item 21), since the address is of none of them.
+34d. The log says only that an address was asked for, how it ended and how long it took, never which one.
+35. **The last resort.** When a search by ISBN ends and no server had the book, the page offers "Look for a basic record". Open Library is asked for that ISBN, and Crossref only when Open Library has nothing or does not answer. Nobody is asked before somebody presses the button, only the ISBN is sent, and the OPAC never asks.
+35a. **What is brought:** title, subtitle, authors or editors, publisher, place, date, number of pages and DOI. A name stays as the service writes it, and Crossref gives the family name first. The subjects of Open Library are words that any person adds, so they stay out, and so does a chapter that Crossref registers under the ISBN of its book.
+35b. **Their limits.** One request at a time to each, a second apart, for the whole program. A service that answers HTTP 429 or 503 is left alone for the time it asks for, up to 24 hours, or 1 minute when it does not say. The request says that it comes from Elzevir and names no library and no person.
+35c. **It says what it is.** Its line reads "Open Library, basic record", and the form says that no library catalogued it, that each field has to be checked with the book in hand, and that the subjects and the classification are missing. Its origin is `basic:<name>`.
+35d. It joins the lines of the search, and is compared, completed and brought as any other record (items 23 to 31). The log follows item 34d.
+
+Tests of items 32 to 33c: `crates/elzevir-app/src/rdf/foreign/tests.rs` (the same book from its MARC record and from its BIBFRAME), `crates/elzevir-app/src/received_record.rs`, `crates/elzevir-sources/tests/sru.rs` (the answer of a server, with and without `rdf:RDF`), and the fuzzing target `rdf_xml`.
+
+Tests of items 34 to 34d: `crates/elzevir-app/src/record_address.rs` (what is an address, and what else is asked for), `crates/elzevir-sources/tests/address.rs` (a simulated site), `crates/elzevir-web/tests/staff_catalog/address.rs` (the lines and each refusal), and `e2e/source-search.mjs`.
+
+Tests of items 35 to 35d: `crates/elzevir-app/src/basic_records.rs` (what each answer becomes), `crates/elzevir-sources/src/last_resort.rs` (who is asked, and when) and `crates/elzevir-web/tests/staff_catalog/address.rs`.
 
 ## 7. Discovery (`CC6-01`, `CC6-02`)
 

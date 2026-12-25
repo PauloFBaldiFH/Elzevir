@@ -17,13 +17,13 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::repository as r;
 use elzevir_app::staff::{Permission, StaffDirectory as _, StaffIdentity, hash_password};
 use elzevir_data::module::{MODULES, Module};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
 use elzevir_web_templates::I18n;
 use fictional_catalog::{BOOKS, stock};
@@ -93,6 +93,7 @@ impl r::PublicRepository for Public {
 struct Site {
     app: Router,
     modules: ModuleSwitches,
+    store: Arc<ElzevirStore>,
     /// The session of an account with every permission.
     admin: String,
     instance: i64,
@@ -166,10 +167,12 @@ fn built() -> Site {
     .with_contents(Arc::clone(&store) as _)
     .with_cords(Arc::clone(&store) as _)
     .with_pending(Arc::clone(&store) as _);
-    let modules = state.module_switches();
+    let modules = store.module_switches();
+    let state = state.with_module_switches(modules.clone());
     Site {
         app: router(state),
         modules,
+        store,
         admin: String::new(),
         instance,
         _dir: dir,
@@ -377,6 +380,10 @@ async fn the_other_pages_say_nothing_of_a_repository_that_is_off() {
         format!("/equipe/acervo/cordas/instancia-{instance}"),
         format!("/equipe/acervo/instancia/{instance}/exclusao"),
         format!("/equipe/acervo/instancia/{instance}/citacao"),
+        // The exports, which carry the address of the deposit (item 17).
+        format!("/equipe/acervo/instancia/{instance}/bibframe?format=turtle"),
+        format!("/equipe/acervo/instancia/{instance}/bibframe?format=rdfxml"),
+        format!("/equipe/acervo/instancia/{instance}/marc?format=marcxml"),
     ]);
     let marked = |answer: &Answer| MARKS.into_iter().find(|mark| answer.body.contains(mark));
     let mut with_marks = 0;
@@ -384,6 +391,9 @@ async fn the_other_pages_say_nothing_of_a_repository_that_is_off() {
     for page in &pages {
         let answer = site.get(page).await;
         with_marks += usize::from(marked(&answer).is_some());
+        if page.contains("format=") {
+            assert!(marked(&answer).is_some(), "{page}: {}", answer.body);
+        }
         before.push(answer.status);
     }
     assert!(with_marks > 20, "the marks are in {with_marks} pages");
@@ -403,4 +413,129 @@ async fn the_other_pages_say_nothing_of_a_repository_that_is_off() {
     site.modules.set(Module::Repository, true);
     let record = site.get(&format!("/record/{instance}")).await;
     assert!(record.body.contains("/repository/0000"), "{}", record.body);
+}
+
+/// One command of each kind the repository has, all well formed.
+fn every_command(instance: i64) -> Vec<r::RepositoryAction> {
+    use r::RepositoryAction as Action;
+    let version = r::VersionRef {
+        deposit: DEPOSIT,
+        file: FILE,
+        seq: 1,
+    };
+    let upload = r::Upload {
+        operation: r::OperationId(2),
+        deposit: DEPOSIT,
+        file: FILE,
+        expected_current_seq: Some(1),
+        display_name: "again.pdf".to_owned(),
+        media_type: "application/pdf".to_owned(),
+    };
+    let object = r::ObjectInfo {
+        hash: r::ObjectHash([7; 32]),
+        bytes: 3,
+    };
+    let extra = r::FileDescription {
+        id: r::FileId(2),
+        label: "Tables".to_owned(),
+        role: r::FileRole::Supplement,
+        access: r::FileAccess::Public,
+    };
+    let collection = r::DigitalCollectionId(5);
+    let edit = |edit| Action::Edit(DEPOSIT, edit);
+    vec![
+        Action::Collection(collection, "Theses".to_owned()),
+        Action::Draft(r::DepositId(10), r::InstanceId(instance)),
+        Action::Version(upload, object),
+        Action::Download(version),
+        Action::Verify(version, r::Integrity::Missing),
+        edit(r::Edit::AddFile(extra)),
+        edit(r::Edit::Join(collection)),
+        edit(r::Edit::Publish(version)),
+        edit(r::Edit::Withdraw),
+        edit(r::Edit::Retire(version, true)),
+        edit(r::Edit::Move(FILE, r::Step::Later)),
+    ]
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_writer_refuses_each_command_of_a_module_that_is_off() {
+    let site = site().await;
+    let send = |action| {
+        let account = site.store.by_login("fictional-admin").unwrap().unwrap();
+        let actor = r::Operator::try_from(&StaffIdentity {
+            id: account.id,
+            login: account.login,
+            permissions: account.permissions,
+        })
+        .unwrap();
+        let command = r::RepositoryCommand {
+            actor,
+            at: 1_800_000_001,
+            action,
+        };
+        assert_eq!(
+            Module::of_command(command.kind()),
+            Some(Module::Repository),
+            "{}",
+            command.kind()
+        );
+        let command = WriteCommand::Repository(Box::new(command));
+        let pending = site.store.submit_as(account.id.0, command);
+        pending.unwrap().wait()
+    };
+    tokio::task::block_in_place(|| {
+        let commands = every_command(site.instance);
+        let before = site.store.digest().unwrap();
+        site.modules.set(Module::Repository, false);
+        for action in &commands {
+            let answer = send(action.clone());
+            assert!(
+                matches!(
+                    answer,
+                    Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(
+                        Module::Repository
+                    )))
+                ),
+                "{action:?}: {answer:?}"
+            );
+            assert_eq!(site.store.digest().unwrap(), before, "{action:?}");
+        }
+        // The commands of the rest of the system go on.
+        let other = WriteCommand::Staff(StaffCommand::Create {
+            login: "fictional-other".into(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: Permission::ALL.into(),
+        });
+        site.store.submit(other).unwrap().wait().unwrap();
+        // Switched on again, the same commands are heard: one of them creates a collection.
+        site.modules.set(Module::Repository, true);
+        let before = site.store.digest().unwrap();
+        send(commands.into_iter().next().unwrap()).unwrap();
+        assert_ne!(site.store.digest().unwrap(), before);
+    });
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_filters_of_a_repository_that_is_off_find_nothing() {
+    let site = site().await;
+    let title = |answer: &Answer| answer.body.contains(BOOKS[0].title);
+    let listing = "/equipe/acervo?f=deposit:any";
+    let scope = "/equipe/busca?escopo=repositorios&q=";
+    let shown = site.get(listing).await;
+    assert!(shown.body.contains("Digital deposit"), "{}", shown.body);
+    assert_eq!(site.get(scope).await.status, StatusCode::SEE_OTHER);
+    site.modules.set(Module::Repository, false);
+    for filter in ["deposit:any", "deposit:published", "file_format:pdf"] {
+        let hidden = site.get(&format!("/equipe/acervo?f={filter}")).await;
+        assert_eq!(hidden.status, StatusCode::OK);
+        assert!(!hidden.body.contains("Digital deposit"), "{}", hidden.body);
+        // Not the whole catalog, or a batch asked from it would change every record.
+        assert!(!title(&hidden), "{}", hidden.body);
+    }
+    assert!(title(&site.get("/equipe/acervo").await));
+    // The scope of the bar is one the system never had.
+    let unknown = site.get("/equipe/busca?escopo=never&q=").await;
+    let gone = site.get(scope).await;
+    assert_eq!((gone.status, gone.body), (unknown.status, unknown.body));
 }

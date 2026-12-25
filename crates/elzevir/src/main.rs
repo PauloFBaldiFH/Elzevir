@@ -136,6 +136,7 @@ mod source_directory;
 mod sru_config;
 mod status;
 mod stoppable;
+mod subscription_batch_run;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
@@ -1124,6 +1125,7 @@ fn web_app(
     .with_imports(web_imports(data_dir, store, zone, kept))
     .map_err(|error| error.to_string())?
     .with_purchase_files(purchase_files(store, data_dir, Arc::clone(&lock))?)
+    .with_module_switches(store.module_switches())
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
         Arc::clone(store),

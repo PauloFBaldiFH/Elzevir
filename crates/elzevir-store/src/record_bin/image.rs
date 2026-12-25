@@ -9,7 +9,7 @@ use elzevir_app::catalog::{
 use elzevir_app::entity_image::{
     AgentImage, ContributionImage, CoverAsked, CoverImage, CoverLinkImage, ExternalIdentity,
     HubImage, ImportActivity, InstanceImage, IssueRef, ItemImage, LabelPlace, ListPlace,
-    MatchKeyImage, Named, Numbering, OriginalImage, PictureSize, SavedPlace, SourceImage,
+    MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace, SourceImage,
     SourceRowImage, SubjectImage, SuggestionRef, WorkImage,
 };
 use elzevir_app::gifts::GiftTitleId;
@@ -585,6 +585,7 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 call_number: row.get(10)?,
                 copy_number: row.get(11)?,
                 sublocation: named(row, 12, SublocationId)?,
+                passing: None,
                 collection: named(row, 14, CollectionId)?,
                 status: ItemStatus {
                     not_for_loan: row.get(16)?,
@@ -687,6 +688,20 @@ fn item_links(connection: &Connection, image: &mut ItemImage) -> rusqlite::Resul
         .and_then(|(source, title)| {
             ItemSource::from_name(&source).map(|source| SourceImage { source, title })
         });
+    image.passing = connection
+        .query_row_cached(
+            "SELECT p.own_sublocation, s.name FROM items_in_passing p
+             JOIN items i ON i.id = p.item_id AND i.sublocation_id = p.at_sublocation
+             LEFT JOIN sublocations s ON s.id = p.own_sublocation
+             WHERE p.item_id = ?1",
+            params![id],
+            |row| {
+                Ok(Passing {
+                    own: named(row, 0, SublocationId)?,
+                })
+            },
+        )
+        .optional()?;
     image.label_batches = rows(
         connection,
         "SELECT batch_id, position FROM label_batch_entries WHERE item_id = ?1 ORDER BY id",

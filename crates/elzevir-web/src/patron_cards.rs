@@ -70,14 +70,14 @@ pub(crate) async fn print(
     {
         return response;
     }
-    let t = &state.inner.i18n;
+    let t = state.library_texts();
     let texts = CardTexts {
         cardnumber: t.get("patron-cards-cardnumber"),
         expires: t.get("patron-cards-expires"),
     };
     let i18n = state.clone();
     let typeset = tokio::task::spawn_blocking(move || {
-        let t = &i18n.inner.i18n;
+        let t = i18n.library_texts();
         let mut cards = Vec::new();
         for id in ids {
             match desk.patron(id) {
@@ -201,16 +201,17 @@ async fn through_defaults(
     };
     let reading = state.clone();
     let wanted = ids.to_vec();
-    let read =
-        tokio::task::spawn_blocking(move || defaults_print(&reading, &reading.inner.i18n, &wanted))
-            .await;
+    let read = tokio::task::spawn_blocking(move || {
+        defaults_print(&reading, reading.library_texts(), &wanted)
+    })
+    .await;
     let (print, design) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return None,
         Ok(Err(status)) => return Some(status.into_response()),
         Err(_) => return Some(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
-    let separator = separator(&state.inner.i18n);
+    let separator = separator(state.library_texts());
     let Some((pdf, report)) = pdf_of(printer, Arc::clone(&settings), print, separator).await else {
         return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     };

@@ -9,8 +9,8 @@
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::missed_searches::{
-    KeepMissedSearches, MissedCount, MissedSearchBook, MissedSearchCommand, MissedSearchFailed,
-    NoiseTerm, TERMS_PER_DAY,
+    KeepMissedSearches, KeptDays, MissedCount, MissedSearchBook, MissedSearchCommand,
+    MissedSearchFailed, NoiseTerm, TERMS_PER_DAY,
 };
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -254,4 +254,31 @@ fn noise_is_forgotten_and_its_mark_expires() {
         Err(MissedSearchFailed::NotPermitted)
     );
     assert_eq!(shown(&store, TODAY).len(), 2);
+}
+
+/// Item 20: how many terms a shorter period would forget, each once.
+#[test]
+fn a_shorter_period_says_how_many_terms_it_forgets() {
+    let (_dir, store) = library();
+    let start = date(2026, 6, 27);
+    keep(
+        &store,
+        start,
+        &[
+            (TODAY, "o cortico", 1),
+            (YESTERDAY, "o cortico", 1),
+            (YESTERDAY, "dom casmurro", 5),
+        ],
+    );
+    let forgotten = |days| {
+        let first = KeptDays::new(days).unwrap().first_day(TODAY);
+        store.missed_before(first).unwrap()
+    };
+    assert_eq!((forgotten(1), forgotten(0)), (0, 2));
+    keep(
+        &store,
+        KeptDays::new(0).unwrap().first_day(TODAY),
+        &[(TODAY, "o cortico", 4)],
+    );
+    assert_eq!(store.oldest_missed_day().unwrap(), None);
 }

@@ -704,11 +704,11 @@ pub(crate) async fn claim(
     };
     let text = read
         .text
-        .unwrap_or_else(|| built_in_text(t, NoticeTextKind::OrderClaim));
+        .unwrap_or_else(|| built_in_text(state.library_texts(), NoticeTextKind::OrderClaim));
     let written: Vec<String> = prepared
         .lines
         .iter()
-        .map(|line| claim_line(t, line))
+        .map(|line| claim_line(state.library_texts(), line))
         .collect();
     let message = prepared.message(&text, &written);
     let to = message.to.email.clone();

@@ -23,6 +23,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::discharge_classes::DischargeClassCommand;
 use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
@@ -633,6 +634,10 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The command belongs to a module that is off (docs/specs/operations/modules.md,
+    /// item 15).
+    #[error("the module is off")]
+    ModuleOff(elzevir_data::module::Module),
     /// A daily limit of requests to the AI provider leaves no room for another.
     #[error("daily limit of {} requests reached", .0.limit)]
     CaptureDailyLimit(crate::capture_usage::DailyLimit),
@@ -1227,6 +1232,21 @@ impl WriteCommand {
         }
     }
 
+    /// Whether this is a confirmed page of an import, with up to a thousand rows and all
+    /// that goes with them, which the writer puts in a transaction of its own.
+    #[must_use]
+    pub const fn writes_a_page(&self) -> bool {
+        matches!(
+            self,
+            Self::ImportAuthorities(_)
+                | Self::ImportMovements(_)
+                | Self::ImportPatrons(_)
+                | Self::ImportRegistrations(_)
+                | Self::ImportRecipe(_)
+                | Self::ImportRecipePatrons(_)
+        )
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -1331,8 +1351,8 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs the
             // portal's permission (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::RecordReportRun(_, _)
-            | Self::SaveReport(_, _)
+            Self::RecordReportRun(_, _) => Permission::RunReports,
+            Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
@@ -1602,6 +1622,13 @@ impl WriteCommand {
                 granted.contains(&Permission::DeleteRecords)
                     && granted.contains(&Permission::DeleteItems)
             }
+            // Whoever runs reports marks favorites too; the writer then checks that the report
+            // is of the institution (reports.md, "Running apart from creating").
+            Self::RecordReportRun(_, _)
+            | Self::ChangeReportLibrary {
+                change: LibraryChange::Favorite(_),
+                ..
+            } => crate::reports::institution::may_run(granted),
             _ => granted.contains(&self.permission()),
         }
     }
@@ -1742,10 +1769,13 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
         // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
-        CirculationCommand::Discharge(DischargeCommand::Reverse(_)) => {
+        CirculationCommand::Discharge(DischargeCommand::Reverse(_))
+        | CirculationCommand::DischargeClass(DischargeClassCommand::Reverse { .. }) => {
             Permission::ReverseDischarges
         }
-        CirculationCommand::Discharge(_) => Permission::IssueDischarges,
+        CirculationCommand::Discharge(_) | CirculationCommand::DischargeClass(_) => {
+            Permission::IssueDischarges
+        }
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
@@ -1785,6 +1815,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
         | CirculationCommand::ChangeDeskStatus(_)
+        | CirculationCommand::ChangeShelfRule(_)
+        | CirculationCommand::ChangeNoRenewal(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
@@ -1896,25 +1928,34 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. } => {
             Permission::CreateSubscriptions
         }
+        SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
+        // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
+        SubscriptionCommand::Renew { .. }
+        | SubscriptionCommand::UndoSeveral { renewal: true, .. }
+        | SubscriptionCommand::CallOffSeveral { renewal: true, .. }
+        | SubscriptionCommand::MakePlanned { renewal: true, .. } => Permission::RenewSubscriptions,
+        // A batch asks for the permission of what it changes (subscription-batches.md,
+        // items 4 and 13).
+        SubscriptionCommand::ChangeSeveral(batch)
+        | SubscriptionCommand::PlanSeveral { batch, .. }
+            if batch.change.renews() =>
+        {
+            Permission::RenewSubscriptions
+        }
         // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
         // reopening need it too, as `cud-close` and `cud-reopen` do
         // (renewal-and-expiry.md, item 14).
         SubscriptionCommand::Edit { .. }
         | SubscriptionCommand::EditHistory { .. }
         | SubscriptionCommand::Close { .. }
-        | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
-        SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
-        // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
-        SubscriptionCommand::Renew { .. }
-        | SubscriptionCommand::UndoSeveral { renewal: true, .. } => Permission::RenewSubscriptions,
-        // A batch asks for the permission of what it changes (subscription-batches.md,
-        // items 4 and 13).
-        SubscriptionCommand::ChangeSeveral(batch) if batch.change.renews() => {
-            Permission::RenewSubscriptions
-        }
-        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
-            Permission::EditSubscriptions
-        }
+        | SubscriptionCommand::Reopen { .. }
+        | SubscriptionCommand::ChangeSeveral(_)
+        | SubscriptionCommand::PlanSeveral { .. }
+        | SubscriptionCommand::CallOffSeveral { .. }
+        | SubscriptionCommand::MakePlanned { .. }
+        // The server stops a batch, with no staff member.
+        | SubscriptionCommand::StopPlanned { .. }
+        | SubscriptionCommand::UndoSeveral { .. } => Permission::EditSubscriptions,
     }
 }
 

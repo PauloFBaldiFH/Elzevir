@@ -92,6 +92,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::Discharge(command) => crate::discharges::apply(tx, command),
+        CirculationCommand::DischargeClass(command) => crate::discharges::class::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
@@ -99,6 +100,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetLossCharge(change) => crate::loss_charges::set(connection, change),
         CirculationCommand::ChangeDeskStatus(change) => {
             crate::desk_statuses::change(connection, change)
+        }
+        CirculationCommand::ChangeNoRenewal(change) => {
+            crate::no_renewal::change(connection, change)
+        }
+        CirculationCommand::ChangeShelfRule(change) => {
+            crate::shelf_rules::change(connection, change)
         }
         CirculationCommand::PlaceHold(request) => holds::place_hold(connection, request, &policy),
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),

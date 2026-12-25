@@ -43,6 +43,8 @@ const TODAY: Date = date(2026, 12, 14);
 const RENEW: SubscriptionChange = SubscriptionChange::Renew;
 const TO_NORTH: SubscriptionChange = SubscriptionChange::Vendor(VendorId(2));
 
+mod subscription_plans;
+
 struct Library {
     _dir: tempfile::TempDir,
     path: PathBuf,

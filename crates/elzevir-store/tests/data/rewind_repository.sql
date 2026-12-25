@@ -1,5 +1,18 @@
--- Undo migration 353 (the documents of purchases).
+-- Undo migration 359 (the documents of purchases).
 DROP TABLE purchase_files;
+-- Undo migration 358 (what an Item has when its loan is not renewed).
+DROP TABLE items_without_renewal;
+-- Undo migration 357 (whether a hold filled at a terminal waits for the staff).
+ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
+-- Undo migration 356 (where an Item is kept once it passes the desk).
+DROP TABLE items_in_passing;
+DROP TABLE shelf_rules;
+-- Undo migration 355 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- the rebuilt `contents` is dropped, below).
+-- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
+-- with `staff_preferences` below).
+-- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
+-- below).
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).

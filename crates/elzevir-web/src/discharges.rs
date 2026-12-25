@@ -42,6 +42,7 @@ use crate::{AppState, render};
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
+        .merge(crate::discharge_class::routes())
         .route(
             "/equipe/leitores/{id}/quitacao",
             get(discharges).post(issue),
@@ -409,6 +410,9 @@ fn row(t: &I18n, issued: &Discharge, reverses: bool) -> DischargeRow {
             |code| t.get_with("discharges-code", "code", &code.to_string()),
         ),
         reversed: issued.reversed.as_ref().map(|reversal| {
+            if lifted_before(issued) {
+                return t.get("discharges-lifted-before");
+            }
             let who = reversed_text(t, reversal.at.date(), reversal.by.as_deref());
             match &reversal.reason {
                 Some(reason) => {
@@ -425,6 +429,13 @@ fn row(t: &I18n, issued: &Discharge, reverses: bool) -> DischargeRow {
             })
         }),
     }
+}
+
+/// Whether the statement no longer held when it came from the previous system: here nobody
+/// reversed it, and a reversal always has a reason (item 25a).
+pub(crate) fn lifted_before(issued: &Discharge) -> bool {
+    issued.code.is_none()
+        && (issued.reversed.as_ref()).is_some_and(|reversal| reversal.reason.is_none())
 }
 
 /// The form that issues "on the date".
@@ -616,7 +627,7 @@ pub(crate) fn shown_paper(pdf: Vec<u8>) -> Response {
 
 /// Why a command was refused, in words: what another desk did comes with its day and author
 /// (item 19).
-fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
+pub(crate) fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
     let CirculationRefusal::Discharge(refusal) = refusal else {
         return refusal_notices(t, refusal);
     };
@@ -675,7 +686,7 @@ async fn send(
     page(state, desk, patron, Said { notices, reversing }).await
 }
 
-/// The statement as printed, in the interface's language (item 9).
+/// The statement as printed, in the language of `t` (item 9).
 pub(crate) fn paper(
     t: &I18n,
     site: Option<&str>,
@@ -756,7 +767,7 @@ async fn print(
             return Ok(None);
         };
         Ok(Some(printer.discharge(&paper(
-            &words.inner.i18n,
+            words.library_texts(),
             words.inner.config.public_address.as_deref(),
             &patron,
             issued,

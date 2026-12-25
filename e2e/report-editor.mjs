@@ -340,6 +340,30 @@ async function thereAndBack(page, name) {
     },
     name,
   );
+  // What a list comes to is a condition of rows, with conditions of the rows of the list in it.
+  const counted = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const where = { where: { field: "is_primary", is: "yes" } };
+    const more = { list: { of: "contributions", where }, measure: { count: "role" }, is: { more: { number: 2 } } };
+    const none = { list: { of: "contributions" }, measure: { distinct: "agent.heading" }, is: { one_of: [{ number: 0 }, { number: 3 }] } };
+    const filter = { any: [{ measured: more }, { not: { measured: none } }] };
+    window.editor.show({ version: 2, entity: "work", show: { rows: { columns: [{ field: "id" }] } }, filter });
+    await settled();
+    const back = JSON.stringify(window.editor.read().definition?.filter) === JSON.stringify(filter);
+    const [block] = workspace.getBlocksByType("counted");
+    const inside = block.getInput("WHERE").connection;
+    const fits = {};
+    for (const type of ["test", "kept"]) {
+      const other = workspace.newBlock(type);
+      fits[type] = workspace.connectionChecker.canConnect(inside, other.previousConnection, false);
+      other.dispose();
+    }
+    block.setFieldValue("", "TEST");
+    await settled();
+    return { back, fits, gaps: window.editor.read().gaps.map(({ what }) => what) };
+  });
+  assert.deepEqual(counted, { back: true, fits: { test: true, kept: false }, gaps: ["test"] }, name);
   // A report with what this account cannot see opens too, and says what is missing.
   const closed = [
     { entity: "secret", show: { rows: { columns: [{ field: "id" }] } } },

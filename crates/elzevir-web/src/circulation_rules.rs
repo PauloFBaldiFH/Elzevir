@@ -10,14 +10,14 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::catalog::Named;
+use elzevir_app::catalog::{Named, Place};
 use elzevir_app::circulation_rules::{
     CirculationDeskError, CirculationRefusal, RuleBook, RuleChange, RuleKind,
 };
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
-use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, charges_or_blocks, explain_rule, rule_effect,
 };
@@ -412,6 +412,10 @@ pub(crate) struct Names {
     pub(crate) branches: Vec<Named<BranchId>>,
     pub(crate) categories: Vec<(PatronCategoryId, String)>,
     pub(crate) policies: Vec<Named<PolicyId>>,
+    /// The shelving locations of every branch.
+    pub(crate) locations: Vec<Place<SublocationId>>,
+    /// The collections of every branch.
+    pub(crate) collections: Vec<Place<CollectionId>>,
 }
 
 impl Names {
@@ -502,6 +506,8 @@ pub(crate) async fn names(state: &AppState) -> Option<Names> {
         branches: codes.branches,
         categories,
         policies: codes.policies,
+        locations: codes.locations,
+        collections: codes.collections,
     })
 }
 

@@ -32,7 +32,8 @@ pub(crate) use sending::tool_label;
 pub(super) use numbers::{LIST, open as open_number};
 
 use super::lines::View;
-use super::{access, lines, statement};
+use super::{lines, run_access, statement};
+use crate::refusal::lacks;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -43,8 +44,8 @@ pub(super) const TRY: &str = "/equipe/relatorios/estudio/montar/rodar";
 /// Room for a list at its limit of values, as a form writes them.
 pub(super) const MAX_FORM: usize = 512 * 1024;
 
-/// Which report: one of the operator's own, a revision shared with them, or the blocks as they
-/// are on the page of the editor, saved or not.
+/// Which report: one of the operator's own or of the institution, a revision shared with them,
+/// or the blocks as they are on the page of the editor, saved or not.
 #[derive(Clone, Copy)]
 pub(super) enum Saved {
     Own(i64),
@@ -71,15 +72,22 @@ impl Saved {
         matches!(self, Self::Unsaved | Self::List)
     }
 
-    /// The report, when the account may still open one of its kind.
+    /// The report, when `by` may still open one of its kind. Without the Studio (`writes`), only
+    /// one of the institution.
     fn load(
         self,
         reader: &dyn ReportReader,
         by: StaffId,
+        writes: bool,
         sql: bool,
     ) -> Result<Option<Draft>, ReportError> {
         match self {
-            Self::Own(id) => reader.draft(by, id, sql),
+            Self::Own(id) if writes => reader.draft(by, id, sql),
+            Self::Own(id) => Ok(reader
+                .history(by, id, None, sql)?
+                .filter(|history| history.of_institution)
+                .map(|history| history.selected)),
+            Self::Received(..) if !writes => Ok(None),
             Self::Received(id, revision) => reader.received_draft(by, id, revision),
             Self::Unsaved | Self::List => Ok(None),
         }
@@ -239,6 +247,8 @@ struct Opened {
     running: Running,
     saved: Saved,
     revision: i64,
+    /// Whether the account writes reports, and does not only run them.
+    writes: bool,
     questions: Questions,
 }
 
@@ -259,7 +269,11 @@ async fn open(
     unsaved: Option<Draft>,
 ) -> Result<Opened, Box<Response>> {
     let refuse = |status: StatusCode| Box::new(status.into_response());
-    let (session, account) = access(state, headers).await?;
+    let (session, account) = run_access(state, headers).await?;
+    let writes = account.permissions.contains(&Permission::ReportStudio);
+    if saved.is_sent() && !writes {
+        return Err(Box::new(lacks(&[Permission::ReportStudio])));
+    }
     let reader = (state.reports.clone()).ok_or_else(|| refuse(StatusCode::NOT_FOUND))?;
     let from = Arc::clone(&reader);
     let operator = account.id;
@@ -269,7 +283,7 @@ async fn open(
     let loaded = tokio::task::spawn_blocking(move || {
         let draft = match unsaved {
             Some(draft) => Some(draft),
-            None => saved.load(from.as_ref(), operator, sql)?,
+            None => saved.load(from.as_ref(), operator, writes, sql)?,
         };
         let Some(draft) = draft else {
             return Ok(None);
@@ -302,6 +316,7 @@ async fn open(
         // still runs in the form.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
         return Err(match saved {
+            Saved::Own(_) if !writes => Box::new(lacks(&[Permission::ReportStudio])),
             Saved::Own(_) => Box::new(Redirect::to(&editor).into_response()),
             Saved::Received(..) => refuse(StatusCode::NOT_FOUND),
             Saved::Unsaved | Saved::List => refuse(StatusCode::UNPROCESSABLE_ENTITY),
@@ -314,11 +329,17 @@ async fn open(
             can_export: account.permissions.contains(&Permission::ReportExport),
             reader,
             report,
-            blocks: super::editor::in_blocks(&state.inner.i18n, &draft.mode, &draft.body),
+            // The rows behind a number are another report, which only who writes them opens.
+            blocks: if writes {
+                super::editor::in_blocks(&state.inner.i18n, &draft.mode, &draft.body)
+            } else {
+                None
+            },
             name: draft.name,
         },
         saved,
         revision: draft.revision,
+        writes,
         questions,
     })
 }
@@ -552,11 +573,13 @@ impl Opened {
             csrf: &self.session.csrf,
             name: &self.running.name,
             action: &self.saved.address(),
-            history: match self.saved {
-                Saved::Own(id) => Some(id),
-                Saved::Received(..) | Saved::Unsaved | Saved::List => None,
+            writes: self.writes,
+            changes: match self.saved {
+                Saved::Own(id) if self.writes => {
+                    Some((id, matches!(self.running.report, Runs::Sql(_))))
+                }
+                _ => None,
             },
-            sql: matches!(self.running.report, Runs::Sql(_)),
             received: matches!(self.saved, Saved::Received(..)),
             part,
             about: matches!(self.saved, Saved::List)
