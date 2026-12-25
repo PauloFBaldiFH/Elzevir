@@ -956,33 +956,33 @@
     says how many results are kept and how many of them the time looked at
     would end.
 61. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
-    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 360 adds
+    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 362 adds
     `circulation.desk_blocks.allow_hold_policy_override` (Koha:
     `AllowHoldPolicyOverride`, off), empty at first. It has no key in the
     file, a change needs its reason, and the switch from Koha saves it. Its
     effect and its proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
 62. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-seventh group). Migration 360 adds
+    `W2-28`, thirty-seventh group). Migration 362 adds
     `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`,
     off), empty at first, and to each hold the day it was passed on. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [holds](../circulation/holds.md), item 18b.
 63. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-eighth group). Migration 360 adds
+    `W2-28`, thirty-eighth group). Migration 362 adds
     `circulation.holds.print_slip_when_set_aside` (Koha:
     `HoldsAutoFillPrintSlip`, off), empty at first. It has no key in the file,
     and the switch from Koha saves it. It acts only where the check-in sets
     Items aside by itself. Its effect is in
     [holds](../circulation/holds.md), item 50a.
 62. **Holds on several titles at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-ninth group). Migration 361 adds
+    `W2-28`, thirty-ninth group). Migration 363 adds
     `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`, on),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [the patron's account](../opac/patron-account.md),
     item 23b, and in [holds](../circulation/holds.md), items 62 to 66.
 63. **Holds on several Items at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, forty-first group). Migration 361 adds
+    `W2-28`, forty-first group). Migration 363 adds
     `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`, off),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in

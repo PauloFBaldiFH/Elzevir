@@ -12,6 +12,7 @@ pub mod guided;
 pub mod institution;
 pub mod kept;
 pub mod model;
+pub mod panel;
 pub mod projections;
 pub mod questions;
 pub mod ready;
@@ -348,6 +349,19 @@ pub trait ReportReader: kept::KeptReports {
         &self,
         operator: crate::staff::StaffId,
     ) -> Result<Vec<BranchId>, ReportError>;
+
+    /// The reports pinned to the manager's page, by name, whoever pinned them.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn pinned_reports(&self) -> Result<Vec<panel::Pinned>, ReportError>;
+
+    /// The reports of the institution that the manager's page can show and does not show at
+    /// their current revision, by name.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn reports_to_pin(&self) -> Result<Vec<panel::Offered>, ReportError>;
 
     /// Assigned circulation desks available to this Studio operator.
     ///
