@@ -628,6 +628,10 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The command belongs to a module that is off (docs/specs/operations/modules.md,
+    /// item 15).
+    #[error("the module is off")]
+    ModuleOff(elzevir_data::module::Module),
     /// A daily limit of requests to the AI provider leaves no room for another.
     #[error("daily limit of {} requests reached", .0.limit)]
     CaptureDailyLimit(crate::capture_usage::DailyLimit),
