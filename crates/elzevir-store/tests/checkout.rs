@@ -952,6 +952,7 @@ fn pay_from(
             at,
             method: None,
             send: send.map(|name| SendId::parse(name).unwrap()),
+            register: None,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Paid(done))) => Ok(done),
@@ -1117,6 +1118,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
             note: note.map(str::to_owned),
             desk: library.central,
             at,
+            register: None,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Voided(done))) => Ok(done),

@@ -245,6 +245,7 @@ fn the_desk_is_the_one_the_command_holds() {
         at: at.clone(),
         send: None,
         method: None,
+        register: None,
     });
     assert_eq!(desk(paid), Some(BranchId(6)));
     let voided = CirculationCommand::VoidCredit(crate::accounts::VoidRequest {
@@ -253,6 +254,7 @@ fn the_desk_is_the_one_the_command_holds() {
         note: None,
         desk: BranchId(7),
         at: at.clone(),
+        register: None,
     });
     assert_eq!(desk(voided), Some(BranchId(7)));
     let aside = CirculationCommand::SetHoldAside(crate::holds::HoldAside {

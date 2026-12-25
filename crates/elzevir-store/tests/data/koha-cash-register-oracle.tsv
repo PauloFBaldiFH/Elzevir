@@ -1,0 +1,23 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/cash_register.pl
+# line	time	step	type	method	at the register	cents
+# refused	time	step	why
+# cashup	time	written	summary: in	out	total	by method
+# reread	time	which	summary
+line	09:00:00	cash	PAYMENT	CASH	yes	-1000
+line	09:00:00	card	PAYMENT	CARD	yes	-2010
+line	09:00:00	no_method	PAYMENT	-	yes	-525
+line	09:00:00	card_no_register	PAYMENT	CARD	no	-700
+refused	09:00:00	cash_no_register	Koha::Exceptions::Account::RegisterRequired
+line	09:00:00	writeoff	WRITEOFF	-	no	-300
+line	10:00:00	refund_handed	REFUND	-	no	-250
+line	10:00:00	refund_handed	PAYOUT	CASH	yes	250
+line	10:00:00	refund_kept	REFUND	-	no	-110
+line	11:00:00	cash_then_void	PAYMENT	CASH	yes	-400
+line	11:05:00	void_same_day	VOID	-	no	400
+cashup	12:00:00	-3685	3935	250	3685	Card=-2010,Cash=-1150
+line	12:00:00	same_second	PAYMENT	CASH	yes	-600
+line	13:00:00	afternoon	PAYMENT	CASH	yes	-800
+line	13:00:00	void_of_morning	VOID	-	no	1000
+cashup	14:00:00	-800	1400	0	1400	Card=0,Cash=-1400
+reread	14:00:00	first	3935	250	3685	Card=-2010,Cash=-1150
+cashup	15:00:00	0	0	0	0	Card=0,Cash=0

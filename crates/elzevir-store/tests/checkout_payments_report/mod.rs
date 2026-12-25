@@ -47,6 +47,7 @@ fn the_payments_of_a_period_close_with_the_account() {
             at: "2026-12-22T11:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
+            register: None,
         })),
     )
     .unwrap();

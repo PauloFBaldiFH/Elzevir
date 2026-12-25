@@ -1555,7 +1555,10 @@ const MIGRATIONS: &[&str] = &[
     // 392: the ways to the full text (full-text.md, item 10), columns that
     // `full_text::add_columns_of_full_text` adds when missing.
     "SELECT 1;",
-    // 393: who uses the library on site and the box kept (policy-choices.md, items 81 and
+    // 394: the cash registers and their sessions (circulation/cash-register.md, items 1 to 27);
+    // which payment methods are cash is a column that `cash::add_columns` adds when missing.
+    include_str!("cash_registers.sql"),
+    // 394: who uses the library on site and the box kept (policy-choices.md, items 81 and
     // 82), columns added by `circulation_settings::add_on_site_use_columns`.
     "",
 ];
@@ -1846,8 +1849,10 @@ const RENTAL_FEES_VERSION: i64 = 389;
 const ON_SITE_LOANS_VERSION: i64 = 390;
 /// The migration of the ways to the full text (W4-11).
 const FULL_TEXT_VERSION: i64 = 392;
+/// The migration of the cash registers (W7-02).
+const CASH_REGISTERS_VERSION: i64 = 393;
 /// The migration of who uses the library on site and the box kept (W2-29).
-const ON_SITE_USE_VERSION: i64 = 393;
+const ON_SITE_USE_VERSION: i64 = 394;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2311,7 +2316,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     add_fee_choice_columns(connection, version)
 }
 
-/// The columns of the choices about the fees of holds and loans.
+/// The columns of the choices about the fees of holds and loans, and of the payment methods.
 fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == HOLD_FEES_VERSION {
         crate::circulation_settings::add_hold_fee_columns(connection)?;
@@ -2332,6 +2337,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == RENTAL_FEES_VERSION {
         crate::circulation_settings::add_rental_fee_columns(connection)?;
+    }
+    if version == CASH_REGISTERS_VERSION {
+        crate::cash::add_columns(connection)?;
     }
     Ok(())
 }

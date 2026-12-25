@@ -73,6 +73,7 @@ impl Library {
                 at: at.clone(),
                 send: None,
                 method: None,
+                register: None,
             }))
         else {
             panic!("not paid");

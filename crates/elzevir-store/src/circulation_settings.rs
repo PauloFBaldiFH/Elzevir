@@ -1464,7 +1464,7 @@ pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &ON_SITE_LOANS_COLUMNS)
 }
 
-/// Who uses the library on site and the box kept (migration 393;
+/// Who uses the library on site and the box kept (migration 394;
 /// policy-choices.md, items 81 and 82), empty at first.
 const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1479,7 +1479,7 @@ const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 393: adds the columns above.
+/// Migration 394: adds the columns above.
 pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }

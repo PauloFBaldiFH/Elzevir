@@ -14,6 +14,7 @@ pub mod calendar;
 pub mod call_number;
 pub mod capture;
 pub mod card_design;
+pub mod cash;
 pub mod catalog;
 pub mod category_ages;
 pub mod category_move;
