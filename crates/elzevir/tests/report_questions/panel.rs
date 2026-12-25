@@ -289,7 +289,8 @@ fn only_opens_the_pinned(addr: SocketAddr, db: &rusqlite::Connection) {
     let runner = sign_in(addr, "recipient");
     let page = request(addr, "GET", PANEL, &runner, "");
     assert_status(&page, 200);
-    assert_eq!(cards(&page).last().unwrap().numbers[0], "3");
+    let last = cards(&page).pop().unwrap();
+    assert_eq!(last.numbers.first().map(String::as_str), Some("3"));
     let own = "/equipe/relatorios/estudio/1/rodar";
     assert!(page.contains(&format!(r#"href="{own}""#)));
     assert!(
