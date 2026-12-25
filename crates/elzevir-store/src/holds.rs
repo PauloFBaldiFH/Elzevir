@@ -736,6 +736,21 @@ pub(crate) fn revert_waiting(
     if found.pickup == desk {
         return Ok(found);
     }
+    back_to_queue(connection, (hold, instance), policy)?;
+    Ok(CheckinHold {
+        found: HoldMatch::Reserved(hold),
+        ..found
+    })
+}
+
+/// A hold that had the Item goes back to the head of the queue.
+///
+/// Koha: `Koha::Hold::revert_found`.
+pub(crate) fn back_to_queue(
+    connection: &Connection,
+    (hold, instance): (HoldId, i64),
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<()> {
     connection.execute(
         "UPDATE holds SET priority = priority + 1 WHERE instance_id = ?1 AND priority > 0",
         [instance],
@@ -748,10 +763,7 @@ pub(crate) fn revert_waiting(
         params![hold.0, end.map(|day| day.to_string())],
     )?;
     fix_priority(connection, instance)?;
-    Ok(CheckinHold {
-        found: HoldMatch::Reserved(hold),
-        ..found
-    })
+    Ok(())
 }
 
 /// The hold to set aside, with what deciding needs.
