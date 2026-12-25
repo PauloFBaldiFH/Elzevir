@@ -1458,7 +1458,15 @@ const MIGRATIONS: &[&str] = &[
     // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 360: the choices about holds at the desk (policy-choices.md, items 61 to 63), columns added
+    // 360: the reports on the manager's page (reports.md, "Manager's page", item 4).
+    "CREATE TABLE IF NOT EXISTS report_pins (
+         report_id INTEGER PRIMARY KEY,
+         revision INTEGER NOT NULL,
+         FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
+     ) STRICT;",
+    // 361: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
+    include_str!("other_branch_patrons.sql"),
+    // 362: the choices about holds at the desk (policy-choices.md, items 61 to 63), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
@@ -1709,7 +1717,7 @@ const STAFF_LANGUAGE_VERSION: i64 = 354;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
 const TERMINAL_HOLDS_VERSION: i64 = 357;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 360;
+const HOLD_DESK_CHOICES_VERSION: i64 = 362;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

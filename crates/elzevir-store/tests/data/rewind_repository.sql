@@ -1,8 +1,13 @@
--- Undo migration 360 (the choices about holds at the desk).
+-- Undo migration 362 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
+-- Undo migration 361 (the permission to see the patrons of other branches).
+DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
+DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
+-- Undo migration 360 (the reports on the manager's page).
+DROP TABLE report_pins;
 -- Undo migration 359 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
