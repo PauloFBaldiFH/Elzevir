@@ -12122,6 +12122,18 @@ sources-starting-about = Elzevir comes with a list of libraries that let others 
 sources-starting-see = See the public servers
 sources-starting-hint = Tick the ones the library wants, starting with those of its own country and language. They enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
 sources-starting-known = Published at { $place }. Last answered on { $day }.
+sources-latest-title = Latest list of public servers
+sources-latest-about = The project checks this list every month. The button reads the latest one from GitHub, which sees only the network address of the library. Nothing enters until you choose.
+sources-latest-do = Read the latest list
+sources-latest-no-response = GitHub did not answer, so the latest list was not read. Below is the one that came with Elzevir. Check the internet connection and try again.
+sources-latest-status = GitHub answered with HTTP { $status }, so the latest list was not read. Below is the one that came with Elzevir. Try again later.
+sources-latest-unreadable = What GitHub sent is not a list this version of Elzevir reads. Below is the one that came with it. Updating Elzevir may solve this.
+sources-starting-added = New: entered this list on { $day }.
+sources-newcomers =
+    { $count ->
+        [one] { $count } new public server to choose
+       *[other] { $count } new public servers to choose
+    }
 sources-import-title = Import a list of servers
 sources-import-file = The file
 sources-import-other = Read another file
