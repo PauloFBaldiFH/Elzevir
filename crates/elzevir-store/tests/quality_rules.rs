@@ -202,6 +202,7 @@ impl Library {
                 title: title.to_owned(),
                 ..NewInstance::default()
             },
+            source: None,
         })));
         InstanceId(self.number("SELECT max(id) FROM instances"))
     }

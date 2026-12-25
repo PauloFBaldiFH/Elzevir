@@ -79,7 +79,7 @@ impl Read for ActiveSource<'_> {
     }
 }
 
-struct MemberBytes<'a> {
+pub(super) struct MemberBytes<'a> {
     source: HashInput<Take<ActiveSource<'a>>>,
     expected: &'a str,
 }
@@ -98,7 +98,7 @@ impl Read for MemberBytes<'_> {
     }
 }
 
-fn member_bytes<'a>(
+pub(super) fn member_bytes<'a>(
     directory: &'a Dir,
     sources: &'a SourceSet,
     position: usize,
@@ -587,7 +587,7 @@ impl Batches {
         Ok(Some(bytes))
     }
 
-    fn review_sources<T>(
+    pub(super) fn review_sources<T>(
         self,
         mut batch: Batch,
         analyze: impl FnOnce(&Dir, &SourceSet) -> Result<T, String>,

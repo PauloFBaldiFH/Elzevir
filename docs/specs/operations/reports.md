@@ -690,7 +690,7 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
 
 ## From a result to a tool
 
-> Status: `RS5-03`, Items, patrons, and the change of records in batch. Lists and the deletion of records come next.
+> Status: `RS5-03`, Items, patrons, the change of records in batch, and library lists. The deletion of records comes next.
 
 A list of Items, of patrons, or of records goes from a report to the tools that work on many of them, without a file or a pasted list.
 
@@ -702,6 +702,7 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
    | change or delete in batch ([item batches](../catalog/item-batches.md)) | 1,000 Items | cataloguing, or deleting Items |
    | add to a label batch ([labels](../catalog/labels.md), item 56) | 1,000 Items | cataloguing |
    | change records in batch ([record batches](../catalog/record-batches.md), items 26 and 27) | 5,000 Works or Instances | cataloguing |
+   | add to a library list ([lists](../opac/lists.md), item 10) | 5,000 Instances, all a list holds | library lists |
    | change patrons in batch ([patron batches](../circulation/patron-batches.md), item 5) | 20,000 patrons | registering and editing patrons |
    | add to a card batch ([patron cards](../circulation/patron-cards.md), item 35) | 1,000 patrons | seeing patrons, or the desk |
 
