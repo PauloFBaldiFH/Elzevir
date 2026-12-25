@@ -1,7 +1,9 @@
--- Undo migration 396 (the age the audience of a Work starts at).
+-- Undo migration 397 (the age the audience of a Work starts at).
 ALTER TABLE circulation_settings DROP COLUMN younger_than_audience;
--- Undo migration 395 (the Items a branch keeps to who works there).
+-- Undo migration 396 (the Items a branch keeps to who works there).
 ALTER TABLE staff_settings DROP COLUMN branches_kept_apart;
+-- Undo migration 395 (the catalog only for who signed in, and an OPAC without accounts: the
+-- columns go with `opac_account_settings`, below).
 -- Undo migration 394 (who uses the library on site and the box kept).
 ALTER TABLE circulation_settings DROP COLUMN keep_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_when_blocked;

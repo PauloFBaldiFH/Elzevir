@@ -765,6 +765,10 @@ opac-welcome-author = Biblioteca
 opac-account = Conta do leitor
 opac-login-title = Entrar no catálogo
 opac-login-hint = Acesse seus empréstimos, reservas e renovações.
+opac-closed-sign-in = O catálogo desta biblioteca é só para quem tem uma conta. Entre para pesquisar.
+opac-no-accounts-title = Aqui não há contas
+opac-no-accounts-text = Esta biblioteca não oferece contas de leitores pela internet. Para ver seus empréstimos, renovar ou reservar, fale com a biblioteca.
+opac-no-accounts-closed = O catálogo desta biblioteca não está aberto ao público, e ela não oferece contas de leitores pela internet. Fale com a biblioteca.
 opac-login-card = Número do cartão
 opac-login-password = Digite sua senha
 opac-login-submit = Entrar
@@ -1634,6 +1638,10 @@ choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPassword
 choice-group-portal = OPAC
 choice-opac-maintenance = O OPAC está fechado para manutenção?
 choice-opac-maintenance-search = opac, portal, fechado, fechar, manutenção, atualização, fora do ar, OpacMaintenance
+choice-public-catalog = Qualquer pessoa pode ver o catálogo, sem entrar com uma conta?
+choice-public-catalog-search = opac, portal, catálogo, público, privado, fechado, restrito, entrar, escola, empresa, api, sru, z39.50, oai-pmh, OpacPublic, RESTPublicAPI, RESTPublicAnonymousRequests
+choice-patron-accounts = Os leitores têm uma conta no OPAC?
+choice-patron-accounts-search = opac, portal, conta, entrar, senha, leitor, pela internet, opacuserlogin
 choice-group-staff-access = Equipe e acesso
 choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
 choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
@@ -1974,6 +1982,17 @@ choice-preview-staff-passwords = { $patrons ->
     [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
    *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
 }
+choice-preview-catalog-closes = { $patrons ->
+    [one] Um leitor tem senha e continuaria a ver o catálogo depois de entrar.
+   *[other] { $patrons } leitores têm senha e continuariam a ver o catálogo depois de entrar.
+} { $others ->
+    [one] Um leitor não tem senha e precisaria de uma.
+   *[other] { $others } não têm senha e precisariam de uma.
+} A API, o SRU, o Z39.50, a coleta por outros catálogos e as capas fecham junto com as páginas. Se o OPAC não tiver contas de leitores, só a equipe entra.
+choice-preview-accounts-end = { $patrons ->
+    [one] Um leitor tem senha e não poderia mais entrar no OPAC para ver empréstimos, renovar ou reservar.
+   *[other] { $patrons } leitores têm senha e não poderiam mais entrar no OPAC para ver empréstimos, renovar ou reservar.
+} As senhas ficam guardadas. Se o catálogo for só para quem entra com uma conta, só a equipe entra.
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome

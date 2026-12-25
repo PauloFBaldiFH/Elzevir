@@ -626,8 +626,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The library shows its catalog only to who signed in, and the request has no patron token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "patronToken": []
+          }
+        ]
       }
     },
     "/api/v1/instances/{id}": {
@@ -706,8 +722,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The library shows its catalog only to who signed in, and the request has no patron token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "patronToken": []
+          }
+        ]
       }
     },
     "/api/v1/reports/{id}": {

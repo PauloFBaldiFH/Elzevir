@@ -589,6 +589,21 @@ pub enum Impact {
         /// How many with the value previewed.
         after: u64,
     },
+    /// Showing the catalog only to who signed in: the patrons who can sign in, and those
+    /// without a password, who could no longer read it (docs/specs/opac/closed-catalog.md,
+    /// item 11).
+    PatronsWhoSignIn {
+        /// How many have a password.
+        patrons: u64,
+        /// How many have none.
+        others: u64,
+    },
+    /// An OPAC without accounts: the patrons who can sign in now and could not any longer
+    /// (docs/specs/opac/closed-catalog.md, item 11).
+    AccountsWithoutOpac {
+        /// How many patrons.
+        patrons: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -739,6 +754,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
+        ChoiceKey::PublicCatalog => boolean(policies.opac.public_catalog()),
+        ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),

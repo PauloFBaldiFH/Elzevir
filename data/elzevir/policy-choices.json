@@ -2279,6 +2279,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.public_catalog",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OpacPublic"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-public-catalog",
+      "search_words": "choice-public-catalog-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.patron_accounts",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["opacuserlogin"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-patron-accounts",
+      "search_words": "choice-patron-accounts-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "staff.accounts.protect_system_accounts",
       "type": "boolean",
       "koha_default": true,

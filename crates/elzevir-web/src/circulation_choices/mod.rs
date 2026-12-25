@@ -208,6 +208,7 @@ pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
 }
 
 /// What saving `value` would touch (items 19 and 23).
+#[expect(clippy::too_many_lines, reason = "one match arm per impact")]
 fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
     let shown_value = value_text(t, choice, Some(value));
     let (key, loans, patrons) = match impact {
@@ -279,6 +280,13 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         }
         Impact::StaffPasswords { patrons } => {
             return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
+        }
+        Impact::PatronsWhoSignIn { patrons, others } => {
+            let numbers = [("patrons", patrons), ("others", others)];
+            return t.get_numbers("choice-preview-catalog-closes", &numbers);
+        }
+        Impact::AccountsWithoutOpac { patrons } => {
+            return t.get_numbers("choice-preview-accounts-end", &[("patrons", patrons)]);
         }
         Impact::PatronsToMove { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
@@ -443,6 +451,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
         ChoiceKey::Maintenance => rows.opac.maintenance.is_some(),
+        ChoiceKey::PublicCatalog => rows.opac.public_catalog.is_some(),
+        ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),

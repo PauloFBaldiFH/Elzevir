@@ -569,7 +569,8 @@ pub use staff_record_form::{
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
-    OpacBusy, OpacMaintenance, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal,
+    OpacBusy, OpacMaintenance, OpacNoAccounts, StaffBranchRefused, StaffBusy, StaffNotFound,
+    StaffRefusal,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
@@ -670,6 +671,26 @@ pub struct LanguagesOffered {
     pub selector: LanguageSelector,
 }
 
+/// Who enters the OPAC and what they do there, as the library chose
+/// (docs/specs/opac/closed-catalog.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PortalOffers {
+    /// Whether anyone reads the catalog, or only who signed in (item 1).
+    pub public_catalog: bool,
+    /// Whether patrons have accounts (item 9).
+    pub accounts: bool,
+}
+
+impl Default for PortalOffers {
+    /// Koha's defaults.
+    fn default() -> Self {
+        Self {
+            public_catalog: true,
+            accounts: true,
+        }
+    }
+}
+
 /// What the pages of every language show of the library.
 struct Site {
     // The language the library writes in, which its staff interface is in.
@@ -689,6 +710,8 @@ struct Site {
     // Whether it has the page of the most used titles, which adds it to the bar
     // (docs/specs/opac/showcases-of-use.md, item 5).
     popular_page: AtomicBool,
+    // Who enters the OPAC and what they do there (docs/specs/opac/closed-catalog.md).
+    portal: RwLock<PortalOffers>,
 }
 
 impl Site {
@@ -706,6 +729,7 @@ impl Site {
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
             popular_page: AtomicBool::default(),
+            portal: RwLock::default(),
         }
     }
 }
@@ -976,6 +1000,28 @@ impl I18n {
     /// Opens the page of the most used titles from now on, or closes it.
     pub fn set_popular_page(&self, shown: bool) {
         self.site.popular_page.store(shown, Ordering::Relaxed);
+    }
+
+    /// Who enters the OPAC and what they do there, as the library chose.
+    #[must_use]
+    pub fn portal(&self) -> PortalOffers {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        *self
+            .site
+            .portal
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Follows `offers` on every page from now on (docs/specs/opac/closed-catalog.md).
+    pub fn set_portal(&self, offers: PortalOffers) {
+        if self.portal() != offers {
+            *self
+                .site
+                .portal
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = offers;
+        }
     }
 
     /// The languages the OPAC offers now.
@@ -1993,6 +2039,7 @@ mod tests {
             include_str!("../templates/opac_canvas_alone.html"),
             include_str!("../templates/opac_copy_pills.html"),
             include_str!("../templates/opac_record_covers.html"),
+            include_str!("../templates/opac_no_accounts.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),
