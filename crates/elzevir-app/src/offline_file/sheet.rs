@@ -87,20 +87,22 @@ fn operation(
 /// A moment as a workbook keeps it: the days since 30 December 1899, the time of day as a
 /// fraction. Rounded to the second, which the fraction does not hold exactly.
 fn serial(text: &str) -> Option<DateTime> {
-    const DAY: f64 = 86_400.0;
-    let days: f64 = text.parse().ok()?;
-    // 1954 to 2119: no other number of a sheet is taken for a moment.
-    if !(20_000.0..80_000.0).contains(&days) || !text.contains('.') {
+    const PARTS: i64 = 1_000_000_000;
+    let (days, fraction) = text.split_once('.')?;
+    let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    if !(digits(days) && digits(fraction)) {
         return None;
     }
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "at most 80,000 days in seconds"
-    )]
-    let seconds = (days * DAY).round() as i64;
+    // 1954 to 2119: no other number of a sheet is taken for a moment.
+    let days: i64 = days.parse().ok()?;
+    if !(20_000..80_000).contains(&days) {
+        return None;
+    }
+    let billionths: i64 = format!("{fraction:0<9.9}").parse().ok()?;
+    let seconds = (billionths * 86_400 + PARTS / 2) / PARTS;
     date(1899, 12, 30)
         .at(0, 0, 0, 0)
-        .checked_add(seconds.seconds())
+        .checked_add((days * 86_400 + seconds).seconds())
         .ok()
 }
 
@@ -136,7 +138,7 @@ fn text(input: &[u8], words: &SheetWords) -> Result<(Vec<TableRow>, Option<u64>)
     let mut line_at = |offset: u64| {
         let offset = usize::try_from(offset).unwrap_or(input.len());
         let between = input.get(counted..offset).unwrap_or_default();
-        line += between.iter().filter(|byte| **byte == b'\n').count() as u64;
+        line += between.split(|byte| *byte == b'\n').count() as u64 - 1;
         counted = offset;
         line
     };

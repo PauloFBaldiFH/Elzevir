@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::fmt::Write as _;
 use std::io::Cursor;
 
 use elzevir_domain::catalog::{BranchId, Money};
@@ -169,7 +170,7 @@ fn a_bad_line_of_a_text_table_has_the_number_the_program_shows() {
 
 #[test]
 fn the_library_says_which_comes_first_the_day_or_the_month() {
-    let at = |text, form| moment(text, form).map(|at| at.date());
+    let at = |text, form| moment(text, form).map(DateTime::date);
     let text = "12/07/2026 10:30";
     assert_eq!(at(text, DateForm::DayMonthYear), Some(date(2026, 7, 12)));
     assert_eq!(at(text, DateForm::MonthDayYear), Some(date(2026, 12, 7)));
@@ -279,7 +280,11 @@ fn morning(acts: &[(u8, u8, u8)]) -> String {
             1 => format!("return\t{last}"),
             _ => format!("payment\t{card}\t{last}.50"),
         };
-        text += &format!("2026-12-07 10:{minute:02}:{second:02} {index}\t{what}\n");
+        writeln!(
+            text,
+            "2026-12-07 10:{minute:02}:{second:02} {index}\t{what}"
+        )
+        .unwrap();
     }
     text
 }
@@ -296,7 +301,8 @@ proptest! {
         let read_lines = |text: &str| read_text(text).map_or_else(|_| vec![], |file| file.lines);
         let all = identified(BranchId(1), read_lines(&whole));
         prop_assert_eq!(all.len(), acts.len());
-        let part = identified(BranchId(1), read_lines(&whole[..cut.index(whole.len())]));
+        let start = whole.get(..cut.index(whole.len())).unwrap();
+        let part = identified(BranchId(1), read_lines(start));
         for line in &part {
             prop_assert!(all.contains(line));
         }
