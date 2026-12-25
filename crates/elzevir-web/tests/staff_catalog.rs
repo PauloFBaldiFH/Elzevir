@@ -386,6 +386,14 @@ fn state_with_catalog(
             permissions: [Permission::StaffInterface, Permission::DeleteItems].into(),
             active: true,
         },
+        // Keeps the servers records are copied from.
+        StaffAccount {
+            id: StaffId(5),
+            login: "elis".to_owned(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::CatalogServers].into(),
+            active: true,
+        },
     ]);
     AppState::new(
         Arc::new(accounts),
@@ -2792,6 +2800,8 @@ mod edition;
 mod item_batches;
 #[path = "staff_catalog/kept.rs"]
 mod kept;
+#[path = "staff_catalog/latest_servers.rs"]
+mod latest_servers;
 #[path = "staff_catalog/lines.rs"]
 mod lines;
 #[path = "staff_catalog/lone_works.rs"]

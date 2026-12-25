@@ -58,7 +58,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(
             "/equipe/admin/servidores/lista-inicial",
-            get(transfer::starting),
+            get(transfer::starting).post(transfer::latest),
         )
         .route(
             "/equipe/admin/servidores/importar",

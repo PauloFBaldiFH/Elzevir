@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use elzevir_app::server_discovery::Discoveries;
+use elzevir_app::server_discovery::{Discoveries, LatestList};
 use elzevir_app::server_test::ServerTester;
 use elzevir_app::source_servers::SourceServers;
 
@@ -19,6 +19,8 @@ pub(crate) struct CopyPorts {
     pub tester: Option<Arc<dyn ServerTester>>,
     /// The discovery of others.
     pub discovery: Option<Arc<dyn Discoveries>>,
+    /// The latest list of public servers.
+    pub latest: Option<Arc<dyn LatestList>>,
 }
 
 impl AppState {
@@ -43,6 +45,14 @@ impl AppState {
     #[must_use]
     pub fn with_server_discovery(mut self, discovery: Arc<dyn Discoveries>) -> Self {
         self.copying.discovery = Some(discovery);
+        self
+    }
+
+    /// Connects the latest list of public servers (item 40f). Without it, only the list that
+    /// comes with Elzevir is offered.
+    #[must_use]
+    pub fn with_latest_servers(mut self, latest: Arc<dyn LatestList>) -> Self {
+        self.copying.latest = Some(latest);
         self
     }
 }

@@ -16,7 +16,8 @@
 <p class="form-hint">{% if preview.ticked %}{{ t.get("sources-import-new-hint") }}{% else %}{{ t.get("sources-starting-hint") }}{% endif %}</p>
 <form method="post" action="/equipe/admin/servidores/importar/confirmar">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="lista" value="{{ preview.list }}">
+  {% if !preview.ticked %}<input type="hidden" name="marcados" value="nao">
+  {% endif %}<input type="hidden" name="lista" value="{{ preview.list }}">
   <div class="servers-scroll">
   <table class="currency-table servers-table">
     <thead><tr>
@@ -69,6 +70,16 @@
 <h2 id="servers-starting">{{ t.get("sources-starting-title") }}</h2>
 <p class="form-hint">{{ t.get("sources-starting-about") }}</p>
 <p><a class="tool-btn" href="/equipe/admin/servidores/lista-inicial">{{ t.get("sources-starting-see") }}</a></p>
+</section>
+{% endif %}
+{% if latest %}
+<section aria-labelledby="servers-latest">
+<h2 id="servers-latest">{{ t.get("sources-latest-title") }}</h2>
+<p class="form-hint">{{ t.get("sources-latest-about") }}</p>
+<form method="post" action="/equipe/admin/servidores/lista-inicial">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="tool-btn">{{ t.get("sources-latest-do") }}</button>
+</form>
 </section>
 {% endif %}
 <section aria-labelledby="servers-file">

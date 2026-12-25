@@ -112,6 +112,8 @@ pub struct SourceServersPage<'a> {
     pub notice: Option<Notice>,
     /// Whether the discovery of other servers is offered.
     pub discovery: bool,
+    /// How many public servers are new, when any is.
+    pub newcomers: Option<String>,
     /// Whether the focus starts on the notice, because no row takes it.
     pub focus_notice: bool,
     /// The two lists.
@@ -510,6 +512,8 @@ pub struct ServerImportPage<'a> {
     pub csrf: &'a str,
     /// Why nothing was read or entered.
     pub refused: Option<String>,
+    /// Whether the latest list of public servers can be read.
+    pub latest: bool,
     /// What the file sent would bring.
     pub preview: Option<ServerPreview>,
 }
