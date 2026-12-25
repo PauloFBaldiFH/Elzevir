@@ -10,13 +10,13 @@ use elzevir_app::import::joint_catalog::{Checkpoint, Page};
 use elzevir_app::import::recipe::confirm::{
     Confirmation, ConfirmationCommand, Confirmed, ConfirmedReport, Confirming, Standing,
 };
-use elzevir_app::import::recipe::whole::LISTED;
+use elzevir_app::import::recipe::whole::{EndedReview, LISTED, LastReview, WholeReview};
 use elzevir_app::import::recipe::write::{Lineage, Page as WritePage, WriteRequest};
 use elzevir_store::ElzevirStore;
 
 use super::recipe_write::{Asked, kept, lineage};
 use super::{Batch, BatchError, BatchReply, Batches, LiveStore, State};
-use crate::import_batches::Part;
+use crate::import_batches::{Last, Part};
 
 /// How often the command line says how far it is.
 const TOLD: Duration = Duration::from_secs(10);
@@ -198,10 +198,105 @@ fn last(asked: &Asked<'_>) -> Result<Option<Confirmation>, BatchError> {
 fn report(asked: &Asked<'_>) -> Result<BatchReply, BatchError> {
     let confirmation =
         last(asked)?.ok_or_else(|| BatchError::Missing("no confirmed import".into()))?;
-    let changes = elzevir_store::recipe_changes(&asked.db, confirmation.id, 0, LISTED)
+    Ok(BatchReply::RecipeConfirmed(Box::new(with_changes(
+        asked,
+        confirmation,
+        0,
+    )?)))
+}
+
+/// A confirmation with the rows that were not what its review said, after
+/// the first `from`.
+fn with_changes(
+    asked: &Asked<'_>,
+    confirmation: Confirmation,
+    from: u64,
+) -> Result<ConfirmedReport, BatchError> {
+    let changes = elzevir_store::recipe_changes(&asked.db, confirmation.id, from, LISTED)
         .map_err(BatchError::Unavailable)?;
-    Ok(BatchReply::RecipeConfirmed(Box::new(ConfirmedReport {
+    Ok(ConfirmedReport {
         confirmation,
         changes,
-    })))
+    })
+}
+
+/// The last review of everything of the batch, whatever it was asked, and
+/// what came of its confirmation.
+pub(super) fn standing(
+    data: &Path,
+    operator: u64,
+    batches: &Batches,
+    batch: &Batch,
+    from: u64,
+) -> Result<BatchReply, BatchError> {
+    let (revision, request) = match batches.last_whole(batch).map_err(BatchError::Unavailable)? {
+        Last::Absent => return Ok(BatchReply::LastRecipeWhole(LastReview::Absent)),
+        Last::Midway(done, total) => {
+            return Ok(BatchReply::LastRecipeWhole(LastReview::Midway(done, total)));
+        }
+        Last::Ended(revision, request) => (revision, request),
+    };
+    let (review, confirmed) = match Asked::of(data, operator, batch, &request) {
+        Ok(asked) => reviewed(batches, batch, asked, from)?,
+        // Rows were written with another recipe or matching since.
+        Err(BatchError::Conflict(_)) => (None, None),
+        Err(error) => return Err(error),
+    };
+    Ok(BatchReply::LastRecipeWhole(LastReview::Ended(Box::new(
+        EndedReview {
+            revision,
+            request: *request,
+            review,
+            confirmed,
+        },
+    ))))
+}
+
+/// The kept review, and what came of it when it was confirmed. A confirmed
+/// one still says what it said, though rows were written since.
+fn reviewed(
+    batches: &Batches,
+    batch: &Batch,
+    mut asked: Asked<'_>,
+    from: u64,
+) -> Result<(Option<WholeReview>, Option<ConfirmedReport>), BatchError> {
+    if let Some(confirmation) = last(&asked)?.filter(|last| last.actor == asked.actor) {
+        let committed = std::mem::replace(&mut asked.committed, confirmation.first);
+        let review = kept(batches, batch, &asked, from)?;
+        if let Some(review) = review.filter(|review| review.stamp == confirmation.stamp) {
+            let report = with_changes(&asked, confirmation, from)?;
+            return Ok((Some(review), Some(report)));
+        }
+        asked.committed = committed;
+    }
+    Ok((kept(batches, batch, &asked, from)?, None))
+}
+
+/// Stops the confirmed import of the set before its next part. One that is
+/// not being written stays as it is.
+pub(super) fn stop(
+    data: &Path,
+    operator: u64,
+    live: LiveStore<'_>,
+    batch: &Batch,
+) -> Result<BatchReply, BatchError> {
+    let actor =
+        i64::try_from(operator).map_err(|_| BatchError::Invalid("invalid operator".into()))?;
+    let id = batch.summary().id;
+    let being_written = || {
+        elzevir_store::recipe_confirmation(&data.join("elzevir.db"), &id)
+            .map(|last| last.filter(|last| last.standing == Standing::Writing))
+            .map_err(BatchError::Unavailable)
+    };
+    if let Some(last) = being_written()? {
+        let stop = WriteCommand::ConfirmRecipe(ConfirmationCommand::Stop(last.id));
+        let answer = Writer::open(data, live)?.submit(actor, stop);
+        // Its last part may have been written in between, which ends it too.
+        if let Err(why) = answer
+            && being_written()?.is_some()
+        {
+            return Err(BatchError::Unavailable(why));
+        }
+    }
+    Ok(BatchReply::RecipeStopping)
 }

@@ -765,6 +765,7 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         | BatchReply::List(_)
         | BatchReply::Library(_)
         | BatchReply::LastRecipeWhole(_)
+        | BatchReply::RecipeStopping
         | BatchReply::Order(_) => Ok(()),
     }
 }

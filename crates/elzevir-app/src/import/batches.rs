@@ -375,6 +375,8 @@ pub enum BatchCommand {
     /// Show the last review of every row, with the rows it listed after that
     /// many, without reading the source.
     LastRecipeWhole(String, u64),
+    /// Stop the confirmed import of a recipe before its next part.
+    StopRecipe(String),
     /// Check and rehearse a recipe against a set captured for patrons.
     PatronRecipe(String, u64, Box<super::recipe::PatronRecipe>),
     /// Propose a patron draft for a set captured for patrons, then rehearse
@@ -489,6 +491,8 @@ pub enum BatchReply {
     RecipeWrite(Box<super::recipe::write::PageReview>),
     /// Everything a recipe has still to write.
     RecipeWhole(Box<super::recipe::whole::WholeReview>),
+    /// The confirmed import was told to stop.
+    RecipeStopping,
     /// What the confirmed import of everything did.
     RecipeConfirmed(Box<super::recipe::confirm::ConfirmedReport>),
     /// The last review of everything a recipe had to write.

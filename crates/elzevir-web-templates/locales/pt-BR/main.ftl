@@ -6718,6 +6718,34 @@ import-recipe-changed-source = Mudou na origem
 import-recipe-refused-rows = Linhas que não podem ser gravadas; por isso esta página não pode ser confirmada
 import-recipe-confirm = Gravar esta página
 import-recipe-next = Revisar a próxima página
+import-recipe-whole-confirm = { $count ->
+    [0] Gravar tudo: nenhum título novo, só as ligações com os registros existentes
+    [one] Gravar tudo: 1 título novo
+   *[other] Gravar tudo: { $count } títulos novos
+  }
+import-recipe-whole-confirm-hint = A gravação é feita em partes pequenas enquanto a biblioteca trabalha, e você pode sair da página. Um título que mudou no catálogo nesse meio tempo não é gravado por cima e aparece na lista do fim.
+import-recipe-whole-writing = Gravando…
+import-recipe-whole-stop = Parar
+import-recipe-whole-stop-hint = O que já foi gravado fica, e você pode continuar depois ou desfazer.
+import-recipe-whole-done = Tudo foi gravado.
+import-recipe-whole-asked = A importação foi parada depois de { $done } de { $of } títulos. O que já foi gravado fica.
+import-recipe-whole-broken = A importação parou sozinha depois de { $done } de { $of } títulos. O que já foi gravado fica.
+import-recipe-whole-row-deleted = A importação parou depois de { $done } de { $of } títulos. O registro da linha { $row } foi apagado depois da revisão. Revise de novo o que falta.
+import-recipe-whole-row-refused = A importação parou depois de { $done } de { $of } títulos. A linha { $row } não pode mais ser gravada. Revise de novo o que falta.
+import-recipe-whole-go-on = Continuar
+import-recipe-whole-import = Importação
+import-recipe-whole-changed = { $count ->
+    [one] 1 linha não era mais o que a revisão dizia quando chegou a vez dela. A lista diz o que ela era.
+   *[other] { $count } linhas não eram mais o que a revisão dizia quando chegou a vez delas. A lista diz o que cada uma era.
+  }
+import-recipe-whole-changes = Linhas que mudaram depois da revisão
+import-recipe-whole-item-row = Linha do exemplar
+import-recipe-whole-said = Na revisão
+import-recipe-whole-was = Na gravação
+import-recipe-whole-as-new = Nova
+import-recipe-whole-as-imported = Já importada, sem mudança
+import-recipe-whole-as-differs = Já importada, com diferenças
+import-recipe-whole-as-matched = Casada
 import-recipe-whole-review = Revisar todos os títulos que faltam
 import-recipe-whole-help = Você também pode revisar todos os títulos que faltam antes de gravar a primeira página. A revisão lê todas as linhas, não grava nada e lista as que não podem ser gravadas. Uma fonte com um milhão de títulos leva alguns minutos.
 import-recipe-whole-title = Revisão de todos os títulos que faltam
