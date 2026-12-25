@@ -84,8 +84,8 @@ pub(crate) struct LastResortParams {
     search: String,
 }
 
-/// `GET /equipe/acervo/fontes/ultimo-recurso`: what Open Library, or Crossref when it has
-/// nothing, knows of an ISBN (items 35 to 35d).
+/// `GET /equipe/acervo/fontes/ultimo-recurso`: what the first of the services that knows an
+/// ISBN says of it (items 35 to 35e).
 pub(crate) async fn last_resort(
     State(state): State<AppState>,
     headers: HeaderMap,

@@ -19,6 +19,7 @@ use elzevir_app::tasks::{
 use elzevir_web_templates::{
     I18n, Notice, NoticeTab, RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow,
 };
+use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
 use serde::Deserialize;
 
@@ -295,6 +296,18 @@ pub(crate) async fn health(state: &AppState, now: &Zoned) -> Option<TasksHealth>
         remote,
         rehearsal,
     })
+}
+
+/// The day of the last backup in words: `None` when that cannot be read, and inside it
+/// when none was made.
+pub(crate) async fn last_backup(state: &AppState) -> Option<Option<Date>> {
+    let ports = state.server.tasks.clone()?;
+    let all = tokio::task::spawn_blocking(move || All::read(&ports))
+        .await
+        .ok()?
+        .ok()?;
+    let backup = all.tasks.iter().find(|known| known.task == Task::Backup)?;
+    Some(backup.past.last_done)
 }
 
 /// The filter and the page of a task's runs.
