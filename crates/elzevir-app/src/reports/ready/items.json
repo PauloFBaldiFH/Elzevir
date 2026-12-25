@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "entity": "item",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "instance.title"},
+        {"field": "instance.work.primary_agent.heading"},
+        {"field": "instance.isbn"},
+        {"field": "instance.content"},
+        {"field": "instance.carrier"},
+        {"field": "call_number|instance.work.classification"},
+        {"field": "instance.place"},
+        {"field": "instance.publisher"},
+        {"field": "barcode"},
+        {"field": "home_branch.name"},
+        {"field": "acquired_on"},
+        {"field": "on_loan"}
+      ],
+      "order": [{"by": "acquired_on", "descending": true}]
+    }
+  }
+}

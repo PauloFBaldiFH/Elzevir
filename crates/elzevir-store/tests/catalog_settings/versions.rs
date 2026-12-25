@@ -15,6 +15,7 @@ fn publication(text: &str) -> Publication {
             .clone(),
         source: "Synthetic".into(),
         edition: "1".into(),
+        system: None,
     }
 }
 
@@ -33,7 +34,7 @@ fn command(section: &str, expected: i64, change: Change) -> WriteCommand {
 
 fn publish(text: &str) -> Change {
     Change::Publish {
-        new: publication(text),
+        new: Box::new(publication(text)),
         baseline: None,
     }
 }
@@ -47,7 +48,7 @@ fn versions_survive_restart_and_rollback_without_losing_history() {
         "",
         0,
         Change::Publish {
-            new: publication("Able 007"),
+            new: Box::new(publication("Able 007")),
             baseline: Some(publication("Able 002")),
         },
     );
@@ -220,7 +221,7 @@ fn only_administrators_can_publish_and_the_baseline_is_write_once() {
     let submit = |cmd| store.submit_as(actor.0, cmd).unwrap().wait();
     submit(first).unwrap();
     let misplaced = Change::Publish {
-        new: publication("Ab 002"),
+        new: Box::new(publication("Ab 002")),
         baseline: Some(publication("Ab 003")),
     };
     for invalid in [
@@ -301,6 +302,7 @@ fn reviewed_takeover_preserves_a_named_file_section_and_rejects_replay() {
         baseline: Baseline::File(&file),
         source: "Local",
         edition: "2026",
+        system: None,
         profiles: &profiles,
     };
     let (review, report) = input.review().unwrap();
@@ -351,6 +353,7 @@ fn confirmation_binds_even_equivalent_uploads_mapping_provenance_and_baseline() 
         baseline: Baseline::File(&table),
         source: "Local",
         edition: "1",
+        system: None,
         profiles: &profiles,
     };
     let (review, _) = input.review().unwrap();
@@ -363,6 +366,9 @@ fn confirmation_binds_even_equivalent_uploads_mapping_provenance_and_baseline() 
     input.edition = "2";
     assert!(review.confirm(&input).is_err());
     input.edition = "1";
+    input.system = Some(elzevir_app::call_number::System::Pha);
+    assert!(matches!(review.confirm(&input), Err(Refusal::Stale)));
+    input.system = None;
     let changed = installed("Ab 002");
     input.baseline = Baseline::File(&changed);
     assert!(review.confirm(&input).is_err());
@@ -413,6 +419,7 @@ fn managed_review_tracks_revisions_and_only_dependent_layouts() {
         baseline: baseline(1),
         source: "Local",
         edition: "1",
+        system: None,
         profiles: &profiles,
     };
     let (review, _) = input.review().unwrap();
@@ -465,7 +472,7 @@ fn snapshot_preflight_checks_history_even_when_the_active_selection_is_sound() {
     submit(
         0,
         Change::Publish {
-            new: publication("Ab 002"),
+            new: Box::new(publication("Ab 002")),
             baseline: Some(publication("Ab 001")),
         },
     );
@@ -498,5 +505,68 @@ fn snapshot_preflight_checks_history_even_when_the_active_selection_is_sound() {
         let before = std::fs::read(&copy).unwrap();
         assert!(inspect_snapshot(&copy).is_err(), "accepted {sql}");
         assert_eq!(std::fs::read(&copy).unwrap(), before);
+    }
+}
+
+#[test]
+fn the_declared_system_follows_its_version_and_older_schemas_stay_undeclared() {
+    use elzevir_app::call_number::System;
+    use elzevir_store::inspect_snapshot;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("elzevir.db");
+    let store = open(&dir);
+    let actor = admin(&store);
+    let declare = |text, system| Change::Publish {
+        new: Box::new(Publication {
+            system,
+            ..publication(text)
+        }),
+        baseline: None,
+    };
+    let submit = |store: &ElzevirStore, cmd| store.submit_as(actor.0, cmd).unwrap().wait();
+    let selected = |store: &ElzevirStore| {
+        let tables = store.author_tables(None).unwrap();
+        match tables.origin("") {
+            elzevir_app::call_number::Origin::Managed { managed, .. } => managed.system,
+            other => panic!("expected a managed section, not {other:?}"),
+        }
+    };
+    submit(&store, command("", 0, declare("Ab 001", None))).unwrap();
+    assert_eq!(selected(&store), None);
+    store.shutdown().unwrap();
+
+    // The same library as migration 340 left it: no column, and still a valid image.
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch(
+        "ALTER TABLE author_table_versions DROP COLUMN system; PRAGMA user_version=340;",
+    )
+    .unwrap();
+    drop(db);
+    inspect_snapshot(&path).unwrap();
+    let store = open(&dir);
+    assert_eq!(selected(&store), None);
+
+    // Equal content can be published again to declare its system; rollback restores
+    // what the earlier version said.
+    let pha = Some(System::Pha);
+    submit(&store, command("", 1, declare("Ab 001", pha))).unwrap();
+    assert_eq!(selected(&store), pha);
+    submit(&store, command("", 2, Change::Rollback { version: 1 })).unwrap();
+    assert_eq!(selected(&store), None);
+    let history = store.author_table_versions().unwrap();
+    let systems: Vec<_> = history[""].saved.iter().map(|v| v.system).collect();
+    assert_eq!(systems, [pha, None]);
+    store.shutdown().unwrap();
+    inspect_snapshot(&path).unwrap();
+
+    // A declaration that disagrees with its audit record is a damaged history.
+    for value in ["'cutter_sanborn'", "NULL"] {
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!(
+                "UPDATE author_table_versions SET system={value} WHERE version=2"
+            ))
+            .unwrap();
+        assert!(inspect_snapshot(&path).is_err(), "{value}");
     }
 }

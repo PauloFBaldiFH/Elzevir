@@ -18,6 +18,7 @@ const UNSUPPORTED: &[(&str, &[u8])] = &[
     ("backup", b"CREATE TABLE biblio_metadata (metadata text); CREATE TABLE items (itemnumber int); CREATE TABLE borrowers (borrowernumber int); CREATE TABLE issues (itemnumber int); CREATE TABLE systempreferences (variable text);"),
     ("ZIP", b"PK\x03\x04SYNTHETIC_PRIVATE_SENTINEL"),
     ("gzip", b"\x1f\x8b\x08SYNTHETIC_PRIVATE_SENTINEL"),
+    ("PostgreSQL archive", b"PGDMP\x01\x10\x00SYNTHETIC_PRIVATE_SENTINEL"),
     ("unknown", b"SYNTHETIC_PRIVATE_SENTINEL"),
 ];
 

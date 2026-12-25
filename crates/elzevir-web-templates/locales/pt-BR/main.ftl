@@ -5930,13 +5930,15 @@ found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga h�
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
-import-postgres-file = Dump textual do PostgreSQL
+import-postgres-file = Dump do PostgreSQL (texto ou formato custom)
 import-postgres-inventory = Inventariar tabelas PostgreSQL
 import-pg-table = Tabela de origem
 import-pg-columns = Colunas do COPY
 import-pg-rows = Linhas
 import-pg-nulls = Campos nulos
 import-pg-empty = Campos vazios
+import-pg-large-objects = Objetos grandes não lidos
+import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
@@ -7407,6 +7409,38 @@ studio-ready-branches = Unidades
 studio-ready-since = Ativo se fez empréstimo desde
 studio-ready-registered = Leitores cadastrados
 studio-ready-active = Leitores ativos
+studio-ready-group-catalog = Catálogo
+studio-ready-group-items = Exemplares
+studio-ready-group-loans = Empréstimos
+studio-ready-group-loans-patrons = Empréstimos, com o leitor
+studio-ready-group-patrons = Leitores
+studio-ready-works-by-number = Obras em um intervalo de números
+studio-ready-publication-years = Publicações entre dois anos
+studio-ready-items = Todos os exemplares, do mais novo ao mais antigo
+studio-ready-items-in-full = Todos os exemplares, com todos os dados
+studio-ready-items-on-the-shelf = Exemplares entre dois números de chamada
+studio-ready-items-without-barcode = Exemplares sem código de barras
+studio-ready-items-not-seen = Exemplares não vistos desde um dia
+studio-ready-withdrawn-items = Exemplares baixados
+studio-ready-checkouts-by-day = Empréstimos de cada dia, de segunda a sexta
+studio-ready-titles-by-loans = Títulos por empréstimos devolvidos
+studio-ready-titles-on-loan = Os 20 títulos mais emprestados agora
+studio-ready-titles-on-loan-with-author = Os 50 títulos mais emprestados agora, com o autor
+studio-ready-open-loans = Empréstimos abertos
+studio-ready-open-loans-with-field = Empréstimos abertos, com um campo adicional do leitor
+studio-ready-overdue-loans = Empréstimos atrasados, do maior atraso ao menor
+studio-ready-due-today = Empréstimos que vencem hoje
+studio-ready-lent-today = Empréstimos feitos hoje
+studio-ready-lent-today-by-material = Empréstimos feitos hoje, de um material
+studio-ready-returned-loans = Empréstimos devolvidos, do mais recente ao mais antigo
+studio-ready-loan-history = Todos os empréstimos, abertos e devolvidos
+studio-ready-latest-renewals = As 200 renovações mais recentes
+studio-ready-patrons-by-enrolment = Leitores por dia de cadastro
+studio-ready-patrons-by-loans = Os 10 leitores com mais empréstimos devolvidos
+studio-ready-patrons-who-owe = Os 50 leitores que mais devem
+studio-ready-holds-from-patrons = Reservas feitas pelos próprios leitores
+studio-ready-not-seen-since = Não visto desde
+studio-ready-additional = Campo adicional
 studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
@@ -10208,8 +10242,8 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo.
 }
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
@@ -10234,12 +10268,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
 }
 bin-past-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
 }
 bin-past-emptied = { $count ->
-    [one] 1 mudança em muitos registros não pode mais ser desfeita.
-   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
+    [one] 1 mudança em muitos registros ou importação não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros e importações não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
@@ -14964,6 +14998,8 @@ inspect-next = Próxima página
 inspect-failure = Não foi possível consultar a tabela. Tente novamente ou confira sua sessão.
 inspect-origin-file = Origem: arquivo de inicialização. Os números de linha se referem a esse arquivo.
 inspect-origin-managed = Origem: versão salva { $version } (revisão { $revision }), { $source }, edição { $edition }. Os números de linha se referem à versão salva.
+inspect-origin-system = Sistema de notação: { $system }, declarado pela biblioteca.
+inspect-origin-no-system = A biblioteca não declarou um sistema de notação para esta versão.
 inspect-origin-shadow = Esta versão salva substitui a seção de mesmo nome do arquivo de inicialização, que a geração não lê mais.
 inspect-unverified = A versão salva selecionada falhou na verificação. A geração recusa os perfis que usam esta seção. Peça a um administrador que confira o histórico da tabela de autores.
 author-table-default-section = a seção padrão
@@ -15027,6 +15063,11 @@ tp-publication = Publicar como versão
 tp-publication-help = Publicar salva o arquivo como nova versão da seção escolhida, que a geração passa a ler. As versões anteriores continuam salvas e podem ser selecionadas de novo. Os exemplares salvos mantêm o número de chamada.
 tp-source = Fonte da tabela
 tp-edition = Edição ou revisão local
+table-system-none = Não declarado
+table-system-pha = PHA (Heloísa de Almeida Prado)
+table-system-cutter-sanborn = Cutter-Sanborn
+tp-system = Sistema de notação
+tp-system-hint = Diga qual sistema a sua cópia segue. O Elzevir registra o que você declara e não confere a tabela com a edição impressa.
 tp-review = Revisar para publicar
 tp-publish = Publicar esta versão
 tp-publish-confirm = Publicar o arquivo revisado na seção indicada? A geração passa a lê-lo na hora, prévias feitas antes são recusadas ao aplicar, e os exemplares salvos mantêm o número de chamada.
@@ -15037,6 +15078,7 @@ versions-revision = revisão
 versions-version = Versão
 versions-source = Fonte
 versions-edition = Edição
+versions-system = Sistema de notação
 versions-digest = Impressão digital
 versions-state = Em uso
 versions-baseline = arquivo de inicialização antes da substituição

@@ -1,3 +1,4 @@
+-- Undo migration 341 (one column: `author_table_versions` is dropped below).
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;

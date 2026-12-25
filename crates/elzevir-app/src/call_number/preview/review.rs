@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A server-held comparison for one publication. Neither input is an authorization.
-use super::super::Profile;
 use super::super::versions::{Change, Command, Impact, Publication, Refusal};
+use super::super::{Profile, System};
 use super::{AuthorTable, Mapping, Report, Version, check_selected};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -36,6 +36,8 @@ pub struct Submission<'a> {
     pub source: &'a str,
     /// Declared edition for this publication.
     pub edition: &'a str,
+    /// Declared notation system for this publication.
+    pub system: Option<System>,
     /// Current saved layouts.
     pub profiles: &'a BTreeMap<String, Profile>,
 }
@@ -87,6 +89,7 @@ impl Submission<'_> {
             version: report.candidate().map_err(|_| Refusal::Invalid)?.clone(),
             source: self.source.to_owned(),
             edition: self.edition.to_owned(),
+            system: self.system,
         };
         let prior = current
             .map(Version::capture)
@@ -101,12 +104,16 @@ impl Submission<'_> {
             version,
             source: "Startup file".into(),
             edition: "Snapshot before takeover".into(),
+            system: None,
         });
         let command = Command {
             section: section.to_owned(),
             expected,
             impact,
-            change: Change::Publish { new, baseline },
+            change: Change::Publish {
+                new: Box::new(new),
+                baseline,
+            },
         };
         command.check()?;
         let fingerprint = Sha256::new()

@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "patron.name"},
+        {"field": "patron.card_number"},
+        {"field": "item.instance.title"},
+        {"field": "item.barcode"},
+        {"field": "issued_at"}
+      ],
+      "order": [{"by": "issued_at", "descending": true}]
+    }
+  },
+  "filter": {"where": {"field": "issued_on", "is": {"equal": {"today": 0}}}}
+}
