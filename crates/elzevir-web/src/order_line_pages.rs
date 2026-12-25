@@ -101,7 +101,7 @@ async fn posted_order(state: &AppState, posted: &Posted) -> Result<LineOrder, Re
 }
 
 /// Whether the library sums its funds with tax (budgets.md, item 19).
-fn include_tax(state: &AppState) -> bool {
+pub(crate) fn include_tax(state: &AppState) -> bool {
     state.inner.config.fund_values.include_tax
 }
 
@@ -579,7 +579,7 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
 }
 
 /// What a fund's warning says when a line is saved (item 17; budgets.md, item 16).
-fn warning_text(t: &I18n, warning: FundWarning) -> String {
+pub(crate) fn warning_text(t: &I18n, warning: FundWarning) -> String {
     match warning {
         FundWarning::OverAvailable { available } => t.get_with(
             "order-line-warning-over-available",
