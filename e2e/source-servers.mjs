@@ -238,18 +238,18 @@ async function walk(browser, base) {
   await page.keyboard.press("Enter");
   const answers = () => page.locator(".draft-station .draft-source").allTextContents()
     .then((texts) => texts.map((text) => text.trim().replace(/\s+/g, " ")));
-  await page.waitForFunction(() => document.querySelector(".draft-station .draft-answer")?.textContent.includes("No response"));
+  await page.waitForFunction(() => document.querySelector(".draft-station .draft-source .draft-answer")?.textContent.includes("No response"));
   assert.match((await answers()).join(), /^Alfa [^,]*no response[^,]*$/i);
-  await page.evaluate(() => { document.querySelector(".draft-station .draft-answer").dataset.before = "yes"; });
+  await page.evaluate(() => { document.querySelector(".draft-station .draft-source .draft-answer").dataset.before = "yes"; });
   await page.locator(".draft-choice summary").focus();
   await page.keyboard.press("Enter");
   await page.locator('.draft-choice [data-server="2"]').focus();
   await page.keyboard.press("Space");
   await page.waitForFunction(() => {
-    const all = [...document.querySelectorAll(".draft-station .draft-answer")];
+    const all = [...document.querySelectorAll(".draft-station .draft-source .draft-answer")];
     return all.length === 2 && all[1].textContent.includes("No response");
   });
-  assert.equal(await page.locator(".draft-station .draft-answer[data-before]").count(), 1, "the first answer stays");
+  assert.equal(await page.locator(".draft-station .draft-source .draft-answer[data-before]").count(), 1, "the first answer stays");
   assert.equal(await page.evaluate(() => document.activeElement.dataset.server), "2");
   assert.equal((await page.locator(".draft-choice summary").textContent()).trim(), "Servers asked: 2 of 2");
   await page.locator('[data-action="draft-choice-reset"]').focus();

@@ -112,6 +112,7 @@ mod discharge_check;
 mod discharge_requests;
 mod discharges;
 mod donors;
+mod draft_address;
 mod draft_comparing;
 mod draft_station;
 mod due_notices;

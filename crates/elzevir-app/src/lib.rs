@@ -201,6 +201,7 @@ pub mod purchase_suggestions;
 pub mod quality_rules;
 pub mod rdf;
 mod received_record;
+pub mod record_address;
 pub mod record_batches;
 pub mod record_bin;
 pub mod record_defaults;
