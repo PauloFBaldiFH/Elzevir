@@ -1695,6 +1695,13 @@ a.card-works { text-decoration: none; }
 .draft-library { list-style: none; margin: 0 0 8px 16px; padding: 0; display: grid; gap: 4px; font-size: 0.9rem; }
 .draft-library li { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; overflow-wrap: anywhere; }
 .draft-library button { flex: none; }
+.draft-library li { flex-wrap: wrap; }
+.draft-comparison { flex: 1 0 100%; min-width: 0; overflow-x: auto; }
+.draft-comparison table { width: 100%; min-width: 28rem; border-collapse: collapse; }
+.draft-comparison caption { padding: 8px 0; text-align: start; font-weight: 700; }
+.draft-comparison th, .draft-comparison td { padding: 4px 8px; text-align: start; vertical-align: top; border-top: 1px solid var(--card-border); }
+.draft-comparison td p { margin: 0; }
+.draft-comparison-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .draft-others { margin: 0 0 8px 16px; font-size: 0.9rem; }
 .draft-others > summary { cursor: pointer; color: var(--text-muted); }
 .draft-source-name { font-weight: 700; }
@@ -3234,6 +3241,10 @@ main:has(.content-reading) { max-width: 46rem; }
 .catalog-card-by span { white-space: nowrap; }
 .card-notice { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.82rem; line-height: 1.4; overflow-wrap: anywhere; }
 .card-reference { margin: 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--elzevir-color-border); background: var(--work-bg); line-height: 1.45; overflow-wrap: anywhere; }
+.opac-cite { max-width: 72ch; margin: 1rem 0; }
+.opac-cite-references { display: grid; gap: 0.7rem; }
+.opac-cite-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.opac-cite-copy [hidden] { display: none; }
 .card-copied { min-height: 1.2em; margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted); }
 .export-menu .menu-link { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.8rem; font-weight: 600; text-align: left; cursor: pointer; }
 .export-menu .menu-link:hover { background: var(--work-bg); }

@@ -2,11 +2,15 @@
 //! A proposed recipe takes its structure from key discovery and leaves every
 //! mapping decision to the operator (spec `import-recipe.md`, Proposing).
 use elzevir_app::import::{
+    declared_keys::MemberReference,
     evidence::keys::{self, Assessment, Column, Inventory, Pair, pass},
     recipe::{
         Chosen, ForeignKey, KeyProblem, Reader, Recipe, RecipeError, Status,
         convert::Staged,
-        propose::{Choice, Left, PrimaryCandidate, WithOrphans, propose},
+        propose::{
+            Choice, Declared, Left, ParentKey, PrimaryCandidate, WithOrphans, propose,
+            propose_declared,
+        },
     },
     scratch::MemoryScratch,
 };
@@ -431,5 +435,112 @@ fn a_sole_option_is_marked_and_listed_first() {
     assert_eq!(
         keys,
         vec![(vec![3], true, 1), (vec![1], false, 2), (vec![2], false, 1)]
+    );
+}
+
+fn declares(references: &[(usize, usize, usize)]) -> Declared {
+    Declared {
+        primary: Some(vec![1]),
+        foreign: references
+            .iter()
+            .map(|&(column, member, key)| MemberReference {
+                columns: vec![column],
+                member,
+                key: vec![key],
+            })
+            .collect(),
+    }
+}
+
+fn foreign(column: usize, member: usize, key: usize) -> ForeignKey {
+    ForeignKey {
+        columns: vec![column],
+        member,
+        key: vec![key],
+        orphans: None,
+        chosen: None,
+    }
+}
+
+#[test]
+fn declared_keys_are_written_and_listed_as_the_sources_own() {
+    let (parent, child) = (table("id,n\n1,a"), table("id,p,q\n1,1,1"));
+    let members = [staged(A, &parent), staged(B, &child)];
+    // Values agree on column 2, leave column 3 in doubt and say nothing of
+    // the reference of the child to itself.
+    let pairs = vec![
+        candidate(column(2, 2), column(1, 1)),
+        ambiguous(column(2, 3), column(1, 1), 500),
+    ];
+    let declared = [
+        declares(&[]),
+        declares(&[(1, 2, 1), (2, 1, 1), (3, 1, 2), (3, 1, 2)]),
+    ];
+    let proposal = propose_declared(&members, &[synthetic(pairs)], &declared, 1).unwrap();
+    let written = &proposal.recipe.source.members;
+    assert_eq!(written[0].primary_key, Some(vec![1]));
+    assert_eq!(written[1].primary_key, Some(vec![1]));
+    assert_eq!(
+        written[1].foreign_keys,
+        Some(vec![foreign(1, 2, 1), foreign(2, 1, 1), foreign(3, 1, 2)])
+    );
+    assert_eq!(proposal.declared.len(), 3);
+    assert_eq!(proposal.declared_primary.len(), 2);
+    assert!(proposal.primary_candidates.is_empty());
+    assert!(proposal.alternatives.is_empty() && proposal.disagreements.is_empty());
+    let listed = serde_json::to_value(&proposal.declared[1]).unwrap();
+    assert_eq!(
+        listed,
+        serde_json::json!({"member": 2, "columns": [2], "parent": 1, "key": [1]})
+    );
+    // A source that declares nothing says nothing of it.
+    let plain = propose(&members, &[], 1).unwrap();
+    let plain = serde_json::to_string(&plain).unwrap();
+    assert!(!plain.contains("declared") && !plain.contains("disagreements"));
+}
+
+#[test]
+fn a_declared_key_the_values_contradict_waits_for_the_operator() {
+    let tables = [table("id\n1"), table("id\n1"), table("id,p,q\n1,1,1")];
+    let members = [
+        staged(A, &tables[0]),
+        staged(B, &tables[1]),
+        staged(C, &tables[2]),
+    ];
+    let pairs = || vec![candidate(column(3, 2), column(1, 1))];
+    let declared = [
+        Declared::default(),
+        Declared::default(),
+        // Column 3 is declared for two tables, which only a person can settle.
+        declares(&[(2, 2, 1), (3, 1, 1), (3, 2, 1)]),
+    ];
+    let mut proposal = propose_declared(&members, &[synthetic(pairs())], &declared, 1).unwrap();
+    assert!(proposal.recipe.source.members[2].foreign_keys.is_none());
+    assert!(proposal.declared.is_empty() && proposal.unwritten.is_empty());
+    let [differing, several] = proposal.disagreements.as_slice() else {
+        panic!("{:?}", proposal.disagreements);
+    };
+    assert_eq!((differing.member, &differing.columns), (3, &vec![2]));
+    let parent = |parent| ParentKey {
+        parent,
+        key: vec![1],
+    };
+    assert_eq!(differing.declared, [parent(2)]);
+    assert_eq!(differing.inferred.len(), 1);
+    assert_eq!(differing.inferred[0].matched, 4);
+    assert_eq!(several.declared, [parent(1), parent(2)]);
+    assert!(several.inferred.is_empty());
+
+    // Both sides can be chosen, once, and nothing else.
+    assert!(proposal.choose(&choice(3, 2, 2, 9)).is_err());
+    proposal.choose(&choice(3, 2, 2, 1)).unwrap();
+    assert!(proposal.choose(&choice(3, 2, 1, 1)).is_err());
+    proposal.choose(&choice(3, 3, 1, 1)).unwrap();
+    let chosen = proposal.recipe.source.members[2].foreign_keys.as_ref();
+    assert!(
+        chosen
+            .unwrap()
+            .iter()
+            .all(|key| key.chosen == Some(Chosen::Person))
     );
 }

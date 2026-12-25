@@ -5,6 +5,8 @@
 mod account_tests;
 #[cfg(test)]
 mod branch_tests;
+#[cfg(test)]
+mod census_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;

@@ -14,7 +14,7 @@ The "Catalog card / References" button of the record toolbar opens a dialog with
 
 ### Reference (ABNT NBR 6023)
 
-4. One reference of the Instance as a book (NBR 6023, 7.1), in this order: authorship, **title** (bold): subtitle, edition, place: publisher, date, pages or volumes, (series). Elements are separated by `. ` and the reference ends with a full stop; an element that already ends with a full stop (`ed.`, an initial) does not get a second one.
+4. One reference of the Instance as a book (NBR 6023, 7.1.1), unless it is an academic work (item 14a) or a serial (item 14b), in this order: authorship, **title** (bold): subtitle, edition, place: publisher, date, pages or volumes, (series). Elements are separated by `. ` and the reference ends with a full stop; an element that already ends with a full stop (`ed.`, an initial) does not get a second one.
 5. **Authorship.** The names come from `100`, `110`, `111` and, after them, from each `700`, `710` and `711` without a second indicator `2` whose relator (`$4`, else `$e`) is empty or author (`aut`, `author`, `autor`). All of them are given, separated by `; ` (NBR 6023, 8.1.1.2, recommends giving all of them when there are four or more).
    - A person whose name is entered by the surname (first indicator `1`, or blank, as many records leave it, when the name has a comma) is `SURNAME, Forenames`: the text before the first `, ` in capitals, then the rest as recorded. A person entered by the forename (indicator `0`) or a family (indicator `3`) is the whole `$a` in capitals. Dates (`$d`), fuller forms (`$q`), titles (`$c`) and relators are left out; a trailing `,` or `:` is removed, and a trailing `.` only after a word of two or more letters, so `Smith, J. R.` keeps its initial's full stop.
    - An organization (`110`, `710`) is `$a` in capitals, followed by each `$b` as recorded (`BRASIL. Ministério da Justiça`). A meeting (`111`, `711`) is `$a` in capitals followed by its number, date and place as recorded.
@@ -27,6 +27,12 @@ The "Catalog card / References" button of the record toolbar opens a dialog with
 12. **Pages and series** (complementary elements, always given when the record has them). `300 $a` without its trailing ` :`, ` ;` and ` +` (`215 p.`, `xv, 320 p.`, `4 v.`). The series from the first `490`, else `440`, else `830`: `$a` without trailing punctuation and, when there is a `$v`, `, ` and the number, in parentheses (`(Formação Humana na Escola, 4)`).
 13. Translators, illustrators and other responsibilities, notes and the ISBN are not given (complementary elements left out of every reference alike, NBR 6023, 7.1.2).
 14. The dialog shows the reference with the title in bold and a "Copy" button that copies it as formatted text (the title in bold) and as plain text, for editors that take only text.
+
+14a. **Academic work** (NBR 6023, 7.1.2). A record whose dissertation note (`502 $a`) starts with the kind of work (`Tese`, `Dissertação`, `Trabalho de conclusão`, `Monografia`, `TCC`) gives, after the title, the year, the leaves (`300 $a`) and the note as recorded, with a dash between the course and the institution: `2009. 82 f. Dissertação (Mestrado em …) – Faculdade de Medicina, Universidade de São Paulo, São Paulo, 2009.` A note that does not end with its year takes the record's. A record with a publisher that the note does not name is the book made from the work, and is given as a book.
+14b. **Serial** (NBR 6023, 7.7.1). A record whose leader says it is a serial (position 07, `s`) starts with its title, all in capitals (8.2.4), whoever is responsible for it: `REVISTA BRASILEIRA DE GEOGRAFIA. Rio de Janeiro: IBGE, 1939- . ISSN 0034-723X.` The years are those recorded when they are a range, else those of `008` for a serial still published or that ended, else the date recorded. The ISSN is the first `022 $a`. Edition, volumes and series are not given. A title that is only a generic word (`Boletim`) does not take the name of its institution in brackets (8.2.5): the record does not say which titles are generic.
+14c. **Title in another language** (NBR 6023, 8.2.3). When `245 $a` ends with ` =`, or `$b` starts with it, `$b` is the title in another language and follows ` = `, not a colon.
+14d. **What is read online** (NBR 6023, 6.6 and 7.2.2). When the record has the address of the work itself (the first `856 $u` that may be a link, [search and record](../opac/search-and-record.md), item 23, whose second indicator is not `2`, a related resource), the reference ends with `Disponível em: `, the address, `. Acesso em: ` and today in the library's time zone, `4 set. 2009` (May is never shortened). A record without one takes the address of its published deposit ([citation](citation-and-interchange.md), item 5).
+14e. **Order.** Several references together are in alphabetical order (NBR 6023, 9.1), without regard to case or accents, and a name comes before the longer names that begin with it.
 
 ### Catalog card
 
@@ -62,7 +68,7 @@ The card follows ABNT NBR 14724:2024 (academic works), which places the catalog 
 
 ### Out of scope
 
-21. A cataloguer per card (each staff member's own name and registration) and the publishers' CIP heading and systematic index (see Norms); the thesis note (`502`) is printed as recorded. References in other formats (APA, Vancouver), in the OPAC, and for articles, chapters and electronic documents; the reference of a Work with no Instance. Cards for more than one Instance at a time.
+21. A cataloguer per card (each staff member's own name and registration) and the publishers' CIP heading and systematic index (see Norms); the thesis note (`502`) is printed as recorded. References in other formats (APA, Vancouver), and for articles, chapters, maps, scores and films, which are given as books; the reference in the OPAC is in [citation](citation-and-interchange.md), items 13 to 18; the reference of a Work with no Instance. Cards for more than one Instance at a time.
 
 ## 2. Origin in Koha
 
@@ -71,6 +77,7 @@ Koha prints neither cards nor ABNT references. Its closest feature is the ISBD v
 ## 3. Tests
 
 - App unit tests per element of the reference (each kind of name, more than one author, responsibility, no author with and without an article, edition, unknown place, publisher and date, `008` dates, pages, series) and of the card (heading, body with and without a main entry, areas and their punctuation, notes, standard numbers, tracings in Arabic and Roman numerals, classification, call number without its class).
+- The examples of NBR 6023:2018, sections 7.1.1, 7.1.2, 7.2.2, 7.7.1, 7.7.2, 8.2.3 and 9.1, each written as a record and compared word for word (`citation/reference_tests.rs`).
 - Snapshots (`insta`) of the reference and the card of records from the 200-record staff export.
 - Web: the dialog (401, 404, the reference and the card in it, the four formats), the PDF (401, 404, a PDF of one page), and the toolbar button enabled.
 - Configuration: the cataloguer and the registration read from `[printing]`, each limit refused, a registration without a name refused. Web: the line in the dialog, in "Copy text" and in the PDF's text, and the notice when either setting is missing.

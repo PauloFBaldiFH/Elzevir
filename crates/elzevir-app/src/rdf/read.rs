@@ -49,9 +49,19 @@ pub fn records_from(nodes: &[Node], base: &IriBase) -> Vec<ReadRecord> {
         .collect()
 }
 
-struct Reader<'a> {
+pub(super) struct Reader<'a> {
     base: &'a IriBase,
     named: BTreeMap<&'a str, &'a Node>,
+}
+
+impl<'a> Reader<'a> {
+    /// A reader of resources that hold in place all they cite.
+    pub(super) const fn over(base: &'a IriBase) -> Self {
+        Self {
+            base,
+            named: BTreeMap::new(),
+        }
+    }
 }
 
 impl Reader<'_> {
@@ -97,7 +107,7 @@ impl Reader<'_> {
         }
     }
 
-    fn work(&self, node: &Node) -> NewRecord {
+    pub(super) fn work(&self, node: &Node) -> NewRecord {
         let mut record = NewRecord {
             work_title: String::new(),
             work_description: Description {
@@ -182,7 +192,7 @@ impl Reader<'_> {
         record
     }
 
-    fn instance(&self, node: &Node) -> NewInstance {
+    pub(super) fn instance(&self, node: &Node) -> NewInstance {
         let mut instance = NewInstance {
             description: Description {
                 classes: classes(node, "Instance"),
@@ -250,7 +260,7 @@ impl Reader<'_> {
         instance
     }
 
-    fn statement(&self, description: &mut Description, property: &str, object: &Object) {
+    pub(super) fn statement(&self, description: &mut Description, property: &str, object: &Object) {
         if let Some(value) = self.value(object) {
             description.statements.push(Statement {
                 property: property.to_owned(),
@@ -733,7 +743,7 @@ fn column_note(object: &Object) -> Option<NewNote> {
 }
 
 /// The concept of a Library of Congress vocabulary that `iri` names.
-fn concept_of(iri: &str) -> Option<Value> {
+pub(super) fn concept_of(iri: &str) -> Option<Value> {
     vocabulary::schemes().iter().find_map(|scheme| {
         let code = iri.strip_prefix(scheme.iri)?.strip_prefix('/')?;
         (!code.is_empty() && !code.contains('/')).then(|| Value::Concept {
