@@ -41,6 +41,11 @@ pub struct StaffPreferences<'a> {
     pub weekdays: Vec<(&'static str, String, bool)>,
     /// The day the library's weeks start on, by name.
     pub library_weekday: String,
+    /// Whether the account sees in the catalog only the Items of its branch; `None` for the
+    /// library's choice.
+    pub own_items: Option<bool>,
+    /// Whether the library's accounts start so.
+    pub library_own_items: bool,
     /// Whether the library's accounts start with the sounds.
     pub library_sounds: bool,
 }

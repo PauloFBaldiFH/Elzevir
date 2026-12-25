@@ -1507,7 +1507,18 @@ const MIGRATIONS: &[&str] = &[
     // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 377: the choices about the fees of holds (policy-choices.md, item 71), columns added by
+    // 377: who gets the results of a schedule (reports.md, "Delivery of a report").
+    include_str!("report_deliveries.sql"),
+    // 378: whether the catalog shows only the Items of the session's branch
+    // (policy-choices.md, item 69), columns added by
+    // `circulation_settings::add_own_branch_items_columns` when missing.
+    "SELECT 1;",
+    // 379: the network of each branch and where a staff session starts (staff-profiles.md, items
+    // 57 to 60), the choices as columns `circulation_settings::add_session_branch_columns` adds.
+    include_str!("branch_work_networks.sql"),
+    // 380: the last discovery of servers to copy records from (copy-cataloging.md, item 41).
+    include_str!("server_discovery.sql"),
+    // 381: the choices about the fees of holds (policy-choices.md, item 71), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
 ];
@@ -1646,6 +1657,8 @@ const DESK_COUNTS_VERSION: i64 = 347;
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
 const KEPT_REPORTS_VERSION: i64 = 359;
+/// The migration of the network of each branch and of where a session starts (R-02).
+const SESSION_BRANCH_VERSION: i64 = 379;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1772,9 +1785,11 @@ const FIRST_WEEKDAY_VERSION: i64 = 371;
 const RECORD_REPORTS_VERSION: i64 = 374;
 /// The migration that adds the fields of an Item a limited account changes.
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
+/// The migration of the Items of one's own branch in the catalog (W4-08).
+const OWN_BRANCH_ITEMS_VERSION: i64 = 378;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 377;
+const HOLD_FEES_VERSION: i64 = 381;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2185,7 +2200,19 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
         }
         HOLD_FEES_VERSION => crate::circulation_settings::add_hold_fee_columns(connection)?,
-        _ => {}
+        OWN_BRANCH_ITEMS_VERSION => {
+            crate::circulation_settings::add_own_branch_items_columns(connection)?;
+        }
+        _ => add_network_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
+/// items 57 to 60).
+fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == SESSION_BRANCH_VERSION {
+        crate::circulation_settings::add_session_branch_columns(connection)?;
     }
     Ok(())
 }

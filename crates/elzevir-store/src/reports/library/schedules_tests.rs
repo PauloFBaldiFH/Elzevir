@@ -4,6 +4,7 @@
 
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::reports::ReportReader;
+use elzevir_app::reports::delivery::Recipients;
 use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::kept::{Keep, KeptFrom, KeptReports, Origin, ResultId};
 use elzevir_app::reports::schedule::{
@@ -21,7 +22,7 @@ use crate::reports::patron_tests::{DESK, EAST};
 
 const MADE: Timestamp = Timestamp::constant(1_710_000_000, 0);
 
-fn plan(name: &str) -> Plan {
+pub(super) fn plan(name: &str) -> Plan {
     Plan {
         name: name.to_owned(),
         when: When {
@@ -29,15 +30,21 @@ fn plan(name: &str) -> Plan {
             at: time(6, 30, 0, 0),
         },
         typed: vec![("q.from".to_owned(), "last_month_start".to_owned())],
+        to: Recipients::default(),
     }
 }
 
 impl Library {
-    fn schedules(&self, who: i64, report: i64) -> Vec<Schedule> {
+    pub(super) fn schedules(&self, who: i64, report: i64) -> Vec<Schedule> {
         self.store.schedules(StaffId(who), report).unwrap()
     }
 
-    fn change(&self, who: i64, report: i64, change: ScheduleChange) -> Result<(), PreviewError> {
+    pub(super) fn change(
+        &self,
+        who: i64,
+        report: i64,
+        change: ScheduleChange,
+    ) -> Result<(), PreviewError> {
         (self.store).change_schedule(StaffId(who), report, change, MADE)
     }
 
@@ -63,11 +70,15 @@ impl Library {
         assert!(self.note(schedule, day, ScheduleRun::Stopped(why)));
     }
 
-    fn gives(&self, report_id: i64, schedule: ScheduleId) -> Result<ResultId, PreviewError> {
+    pub(super) fn gives(
+        &self,
+        report_id: i64,
+        schedule: ScheduleId,
+    ) -> Result<ResultId, PreviewError> {
         self.gives_of(report_id, schedule, &branches())
     }
 
-    fn gives_of(
+    pub(super) fn gives_of(
         &self,
         report_id: i64,
         schedule: ScheduleId,
@@ -106,6 +117,7 @@ fn a_schedule_is_read_as_it_was_set() {
             at: time(0, 0, 0, 0),
         },
         typed: Vec::new(),
+        to: Recipients::default(),
     };
     let set = ScheduleChange::Set(id, monthly.clone());
     library.change(EAST, report, set).unwrap();

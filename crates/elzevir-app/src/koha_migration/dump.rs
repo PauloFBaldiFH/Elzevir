@@ -166,6 +166,7 @@ const BRANCHES: &[&str] = &[
     "branchphone",
     "branchemail",
     "branchurl",
+    "branchip",
 ];
 
 /// The columns kept of `borrower_message_preferences`.

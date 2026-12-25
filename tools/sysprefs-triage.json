@@ -1308,9 +1308,8 @@
       "nota": "The page of open loans opens with its filters and reads one page at a time, so a long list never holds the server (reports.md)."
     },
     "FilterSearchResultsByLoggedInBranch": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The filter by branch is one click away and starts empty. Starting at the branch of the session is a preference of each person."
+      "destino": "escolha",
+      "nota": "`staff.interface.own_branch_items` of data/elzevir/policy-choices.json (docs/specs/catalog/listing.md, item 23b), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose otherwise, on the catalog itself."
     },
     "FineNoRenewals": {
       "destino": "escolha",
@@ -1356,9 +1355,8 @@
       "nota": "The fine value of the circulation rule decides: a rule with a value charges, and one without does not. The switch reads the preference with the rules: outside `production` the fine values stay in Koha and the report lists each one (koha-cutover.md, item 7c)."
     },
     "ForceLibrarySelection": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.ask_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, items 57 to 60), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ForcePasswordResetWhenSetByStaff": {
       "destino": "escolha",
@@ -3492,14 +3490,12 @@
       "nota": "The language is chosen on \"My preferences\", in the menu of the account, and follows it to any computer (docs/specs/interface/account-preferences.md, item 27), so no place on the page is set aside for a selector."
     },
     "StaffLoginLibraryBasedOnIP": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.branch_by_network` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, items 57 to 60), set under Administration > Policy choices; the switch saves the value Koha had. `branches.branchip` becomes the network of the branch."
     },
     "StaffLoginRestrictLibraryByIP": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.branch_only_from_network` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, items 57 to 60), set under Administration > Policy choices; the switch saves the value Koha had. It also decides for a change of branch in the header, and never refuses the computer where the server runs."
     },
     "StaffSearchResultsDisplayBranch": {
       "destino": "interface",

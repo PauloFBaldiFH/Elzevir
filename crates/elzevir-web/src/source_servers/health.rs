@@ -76,7 +76,7 @@ pub(super) fn note(t: &I18n, why: NoAnswer) -> Option<String> {
 
 /// The health of `server` as its page shows it; `None` when it cannot be read.
 pub(super) async fn of(state: &AppState, server: ServerId) -> Option<ServerHealth> {
-    let port = Arc::clone(state.source_servers.as_ref()?);
+    let port = Arc::clone(state.copying.servers.as_ref()?);
     let (health, days) = tokio::task::spawn_blocking(move || {
         let health = port.health().ok()?.remove(&server).unwrap_or_default();
         Some((health, port.days(server).ok()?))
@@ -85,7 +85,7 @@ pub(super) async fn of(state: &AppState, server: ServerId) -> Option<ServerHealt
     .ok()??;
     let t = &state.inner.i18n;
     let now = Timestamp::now();
-    let can_try = state.server_tester.is_some() && health.leave_alone(now).is_some();
+    let can_try = state.copying.tester.is_some() && health.leave_alone(now).is_some();
     let oldest = crate::patrons::today(state)
         .checked_sub(KEPT_DAYS.days())
         .unwrap_or(Date::MIN);

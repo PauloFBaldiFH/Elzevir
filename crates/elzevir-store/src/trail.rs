@@ -187,6 +187,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::Donor => "SELECT CAST(id AS TEXT) FROM donors WHERE id = ?1",
             AuditEntity::GiftEntry => "SELECT CAST(id AS TEXT) FROM gift_entries WHERE id = ?1",
             AuditEntity::Report => "SELECT name FROM report_definitions WHERE id = ?1",
+            AuditEntity::ReportDestination => "SELECT name FROM report_destinations WHERE id = ?1",
             AuditEntity::Subscription => {
                 "SELECT n.title FROM subscriptions s JOIN instances n ON n.id = s.instance_id
                  WHERE s.id = ?1"

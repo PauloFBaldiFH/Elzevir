@@ -1,6 +1,23 @@
--- Undo migration 377 (the choices about the fees of holds).
+-- Undo migration 381 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
+-- Undo migration 380 (the last discovery of servers to copy records from).
+DROP TABLE discovered_servers;
+DROP TABLE server_discovery;
+-- Undo migration 379 (the network of each branch and where a staff session starts).
+DROP TABLE branch_work_networks;
+ALTER TABLE staff_settings DROP COLUMN branch_only_from_network;
+ALTER TABLE staff_settings DROP COLUMN branch_by_network;
+ALTER TABLE staff_settings DROP COLUMN ask_branch;
+-- Undo migration 378 (the Items of one's own branch in the catalog; the accounts' column
+-- goes with `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN own_branch_items;
+-- Undo migration 377 (who gets the results of a schedule).
+DROP TABLE report_deliveries;
+DROP TABLE report_sent_empty;
+DROP TABLE report_recipients;
+DROP TABLE report_account_mail;
+DROP TABLE report_destinations;
 -- Undo migration 376 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
 -- Undo migration 375 (the library's own fields on purchases).

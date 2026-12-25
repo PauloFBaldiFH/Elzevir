@@ -1,0 +1,6 @@
+<div class="currency-fields"><label>{{ t.get("report-destination-name") }}
+<input name="nome" required maxlength="80" value="{{ form.name }}" autocomplete="off"{% if form.unsaved %} aria-describedby="report-destination-notice" autofocus{% endif %}></label>
+<label>{{ t.get("report-destination-email") }}
+<input type="email" name="email" required maxlength="254" value="{{ form.email }}" autocomplete="off"{% if form.unsaved %} aria-describedby="report-destination-notice"{% endif %}></label></div>
+<p><label><input type="checkbox" name="pessoal" value="sim"{% if form.personal %} checked{% endif %}> {{ t.get("report-destination-personal") }}</label></p>
+<p class="form-hint">{{ t.get("report-destination-personal-hint") }}</p>
