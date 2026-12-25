@@ -458,7 +458,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
         )
     );
     assert_eq!(
-        library.store.loans(library.patron).unwrap().len() == 1,
+        library.store.loans(library.patron, None).unwrap().len() == 1,
         recording.after.on_loan
     );
 }

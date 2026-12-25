@@ -318,6 +318,7 @@ impl Library {
                 at,
                 by_patron: None,
                 as_shown: None,
+                self_check: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -2186,7 +2187,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
             .lend(barcode, "2026-11-19T10:00:00-03:00", false)
             .unwrap();
     }
-    let loans = library.store.loans(library.patron).unwrap();
+    let loans = library.store.loans(library.patron, None).unwrap();
     assert_eq!(
         loans
             .iter()
@@ -2209,7 +2210,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     );
     assert_eq!(library.renew("0001", at, true).unwrap().renewals, 1);
     assert_eq!(
-        library.store.loans(library.patron).unwrap()[0].renewals_left,
+        library.store.loans(library.patron, None).unwrap()[0].renewals_left,
         2
     );
     // The late return suspended Ana: the OPAC sends her to the desk.
@@ -2224,6 +2225,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
                 as_shown: None,
+                self_check: false,
             },
         )
     };
@@ -2250,7 +2252,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         library.renew("0001", at, true),
         Err(RenewRefusal::Refused(RenewalRefusal::OnHold))
     );
-    let loans = library.store.loans(library.patron).unwrap();
+    let loans = library.store.loans(library.patron, None).unwrap();
     assert_eq!(held(), [loans[0].item]);
     // The patron is not logged as a staff member.
     assert_eq!(

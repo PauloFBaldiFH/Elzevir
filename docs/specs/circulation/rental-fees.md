@@ -7,7 +7,7 @@ A library may charge for lending an Item, such as a film or a bestseller of the 
 ## 1. How much
 
 1. **Three rules** ([rules](rules.md)) of the group "Fees", each an amount by branch, patron category and circulation policy: `rental_fee` for each loan, `rental_fee_daily` for each day and `rental_fee_hourly` for each hour. Koha keeps them on the item type (`itemtypes.rentalcharge`, `rentalcharge_daily`, `rentalcharge_hourly`), so here they can also differ by branch and category. No rule, or zero, is no fee. An amount has whole cents.
-2. **The rules are those of the loan**: the branch that holds the Item, the patron's category and the Item's policy ([checkout](checkout.md), item 13).
+2. **The rules are those of the loan**: the branch that supplies them, the patron's category and the Item's policy ([checkout](checkout.md), item 13).
 3. **The discount** `rentaldiscount` is a percentage taken off `rental_fee` alone, never off the fees by day or hour (Koha: `C4::Circulation::GetIssuingCharges`). Koha reads it at the branch of the desk, not at the one whose rules lend the Item, and so does Elzevir. Where there is no desk, a renewal in the portal uses the patron's branch, and the automatic renewal only a discount of any branch. Half a cent is rounded as Koha rounds it, up or down by its binary fractions: 2.25 less 50% is 1.12, and 0.05 less 50% is 0.03. A discount of 100% or more leaves no fee.
 4. **By the day or by the hour**, as the unit of the loan period (`lengthunit`) says: a loan by the day has the daily fee only, and one by the hour the hourly fee only (Koha: `Koha::Charges::Fees::accumulate_rentalcharge`).
    1. The days are the ones between the date of the checkout and the due date, so a loan due the same day costs nothing.

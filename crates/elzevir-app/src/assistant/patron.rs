@@ -201,7 +201,7 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &References, asked: &Asked) -
         open_charges: account.iter().filter(|line| line.outstanding.0 > 0).count(),
         ..Numbers::default()
     };
-    numbers.count(&loans.loans(id).map_err(unavailable)?, now);
+    numbers.count(&loans.loans(id, Some(branch)).map_err(unavailable)?, now);
     let told = numbers.told(reference, now.date(), &situation);
     let shown = PatronShown {
         id,

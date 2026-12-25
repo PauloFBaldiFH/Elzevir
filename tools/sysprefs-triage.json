@@ -718,9 +718,8 @@
       "nota": "An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at."
     },
     "CircControl": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
+      "destino": "escolha",
+      "nota": "`circulation.branches.loan_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "CircControlReturnsBranch": {
       "destino": "planejada",
@@ -1482,9 +1481,8 @@
       "nota": "The list starts two days back, Koha's default, and staff change both days on the page (holds-to-pull.md, item 1)."
     },
     "HomeOrHoldingBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
+      "destino": "escolha",
+      "nota": "`circulation.branches.item_branch` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "HouseboundModule": {
       "destino": "planejada",

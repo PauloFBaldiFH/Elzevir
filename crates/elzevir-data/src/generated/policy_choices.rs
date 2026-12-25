@@ -255,6 +255,64 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.branches.item_branch`.
+const ITEM_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.item_branch",
+    domain: ChoiceDomain::Circulation,
+    column: "item_branch",
+    value: ChoiceType::Options {
+        values: &["holdingbranch", "homebranch"],
+        koha_default: "holdingbranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HomeOrHoldingBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-item-branch",
+    search_words: "choice-item-branch-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.branches.loan_rules_of`.
+const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.loan_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "loan_rules_of",
+    value: ChoiceType::Options {
+        values: &["ItemHomeLibrary", "PatronLibrary", "PickupLibrary"],
+        koha_default: "ItemHomeLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CircControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-loan-rules-of",
+    search_words: "choice-loan-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.cash.difference_closed_alone`.
 const DIFFERENCE_CLOSED_ALONE: ChoiceInfo = ChoiceInfo {
     key: "circulation.cash.difference_closed_alone",
@@ -3985,6 +4043,10 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.branches.item_branch`.
+    ItemBranch,
+    /// `circulation.branches.loan_rules_of`.
+    LoanRulesOf,
     /// `circulation.cash.difference_closed_alone`.
     DifferenceClosedAlone,
     /// `circulation.cash.require_cash_session`.
@@ -4321,10 +4383,12 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 169] = [
+    pub const ALL: [Self; 171] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::ItemBranch,
+        Self::LoanRulesOf,
         Self::DifferenceClosedAlone,
         Self::RequireCashSession,
         Self::ChargeFinesOnClosedDays,
@@ -4501,6 +4565,8 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::ItemBranch => &ITEM_BRANCH,
+            Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
             Self::RequireCashSession => &REQUIRE_CASH_SESSION,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,

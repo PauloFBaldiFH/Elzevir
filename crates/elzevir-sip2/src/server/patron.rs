@@ -130,7 +130,7 @@ pub(crate) fn find(
         .iter()
         .fold(Money(0), |sum, line| Money(sum.0 + line.outstanding.0));
     let charges = desk.self_check.open_charges(id).map_err(|_| Unavailable)?;
-    let loans = desk.loans.loans(id).map_err(|_| Unavailable)?;
+    let loans = desk.loans.loans(id, None).map_err(|_| Unavailable)?;
     let holds = desk.loans.holds(id).map_err(|_| Unavailable)?;
     let expires = patron.fields.expires.unwrap_or(patron.fields.enrolled);
     let family = desk.loans.family_debt(id).map_err(|_| Unavailable)?;

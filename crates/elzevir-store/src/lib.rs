@@ -221,6 +221,7 @@ mod late_orders;
 mod linking_entries;
 mod links;
 mod listing;
+mod loan_branch;
 mod loan_counts;
 mod loan_desk;
 mod loan_notes;

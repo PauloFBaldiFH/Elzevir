@@ -346,6 +346,34 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
     assert!(events.iter().all(|event| event.outcome == "answered"));
 }
 
+/// A renewal at the machine is made at the branch of the terminal, asked for alone or as a
+/// checkout of what the patron already has (docs/specs/circulation/renewal.md, items 6c and 15).
+#[test]
+fn a_renewal_at_the_terminal_is_made_at_its_branch() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let renewal = format!("29NN{NOW}                  AOCentral|AA000001|AB1001|");
+    let lending = format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|");
+    let sign_in = "9300CNterm1|COterminal-secret|CPCentral|";
+    converse(&setup, &[sign_in, &lending]);
+    // As if another branch had lent it.
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute("UPDATE loans SET branch_id = ?1", [setup.annex.0])
+        .unwrap();
+    converse_at(&setup, "2026-11-27T10:00:00", &[sign_in, &renewal]);
+    converse_at(&setup, "2026-11-28T10:00:00", &[sign_in, &lending]);
+    let made: Vec<(i64, i64)> = database
+        .prepare("SELECT branch_id, channel FROM loan_renewals ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    let here = (setup.unit.0, 3);
+    assert_eq!(made, [here, here]);
+}
+
 /// What the library leaves out of renewals is not renewed at the terminal, with the text of
 /// Koha (docs/specs/circulation/renewal.md, item 9b).
 #[test]

@@ -782,7 +782,7 @@ pub(crate) async fn renew(
     };
     let at = now(&state);
     let done = tokio::task::spawn_blocking(move || {
-        let loans = desk.loans(patron)?;
+        let loans = desk.loans(patron, None)?;
         let Some(loan) = loans.into_iter().find(|loan| loan.item == item) else {
             return Ok(None);
         };
@@ -794,6 +794,7 @@ pub(crate) async fn renew(
             at,
             by_patron: Some(patron),
             as_shown: None,
+            self_check: false,
         };
         desk.renew_own(patron, request).map(Some)
     })

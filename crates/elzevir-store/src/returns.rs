@@ -20,6 +20,7 @@ use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::repeated_reading::repeats;
+use elzevir_domain::rule_branch::LoanPlaces;
 use elzevir_domain::suspension::{LateReturn, late_suspension};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -65,6 +66,7 @@ struct Loan {
     patron: PatronId,
     due: Zoned,
     issued: Zoned,
+    places: LoanPlaces,
 }
 
 pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
@@ -95,7 +97,10 @@ fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
 fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan>> {
     connection
         .query_row(
-            "SELECT id, patron_id, due, issued_at FROM loans WHERE item_id = ?1",
+            "SELECT l.id, l.patron_id, l.due, l.issued_at,
+                    i.home_branch, i.holding_branch, p.branch_id, l.branch_id
+             FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
+             WHERE l.item_id = ?1",
             [item],
             |row| {
                 Ok(Loan {
@@ -103,6 +108,7 @@ fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan
                     patron: PatronId(row.get(1)?),
                     due: moment(row, 2)?,
                     issued: moment(row, 3)?,
+                    places: crate::loan_branch::places(row, 4)?,
                 })
             },
         )
@@ -274,7 +280,11 @@ fn suspend_late(
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
         return Ok(None);
     };
-    let calendar = read_calendar(connection, request.desk.0)?;
+    // The Item is at the desk by now, so "where it is" is the desk's branch.
+    let mut places = loan.places.at(Some(request.desk));
+    places.item.holding = request.desk;
+    let branch = policy.loan_branches().now(&places);
+    let calendar = read_calendar(connection, branch.0)?;
     // Koha asks whether the patron is suspended today, whatever the return date.
     let today = request.at.date();
     let current = suspension(connection, loan.patron)?
@@ -285,7 +295,7 @@ fn suspend_late(
     let late = LateReturn {
         rules,
         at: RuleScopeKey {
-            branch: Some(request.desk),
+            branch: Some(branch),
             category: Some(category),
             policy: Some(item.policy),
         },
@@ -326,7 +336,7 @@ fn fine_late(
             loan: loan.id,
             patron: loan.patron,
             item: item.id,
-            holding: item.holding,
+            branch: policy.loan_branches().of_loan(&loan.places),
             policy: item.policy,
             replacement_price: item.replacement_price,
             due: loan.due.clone(),

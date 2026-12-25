@@ -1099,6 +1099,26 @@ pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result
     add_staff_flags(connection, &["branches_kept_apart"])
 }
 
+/// Whose rules decide a loan and which branch stands for an Item (migration 405;
+/// policy-choices.md, item 94), empty at first, which is Koha's default.
+const LOAN_BRANCH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "loan_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN loan_rules_of TEXT
+             CHECK (loan_rules_of IN ('ItemHomeLibrary', 'PatronLibrary', 'PickupLibrary'))",
+    ),
+    (
+        "item_branch",
+        "ALTER TABLE circulation_settings ADD COLUMN item_branch TEXT
+             CHECK (item_branch IN ('homebranch', 'holdingbranch'))",
+    ),
+];
+
+/// Migration 405: adds the columns of the choices above.
+pub(crate) fn add_loan_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOAN_BRANCH_COLUMNS)
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1846,6 +1866,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SwitchOnSite => "switch_on_site",
         ChoiceKey::OnSiteWhenBlocked => "on_site_when_blocked",
         ChoiceKey::KeepOnSite => "keep_on_site",
+        ChoiceKey::LoanRulesOf => "loan_rules_of",
+        ChoiceKey::ItemBranch => "item_branch",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",

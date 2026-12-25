@@ -2769,6 +2769,38 @@
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.branches.loan_rules_of",
+      "type": "options",
+      "options": ["ItemHomeLibrary", "PatronLibrary", "PickupLibrary"],
+      "koha_default": "ItemHomeLibrary",
+      "exceptions": [],
+      "koha_origin": ["CircControl"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-loan-rules-of",
+      "search_words": "choice-loan-rules-of-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.branches.item_branch",
+      "type": "options",
+      "options": ["holdingbranch", "homebranch"],
+      "koha_default": "holdingbranch",
+      "exceptions": [],
+      "koha_origin": ["HomeOrHoldingBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-item-branch",
+      "search_words": "choice-item-branch-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     }
   ]
 }

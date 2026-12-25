@@ -1,3 +1,6 @@
+-- Undo migration 405 (whose rules decide a loan).
+ALTER TABLE circulation_settings DROP COLUMN item_branch;
+ALTER TABLE circulation_settings DROP COLUMN loan_rules_of;
 -- Undo migration 404 (the mistakes the staff reports, whose columns go with
 -- `record_reports` below).
 -- Undo migration 403 (the numbers of the receipts).

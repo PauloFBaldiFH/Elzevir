@@ -45,6 +45,7 @@ fn renew_alone(library: &Library) -> Result<(), RenewRefusal> {
             at: format!("{NOW}[America/Sao_Paulo]").parse().unwrap(),
             by_patron: Some(library.patron),
             as_shown: None,
+            self_check: false,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),
