@@ -1500,7 +1500,7 @@ pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &OFFLINE_COLUMNS)
 }
 
-/// The choices about the fees of loans (migration 388; policy-choices.md, item 79), empty at
+/// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     (
@@ -1520,7 +1520,7 @@ const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 388: adds the columns of the choices above.
+/// Migration 389: adds the columns of the choices above.
 pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }

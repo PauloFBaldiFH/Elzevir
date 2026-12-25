@@ -1540,7 +1540,10 @@ const MIGRATIONS: &[&str] = &[
     // 387: the permission of the offline desks (circulation/offline.md, item 28); their two
     // choices are columns that `circulation_settings::add_offline_columns` adds when missing.
     include_str!("offline_module.sql"),
-    // 388: the choices about the fees of loans (policy-choices.md, item 79), columns added by
+    // 388: the next shelf and how far it goes (next-shelf.md, item 1), a column that
+    // `next_shelf::add_choice` adds when missing.
+    "SELECT 1;",
+    // 389: the choices about the fees of loans (policy-choices.md, item 79), columns added by
     // `circulation_settings::add_rental_fee_columns`.
     "",
 ];
@@ -1821,8 +1824,10 @@ const PATRON_SUGGESTIONS_VERSION: i64 = 385;
 const HOLDS_PER_ITEM_VERSION: i64 = 386;
 /// The migration of the choices about offline desks.
 const OFFLINE_CHOICES_VERSION: i64 = 387;
+/// The migration of the next shelf (W4-11).
+const NEXT_SHELF_VERSION: i64 = 388;
 /// The migration that adds the choices about the fees of loans.
-const RENTAL_FEES_VERSION: i64 = 388;
+const RENTAL_FEES_VERSION: i64 = 389;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2264,10 +2269,13 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
     add_portal_columns(connection, version)
 }
 
-/// The columns of what the public sees and does (docs/specs/opac/).
+/// The columns of what the public sees and does (docs/specs/opac/), one arm for each
+/// migration, in order.
 fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    if version == POPULAR_VERSION {
-        crate::popular::add_choice(connection)?;
+    match version {
+        POPULAR_VERSION => crate::popular::add_choice(connection)?,
+        NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
+        _ => {}
     }
     add_fee_choice_columns(connection, version)
 }

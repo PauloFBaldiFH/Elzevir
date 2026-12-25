@@ -419,6 +419,11 @@ mod tests {
                         values,
                         koha_default,
                     } => {
+                        // One preference for each option: the code generator checks them
+                        // (`koha_each`).
+                        if choice.info().koha_origin.len() > 1 {
+                            continue;
+                        }
                         // Koha separates a set by commas or by bars. Its patron form also names
                         // two fields that are always required here, and the fields a dependent
                         // copies name the parts of the address, one field here: no options.

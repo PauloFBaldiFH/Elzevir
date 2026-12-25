@@ -2536,9 +2536,8 @@
       "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "OPACShelfBrowser": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "OPACShibOnly": {
       "destino": "planejada",
@@ -3350,19 +3349,16 @@
       "nota": "It chooses among storage programs for the sessions of Koha. Elzevir keeps them in the server itself."
     },
     "ShelfBrowserUsesCcode": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShelfBrowserUsesHomeBranch": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShelfBrowserUsesLocation": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShowAllCheckins": {
       "destino": "interface",
