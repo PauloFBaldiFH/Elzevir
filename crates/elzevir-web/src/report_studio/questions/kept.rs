@@ -285,6 +285,7 @@ impl Reading {
                 revision: page.result.revision,
             }),
             patron_fields: content.personal.clone(),
+            sent_to: None,
         };
         let (reader, operator) = (Arc::clone(&self.reader), self.operator);
         let noted = tokio::task::spawn_blocking(move || reader.record_run(operator, run)).await;
