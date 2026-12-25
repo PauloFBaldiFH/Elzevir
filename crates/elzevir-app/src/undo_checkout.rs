@@ -75,6 +75,9 @@ pub struct FilledHold {
     /// The note on it.
     #[serde(default)]
     pub note: Option<String>,
+    /// The day the run gave it the Item of an expired hold, as stored.
+    #[serde(default)]
+    pub passed_on: Option<String>,
 }
 
 /// A request to undo a checkout, from the desk only (item 38).

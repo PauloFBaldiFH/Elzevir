@@ -1,3 +1,30 @@
+-- Undo migration 365 (the Works with no Instance, in an index of their own).
+DROP TRIGGER lone_work_contributor_renamed;
+DROP TRIGGER lone_work_contributor_removed;
+DROP TRIGGER lone_work_contributor_changed;
+DROP TRIGGER lone_work_contributor_added;
+DROP TRIGGER lone_work_instance_moved;
+DROP TRIGGER lone_work_last_instance;
+DROP TRIGGER lone_work_first_instance;
+DROP TRIGGER lone_work_removed;
+DROP TRIGGER lone_work_retitled;
+DROP TRIGGER lone_work_stored;
+DROP TABLE lone_work_changes;
+-- Undo migration 364 (which modules the library switched). The view stands empty until the
+-- migration makes it again: the triggers that read it must find one.
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP TABLE IF EXISTS module_settings;
+CREATE VIEW opac_hidden_instances (id) AS SELECT NULL WHERE 0;
+-- Undo migration 363 (the choices about holds at the desk).
+ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
+ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
+ALTER TABLE holds DROP COLUMN passed_on;
+ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
+-- Undo migration 362 (whether accounts start with the sounds of the desk).
+ALTER TABLE staff_settings DROP COLUMN desk_sounds;
+-- Undo migration 361 (the permission to see the patrons of other branches).
+DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
+DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
 -- Undo migration 360 (the reports on the manager's page).
 DROP TABLE report_pins;
 -- Undo migration 359 (the results of reports that are kept).

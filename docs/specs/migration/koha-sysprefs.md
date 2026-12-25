@@ -232,7 +232,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AllowHoldCheckoutOverride` | `1` | Policy choice: `circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration. |
 | `AllowHoldDateInFuture` | `0` | Policy choice: `circulation.holds.later_day` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration. |
 | `AllowHoldItemTypeSelection` | `0` | Planned choice (`W4-13`): A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together. |
-| `AllowHoldPolicyOverride` | `0` | Planned choice (`W2-28`): Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept. |
+| `AllowHoldPolicyOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_hold_policy_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 37), set under Administration. |
 | `AllowHoldsOnDamagedItems` | `1` | Policy choice: `circulation.holds.holds_on_damaged_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration. |
 | `AllowHoldsOnPatronsPossessions` | `1` | Policy choice: `circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration. |
 | `AllowItemsOnHoldCheckoutSCO` | `0` | Planned choice (`H-02`): Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station. |
@@ -310,7 +310,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EnableBooking` | `1` | Planned choice (`H-01`): Booking an Item between two dates is a module of its own, off by default (ADR 0042). |
 | `EnableItemGroupHolds` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |
 | `ExcludeHolidaysFromMaxPickUpDelay` | `0` | Policy choice: `circulation.closed_days.pickup_skips_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 12a), set under Administration. |
-| `ExpireReservesAutoFill` | `0` | Planned choice (`W2-28`): When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group "Holds". |
+| `ExpireReservesAutoFill` | `0` | Policy choice: `circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration. |
 | `ExpireReservesAutoFillEmail` | (empty) | Planned choice (`W2-28`): It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice. |
 | `ExpireReservesMaxPickUpDelay` | `0` | Policy choice: `circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ExpireReservesMaxPickUpDelayCharge` | `0` | Planned choice (`W2-33`): No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much. |
@@ -329,7 +329,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `HoldFeeMode` | `not_always` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
 | `HoldRatioDefault` | `3` | Planned choice (`W4-01`): There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number. |
 | `HoldsAutoFill` | `0` | Policy choice: `circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration. |
-| `HoldsAutoFillPrintSlip` | `0` | Planned choice (`W2-28`): In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47). |
+| `HoldsAutoFillPrintSlip` | `0` | Policy choice: `circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration. |
 | `HoldsNeedProcessingSIP` | `0` | Policy choice: `circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration. |
 | `HoldsQueueParallelLoopsCount` | `1` | Platform: It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program. |
 | `HoldsQueuePrioritizeBranch` | `homebranch` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
@@ -944,7 +944,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AudioAlerts` | `0` | Planned choice (`W4-08`): The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person. |
+| `AudioAlerts` | `0` | Policy choice: `staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none. |
 | `AuthorityXSLTDetailsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
 | `AuthorityXSLTResultsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
 | `Display856uAsImage` | `OFF` | Interface: An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses. |

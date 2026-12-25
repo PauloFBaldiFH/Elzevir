@@ -224,6 +224,8 @@ prefs-language = Língua da área da equipe
 prefs-language-library = A da biblioteca ({ $language })
 prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e fornecedores, em papel ou por e-mail, continua na língua da biblioteca.
 prefs-sound = Sons do balcão
+prefs-sound-library-none = Como a biblioteca escolheu (sem som)
+prefs-sound-library-every = Como a biblioteca escolheu (com sons)
 prefs-sound-none = Sem som
 prefs-sound-attention = Só para o que pede atenção
 prefs-sound-every = Para o que pede atenção, e outro para o que deu certo
@@ -1077,6 +1079,12 @@ patron-error-external-id-taken = Outro leitor já tem este identificador externo
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
 patron-error-unknown = Esse leitor não existe mais.
+patron-error-other-branch = Esta conta não vê os leitores dessa unidade. Escolha uma das unidades dela, ou peça a permissão "Ver leitores de outras unidades".
+patron-sight-only = Esta conta vê só os leitores de: { $branches }. Leitores de outras unidades não aparecem na busca.
+patron-sight-nobody = Esta conta não trabalha em nenhuma unidade, e por isso não vê leitores. Peça a quem gerencia contas da equipe que escolha onde ela trabalha.
+patron-sight-refused-title = Leitor de outra unidade
+patron-sight-refused = Este leitor é inscrito em { $branch }, e esta conta não vê os leitores dessa unidade. Nada foi aberto nem mudado.
+patron-sight-next = Peça a alguém dessa unidade que atenda o leitor, ou peça a quem gerencia contas da equipe a permissão "Ver leitores de outras unidades".
 patron-error-stale = Alguém mudou este leitor enquanto você editava. Abra de novo.
 patron-error-has-loans = O leitor ainda tem exemplares emprestados. Faça a devolução antes.
 patron-error-has-holds = O leitor ainda tem reservas. Cancele-as antes.
@@ -1595,6 +1603,9 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-group-staff-interface = Interface da equipe
+choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
+choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -1617,6 +1628,8 @@ choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos q
 choice-allow-too-many-override-search = empréstimo, limite, máximo, exceção, passar por cima, impedimento, balcão, matriz, AllowTooManyOverride
 choice-allow-not-for-loan-override = Quem tem a permissão de exceção no balcão pode emprestar um exemplar não emprestável, dando um motivo?
 choice-allow-not-for-loan-override-search = não emprestável, consulta local, exemplar, exceção, passar por cima, impedimento, balcão, matriz, AllowNotForLoanOverride
+choice-allow-hold-policy-override = Quem tem a permissão de exceção no balcão pode fazer uma reserva que as regras recusam, dando um motivo?
+choice-allow-hold-policy-override-search = reserva, regra, limite, exceção, passar por cima, impedimento, balcão, matriz, AllowHoldPolicyOverride
 choice-lost-item-checkout = O que o balcão faz ao emprestar um exemplar marcado como perdido?
 choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avisar, balcão, matriz, IssueLostItem
 choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
@@ -1803,6 +1816,10 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
+choice-print-slip-when-set-aside-search = reserva, papeleta, imprimir, impressora, devolução, separar, automático, HoldsAutoFillPrintSlip
+choice-pass-expired-hold-on = Quando uma reserva que esperava a retirada é cancelada por ter passado do último dia, o exemplar passa na hora para a próxima reserva da fila?
+choice-pass-expired-hold-on-search = reserva, vencer, próxima, fila, retirada, passar adiante, último dia, ExpireReservesAutoFill, ExpireReservesAutoFillEmail
 choice-terminal-holds-wait = Quando um exemplar com reserva é devolvido no terminal de autoatendimento, ele espera a equipe ler o código para só então ser separado e o leitor ser avisado?
 choice-terminal-holds-wait-search = reserva, terminal, autoatendimento, devolução, separar, aviso, SIP2, HoldsNeedProcessingSIP
 choice-renew-when-copies-fill-holds = Um empréstimo pode ser renovado quando outros exemplares na estante bastam para todos os que esperam pelo título? Com "Não", qualquer reserva que o exemplar poderia atender impede a renovação.
@@ -2082,6 +2099,7 @@ block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
 block-matrix-lost-return = Devolver um exemplar marcado como perdido
 block-matrix-withdraw-on-loan = Retirar do acervo um exemplar emprestado
 block-matrix-withdraw-in-transit = Retirar do acervo um exemplar em trânsito para outra biblioteca
+block-matrix-hold-refused = Fazer uma reserva que as regras recusam
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -2265,6 +2283,14 @@ waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
 waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
 waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
+waiting-passed-on = Passados para a próxima reserva ({ $count })
+waiting-passed-on-hint = A reserva anterior terminou por ter passado do último dia, e o exemplar foi sozinho para a próxima da fila. Leia o código de barras na devolução, troque a papeleta, e ele sai desta parte da lista.
+waiting-passed-on-to = Agora é para
+waiting-passed-on-at = Na estante de reservas de
+waiting-passed-on-next = O que fazer
+waiting-passed-on-shelf = Mantenha na estante de reservas, com papeleta nova.
+waiting-passed-on-send = Envie para { $branch }.
+waiting-passed-on-since = Passou em
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -2671,6 +2697,7 @@ health-search-late = A busca está atrasada e pode não achar o que foi mudado h
 health-index = O que a busca tem
 health-index-about = O que cada busca tem, em comparação com o banco de dados.
 health-index-records = Registros
+health-index-lone-works = Obras sem instância
 health-index-authorities = Autoridades
 health-index-subscriptions = Assinaturas
 health-index-acquisitions = Aquisições
@@ -3700,6 +3727,9 @@ desk-exception-note = Observação (opcional)
 desk-exception-note-required = Motivo (a biblioteca ainda não tem lista de motivos, então escreva um)
 desk-exception-open = Abrir a exceção e emprestar
 desk-exception-renew = Abrir a exceção e renovar
+desk-exception-hold = Abrir a exceção e reservar
+hold-exception-next = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: dar o motivo na seção das reservas, abaixo.
+hold-exception-ask = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: pedir a quem tem a permissão Exceções no balcão que abra uma.
 desk-exception-error-reason = Escolha um dos motivos da biblioteca para a exceção.
 desk-exception-error-unknown = Esse motivo não é mais oferecido; escolha de novo na lista.
 desk-exception-error-note = Escreva o motivo da exceção.
@@ -4351,6 +4381,7 @@ trail-item-circ-renew = Renovado
 trail-item-circ-place-hold = Reserva feita por { $patron }
 trail-item-inventory-read = Lido na estante, em uma sessão de inventário
 trail-circ-set-hold-aside = Separado para uma reserva
+trail-circ-expire-holds = Separado sozinho, quando a reserva anterior terminou
 trail-circ-transfer = Enviado a outra biblioteca
 trail-catalog-add-item = Exemplar incluído
 trail-catalog-save-items = Alterado na grade de exemplares
@@ -8812,6 +8843,11 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+lone-works-found = { $count ->
+    [one] Uma obra ainda sem instância
+   *[other] { $count } obras ainda sem instância
+}
+lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
 see-reference-agent = ({ $count ->
@@ -10185,6 +10221,7 @@ staff-permission-circulation_back_office = Retaguarda da circulação: transfer�
 staff-permission-desk_exception = Exceções no balcão: passar por cima de uma regra que a matriz de impedimentos manda para exceção, dando um motivo
 staff-permission-choose_due_date = Escolher a data de devolução: emprestar com data diferente da que o prazo dá; depois do prazo, também é preciso a exceção no balcão
 staff-permission-see_patrons = Ver leitores: buscar e abrir o cadastro
+staff-permission-see_other_branch_patrons = Ver leitores de outras unidades: os inscritos fora das unidades onde a conta trabalha
 staff-permission-edit_patrons = Cadastrar e editar leitores
 staff-permission-merge_patrons = Mesclar leitores (não pode ser desfeito)
 staff-permission-anonymize_patrons = Anonimizar e apagar leitores (não pode ser desfeito)
@@ -10255,6 +10292,7 @@ staff-permission-about-circulation_back_office = Abre Reservas a separar, Transf
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
 staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
+staff-permission-about-see_other_branch_patrons = Não muda nada para a conta que trabalha em todas as unidades. Sem ela, a conta limitada a algumas unidades só acha e abre os leitores delas.
 staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação do cadastro e os pedidos à espera da equipe. Mostra e muda dados pessoais.
 staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
 staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística, ou apaga um cadastro feito por engano, com o qual nada aconteceu. Risco: os dados não podem ser recuperados.
@@ -12293,6 +12331,57 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# Os módulos (docs/specs/operations/modules.md, itens 21 a 26).
+modules-title = Módulos
+modules-intro = Módulo é uma parte do sistema que a biblioteca pode não querer. Desligado, ele sai de todos os menus, telas e endereços, como se nunca tivesse existido. Nada é apagado: ligado de novo, mostra o que tinha.
+modules-back = Voltar aos módulos
+modules-is-on = Ligado
+modules-is-off = Desligado
+modules-never-changed = Como toda biblioteca começa.
+modules-chosen = Escolhido pela biblioteca.
+modules-ask-off = Desligar…
+modules-ask-on = Ligar…
+modules-do-off = Desligar: { $module }
+modules-do-on = Ligar: { $module }
+modules-cancel = Cancelar
+modules-heading-off = Antes de desligar
+modules-heading-on = Antes de ligar
+modules-kept = Nada é apagado. As cópias de segurança e as regras de quanto tempo os dados ficam continuam como antes.
+modules-switched-off = O módulo “{ $module }” está desligado.
+modules-switched-on = O módulo “{ $module }” está ligado.
+modules-error-stale = Alguém ligou ou desligou este módulo depois que você abriu a página. Veja como ele está agora e decida de novo.
+modules-error-already-on = Este módulo já estava ligado.
+modules-error-already-off = Este módulo já estava desligado.
+trail-modules-off = Módulo “{ $module }” desligado
+trail-modules-on = Módulo “{ $module }” ligado
+module-repository = Repositório digital
+module-repository-about = Os arquivos que a biblioteca guarda ou publica, como teses, fotografias e documentos.
+module-repository-off = { $published ->
+        [0] Nenhum depósito publicado sai do portal.
+        [one] 1 depósito publicado sai do portal, com seus arquivos, e o endereço dele deixa de responder.
+       *[other] { $published } depósitos publicados saem do portal, com seus arquivos, e os endereços deles deixam de responder.
+    }
+module-repository-on = { $published ->
+        [0] Não há depósito publicado para mostrar no portal.
+        [one] 1 depósito publicado volta ao portal, com seus arquivos, no endereço que tinha.
+       *[other] { $published } depósitos publicados voltam ao portal, com seus arquivos, nos endereços que tinham.
+    }
+module-repository-holds = Ao todo, o repositório guarda { $drafts ->
+        [one] 1 rascunho
+       *[other] { $drafts } rascunhos
+    } e { $files ->
+        [one] 1 arquivo
+       *[other] { $files } arquivos
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 registro também sai do portal, porque o público não tem mais nada para usar nele.
+       *[other] { $records } registros também saem do portal, porque o público não tem mais nada para usar neles.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 registro volta ao portal com o seu depósito.
+       *[other] { $records } registros voltam ao portal com os seus depósitos.
+    }
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos
