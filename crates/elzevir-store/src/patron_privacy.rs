@@ -113,10 +113,12 @@ pub(crate) fn forget_identity(connection: &Connection, patron: PatronId) -> Resu
         [patron.0],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    let mut identifiers = BTreeSet::from([cardnumber]);
+    let mut identifiers = BTreeSet::from([cardnumber.clone()]);
     identifiers.extend(cpf);
     identifiers.extend(former_identifiers(connection, patron)?);
-    identifiers.extend(former_cards(connection, patron)?);
+    let cards = former_cards(connection, patron)?;
+    crate::offline::forget_cards(connection, cards.iter().chain([&cardnumber]))?;
+    identifiers.extend(cards);
     scrub_audit_log(connection, identifiers)
 }
 
