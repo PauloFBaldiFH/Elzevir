@@ -347,6 +347,9 @@ pub struct OpacAccount<'a> {
     pub details: Option<&'static str>,
     /// The page where the patron changes their password, when they may (item 60).
     pub password: Option<&'static str>,
+    /// The statement that the patron owes nothing, while the library issues it or they have
+    /// one (docs/specs/circulation/discharge.md, item 21b).
+    pub discharges: Option<&'static str>,
     /// The reader's purchase suggestions, when the library takes them from this patron
     /// (docs/specs/acquisitions/suggestions.md, item 6).
     pub suggestions: Option<&'static str>,
