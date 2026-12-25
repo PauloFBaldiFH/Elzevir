@@ -1838,6 +1838,8 @@ pub struct StaffLogin<'a> {
     pub csrf: &'a str,
     /// Login typed before a failed attempt, to refill the field.
     pub login: &'a str,
+    /// The branches to choose from, where the library asks for one; the chosen is marked.
+    pub branches: &'a [BarBranch],
     /// Message key of the error to show, if any.
     pub error: Option<&'static str>,
     /// How long to wait before the next attempt, already in words, after `error`
@@ -2063,6 +2065,7 @@ mod tests {
             t: &t,
             csrf: "token",
             login: "<script>",
+            branches: &[],
             error: Some("staff-login-invalid"),
             wait: None,
         }

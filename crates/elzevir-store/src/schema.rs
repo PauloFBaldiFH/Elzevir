@@ -1516,6 +1516,9 @@ const MIGRATIONS: &[&str] = &[
     // (policy-choices.md, item 69), columns added by
     // `circulation_settings::add_own_branch_items_columns` when missing.
     "SELECT 1;",
+    // 380: the network of each branch and where a staff session starts (staff-profiles.md, items
+    // 57 to 60), the choices as columns `circulation_settings::add_session_branch_columns` adds.
+    include_str!("branch_work_networks.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1652,6 +1655,8 @@ const DESK_COUNTS_VERSION: i64 = 347;
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
 const KEPT_REPORTS_VERSION: i64 = 359;
+/// The migration of the network of each branch and of where a session starts (R-02).
+const SESSION_BRANCH_VERSION: i64 = 380;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2192,7 +2197,16 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         OWN_BRANCH_ITEMS_VERSION => {
             crate::circulation_settings::add_own_branch_items_columns(connection)?;
         }
-        _ => {}
+        _ => add_network_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
+/// items 57 to 60).
+fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == SESSION_BRANCH_VERSION {
+        crate::circulation_settings::add_session_branch_columns(connection)?;
     }
     Ok(())
 }

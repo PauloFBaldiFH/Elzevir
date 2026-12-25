@@ -542,6 +542,7 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
         RegistryChange::Rename { entry, .. } | RegistryChange::Delete(entry) => Some(*entry),
         RegistryChange::Contact { branch, .. }
         | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::WorkNetwork { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
         RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
