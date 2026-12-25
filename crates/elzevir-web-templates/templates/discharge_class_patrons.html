@@ -1,0 +1,11 @@
+{# Patrons of a class, with why each was left out when `reasons` (discharge.md, item 24a). #}
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("patron-name") }}</th>
+    <th scope="col">{{ t.get("patron-cardnumber") }}</th>
+    {% if reasons %}<th scope="col">{{ t.get("discharges-stopped-title") }}</th>{% endif %}
+  </tr></thead>
+  <tbody>{% for patron in patrons %}
+    <tr><td><a href="{{ patron.url }}">{{ patron.name }}</a></td><td>{{ patron.cardnumber }}</td>{% if reasons %}<td>{{ patron.reason }}</td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table>

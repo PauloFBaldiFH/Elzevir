@@ -4,12 +4,13 @@
 
 use std::num::NonZeroUsize;
 
+use elzevir_app::modules::ModuleSwitches;
 use elzevir_domain::opac_policy::OpacFile;
 use elzevir_domain::policy::CirculationFile;
 use jiff::tz::TimeZone;
 
 /// Limits for one institution's store, and the file values its policy starts from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct StoreConfig {
     /// Commands that may wait in the writer queue before [`crate::SubmitError::Busy`].
     pub queue_capacity: NonZeroUsize,
@@ -26,6 +27,9 @@ pub struct StoreConfig {
     /// The library's time zone, in which the writer dates what a command does without
     /// naming a moment of its own.
     pub time_zone: TimeZone,
+    /// Which modules are on, shared with whoever else asks (docs/specs/operations/modules.md,
+    /// item 7).
+    pub modules: ModuleSwitches,
 }
 
 impl Default for StoreConfig {
@@ -37,6 +41,7 @@ impl Default for StoreConfig {
             circulation: CirculationFile::default(),
             opac: OpacFile::default(),
             time_zone: TimeZone::UTC,
+            modules: ModuleSwitches::default(),
         }
     }
 }
