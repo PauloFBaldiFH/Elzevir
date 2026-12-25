@@ -18,6 +18,7 @@ use elzevir_app::tasks::{
 };
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
+use elzevir_web::{AppState, scheduled_reports_due};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 
@@ -28,8 +29,8 @@ use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
-    age_run, cover_run, import_expiry_run, late_issues_run, overdue_run, restore_rehearsal,
-    subscription_batch_run,
+    age_run, cover_run, import_expiry_run, late_issues_run, overdue_run, report_schedule_run,
+    restore_rehearsal, subscription_batch_run,
 };
 
 /// How long between the tries of a task.
@@ -37,6 +38,11 @@ const EVERY: Duration = Duration::from_hours(1);
 /// How long after the start the tasks of [`later`] wait, so that a server opened for a
 /// moment, as in a test, changes nothing of theirs.
 const FIRST: Duration = Duration::from_mins(10);
+/// How long after the start the first look for a report on a schedule waits: a day missed
+/// runs as soon as the server is back.
+const FIRST_LOOK: Duration = Duration::from_secs(5);
+/// How long between the looks for a report on a schedule.
+const EACH_LOOK: Duration = Duration::from_mins(1);
 /// How long the screen waits for the end of the run it asked for.
 const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -104,6 +110,9 @@ pub(crate) struct Works {
     up_since: Timestamp,
     /// The next try of each task, once its loop said it.
     next: Mutex<BTreeMap<Task, Timestamp>>,
+    /// The staff interface, which runs the reports; it holds this door, so it is taken back
+    /// when the server closes.
+    reports: Mutex<Option<AppState>>,
     /// Held while a task runs, so that it never runs twice at once.
     running: BTreeMap<Task, tokio::sync::Mutex<()>>,
     /// Turns true when the server is closing.
@@ -143,6 +152,7 @@ impl Works {
             instance,
             up_since: Timestamp::now(),
             next: Mutex::default(),
+            reports: Mutex::default(),
             running: Task::ALL
                 .iter()
                 .map(|task| (*task, tokio::sync::Mutex::default()))
@@ -160,7 +170,18 @@ impl Works {
         for task in LATER {
             loops.push(runtime.spawn(later(Arc::clone(self), task)));
         }
+        loops.push(runtime.spawn(reports_due(Arc::clone(self))));
         loops
+    }
+
+    /// Gives the interface that runs the reports on a schedule, or takes it back.
+    pub(crate) fn reports_by(&self, state: Option<AppState>) {
+        *self.reports.lock().unwrap_or_else(PoisonError::into_inner) = state;
+    }
+
+    fn reports(&self) -> Option<AppState> {
+        let state = self.reports.lock();
+        state.unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn now(&self) -> Zoned {
@@ -269,6 +290,10 @@ impl Works {
             // The operations worker makes the copies, and nothing here begins them
             // (`task_copies.rs`).
             Task::Backup | Task::RemoteCopy => TaskEnd::FAILED,
+            Task::ScheduledReports => match self.reports() {
+                Some(state) => report_schedule_run::round(&state, instance).await,
+                None => TaskEnd::FAILED,
+            },
         }
     }
 
@@ -363,6 +388,33 @@ async fn later(works: Arc<Works>, task: Task) {
         let at = works.now();
         if works.due(task, &at).await {
             works.run(task, &at).await;
+        }
+    }
+}
+
+/// Looks every minute for a report whose day and time came. A look that finds none leaves no
+/// line in the history, but for the one that says that a failure is over.
+async fn reports_due(works: Arc<Works>) {
+    let task = Task::ScheduledReports;
+    let (mut wait, mut failed) = (FIRST_LOOK, false);
+    loop {
+        works.next_in(&[task], wait);
+        if !works.wait(wait).await {
+            return;
+        }
+        wait = EACH_LOOK;
+        let Some(state) = works.reports() else {
+            continue;
+        };
+        let look = scheduled_reports_due(&state).await;
+        drop(state);
+        let run = match look {
+            Ok(due) => due || failed,
+            Err(_) => !failed,
+        };
+        if run {
+            let tried = works.run(task, &works.now()).await;
+            failed = matches!(tried, Tried::Ran(end) if !end.done);
         }
     }
 }

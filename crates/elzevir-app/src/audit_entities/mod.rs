@@ -369,7 +369,9 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
         | WriteCommand::PreviousCopyPutBack(_)
-        | WriteCommand::RestoreLeftoversRemoved(_) => Touched::Nothing(Untouched::Internal),
+        | WriteCommand::RestoreLeftoversRemoved(_)
+        // The result it keeps, or why there is none, shows on the page of the report.
+        | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);
@@ -388,6 +390,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
             }
         }
+        WriteCommand::ChangeReportSchedule(staff, changed) => of_report(*staff, changed.report_id),
         WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)

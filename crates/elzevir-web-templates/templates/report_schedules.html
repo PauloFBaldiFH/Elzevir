@@ -1,0 +1,51 @@
+{% extends "staff_base.html" %}
+{% import "report_questions.html" as asking %}
+{% block title %}{{ t.get("report-schedules-title") }} · {{ name }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="{{ run }}">{{ name }}</a>
+{% if let Some(form) = form %}{% if form.changes %}<a href="{{ list }}">{{ t.get("report-schedules-title") }}</a>{% endif %}{% endif %}</nav>
+<h1>{{ t.get("report-schedules-title") }} · {{ name }}</h1>
+{% if let Some(notice) = notice %}<p id="schedule-notice" class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
+<p>{{ limits }}</p>
+{% if !rows.is_empty() %}
+<div class="studio-table"><table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("report-schedule-name") }}</th><th scope="col">{{ t.get("report-schedule-when") }}</th><th scope="col">{{ t.get("report-schedule-last") }}</th><th scope="col">{{ t.get("report-schedule-next") }}</th><th scope="col">{{ t.get("report-schedule-account") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for row in rows %}<tr>
+<th scope="row">{% if row.mine %}<a href="{{ row.address }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</th>
+<td>{{ row.when }}</td>
+<td>{% if let Some((at, ended, address)) = row.last %}{{ at }} · {% if let Some(address) = address %}<a href="{{ address }}">{{ ended }}</a>{% else %}{{ ended }}{% endif %}{% else %}{{ t.get("report-schedule-never") }}{% endif %}</td>
+<td>{% if row.paused %}{{ t.get("report-schedule-is-paused") }}{% else if let Some(next) = row.next %}{{ next }}{% endif %}</td>
+<td>{{ row.login }}</td>
+<td>{% if !row.paused || row.mine %}<form method="post" action="{{ row.address }}/pausar">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit"{% if row.paused %} name="retomar" value="sim"{% endif %}>{% if row.paused %}{{ t.get("report-schedule-resume") }}{% else %}{{ t.get("report-schedule-pause") }}{% endif %}<span class="visually-hidden"> · {{ row.name }}</span></button></form>{% endif %}
+<details><summary>{{ t.get("report-schedule-delete") }}<span class="visually-hidden"> · {{ row.name }}</span></summary>
+<p>{{ t.get("report-schedule-delete-about") }}</p>
+<form method="post" action="{{ row.address }}/apagar">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit">{{ t.get("report-schedule-delete-now") }}<span class="visually-hidden"> · {{ row.name }}</span></button></form></details></td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if let Some(closed) = closed %}<p>{{ closed }}</p>{% endif %}
+{% if let Some(form) = form %}{% let questions = &form.questions %}
+<form method="post" action="{{ form.action }}" class="report-questions" data-unsaved="{{ form.unsaved }}" aria-labelledby="schedule-form-title">
+<h2 id="schedule-form-title">{% if form.changes %}{{ t.get("report-schedule-change") }}{% else %}{{ t.get("report-schedule-new") }}{% endif %}</h2>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div><label for="nome">{{ t.get("report-schedule-name") }}</label>
+<input id="nome" name="nome" required maxlength="80" value="{{ form.name }}" autocomplete="off"{% if form.changes && !form.unsaved %} autofocus{% endif %}></div>
+<fieldset><legend>{{ t.get("report-schedule-days") }}</legend>
+<div class="report-choices">
+<label><input type="radio" name="quando" value="semana"{% if !form.monthly %} checked{% endif %}> {{ t.get("report-schedule-of-week") }}</label>
+<div class="report-weekdays" role="group" aria-label="{{ t.get("report-schedule-of-week") }}">{% for (number, name, picked) in form.weekdays %}<label><input type="checkbox" name="dia" value="{{ number }}"{% if *picked %} checked{% endif %}> {{ name }}</label>{% endfor %}</div>
+<label><input type="radio" name="quando" value="mes"{% if form.monthly %} checked{% endif %}> {{ t.get("report-schedule-of-month") }}</label>
+<label>{{ t.get("report-schedule-month-day") }} <select name="mes">{% for (day, picked) in form.month_days %}<option value="{{ day }}"{% if *picked %} selected{% endif %}>{{ day }}</option>{% endfor %}</select></label>
+</div><p class="form-hint">{{ t.get("report-schedule-month-hint") }}</p></fieldset>
+<div><label for="hora">{{ t.get("report-schedule-time") }}</label>
+<input type="time" id="hora" name="hora" required value="{{ form.at }}"></div>
+{% if !questions.is_empty() %}<h3>{{ t.get("report-schedule-answers") }}</h3>
+<p class="form-hint">{{ t.get("report-schedule-answers-hint") }}</p>{% endif %}
+{% call asking::fields(questions, t) %}{% endcall %}
+<button>{% if form.changes %}{{ t.get("report-schedule-save") }}{% else %}{{ t.get("report-schedule-make") }}{% endif %}</button>
+</form>{% endif %}
+</div>
+{% endblock %}

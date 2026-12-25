@@ -15,6 +15,7 @@ use super::ReportError;
 use super::address::ByAddress;
 use super::compiler::{CompileError, Filled};
 use super::run::{Heads, RunError, Totals};
+use super::schedule::ScheduleId;
 use super::studio::{Cell, PreviewError};
 use crate::staff::StaffId;
 
@@ -99,8 +100,30 @@ pub struct Keep {
     pub answered: Answered,
     /// What it gave.
     pub whole: Whole,
-    /// What it answered by address, for one that no person kept.
-    pub by_address: Option<ByAddress>,
+    /// What asked for it.
+    pub origin: Origin,
+}
+
+/// What a result was kept for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// A person kept it, on its page.
+    Person,
+    /// It answered at the address of the report.
+    Address(ByAddress),
+    /// The report ran on this schedule.
+    Schedule(ScheduleId),
+}
+
+/// What a result in the list was kept for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeptFrom {
+    /// A person kept it, on its page.
+    Person,
+    /// It answered at the address of the report.
+    Address,
+    /// The report ran on the schedule of this name.
+    Schedule(String),
 }
 
 /// A kept result in the list of its report.
@@ -122,8 +145,8 @@ pub struct KeptResult {
     pub personal: bool,
     /// The first day it is no longer kept, when there is one.
     pub until: Option<Date>,
-    /// Whether it was kept by a run at the address of the report.
-    pub by_address: bool,
+    /// What it was kept for.
+    pub from: KeptFrom,
     /// Whether it was emptied when a patron in it was anonymized.
     pub emptied: bool,
 }

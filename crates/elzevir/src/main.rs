@@ -121,6 +121,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
@@ -1540,9 +1541,9 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
+        works.reports_by(Some(app.state.clone()));
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
         let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
-        drop(works);
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
@@ -1552,6 +1553,9 @@ fn serve_controlled(
             Arc::clone(&probe),
             operations.client(),
         ));
+        // The interface holds the tasks, and they hold it.
+        works.reports_by(None);
+        drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
         drop(indexer);

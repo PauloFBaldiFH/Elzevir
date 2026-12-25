@@ -1495,6 +1495,8 @@ const MIGRATIONS: &[&str] = &[
     // 371: the first day of the week (policy-choices.md, item 67), columns added by
     // `circulation_settings::add_first_weekday_columns` when missing.
     "SELECT 1;",
+    // 372: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    include_str!("report_schedules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -13,8 +13,8 @@ use elzevir_app::reports::compiler::{CompileError, Filled};
 use elzevir_app::reports::definition::open;
 use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::kept::{
-    Answered, Keep, KeepError, KeptPage, KeptReports, KeptResult, MOST_KEPT, OpenError, ResultId,
-    Whole,
+    Answered, Keep, KeepError, KeptPage, KeptReports, KeptResult, MOST_KEPT, OpenError, Origin,
+    ResultId, Whole,
 };
 use elzevir_app::reports::studio::{Cell, Draft, LibraryChange, PreviewError};
 use elzevir_app::staff::{Permission, StaffId};
@@ -119,7 +119,7 @@ impl Library {
             ran_on,
             answered: answered(),
             whole,
-            by_address: None,
+            origin: Origin::Person,
         };
         self.store.keep_result(StaffId(EAST), keep)
     }

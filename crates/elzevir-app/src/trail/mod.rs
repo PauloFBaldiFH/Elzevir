@@ -708,7 +708,10 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
-    if matches!(&*entry.kind, "reports.new_key" | "reports.delete_key") {
+    if matches!(
+        &*entry.kind,
+        "reports.new_key" | "reports.delete_key" | "reports.schedule" | "reports.change_schedule"
+    ) {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         return Some(What::Named {
             kind: entry.kind.clone(),
