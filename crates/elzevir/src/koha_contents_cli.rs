@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::koha_migration::{
-    ContentLeftover, ContentsRead, HtmlDropped, KohaContentsMigrated, KohaPlan,
+    ContentLeftover, ContentsRead, HtmlDropped, KohaContentsMigrated, KohaPlan, no_results_block,
 };
 use elzevir_domain::language::Language;
 use elzevir_store::ElzevirStore;
@@ -29,14 +29,20 @@ pub(crate) fn library(lang: &str) -> Language {
 }
 
 /// The news, pages and blocks, in one command, with their texts in `language`; `today`
-/// is the library's day, which decides the blocks Koha shows.
+/// is the library's day, which decides the blocks Koha shows. `no_results` is what Koha said
+/// under a search that found nothing, when the preferences were read
+/// (docs/specs/opac/searches-without-result.md, item 26).
 pub(crate) fn migrate(
     store: &ElzevirStore,
     plan: &KohaPlan,
     language: &str,
     today: jiff::civil::Date,
+    no_results: Option<&str>,
 ) -> Result<(KohaContentsMigrated, ContentsRead), String> {
-    let (batch, read) = plan.contents_batch(language, today);
+    let (mut batch, mut read) = plan.contents_batch(language, today);
+    batch
+        .contents
+        .extend(no_results.and_then(|html| no_results_block(html, &mut read)));
     let answer = store
         .submit(WriteCommand::Content(ContentCommand::MigrateKoha {
             batch: Box::new(batch),

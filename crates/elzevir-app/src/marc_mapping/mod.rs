@@ -9,7 +9,7 @@ mod authority;
 pub(crate) mod authority_import;
 mod books;
 pub(crate) use books::{Content, audience, biography, literary_form, nature_of_contents};
-mod classification;
+pub(crate) mod classification;
 mod content;
 mod description;
 pub(crate) use description::bibliographic_evidence;
@@ -34,6 +34,7 @@ mod temporal;
 mod text;
 mod titles;
 mod work;
+pub(crate) use work::key_name_parts;
 
 use elzevir_marc::{Field, Limits, MarcXmlReader, Record, RecordRef, Subfield, XmlLimits};
 

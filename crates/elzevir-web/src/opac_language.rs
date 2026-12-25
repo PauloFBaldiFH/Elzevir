@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The language of whoever asks (docs/specs/opac/language.md): the OPAC answers each
 //! visitor in the offered language they chose, or else the one their browser prefers, and
-//! the staff interface always in the library's.
+//! the staff interface each account in the one it chose, or else in the library's.
 //!
 //! Every handler reads its texts from the state, so the language is chosen once, before
 //! any of them: the same routes exist once for each language, over the same sessions,
@@ -125,6 +125,13 @@ impl AppState {
         self.languages.own.clone()
     }
 
+    /// The library's own texts, for what leaves the staff interface: a paper for a patron, a
+    /// letter to a vendor. The account that prints or sends it may read another language
+    /// (docs/specs/interface/account-preferences.md, item 28).
+    pub(crate) const fn library_texts(&self) -> &I18n {
+        &self.languages.own
+    }
+
     /// The interface texts in `language`; the library's when they could not be read.
     pub(crate) fn texts_in(&self, language: Language) -> &I18n {
         self.languages
@@ -147,7 +154,7 @@ impl AppState {
 struct Answering {
     state: AppState,
     routes: fn(AppState) -> Router,
-    /// In the library's own language, which the staff interface is in.
+    /// In the library's own language, which the staff interface starts in.
     own: Router,
     /// In the other languages, made when a visitor first reads one.
     others: Vec<(Language, OnceLock<Option<Router>>)>,
@@ -184,8 +191,8 @@ pub(crate) fn answered(state: AppState, routes: fn(AppState) -> Router) -> Route
         .with_state(Arc::new(answering))
 }
 
-/// Whether the address belongs to the staff interface, which is in the library's language
-/// whoever asks (docs/specs/opac/language.md, item 6).
+/// Whether the address belongs to the staff interface, which is in the language of the
+/// account, or else in the library's (docs/specs/opac/language.md, item 6).
 fn is_staff(path: &str) -> bool {
     path.strip_prefix("/equipe")
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
@@ -281,7 +288,9 @@ fn page_left(headers: &HeaderMap) -> String {
 
 async fn answer(State(answering): State<Arc<Answering>>, request: Request) -> Response {
     if is_staff(request.uri().path()) {
-        return sent(answering.own.clone(), request).await;
+        let language = crate::staff_preferences::language_of(&answering.state, request.headers());
+        let router = language.map_or_else(|| answering.own.clone(), |one| answering.router(one));
+        return sent(router, request).await;
     }
     let offered = answering.state.languages.offered();
     if !offered.several() {
@@ -313,7 +322,7 @@ async fn answer(State(answering): State<Arc<Answering>>, request: Request) -> Re
 
 async fn sent(router: Router, request: Request) -> Response {
     match router.oneshot(request).await {
-        Ok(response) => response,
+        Ok(response) => crate::modules::without_methods(response),
         Err(never) => match never {},
     }
 }

@@ -50,11 +50,13 @@ pub struct MissedSearchesPage<'a> {
     /// The periods.
     pub periods: Vec<MissedPeriodView>,
     /// The days of the period shown.
-    pub days: i32,
+    pub days: u16,
     /// The page shown, from 1.
     pub page: usize,
     /// How many terms there are, in words.
     pub total: String,
+    /// For how long they are kept.
+    pub kept: MissedKeptView,
     /// The page's terms.
     pub rows: Vec<MissedTermView>,
     /// The page before.
@@ -90,6 +92,8 @@ pub struct MissedNoisePage<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
+    /// What a mark does, and for how long.
+    pub intro: String,
     /// How many terms are marked, in words.
     pub total: String,
     /// The terms.
@@ -102,6 +106,14 @@ impl MissedNoisePage<'_> {
     fn again_label(&self, term: &str) -> String {
         self.t.get_with("missed-count-again-of", "term", term)
     }
+}
+
+/// For how long the counts are kept.
+pub struct MissedKeptView {
+    /// The period, in words.
+    pub text: String,
+    /// The address of the choice, for whoever may change it.
+    pub choice: Option<String>,
 }
 
 /// An authority a term may lead to.

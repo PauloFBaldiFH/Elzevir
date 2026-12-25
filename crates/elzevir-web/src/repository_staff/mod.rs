@@ -100,8 +100,9 @@ fn authorized(
         .ok_or(Failure(StatusCode::UNAUTHORIZED, "login_required"))?;
     let actor = r::Operator::try_from(&session.identity).map_err(error)?;
     let desk = state
-        .desk
-        .clone()
+        .modules
+        .repository_desk()
+        .cloned()
         .ok_or(Failure(StatusCode::NOT_FOUND, "not_visible"))?;
     Ok((desk, actor, session.csrf))
 }

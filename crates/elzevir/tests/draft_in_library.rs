@@ -8,10 +8,14 @@
 
 use std::num::NonZeroUsize;
 
-use elzevir_app::catalog::{CatalogOutput, CatalogReader, NewInstanceOfWork, NewRecord};
+use elzevir_app::catalog::{
+    CatalogOutput, CatalogReader, CatalogRefusal, NewInstanceOfWork, NewRecord, WorkUpdate,
+};
+use elzevir_app::draft_comparison::{Block, Part, compare, work_completion};
 use elzevir_app::drafts::{Draft, DraftSummary, approved};
 use elzevir_app::duplicates::Sources;
-use elzevir_app::editing::{CatalogEditor, Edit};
+use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
+use elzevir_app::export::stored_record;
 use elzevir_app::in_library::{InLibrary, Tie, in_library};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, index_pending};
@@ -46,7 +50,8 @@ fn found(source: &str, fields: &[&str]) -> NewRecord {
     let record = Record {
         leader: *b"00000nam a2200000 a 4500",
         fields: fields.iter().map(field).collect(),
-    };
+    }
+    .into();
     approved(&Draft {
         origin: format!("sru:{source}"),
         summary: DraftSummary::of(&record).unwrap(),
@@ -221,4 +226,81 @@ fn only_the_instance_goes_under_the_work_and_the_work_does_not_change() {
     // Found again in the same source, it is this Instance.
     let again = found("Outra", &["001 88", "003 YY", "245 $aDom Casmurro"]);
     assert_eq!(library.ties(&again), [(Tie::SameInstance, work)]);
+}
+
+/// Item 29: completing goes by the command of the Work, over the catalog as it is stored.
+#[test]
+fn completing_a_work_adds_what_is_marked_and_respects_its_version() {
+    let library = Library::new(&[found(
+        "Casa",
+        &[
+            MACHADO,
+            CASMURRO,
+            "520 $aBentinho recorda Capitu.",
+            "650 $aAdultério",
+        ],
+    )]);
+    let other = found(
+        "Outra",
+        &[
+            "100 $aAssis, M. de",
+            CASMURRO,
+            PORTUGUESE,
+            "520 $aRomance.",
+            "650 $aAdulterio.",
+            "650 $aCiúme",
+            "700 $aCandido, Antonio",
+        ],
+    );
+    let stored = || {
+        stored_record(&library.store, InstanceId(1))
+            .unwrap()
+            .unwrap()
+            .record
+    };
+    let before = library.store.instance(InstanceId(1)).unwrap().unwrap();
+    let marked = ["contributions", "languages", "subjects", "summary"];
+    let marked = marked
+        .iter()
+        .map(|name| Part::named(name).unwrap())
+        .collect();
+    let update = |row_version| {
+        Edit::Work(WorkUpdate {
+            work: before.work,
+            row_version,
+            changes: work_completion(&stored(), &other, &marked),
+        })
+    };
+    library.apply(update(before.work_version));
+    let after = stored();
+    let names = |record: &NewRecord| {
+        let names = record.contributions.iter();
+        names
+            .map(|who| (who.heading.clone(), who.primary))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names(&after),
+        [
+            ("Assis, Machado de".to_owned(), true),
+            ("Candido, Antonio".to_owned(), false)
+        ]
+    );
+    let subjects: Vec<_> = after
+        .subjects
+        .iter()
+        .map(|subject| &subject.heading)
+        .collect();
+    assert_eq!(subjects, ["Adultério", "Ciúme"]);
+    assert_eq!(after.languages, ["por"]);
+    assert_eq!(after.summary.as_deref(), Some("Bentinho recorda Capitu"));
+    let left = compare(Block::Work, &after, &other);
+    assert!(left.iter().all(|part| part.adds.is_empty()), "{left:?}");
+
+    // Read before that change, a completion is refused and changes nothing.
+    let stale = library.store.apply(StaffId(7), update(before.work_version));
+    let Err(EditFailed::Refused(CatalogRefusal::Stale { .. })) = stale else {
+        panic!("{stale:?}");
+    };
+    assert_eq!(stored(), after);
 }

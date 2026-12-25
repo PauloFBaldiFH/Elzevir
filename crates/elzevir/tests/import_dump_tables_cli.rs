@@ -216,3 +216,57 @@ fn the_dump_is_named_and_the_account_and_the_choices_are_checked() {
     let listed = success(&run(&data, "7", "tables", &["--member", "2", &two, "1"]));
     assert_eq!(listed["report"]["member"], 2);
 }
+
+#[test]
+fn keys_the_dump_declares_are_in_the_proposal() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    let file = root.path().join("sistema.sql");
+    // Too few rows for the values alone to propose anything.
+    fs::write(
+        &file,
+        "CREATE TABLE `obras` (`id` int, `titulo` text, PRIMARY KEY (`id`));
+INSERT INTO `obras` VALUES (1,'Iracema'),(2,'Helena');
+CREATE TABLE `copias` (`tombo` int, `obra` int, PRIMARY KEY (`tombo`),
+  CONSTRAINT `f` FOREIGN KEY (`obra`) REFERENCES `obras` (`id`));
+INSERT INTO `copias` VALUES (7,1),(8,1);
+",
+    )
+    .unwrap();
+    let file = file.to_str().unwrap();
+    let (dump, _) = staged(&run(
+        &data,
+        "7",
+        "stage-set",
+        &["--origin", "library", file],
+    ));
+    let (batch, manifest) = staged(&run(
+        &data,
+        "7",
+        "table-set",
+        &[&dump, "1", "obras", "copias"],
+    ));
+    assert_eq!(
+        manifest["members"][1]["extraction"]["foreign_keys"],
+        json!([{"columns": [2], "member": 1, "key": [1]}])
+    );
+    let proposed = success(&run(
+        &data,
+        "7",
+        "propose",
+        &["--subject", "1", &batch, "1"],
+    ));
+    let proposal = &proposed["report"]["proposal"];
+    assert_eq!(
+        proposal["declared"],
+        json!([{"member": 2, "columns": [2], "parent": 1, "key": [1]}])
+    );
+    let members = &proposal["recipe"]["source"]["members"];
+    assert_eq!(members[0]["primary_key"], json!([1]));
+    assert_eq!(
+        members[1]["foreign_keys"],
+        json!([{"columns": [2], "member": 1, "key": [1]}])
+    );
+}

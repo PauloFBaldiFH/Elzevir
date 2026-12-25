@@ -74,6 +74,15 @@ An Instance can be exported in RIS, BibTeX, MODS, and Dublin Core for reference 
 
 12. Simple Dublin Core from OAI-PMH ([OAI-PMH](../opac/oai-pmh.md), item 16): one `oai_dc:dc` document, like Koha's `format=oaidc`.
 
+### "Cite" in the OPAC (W4-11, part 1)
+
+13. **On the record.** The record page has "Cite", a link to `GET /record/{id}/cite`: a page with the ABNT reference of the Instance ([catalog card](catalog-card.md), items 4 to 14d), written by the same rule as the staff's, and the four formats of item 3 to download. It is a link and a page, not a dialog, so it works without JavaScript and has an address. It answers as the record page does: 404 for a record that the reader does not see, and the kept record's address for one merged into another. A record that cannot be written as MARC answers 404.
+14. **Language.** The words of the reference are Portuguese whatever the page's language, as the format is Brazilian; the text is marked `lang="pt"` so that a screen reader reads it so.
+15. **Copy.** "Copy" copies the reference as formatted text, the title in bold, and as plain text, and says that it did; a browser that refuses is told, with what to do. The button shows only where the browser can copy: the text can always be selected. The page tells the reader to check the reference against the work, since it is as good as the record.
+16. **On a list.** A published list ([lists](../opac/lists.md), item 12) has "Cite these titles", `GET /listas/{id}/cite`, and so has a list in "My lists", `GET /conta/listas/{id}/cite`, for its owner and those it is shared with: one reference for each title of the list that the OPAC shows, on every page of it, in alphabetical order (item 14e of the card), with "Copy all". The page says how many titles have no reference because their record cannot be written. Whoever does not see the list gets 404.
+17. **Never kept.** The page is sent with `no-store`: it gives today as the day of access, and shows what this reader may see.
+18. **Nothing is counted or stored.** Who cited what is reading data, and Elzevir does not write it anywhere.
+
 ## 2. Origin in Koha
 
 `opac/opac-export.pl` (formats `ris`, `bibtex`, `mods`, and `dc`) and "Save record" in the OPAC (`opac-detail-sidebar.inc`, preference `OpacExportOptions`); `C4::Ris::marc2ris`, `C4::Record::marc2bibtex`, `C4::Record::marc2modsxml` (`MARC21slim2MODS3-1.xsl`), and `C4::Record::marc2dcxml` (`MARC21slim2OAIDC.xsl`). In staff, Koha exports via `catalogue/export.pl` with the same converters. Intentional differences:
@@ -82,10 +91,12 @@ An Instance can be exported in RIS, BibTeX, MODS, and Dublin Core for reference 
 - **RIS:** no empty lines (item 7), and `TY  - GEN` if the leader yields no type (Koha omits `TY` for books whose bibliographic level is outside the table).
 - **BibTeX:** braces are escaped (item 9).
 - **MODS:** only the parts in item 10 (the XSL also has cartography, `007`, `form`, `genre` from `008`, and related items `76X` through `78X`). Publication includes `264`, which the 2006 XSL does not recognize. `location` reads `856`, where Koha's XSL mistakenly reads `050` and never writes a URL.
+- **"Cite":** Koha gives no ABNT reference; items 13 to 18 are specific to Elzevir.
 - **Deposit:** the published deposit address (item 5) is specific to Elzevir.
 
 ## 3. Tests
 
+- "Cite": the page of a record and of a published list, with a hidden record (404 alone, left out of the list), the order, a list of the patron for its owner, a sharee and a stranger, and the page in the other language with the reference still in Portuguese. `e2e/opac-cite.mjs` goes from the record to the copy by keyboard, on a phone's width, and reads the page without JavaScript.
 - Unit tests per format with assembled records: each RIS line, each BibTeX field, each MODS element in item 10, punctuation, and edge cases (no `245`, no publication, leader without a type, braces).
 - Snapshots (`insta`) of all four formats for records from the staff export of 200 records.
 - Web: staff and OPAC routes, unknown format (400), hidden Instance in the OPAC (404), no staff session (redirect), and published deposit address.

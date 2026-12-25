@@ -76,7 +76,8 @@
     <div class="currency-fields">
       <label class="currency-field vendor-name-field"><span>{{ t.get("sources-url") }}</span><input type="text" name="url" value="{{ form.url }}" maxlength="2000" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://sru.example.org/catalog"{% if form.wrong("url") %} aria-invalid="true" autofocus{% endif %}></label>
       <label class="currency-field"><span>{{ t.get("sources-version") }}</span><select name="versao">{% for choice in form.versions %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
-      <label class="currency-field"><span>{{ t.get("sources-schema") }}</span><input type="text" name="esquema" value="{{ form.schema }}" maxlength="2000" autocomplete="off" spellcheck="false"{% if form.wrong("esquema") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-schema") }}</span><input type="text" name="esquema" aria-describedby="sources-schema-hint" value="{{ form.schema }}" maxlength="2000" autocomplete="off" spellcheck="false"{% if form.wrong("esquema") %} aria-invalid="true" autofocus{% endif %}></label>
+      <p class="form-hint" id="sources-schema-hint">{{ t.get("sources-schema-hint") }}</p>
     </div>
     <h3>{{ t.get("sources-indexes") }}</h3>
     <p class="form-hint">{{ t.get("sources-indexes-hint") }}</p>
