@@ -50,7 +50,8 @@ fn found(source: &str, fields: &[&str]) -> NewRecord {
     let record = Record {
         leader: *b"00000nam a2200000 a 4500",
         fields: fields.iter().map(field).collect(),
-    };
+    }
+    .into();
     approved(&Draft {
         origin: format!("sru:{source}"),
         summary: DraftSummary::of(&record).unwrap(),
