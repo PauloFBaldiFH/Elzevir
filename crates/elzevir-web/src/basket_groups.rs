@@ -667,7 +667,7 @@ async fn group_page_of(
     };
     // A closed group's lines go to a spreadsheet (order-sheets.md, item 1).
     let sheet = if closed {
-        crate::order_sheets::choice(state, &opened.session, &group_page(id)).await
+        crate::order_sheets::choice(state, &opened.session, &group_page(id), false).await
     } else {
         Ok(None)
     };
