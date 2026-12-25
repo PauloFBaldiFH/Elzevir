@@ -27,6 +27,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `age_moves` | The category of who grew past its ages ([ages of a category](../circulation/category-ages.md), item 17) | hourly, and a patron at most once a day | the library did not choose it |
    | `patrons.retention` | Retention periods ([LGPD](../circulation/lgpd.md), item 15) | daily | never |
    | `serials.late` | [Late serial issues](../serials/late-issues.md) | daily | never |
+   | `serials.batches` | [Batches of subscriptions](../serials/subscription-batches.md) left for a day that came (item 18 there) | hourly | never |
    | `unused_images` | Images no text mentions ([news and pages](../interface/news-and-pages.md), item 19) | hourly | never |
    | `bin_purge` | The bin past its period ([record bin](../catalog/record-bin.md), item 56) | daily | the library did not choose it |
    | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |

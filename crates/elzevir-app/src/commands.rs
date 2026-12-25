@@ -2081,25 +2081,34 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. } => {
             Permission::CreateSubscriptions
         }
+        SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
+        // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
+        SubscriptionCommand::Renew { .. }
+        | SubscriptionCommand::UndoSeveral { renewal: true, .. }
+        | SubscriptionCommand::CallOffSeveral { renewal: true, .. }
+        | SubscriptionCommand::MakePlanned { renewal: true, .. } => Permission::RenewSubscriptions,
+        // A batch asks for the permission of what it changes (subscription-batches.md,
+        // items 4 and 13).
+        SubscriptionCommand::ChangeSeveral(batch)
+        | SubscriptionCommand::PlanSeveral { batch, .. }
+            if batch.change.renews() =>
+        {
+            Permission::RenewSubscriptions
+        }
         // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
         // reopening need it too, as `cud-close` and `cud-reopen` do
         // (renewal-and-expiry.md, item 14).
         SubscriptionCommand::Edit { .. }
         | SubscriptionCommand::EditHistory { .. }
         | SubscriptionCommand::Close { .. }
-        | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
-        SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
-        // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
-        SubscriptionCommand::Renew { .. }
-        | SubscriptionCommand::UndoSeveral { renewal: true, .. } => Permission::RenewSubscriptions,
-        // A batch asks for the permission of what it changes (subscription-batches.md,
-        // items 4 and 13).
-        SubscriptionCommand::ChangeSeveral(batch) if batch.change.renews() => {
-            Permission::RenewSubscriptions
-        }
-        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
-            Permission::EditSubscriptions
-        }
+        | SubscriptionCommand::Reopen { .. }
+        | SubscriptionCommand::ChangeSeveral(_)
+        | SubscriptionCommand::PlanSeveral { .. }
+        | SubscriptionCommand::CallOffSeveral { .. }
+        | SubscriptionCommand::MakePlanned { .. }
+        // The server stops a batch, with no staff member.
+        | SubscriptionCommand::StopPlanned { .. }
+        | SubscriptionCommand::UndoSeveral { .. } => Permission::EditSubscriptions,
     }
 }
 

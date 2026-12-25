@@ -552,6 +552,12 @@ pub(in crate::reports) fn page(
     })
 }
 
+/// Whether a kept result opens with what was granted. How many lines it has says something of
+/// what was hidden, so whoever it does not open for is not told (item 3).
+pub(super) fn opens(db: &Connection, id: ResultId, granted: &Granted) -> bool {
+    content(db, id, granted, (0, 0)).is_ok()
+}
+
 fn content(
     db: &Connection,
     id: ResultId,

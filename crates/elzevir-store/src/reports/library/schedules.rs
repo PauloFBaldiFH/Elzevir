@@ -19,6 +19,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, Row, params};
 
 use super::{deliveries, kept, of_institution, sharing};
+use crate::reports::run::{Granted, granted};
 use crate::reports::{count, failed};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -279,7 +280,7 @@ fn schedule(row: &Row<'_>) -> rusqlite::Result<Schedule> {
             }
             (None, Some(lines)) => Ended::Kept {
                 result: row.get::<_, Option<i64>>(15)?.map(ResultId),
-                lines: count(lines),
+                lines: Some(count(lines)),
             },
             (None, None) => Ended::Unfinished,
         };
@@ -303,6 +304,22 @@ fn schedule(row: &Row<'_>) -> rusqlite::Result<Schedule> {
     })
 }
 
+/// The schedule as an account may see it: how many lines its last run gave is told only to
+/// whom the result opens for.
+fn seen(db: &Connection, granted: Option<&Granted>, mut schedule: Schedule) -> Schedule {
+    if let Some(LastRun {
+        ended: Ended::Kept { result, lines },
+        ..
+    }) = &mut schedule.last
+    {
+        let opens = |granted| result.is_some_and(|result| kept::opens(db, result, granted));
+        if !granted.is_some_and(opens) {
+            *lines = None;
+        }
+    }
+    schedule
+}
+
 impl ReportSchedules for ElzevirStore {
     fn schedules(&self, operator: StaffId, report: i64) -> Result<Vec<Schedule>, ReportError> {
         self.readers()
@@ -315,9 +332,12 @@ impl ReportSchedules for ElzevirStore {
                     "{LISTED} WHERE s.report_id = ?1 AND (s.staff_id = ?2 OR ?3)
                      ORDER BY s.name COLLATE NOCASE, s.id"
                 ))?;
-                listed
+                let every = listed
                     .query_map(params![report, operator.0, all], schedule)?
-                    .collect()
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let granted = granted(db, operator, false).ok();
+                let seen = |schedule| seen(db, granted.as_ref(), schedule);
+                Ok(every.into_iter().map(seen).collect())
             })
             .map_err(failed)
     }
@@ -347,15 +367,19 @@ impl ReportSchedules for ElzevirStore {
                 let every = listed
                     .query_map([], schedule)?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
+                let granted = granted(db, operator, false).ok();
                 let mut named =
                     db.prepare_cached("SELECT name FROM report_definitions WHERE id = ?1")?;
                 (every.into_iter())
                     .map(|schedule| -> rusqlite::Result<_> {
-                        let report = if kept::runs(db, operator, schedule.report_id)? {
+                        let runs = kept::runs(db, operator, schedule.report_id)?;
+                        let report = if runs {
                             Some(named.query_row([schedule.report_id], |row| row.get(0))?)
                         } else {
                             None
                         };
+                        let granted = granted.as_ref().filter(|_| runs);
+                        let schedule = seen(db, granted, schedule);
                         Ok(ListedSchedule { schedule, report })
                     })
                     .collect()

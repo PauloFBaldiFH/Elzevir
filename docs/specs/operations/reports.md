@@ -1084,7 +1084,7 @@ What the fixed reports and the wizards of Koha leave to SQL: which rules the des
 
 ## Reports of the institution
 
-> Status: `RS6-01`. Basis: Koha's saved reports (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, tables `saved_sql` and `authorised_values` with `REPORT_GROUP` and `REPORT_SUBGROUP`). Migration @MIGRATION@.
+> Status: `RS6-01`. Basis: Koha's saved reports (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, tables `saved_sql` and `authorised_values` with `REPORT_GROUP` and `REPORT_SUBGROUP`). Migration 349.
 
 In Koha every saved report belongs to everyone who opens reports. Until here every report of the Studio belonged to one person, and another could only take a copy. A library needs both.
 
@@ -1126,7 +1126,7 @@ In Koha a member of the staff may run the saved reports without being able to wr
 
 ## Kept results
 
-> Status: `RS6-03`. Basis: Koha's stored results (`misc/cronjobs/runreport.pl --store-results`, `C4::Reports::Guided::store_results` and `format_results`, table `saved_reports`) and their deletion (`misc/cronjobs/cleanup_database.pl --reports`). Choice 1 of the [four approved by Paulo on 2026-12-23](../../architecture/03-reconstruction-strategy.md#report-studio-phases-r5-to-r8-adr-0027). Migration @MIGRATION@.
+> Status: `RS6-03`. Basis: Koha's stored results (`misc/cronjobs/runreport.pl --store-results`, `C4::Reports::Guided::store_results` and `format_results`, table `saved_reports`) and their deletion (`misc/cronjobs/cleanup_database.pl --reports`). Choice 1 of the [four approved by Paulo on 2026-12-23](../../architecture/03-reconstruction-strategy.md#report-studio-phases-r5-to-r8-adr-0027). Migration 359.
 
 A statistic of last month cannot be read again next year: the loans went on, and the patrons were anonymized. Koha stores a result when a scheduled task asks for it, and deletes it only if the server was told to.
 
@@ -1151,7 +1151,7 @@ A statistic of last month cannot be read again next year: the loans went on, and
 
 ## Reports by address
 
-> Status: `RS6-06`. Basis: Koha's `svc/report` and `opac/svc/report`, the columns `public` and `cache_expiry` of `saved_sql`, and the preference `SvcMaxReportRows`. Migration @MIGRATION@, which doc 03 did not foresee: the mark, the keys, and what a kept result answers.
+> Status: `RS6-06`. Basis: Koha's `svc/report` and `opac/svc/report`, the columns `public` and `cache_expiry` of `saved_sql`, and the preference `SvcMaxReportRows`. Migration 366, which doc 03 did not foresee: the mark, the keys, and what a kept result answers.
 
 A page of the library's site shows the books that arrived this month; a spreadsheet of the city hall reads the loans of the year. In Koha every saved report answers at an address, to whoever signs in with a password, and one marked public answers anybody.
 
@@ -1185,7 +1185,7 @@ The numbers of the month are asked for on its first day, by somebody who has to 
 5. **Once for each day.** A run is of its scheduled day, and that day is claimed before it starts, in the database. So it runs once, also when the server restarts or the clock goes back for daylight saving time; a time that the clock skips runs at the first minute after. With the server off at the time, the latest day missed runs as soon as it is back, once, however many were missed. A new, changed, or resumed schedule makes up for nothing before that moment. A day claimed more than two days ahead comes from a wrong clock, and the schedule starts over.
 6. **Beside the desk.** Runs go one after the other, each within the deadline and the limit of concurrent runs of the Studio ("Report run", items 5 and 7). It takes a place only while another is left for a person; otherwise it waits for the next minute.
 7. **When it does not run.** The result of the day says why, with what to do: the account was disabled, no longer runs reports, or lost a permission or a branch that the report reads; the report changed and asks something else; the deadline; the size of a kept result. The next day runs again. After 3 days in a row for a reason that only a person can remove, the schedule pauses and says so.
-8. **In view.** Every schedule is on the screen of the tasks of the server (`W4-06`) with its last run, its result, its lines, and its next time, and on the page of its report. A report with schedules says how many go when it is deleted.
+8. **In view.** Every schedule is on the screen of the tasks of the server (`W4-06`) with its last run, its result, and its next time, and on the page of its report. How many lines the last run gave is told only to an account the result opens for, since that number says something of the branches it lacks; another reads that there was a result. A report with schedules says how many go when it is deleted.
 9. **History.** Making, changing, pausing, resuming, and deleting a schedule are in the History of the report and of the account. A run is noted as on the page, by the account of the schedule, with the personal fields it read and never an answer.
 10. **From Koha.** The schedules of a Koha live in the server, not in its database, and are not read; the switch list says so (`RS7-05`).
 11. **Differences from Koha.** A schedule repeats without a file of the server. It runs with the permissions of an account, asked each time, where Koha runs any SQL with all of the database. A missed run is made up for. The result stays in the library, and sending it is a choice of its own (`RS6-05`), where Koha has no other way out of the page than an e-mail.

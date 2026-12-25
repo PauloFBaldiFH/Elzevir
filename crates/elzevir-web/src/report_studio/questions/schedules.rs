@@ -115,7 +115,10 @@ fn row(t: &I18n, now: &Zoned, operator: StaffId, schedule: &Schedule) -> Schedul
     let report = schedule.report_id;
     let ended = |last: &LastRun| match &last.ended {
         Ended::Kept { result, lines } => (
-            t.get_numbers("report-schedule-lines", &[("lines", *lines)]),
+            lines.map_or_else(
+                || t.get("report-schedule-gave"),
+                |lines| t.get_numbers("report-schedule-lines", &[("lines", lines)]),
+            ),
             result.map(|result| format!("{}/{}", kept::list_of(report), result.0)),
         ),
         Ended::Stopped(stopped) => (why(t, stopped), None),
