@@ -1467,8 +1467,8 @@ impl WriteCommand {
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
-            | Self::NoteReportSchedule(_)
-            | Self::ReportDelivery(DeliveryCommand::Note(_) | DeliveryCommand::Address(..)) => Permission::RunReports,
+            | Self::NoteReportSchedule(_) => Permission::RunReports,
+            Self::ReportDelivery(command) => command.permission(),
             Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
@@ -1576,7 +1576,6 @@ impl WriteCommand {
             | Self::Photograph(_)
             | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)
-            | Self::ReportDelivery(DeliveryCommand::Change(..))
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
