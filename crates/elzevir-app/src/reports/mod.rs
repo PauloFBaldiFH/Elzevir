@@ -341,15 +341,6 @@ pub trait ReportReader: kept::KeptReports {
         amount: elzevir_domain::acquisitions::amount::Amount,
     ) -> Result<Option<catalog::FundOrders<studio::Preview>>, ReportError>;
 
-    /// The branches whose rows this operator reads in reports.
-    ///
-    /// # Errors
-    /// On storage failure.
-    fn granted_branches(
-        &self,
-        operator: crate::staff::StaffId,
-    ) -> Result<Vec<BranchId>, ReportError>;
-
     /// The reports pinned to the manager's page, by name, whoever pinned them.
     ///
     /// # Errors
@@ -362,6 +353,15 @@ pub trait ReportReader: kept::KeptReports {
     /// # Errors
     /// On storage failure.
     fn reports_to_pin(&self) -> Result<Vec<panel::Offered>, ReportError>;
+
+    /// The branches whose rows this operator reads in reports.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn granted_branches(
+        &self,
+        operator: crate::staff::StaffId,
+    ) -> Result<Vec<BranchId>, ReportError>;
 
     /// Assigned circulation desks available to this Studio operator.
     ///
