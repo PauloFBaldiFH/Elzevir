@@ -1,0 +1,105 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/sip_money_and_holds.pl
+# case	steps	message	answer	left
+owes_nothing		6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000000000000AOFICTRA|AAFICTRA1|AEAna Ficticia|BLY|BHREA|BV0|CC5|PCFICTRA|PIY|AFGreetings from Koha. |	
+owes_one	owes 12.00 Multa	6300120261126    143005   Y      AO{here}|AA{card}|	64YYYY      YY  001NOW000000000000000100000000AOFICTRA|AAFICTRA2|AEAna Ficticia|BLY|BHREA|BV12|CC5|AVMulta 12.00|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 12.00|	12.00
+owes_two	owes 3.00 Perda do cartao; owes 2.50 Copias	6300120261126    143005   Y      AO{here}|AA{card}|	64YYYY      YY  001NOW000000000000000200000000AOFICTRA|AAFICTRA3|AEAna Ficticia|BLY|BHREA|BV5.5|CC5|AVPerda do cartao 3.00|AVCopias 2.50|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 5.50|	3.00; 2.50
+owes_two	owes 3.00 Perda do cartao; owes 2.50 Copias	6300120261126    143005          AO{here}|AA{card}|	64YYYY      YY  001NOW000000000000000200000000AOFICTRA|AAFICTRA3|AEAna Ficticia|BLY|BHREA|BV5.5|CC5|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 5.50|	3.00; 2.50
+owes_from	owes 3.00 Perda do cartao; owes 2.50 Copias; owes 1 Outra	6300120261126    143005   Y      AO{here}|AA{card}|BP2|	64YYYY      YY  001NOW000000000000000300000000AOFICTRA|AAFICTRA4|AEAna Ficticia|BLY|BHREA|BV6.5|CC5|AVCopias 2.50|AVOutra 1.00|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 6.50|	3.00; 2.50; 1.00
+owes_from	owes 3.00 Perda do cartao; owes 2.50 Copias; owes 1 Outra	6300120261126    143005   Y      AO{here}|AA{card}|BQ2|	64YYYY      YY  001NOW000000000000000300000000AOFICTRA|AAFICTRA4|AEAna Ficticia|BLY|BHREA|BV6.5|CC5|AVPerda do cartao 3.00|AVCopias 2.50|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 6.50|	3.00; 2.50; 1.00
+owes_from	owes 3.00 Perda do cartao; owes 2.50 Copias; owes 1 Outra	6300120261126    143005   Y      AO{here}|AA{card}|BP2|BQ2|	64YYYY      YY  001NOW000000000000000300000000AOFICTRA|AAFICTRA4|AEAna Ficticia|BLY|BHREA|BV6.5|CC5|AVCopias 2.50|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 6.50|	3.00; 2.50; 1.00
+owes_from	owes 3.00 Perda do cartao; owes 2.50 Copias; owes 1 Outra	6300120261126    143005   Y      AO{here}|AA{card}|BP3|BQ9|	64YYYY      YY  001NOW000000000000000300000000AOFICTRA|AAFICTRA4|AEAna Ficticia|BLY|BHREA|BV6.5|CC5|AVOutra 1.00|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 6.50|	3.00; 2.50; 1.00
+owes_from	owes 3.00 Perda do cartao; owes 2.50 Copias; owes 1 Outra	6300120261126    143005   Y      AO{here}|AA{card}|BP9|	64YYYY      YY  001NOW000000000000000300000000AOFICTRA|AAFICTRA4|AEAna Ficticia|BLY|BHREA|BV6.5|CC5|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 6.50|	3.00; 2.50; 1.00
+owes_from	owes 3.00 Perda do cartao; owes 2.50 Copias; owes 1 Outra	6300120261126    143005   Y      AO{here}|AA{card}|BP0|	64YYYY      YY  001NOW000000000000000300000000AOFICTRA|AAFICTRA4|AEAna Ficticia|BLY|BHREA|BV6.5|CC5|AVPerda do cartao 3.00|AVCopias 2.50|AVOutra 1.00|PCFICTRA|PIN|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 6.50|	3.00; 2.50; 1.00
+owes_part	owes 3.00 Perda do cartao; owes 2.50 Copias; paid 1 1.25	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000200000000AOFICTRA|AAFICTRA5|AEAna Ficticia|BLY|BHREA|BV4.25|CC5|AVPerda do cartao 1.75|AVCopias 2.50|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron owes 4.25|	1.75; 2.50
+owes_paid	owes 3.00 Perda do cartao; owes 2.50 Copias; paid 1 3	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000100000000AOFICTRA|AAFICTRA6|AEAna Ficticia|BLY|BHREA|BV2.5|CC5|AVCopias 2.50|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron owes 2.50|	0.00; 2.50
+owes_credit	credit 10	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000000000000AOFICTRA|AAFICTRA7|AEAna Ficticia|BLY|BHREA|BV0|CC5|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron has credit of 10.00|	credit 10.00
+owes_text	owes 1 Livro | capa	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000100000000AOFICTRA|AAFICTRA8|AEAna Ficticia|BLY|BHREA|BV1|CC5|AVLivro &#124; capa 1.00|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron owes 1.00|	1.00
+pay_all	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV5.50|	38YNOWAOFICTRA|AAFICTRA9|	0.00; 0.00
+pay_all	owes 3.00 Perda do cartao; owes 2.50 Copias	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000000000000AOFICTRA|AAFICTRA9|AEAna Ficticia|BLY|BHREA|BV0|CC5|PCFICTRA|PIY|AFGreetings from Koha. |	0.00; 0.00
+pay_part	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV4|	38YNOWAOFICTRA|AAFICTRA10|	0.00; 1.50
+pay_part	owes 3.00 Perda do cartao; owes 2.50 Copias	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000100000000AOFICTRA|AAFICTRA10|AEAna Ficticia|BLY|BHREA|BV1.5|CC5|AVCopias 1.50|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron owes 1.50|	0.00; 1.50
+pay_cents	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV0.01|	38YNOWAOFICTRA|AAFICTRA11|	2.99; 2.50
+pay_more	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV10.00|	38YNOWAOFICTRA|AAFICTRA12|	0.00; 0.00; credit 4.50
+pay_more	owes 3.00 Perda do cartao; owes 2.50 Copias	6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000000000000AOFICTRA|AAFICTRA12|AEAna Ficticia|BLY|BHREA|BV0|CC5|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron has credit of 4.50|	0.00; 0.00; credit 4.50
+pay_nothing		3720261126    1430050100BRLAO{here}|AA{card}|BV2.00|	38YNOWAOFICTRA|AAFICTRA13|	credit 2.00
+pay_nothing		6300120261126    143005   Y      AO{here}|AA{card}|	64              001NOW000000000000000000000000AOFICTRA|AAFICTRA13|AEAna Ficticia|BLY|BHREA|BV0|CC5|PCFICTRA|PIY|AFGreetings from Koha.  -- Patron has credit of 2.00|	credit 2.00
+pay_zero	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV0.00|	38NNOWAOFICTRA|AAFICTRA14|AFAmount should be a positive decimal|	3.00; 2.50
+pay_negative	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV-1.00|	38NNOWAOFICTRA|AAFICTRA15|AFAmount should be a positive decimal|	3.00; 2.50
+pay_text	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BVabc|	38NNOWAOFICTRA|AAFICTRA16|AFAmount should be a positive decimal|	3.00; 2.50
+pay_comma	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV1,50|	38YNOWAOFICTRA|AAFICTRA17|	2.00; 2.50
+pay_fraction	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV1.255|	38YNOWAOFICTRA|AAFICTRA18|	1.75; 2.50
+pay_no_amount	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|	38NNOWAOFICTRA|AAFICTRA19|AFA required parameter is missing|	3.00; 2.50
+pay_charge	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV2.50|CG{charge2}|	38YNOWAOFICTRA|AAFICTRA20|	3.00; 0.00
+pay_charge_part	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV1.00|CG{charge2}|	38YNOWAOFICTRA|AAFICTRA21|	3.00; 1.50
+pay_charge_more	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV4.00|CG{charge2}|	38YNOWAOFICTRA|AAFICTRA22|	1.50; 0.00
+pay_charge_paid	owes 3.00 Perda do cartao; owes 2.50 Copias; paid 2 2.50	3720261126    1430050100BRLAO{here}|AA{card}|BV1.00|CG{charge2}|	38YNOWAOFICTRA|AAFICTRA23|	2.00; 0.00
+pay_charge_none	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV1.00|CG999999999|	38NNOWAOFICTRA|AAFICTRA24|	3.00; 2.50
+pay_charge_text	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV1.00|CGabc|	38NNOWAOFICTRA|AAFICTRA25|	3.00; 2.50
+pay_charge_of_other	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV1.00|CG{othercharge}|	38YNOWAOFICTRA|AAFICTRA26|	3.00; 2.50
+pay_twice	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV2.00|BKT-1|	38YNOWAOFICTRA|AAFICTRA27|BKT-1|	1.00; 2.50
+pay_twice	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV2.00|BKT-1|	38YNOWAOFICTRA|AAFICTRA27|BKT-1|	0.00; 1.50
+pay_unknown	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AANOBODY|BV2.00|BKT-1|	38NNOWAOFICTRA|AANOBODY|BKT-1|AFInvalid patron barcode.|	3.00; 2.50
+pay_password	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|ADsenha-errada|BV2.00|	38YNOWAOFICTRA|AAFICTRA29|	1.00; 2.50
+pay_currency	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100USDAO{here}|AA{card}|BV2.00|	38YNOWAOFICTRA|AAFICTRA30|	1.00; 2.50
+pay_card	owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050402BRLAO{here}|AA{card}|BV2.00|	38YNOWAOFICTRA|AAFICTRA31|	1.00; 2.50
+pay_blocked	expired; restrict Fale com a biblioteca; owes 12.00 Multa	3720261126    1430050100BRLAO{here}|AA{card}|BV12.00|	38YNOWAOFICTRA|AAFICTRA32|	0.00
+pay_blocked	expired; restrict Fale com a biblioteca; owes 12.00 Multa	2300120261126    143005AO{here}|AA{card}|	24YYYY          001NOWAEAna Ficticia|AAFICTRA32|BLY|CQN|BHREA|BV0|AFGreetings from Koha. Your account has expired as of 31/01/2026 -- Fale com a biblioteca|AOFICTRA|	0.00
+pay_limit	owes 12.00 Multa	2300120261126    143005AO{here}|AA{card}|	24YYYY      YY  001NOWAEAna Ficticia|AAFICTRA33|BLY|CQN|BHREA|BV12|AFGreetings from Koha.  -- Patron blocked by fines -- Patron owes 12.00|AOFICTRA|	12.00
+pay_limit	owes 12.00 Multa	3720261126    1430050100BRLAO{here}|AA{card}|BV7.00|	38YNOWAOFICTRA|AAFICTRA33|	5.00
+pay_limit	owes 12.00 Multa	2300120261126    143005AO{here}|AA{card}|	24              001NOWAEAna Ficticia|AAFICTRA33|BLY|CQN|BHREA|BV5|AFGreetings from Koha.  -- Patron owes 5.00|AOFICTRA|	5.00
+pay_credit	credit 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV2.00|	38YNOWAOFICTRA|AAFICTRA34|	1.00; 2.50; credit 1.00
+pay_no_overpayment	account disallow_overpayment 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV5.51|	38NNOWAOFICTRA|AAFICTRA35|	3.00; 2.50
+pay_no_overpayment	account disallow_overpayment 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV5.50|	38YNOWAOFICTRA|AAFICTRA35|	0.00; 0.00
+pay_no_overpayment_charge	account disallow_overpayment 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV4.00|CG{charge2}|	38YNOWAOFICTRA|AAFICTRA36|	1.50; 0.00
+pay_writeoff	account payment_type_writeoff 06; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050106BRLAO{here}|AA{card}|BV3.00|	38YNOWAOFICTRA|AAFICTRA37|	0.00; 2.50
+pay_type_required	pref RequirePaymentType 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV2.00|	38YNOWAOFICTRA|AAFICTRA38|	1.00; 2.50
+pay_type_required	pref RequirePaymentType 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050199BRLAO{here}|AA{card}|BV2.00|	38NNOWAOFICTRA|AAFICTRA38|AFInvalid payment type|	1.00; 2.50
+pay_1_00	account protocol 1; owes 3.00 Perda do cartao; owes 2.50 Copias	3720261126    1430050100BRLAO{here}|AA{card}|BV2.00|	NOT READ	3.00; 2.50
+hold_shelf	title 1	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA40|BR0|ABhold_shelf-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_lent	title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA41|BR0|ABhold_lent-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_mine	title 1; lend 1 me	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA42|BR0|ABhold_mine-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_queue	title 1; lend 1 other; hold 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA43|BR0|ABhold_queue-1|AJTitulo ficticio|AOFICTRA|	hold 2 here title - -
+hold_waiting	title 1; hold 1 other waiting	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA44|BR0|ABhold_waiting-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_there	title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|BS{there}|	161NNOWAAFICTRA45|BR0|BSFICTRB|ABhold_there-1|AJTitulo ficticio|AOFICTRA|	hold 1 there title - -
+hold_nowhere	title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|BSNOWHERE|	DIED Can't call method "branchcode" on an undefined value	
+hold_until	title 1; lend 1 other	15+20261126    143005BW20991231    235900|AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA47|BR0|ABhold_until-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_copy	title 2; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|BY3|	161NNOWAAFICTRA48|BR0|ABhold_copy-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_title	title 1	15+20261126    143005AO{here}|AA{card}|AJTitulo ficticio|	160NNOWAAFICTRA49|AOFICTRA|AFNo such item.|	
+hold_as_title	title 1	15+20261126    143005AO{here}|AA{card}|AJ{item1}|	161NNOWAAFICTRA50|BR0|ABhold_as_title-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_twice	title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA51|BR0|ABhold_twice-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_twice	title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	160NNOWAAFICTRA51|AOFICTRA|	hold 1 here title - -
+hold_no_item		15+20261126    143005AO{here}|AA{card}|ABNOTHING|	160NNOWAAFICTRA52|AOFICTRA|AFNo such item.|	
+hold_no_item		15+20261126    143005AO{here}|AA{card}|	160NNOWAAFICTRA52|AOFICTRA|AFNo such item.|	
+hold_nobody	title 1	15+20261126    143005AO{here}|AANOBODY|AB{item1}|	160NNOWAANOBODY|AOFICTRA|AFInvalid patron barcode.|	
+hold_password	title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|ADsenha-errada|AB{item1}|	161NNOWAAFICTRA54|BR0|ABhold_password-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_owes	owes 12.00 Multa; title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA55|BR0|ABhold_owes-1|AJTitulo ficticio|AOFICTRA|AFExcessive fees blocking placement of hold.|	12.00; hold 1 here title - -
+hold_expired	expired; title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA56|BR0|ABhold_expired-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_restricted	restrict Fale com a biblioteca; title 1; lend 1 other	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA57|BR0|ABhold_restricted-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_notforloan	title 1; notforloan 1	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA58|BR0|ABhold_notforloan-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_lost	title 1; lost 1	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA59|BR0|ABhold_lost-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+hold_withdrawn	title 1; withdrawn 1	15+20261126    143005AO{here}|AA{card}|AB{item1}|	161NNOWAAFICTRA60|BR0|ABhold_withdrawn-1|AJTitulo ficticio|AOFICTRA|	hold 1 here title - -
+cancel_mine	title 1; lend 1 other; hold 1 me	15-20261126    143005AO{here}|AA{card}|AB{item1}|	160NNOWAAFICTRA61|AOFICTRA|AFError with transaction drop_hold: |	hold 1 here title - -
+cancel_mine	title 1; lend 1 other; hold 1 me	15-20261126    143005AO{here}|AA{card}|AB{item1}|	160NNOWAAFICTRA61|AOFICTRA|AFError with transaction drop_hold: |	hold 1 here title - -
+cancel_none	title 1; hold 1 other	15-20261126    143005AO{here}|AA{card}|AB{item1}|	160NNOWAAFICTRA62|AOFICTRA|AFError with transaction drop_hold: |	
+cancel_waiting	title 1; hold 1 me waiting	15-20261126    143005AO{here}|AA{card}|AB{item1}|	161YNOWAAFICTRA63|BR0|ABcancel_waiting-1|AJTitulo ficticio|AOFICTRA|AFHold Cancelled.|	
+cancel_waiting_ask	pref HoldCancellationRequestSIP 1; title 1; hold 1 me waiting	15-20261126    143005AO{here}|AA{card}|AB{item1}|	161YNOWAAFICTRA64|BR0|ABcancel_waiting_ask-1|AJTitulo ficticio|AOFICTRA|AFHold Cancellation Requested.|	hold 0 here item1 W 2027-01-01 asked
+cancel_waiting_ask	pref HoldCancellationRequestSIP 1; title 1; hold 1 me waiting	15-20261126    143005AO{here}|AA{card}|AB{item1}|	161YNOWAAFICTRA64|BR0|ABcancel_waiting_ask-1|AJTitulo ficticio|AOFICTRA|AFHold Cancellation Requested.|	hold 0 here item1 W 2027-01-01 asked
+cancel_ask	pref HoldCancellationRequestSIP 1; title 1; lend 1 other; hold 1 me	15-20261126    143005AO{here}|AA{card}|AB{item1}|	160NNOWAAFICTRA65|AOFICTRA|AFError with transaction drop_hold: |	hold 1 here title - -
+cancel_other_copy	title 2; hold 1 me item	15-20261126    143005AO{here}|AA{card}|AB{item2}|	160NNOWAAFICTRA66|AOFICTRA|AFError with transaction drop_hold: |	hold 1 here item1 - -
+cancel_two_copies	title 2; hold 1 me item; hold 2 me item	15-20261126    143005AO{here}|AA{card}|AB{item2}|	161NNOWAAFICTRA67|BR0|ABcancel_two_copies-2|AJTitulo ficticio|AOFICTRA|AFHold Cancelled.|	hold 1 here item1 - -
+cancel_no_item		15-20261126    143005AO{here}|AA{card}|ABNOTHING|	160NNOWAAFICTRA68|AOFICTRA|AFNo such item.|	
+cancel_nobody	title 1	15-20261126    143005AO{here}|AANOBODY|AB{item1}|	160NNOWAANOBODY|AOFICTRA|AFInvalid patron barcode.|	
+change_mine	title 1; lend 1 other; hold 1 me item	15*20261126    143005AO{here}|AA{card}|AB{item1}|BS{there}|	160NNOWAAFICTRA70|AOFICTRA|AFNo such outstanding hold.|	hold 1 here item1 - -
+change_title	title 1; lend 1 other; hold 1 me	15*20261126    143005AO{here}|AA{card}|AB{item1}|BS{there}|	160NNOWAAFICTRA71|AOFICTRA|AFNo such outstanding hold.|	hold 1 here title - -
+change_none	title 1	15*20261126    143005AO{here}|AA{card}|AB{item1}|BS{there}|	160NNOWAAFICTRA72|AOFICTRA|AFNo such outstanding hold.|	
+change_nobody	title 1	15*20261126    143005AO{here}|AANOBODY|AB{item1}|	160NNOWAANOBODY|AOFICTRA|AFInvalid patron barcode: 'NOBODY'.|	
+block		01N20261126    143005AO{here}|AA{card}|ALCartao retido|	24YYYY          000NOWAEAna Ficticia|AAFICTRA74|BLY|CQN|BHREA|BV0|AFBlock feature not implemented|AOFICTRA|	
+block		2300120261126    143005AO{here}|AA{card}|	24              001NOWAEAna Ficticia|AAFICTRA74|BLY|CQN|BHREA|BV0|AFGreetings from Koha. |AOFICTRA|	
+block_kept		01Y20261126    143005AO{here}|AA{card}|ALCartao retido|	24YYYY          000NOWAEAna Ficticia|AAFICTRA75|BLY|CQN|BHREA|BV0|AFBlock feature not implemented|AOFICTRA|	
+block_nobody		01N20261126    143005AO{here}|AANOBODY|ALCartao retido|	DIED Can't call method "language" on an undefined value	
+enable	restrict Fale com a biblioteca	2520261126    143005AO{here}|AA{card}|	26              000NOWAAFICTRA77|AEAna Ficticia|BLY|AFEnable feature not implemented.|AOFICTRA|	
+enable	restrict Fale com a biblioteca	2520261126    143005AO{here}|AA{card}|ADsenha-errada|	26YYYY          000NOWAAFICTRA77|AEAna Ficticia|CQN|BLY|AFGreetings from Koha.  -- Fale com a biblioteca|AOFICTRA|	
+enable	restrict Fale com a biblioteca	2300120261126    143005AO{here}|AA{card}|	24YYYY          001NOWAEAna Ficticia|AAFICTRA77|BLY|CQN|BHREA|BV0|AFGreetings from Koha.  -- Fale com a biblioteca|AOFICTRA|	
+enable_nobody		2520261126    143005AO{here}|AANOBODY|	26YYYY          000NOWAANOBODY|AE|BLN|CQN|AOFICTRA|	
+item_update	title 1	1920261126    143005AO{here}|AA{card}|AB{item1}|CHaltura 20|	201NOWABitem_update-1|AJTitulo ficticio|CHaltura 20|	
+item_update	title 1	1920261126    143005AO{here}|ABNOTHING|CHaltura 20|	DIED Can't call method "screen_msg" on an undefined value	
