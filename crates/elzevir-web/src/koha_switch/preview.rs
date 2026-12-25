@@ -90,7 +90,7 @@ pub(super) fn show(
             .find(|group| group_param(*group) == asked)
     });
     match asked {
-        Some(group) => group_page(&state.inner.i18n, recorded, group, params.page()),
+        Some(group) => group_page(&state.inner.i18n, session, recorded, group, params.page()),
         None => report_page(state, session, recorded, switched, None),
     }
 }
@@ -170,7 +170,14 @@ pub(super) fn accepted_line(
     )
 }
 
-fn group_page(t: &I18n, recorded: &RecordedPreview, group: PreviewGroup, page: usize) -> Response {
+fn group_page(
+    t: &I18n,
+    session: &ActiveSession,
+    recorded: &RecordedPreview,
+    group: PreviewGroup,
+    page: usize,
+) -> Response {
+    let reports = group == PreviewGroup::Left(Group::SqlReports);
     let lines = recorded.preview.lines(group);
     let pages = lines.len().div_ceil(LINES_PER_PAGE).max(1);
     // A page past the end goes to the last one, as the lists of the switch do.
@@ -182,6 +189,13 @@ fn group_page(t: &I18n, recorded: &RecordedPreview, group: PreviewGroup, page: u
         t,
         name: report::group_name(t, group),
         advice: report::group_advice(t, group),
+        note: reports.then(|| t.get("koha-left-group-sql-reports-texts")),
+        open: (reports && session.identity.can(Permission::ReportStudio)).then(|| {
+            (
+                "/equipe/relatorios/estudio/modelos#studio-ready",
+                t.get("koha-left-group-sql-reports-open"),
+            )
+        }),
         lines: lines
             .iter()
             .skip(skip)

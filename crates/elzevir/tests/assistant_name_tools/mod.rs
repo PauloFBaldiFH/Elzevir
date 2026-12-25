@@ -122,6 +122,7 @@ fn a_correction_that_reaches_more_than_it_showed_is_not_done() {
             title: "Varanda sem fim".to_owned(),
             ..NewInstance::default()
         },
+        source: None,
     };
     submit(
         &library.store,
