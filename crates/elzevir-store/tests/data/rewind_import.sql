@@ -1,3 +1,5 @@
+-- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
+-- with `staff_preferences` below).
 -- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
 -- below).
 -- Undo migration 352 (the statuses whose Items fill no hold).
