@@ -4482,6 +4482,10 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-harvest-sets-about = Coleta por outros catálogos
+trail-harvest-sets-added = Conjunto “{ $name }” ({ $spec }) criado, com a busca { $search }
+trail-harvest-sets-changed = Conjunto “{ $name }” ({ $spec }) salvo, com a busca { $search }
+trail-harvest-sets-deleted = Conjunto “{ $name }” apagado
 trail-opac-rules-about = O que o público não vê
 trail-opac-rules-back = Voltar às regras
 trail-opac-rules-save = { $count ->
@@ -11967,6 +11971,58 @@ catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
 
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Coleta por outros catálogos
+harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
+harvest-sets-address = Os outros catálogos coletam por este endereço:
+harvest-sets-off = Ninguém pode coletar agora: o servidor de coleta está desligado na configuração do servidor (a seção [oai] do elzevir.toml). Os conjuntos ficam guardados e passam a ser oferecidos quando ele for ligado.
+harvest-sets-total = { $count ->
+        [0] Nenhum conjunto ainda. Sem conjuntos, só o catálogo inteiro é oferecido.
+        [one] { $count } conjunto
+       *[other] { $count } conjuntos
+    }
+harvest-sets-new = Novo conjunto
+harvest-sets-one = Conjunto { $name }
+harvest-sets-back = Voltar aos conjuntos
+harvest-sets-name = Nome
+harvest-sets-spec = Código do conjunto (setSpec)
+harvest-sets-spec-hint = Os outros catálogos pedem o conjunto por este código. Use letras sem acento, números, hífen e sublinhado; dois-pontos põem um conjunto dentro de outro, como em teses:direito. Mudar o código interrompe quem já coleta o conjunto.
+harvest-sets-source = O que ele tem
+harvest-sets-other = Outra busca, escrita no campo seguinte
+harvest-sets-source-saved = Buscas salvas
+harvest-sets-search = Outra busca do OPAC
+harvest-sets-source-hint = Escolha na lista, ou deixe “Outra busca” e cole o endereço de uma busca feita no OPAC. Uma busca salva que o OPAC não consegue fazer inteira não aparece na lista.
+harvest-sets-description = Descrição (opcional)
+harvest-sets-description-hint = Para quem coleta: o que o conjunto tem e a quem interessa.
+harvest-sets-now = Registros agora
+harvest-sets-count = { $count ->
+        [0] Nenhum registro
+        [one] { $count } registro
+       *[other] { $count } registros
+    }
+harvest-sets-stopped = O OPAC já não faz esta busca inteira, por isso o conjunto parou de acompanhar o catálogo. Abra-o e escolha de novo.
+harvest-sets-preview = Ver quantos registros
+harvest-sets-previewed = { $count ->
+        [0] Ainda não foi salvo. Nenhum registro estaria neste conjunto agora.
+        [one] Ainda não foi salvo. { $count } registro estaria neste conjunto agora.
+       *[other] Ainda não foi salvo. { $count } registros estariam neste conjunto agora.
+    }
+harvest-sets-see = Ver no OPAC
+harvest-sets-saved = Conjunto salvo. A próxima coleta já o encontra.
+harvest-sets-deleted = Conjunto apagado. Os registros dele continuam no catálogo.
+harvest-sets-delete = Apagar este conjunto
+harvest-sets-delete-warning = Os outros catálogos não poderão mais pedir este conjunto, e o protocolo não tem como avisá-los. Nenhum registro é apagado do catálogo.
+harvest-sets-delete-confirm = Apagar o conjunto
+harvest-sets-error-spec = Nada foi salvo: o código tem de 1 a { $limit } caracteres, só letras sem acento, números e - _ . ! ~ * ' ( ), com dois-pontos entre os níveis.
+harvest-sets-error-taken = Nada foi salvo: outro conjunto já tem o código { $spec }. Escolha outro.
+harvest-sets-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+harvest-sets-error-description = Nada foi salvo: a descrição tem { $given } caracteres, e o máximo é { $limit }.
+harvest-sets-error-empty = Nada foi salvo: diga o que o conjunto tem. Escolha na lista, ou escreva outra busca.
+harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira, ou ela encontra o catálogo todo, e o conjunto teria mais do que você escolheu. Escolha na lista, ou faça a busca no OPAC e cole o endereço dela.
+harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
+harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
+harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
+
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê
 opac-rules-intro = Os exemplares que casam com qualquer regra marcada aqui saem do OPAC, da API e da busca feita por outras bibliotecas. A equipe continua a vê-los e a circulá-los.
@@ -14545,6 +14601,90 @@ cancel-reasons-name = Nome do motivo
 cancel-reasons-new = Novo motivo
 cancel-reasons-saved = Salvo.
 cancel-reasons-link = Motivos de cancelamento de pedidos
+order-sheet-title = Planilha das linhas
+order-sheet-hint = Uma linha da planilha para cada linha do pedido. As canceladas ficam de fora.
+order-sheet-model = Colunas
+order-sheet-standard = Colunas padrão
+order-sheet-format = Tipo de arquivo
+order-sheet-format-model = O das colunas escolhidas
+order-sheet-format-xlsx = Excel (.xlsx)
+order-sheet-format-ods = OpenDocument (.ods)
+order-sheet-format-semicolon = Texto separado por ponto e vírgula (.csv)
+order-sheet-format-comma = Texto separado por vírgulas (.csv)
+order-sheet-format-tab = Texto separado por tabulações (.tsv)
+order-sheet-download = Baixar a planilha
+order-sheet-yes = Sim
+order-sheet-no = Não
+order-sheet-models-title = Modelos de colunas das planilhas
+order-sheet-models-hint = Quais colunas a planilha de uma cesta tem, em que ordem e com que títulos, como os que o setor de compras pede. Quem trabalha com cestas pode escolher um modelo.
+order-sheet-models-empty = Ainda não há modelos. As colunas padrão estão sempre disponíveis.
+order-sheet-models-back = Voltar aos modelos
+order-sheet-model-new = Novo modelo de colunas
+order-sheet-model-record = Modelo de colunas
+order-sheet-model-name = Nome do modelo
+order-sheet-model-saved = O modelo foi salvo.
+order-sheet-model-deleted = O modelo foi apagado.
+order-sheet-model-delete = Apagar o modelo
+order-sheet-model-delete-hint = Os arquivos já baixados continuam como estão.
+order-sheet-column = Coluna
+order-sheet-columns = Colunas no arquivo
+order-sheet-position = Posição
+order-sheet-heading = Título próprio
+order-sheet-position-of = Posição da coluna { $column }
+order-sheet-heading-of = Título próprio da coluna { $column }
+order-sheet-columns-hint = Dê um número a cada coluna que o arquivo terá: a 1 vem primeiro. Uma coluna sem número fica de fora, e o título dela não é guardado. Deixe o título vazio para usar o nome da coluna.
+order-sheet-error-name = O nome do modelo tem de 1 a 100 caracteres.
+order-sheet-error-name-taken = Outro modelo já tem este nome. Escolha outro.
+order-sheet-error-no-columns = O modelo não tem nenhuma coluna. Dê uma posição a pelo menos uma.
+order-sheet-error-repeated-column = A coluna { $column } aparece duas vezes.
+order-sheet-error-position = A posição da coluna { $column } não é um número inteiro a partir de 1.
+order-sheet-error-heading = O título da coluna { $column } tem no máximo 100 caracteres.
+order-sheet-error-repeated-heading = O título da coluna { $column } já é o de outra coluna. Dê a ela um título próprio.
+order-sheet-error-unknown = Este modelo foi apagado.
+order-sheet-error-stale = Alguém mudou este modelo depois que você o abriu. Abra de novo para ver como está agora e faça a sua mudança.
+order-sheet-column-line = Número da linha do pedido
+order-sheet-column-status = Situação
+order-sheet-column-created = Criada em
+order-sheet-column-title = Título
+order-sheet-column-author = Autor
+order-sheet-column-publisher = Editora
+order-sheet-column-published = Data de publicação
+order-sheet-column-edition = Edição
+order-sheet-column-series = Série
+order-sheet-column-isbn = ISBN
+order-sheet-column-quantity = Exemplares
+order-sheet-column-received = Exemplares recebidos
+order-sheet-column-fund = Código do fundo
+order-sheet-column-fund-name = Nome do fundo
+order-sheet-column-budget = Orçamento
+order-sheet-column-currency = Moeda
+order-sheet-column-list-price = Preço de lista
+order-sheet-column-discount = Desconto (%)
+order-sheet-column-tax-rate = Alíquota de imposto (%)
+order-sheet-column-replacement = Preço de reposição
+order-sheet-column-unit = Preço unitário efetivo
+order-sheet-column-retail-included = Preço de varejo com imposto
+order-sheet-column-retail-excluded = Preço de varejo sem imposto
+order-sheet-column-estimated-included = Custo estimado com imposto
+order-sheet-column-estimated-excluded = Custo estimado sem imposto
+order-sheet-column-tax-value = Imposto da linha
+order-sheet-column-total = Total com imposto
+order-sheet-column-uncertain = Preço incerto
+order-sheet-column-expected = Previsão de chegada
+order-sheet-column-note = Nota para a equipe
+order-sheet-column-vendor-note = Nota para o fornecedor
+order-sheet-column-basket = Número da cesta
+order-sheet-column-basket-name = Nome da cesta
+order-sheet-column-contract = Contrato
+order-sheet-column-contract-number = Número do contrato
+order-sheet-column-billing = Unidade de faturamento
+order-sheet-column-delivery = Unidade de entrega
+order-sheet-column-group = Grupo de cestas
+order-sheet-column-group-billing = Unidade de faturamento do grupo
+order-sheet-column-group-delivery = Local de entrega do grupo
+order-sheet-column-vendor = Fornecedor
+order-sheet-column-vendor-account = Número da conta no fornecedor
+order-sheet-column-vendor-address = Endereço do fornecedor
 order-search-link = Buscar linhas de pedido
 order-search-title = Linhas de pedido
 order-search-hint = Encontre as linhas de todas as cestas por título, ISBN, fornecedor, cesta, fundo, situação ou dia do pedido. Todos os critérios informados devem valer; linhas canceladas só aparecem quando a situação as pede.

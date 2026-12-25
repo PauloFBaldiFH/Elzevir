@@ -133,6 +133,7 @@ mod gift_accept;
 mod gift_papers;
 mod gift_titles;
 mod gifts;
+mod harvest_sets;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -216,6 +217,7 @@ mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_search_suggestions;
 mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -231,6 +233,8 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
+mod order_sheet_models;
+mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
 mod own_key;
@@ -1869,8 +1873,7 @@ pub fn router(state: AppState) -> Router {
 fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
-        .route("/search", get(opac::search))
-        .route("/search/contagem", get(opac::count))
+        .merge(opac_search_suggestions::routes())
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
@@ -2426,6 +2429,7 @@ fn basket_routes() -> Router<AppState> {
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
         )
         .merge(basket_group_routes())
+        .merge(order_sheet_models::routes())
 }
 
 fn basket_group_routes() -> Router<AppState> {
@@ -2740,6 +2744,7 @@ fn block_routes() -> Router<AppState> {
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
+        .merge(harvest_sets::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())

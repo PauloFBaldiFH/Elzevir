@@ -65,10 +65,14 @@ mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
 mod markdown;
 mod opac_account;
+pub use harvest_sets::{
+    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+};
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
 mod opac_routing_lists;
@@ -116,6 +120,7 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
+mod staff_order_sheets;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -457,6 +462,9 @@ pub use staff_order_lines::{
     StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_order_sheets::{
+    OrderSheetChoice, SheetColumnField, SheetModelRow, StaffSheetModel, StaffSheetModels,
+};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_past_imports::{
