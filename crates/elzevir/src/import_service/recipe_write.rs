@@ -2,6 +2,7 @@
 //! Review and confirm the pages a complete recipe writes to the catalog
 //! (spec `import-recipe.md`, Writing a recipe; ADR 0016).
 use super::{Batch, BatchError, BatchReply, Batches, LiveStore, registration};
+use crate::import_batches::Last;
 use elzevir_app::{
     commands::{WriteCommand, WriteOutput},
     import::{
@@ -11,7 +12,7 @@ use elzevir_app::{
             Recipe,
             item_write::ItemChoice,
             project::{Projector, Window},
-            whole::{Whole, WholeReview},
+            whole::{EndedReview, LastReview, Whole, WholeReview},
             write::{
                 Choice, Lineage, Page as WritePage, PageReview, Review, WriteRequest, Written,
             },
@@ -83,6 +84,36 @@ impl<'a> Asked<'a> {
             selection,
             committed,
             db,
+        })
+    }
+
+    /// Names what a review of everything answers: who asks, what is read, how
+    /// it is matched and where it starts.
+    fn question(&self, batch: &Batch) -> Result<String, BatchError> {
+        fingerprint(&(
+            "recipe-catalog-whole-v1",
+            self.actor,
+            (&self.id, batch.revision),
+            self.projector.recipe_sha256(),
+            &self.projector.subject().sha256,
+            (self.choice, &self.items),
+            self.committed,
+        ))
+        .map_err(|_| BatchError::Invalid("invalid recipe review".into()))
+    }
+
+    /// A review as it is shown, stamped over the question and its outcomes.
+    fn answer(
+        &self,
+        question: &str,
+        review: Whole,
+        digest: &str,
+    ) -> Result<WholeReview, BatchError> {
+        Ok(WholeReview {
+            review,
+            recipe_sha256: self.projector.recipe_sha256().to_owned(),
+            stamp: fingerprint(&(question, digest))
+                .map_err(|_| BatchError::Invalid("invalid recipe review".into()))?,
         })
     }
 
@@ -195,35 +226,12 @@ pub(super) fn whole(
 ) -> Result<BatchReply, BatchError> {
     let asked = Asked::of(data, operator, &batch, request)?;
     let (actor, projector) = (asked.actor, &asked.projector);
-    let question = fingerprint(&(
-        "recipe-catalog-whole-v1",
-        actor,
-        (&asked.id, batch.revision),
-        projector.recipe_sha256(),
-        &projector.subject().sha256,
-        (asked.choice, &asked.items),
-        asked.committed,
-    ))
-    .map_err(|_| BatchError::Invalid("invalid recipe review".into()))?;
-    let stamp = |digest: &str| {
-        fingerprint(&(&question, digest))
-            .map_err(|_| BatchError::Invalid("invalid recipe review".into()))
-    };
-    let reply = |review: Whole, stamp: String| {
-        BatchReply::RecipeWhole(Box::new(WholeReview {
-            review,
-            recipe_sha256: projector.recipe_sha256().to_owned(),
-            stamp,
-        }))
-    };
+    let question = asked.question(&batch)?;
     if from > 0 {
-        let (review, digest) = batches
-            .kept_whole(&batch, &question, from)
-            .map_err(BatchError::Unavailable)?
-            .ok_or_else(|| {
-                BatchError::Conflict("review everything before listing more of its rows".into())
-            })?;
-        return Ok(reply(review, stamp(&digest)?));
+        let review = kept(&batches, &batch, &asked, from)?.ok_or_else(|| {
+            BatchError::Conflict("review everything before listing more of its rows".into())
+        })?;
+        return Ok(BatchReply::RecipeWhole(Box::new(review)));
     }
     let origin = batch
         .sources
@@ -237,9 +245,9 @@ pub(super) fn whole(
     let prepared = batches
         .recipe_whole(
             batch,
-            (projector, &request.recipe),
+            projector,
             asked.committed,
-            &question,
+            (&question, request),
             |window| {
                 let mut page = reviewer.page(&window.rows, &asked.checkpoint(window))?;
                 asked.complete(&mut page.review, window);
@@ -248,7 +256,7 @@ pub(super) fn whole(
         )
         .map_err(BatchError::Invalid)?;
     let (review, digest) = prepared.report;
-    let stamp = stamp(&digest)?;
+    let review = asked.answer(&question, review, &digest)?;
     let (batches, mut current) = registration::checked_batch(
         data,
         operator,
@@ -256,11 +264,55 @@ pub(super) fn whole(
         prepared.revision,
         &origin,
         None,
-        &stamp,
+        &review.stamp,
     )?;
-    current.preview_sha256 = Some(stamp.clone());
+    current.preview_sha256 = Some(review.stamp.clone());
     batches.save(&current).map_err(BatchError::Unavailable)?;
-    Ok(reply(review, stamp))
+    Ok(BatchReply::RecipeWhole(Box::new(review)))
+}
+
+/// The kept review that answers what was asked, with the rows it listed
+/// after the first `from` of each list.
+fn kept(
+    batches: &Batches,
+    batch: &Batch,
+    asked: &Asked<'_>,
+    from: u64,
+) -> Result<Option<WholeReview>, BatchError> {
+    let question = asked.question(batch)?;
+    batches
+        .kept_whole(batch, &question, from)
+        .map_err(BatchError::Unavailable)?
+        .map(|(review, digest)| asked.answer(&question, review, &digest))
+        .transpose()
+}
+
+/// The last review of everything of the batch, whatever it was asked.
+pub(super) fn last(
+    data: &Path,
+    operator: u64,
+    batches: &Batches,
+    batch: &Batch,
+    from: u64,
+) -> Result<BatchReply, BatchError> {
+    let last = match batches.last_whole(batch).map_err(BatchError::Unavailable)? {
+        Last::Absent => LastReview::Absent,
+        Last::Midway(done, total) => LastReview::Midway(done, total),
+        Last::Ended(revision, request) => {
+            let review = match Asked::of(data, operator, batch, &request) {
+                Ok(asked) => kept(batches, batch, &asked, from)?,
+                // Rows were written with another recipe or matching since.
+                Err(BatchError::Conflict(_)) => None,
+                Err(error) => return Err(error),
+            };
+            LastReview::Ended(Box::new(EndedReview {
+                revision,
+                request: *request,
+                review,
+            }))
+        }
+    };
+    Ok(BatchReply::LastRecipeWhole(last))
 }
 
 /// What a written page records about its import (spec `import-recipe.md`,

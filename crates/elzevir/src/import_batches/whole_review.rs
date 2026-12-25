@@ -12,10 +12,11 @@
 //! staging quota and is removed with the batch, as the source is.
 
 use std::fs::File;
-use std::io::{BufRead as _, BufReader, BufWriter, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, BufWriter, Read as _, Seek as _, Write as _};
 
 use cap_std::fs::Dir;
 use elzevir_app::import::recipe::whole::{LISTED, List, Lists, Whole};
+use elzevir_app::import::recipe::write::WriteRequest;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +26,10 @@ use super::{create_dir, create_file, io_error, open_private_dir, read_file, sync
 pub(super) const DIRECTORY: &str = "whole-review";
 const SUM: &str = "sum.json";
 const SUM_NEXT: &str = "sum.next";
+/// How far a review that has not ended is: rows done and rows in all.
+const PROGRESS: &str = "progress";
 /// Bumped whenever the files change shape.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 /// Most bytes the sum may take. Its lists and records are few, and a record
 /// is one row of the source.
 const MAX_SUM_BYTES: u64 = 32 * 1024 * 1024;
@@ -37,6 +40,9 @@ struct Sum {
     elzevir: String,
     /// What was asked, by its digest.
     asked: String,
+    /// What was asked, to ask it again.
+    request: WriteRequest,
+    revision: u64,
     /// The outcome of every row, by its digest.
     digest: String,
     whole: Whole,
@@ -47,6 +53,7 @@ pub(super) struct Writer {
     directory: Dir,
     budget: Budget,
     lists: Vec<(List, BufWriter<File>)>,
+    progress: File,
 }
 
 impl Writer {
@@ -59,11 +66,29 @@ impl Writer {
             .into_iter()
             .map(|list| Ok((list, BufWriter::new(create_file(&directory, list.name())?))))
             .collect::<Result<_, String>>()?;
+        let progress = create_file(&directory, PROGRESS)?;
         Ok(Self {
             directory,
             budget: Budget(limit),
             lists,
+            progress,
         })
+    }
+
+    /// Leaves `bytes` less for the review.
+    pub(super) fn spend(&mut self, bytes: u64) -> Result<(), String> {
+        self.budget
+            .spend(usize::try_from(bytes).unwrap_or(usize::MAX))
+    }
+
+    /// Says that `done` of `total` rows were gone through, for who waits.
+    pub(super) fn went(&mut self, done: usize, total: usize) -> Result<(), String> {
+        // One line of a fixed length written over the last: who reads it in
+        // between sees a whole number, of this page or of the one before.
+        self.progress
+            .rewind()
+            .and_then(|()| writeln!(self.progress, "{done:>20} {total:>20}"))
+            .map_err(io_error)
     }
 
     /// Keeps the rows a page lists.
@@ -83,7 +108,7 @@ impl Writer {
     /// Ends the review: `whole` answers `asked`.
     pub(super) fn finish(
         mut self,
-        asked: &str,
+        (asked, revision, request): (&str, u64, &WriteRequest),
         whole: Whole,
         digest: String,
     ) -> Result<(Whole, String), String> {
@@ -95,6 +120,8 @@ impl Writer {
             format: FORMAT,
             elzevir: env!("CARGO_PKG_VERSION").to_owned(),
             asked: asked.to_owned(),
+            request: request.clone(),
+            revision,
             digest,
             whole,
         };
@@ -129,22 +156,10 @@ fn write(
 /// The kept review that answers `asked`, with the listed rows after the first
 /// `from` of each list, and the digest of its outcomes.
 pub(super) fn load(batch: &Dir, asked: &str, from: u64) -> Result<Option<(Whole, String)>, String> {
-    if !batch.try_exists(DIRECTORY).map_err(io_error)? {
+    let Some(directory) = opened(batch)? else {
         return Ok(None);
-    }
-    let directory = open_private_dir(batch, DIRECTORY)?;
-    if !directory.try_exists(SUM).map_err(io_error)? {
-        return Ok(None);
-    }
-    let mut bytes = Vec::new();
-    read_file(&directory, SUM)?
-        .take(MAX_SUM_BYTES)
-        .read_to_end(&mut bytes)
-        .map_err(io_error)?;
-    // One that cannot be read, or answers something else, is no review.
-    let Some(mut sum) = serde_json::from_slice::<Sum>(&bytes).ok().filter(|sum| {
-        sum.format == FORMAT && sum.elzevir == env!("CARGO_PKG_VERSION") && sum.asked == asked
-    }) else {
+    };
+    let Some(mut sum) = sum(&directory)?.filter(|sum| sum.asked == asked) else {
         return Ok(None);
     };
     if from > 0 {
@@ -158,6 +173,64 @@ pub(super) fn load(batch: &Dir, asked: &str, from: u64) -> Result<Option<(Whole,
         }
     }
     Ok(Some((sum.whole, sum.digest)))
+}
+
+/// What the last review was asked, or how far it is.
+pub(super) fn last(batch: &Dir) -> Result<Last, String> {
+    let Some(directory) = opened(batch)? else {
+        return Ok(Last::Absent);
+    };
+    if let Some(sum) = sum(&directory)? {
+        return Ok(Last::Ended(sum.revision, Box::new(sum.request)));
+    }
+    if !directory.try_exists(PROGRESS).map_err(io_error)? {
+        return Ok(Last::Absent);
+    }
+    let mut text = String::new();
+    read_file(&directory, PROGRESS)?
+        .take(64)
+        .read_to_string(&mut text)
+        .map_err(io_error)?;
+    let mut numbers = text.split_whitespace().map(str::parse);
+    match (numbers.next(), numbers.next()) {
+        (Some(Ok(done)), Some(Ok(total))) => Ok(Last::Midway(done, total)),
+        // It reads the whole source before its first page.
+        _ => Ok(Last::Midway(0, 0)),
+    }
+}
+
+/// See [`last`].
+pub(crate) enum Last {
+    /// There is none.
+    Absent,
+    /// Rows done and rows in all.
+    Midway(u64, u64),
+    /// The revision read, and what was asked.
+    Ended(u64, Box<WriteRequest>),
+}
+
+fn opened(batch: &Dir) -> Result<Option<Dir>, String> {
+    if batch.try_exists(DIRECTORY).map_err(io_error)? {
+        open_private_dir(batch, DIRECTORY).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+/// The sum of a review that ended. One that cannot be read, or is of another
+/// version, is no review.
+fn sum(directory: &Dir) -> Result<Option<Sum>, String> {
+    if !directory.try_exists(SUM).map_err(io_error)? {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    read_file(directory, SUM)?
+        .take(MAX_SUM_BYTES)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    Ok(serde_json::from_slice::<Sum>(&bytes)
+        .ok()
+        .filter(|sum| sum.format == FORMAT && sum.elzevir == env!("CARGO_PKG_VERSION")))
 }
 
 /// The rows of a list after its first `from`, as many as an answer shows.
