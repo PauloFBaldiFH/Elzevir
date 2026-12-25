@@ -1,3 +1,5 @@
+-- Undo migration 348 (the terms marked as noise).
+DROP TABLE missed_search_noise;
 -- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
