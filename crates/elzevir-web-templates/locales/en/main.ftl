@@ -12325,6 +12325,57 @@ catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
 
+# The modules (docs/specs/operations/modules.md, items 21 to 26).
+modules-title = Modules
+modules-intro = A module is a part of the system that a library may not want. Switched off, it leaves every menu, page and address, as if it had never been here. Nothing is deleted: switched on again, it shows what it had.
+modules-back = Back to the modules
+modules-is-on = On
+modules-is-off = Off
+modules-never-changed = As every library starts.
+modules-chosen = Chosen by the library.
+modules-ask-off = Switch off…
+modules-ask-on = Switch on…
+modules-do-off = Switch off: { $module }
+modules-do-on = Switch on: { $module }
+modules-cancel = Cancel
+modules-heading-off = Before switching off
+modules-heading-on = Before switching on
+modules-kept = Nothing is deleted. Backups, and the rules about how long data is kept, go on as before.
+modules-switched-off = The module “{ $module }” is off.
+modules-switched-on = The module “{ $module }” is on.
+modules-error-stale = Someone switched this module after you opened the page. Read how it is now and decide again.
+modules-error-already-on = This module was already on.
+modules-error-already-off = This module was already off.
+trail-modules-off = Module “{ $module }” switched off
+trail-modules-on = Module “{ $module }” switched on
+module-repository = Digital repository
+module-repository-about = The files the library keeps or publishes, such as theses, photographs and documents.
+module-repository-off = { $published ->
+        [0] No published deposit leaves the portal.
+        [one] 1 published deposit leaves the portal, with its files, and its address stops answering.
+       *[other] { $published } published deposits leave the portal, with their files, and their addresses stop answering.
+    }
+module-repository-on = { $published ->
+        [0] There is no published deposit to show in the portal.
+        [one] 1 published deposit comes back to the portal, with its files, at the address it had.
+       *[other] { $published } published deposits come back to the portal, with their files, at the addresses they had.
+    }
+module-repository-holds = In all, the repository keeps { $drafts ->
+        [one] 1 draft
+       *[other] { $drafts } drafts
+    } and { $files ->
+        [one] 1 file
+       *[other] { $files } files
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 record leaves the portal too, because the public has nothing else to use in it.
+       *[other] { $records } records leave the portal too, because the public has nothing else to use in them.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 record comes back to the portal with its deposit.
+       *[other] { $records } records come back to the portal with their deposits.
+    }
+
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs
 harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.

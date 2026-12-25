@@ -3,9 +3,9 @@
 > Status: evolution roadmap card `W7-01`, under
 > [ADR 0038](../../adr/0038-module-switch.md). Pull request 1 (items 1 to 13)
 > adds the registry and the router. Pull request 2 (items 14 to 20) brings the
-> writer, the exports, and the filters. Pull request 3 brings the screen where
-> the library switches a module, with its History and its refusals. Until then
-> no library can switch a module off, and nothing changes for anyone.
+> writer, the exports, and the filters. Pull request 3 (items 21 to 30) brings
+> the screen where the library switches a module, with its preview and its
+> History. The card closes at N2, awaiting N4.
 
 ## 1. What a module is
 
@@ -106,15 +106,51 @@
     its refusal and its test. An API path is a route, and item 9 already covers
     it.
 
-## 8. Out of scope until pull request 3
+## 8. The choice of the library
 
-21. A record whose copies are all hidden by the rules of the OPAC stays visible
+21. The choice is a row of `module_settings`: the module, whether it is on, and
+    the version. A module without a row is as the registry says it starts, so
+    a new module needs no migration. The switches in memory are read from it
+    when the server starts, and set after each change is committed. A server
+    that did not commit goes on as it was.
+22. The page is **Administration > Modules** (`/equipe/admin/modulos`), for who
+    has the permission of the system settings. Koha: `manage_sysprefs`, since
+    each module there is a preference. It lists every module with its name,
+    what it is for, whether it is on, and whether the library ever chose.
+23. Asking to switch changes nothing: the page first says what leaves, or comes
+    back, with numbers. For the repository: the published deposits, the drafts,
+    the files, and the records that the portal shows only because of their
+    deposit (item 27). It says that nothing is deleted. The numbers come from
+    the same view that decides, so the preview and the effect do not disagree.
+24. The writer refuses, and nothing changes: a page opened before someone else's
+    change; a module that is already so; and an account without the permission.
+    The page says which, and shows how the module is now.
+25. Each change is a line of the History of the page, with who and when. The
+    audit log has the kind `modules.switch` and the key of the module.
+26. The change applies from the next request, with no restart. A module with an
+    open obligation, such as a cash register not counted, refuses to be switched
+    off and says how many and where. The repository has none: a draft waits for
+    nobody outside. The refusal enters with the first module that has one.
+
+## 9. The portal and the harvesters
+
+27. A record whose copies are all hidden by the rules of the OPAC stays visible
     when it has a published deposit
     ([opac-visibility.md](../catalog/opac-visibility.md)). With the repository
-    off it has nothing left to offer. The rule is a view of the database, which
-    cannot ask the switches in memory; it is settled when the choice is stored.
-22. Switching a module changes what the records export. Telling the OAI-PMH
-    harvesters so is part of the command that switches it.
+    off, the deposit is nothing to use, so the record is hidden like any other
+    that was emptied. It comes back with the module. A record that the public
+    has another reason to see does not move.
+28. Switching the repository changes what the records with a published deposit
+    export (item 17). Their OAI-PMH date moves with the switch, so whoever
+    harvests the catalog reads them again.
+
+## 10. A library that comes from Koha
+
+29. The switch from Koha never turns a module on. Its report already names what
+    the library used there and does not come, with counts
+    ([koha-left-behind.md](../migration/koha-left-behind.md)). When a module
+    arrives here, its line there gives the way to this page.
+30. Koha has no preference for a repository, so nothing there decides this one.
 
 ## Tests
 
@@ -122,5 +158,11 @@
   POST, as an administrator and as a visitor, compared with an address that
   never existed; the pages and exports that mention the repository, with it on
   and off; each kind of command of the repository, refused with the digest of
-  the database unchanged; the filters of the deposits and the scope of the bar.
+  the database unchanged; the filters of the deposits and the scope of the bar;
+  the page of the modules, with its preview, its refusals, and its History.
+- `crates/elzevir-store/tests/opac_rules.rs`: the choice kept across a restart,
+  the refusals with the digest unchanged, the record that had only its deposit,
+  and the dates of OAI-PMH.
+- `e2e/modules.mjs`: the page by keyboard alone, from Administration, in
+  Chromium and Firefox.
 - `xtask/src/modules.rs`: each disagreement that item 6 refuses.

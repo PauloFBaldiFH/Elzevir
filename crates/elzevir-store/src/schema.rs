@@ -1473,6 +1473,9 @@ const MIGRATIONS: &[&str] = &[
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
+    // 364: which modules the library switched (docs/specs/operations/modules.md, item 21),
+    // and what the public sees with the repository off.
+    include_str!("module_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

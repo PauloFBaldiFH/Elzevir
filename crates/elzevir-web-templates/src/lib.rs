@@ -166,6 +166,7 @@ mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
 mod staff_missed_searches;
+mod staff_modules;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -451,6 +452,7 @@ pub use staff_missed_searches::{
     MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
     MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
+pub use staff_modules::{ModuleSwitchForm, ModuleView, ModulesPage};
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
