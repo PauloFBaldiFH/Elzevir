@@ -349,6 +349,10 @@ pub enum IssueRefusal {
     /// The change lists the same issue twice.
     #[error("the change lists an issue twice")]
     Repeated(IssueId),
+    /// It is of a branch where the account does not work, and the library keeps each branch
+    /// apart (staff-profiles.md, item 42e).
+    #[error("the subscription belongs to a branch where this account does not work")]
+    OtherBranch,
     /// The change lists no issue.
     #[error("the change lists no issue")]
     Empty,
@@ -384,6 +388,7 @@ impl IssueRefusal {
             Self::UnknownIssue(_) => "issue-unknown",
             Self::Stale(_) => "issue-stale",
             Self::Repeated(_) => "issue-repeated",
+            Self::OtherBranch => "subscription-other-branch",
             Self::Empty => "issue-none-listed",
             Self::TooManySkipped => "issue-too-many-skipped",
             Self::BadCount => "issue-bad-count",

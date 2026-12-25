@@ -124,6 +124,10 @@ pub enum RoutingListRefusal {
     /// There is no such subscription.
     #[error("there is no subscription {}", .0.0)]
     UnknownSubscription(SubscriptionId),
+    /// It is of a branch where the account does not work, and the library keeps each branch
+    /// apart (staff-profiles.md, item 42e).
+    #[error("the subscription belongs to a branch where this account does not work")]
+    OtherBranch,
     /// The list changed since the person read it (item 10).
     #[error("the routing list changed since it was read")]
     Changed,
@@ -150,6 +154,7 @@ impl RoutingListRefusal {
     pub const fn message_key(self) -> &'static str {
         match self {
             Self::UnknownSubscription(_) => "routing-list-error-unknown-subscription",
+            Self::OtherBranch => "subscription-other-branch",
             Self::Changed => "routing-list-error-changed",
             Self::UnknownPatron(_) => "routing-list-error-unknown-patron",
             Self::TooMany => "routing-list-error-too-many",
