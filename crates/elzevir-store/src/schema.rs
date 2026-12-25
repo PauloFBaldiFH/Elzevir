@@ -1485,7 +1485,10 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 368: the documents of a purchase (purchase-documents.md).
     include_str!("purchase_files.sql"),
-    // 369: holds on several titles or Items in one step (policy-choices.md, items 65 and 66),
+    // 369: what the library tells search engines (found-by-search-engines.md, item 12),
+    // columns that `appearance::add_discovery_columns` adds when missing.
+    "SELECT 1;",
+    // 370: holds on several titles or Items in one step (policy-choices.md, items 65 and 66),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
@@ -1741,8 +1744,10 @@ const DESK_SOUNDS_VERSION: i64 = 362;
 const HOLD_DESK_CHOICES_VERSION: i64 = 363;
 /// The migration of the choice of sending the Items to who harvests (W4-17).
 const HARVEST_ITEMS_VERSION: i64 = 367;
+/// The migration of what the library tells search engines (W4-11).
+const DISCOVERY_VERSION: i64 = 369;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 369;
+const SEVERAL_HOLDS_VERSION: i64 = 370;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2140,6 +2145,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_pass_on_columns(connection)?;
             crate::circulation_settings::add_print_slip_column(connection)?;
         }
+        DISCOVERY_VERSION => crate::appearance::add_discovery_columns(connection)?,
         SEVERAL_HOLDS_VERSION => {
             crate::circulation_settings::add_several_titles_column(connection)?;
             crate::circulation_settings::add_several_items_column(connection)?;

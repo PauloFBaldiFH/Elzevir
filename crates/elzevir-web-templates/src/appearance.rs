@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{ContentChoice, I18n};
+use crate::{ContentChoice, DiscoveryGroup, I18n};
 
 /// `GET /equipe/admin/aparencia`: the name, the accent, the logo, the background and
 /// the browser icon.
@@ -34,6 +34,9 @@ pub struct StaffAppearance<'a> {
     pub languages: LanguagesGroup,
     /// How dates, times and amounts are written (docs/specs/opac/written-forms.md, item 6).
     pub forms: FormsGroup,
+    /// What the library tells search engines
+    /// (docs/specs/opac/found-by-search-engines.md, item 12).
+    pub discovery: DiscoveryGroup,
     /// The version the form edits.
     pub row_version: i64,
     /// What the last change did, as shown.
