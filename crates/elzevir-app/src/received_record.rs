@@ -7,7 +7,7 @@ use elzevir_marc::Record;
 
 use crate::catalog::OriginalRecord;
 use crate::drafts::{Draft, DraftSummary, FoundRecord, without_local_fields};
-use crate::rdf::{foreign_record, read_rdf_xml};
+use crate::rdf::{Node, foreign_record, is_xml, read_rdf_xml};
 use crate::unimarc::{UnimarcCharset, decode_as, recognizes, to_marc21};
 
 /// One record of an answer, ready for the mapping.
@@ -38,11 +38,21 @@ impl ReceivedRecord {
     /// it. `None` when it cannot be read or describes none.
     #[must_use]
     pub fn bibframe(document: Vec<u8>) -> Option<Self> {
-        let found = foreign_record(&read_rdf_xml(&document).ok()?)?;
+        Self::described(&read_rdf_xml(&document).ok()?, document)
+    }
+
+    /// The record `nodes` describe, with the `document` they come from kept beside it.
+    pub(crate) fn described(nodes: &[Node], document: Vec<u8>) -> Option<Self> {
+        let found = foreign_record(nodes)?;
+        let serialization = if is_xml(&document) {
+            "RDF/XML"
+        } else {
+            "Turtle"
+        };
         Some(Self {
             record: FoundRecord::Bibframe(Box::new(found)),
             original: Some(OriginalRecord {
-                serialization: "RDF/XML".to_owned(),
+                serialization: serialization.to_owned(),
                 bytes: document,
                 declared: "UTF-8".to_owned(),
                 decoded: "UTF-8".to_owned(),
