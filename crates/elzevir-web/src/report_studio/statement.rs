@@ -529,6 +529,7 @@ async fn record(
             unsaved: saved.is_none(),
             saved,
             patron_fields,
+            sent_to: None,
         };
         reader.record_run(operator, run).ok()
     });
