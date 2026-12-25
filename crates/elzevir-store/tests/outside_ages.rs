@@ -17,6 +17,7 @@ use elzevir_app::patron_batches::{
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::category_ages::{AgeRange, AgeSide, CategoryAges};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId, age_on};
@@ -150,7 +151,7 @@ impl Library {
 
     fn preview(&self, filter: PatronFilter, change: &PatronChange) -> Preview {
         self.store
-            .preview(&Choice::Filter(filter), change, TODAY)
+            .preview(StaffId(0), &Choice::Filter(filter), change, TODAY)
             .unwrap()
             .unwrap()
     }

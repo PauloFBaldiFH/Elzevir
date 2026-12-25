@@ -30,6 +30,7 @@ use crate::desk_registration::{opens_record, patron_url};
 use crate::patron_batch_change::{Library, Names, NewForm, Wanted, refusal_text, side_name};
 use crate::patron_form::manages;
 use crate::patron_form_rules::category_move;
+use crate::patron_sight::Elsewhere;
 use crate::patrons::{failed, full_name, open, shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -227,7 +228,7 @@ fn line(state: &AppState, names: &Names, row: &BatchRow) -> PatronBatchLine {
 
 fn patron_rows(
     state: &AppState,
-    session: &ActiveSession,
+    (session, elsewhere): (&ActiveSession, &Elsewhere),
     names: &Names,
     change: &PatronChange,
     patrons: Vec<ChangedPatron>,
@@ -236,13 +237,24 @@ fn patron_rows(
     let opens = opens_record(state, session);
     patrons
         .into_iter()
-        .map(|patron| PatronBatchRow {
-            url: patron_url(patron.patron, opens),
-            name: full_name(&patron.surname, patron.first_name.as_deref()),
-            cardnumber: patron.cardnumber,
-            before: names.value(t, change, &patron.before),
-            after: names.value(t, change, &patron.after),
-            since: patron.since.map(|stored| names.value(t, change, &stored)),
+        .map(|patron| {
+            let (name, url) = elsewhere.person(
+                patron.patron,
+                full_name(&patron.surname, patron.first_name.as_deref()),
+                patron_url(patron.patron, opens),
+            );
+            let value = |stored: &String| match url {
+                Some(_) => names.value(t, change, stored),
+                None => "—".to_owned(),
+            };
+            PatronBatchRow {
+                before: value(&patron.before),
+                after: value(&patron.after),
+                since: patron.since.as_ref().filter(|_| url.is_some()).map(value),
+                cardnumber: elsewhere.card(patron.patron, patron.cardnumber),
+                name,
+                url,
+            }
         })
         .collect()
 }
@@ -382,7 +394,8 @@ async fn change(
     let batches = Arc::clone(&opened.batches);
     let asked = change.clone();
     let day = today(&state);
-    let preview = match blocking(move || batches.preview(&choice, &asked, day)).await {
+    let actor = opened.session.identity.id;
+    let preview = match blocking(move || batches.preview(actor, &choice, &asked, day)).await {
         Ok(Ok(preview)) => preview,
         Ok(Err(refusal)) => return refuse(questions, refusal_text(t, refusal)),
         Err(response) => return response,
@@ -502,7 +515,14 @@ fn preview_of(
         changing,
         counts,
         not_found: found.not_found.into_iter().take(NOT_FOUND_SHOWN).collect(),
-        rows: patron_rows(state, session, names, change, found.sample),
+        // The preview takes only patrons the account sees.
+        rows: patron_rows(
+            state,
+            (session, &Elsewhere::default()),
+            names,
+            change,
+            found.sample,
+        ),
         shown,
     }
 }
@@ -554,6 +574,11 @@ async fn batch_page(
         to_undo,
         changed_since,
     } = found;
+    let ids = patrons.iter().map(|patron| patron.patron).collect();
+    let elsewhere = match Elsewhere::among(state, &opened.session, ids).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let t = &state.inner.i18n;
     let (previous_url, next_url) = around(&format!("{LIST}/{id}"), page, total);
     let undone = batch.undone.as_ref().map(|(at, who)| {
@@ -576,7 +601,13 @@ async fn batch_page(
                 &[("count", count(changed_since))],
             )
         }),
-        rows: patron_rows(state, &opened.session, &names, &batch.change, patrons),
+        rows: patron_rows(
+            state,
+            (&opened.session, &elsewhere),
+            &names,
+            &batch.change,
+            patrons,
+        ),
         previous_url,
         next_url,
     });

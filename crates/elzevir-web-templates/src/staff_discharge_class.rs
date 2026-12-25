@@ -51,8 +51,8 @@ pub struct DischargeClassPreview {
 /// A patron of a class.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DischargeClassPatron {
-    /// Their page of statements.
-    pub url: String,
+    /// Their page of statements; none for a patron the account does not see.
+    pub url: Option<String>,
     /// Their name.
     pub name: String,
     /// Their card number.

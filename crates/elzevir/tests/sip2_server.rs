@@ -943,6 +943,64 @@ fn renewing_all_leaves_out_a_loan_whose_fee_the_patron_did_not_accept() {
 }
 
 #[test]
+fn a_terminal_does_not_know_the_patrons_its_account_does_not_see() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let hold = WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+        patron: setup.other,
+        barcode: "1001".to_owned(),
+        level: HoldLevel::Item,
+        pickup: setup.unit,
+        from: None,
+        until: None,
+        note: None,
+        at: zoned("2026-11-26T14:00:00"),
+        by_patron: false,
+        exception: None,
+    }));
+    submit(&setup.store, hold).unwrap();
+    // Bia is of the annex, and the account of the terminal works at the other branch only.
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "UPDATE patrons SET branch_id = {annex} WHERE id = {bia};
+             INSERT INTO staff_reach (staff_id)
+                 SELECT id FROM staff_accounts WHERE login = 'term1';
+             INSERT INTO staff_reach_branches (staff_id, branch_id)
+                 SELECT id, {unit} FROM staff_accounts WHERE login = 'term1';
+             DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';",
+            annex = setup.annex.0,
+            bia = setup.other.0,
+            unit = setup.unit.0,
+        ))
+        .unwrap();
+    let asked = |card: &str| format!("23000{NOW}AOCentral|AA{card}|");
+    let (answers, _) = converse(
+        &setup,
+        &[
+            "9300CNterm1|COterminal-secret|",
+            &asked("000001"),
+            &asked("000002"),
+            &asked("999999"),
+            &format!("11YN{NOW}                  AOCentral|AA000002|AB1002|"),
+            &format!("09N{NOW}{NOW}APCentral|AOCentral|AB1001|"),
+        ],
+    );
+    assert!(answers[1].contains("BLY"), "{answers:?}");
+    // The card of a patron out of sight is answered as one nobody has.
+    assert!(answers[2].contains("BLN"), "{answers:?}");
+    assert_eq!(answers[2].replace("000002", "999999"), answers[3]);
+    assert!(answers[4].starts_with("120"), "{answers:?}");
+    // The Item is held, and the terminal does not say for whom.
+    assert!(answers[5].contains("CV01"), "{answers:?}");
+    assert!(
+        answers.iter().all(|answer| !answer.contains("Bia")),
+        "{answers:?}"
+    );
+    assert!(!answers[5].contains("000002"), "{answers:?}");
+}
+
+#[test]
 fn the_server_listens_for_terminals_from_the_configuration() {
     let dir = tempfile::tempdir().unwrap();
     drop(library(&dir));
