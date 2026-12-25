@@ -8,7 +8,9 @@ use elzevir_app::catalog::{
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::entity_image::EntityImage;
 use elzevir_app::import::joint_catalog::Checkpoint;
-use elzevir_app::import::register::{ImportCommand, ImportSource, ImportStep};
+use elzevir_app::import::register::{
+    EMPTIED_AT_ONCE, ImportCommand, ImportSource, ImportStep, ImportUndoRefusal,
+};
 use elzevir_app::matching::{ItemsDecision, RecordAction, decide};
 use elzevir_app::undo::parts;
 use elzevir_domain::catalog::{BatchId, InstanceId, ItemId};
@@ -53,8 +55,37 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ImportCommand) -> Result<Catalog
         ImportCommand::Undo { batch, at } => {
             ImportStep::Undone(crate::import_undo::undo_slice(tx, *batch, *at)?)
         }
+        ImportCommand::Empty { batch, at } => ImportStep::Emptied {
+            finished: empty(tx.connection(), *batch, at.as_second())?,
+        },
     };
     Ok(CatalogOutput::Import(step))
+}
+
+/// Takes away the images and the records read of some blocks of `batch`, dated `at` from the
+/// first time on (item 37). Whether none is left.
+fn empty(connection: &Connection, batch: BatchId, at: i64) -> Result<bool, Failed> {
+    let known = connection
+        .execute(
+            "UPDATE import_batches SET emptied_at = coalesce(emptied_at, ?2) WHERE batch_id = ?1",
+            params![batch.0, at],
+        )
+        .map_err(StoreError::from)?;
+    if known == 0 {
+        let unknown = ImportUndoRefusal::Unknown(batch);
+        return Err(crate::catalog::refused(CatalogRefusal::ImportUndo(unknown)));
+    }
+    let gone = connection
+        .execute(
+            "UPDATE import_batch_rows
+             SET before = NULL, after = NULL, source_before = NULL, original_before = NULL
+             WHERE batch_id = ?1 AND (instance_id, entity_kind, entity_id) IN (
+                 SELECT instance_id, entity_kind, entity_id FROM import_batch_rows
+                 WHERE batch_id = ?1 AND before IS NOT NULL LIMIT ?2)",
+            params![batch.0, i64::try_from(EMPTIED_AT_ONCE).unwrap_or(i64::MAX)],
+        )
+        .map_err(StoreError::from)?;
+    Ok(gone < EMPTIED_AT_ONCE)
 }
 
 /// Gives an import its number.
