@@ -170,7 +170,9 @@ becomes data.
     same single resolution as the desk (`desk_exceptions::block_matrix`), so it
     never shows an answer the server does not give. It says who may open an
     exception, with a link to Staff profiles for an account that manages
-    staff. The other rows of the matrix join it with `W2-28`.
+    staff. The other rows of the matrix join it with `W2-28`. A patron
+    younger than the audience of the work is a row of it too ([checkout](checkout.md),
+    items 23d to 23f).
 20. **What each permission opens, on record.** The test
     `entries::permissions` signs in one account per permission (with the
     staff interface only besides it) and opens every staff screen of the
