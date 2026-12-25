@@ -1199,7 +1199,7 @@ The numbers of the month are asked for on its first day, by somebody who has to 
 
 ## Delivery of a report
 
-> Status: `RS6-05`. Basis: `misc/cronjobs/runreport.pl` of Koha (`--email`, `--to`, `--from`, `--subject`, `--send_empty`, `--format`, `--attachment`, and the upload to a file server) and `tools/scheduler.pl`, which sends the address of the result or the text of it to any address typed on the page. Migration 377.
+> Status: `RS6-05`. Basis: `misc/cronjobs/runreport.pl` of Koha (`--email`, `--to`, `--from`, `--subject`, `--send_empty`, `--format`, `--attachment`, and the upload to a file server) and `tools/scheduler.pl`, which sends the address of the result or the text of it to any address typed on the page. Migration 378.
 
 A result that stays on a page is seen by whoever remembers to look. A schedule can also say who gets it, and Elzevir asks, when it is sent, whether each of them may still have it.
 

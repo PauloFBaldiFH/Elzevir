@@ -4,14 +4,16 @@
 and the pages of its write.
 
 Usage: python3 -I measure.py ELZEVIR WORK ROWS [--copies N | --patrons]
-                             [--pages N | --all]
+                             [--pages N | --all | --at-once]
 
 ELZEVIR is a release build of the binary and WORK an empty folder. The sources
 are fictional: ROWS titles and, with --copies, N copies of each in a member of
-its own; with --patrons, ROWS patrons and nothing else. Everything goes through `elzevir import`, so each step is a process,
-measured from its start to its end, with the most memory it held. Without
---all, only the first --pages pages are written (default 3); the cost of a
-page then says what the whole member would take.
+its own; with --patrons, ROWS patrons and nothing else. Everything goes through
+`elzevir import`, so each step is a process, measured from its start to its
+end, with the most memory it held. --at-once writes everything with the stamp
+of the review of every title. Without it and without --all, only the first
+--pages pages are written (default 3); the cost of a page then says what the
+whole member would take.
 
 The result is TSV on standard output: step, page, seconds, peak MiB, rows.
 """
@@ -200,6 +202,7 @@ def main():
     parser.add_argument("--patrons", action="store_true")
     parser.add_argument("--pages", type=int, default=3)
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--at-once", action="store_true")
     options = parser.parse_args()
     data = options.work / "data"
     library(options.binary, data)
@@ -228,8 +231,13 @@ def main():
     write = ["recipe", "--write", *([] if options.patrons else ["--without-barcode"])]
     run.step("rehearse", 0, options.rows, run.owned("recipe", batch, "1", str(path)))
     if not options.patrons:
-        run.step("whole", 0, options.rows, run.owned(*write, "--all", batch, "1", str(path)))
-    pages = -(-options.rows // PAGE)
+        review = run.step("whole", 0, options.rows, run.owned(
+            *write, "--all", batch, "1", str(path)))
+        if options.at_once:
+            stamp = json.loads(review)["stamp"]
+            run.step("confirm-whole", 0, options.rows, run.owned(
+                *write, "--all", "--approve", stamp, batch, "1", str(path)))
+    pages = 0 if options.at_once else -(-options.rows // PAGE)
     for page in range(1, (pages if options.all else min(pages, options.pages)) + 1):
         rows = min(PAGE, options.rows - (page - 1) * PAGE)
         review = run.step("review", page, rows, run.owned(

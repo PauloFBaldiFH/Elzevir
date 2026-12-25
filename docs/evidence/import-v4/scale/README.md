@@ -80,6 +80,25 @@ Whole sources, every page reviewed and confirmed, after the corrections:
 Resuming is reviewing the next page in a new process, which is what every
 line above does.
 
+Whole sources, reviewed once and confirmed once
+([ADR 0048](../../../adr/0048-confirming-a-whole-recipe-import.md)), in parts
+of 64 titles, with nothing else using the library:
+
+```sh
+python3 -I measure.py target/release/elzevir work 999999 --copies 1 --at-once
+```
+
+| Source | Review of everything | Confirmation | Most memory, review and confirmation | Data folder |
+|---|---|---|---|---|
+| 100,000 titles, 200,000 copies | 3.2 s | 29 s | 58, 60 MiB | 311 MiB |
+| 999,999 titles, 999,999 copies | 22.3 s | 257 s | 154, 63 MiB | 2,332 MiB |
+| 999,999 titles, no copies | 6.7 s | 151 s | 98, 62 MiB | 1,433 MiB |
+
+Page by page, the first source takes 50 s and the last one 322 s, without the
+time of the person. How long a loan waits while this
+goes on is in
+[T-MED-01](../../../performance/t-med-01-writer-queue.md#a-recipe-confirmed-whole-adr-0048).
+
 Undoing (`undo_import`), five records at a time, as the staff screen does:
 
 | Import | Records per second | Longest wait for one slice |
@@ -91,14 +110,10 @@ At that rate a million titles take about half an hour to undo.
 
 ## What this leaves open
 
-- **A page holds the writer for about 0.3 s**, and a loan that arrives then
-  waits for it. The budget of the desk is 50 ms. It happens once for each
-  page a person confirms.
-- **A million titles are 977 reviews and 977 confirmations by hand.** The
-  machine needs six minutes; the person needs far more. Confirming all pages
-  at once, in smaller ones, would solve both, and it would change what
-  [ADR 0016](../../../adr/0016-recipe-catalog-write.md) decided, so it is
-  Paulo's decision.
+- **A page confirmed by hand holds the writer for about 0.3 s**, and a loan
+  that arrives then waits for it. The budget of the desk is 50 ms. A whole
+  recipe confirmed at once stays inside it.
+- **Patrons are still confirmed page by page**, 98 pages for 100,000.
 - Patrons were timed up to 100,000, not up to a million.
 - The titles here are in alphabetical and numerical order. A real catalog
   arrives in any order and touches more places of the database for each page.
