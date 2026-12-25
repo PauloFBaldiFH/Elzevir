@@ -1076,7 +1076,7 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// Migration 365: the fields of an Item that a limited account changes (policy-choices.md,
+/// Migration 370: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 64), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1308,31 +1308,31 @@ pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PRINT_SLIP_COLUMNS)
 }
 
-/// Whether holds are placed on several titles in one step (migration 364; policy-choices.md, item 62), empty at first.
+/// Whether holds are placed on several titles in one step (migration 369; policy-choices.md, item 65), empty at first.
 const SEVERAL_TITLES_COLUMNS: [(&str, &str); 1] = [(
     "several_titles",
     "ALTER TABLE circulation_settings ADD COLUMN several_titles INTEGER
          CHECK (several_titles IN (0, 1))",
 )];
 
-/// Migration 364: adds the column of the choice above.
+/// Migration 369: adds the column of the choice above.
 pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// Whether holds are placed on several Items of a title in one step (migration 364; policy-choices.md, item 63), empty at first.
+/// Whether holds are placed on several Items of a title in one step (migration 369; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
     "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
          CHECK (several_items IN (0, 1))",
 )];
 
-/// Migration 364: adds the column of the choice above.
+/// Migration 369: adds the column of the choice above.
 pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about the fees of holds (migration 366; policy-choices.md, item 65), empty at
+/// The choices about the fees of holds (migration 371; policy-choices.md, item 65), empty at
 /// first.
 const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1348,12 +1348,12 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 366: adds the columns of the choices above.
+/// Migration 371: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
-/// The choices about the fees of loans (migration 367; policy-choices.md, item 66), empty at
+/// The choices about the fees of loans (migration 372; policy-choices.md, item 66), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     (
@@ -1373,7 +1373,7 @@ const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 367: adds the columns of the choices above.
+/// Migration 372: adds the columns of the choices above.
 pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }

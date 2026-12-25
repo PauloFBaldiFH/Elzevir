@@ -138,6 +138,7 @@ pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
+mod harvest_items;
 mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
@@ -217,6 +218,7 @@ mod loan_notes;
 mod loan_renewals;
 mod loans;
 mod local_subjects;
+mod lone_works;
 mod long_overdue;
 mod loss_charges;
 mod loss_settled;
@@ -225,6 +227,7 @@ mod lost_found;
 mod manual_restrictions;
 mod matching;
 mod missed_searches;
+mod module_settings;
 mod movement_import;
 mod native_items;
 mod notice_center;
@@ -257,6 +260,7 @@ mod patron_sight;
 mod print_defaults;
 mod print_images;
 mod print_settings;
+mod purchase_files;
 mod purchase_suggestions;
 mod quality_rules;
 mod self_registration;
@@ -406,6 +410,8 @@ pub struct Store<H: CommandHandler> {
     opac: elzevir_domain::opac_policy::OpacFile,
     /// Which modules are on, the same switches the writer asks.
     modules: elzevir_app::modules::ModuleSwitches,
+    /// Held while a module is switched, from the queue to the switches in memory.
+    switching: std::sync::Mutex<()>,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -427,6 +433,7 @@ impl<H: CommandHandler> Store<H> {
             circulation: _,
             opac: _,
             modules: _,
+            switching: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -440,6 +447,7 @@ impl<H: CommandHandler> Store<H> {
     /// Fails if the file cannot be opened, a migration fails, or the thread cannot start.
     pub fn open(path: &Path, config: &StoreConfig, handler: H) -> Result<Self, StoreError> {
         let connection = schema::open_writer(path)?;
+        module_settings::load(&connection, &config.modules)?;
         let writer = writer::WriterHandle::start(connection, config, handler)?;
         let readers = ReadPool::open(path, config.readers)?;
         Ok(Self {
@@ -455,6 +463,7 @@ impl<H: CommandHandler> Store<H> {
             circulation: config.circulation,
             opac: config.opac,
             modules: config.modules.clone(),
+            switching: std::sync::Mutex::new(()),
         })
     }
 

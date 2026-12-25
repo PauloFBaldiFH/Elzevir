@@ -2794,6 +2794,8 @@ mod item_batches;
 mod kept;
 #[path = "staff_catalog/lines.rs"]
 mod lines;
+#[path = "staff_catalog/lone_works.rs"]
+mod lone_works;
 #[path = "staff_catalog/looking_for_covers.rs"]
 mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]

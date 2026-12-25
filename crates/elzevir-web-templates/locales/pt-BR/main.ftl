@@ -2738,6 +2738,7 @@ health-search-late = A busca está atrasada e pode não achar o que foi mudado h
 health-index = O que a busca tem
 health-index-about = O que cada busca tem, em comparação com o banco de dados.
 health-index-records = Registros
+health-index-lone-works = Obras sem instância
 health-index-authorities = Autoridades
 health-index-subscriptions = Assinaturas
 health-index-acquisitions = Aquisições
@@ -4594,6 +4595,12 @@ trail-reports-group = Grupo de relatórios alterado
 trail-reports-keep = Guardou um resultado do relatório { $name }
 trail-reports-keep-patrons = Guardou o resultado com dados de leitores ({ $report }): { $fields }
 trail-reports-delete-result = Apagou um resultado guardado do relatório { $name }
+trail-reports-address = O relatório passou a responder por endereço
+trail-reports-address-off = O relatório deixou de responder por endereço
+trail-reports-public = O relatório ficou público por endereço
+trail-reports-public-off = O relatório deixou de ser público por endereço
+trail-reports-new-key = Criou a chave de relatórios “{ $name }”
+trail-reports-delete-key = Apagou a chave de relatórios “{ $name }”
 trail-report-about = Histórico do relatório “{ $name }”
 trail-report-gone = Histórico do relatório { $number }, que foi apagado
 trail-report-back = Voltar ao relatório
@@ -4706,6 +4713,8 @@ trail-acquisitions-close-basket = Cesta fechada
 trail-acquisitions-reopen-basket = Cesta reaberta
 trail-acquisitions-delete-basket = Cesta apagada
 trail-acquisitions-mail-basket-order = Pedido enviado por e-mail
+trail-acquisitions-attach-document = Documento anexado
+trail-acquisitions-detach-document = Documento apagado
 trail-acquisitions-edit-basket-group = Grupo de cestas alterado
 trail-acquisitions-close-basket-group = Grupo de cestas fechado
 trail-acquisitions-reopen-basket-group = Grupo de cestas reaberto
@@ -7584,6 +7593,7 @@ report-kept-keep = Guardar este resultado
 report-kept-keep-about = Executa de novo o relatório inteiro com as mesmas respostas e guarda o que ele der, como um registro de hoje.
 report-kept-when = Executado em
 report-kept-who = Executado por
+report-kept-by-address = { $who }, por endereço
 report-kept-size = Linhas
 report-kept-until = Guardado até
 report-kept-no-limit = Alguém apagar
@@ -7620,6 +7630,50 @@ report-subgroup = Subgrupo
 report-group-any = Qualquer grupo
 report-group-none = Sem grupo
 report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-address-title = Resultado por endereço
+report-address-hint = Um programa ou uma página do site da biblioteca pode ler sozinho o resultado deste relatório. Enquanto uma resposta está na validade, o relatório não é executado de novo.
+report-address-validity = Dar a mesma resposta de novo por
+report-address-off = Não responde por endereço
+report-address-5 = 5 minutos
+report-address-15 = 15 minutos
+report-address-60 = 1 hora
+report-address-360 = 6 horas
+report-address-1440 = 1 dia
+report-address-10080 = 7 dias
+report-address-is = Responde em JSON em
+report-address-parameters = As perguntas dele vão no endereço como parâmetros:
+report-address-key = Quem pergunta envia uma chave e lê o que a conta da chave pode ler.
+report-address-public-by = Público: responde a qualquer pessoa, sem chave, com as filiais e os fundos de { $who }, que o marcou.
+report-address-close = Parar de responder ao público
+report-address-open = Tornar público
+report-address-open-about = Ele vai responder a qualquer pessoa, sem chave, com as filiais e os fundos que a sua conta tem para relatórios. Para de responder se a sua conta for desativada ou perder a permissão do sistema.
+report-address-open-now = Responder ao público
+report-address-personal = Não pode ser público, porque lê dados pessoais de leitores: { $field }.
+report-address-lines = Não pode ser público, porque cada linha dele é de uma pessoa: { $entity }. Um relatório que só conta ou soma pode.
+report-address-administrator = Só um administrador (permissão do sistema) torna um relatório público.
+report-address-sql = Um relatório escrito em SQL, ou que só abre no editor, não responde por endereço. Salve-o em blocos para marcá-lo.
+report-keys-title = Chaves de relatórios
+report-keys-about = Uma chave deixa um programa ler, por endereço, os relatórios marcados que a sua conta pode executar. Ela não abre mais nada do Elzevir e para junto com a sua conta.
+report-keys-none = A sua conta não tem nenhuma chave.
+report-key-name = Nome
+report-key-made-on = Criada em
+report-key-until = Funciona até
+report-key-last-run = Última execução pedida com ela
+report-key-never = Nenhuma ainda
+report-key-new = Nova chave
+report-key-new-hint = Dê a ela o nome do que vai usá-la, como o site ou a planilha.
+report-key-days = Por quanto tempo funciona
+report-key-days-of = { $days } dias
+report-key-create = Criar chave
+report-key-made = A chave foi criada. Copie agora: ela não aparece de novo.
+report-key-made-label = A chave
+report-key-invalid = Nenhuma chave foi criada: o nome tem de 1 a { $most } caracteres em uma linha, e o tempo é um dos oferecidos.
+report-key-many = Nenhuma chave foi criada: a sua conta já tem { $most }, o máximo. Apague uma que não é usada.
+report-key-delete = Apagar
+report-key-delete-about = O que usa esta chave para de ler os relatórios na mesma hora.
+report-key-delete-now = Apagar a chave
+report-key-deleted = A chave foi apagada.
+report-key-gone = Esta chave já tinha sido apagada.
 report-shelf-title = Onde ele fica
 report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
 report-groups-title = Grupos de relatórios
@@ -7659,6 +7713,7 @@ studio-run-page = Página ao vivo
 studio-run-count = Contagem completa
 studio-run-full = Todas as linhas encontradas
 studio-run-kept = Resultado guardado
+studio-run-address = Resposta por endereço
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
@@ -8958,6 +9013,11 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+lone-works-found = { $count ->
+    [one] Uma obra ainda sem instância
+   *[other] { $count } obras ainda sem instância
+}
+lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
 see-reference-agent = ({ $count ->
@@ -10313,7 +10373,7 @@ staff-profile-gone = Esse perfil ou essa conta não existe mais.
 staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de perfis e contas da equipe e acesso à interface da equipe.
 staff-permission-staff_interface = Interface da equipe
 staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
-staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
+staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores, relatórios para o público e a Central de IA
 staff-permission-tasks = Tarefas automáticas: o que o servidor faz sozinho, e mandar rodar uma agora
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
@@ -11108,6 +11168,7 @@ bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois dest
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
+choice-channel-harvest = na coleta por outros catálogos
 bin-period-option-for-ever = Para sempre: nada é listado para revisão
 bin-period-option-days = Por um número de dias
 bin-period-number = Dias
@@ -12444,6 +12505,57 @@ catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
 
+# Os módulos (docs/specs/operations/modules.md, itens 21 a 26).
+modules-title = Módulos
+modules-intro = Módulo é uma parte do sistema que a biblioteca pode não querer. Desligado, ele sai de todos os menus, telas e endereços, como se nunca tivesse existido. Nada é apagado: ligado de novo, mostra o que tinha.
+modules-back = Voltar aos módulos
+modules-is-on = Ligado
+modules-is-off = Desligado
+modules-never-changed = Como toda biblioteca começa.
+modules-chosen = Escolhido pela biblioteca.
+modules-ask-off = Desligar…
+modules-ask-on = Ligar…
+modules-do-off = Desligar: { $module }
+modules-do-on = Ligar: { $module }
+modules-cancel = Cancelar
+modules-heading-off = Antes de desligar
+modules-heading-on = Antes de ligar
+modules-kept = Nada é apagado. As cópias de segurança e as regras de quanto tempo os dados ficam continuam como antes.
+modules-switched-off = O módulo “{ $module }” está desligado.
+modules-switched-on = O módulo “{ $module }” está ligado.
+modules-error-stale = Alguém ligou ou desligou este módulo depois que você abriu a página. Veja como ele está agora e decida de novo.
+modules-error-already-on = Este módulo já estava ligado.
+modules-error-already-off = Este módulo já estava desligado.
+trail-modules-off = Módulo “{ $module }” desligado
+trail-modules-on = Módulo “{ $module }” ligado
+module-repository = Repositório digital
+module-repository-about = Os arquivos que a biblioteca guarda ou publica, como teses, fotografias e documentos.
+module-repository-off = { $published ->
+        [0] Nenhum depósito publicado sai do portal.
+        [one] 1 depósito publicado sai do portal, com seus arquivos, e o endereço dele deixa de responder.
+       *[other] { $published } depósitos publicados saem do portal, com seus arquivos, e os endereços deles deixam de responder.
+    }
+module-repository-on = { $published ->
+        [0] Não há depósito publicado para mostrar no portal.
+        [one] 1 depósito publicado volta ao portal, com seus arquivos, no endereço que tinha.
+       *[other] { $published } depósitos publicados voltam ao portal, com seus arquivos, nos endereços que tinham.
+    }
+module-repository-holds = Ao todo, o repositório guarda { $drafts ->
+        [one] 1 rascunho
+       *[other] { $drafts } rascunhos
+    } e { $files ->
+        [one] 1 arquivo
+       *[other] { $files } arquivos
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 registro também sai do portal, porque o público não tem mais nada para usar nele.
+       *[other] { $records } registros também saem do portal, porque o público não tem mais nada para usar neles.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 registro volta ao portal com o seu depósito.
+       *[other] { $records } registros voltam ao portal com os seus depósitos.
+    }
+
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos
 harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
@@ -12495,6 +12607,19 @@ harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira
 harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
 harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
 harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
+harvest-items-title = Exemplares na coleta
+choice-harvest-items = Enviar os exemplares junto com os registros que outros catálogos coletam?
+choice-harvest-items-search = coleta, oai, oai-pmh, exemplares, catálogo coletivo, compartilhar, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = Não: sai só a descrição de cada título
+harvest-items-yes = Sim: também cada exemplar que o público vê, com código de barras, unidade, localização, número de chamada, situação e nota pública. Nunca a nota da equipe, o preço nem quem vendeu ou doou
+harvest-items-records = { $count ->
+    [0] Nenhum registro do OPAC tem exemplares agora.
+    [one] 1 registro do OPAC tem exemplares agora.
+   *[other] { $count } registros do OPAC têm exemplares agora.
+}
+harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
+harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê
@@ -14634,6 +14759,7 @@ basket-error-uncertain-price = O preço de uma linha está marcado como incerto.
 basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
 basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
 basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
+basket-error-has-documents = Uma cesta com documentos não é apagada. Apague antes os documentos, na página Documentos da cesta.
 invoice-error-number-missing = A nota fiscal precisa de um número.
 invoice-error-number-too-long = O número da nota fiscal tem de 1 a 100 caracteres.
 invoice-error-already-closed = Esta nota fiscal já está fechada.
@@ -14652,6 +14778,7 @@ invoice-error-merge-too-many = Junte no máximo 100 notas fiscais numa só de ca
 invoice-error-merge-vendors = As notas fiscais a juntar precisam ser todas do mesmo fornecedor.
 invoice-error-merge-states = As notas fiscais a juntar precisam estar todas abertas ou todas fechadas.
 invoice-error-has-lines = Uma nota fiscal com linhas recebidas não é apagada.
+invoice-error-has-documents = Uma nota fiscal com documentos não é apagada. Apague antes os documentos, na página Documentos da nota.
 invoice-merge-title = Juntar notas fiscais
 invoice-merge-kept = Mantida
 invoice-merge-keep = Manter esta
@@ -15115,6 +15242,39 @@ order-sheet-format-tab = Texto separado por tabulações (.tsv)
 order-sheet-download = Baixar a planilha
 order-sheet-yes = Sim
 order-sheet-no = Não
+purchase-files-link = { $count ->
+    [0] Documentos
+   *[other] Documentos ({ $count })
+}
+purchase-files-title = Documentos da compra
+purchase-files-back-invoice = Voltar à nota fiscal { $number }
+purchase-files-none = Nenhum documento ainda.
+purchase-files-name = Documento
+purchase-files-what = O que é
+purchase-files-size = Tamanho
+purchase-files-added = Anexado em
+purchase-files-new = Anexar um documento
+purchase-files-hint = Até 20 MB: PDF, imagem (PNG, JPEG, TIFF), documento de texto ou planilha (Word, Excel, OpenDocument), CSV, texto simples, XML ou assinatura digital (P7S). Só a equipe que abre esta página pode baixar; ele nunca aparece no OPAC.
+purchase-files-file = Arquivo
+purchase-files-description = O que é (opcional)
+purchase-files-attach = Anexar
+purchase-files-attached = Documento anexado.
+purchase-files-detached = Documento apagado.
+purchase-files-delete = Apagar
+purchase-files-delete-one = Apagar { $name }
+purchase-files-delete-warning = O documento sai desta página de vez. O registro dele no Histórico fica, sem o nome do arquivo.
+purchase-files-delete-confirm = Apagar este documento
+purchase-files-error-owner = Esta cesta ou nota fiscal não existe mais.
+purchase-files-error-unknown = Este documento não está mais aqui. Alguém pode já tê-lo apagado.
+purchase-files-error-empty = Nenhum arquivo foi enviado, ou o arquivo está vazio. Escolha o arquivo e envie de novo.
+purchase-files-error-too-large = O arquivo passa de 20 MB. Salve em um tamanho menor, ou divida, e envie de novo.
+purchase-files-error-type = Este tipo de arquivo não é aceito. Envie um PDF, uma imagem, um documento de texto, uma planilha, um XML ou uma assinatura digital.
+purchase-files-error-content = O conteúdo do arquivo não é o que o nome diz. Abra no programa de onde ele veio, salve de novo e envie.
+purchase-files-error-description = A descrição aceita até 255 caracteres, em uma linha.
+purchase-files-error-too-many = Há 100 documentos aqui, que é o limite. Apague um antes de anexar outro.
+purchase-files-error-already-here = Este mesmo arquivo já está na lista.
+purchase-files-error-no-room = O disco do servidor não tem espaço para o arquivo. Avise quem cuida do servidor.
+purchase-files-error-damaged = O arquivo guardado no servidor sumiu ou está danificado. Avise quem cuida do servidor: ele pode voltar de um backup.
 order-sheet-back-title = Trazer a planilha de volta
 order-sheet-back-file-title = Escolha o arquivo
 order-sheet-back-other = Trazer outro arquivo

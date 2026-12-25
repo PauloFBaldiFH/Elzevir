@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Which modules the library switched on or off, on SQLite
+//! (docs/specs/operations/modules.md, items 21 to 28).
+
+use std::sync::PoisonError;
+
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::modules::{
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleSwitches,
+    ModuleUse, RepositoryUse,
+};
+use elzevir_app::staff::StaffId;
+use elzevir_data::module::{MODULES, Module};
+use rusqlite::{Connection, OptionalExtension as _, params};
+
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+/// Sets `switches` as the database says.
+pub(crate) fn load(connection: &Connection, switches: &ModuleSwitches) -> rusqlite::Result<()> {
+    for state in read(connection)? {
+        switches.set(state.module, state.on);
+    }
+    Ok(())
+}
+
+fn read(connection: &Connection) -> rusqlite::Result<Vec<ModuleState>> {
+    MODULES
+        .iter()
+        .map(|info| {
+            let kept = connection
+                .prepare_cached("SELECT is_on, row_version FROM module_settings WHERE module = ?1")?
+                .query_row([info.key], |row| Ok((row.get(0)?, row.get(1)?)))
+                .optional()?;
+            let (on, row_version) = kept.unwrap_or((info.starts_on, 0));
+            Ok(ModuleState {
+                module: info.module,
+                on,
+                row_version,
+            })
+        })
+        .collect()
+}
+
+/// Applies a change of a module.
+pub(crate) fn apply(
+    tx: &WriteTx<'_>,
+    command: &ModuleCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let ModuleCommand::Switch {
+        module,
+        on,
+        row_version,
+    } = *command;
+    let connection = tx.connection();
+    let refused = |refusal| Err(CommandFailed::Rejected(WriteRefusal::Modules(refusal)));
+    let kept = read(connection)
+        .map_err(StoreError::from)?
+        .into_iter()
+        .find(|state| state.module == module);
+    if kept.is_none_or(|kept| kept.row_version != row_version) {
+        return refused(ModuleRefusal::Stale);
+    }
+    if kept.is_some_and(|kept| kept.on == on) {
+        return refused(ModuleRefusal::Already { on });
+    }
+    let write = || {
+        connection.execute(
+            "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
+             ON CONFLICT (module) DO UPDATE
+             SET is_on = excluded.is_on, row_version = row_version + 1",
+            params![module.info().key, on],
+        )
+    };
+    match module {
+        Module::Repository => {
+            crate::opac_rules::with_records_turned(connection, write)?;
+            // The harvesters read again the records whose deposit comes or goes (item 28).
+            connection.execute(
+                "UPDATE instance_datestamps SET changed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                 WHERE instance_id IN (
+                     SELECT instance_id FROM repo_deposits WHERE state = 'published')",
+                [],
+            )
+        }
+    }
+    .map_err(StoreError::from)?;
+    Ok(WriteOutput::Modules)
+}
+
+/// A `count(*)`, never negative.
+fn counted(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<u64> {
+    row.get::<_, i64>(column)
+        .map(|count| u64::try_from(count).unwrap_or(0))
+}
+
+/// What the library keeps in its repository. The records that the portal shows only for
+/// their deposit are the ones the view hides with the repository off and shows with it on,
+/// so the preview cannot say other than what switching does.
+fn repository(connection: &Connection) -> rusqlite::Result<RepositoryUse> {
+    let view = crate::opac_rules::view(connection, "opac_hidden_instances")?;
+    let hidden = |on: bool| -> rusqlite::Result<u64> {
+        connection.query_row(
+            &format!(
+                "WITH module_settings (module, is_on) AS (SELECT 'repository', ?1),
+                 opac_hidden_items (id) AS MATERIALIZED (
+                     SELECT id FROM main.opac_hidden_items)
+                 SELECT count(*) FROM ({view})"
+            ),
+            [on],
+            |row| counted(row, 0),
+        )
+    };
+    let only_for_deposit = hidden(false)?.saturating_sub(hidden(true)?);
+    connection.query_row(
+        "SELECT (SELECT count(*) FROM repo_deposits WHERE state = 'published'),
+                (SELECT count(*) FROM repo_deposits WHERE state = 'draft'),
+                (SELECT count(*) FROM repo_files)",
+        [],
+        |row| {
+            Ok(RepositoryUse {
+                published: counted(row, 0)?,
+                drafts: counted(row, 1)?,
+                files: counted(row, 2)?,
+                only_for_deposit,
+            })
+        },
+    )
+}
+
+fn unavailable(error: &rusqlite::Error) -> ModuleError {
+    ModuleError::Unavailable(error.to_string())
+}
+
+impl ModuleSettings for ElzevirStore {
+    fn modules(&self) -> Result<Vec<ModuleState>, ModuleError> {
+        self.readers().read(read).map_err(|e| unavailable(&e))
+    }
+
+    fn use_of(&self, module: Module) -> Result<ModuleUse, ModuleError> {
+        match module {
+            Module::Repository => self
+                .readers()
+                .read(repository)
+                .map(ModuleUse::Repository)
+                .map_err(|e| unavailable(&e)),
+        }
+    }
+
+    fn change_module(&self, actor: StaffId, command: ModuleCommand) -> Result<(), ModuleError> {
+        // One at a time from the queue to the switches in memory, so that the last one
+        // committed is the last one they are set to.
+        let _turn = self
+            .switching
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let ModuleCommand::Switch { module, on, .. } = command;
+        let pending = self
+            .submit_as(actor.0, WriteCommand::Modules(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => ModuleError::Busy,
+                SubmitError::Closed => ModuleError::Unavailable(error.to_string()),
+            })?;
+        match pending.wait() {
+            // Only what is committed changes what pages and commands ask.
+            Ok(_) => {
+                self.module_switches().set(module, on);
+                Ok(())
+            }
+            Err(CommandFailed::Rejected(WriteRefusal::Modules(refusal))) => Err(refusal.into()),
+            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => Err(ModuleError::Denied),
+            Err(failure) => Err(ModuleError::Unavailable(failure.to_string())),
+        }
+    }
+}

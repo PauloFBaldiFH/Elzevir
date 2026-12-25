@@ -165,6 +165,19 @@ fn note(text: String, kind: Kind) -> Statement {
     }
 }
 
+/// Whether `statement` is a note only the staff may read, whatever shape it came in.
+#[must_use]
+pub fn is_staff_note(statement: &Statement) -> bool {
+    let Value::Resource(note) = &statement.value else {
+        return false;
+    };
+    statement.property == "note"
+        && note.statements.iter().any(|nested| {
+            nested.property == "noteType"
+                && matches!(&nested.value, Value::Literal { text, .. } if text == STAFF_NOTE_TYPE)
+        })
+}
+
 /// The kind of `statement`: a `bf:Note` with no type is public, one typed "internal" is
 /// the staff note, anything else is neither.
 fn kind(statement: &Statement) -> Option<Kind> {
