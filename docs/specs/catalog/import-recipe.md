@@ -597,6 +597,27 @@ member.
     rows would read the million rows again
     ([measurements](../../evidence/import-v4/scale/README.md)).
 
+## When something fails
+
+What a library can count on while a recipe is being written (6c). Each line
+has a test in `crates/elzevir/tests/import_recipe_operation_cli.rs`.
+
+1. **The command or the machine stops in the middle of a page.** A page is
+   one transaction with its cursor, so it is whole or absent. The next
+   review starts at the first row that was not written. Nothing is written
+   twice.
+2. **The disk fills up.** The page is refused and nothing of it is written.
+   With room again, the same review can be confirmed.
+3. **An older backup is restored in the same library.** The staged set is
+   not part of a backup and stays where it was, and the cursor goes back
+   with the catalog. The import goes on from the page the backup had.
+4. **The backup is restored on another machine.** The staged set is not
+   there. Staging the same files again makes a set with another number, and
+   its pages start from the first. Titles already in the backup are
+   recognized by their keys and counted as `imported`, so the pages only
+   write what is missing. The origin has to be written the same way, since
+   it is part of a title's identity.
+
 ## Writing items
 
 Step 4n, increment 1, writes the Items of a version 2 recipe with their

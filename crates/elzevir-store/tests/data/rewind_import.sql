@@ -1,15 +1,40 @@
--- Undo migration 367 (the choices about the fees of loans).
+-- Undo migration 372 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
--- Undo migration 366 (the choices about the fees of holds).
+-- Undo migration 371 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
--- Undo migration 365 (the fields of an Item a limited account changes).
+-- Undo migration 370 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
--- Undo migration 364 (holds on several titles or Items in one step).
+-- Undo migration 369 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
+-- Undo migration 368 (the documents of purchases).
+DROP TABLE purchase_files;
+-- Undo migration 367 (its column goes with `catalog_settings` below).
+DROP TRIGGER harvest_items_changed;
+-- Undo migration 366 (the reports that answer by address).
+DROP TABLE report_answers;
+DROP TABLE report_keys;
+DROP TABLE report_addresses;
+-- Undo migration 365 (the Works with no Instance, in an index of their own).
+DROP TRIGGER lone_work_contributor_renamed;
+DROP TRIGGER lone_work_contributor_removed;
+DROP TRIGGER lone_work_contributor_changed;
+DROP TRIGGER lone_work_contributor_added;
+DROP TRIGGER lone_work_instance_moved;
+DROP TRIGGER lone_work_last_instance;
+DROP TRIGGER lone_work_first_instance;
+DROP TRIGGER lone_work_removed;
+DROP TRIGGER lone_work_retitled;
+DROP TRIGGER lone_work_stored;
+DROP TABLE lone_work_changes;
+-- Undo migration 364 (which modules the library switched). The view stands empty until the
+-- migration makes it again: the triggers that read it must find one.
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP TABLE IF EXISTS module_settings;
+CREATE VIEW opac_hidden_instances (id) AS SELECT NULL WHERE 0;
 -- Undo migration 363 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;

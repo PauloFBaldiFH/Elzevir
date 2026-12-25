@@ -640,7 +640,7 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 5d and 5e, blocked | Biblioteca Fácil, and ISIS and PHL. No reader until there is a sample without personal data, its layout and version, and totals from the system itself. |
 | 6a, merged | The tables of a database dump as the source of a recipe, without a script outside the product. Four deliveries, 6a.1 to 6a.4, under [ADR 0047](../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo, 2026-12-25). |
 | 6b, done | Scale: rehearsal, writing, resuming and undoing measured at 1,000, 100,000 and 1,000,000 rows, and what is slow corrected. Includes the desk's wait during an import, about 0.9 s at the 95th percentile against a budget of 50 ms ([T-MED-01](../performance/t-med-01-writer-queue.md)), now 44 ms. [Measurements](../evidence/import-v4/scale/README.md). |
-| 6c | Operation: full disk, a stop in the middle and a restored backup, tested, and a guide. Removal of idle batches and undoing an import of records already exist. |
+| 6c, done | Operation: full disk, a stop in the middle and a restored backup, tested, and a [guide](../import-from-another-system.md). Removal of idle batches and undoing an import of records already exist. |
 | 6d | Authorized pilot with one library's copy, on Paulo's machine or the oracle VM, with reports free of personal data. Paulo names the library and gets its authorization. Exit N4. |
 | 6e | Optional AI that proposes a reviewable recipe from column names and counts. Decided after the pilot. |
 
@@ -1318,7 +1318,7 @@ Koha migration, pull request slices, and lane:
 
 | # | Koha migration | Pull requests | Database migration |
 |---|---|---|---|
-| `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router ([modules.md](../specs/operations/modules.md)); writer, exports, and filters (tasks, reports, and the API enter the registry with the first module that has them, item 20 of the specification); switch screen, refusals, and the repository moved | One |
+| `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router ([modules.md](../specs/operations/modules.md)); writer, exports, and filters (tasks, reports, and the API enter the registry with the first module that has them, item 20 of the specification); switch screen with its History, the portal and the harvesters following the choice; on `main` with the third. The refusal for open obligations enters with the first module that has one | One |
 | `W6-02` | None. The report says how many lines wait in Koha's queue | 3: lines and both files; applying and contradictions; screens and scenarios | One |
 | `W7-02` | `cash_registers`, `cash_register_actions` as sessions "not counted", `accountlines.register_id` | 4: registers and sessions; the line and what is expected; closing and movements; report and switch | One |
 | `W6-01` | `courses`, `course_instructors`, `course_items`, `course_reserves`, with the **stored** values as the Item's own | 5: overlay and scenarios; courses and lists; OPAC and API; end and counts; switch | One |

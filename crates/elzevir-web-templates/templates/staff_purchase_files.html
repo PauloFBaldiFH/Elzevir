@@ -1,0 +1,41 @@
+{# The documents of a basket or an invoice (docs/specs/acquisitions/purchase-documents.md). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("purchase-files-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="{{ page }}">{{ back }}</a></p>
+<h1>{{ t.get("purchase-files-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}"{% if !notice.refused %} tabindex="-1" autofocus{% endif %}>{{ notice.text }}</p>{% endif %}
+{% if rows.is_empty() %}<p class="currency-empty">{{ t.get("purchase-files-none") }}</p>{% else %}
+<table class="currency-table basket-line-table">
+  <thead><tr><th scope="col">{{ t.get("purchase-files-name") }}</th><th scope="col">{{ t.get("purchase-files-what") }}</th><th scope="col">{{ t.get("purchase-files-size") }}</th><th scope="col">{{ t.get("purchase-files-added") }}</th>{% if changes %}<th scope="col">{{ t.get("purchase-files-delete") }}</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}" download>{{ row.name }}</a></th><td data-label="{{ t.get("purchase-files-what") }}">{{ row.description }}</td><td data-label="{{ t.get("purchase-files-size") }}">{{ row.size }}</td><td data-label="{{ t.get("purchase-files-added") }}">{{ row.added }}{% if !row.added_by.is_empty() %}, {{ row.added_by }}{% endif %}</td>{% if changes %}<td data-label="{{ t.get("purchase-files-delete") }}">
+    <details class="content-remove">
+      <summary aria-label="{{ t.get_with("purchase-files-delete-one", "name", row.name) }}">{{ t.get("purchase-files-delete") }}</summary>
+      <form method="post" action="{{ row.href }}/apagar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p>{{ t.get("purchase-files-delete-warning") }}</p>
+        <button type="submit" class="danger">{{ t.get("purchase-files-delete-confirm") }}</button>
+      </form>
+    </details></td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if changes %}
+{% if full %}<p class="form-hint">{{ t.get("purchase-files-error-too-many") }}</p>{% else %}
+<form class="currency-form basket-form" method="post" enctype="multipart/form-data" action="{{ action }}" aria-labelledby="purchase-files-new-title">
+  <h2 id="purchase-files-new-title">{{ t.get("purchase-files-new") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p class="form-hint" id="purchase-files-hint">{{ t.get("purchase-files-hint") }}</p>
+  <div class="currency-fields vendor-fields">
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("purchase-files-file") }}</span><input type="file" name="file" required accept="{{ types }}" aria-describedby="purchase-files-hint"{% if let Some(notice) = notice %}{% if notice.refused %} autofocus{% endif %}{% else %} autofocus{% endif %}></label>
+    <label class="currency-field vendor-notes-field"><span>{{ t.get("purchase-files-description") }}</span><input type="text" name="descricao" maxlength="255" autocomplete="off" value="{{ description }}"></label>
+  </div>
+  <div class="currency-buttons"><button type="submit">{{ t.get("purchase-files-attach") }}</button></div>
+</form>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

@@ -383,6 +383,7 @@ where
                 }
                 Effect::ReindexSubscription(_)
                 | Effect::ReindexAuthority(_)
+                | Effect::ReindexLoneWork(_)
                 | Effect::ReindexPages
                 | Effect::Other => {}
             }

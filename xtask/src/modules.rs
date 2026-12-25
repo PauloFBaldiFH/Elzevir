@@ -150,21 +150,28 @@ pub(crate) fn generate(modules: &[Module], header: &str) -> Result<String, Strin
             .map_err(|e| e.to_string())?;
     }
     out.push_str(
-        "}\n\n/// Every module, in the order of the registry.\n\
-         pub static MODULES: &[ModuleInfo] = &[\n",
+        "}\n\nimpl Module {\n    /// What the registry declares of it.\n    #[must_use]\n    \
+         pub const fn info(self) -> &'static ModuleInfo {\n        match self {\n",
     );
     for module in modules {
         writeln!(
             out,
-            "    ModuleInfo {{ module: Module::{}, key: {:?}, starts_on: {}, hub: {:?}, routes: &{:?}, commands: &{:?} }},",
-            module.variant(),
+            "            Self::{variant} => &ModuleInfo {{ module: Self::{variant}, key: {:?}, starts_on: {}, hub: {:?}, routes: &{:?}, commands: &{:?} }},",
             module.key,
             module.starts_on,
             module.hub,
             module.routes,
             module.commands,
+            variant = module.variant(),
         )
         .map_err(|e| e.to_string())?;
+    }
+    out.push_str(
+        "        }\n    }\n}\n\n/// Every module, in the order of the registry.\n\
+         pub static MODULES: &[ModuleInfo] = &[\n",
+    );
+    for module in modules {
+        writeln!(out, "    *Module::{}.info(),", module.variant()).map_err(|e| e.to_string())?;
     }
     out.push_str("];\n");
     Ok(out)
@@ -288,8 +295,7 @@ mod tests {
         assert!(found.is_empty(), "{found:?}");
         let table = generate(&modules, "").unwrap();
         assert!(
-            table
-                .contains("module: Module::HomeDelivery, key: \"home_delivery\", starts_on: false")
+            table.contains("module: Self::HomeDelivery, key: \"home_delivery\", starts_on: false")
         );
     }
 

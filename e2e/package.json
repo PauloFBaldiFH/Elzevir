@@ -55,6 +55,7 @@
     "opac-cite": "node opac-cite.mjs",
     "visitor-language": "node visitor-language.mjs",
     "opac-rules": "node opac-rules.mjs",
+    "modules": "node modules.mjs",
     "quality-marks": "node quality-marks.mjs",
     "record-defaults": "node record-defaults.mjs",
     "desk-record": "node desk-record.mjs",
