@@ -7749,6 +7749,26 @@ import-pg-empty = Empty fields
 import-pg-large-objects = Large objects not read
 import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
+import-dump-file = Database dump
+import-dump-open = See the tables of the dump
+import-dump-help = A database dump has many tables in one file. Choose the tables that a recipe will read. Only names and row counts are shown, never what is in the rows.
+import-dump-title = Tables of the dump
+import-dump-choose-help = Mark the tables you want. Under each one, mark the columns that should stay out, such as passwords and images. The chosen tables become a new source set, and the dump stays as it is.
+import-dump-total = Tables in the dump: { $count }
+import-dump-leave-out = Columns to leave out
+import-dump-columns = Columns: { $count }
+import-dump-partial = missing in some rows, so it has to stay out
+import-dump-unnamed = The dump does not say the names of its columns, so it cannot be used.
+import-dump-empty = This dump has no table.
+import-dump-stage = Make a source set with these tables
+import-dump-choose = No table was marked. Mark at least one.
+import-dump-too-many = A source set takes up to 64 tables. Mark fewer, and make another set with the rest.
+import-dump-refused = The set was not made, and what you marked is still here. The details say which table, column and row were refused. Next: mark that column to stay out, or take the table off.
+import-dump-unread = The tables of this file could not be read. The details say where the reading stopped. Next: check that the file is a PostgreSQL or MySQL dump, and bring it again if it is cut short.
+import-dump-kept = The dump is still stored
+import-dump-kept-help = Its chosen tables are in this set now. If you need no other table, you can delete the set that holds the dump, with these files:
+import-dump-remove = Delete the dump
+
 import-source-set = Source set
 import-source-files = Files from the same source installation
 import-source-stage = Stage source set

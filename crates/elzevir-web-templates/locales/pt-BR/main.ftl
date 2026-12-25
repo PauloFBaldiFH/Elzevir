@@ -6159,6 +6159,26 @@ import-pg-empty = Campos vazios
 import-pg-large-objects = Objetos grandes não lidos
 import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
+import-dump-file = Dump de banco de dados
+import-dump-open = Ver as tabelas do dump
+import-dump-help = Um dump de banco de dados tem muitas tabelas em um só arquivo. Escolha as tabelas que a receita vai ler. Só aparecem nomes e contagens de linhas, nunca o que está nas linhas.
+import-dump-title = Tabelas do dump
+import-dump-choose-help = Marque as tabelas que você quer. Em cada uma, marque as colunas que devem ficar de fora, como senhas e imagens. As tabelas escolhidas viram um novo conjunto de fontes, e o dump continua como está.
+import-dump-total = Tabelas no dump: { $count }
+import-dump-leave-out = Colunas que ficam de fora
+import-dump-columns = Colunas: { $count }
+import-dump-partial = falta em algumas linhas, por isso precisa ficar de fora
+import-dump-unnamed = O dump não diz os nomes das colunas desta tabela, por isso ela não pode ser usada.
+import-dump-empty = Este dump não tem tabelas.
+import-dump-stage = Criar conjunto de fontes com estas tabelas
+import-dump-choose = Nenhuma tabela foi marcada. Marque pelo menos uma.
+import-dump-too-many = Um conjunto de fontes aceita até 64 tabelas. Marque menos e crie outro conjunto com as restantes.
+import-dump-refused = O conjunto não foi criado, e o que você marcou continua aqui. Os detalhes dizem que tabela, coluna e linha foram recusadas. A seguir: marque essa coluna para ficar de fora ou desmarque a tabela.
+import-dump-unread = Não foi possível ler as tabelas deste arquivo. Os detalhes dizem onde a leitura parou. A seguir: confira se o arquivo é um dump do PostgreSQL ou do MySQL e traga-o de novo se estiver cortado.
+import-dump-kept = O dump ainda está guardado
+import-dump-kept-help = As tabelas escolhidas já estão neste conjunto. Se você não precisa de outra tabela, pode apagar o conjunto que guarda o dump, com estes arquivos:
+import-dump-remove = Apagar o dump
+
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
 import-source-stage = Preparar conjunto de fontes
