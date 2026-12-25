@@ -9,9 +9,11 @@ use std::io::BufRead;
 
 mod projection;
 mod snapshot;
+mod tables;
 pub use projection::MariaDbColumn;
 pub(crate) use projection::{MariaDbColumns, read_rows};
 use projection::{RowLayout, Selection};
+pub(crate) use tables::{SelectedTable, dump_tables, write_tables};
 
 #[derive(Default, Serialize)]
 /// Rows and distinct layouts observed in one source table.
@@ -155,6 +157,8 @@ fn insert<R: BufRead>(
     let word = lex.keyword()?;
     if word == "ignore" && selection.is_none() {
         lex.word("into")?;
+    } else if word == "ignore" {
+        return Err(lex.syntax("INSERT IGNORE can drop rows, so its rows are not read"));
     } else if word != "into" {
         return Err(lex.syntax("expected INTO"));
     }
@@ -202,7 +206,12 @@ fn insert<R: BufRead>(
         .get_mut(index)
         .ok_or_else(|| lex.syntax("missing layout"))?;
     loop {
-        tuple(lex, layout, selection.is_some(), selected.as_mut())?;
+        if let Err(error) = tuple(lex, layout, selection.is_some(), selected.as_mut()) {
+            if let (Some(project), Some(row)) = (selection.as_mut(), selected.as_ref()) {
+                project.unreadable = row.reading.map(|slot| (row.binding, slot));
+            }
+            return Err(error);
+        }
         if let (Some(project), Some(row)) = (selection.as_mut(), selected.as_mut()) {
             (project.visit)(row.binding, &mut row.cells).map_err(|problem| lex.error(problem))?;
         }
@@ -260,8 +269,8 @@ fn tuple<R: BufRead>(
             return Err(lex.error(DumpProblem::Limit("tuple width")));
         }
         if let Some(cell) = selected.as_deref_mut().and_then(|row| {
-            let slot = row.positions.iter().position(|p| *p == width - 1)?;
-            row.cells.get_mut(slot)
+            row.reading = row.positions.iter().position(|p| *p == width - 1);
+            row.cells.get_mut(row.reading?)
         }) {
             if lex.head()? == Some(b'_') {
                 let charset = lex.keyword()?;

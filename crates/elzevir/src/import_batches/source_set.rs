@@ -62,6 +62,7 @@ pub(super) fn capture(
             sha256,
             format,
             duplicate_of,
+            extraction: None,
         });
         offset += bytes;
     }

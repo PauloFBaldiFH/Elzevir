@@ -12,21 +12,25 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::draft_lines::{Completeness, DraftLines, LineRecord, LinesChanged, Part};
 use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftQueryError, DraftSource, DraftSummary,
-    MAX_DRAFT_PAGE, SourceOutcome, SourceResult, TypedQuery,
+    MAX_DRAFT_PAGE, SourceOutcome, SourceResult, TypedQuery, approved,
 };
+use elzevir_app::duplicates::Sources;
+use elzevir_app::in_library::{InLibrary, Tie, in_library};
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::{Misconfigured, PauseReason};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{
-    DraftAnswer, DraftLine, DraftOutcome, I18n, JoinedLine, JoinedLines, JoinedRecord,
+    DraftAnswer, DraftLine, DraftOutcome, I18n, JoinedLine, JoinedLines, JoinedRecord, LibraryNote,
+    LibraryOffer,
 };
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::content_history::saved_text;
+use crate::editing::family_page;
 use crate::security::random_token;
 use crate::source_stream::{Asker, told};
 use crate::staff::current_session;
@@ -93,9 +97,8 @@ impl Drafts {
         Some(key)
     }
 
-    /// Joins the drafts of one answer to the lines of the search `key`: what changed, for
-    /// the page.
-    fn join(&self, t: &I18n, key: &str, answer: &Answered, found: Vec<Draft>) -> JoinedLines {
+    /// Joins the drafts of one answer to the lines of the search `key`: what changed.
+    fn join(&self, key: &str, answer: &Answered, found: Vec<Draft>) -> LinesChanged {
         let server = (answer.server, answer.name.as_str());
         let records = found
             .into_iter()
@@ -110,7 +113,7 @@ impl Drafts {
             .iter_mut()
             .find(|search| search.key == key)
             .map(|search| search.lines.join(records, instead_of));
-        joined_lines(t, key, changed.unwrap_or_default())
+        changed.unwrap_or_default()
     }
 
     /// The servers `staff` asks, without adding results to the approval queue.
@@ -259,11 +262,17 @@ pub(crate) async fn answer(
                 page,
                 again,
             };
-            let zone = &state.inner.config.time_zone;
             let search = drafts.search(&params.search);
-            let (outcome, joined) =
-                in_lines(&drafts, (t, zone), search.as_deref(), &from, result.outcome);
-            render(&DraftAnswer { t, outcome, joined })
+            let own = state.clone();
+            // The lines ask the library what it has.
+            let answered = tokio::task::spawn_blocking(move || {
+                in_lines(&own, &drafts, search.as_deref(), &from, result.outcome)
+            })
+            .await;
+            match answered {
+                Ok((outcome, joined)) => render(&DraftAnswer { t, outcome, joined }),
+                Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }
         }
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -289,7 +298,7 @@ pub(crate) async fn search(
         Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
     };
     let source = drafts.of(operator.id);
-    let zone = state.inner.config.time_zone.clone();
+    let own = state.clone();
     let names: HashMap<ServerId, String> = source
         .sources()
         .into_iter()
@@ -303,14 +312,14 @@ pub(crate) async fn search(
             operator,
         },
         move |stop, hear| source.search_each(&query, 1, stop, hear),
-        move |t, server, outcome| {
+        move |_, server, outcome| {
             let from = Answered {
                 server,
                 name: names.get(&server).cloned().unwrap_or_default(),
                 page: 1,
                 again: false,
             };
-            in_lines(&drafts, (t, &zone), search.as_deref(), &from, outcome)
+            in_lines(&own, &drafts, search.as_deref(), &from, outcome)
         },
     )
 }
@@ -354,23 +363,33 @@ async fn result(
 /// The station's view of an answer whose drafts join the lines of the search `key`, and
 /// what changed in the lines. Without a search they stay with the answer.
 fn in_lines(
+    state: &AppState,
     drafts: &Drafts,
-    words: (&I18n, &TimeZone),
     key: Option<&str>,
     from: &Answered,
     mut outcome: SourceOutcome,
 ) -> (DraftOutcome, Option<JoinedLines>) {
+    let words = (&state.inner.i18n, &state.inner.config.time_zone);
     let joined = match (&mut outcome, key) {
         (SourceOutcome::Found { drafts: found, .. }, Some(key)) => {
-            Some(drafts.join(words.0, key, from, std::mem::take(found)))
+            let changed = drafts.join(key, from, std::mem::take(found));
+            Some(joined_lines(words.0, key, changed, |record| {
+                library_notes(state, drafts, record)
+            }))
         }
         _ => None,
     };
     (shown(drafts, words, outcome, from.page), joined)
 }
 
-/// The changed lines, in the operator's words.
-fn joined_lines(t: &I18n, search: &str, changed: LinesChanged) -> JoinedLines {
+/// The changed lines, in the operator's words, with what `library` says of the record that
+/// represents each one.
+fn joined_lines(
+    t: &I18n,
+    search: &str,
+    changed: LinesChanged,
+    library: impl Fn(&LineRecord) -> Vec<LibraryNote>,
+) -> JoinedLines {
     let id = |number: usize| format!("{search}-{number}");
     let lines = changed.lines.iter().filter_map(|line| {
         let count = |many: usize| u64::try_from(many).unwrap_or(u64::MAX);
@@ -383,6 +402,7 @@ fn joined_lines(t: &I18n, search: &str, changed: LinesChanged) -> JoinedLines {
             id: id(line.number),
             points: best.completeness.points(),
             best: joined_record(t, best),
+            library: library(best),
             others: line
                 .others()
                 .iter()
@@ -395,6 +415,66 @@ fn joined_lines(t: &I18n, search: &str, changed: LinesChanged) -> JoinedLines {
         search: search.to_owned(),
         lines: lines.collect(),
         gone: changed.gone.into_iter().map(id).collect(),
+    }
+}
+
+/// What the library has of `record` (items 26 to 28). A look-up that fails says nothing:
+/// it is a suggestion, and never stands in the way.
+fn library_notes(state: &AppState, drafts: &Drafts, record: &LineRecord) -> Vec<LibraryNote> {
+    let sources = Sources {
+        listing: &*state.inner.staff_ports.listing,
+        index: &*state.inner.opac.index,
+        catalog: &*state.inner.opac.catalog,
+    };
+    drafts
+        .kept(&record.key)
+        .and_then(|draft| approved(&draft).ok())
+        .and_then(|record| in_library(sources, &record).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(library_note)
+        .collect()
+}
+
+fn library_note(found: InLibrary) -> LibraryNote {
+    let work = found.work.id.0;
+    let (why_key, offer) = match found.tie {
+        Tie::SameInstance => ("draft-tie-instance", None),
+        Tie::SameWork => (
+            "draft-tie-work",
+            Some(LibraryOffer::Instance { work, likely: true }),
+        ),
+        Tie::LanguageUnsaid => (
+            "draft-tie-language-unsaid",
+            Some(LibraryOffer::Instance {
+                work,
+                likely: false,
+            }),
+        ),
+        Tie::OtherLanguage => (
+            "draft-tie-language",
+            Some(LibraryOffer::Expression {
+                beside: found.instance.0,
+            }),
+        ),
+        Tie::TitleOnly => (
+            "draft-tie-title",
+            Some(LibraryOffer::Instance {
+                work,
+                likely: false,
+            }),
+        ),
+    };
+    LibraryNote {
+        why_key,
+        title: found.title,
+        details: [found.work.agent, found.date]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · "),
+        page: family_page(found.work.family),
+        offer,
     }
 }
 
