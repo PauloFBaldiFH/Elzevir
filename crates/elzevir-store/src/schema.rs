@@ -1483,6 +1483,8 @@ const MIGRATIONS: &[&str] = &[
     // 367: the choice of sending the Items to who harvests (oai-pmh.md, items 15a and 15b),
     // a column and a trigger added by `harvest_items::migrate` when missing.
     "",
+    // 368: the documents of a purchase (purchase-documents.md).
+    include_str!("purchase_files.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -27,6 +27,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::pending::{CirculationPending, PendingCounts, PendingReader};
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, RuleRestriction};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::checkout::Impossible;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -613,7 +614,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
         (Some("ana@example.org"), "Silva", "Central")
     );
     // The print screen sees Bia's, with no e-mail address.
-    let printed = library.store.pending_prints(10).unwrap();
+    let printed = library.store.pending_prints(StaffId(0), 10).unwrap();
     assert_eq!(printed.len(), 1);
     assert_eq!(printed[0].to, None);
     assert_eq!(printed[0].items[0].barcode, "0003");
@@ -626,7 +627,12 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     assert_eq!(barcodes, ["0001", "0002"]);
     assert_eq!(notice.items[0].title, "Dom Casmurro");
     // The staff home counts the desk's work at a time, naming no patron.
-    let counts = |day| library.store.pending(at(day).timestamp(), None).unwrap();
+    let counts = |day| {
+        library
+            .store
+            .pending(StaffId(0), at(day).timestamp(), None)
+            .unwrap()
+    };
     assert_eq!(
         counts("2026-11-19"),
         PendingCounts {
@@ -642,6 +648,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     let work = library
         .store
         .circulation_work(
+            StaffId(0),
             &"2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -650,7 +657,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
         .unwrap();
     assert_eq!(
         work.notices_to_print,
-        u64::try_from(library.store.pending_prints(10).unwrap().len()).unwrap()
+        u64::try_from(library.store.pending_prints(StaffId(0), 10).unwrap().len()).unwrap()
     );
 
     let mark = |outcome| {
@@ -777,7 +784,7 @@ fn a_printed_overdue_notice_lists_as_many_items_as_the_library_says() {
         .unwrap();
     };
     let printed = || {
-        let notices = library.store.pending_prints(10).unwrap();
+        let notices = library.store.pending_prints(StaffId(0), 10).unwrap();
         assert_eq!(notices.len(), 1);
         (notices[0].items.len(), notices[0].left_out)
     };
@@ -871,7 +878,7 @@ fn the_library_is_told_once_a_day_of_the_notices_that_wait_on_paper() {
     mark(library.central, today);
     assert_eq!(reports(today), [annex], "one branch told, the other not");
     // Printed before the message goes: nothing waits any more.
-    for notice in library.store.pending_prints(10).unwrap() {
+    for notice in library.store.pending_prints(StaffId(0), 10).unwrap() {
         submit(
             &library.store,
             WriteCommand::Circulation(CirculationCommand::MarkNotice {
