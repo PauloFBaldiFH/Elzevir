@@ -358,6 +358,11 @@ enum AuditPayload<'a> {
         report_id: i64,
         favorite: bool,
     },
+    ReportPin {
+        report_id: i64,
+        revision: i64,
+        pinned: bool,
+    },
     ReportGiven {
         report_id: i64,
         revision: i64,
@@ -717,6 +722,10 @@ pub enum WriteRefusal {
         /// Where it was tried.
         branch: BranchId,
     },
+    /// The command names a patron of a branch whose patrons the staff account does not see
+    /// (docs/specs/operations/staff-profiles.md, item 42b).
+    #[error("this staff account does not see the patrons of branch {}", .0.0)]
+    PatronOutOfSight(BranchId),
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -1094,6 +1103,15 @@ impl WriteCommand {
             },
             Self::ChangeReportLibrary {
                 report_id,
+                change: LibraryChange::Pin { revision, pinned },
+                ..
+            } => AuditPayload::ReportPin {
+                report_id: *report_id,
+                revision: *revision,
+                pinned: *pinned,
+            },
+            Self::ChangeReportLibrary {
+                report_id,
                 change:
                     LibraryChange::Give {
                         revision,
@@ -1253,6 +1271,21 @@ impl WriteCommand {
             }
             _ => AuditPayload::Command(self),
         }
+    }
+
+    /// Whether this is a confirmed page of an import, with up to a thousand rows and all
+    /// that goes with them, which the writer puts in a transaction of its own.
+    #[must_use]
+    pub const fn writes_a_page(&self) -> bool {
+        matches!(
+            self,
+            Self::ImportAuthorities(_)
+                | Self::ImportMovements(_)
+                | Self::ImportPatrons(_)
+                | Self::ImportRegistrations(_)
+                | Self::ImportRecipe(_)
+                | Self::ImportRecipePatrons(_)
+        )
     }
 
     /// Short, stable name for the audit log.

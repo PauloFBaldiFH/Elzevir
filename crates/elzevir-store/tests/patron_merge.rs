@@ -362,7 +362,7 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
     let query = PatronQuery::parse("200").unwrap();
     let found: Vec<PatronId> = library
         .store
-        .search(&query)
+        .search(elzevir_app::staff::StaffId(0), &query)
         .unwrap()
         .into_iter()
         .map(|row| row.id)

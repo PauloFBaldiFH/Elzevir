@@ -68,6 +68,18 @@ async fn offered_and_beyond(
     (within, beyond)
 }
 
+/// The names of every branch of the institution, by id; empty when they cannot be read.
+pub(crate) async fn institution_branches(state: &AppState) -> BTreeMap<i64, String> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let read = tokio::task::spawn_blocking(move || catalog.codes()).await;
+    read.ok()
+        .and_then(Result::ok)
+        .into_iter()
+        .flat_map(|codes| codes.branches)
+        .map(|branch| (branch.id.0, branch.name))
+        .collect()
+}
+
 /// Whether what `staff` may do holds at `desk` (item 42a). A reach that cannot be read
 /// covers no branch.
 pub(crate) async fn covers(state: &AppState, staff: StaffId, desk: BranchId) -> bool {
@@ -236,7 +248,7 @@ fn refused(state: &AppState, fact: String, offered: &[BarBranch], back: &str) ->
 }
 
 /// The page of a refusal about the branch: what happened, what holds now, and the way back.
-fn refusal_page(
+pub(crate) fn refusal_page(
     state: &AppState,
     status: StatusCode,
     title: String,

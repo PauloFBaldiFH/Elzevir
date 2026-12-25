@@ -15,7 +15,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::listing::ItemPill;
 use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::patrons::PatronQuery;
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{PillInstance, StaffItemPill};
@@ -48,13 +48,14 @@ enum Lent {
     Rules(CirculationRefusal),
 }
 
-/// The patron with exactly this card number; never a match by name or CPF.
+/// The patron with exactly this card number whom `actor` sees; never a match by name or CPF.
 pub(crate) fn card_holder(
     patrons: &dyn elzevir_app::patrons::PatronDesk,
+    actor: StaffId,
     cardnumber: &str,
 ) -> Option<PatronId> {
     let query = PatronQuery::parse(cardnumber)?;
-    let rows = patrons.search(&query).ok()?;
+    let rows = patrons.search(actor, &query).ok()?;
     rows.into_iter()
         .find(|row| row.cardnumber == query.cardnumber)
         .map(|row| row.id)
@@ -81,7 +82,7 @@ pub(crate) async fn lend(
     let actor = session.identity.id;
     let at = now(&state);
     let done = tokio::task::spawn_blocking(move || {
-        let lent = match card_holder(patrons.as_ref(), &form.cardnumber) {
+        let lent = match card_holder(patrons.as_ref(), actor, &form.cardnumber) {
             None => Lent::Refused("pill-unknown-patron"),
             Some(patron) => {
                 let barcode = catalog

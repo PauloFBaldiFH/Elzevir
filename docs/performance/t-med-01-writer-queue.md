@@ -109,7 +109,7 @@ Three samples of 20 to 30 s on 2026-12-22, release (bench) profile, in a cloud c
 ## What this does not cover
 
 - The import measured here maps on every core while the desks run. A machine with fewer cores, or a slower disk, writes fewer records per second, and the wait behind 1,024 records grows in proportion. Windows and a spinning disk are part of `T-MED-05`.
-- The other batch that Pass 3 named (confirming a reviewed import page) was not measured. It is measured with this bench when it is built or changed.
+- The other batch that Pass 3 named (confirming a reviewed import page) was not measured with this bench. Seen from the command line, the confirmation of a page of 1,024 titles takes about 0.3 s, most of it in one transaction, and a loan that arrives then waits for it ([a recipe at scale](../evidence/import-v4/scale/README.md)).
 - The desks were measured at the store. HTTP, the page, and the network add their own time on top.
 - The busy answers were retried after 10 ms. A person reading the message and trying again takes longer, so the operator's wait in that case is longer than shown.
 
