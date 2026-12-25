@@ -267,6 +267,7 @@ fn add_patron(
         .map_err(StoreError::from)?;
     done.passwords += set_password(connection, id.0, patron, "1")?;
     add_guarantee(connection, id.0, patron)?;
+    let mut closing = None;
     for restriction in &patron.restrictions {
         let (kind, type_name, comment) = match &restriction.kind {
             KohaRestrictionKind::Suspension => ("SUSPENSION", None, None),
@@ -298,8 +299,13 @@ fn add_patron(
                 ],
             )
             .map_err(StoreError::from)?;
+        if restriction.discharge {
+            closing = Some(connection.last_insert_rowid());
+        }
         done.restrictions += 1;
     }
+    done.discharges += crate::discharges::migrate(connection, id, &patron.discharges, closing)
+        .map_err(StoreError::from)?;
     done.messages += crate::patron_messages::migrate(connection, id, &patron.messages)?;
     done.policy_answers += crate::policy_answers::migrate(connection, id, patron.policy_answer)?;
     done.patrons_added += 1;

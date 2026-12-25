@@ -28,6 +28,7 @@ use crate::return_when::moment;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+use elzevir_app::reports::institution::may_run;
 use elzevir_app::staff::{Permission, StaffAccount};
 
 /// Whether the operator may read the circulation reports, as `circulation_access` checks
@@ -89,6 +90,7 @@ pub(crate) async fn page(
     };
     let circulation = account.permissions.contains(&Permission::OperateDesk);
     let studio = account.permissions.contains(&Permission::ReportStudio);
+    let runs = may_run(&account.permissions);
     let payments = account.permissions.contains(&Permission::ReceivePayments);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -112,6 +114,7 @@ pub(crate) async fn page(
                 circulation,
                 payments,
                 studio,
+                runs,
                 t,
                 report: &params.relatorio,
                 from: &from,
@@ -142,6 +145,7 @@ pub(crate) async fn page(
         circulation,
         payments,
         studio,
+        runs,
         t,
         report: &params.relatorio,
         from: &from,

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The page of the statement that a patron owes nothing, through the running server
-//! (docs/specs/circulation/discharge.md, items 1 to 23b; evolution roadmap item Q-01).
+//! (docs/specs/circulation/discharge.md, items 1 to 24d; evolution roadmap item Q-01).
+
+mod class;
 
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::patrons::PatronCommand;
