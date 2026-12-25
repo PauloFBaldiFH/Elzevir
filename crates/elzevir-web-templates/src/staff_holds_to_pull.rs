@@ -9,6 +9,10 @@ use crate::{DeskOption, I18n, Notice, OverdueSort};
 /// The page of the holds to pull.
 #[derive(Template)]
 #[template(path = "staff_holds_to_pull.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a mark of its own on the page, read by the template"
+)]
 pub struct StaffHoldsToPull<'a> {
     /// Interface texts.
     pub t: &'a I18n,
@@ -28,6 +32,8 @@ pub struct StaffHoldsToPull<'a> {
     pub last: String,
     /// The days and branch of the list in one sentence, for the screen and the paper.
     pub summary: String,
+    /// Whether the list offers every branch at once.
+    pub every: bool,
     /// The branches; none selected means every branch.
     pub branches: Vec<DeskOption>,
     /// Whether the first day comes after the last.
@@ -67,8 +73,8 @@ pub struct PullRowView {
     pub to_pull: u32,
     /// "N patrons waiting, M on the shelf", as shown.
     pub counts: String,
-    /// The patron record of the first hold.
-    pub patron_url: String,
+    /// The patron record of the first hold. None for a patron out of sight.
+    pub patron_url: Option<String>,
     /// The first hold's patron, surname first.
     pub patron: String,
     /// When and where the first hold was placed and is picked up, as shown.

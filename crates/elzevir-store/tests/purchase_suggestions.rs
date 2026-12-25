@@ -609,6 +609,7 @@ fn the_worklist_counts_each_tab_and_hides_the_archived() {
         archived,
         search: None,
         fund: FundFilter::Any,
+        asked_by: None,
     };
     let pending = library
         .store
@@ -804,6 +805,7 @@ fn the_manager_goes_to_selected_rows_only_if_they_may_manage() {
             archived: false,
             search: None,
             fund: FundFilter::Any,
+            asked_by: None,
         })
         .unwrap();
     assert!(
@@ -1385,6 +1387,7 @@ fn a_search_keeps_the_found_suggestions_and_the_readers_by_card_number() {
                     card: card.to_owned(),
                 }),
                 fund: FundFilter::Any,
+                asked_by: None,
             })
             .unwrap();
         let ids: Vec<i64> = worklist.rows.iter().map(|row| row.id.0).collect();

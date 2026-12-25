@@ -24,6 +24,7 @@ use elzevir_app::import::recipe::project::{
 use elzevir_app::import::recipe::propose::{Declared, propose_declared};
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
 use elzevir_app::import::recipe::whole::{Decided, Gather, Whole};
+use elzevir_app::import::recipe::write::WriteRequest;
 use elzevir_app::import::recipe::{
     Document, Engine, PatronRecipe, Reader, Recipe as ImportRecipe, RecipeError, rehearse,
 };
@@ -401,22 +402,26 @@ impl Batches {
     pub(crate) fn recipe_whole(
         self,
         batch: Batch,
-        (projector, recipe): (&Projector<'_>, &ImportRecipe),
+        projector: &Projector<'_>,
         committed: usize,
-        asked: &str,
+        (asked, request): (&str, &WriteRequest),
         mut decide: impl FnMut(&Window) -> Result<Decided, String>,
     ) -> Result<Box<SourceReview<(Whole, String)>>, String> {
         let limit = self.spill_limit()?;
         let set_sha256 = batch.sha256.clone();
+        let revision = batch.revision;
         self.review_unread(batch, |directory, sources| {
+            let mut kept = whole_review::Writer::create(directory, limit)?;
+            let indexed = index_sizes(directory)?;
             let pages = RecipePages::open(
                 (directory, sources, &set_sha256),
-                (projector, recipe),
+                (projector, &request.recipe),
                 limit,
                 committed,
             )?;
+            // An index built now takes its room from the review.
+            kept.spend(index_sizes(directory)?.saturating_sub(indexed))?;
             let mut gather = Gather::new(committed, pages.index.rows);
-            let mut kept = whole_review::Writer::create(directory, limit)?;
             let mut next = committed;
             while next < pages.index.rows {
                 let window = pages.window(next)?;
@@ -428,10 +433,16 @@ impl Batches {
                     .add(&window.rows, decide(&window)?)
                     .map_err(|error| error.to_string())?;
                 kept.add(&lists)?;
+                kept.went(next - committed, pages.index.rows - committed)?;
             }
             let (whole, digest) = gather.finish().ok_or("the recipe has no row to review")?;
-            kept.finish(asked, whole, digest)
+            kept.finish((asked, revision, request), whole, digest)
         })
+    }
+
+    /// What the last review of everything was asked, or how far it is.
+    pub(crate) fn last_whole(&self, batch: &Batch) -> Result<whole_review::Last, String> {
+        whole_review::last(&self.batch_dir(&batch.id)?)
     }
 
     /// The kept answer to `asked`, showing the listed rows after `from`.
@@ -968,6 +979,13 @@ impl<'a> RecipeRows<'a> {
             .map(|row| row.map(|row| row.cells));
         Ok((first, rows))
     }
+}
+
+/// Bytes the indexes of a batch take.
+fn index_sizes(directory: &Dir) -> Result<u64, String> {
+    Ok(row_index::size(directory, row_index::CATALOG)?
+        .saturating_add(item_index::size(directory)?)
+        .saturating_add(link_index::size(directory)?))
 }
 
 /// The pages of the member a complete recipe writes, with the copies and

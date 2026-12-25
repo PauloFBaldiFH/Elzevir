@@ -3211,6 +3211,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::imports,
     },
     Screen {
+        route: "/equipe/acervo/importar/{id}/receita/conferencia",
+        name_key: "import-recipe-whole-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::importing::inventories_imports,
+    },
+    Screen {
         route: "/equipe/importar/autoridades/{id}",
         name_key: "import-authority-review",
         hub: "authorities",

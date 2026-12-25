@@ -16,12 +16,13 @@ use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_record::{
     ManagerChoice, StaffMark, SuggestionRecord, SuggestionUpdate,
 };
-use elzevir_web_templates::{I18n, Notice, StaffSuggestionEdit, WorklistReader};
+use elzevir_web_templates::{I18n, Notice, StaffSuggestionEdit};
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::opac_suggestions::{TypedSuggestion, choices, inputs, refusal_text, status_class};
-use crate::patrons::{full_name, shown, today};
+use crate::patron_sight::Elsewhere;
+use crate::patrons::{shown, today};
 use crate::purchase_suggestions::open;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -111,6 +112,11 @@ async fn page(
     let Some(choices) = choices(state, port).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let named = record.patron.iter().map(|patron| patron.id).collect();
+    let elsewhere = match Elsewhere::among(state, session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let choices = choices.keeping(record.suggestion.fields.reason.as_deref());
     let suggestion = &record.suggestion;
     let refusal = notice.as_ref().is_some_and(|notice| notice.refused);
@@ -128,11 +134,8 @@ async fn page(
         reason: suggestion.staff_reason.clone(),
         reader: crate::suggestion_worklist::suggested_by(
             session,
-            record.patron.as_ref().map(|patron| WorklistReader {
-                name: full_name(&patron.surname, patron.first_name.as_deref()),
-                card: patron.card.clone(),
-                url: format!("/equipe/leitores/{}", patron.id.0),
-            }),
+            &elsewhere,
+            record.patron.as_ref(),
         ),
         history: history(t, &record),
         inputs: inputs(t, &ShownFields::default(), &choices, &typed.fields),

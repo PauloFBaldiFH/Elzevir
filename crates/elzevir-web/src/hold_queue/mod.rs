@@ -3,6 +3,7 @@
 //! `/equipe/circulacao/filas/{instance}`: the queue of one of them, where a hold gets
 //! another position (docs/specs/circulation/holds.md, items 52 to 60).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Router;
@@ -30,6 +31,7 @@ use serde::Deserialize;
 
 use crate::circulation::unavailable;
 use crate::opac_suggestions::status_key;
+use crate::patron_sight::{Elsewhere, split};
 use crate::patrons::{failed, full_name, shown};
 use crate::session::ActiveSession;
 use crate::waiting_holds::sees_waiting_holds;
@@ -232,8 +234,13 @@ struct Answer {
 }
 
 /// What the page read: the queue, the page of it shown, and the purchase suggestion in
-/// progress for the title, for who works them.
-type Read = (TitleQueue, PageOf<TitleHold>, Option<Suggestion>);
+/// progress for the title, for who works them, and the patrons the operator does not see.
+type Read = (
+    TitleQueue,
+    PageOf<TitleHold>,
+    Option<Suggestion>,
+    BTreeMap<PatronId, BranchId>,
+);
 
 /// The queue at `place`, under the answer to a move.
 async fn show(
@@ -266,6 +273,7 @@ async fn show(
             .collect();
         named.sort_unstable();
         named.dedup();
+        let (named, elsewhere) = split(&*patrons, actor, named)?;
         if !named.is_empty() {
             // The opening is logged before the names leave the server (item 59).
             patrons.apply(
@@ -281,10 +289,10 @@ async fn show(
             .transpose()
             .map_err(|error| PatronDeskError::Unavailable(error.to_string()))?
             .and_then(|made| in_progress(&made).cloned());
-        Ok::<Option<Read>, PatronDeskError>(Some((queue, page, made)))
+        Ok::<Option<Read>, PatronDeskError>(Some((queue, page, made, elsewhere)))
     })
     .await;
-    let (queue, page, made) = match read {
+    let (queue, page, made, elsewhere) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such title").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -294,8 +302,16 @@ async fn show(
         return Redirect::to(&place.url(page.page)).into_response();
     }
     let t = &state.inner.i18n;
+    let elsewhere = Elsewhere::said(state, elsewhere).await;
     let purchase = purchase(t, &queue, buys.then_some((place.instance, made)));
-    render(&view(t, session, place, answer, (queue, page), purchase))
+    render(&view(
+        t,
+        session,
+        place,
+        answer,
+        (queue, page, &elsewhere),
+        purchase,
+    ))
 }
 
 /// What the page says about buying more Items (item 61); `buys` has the title, and the
@@ -349,7 +365,7 @@ fn view<'a>(
     session: &'a ActiveSession,
     place: Place,
     answer: Answer,
-    (queue, page): (TitleQueue, PageOf<TitleHold>),
+    (queue, page, elsewhere): (TitleQueue, PageOf<TitleHold>, &Elsewhere),
     purchase: Option<QueuePurchase>,
 ) -> StaffHoldQueue<'a> {
     let may_move = session.identity.can(Permission::ReorderHolds);
@@ -391,12 +407,12 @@ fn view<'a>(
         set_aside: queue
             .set_aside
             .iter()
-            .map(|hold| row(t, hold, false))
+            .map(|hold| row(t, elsewhere, hold, false))
             .collect(),
         rows: page
             .rows
             .iter()
-            .map(|hold| row(t, hold, chosen == Some(hold.hold)))
+            .map(|hold| row(t, elsewhere, hold, chosen == Some(hold.hold)))
             .collect(),
         title: queue.title,
         author: queue.author,
@@ -430,16 +446,21 @@ fn pickups(queue: &TitleQueue, chosen: Option<BranchId>) -> Vec<DeskOption> {
         .collect()
 }
 
-fn row(t: &I18n, hold: &TitleHold, chosen: bool) -> QueueRowView {
+fn row(t: &I18n, elsewhere: &Elsewhere, hold: &TitleHold, chosen: bool) -> QueueRowView {
+    let (patron, patron_url) = elsewhere.person(
+        hold.patron,
+        full_name(&hold.surname, hold.first_name.as_deref()),
+        format!(
+            "/equipe/leitores/{}?secao=reservas#holds-title",
+            hold.patron.0
+        ),
+    );
     QueueRowView {
         hold: hold.hold.0,
         position: hold.position,
         chosen,
-        patron: full_name(&hold.surname, hold.first_name.as_deref()),
-        patron_url: format!(
-            "/equipe/leitores/{}?secao=reservas#holds-title",
-            hold.patron.0
-        ),
+        patron,
+        patron_url,
         placed_on: shown(t, hold.placed_on),
         pickup: hold.pickup.clone(),
         wants: match (&hold.barcode, hold.one_item) {
@@ -457,10 +478,12 @@ fn row(t: &I18n, hold: &TitleHold, chosen: bool) -> QueueRowView {
             (None, None) => t.get("queue-queued"),
         },
         barcode: hold.barcode.clone(),
-        history_url: format!(
-            "/equipe/leitores/{}/reservas/{}/historico",
-            hold.patron.0, hold.hold.0
-        ),
+        history_url: elsewhere.words(hold.patron).is_none().then(|| {
+            format!(
+                "/equipe/leitores/{}/reservas/{}/historico",
+                hold.patron.0, hold.hold.0
+            )
+        }),
     }
 }
 
