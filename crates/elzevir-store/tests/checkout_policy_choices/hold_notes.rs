@@ -16,6 +16,7 @@ fn ask(
     by_patron: bool,
 ) -> Result<HoldPlaced, HoldRefused> {
     let request = HoldRequest {
+        exception: None,
         patron: library.another_patron(card, library.central),
         barcode: "0001".to_owned(),
         level: HoldLevel::Record,

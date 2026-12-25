@@ -46,6 +46,7 @@ mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
 mod hold_default_pickup;
+mod hold_exceptions;
 mod hold_last_day;
 mod hold_notes;
 mod hold_pickup_change;

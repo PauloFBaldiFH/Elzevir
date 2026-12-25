@@ -176,6 +176,7 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
         let Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed))) = submit(
             &library.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron: library.patron,
                 barcode: item.barcode.clone(),
                 level: HoldLevel::Record,
@@ -390,6 +391,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
     let Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed))) = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: holder,
             barcode: item.barcode.clone(),
             level: HoldLevel::Record,

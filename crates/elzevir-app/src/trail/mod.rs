@@ -3,6 +3,7 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
 use serde_json::Value;
 
@@ -448,6 +449,13 @@ pub enum What {
         /// Whether they were removed.
         removed: bool,
     },
+    /// A module was switched on or off (docs/specs/operations/modules.md, item 25).
+    SwitchedModule {
+        /// The module.
+        module: Module,
+        /// Whether it was left on.
+        on: bool,
+    },
     /// A set offered for harvest was added, changed or deleted (docs/specs/opac/oai-pmh.md,
     /// item 11i).
     HarvestSet {
@@ -616,6 +624,12 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
             })
         }
         WriteCommand::OaiSets(command) => harvest_set(command),
+        WriteCommand::Modules(crate::modules::ModuleCommand::Switch { module, on, .. }) => {
+            Some(What::SwitchedModule {
+                module: *module,
+                on: *on,
+            })
+        }
         _ => None,
     }
 }
@@ -920,9 +934,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             chosen_due: None,
         },
-        CirculationCommand::PlaceHold(request) => {
-            named(Some(&request.barcode), Some(request.patron.0))
-        }
+        CirculationCommand::PlaceHold(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: request.exception.clone(),
+            chosen_due: None,
+        },
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,

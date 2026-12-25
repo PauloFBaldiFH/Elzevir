@@ -855,6 +855,18 @@ pub trait LoanDesk: Send + Sync {
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
 
+    /// The holds that took the Item of an expired one by themselves and whose Item nobody
+    /// read since, on the hold shelf of `branch` or of every branch, the oldest first
+    /// (docs/specs/circulation/holds.md, item 18b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn passed_on_holds(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<crate::waiting_holds::PassedOnHold>, CirculationDeskError>;
+
     /// Every title with holds in its queue, in no particular order
     /// (docs/specs/circulation/holds.md, item 52).
     ///

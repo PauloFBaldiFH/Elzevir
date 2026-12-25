@@ -1,0 +1,34 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/hold_override.pl
+# rule against it	AllowHoldPolicyOverride	asked to override	status	reason
+none	0	0	201	-
+none	0	1	201	-
+none	1	0	201	-
+none	1	1	201	-
+no holds	0	0	403	noReservesAllowed
+no holds	0	1	403	noReservesAllowed
+no holds	1	0	403	noReservesAllowed
+no holds	1	1	201	-
+not for loan	0	0	201	-
+not for loan	0	1	201	-
+not for loan	1	0	201	-
+not for loan	1	1	201	-
+expired	0	0	409	expired
+expired	0	1	409	expired
+expired	1	0	409	expired
+expired	1	1	201	-
+restricted	0	0	409	restricted
+restricted	0	1	409	restricted
+restricted	1	0	409	restricted
+restricted	1	1	201	-
+debt	0	0	409	debt_limit
+debt	0	1	409	debt_limit
+debt	1	0	409	debt_limit
+debt	1	1	201	-
+pickup	0	0	400	The supplied pickup location is not valid
+pickup	0	1	400	The supplied pickup location is not valid
+pickup	1	0	400	The supplied pickup location is not valid
+pickup	1	1	201	-
+already on hold	0	0	403	itemAlreadyOnHold
+already on hold	0	1	403	itemAlreadyOnHold
+already on hold	1	0	403	itemAlreadyOnHold
+already on hold	1	1	201	-

@@ -30,6 +30,7 @@ use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
 use crate::missed_searches::MissedSearchCommand;
+use crate::modules::{ModuleCommand, ModuleRefusal};
 use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
@@ -205,6 +206,8 @@ pub enum WriteCommand {
     /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
     /// items 11 to 11h).
     OaiSets(OaiSetCommand),
+    /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
+    Modules(ModuleCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -405,6 +408,11 @@ enum AuditPayload<'a> {
     ReportFavorite {
         report_id: i64,
         favorite: bool,
+    },
+    ReportPin {
+        report_id: i64,
+        revision: i64,
+        pinned: bool,
     },
     ReportGiven {
         report_id: i64,
@@ -630,6 +638,8 @@ pub enum WriteOutput {
     OpacRules,
     /// A set offered for harvest was kept, deleted or read again.
     OaiSets(OaiSetId),
+    /// A module was switched on or off.
+    Modules,
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -767,6 +777,10 @@ pub enum WriteRefusal {
         /// Where it was tried.
         branch: BranchId,
     },
+    /// The command names a patron of a branch whose patrons the staff account does not see
+    /// (docs/specs/operations/staff-profiles.md, item 42b).
+    #[error("this staff account does not see the patrons of branch {}", .0.0)]
+    PatronOutOfSight(BranchId),
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -800,6 +814,9 @@ pub enum WriteRefusal {
     /// A change to the sets offered for harvest was refused.
     #[error(transparent)]
     OaiSets(#[from] OaiSetRefusal),
+    /// A module was not switched.
+    #[error(transparent)]
+    Modules(#[from] ModuleRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1269,6 +1286,21 @@ impl WriteCommand {
         }
     }
 
+    /// Whether this is a confirmed page of an import, with up to a thousand rows and all
+    /// that goes with them, which the writer puts in a transaction of its own.
+    #[must_use]
+    pub const fn writes_a_page(&self) -> bool {
+        matches!(
+            self,
+            Self::ImportAuthorities(_)
+                | Self::ImportMovements(_)
+                | Self::ImportPatrons(_)
+                | Self::ImportRegistrations(_)
+                | Self::ImportRecipe(_)
+                | Self::ImportRecipePatrons(_)
+        )
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
@@ -1320,6 +1352,7 @@ impl WriteCommand {
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
+            Self::Modules(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1475,7 +1508,9 @@ impl WriteCommand {
             Self::Tasks(_) => Permission::Tasks,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
-            Self::KohaSwitchReported(_)
+            // Koha: `manage_sysprefs`, as each module is a preference there.
+            Self::Modules(_)
+            | Self::KohaSwitchReported(_)
             | Self::KohaSwitchPreviewed(_)
             | Self::KohaSwitchAccepted(_)
             | Self::PreviousCopyRemoved(_)
@@ -1770,6 +1805,11 @@ fn library_audit(report_id: i64, change: &LibraryChange) -> AuditPayload<'_> {
         LibraryChange::Favorite(favorite) => AuditPayload::ReportFavorite {
             report_id,
             favorite: *favorite,
+        },
+        LibraryChange::Pin { revision, pinned } => AuditPayload::ReportPin {
+            report_id,
+            revision: *revision,
+            pinned: *pinned,
         },
         LibraryChange::Give {
             revision,

@@ -39,8 +39,10 @@ pub(crate) enum Event {
         charged: u64,
     },
     LongOverdueFailed,
+    /// `passed_on`: the Items that went at once to the next hold (holds.md, item 18b).
     HoldsExpired {
         cancelled: u64,
+        passed_on: u64,
     },
     HoldsExpiryFailed,
     /// Suspended holds came back to the queue (docs/specs/circulation/holds.md, item 19).
@@ -455,15 +457,6 @@ fn auto_renewals(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
-/// How many waiting holds the run cancelled; `None` when it failed.
-fn expired_holds(instance: &str, cancelled: Option<u64>) {
-    if let Some(cancelled) = cancelled {
-        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
-    } else {
-        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
-    }
-}
-
 /// What the run of the hold reminders queued and took away; `None` when it failed.
 fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     if let Some((queued, dropped)) = done {
@@ -488,6 +481,15 @@ fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
         tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
     } else {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
+    }
+}
+
+/// The holds past their last day; `None` when the run failed.
+fn expired_holds(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((cancelled, passed_on)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, passed_on, "holds past their last day cancelled");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
     }
 }
 
@@ -554,7 +556,10 @@ pub(crate) fn emit(instance: &str, event: Event) {
             long_overdue(instance, Some((lost, charged)));
         }
         Event::LongOverdueFailed => long_overdue(instance, None),
-        Event::HoldsExpired { cancelled } => expired_holds(instance, Some(cancelled)),
+        Event::HoldsExpired {
+            cancelled,
+            passed_on,
+        } => expired_holds(instance, Some((cancelled, passed_on))),
         Event::HoldsExpiryFailed => expired_holds(instance, None),
         Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
         Event::SuspendedHoldsFailed => suspended_holds(instance, None),

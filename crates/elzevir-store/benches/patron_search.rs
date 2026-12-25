@@ -56,11 +56,11 @@ fn measure(
     store: &ElzevirStore,
     query: &PatronQuery,
 ) -> Result<(usize, Duration, Duration), Box<dyn std::error::Error>> {
-    let rows = store.search(query)?.len();
+    let rows = store.search(elzevir_app::staff::StaffId(0), query)?.len();
     let mut times = Vec::with_capacity(SAMPLES);
     for _ in 0..SAMPLES {
         let started = Instant::now();
-        store.search(query)?;
+        store.search(elzevir_app::staff::StaffId(0), query)?;
         times.push(started.elapsed());
     }
     times.sort_unstable();

@@ -625,10 +625,12 @@ pub enum CirculationOutput {
     PaymentMethodChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
-    /// How many waiting holds were cancelled for being past their last day.
+    /// The holds past their last day were cancelled.
     HoldsExpired {
-        /// Holds cancelled.
+        /// How many.
         cancelled: usize,
+        /// The holds that took the Item of a waiting one at once (holds.md, item 18b).
+        passed_on: Vec<crate::holds::PassedOn>,
     },
     /// An Item's status changed.
     ItemStatusChanged(crate::item_status::ItemStatusChanged),

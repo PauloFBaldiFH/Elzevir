@@ -14,6 +14,7 @@ mod institution_tests;
 pub(crate) mod kept;
 #[cfg(test)]
 mod kept_tests;
+pub(super) mod pins;
 pub(crate) mod schedules;
 #[cfg(test)]
 mod schedules_tests;
@@ -270,6 +271,10 @@ pub(crate) fn apply_change(
     change: &LibraryChange,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let db = tx.connection();
+    if let LibraryChange::Pin { revision, pinned } = change {
+        report_access(db, owner)?;
+        return pins::set(tx, owner, report_id, pinned.then_some(*revision));
+    }
     let runner = || sharing::runner(db, owner, report_id).map_err(StoreError::from);
     let sql = match change {
         // The mark is of whoever runs the report, with the Studio or without.
@@ -291,7 +296,7 @@ pub(crate) fn apply_change(
         LibraryChange::Share { .. } | LibraryChange::Category(_) | LibraryChange::Give { .. } => {
             false
         }
-        LibraryChange::Shelve(_) | LibraryChange::Remove { .. } => true,
+        LibraryChange::Shelve(_) | LibraryChange::Remove { .. } | LibraryChange::Pin { .. } => true,
     };
     if shared != for_all {
         return Err(refuse());
@@ -342,6 +347,7 @@ pub(crate) fn apply_change(
             "DELETE FROM report_categories WHERE report_id=?1",
             [report_id],
         ),
+        LibraryChange::Pin { .. } => Ok(0),
         LibraryChange::Category(name) => db.execute(
             "INSERT INTO report_categories(report_id,name) VALUES (?1,?2)
              ON CONFLICT(report_id) DO UPDATE SET name=excluded.name",

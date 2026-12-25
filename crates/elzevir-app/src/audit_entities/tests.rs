@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -149,6 +149,7 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 starts_on: None,
                 wanted_until: None,
                 note: None,
+                passed_on: None,
             })
         }),
     }
@@ -234,9 +235,30 @@ fn a_rule_change_is_in_the_rules_and_its_scope() {
 #[test]
 fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
     let run = WriteCommand::Circulation(CirculationCommand::ExpireHolds { at: now() });
-    let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled: 3 });
+    let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired {
+        cancelled: 3,
+        passed_on: Vec::new(),
+    });
     assert_eq!(touched(&run, &output), Touched::Nothing(Untouched::Run));
     assert!(touched(&run, &output).entities().is_empty());
+    // A hold that took the Item of an expired one shows it in its History.
+    let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired {
+        cancelled: 3,
+        passed_on: vec![crate::holds::PassedOn {
+            hold: elzevir_domain::hold::HoldId(4),
+            patron: PatronId(5),
+            item: ItemId(6),
+        }],
+    });
+    let mut entities = touched(&run, &output).entities().to_vec();
+    entities.sort_unstable();
+    let mut wanted = vec![
+        id(AuditEntity::Hold, 4),
+        id(AuditEntity::Patron, 5),
+        id(AuditEntity::Item, 6),
+    ];
+    wanted.sort_unstable();
+    assert_eq!(entities, wanted);
     let list = WriteCommand::PatronLists(PatronListCommand {
         patron: PatronId(5),
         change: PatronListChange::Delete {

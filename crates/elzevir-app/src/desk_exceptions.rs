@@ -255,6 +255,8 @@ pub enum MatrixSituation {
     WithdrawnOnLoan,
     /// Withdrawing an Item in transit (Koha: `PreventWithdrawingItemsStatus`, `intransit`).
     WithdrawnInTransit,
+    /// The rules refuse a hold the staff place (Koha: `AllowHoldPolicyOverride`).
+    HoldRefused,
 }
 
 /// One row of the block matrix: the situation, the desk's answer in force, the answers the
@@ -433,7 +435,7 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 15] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 16] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -527,7 +529,20 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             MatrixSituation::WithdrawnInTransit,
             WithdrawalBlock::InTransit,
         ),
+        refused_hold_row(policy),
     ]
+}
+
+/// A hold the rules refuse (item 37).
+const fn refused_hold_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    let holds = policy.allow_hold_policy_override();
+    row(
+        MatrixSituation::HoldRefused,
+        exception_or_block(holds.value),
+        &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
+        crate::circulation_settings::ChoiceKey::AllowHoldPolicyOverride,
+        holds.source,
+    )
 }
 
 #[cfg(test)]
@@ -561,7 +576,8 @@ mod tests {
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Allows,
-                MatrixAnswer::Allows
+                MatrixAnswer::Allows,
+                MatrixAnswer::Blocks
             ]
         );
         let row = CirculationRow {
@@ -569,6 +585,7 @@ mod tests {
             all_fines_need_override: Some(false),
             allow_too_many_override: Some(false),
             allow_not_for_loan_override: Some(true),
+            allow_hold_policy_override: Some(true),
             lost_item_checkout: Some(LostItemCheckout::Confirm),
             overdues_block_checkout: Some(elzevir_domain::checkout::OverduesBlockCheckout::Block),
             restriction_blocks_renewing: Some(true),
@@ -600,7 +617,8 @@ mod tests {
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Allows,
-                MatrixAnswer::Blocks
+                MatrixAnswer::Blocks,
+                MatrixAnswer::NeedsException
             ]
         );
         for row in block_matrix(&policy) {

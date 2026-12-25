@@ -11,6 +11,7 @@ mod institution;
 mod kept;
 mod loans;
 mod numbers;
+mod panel;
 mod patrons;
 mod pressed;
 mod schedules;

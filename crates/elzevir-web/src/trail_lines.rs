@@ -70,6 +70,7 @@ fn catalog_choice(t: &I18n, what: &What) -> String {
         What::RecordDefaults { content, removed } => {
             crate::record_defaults::said(t, content, *removed)
         }
+        What::SwitchedModule { module, on } => crate::module_pages::said(t, *module, *on),
         What::HarvestSet { done, name, left } => {
             crate::harvest_sets::said(t, *done, name, left.as_ref())
         }
@@ -224,6 +225,7 @@ impl<'a> Words<'a> {
             what @ (What::HidFromPublic { .. }
             | What::Expects { .. }
             | What::RecordDefaults { .. }
+            | What::SwitchedModule { .. }
             | What::HarvestSet { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),

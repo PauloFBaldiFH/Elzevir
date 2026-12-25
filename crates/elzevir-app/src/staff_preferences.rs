@@ -77,6 +77,8 @@ impl OpeningView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Sound {
+    /// Nothing, whatever the library's accounts start with (item 31).
+    Silence,
     /// Only what needs attention: a refusal, a hold to set aside.
     Attention,
     /// That, and another sound for what went well.
@@ -84,13 +86,14 @@ pub enum Sound {
 }
 
 impl Sound {
-    /// Every choice an account may make in place of silence.
-    pub const ALL: [Self; 2] = [Self::Attention, Self::Every];
+    /// Every choice an account may make in place of the library's.
+    pub const ALL: [Self; 3] = [Self::Silence, Self::Attention, Self::Every];
 
     /// Its stored name, which is also the name the pages use.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Silence => "silence",
             Self::Attention => "attention",
             Self::Every => "every",
         }
@@ -100,6 +103,17 @@ impl Sound {
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|sound| sound.as_str() == name)
+    }
+}
+
+/// What the desk says by sound to an account that chose `chosen`, in a library whose accounts
+/// start `with_sounds` or not (items 25 and 31).
+#[must_use]
+pub const fn sound_in_force(chosen: Option<Sound>, with_sounds: bool) -> Sound {
+    match chosen {
+        Some(sound) => sound,
+        None if with_sounds => Sound::Every,
+        None => Sound::Silence,
     }
 }
 
@@ -116,7 +130,7 @@ pub struct Preferences {
     /// The language of the staff interface; the library's when not chosen.
     #[serde(default)]
     pub language: Option<Language>,
-    /// What the desk says by sound; nothing when not chosen.
+    /// What the desk says by sound; what the library's accounts start with when not chosen.
     #[serde(default)]
     pub sound: Option<Sound>,
 }
@@ -225,5 +239,14 @@ mod tests {
         assert_eq!(Sound::parse("none"), None);
         assert_eq!(Density::parse("full"), None);
         assert_eq!(OpeningView::parse(""), None);
+    }
+    #[test]
+    fn the_accounts_own_sound_wins_over_the_librarys() {
+        assert_eq!(sound_in_force(None, false), Sound::Silence);
+        assert_eq!(sound_in_force(None, true), Sound::Every);
+        for sound in Sound::ALL {
+            assert_eq!(sound_in_force(Some(sound), true), sound);
+            assert_eq!(sound_in_force(Some(sound), false), sound);
+        }
     }
 }

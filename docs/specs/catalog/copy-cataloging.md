@@ -161,7 +161,8 @@ Tests of items 22 to 22d: `crates/elzevir-app/src/source_servers/reach.rs` (whic
    3. **Same title and author, language not stated** by one of them.
    4. **Same title and author in another language:** another expression of the family. It is never offered as the same Work.
    5. **Same title only,** when one of them names no contributor. A stored Work with another main contributor is a namesake and is not listed.
-26b. Titles and contributors read the same as in [record creation](record-creation.md), item 31. The codes `und`, `mul` and `zxx` state no language. A MARC record carries no identifier of its Work, so the strong tie of item 26 comes with the addresses of BIBFRAME Works (`CC5-02`). A look-up that fails says nothing.
+26b. A Work with no Instance yet is listed too, by the same reasons ([moving](moving.md), items 28 and 31). It takes the new Instance, and has nothing to be compared with.
+26c. Titles and contributors read the same as in [record creation](record-creation.md), item 31. The codes `und`, `mul` and `zxx` state no language. A MARC record carries no identifier of its Work, so the strong tie of item 26 comes with the addresses of BIBFRAME Works (`CC5-02`). A look-up that fails says nothing.
 27. The cataloger brings **both**, **only the Instance** under the chosen Work, or **only the Work**. With an Instance, one box also opens its Items (item 27d).
 27a. **By keyboard**, on a line: `1` brings both, and `2` only the Instance, which works only when the line has a Work of item 26a.2. The other suggestions take a press of their own button.
 27b. **Only the Instance** opens the form of a new Instance of that Work, filled from the record, and says which Work it is and that the Work does not change. The Work, its contributors and its subjects are not touched. The source record and its origin are kept with the Instance, as for a new family. The same goes for "Add as Instance of this Work" after the warning of [record creation](record-creation.md), item 34, when the form came from a draft.
@@ -211,11 +212,15 @@ Tests of items 35 to 35d: `crates/elzevir-app/src/basic_records.rs` (what each a
 
 ## 7. Discovery (`CC6-01`, `CC6-02`)
 
-36. Addresses come from published directories, library pages, imported lists and `explain`. Address ranges and ports are never swept. `robots.txt` is respected.
-37. The same host, port and database are one server, whatever the names it was listed under.
-38. A test makes at most four requests: a search that must find, a search that must find nothing, one record, and its character set. A server that finds everything or nothing is not accepted.
-39. The result is ready, ready with a reservation, needs a password, moved, or gone, with the reason and the date.
-40. The development command writes the starting list, one line per server, with where it was published and when it was tested. The same input gives the same file. The button in the screen uses the same code, runs in the background, survives a restart, and lets a person choose what enters.
+36. Addresses come from published directories, library pages and imported lists. Address ranges and ports are never swept, and a missing port or database is never guessed. The `robots.txt` of a site is asked for first and obeyed ([RFC 9309](https://www.rfc-editor.org/rfc/rfc9309)): a site that forbids programs, or whose `robots.txt` ends in a server error, is not read. The directory read is [Z-BRARY](https://www.z-brary.com/), one page for each letter. IRSpy and the wiki of Koha forbid programs, so what they publish enters only by a list that a person imports (items 7 to 8c).
+36a. **Reading a page.** Each row of a table whose first line names an address, a port and a database is a server. Its name is that of the library, and its country is the one its host name ends in, when that says a country. A row that says the access is restricted, or takes a login, is left out: its server is not asked. At most 5,000 servers of a page of up to 8 MiB are read.
+37. The same protocol, kind of records, host, port and databases are one server, whatever the names it was listed under and whatever the case of its letters. One published for several libraries takes its host as its name.
+38. **The test** makes at most three searches, with a pause between them: a word that any catalog has ("atlas", and "history" when it finds nothing; for authorities, "maria" and "john"), reading one record and its characters, and a word that no record has. A server that finds something for this last word, or nothing for the others, is not accepted. No password is sent.
+39. **The result** is ready; ready with a reservation (its answer took more than five seconds, or it stopped answering after the first search); needs a password; moved, with the new address; not accepted; or failed, with the step and the reason.
+40. **The starting list.** `data/elzevir/starting-servers.json` comes with Elzevir, one entry per server, with where it was published (`published`) and the day it last sent a record (`checked`). The development command `elzevir starting-servers` writes it: `collect` reads the directories and other lists, and asks no server; `check` asks the servers of the file it is given, one at a time, three seconds apart, and keeps the usable ones. The same servers give the same file, in any order. The first list joins the servers that the project koha.nexus had tested by October 30, 2026, without those that need a login and those whose address it could not confirm.
+40a. **Choosing from it.** The import screen offers "See the public servers". It is the preview of item 7a with nothing ticked, and each server says where it was published and when it last answered. Those chosen enter as listed, in the same command as an imported list.
+
+Tests of items 36 to 40a: `crates/elzevir-app/src/server_discovery/` (the page of a directory, `robots.txt`, one server with many names, each result, and the list that comes with Elzevir), `crates/elzevir-sources/src/directory.rs` (a simulated site) and `crates/elzevir/tests/source_servers_page.rs`. No test uses the network.
 
 ## 8. Parity
 

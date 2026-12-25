@@ -109,6 +109,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "channel",
             "wanted_until",
             "starts_on",
+            "passed_on",
         ],
         export: &["holds"],
         anonymized: Anonymized::Refused,
