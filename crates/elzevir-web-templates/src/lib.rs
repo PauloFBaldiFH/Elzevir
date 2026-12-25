@@ -236,7 +236,7 @@ pub use opac_subscriptions::{
 };
 pub use patron_batches::{
     PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
-    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
+    PatronBatchSent, StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
