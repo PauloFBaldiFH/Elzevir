@@ -1417,23 +1417,27 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 345: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 345: what each account saw of it (what-changed.md, items 12 and 13).
+    include_str!("changes_seen.sql"),
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
+    // 347: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 346: the statuses whose Items fill no hold (holds.md, item 13).
+    // 348: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 347: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    // 349: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 348: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 350: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
-    // 349: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    // 351: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 350: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 352: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 351: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 353: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
@@ -1667,13 +1671,13 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// The migration that adds the choices about an ended enrolment and about renewals.
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 345;
+const HOLD_PLACES_VERSION: i64 = 347;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
-const TERMINAL_HOLDS_VERSION: i64 = 348;
+const TERMINAL_HOLDS_VERSION: i64 = 350;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 350;
+const HOLD_DESK_CHOICES_VERSION: i64 = 352;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 351;
+const SEVERAL_HOLDS_VERSION: i64 = 353;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1687,6 +1691,13 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(any(test, feature = "ready-database"))]
+    crate::ready_database::place(path)?;
+    open_and_migrate(path)
+}
+
+/// [`open_writer`], always from what is at `path`: a new database runs every migration.
+pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;

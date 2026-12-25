@@ -176,9 +176,9 @@
       "nota": "`circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowItemsOnHoldCheckoutSCO": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "AllowItemsOnHoldCheckoutSIP": {
       "destino": "planejada",
@@ -314,39 +314,39 @@
       "nota": "It says when the default values of a MARC framework apply. The library keeps its own default values, one set for each content type, and they fill new records only, marked until confirmed (record-creation.md, items 37 to 46)."
     },
     "ArticleRequests": {
-      "destino": "fora-v1",
-      "retomada": "a library in use sends patrons copies of articles or chapters",
-      "nota": "Copies on request are a service of their own, with a queue, formats and copyright limits. Interlibrary loan (`W6-03`) covers the request that leaves the library."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "ArticleRequestsLinkControl": {
-      "destino": "fora-v1",
-      "retomada": "copies of articles on request exist",
-      "nota": "It only decides when the link to ask for a copy shows in the search results."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "The link to ask for a copy will show only where a copy can be asked for."
     },
     "ArticleRequestsMandatoryFields": {
-      "destino": "fora-v1",
-      "retomada": "copies of articles on request exist",
-      "nota": "It only sets what the form that asks for a copy requires."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "ArticleRequestsMandatoryFieldsItemOnly": {
-      "destino": "fora-v1",
-      "retomada": "copies of articles on request exist",
-      "nota": "It only sets what the form that asks for a copy requires."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "ArticleRequestsMandatoryFieldsRecordOnly": {
-      "destino": "fora-v1",
-      "retomada": "copies of articles on request exist",
-      "nota": "It only sets what the form that asks for a copy requires."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "ArticleRequestsOpacHostRedirection": {
-      "destino": "fora-v1",
-      "retomada": "copies of articles on request exist",
-      "nota": "Elzevir already links a part to its host (parts-and-host.md); this only moves the request for a copy to the host."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "A part leads to its host, whose Items serve the copy."
     },
     "ArticleRequestsSupportedFormats": {
-      "destino": "fora-v1",
-      "retomada": "copies of articles on request exist",
-      "nota": "It only lists the formats of the copy (photocopy, scan)."
+      "destino": "planejada",
+      "item": "W7-11",
+      "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "AudioAlerts": {
       "destino": "planejada",
@@ -437,17 +437,16 @@
     },
     "AutoCreditNumber": {
       "destino": "planejada",
-      "item": "W2-13",
-      "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment."
+      "item": "W7-02",
+      "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with the cash register."
     },
     "AutoEmailNewUser": {
       "destino": "escolha",
       "nota": "`circulation.account_messages.welcome_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoILLBackendPriority": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "plataforma",
+      "nota": "They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040)."
     },
     "AutoLinkBiblios": {
       "destino": "interface",
@@ -500,20 +499,19 @@
       "nota": "`circulation.desk_blocks.auto_return_checked_out` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 31), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoSelfCheckAllowed": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "The station will be authorized as a device that only lends and returns, with no staff name or password in it."
     },
     "AutoSelfCheckID": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "The station will be authorized as a device that only lends and returns, with no staff name or password in it."
     },
     "AutoSelfCheckPass": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md).",
-      "segredo": true
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "The station will be authorized as a device that only lends and returns, with no staff name or password in it."
     },
     "AutoShareWithMana": {
       "destino": "plataforma",
@@ -613,14 +611,14 @@
       "nota": "The way back to the results keeps the search and the place. Going to the next result from the record comes with the navigation that follows the work."
     },
     "BundleLostValue": {
-      "destino": "fora-v1",
-      "retomada": "a library in use lends kits whose pieces have barcodes of their own",
-      "nota": "Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes."
+      "destino": "regra",
+      "item": "W7-13",
+      "nota": "A piece of a kit has a state of its own, not a not-for-loan number."
     },
     "BundleNotLoanValue": {
-      "destino": "fora-v1",
-      "retomada": "a library in use lends kits whose pieces have barcodes of their own",
-      "nota": "Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes."
+      "destino": "regra",
+      "item": "W7-13",
+      "nota": "A piece of a kit has a state of its own, not a not-for-loan number."
     },
     "CalculateFinesOnBackdate": {
       "destino": "fixo",
@@ -848,7 +846,7 @@
     },
     "CurbsidePickup": {
       "destino": "fora-v1",
-      "retomada": "a public library in use asks for it",
+      "retomada": "a library in use works by appointment",
       "nota": "Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md)."
     },
     "CurrencyFormat": {
@@ -1050,24 +1048,24 @@
       "nota": "The form has the field \"Contained in\" with the button that finds the host (parts-and-host.md, item 21)."
     },
     "EDIFACT": {
-      "destino": "fora-v1",
-      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
-      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
+      "destino": "planejada",
+      "item": "W7-07",
+      "nota": "Messages with vendors are a module of its own, off by default, at the boundary of Acquisitions (ADR 0045)."
     },
     "EdifactInvoiceImport": {
-      "destino": "fora-v1",
-      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
-      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
+      "destino": "regra",
+      "item": "W7-08",
+      "nota": "Whether an invoice applies without review is decided for each vendor and kind of message, with review by default (ADR 0045)."
     },
     "EdifactLSL": {
-      "destino": "fora-v1",
-      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
-      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
+      "destino": "regra",
+      "item": "W7-07",
+      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045)."
     },
     "EdifactLSQ": {
-      "destino": "fora-v1",
-      "retomada": "a library in use has a vendor that exchanges EDIFACT messages",
-      "nota": "Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md)."
+      "destino": "regra",
+      "item": "W7-07",
+      "nota": "Which field of the message carries the location or the collection varies by vendor, so it is data of each vendor's connection (ADR 0045)."
     },
     "ElasticsearchBoostFieldMatch": {
       "destino": "plataforma",
@@ -1167,9 +1165,9 @@
       "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "EnableBooking": {
-      "destino": "fora-v1",
-      "retomada": "a university library in use shows it depends on it (card `H-01`)",
-      "nota": "Booking an item for a future date needs hourly loans and opening hours first (`U-03`)."
+      "destino": "planejada",
+      "item": "H-01",
+      "nota": "Booking an Item between two dates is a module of its own, off by default (ADR 0042)."
     },
     "EnableBorrowerFiles": {
       "destino": "fora-v1",
@@ -1181,14 +1179,14 @@
       "nota": "Passwords do not expire. Forcing people to change them from time to time leads to weaker ones, and current guidance on passwords advises against it."
     },
     "EnableItemGroupHolds": {
-      "destino": "fora-v1",
-      "retomada": "a university library in use finds holds on one item insufficient for its volumes",
-      "nota": "It needs groups of items. Holding the right volume is already possible by choosing the item (holds.md, item 4.9)."
+      "destino": "planejada",
+      "item": "W7-14",
+      "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
     },
     "EnableItemGroups": {
-      "destino": "fora-v1",
-      "retomada": "a university library in use finds holds on one item insufficient for its volumes",
-      "nota": "Volumes are told apart by the enumeration of each item, and a hold may be for one item where the rule allows it (holds.md)."
+      "destino": "planejada",
+      "item": "W7-14",
+      "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
     },
     "EnableOpacSearchHistory": {
       "destino": "planejada",
@@ -1196,9 +1194,9 @@
       "nota": "No search is kept today. The card keeps the last combination of each account, and never the searches of a visitor."
     },
     "EnablePointOfSale": {
-      "destino": "fora-v1",
-      "retomada": "a library in use sells items at the desk or balances more than one cash register a day",
-      "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
+      "destino": "planejada",
+      "item": "W7-03",
+      "nota": "The point of sale is a module of its own, off by default, over the cash register (ADR 0043)."
     },
     "EnableSearchHistory": {
       "destino": "planejada",
@@ -1218,25 +1216,24 @@
       "nota": "Always on: patrons choose their own notices in the OPAC account (message-preferences.md, item 6). They decide how the library writes to them."
     },
     "ERMModule": {
-      "destino": "fora-v1",
-      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
-      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest."
+      "destino": "planejada",
+      "item": "W7-04",
+      "nota": "Subscribed electronic resources are a module of its own, off by default (ADR 0044)."
     },
     "ERMProviderEbscoApiKey": {
       "destino": "fora-v1",
-      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
-      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest.",
-      "segredo": true
+      "retomada": "a library in use has the contract with the service",
+      "nota": "The service needs a paid key, and choosing a title there writes to the vendor's account. The same list comes as a KBART file (ADR 0044)."
     },
     "ERMProviderEbscoCustomerID": {
       "destino": "fora-v1",
-      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
-      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest."
+      "retomada": "a library in use has the contract with the service",
+      "nota": "The service needs a paid key, and choosing a title there writes to the vendor's account. The same list comes as a KBART file (ADR 0044)."
     },
     "ERMProviders": {
       "destino": "fora-v1",
-      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
-      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest."
+      "retomada": "a library in use has the contract with the service",
+      "nota": "The service needs a paid key, and choosing a title there writes to the vendor's account. The same list comes as a KBART file (ADR 0044)."
     },
     "ExcludeHolidaysFromMaxPickUpDelay": {
       "destino": "escolha",
@@ -1328,9 +1325,9 @@
       "nota": "`circulation.debt.debt_blocks_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 5a), set under Administration."
     },
     "FineNoRenewalsBlockSelfCheckRenew": {
-      "destino": "fora-v1",
-      "retomada": "self-service in the browser exists (card `H-02`)",
-      "nota": "It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "FineNoRenewalsIncludeCredits": {
       "destino": "escolha",
@@ -1343,7 +1340,7 @@
     },
     "FinePaymentAutoPopup": {
       "destino": "planejada",
-      "item": "W2-13",
+      "item": "W7-02",
       "nota": "The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment."
     },
     "finesCalendar": {
@@ -1508,24 +1505,23 @@
       "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
     },
     "HouseboundModule": {
-      "destino": "fora-v1",
-      "retomada": "a public library in use delivers books at home",
-      "nota": "Home delivery needs routes and volunteers, a service of its own."
+      "destino": "planejada",
+      "item": "W7-12",
+      "nota": "Home delivery comes with its own permission and with care for data that may reveal a health condition."
     },
     "HTML5MediaEnabled": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for audio and video on the page of the record",
-      "nota": "A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching."
+      "destino": "planejada",
+      "item": "W7-16",
+      "nota": "Audio and video of the library play on the record, in the browser's own player."
     },
     "HTML5MediaExtensions": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for audio and video on the page of the record",
-      "nota": "A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching."
+      "destino": "planejada",
+      "item": "W7-16",
+      "nota": "Audio and video of the library play on the record, in the browser's own player."
     },
     "HTML5MediaYouTube": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for audio and video on the page of the record",
-      "nota": "A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching."
+      "destino": "fixo",
+      "nota": "Always a link: a frame of the service would tell a third party what each reader is seeing."
     },
     "IdRef": {
       "destino": "plataforma",
@@ -1571,24 +1567,23 @@
       "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLOpacbackends": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "plataforma",
+      "nota": "They choose among Perl programs of third parties. Here a request goes by e-mail or by ISO 18626, chosen for each partner (ADR 0040)."
     },
     "ILLOpacUnauthenticatedRequest": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "fora-v1",
+      "retomada": "a library in use receives requests from people it has not registered",
+      "nota": "A form open to anyone gathers personal data of people the library does not know and is open to abuse. The patron asks after signing in."
     },
     "ILLPartnerCode": {
-      "destino": "planejada",
+      "destino": "regra",
       "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "nota": "Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040)."
     },
     "ILLRequestsTabs": {
       "destino": "planejada",
       "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "nota": "The queue of requests groups them by next step, so the library does not write tabs (ADR 0040)."
     },
     "ILLSendStaffNotices": {
       "destino": "planejada",
@@ -1905,9 +1900,9 @@
       "nota": "See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept."
     },
     "MarcOrderingAutomation": {
-      "destino": "fora-v1",
-      "retomada": "a vendor of a library in use delivers its order files to a folder or an address on its own",
-      "nota": "A file of records becomes order lines when a staff member opens it and reviews the lines (orders.md, item 15). Creating them with nobody looking commits the money of a fund, so it waits for a real vendor to be tested against."
+      "destino": "planejada",
+      "item": "W7-08",
+      "nota": "A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md)."
     },
     "MARCOrgCode": {
       "destino": "planejada",
@@ -2133,9 +2128,9 @@
       "nota": "Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection."
     },
     "OAI-PMH:HarvestEmailReport": {
-      "destino": "fora-v1",
-      "retomada": "a library in use harvests records from others by OAI-PMH",
-      "nota": "It is the report of Koha as a harvester. Elzevir serves its records and does not collect from other repositories."
+      "destino": "planejada",
+      "item": "W7-15",
+      "nota": "Harvesting enters by the import, with matching, review and undoing, and tells who follows it."
     },
     "OAI-PMH:MaxCount": {
       "destino": "config",
@@ -2161,8 +2156,9 @@
       "nota": "`catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had."
     },
     "OpacAdditionalStylesheet": {
-      "destino": "interface",
-      "nota": "Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9)."
+      "destino": "planejada",
+      "item": "W7-18",
+      "nota": "A style of the library for the public pages of the OPAC, checked by the server, with preview and a way back (ADR 0046). The text of a Koha is shown for review and never applied by itself."
     },
     "OpacAddMastheadLibraryPulldown": {
       "destino": "interface",
@@ -2457,8 +2453,8 @@
     },
     "OPACOverDrive": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OpacPasswordChange": {
       "destino": "escolha",
@@ -2651,17 +2647,18 @@
       "nota": "The card brings the showcase of the most borrowed titles, counted over everyone and with no reader identified."
     },
     "OpacTrustedCheckout": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for self-service in the browser (card `H-02`)",
-      "nota": "Terminals with SIP2 already lend without staff. Lending from the patron's own telephone needs proof that the book is in hand, which comes with that card."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "OPACURLOpenInNewWindow": {
       "destino": "fixo",
       "nota": "A link opens in the same tab (search-and-record.md, item 23). The reader can always ask the browser for another one, and a new window opened alone takes away the way back, above all from who uses a screen reader."
     },
     "OPACUserCSS": {
-      "destino": "interface",
-      "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
+      "destino": "planejada",
+      "item": "W7-18",
+      "nota": "A style of the library for the public pages of the OPAC, checked by the server, with preview and a way back (ADR 0046). The text of a Koha is shown for review and never applied by itself."
     },
     "OPACUserJS": {
       "destino": "interface",
@@ -2739,45 +2736,43 @@
     },
     "OverDriveAuthName": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDriveCirculation": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDriveClientKey": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24).",
-      "segredo": true
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDriveClientSecret": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24).",
-      "segredo": true
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDriveLibraryID": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDrivePasswordRequired": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDriveUsername": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverDriveWebsiteID": {
       "destino": "fora-v1",
-      "retomada": "a library in use has a contract with an e-book platform",
-      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
+      "retomada": "a library in use has the contract and wants to borrow without leaving the OPAC",
+      "nota": "Borrowing inside the OPAC needs the company's contract and keys. Finding the title and going to it comes with `W7-04`, with the platform as a package."
     },
     "OverdueNoticeCalendar": {
       "destino": "escolha",
@@ -3045,9 +3040,9 @@
       "nota": "Recalls come with `H-01`. They will change through commands, and every command goes to the audit log, with no way to turn it off."
     },
     "RecallsMaxPickUpDelay": {
-      "destino": "fora-v1",
-      "retomada": "a university library in use shows it depends on it (card `H-01`)",
-      "nota": "Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md)."
+      "destino": "planejada",
+      "item": "H-01",
+      "nota": "The days a recalled book waits come with recalls (ADR 0042)."
     },
     "RecordLocalUseOnReturn": {
       "destino": "escolha",
@@ -3121,9 +3116,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RequireCashRegister": {
-      "destino": "fora-v1",
-      "retomada": "a library in use sells items at the desk or balances more than one cash register a day",
-      "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
+      "destino": "planejada",
+      "item": "W7-02",
+      "nota": "Whether a payment needs an open session comes with the cash register (ADR 0043)."
     },
     "RequireChoosingExistingAuthority": {
       "destino": "planejada",
@@ -3246,24 +3241,24 @@
       "nota": "Always available: staff save a search with its filters by name, and the switch brings Koha's (advanced-search.md, items 54 and 57)."
     },
     "SCOAllowCheckin": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SCOBatchCheckoutsValidCategories": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SCOLoadCheckoutsByDefault": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SCOLoadHoldsByDefault": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SCOUserCSS": {
       "destino": "plataforma",
@@ -3301,19 +3296,19 @@
       "nota": "Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5)."
     },
     "SelfCheckAllowByIPRanges": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SelfCheckInModule": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SelfCheckInTimeout": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SelfCheckInUserCSS": {
       "destino": "plataforma",
@@ -3324,19 +3319,19 @@
       "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SelfCheckoutByLogin": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SelfCheckReceiptPrompt": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SelfCheckTimeout": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "SendAllEmailsTo": {
       "destino": "plataforma",
@@ -3416,8 +3411,8 @@
     },
     "ShowPatronImageInWebBasedSelfCheck": {
       "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "retomada": "the library's legal review of minors and of photos is done (card `X-02`)",
+      "nota": "Elzevir shows no photo of patrons yet."
     },
     "ShowReviewer": {
       "destino": "fora-v1",
@@ -3541,9 +3536,9 @@
       "nota": "`circulation.loans.loan_count_fields` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/loan-counts.md), set under Administration > Policy choices. The switch saves the fields Koha had when they are among the five that group Items; one that names another column of the Item stays in the report."
     },
     "StockRotation": {
-      "destino": "fora-v1",
-      "retomada": "a network of branches in use asks for it",
-      "nota": "Moving collections between branches by a schedule. One by one, a transfer does the same (transfers.md)."
+      "destino": "planejada",
+      "item": "W7-09",
+      "nota": "Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`."
     },
     "StoreLastBorrower": {
       "destino": "planejada",
@@ -3677,39 +3672,32 @@
       "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "TagsEnabled": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TagsExternalDictionary": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TagsInputOnDetail": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TagsInputOnList": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TagsModeration": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TagsShowOnDetail": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TagsShowOnList": {
-      "destino": "fora-v1",
-      "retomada": "a library in use asks for it and says who will moderate",
-      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
+      "destino": "fixo",
+      "nota": "No tags of readers (Paulo, 2026-12-24). They compete with the subjects the library controls and need daily moderation. Lists serve who groups titles (lists.md), and local subjects and free terms the words people use (local-subjects.md)."
     },
     "TalkingTechItivaPhoneNotification": {
       "destino": "fora-v1",
@@ -3924,14 +3912,14 @@
       "nota": "The library registers the pairs of branches an item may not go between; with none registered, items go anywhere (transfers.md). The switch brings the limits only when Koha enforced them."
     },
     "UseCashRegisters": {
-      "destino": "fora-v1",
-      "retomada": "a library in use sells items at the desk or balances more than one cash register a day",
-      "nota": "The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6)."
+      "destino": "planejada",
+      "item": "W7-02",
+      "nota": "The cash register is a module of its own, off by default, with sessions that open and close by counting (ADR 0043)."
     },
     "UseCirculationDesks": {
-      "destino": "fora-v1",
-      "retomada": "a branch in use has more than one desk where holds wait",
-      "nota": "A desk belongs to a branch, and the branch is what loans and holds record. Desks inside a branch are one more level."
+      "destino": "regra",
+      "item": "W7-10",
+      "nota": "Desks are data of the branch: the second one makes the choice of desk appear."
     },
     "UseControlNumber": {
       "destino": "fixo",
@@ -3963,9 +3951,9 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "UseLibraryFloatLimits": {
-      "destino": "fora-v1",
-      "retomada": "a network of branches in use keeps floating collections",
-      "nota": "It balances how many items of a type each branch keeps. A floating item already stays where it is checked in, by the return rule `noreturn` (check-in.md, item 7)."
+      "destino": "planejada",
+      "item": "W7-09",
+      "nota": "Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`."
     },
     "UseLocationAsAQInSIP": {
       "destino": "planejada",
@@ -3977,9 +3965,9 @@
       "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "UseRecalls": {
-      "destino": "fora-v1",
-      "retomada": "a university library in use shows it depends on it (card `H-01`)",
-      "nota": "Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md)."
+      "destino": "planejada",
+      "item": "H-01",
+      "nota": "Recall is a module of its own, off by default: an act on a hold that shortens the loan, with the hold queue unchanged (ADR 0042)."
     },
     "UseTransportCostMatrix": {
       "destino": "fora-v1",
@@ -4017,9 +4005,9 @@
       "nota": "The record shows the holds of the patron. The list of situations of the card puts \"hold waiting for pickup\" where staff see it before lending."
     },
     "WebBasedSelfCheck": {
-      "destino": "fora-v1",
-      "retomada": "a library in use wants self-service with no SIP2 terminal (card `H-02`)",
-      "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
+      "destino": "planejada",
+      "item": "H-02",
+      "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "WhenLostChargeReplacementFee": {
       "destino": "escolha",

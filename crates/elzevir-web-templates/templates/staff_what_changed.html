@@ -1,0 +1,46 @@
+{# What an update changed (docs/specs/operations/what-changed.md). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("changes-title") }}{% endblock %}
+{% macro rows(title, list, factory) %}{% if !list.is_empty() %}
+<section aria-labelledby="{{ title }}">
+<h2 id="{{ title }}">{{ t.get(title) }} ({{ list.len() }})</h2>
+<table class="notice-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("changes-name") }}</th>
+    <th scope="col">{{ t.get("changes-place") }}</th>
+    {% if factory %}<th scope="col">{{ t.get("changes-factory") }}</th>{% endif %}
+  </tr></thead>
+  <tbody>{% for row in list %}
+    <tr><th scope="row">{% if let Some(url) = row.href %}<a href="{{ url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</th><td>{{ row.place }}</td>{% if factory %}<td>{{ row.factory }}</td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table>
+</section>
+{% endif %}{% endmacro %}
+{% macro gone(title, list) %}{% if !list.is_empty() %}
+<section aria-labelledby="{{ title }}">
+<h2 id="{{ title }}">{{ t.get(title) }} ({{ list.len() }})</h2>
+<ul>{% for row in list %}<li>{{ row.name }}</li>{% endfor %}</ul>
+</section>
+{% endif %}{% endmacro %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("changes-title") }}</h1>
+<p class="form-hint">{{ t.get("changes-intro") }}</p>
+{% if let Some(since) = since %}
+<form method="get" action="/equipe/admin/o-que-mudou">
+  <label for="changes-since">{{ t.get("changes-since") }}</label>
+  <select id="changes-since" name="desde">{% for version in earlier %}<option value="{{ version }}"{% if version == since %} selected{% endif %}>{{ version }}</option>{% endfor %}</select>
+  <button type="submit">{{ t.get("changes-compare") }}</button>
+</form>
+<p>{{ t.get_texts("changes-between", [("since", since.as_str()), ("version", version.as_str())]) }}</p>
+{% if self.same() %}<p class="muted">{{ t.get("changes-none") }}</p>{% endif %}
+{% call rows("changes-new-choices", new_choices, true) %}{% endcall %}
+{% call rows("changes-other-factory", other_factory, true) %}{% endcall %}
+{% call rows("changes-new-screens", new_screens, false) %}{% endcall %}
+{% call gone("changes-gone-choices", gone_choices) %}{% endcall %}
+{% call gone("changes-gone-screens", gone_screens) %}{% endcall %}
+{% else %}
+<p class="muted">{{ t.get("changes-first") }}</p>
+{% endif %}
+</div>
+{% endblock %}

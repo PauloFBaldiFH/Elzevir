@@ -386,12 +386,14 @@ fn read_source(
     {
         d.positions(
             &inventory
+                .tables
                 .get(d.table)
                 .ok_or("missing mapped table")?
                 .columns,
         )?;
     }
     Ok(inventory
+        .tables
         .iter()
         .filter(|(name, _)| !layouts.contains_key(name.as_str()))
         .map(|(_, table)| table.rows)

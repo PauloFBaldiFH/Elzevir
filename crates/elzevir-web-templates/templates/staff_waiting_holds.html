@@ -43,6 +43,7 @@
 <p class="muted" role="status">{{ counts }}</p>
 {% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
 {% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
+<div data-list-choices></div>
 <form method="post" action="/equipe/circulacao/aguardando" class="waiting-actions">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% if let Some(branch) = branch %}<input type="hidden" name="biblioteca" value="{{ branch }}">{% endif %}
@@ -65,9 +66,9 @@
     <th scope="col">{{ t.get("waiting-last-day") }}</th>
     <th scope="col">{{ t.get("waiting-patron") }}</th>
     <th scope="col">{{ t.get("waiting-hold-title") }}</th>
-    <th scope="col">{{ t.get("waiting-barcode") }}</th>
-    <th scope="col">{{ t.get("waiting-pickup") }}</th>
-    <th scope="col">{{ t.get("waiting-since") }}</th>
+    <th scope="col" data-col="waiting-barcode">{{ t.get("waiting-barcode") }}</th>
+    <th scope="col" data-col="waiting-pickup">{{ t.get("waiting-pickup") }}</th>
+    <th scope="col" data-col="waiting-since">{{ t.get("waiting-since") }}</th>
     <th scope="col">{{ t.get("hold-slip-link") }}</th>
   </tr></thead>
   <tbody>
