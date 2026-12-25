@@ -17,7 +17,9 @@ use crate::notices::NoticeId;
 use crate::password_recovery::RecoveryCommand;
 use crate::patron_enrolment::EnrolmentCommand;
 use crate::patrons::PatronCommand;
+use crate::purchase_suggestions::SuggestionCommand;
 use crate::restrictions::StaffRestrictionCommand;
+use crate::routing_lists::{RoutingChange, RoutingListCommand};
 
 /// The patrons a command names before it runs.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -38,8 +40,12 @@ pub struct Named<'a> {
 
 impl Named<'_> {
     fn patron(patron: PatronId) -> Self {
+        Self::every(&[patron])
+    }
+
+    fn every(patrons: &[PatronId]) -> Self {
         Self {
-            patrons: vec![patron],
+            patrons: patrons.to_vec(),
             ..Self::default()
         }
     }
@@ -53,6 +59,14 @@ pub fn named(command: &WriteCommand) -> Named<'_> {
         patrons(command)
     } else if let WriteCommand::Circulation(command) = command {
         circulation(command)
+    } else if let WriteCommand::RoutingLists(RoutingListCommand {
+        change: RoutingChange::Add(patrons),
+        ..
+    }) = command
+    {
+        Named::every(patrons)
+    } else if let WriteCommand::PurchaseSuggestions(SuggestionCommand::Create(new)) = command {
+        new.patron.map_or_else(Named::default, Named::patron)
     } else {
         Named::default()
     }
@@ -117,16 +131,12 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         PatronCommand::Erasure(command) => Named::patron(command.patron()),
         PatronCommand::AnswerPolicy(answer) => Named::patron(answer.patron),
         PatronCommand::CloseAccount(close) => Named::patron(close.patron),
-        // The lists of notices name only patrons the account sees.
-        PatronCommand::ViewNotices { patrons } => Named {
-            patrons: patrons.clone(),
-            ..Named::default()
-        },
+        // These record whom a list of the branch's work named: only patrons the account sees.
+        PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewHoldQueue { patrons, .. }
+        | PatronCommand::ViewNotices { patrons } => Named::every(patrons),
         // Whoever is serving a patron who moved to another branch may still end the service.
         PatronCommand::EndService(_)
-        // These record that a list of the branch's work was read.
-        | PatronCommand::ViewWaitingHolds { .. }
-        | PatronCommand::ViewHoldQueue { .. }
         // Many patrons at once: part 2 of roadmap item R-02 asks patron by patron.
         | PatronCommand::ImportSheet(_)
         | PatronCommand::Batch(_)

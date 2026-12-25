@@ -409,6 +409,7 @@ pub(crate) async fn form_page_with(
         .and_then(|section| section.delete.as_ref())
         .map(|delete| PatronId(delete.patron));
     let link = extras.dependent.as_ref().map(|link| link.guarantor);
+    let actor = session.identity.id;
     let lists = tokio::task::spawn_blocking(move || {
         let codes = catalog
             .codes()
@@ -416,7 +417,7 @@ pub(crate) async fn form_page_with(
         // What stops the deletion of a record made by mistake (lgpd.md, item 46).
         let movement = deletion.map_or(Ok(Vec::new()), |id| desk.movement(id))?;
         let known = link
-            .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), guarantor))
+            .map(|guarantor| crate::dependents::Known::read(desk.as_ref(), actor, guarantor))
             .transpose()?;
         let categories = desk.categories()?;
         let lists = (codes.branches, categories, desk.fields()?);
