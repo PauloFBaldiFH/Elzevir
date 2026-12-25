@@ -107,6 +107,9 @@ impl CommandHandler for ElzevirHandler {
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
+        // And a Work left, or stored, with no Instance (docs/specs/catalog/moving.md, item
+        // 28).
+        crate::lone_works::announce(tx)?;
         // Last, the records announced above are read again for what the library expects of
         // a record (docs/specs/catalog/quality-rules.md, item 7).
         crate::quality_rules::refresh(tx)?;
@@ -179,6 +182,11 @@ fn dispatch(
             reports::institution::change_group(tx, *by, *group, change)
         }
         WriteCommand::RecordReportRun(operator, run) => reports::record_run(tx, *operator, run),
+        WriteCommand::KeepReportResult(operator, keep) => reports::kept::keep(tx, *operator, keep),
+        WriteCommand::DeleteReportResult(by, report_id, result) => {
+            reports::kept::delete(tx, *by, *report_id, *result)
+        }
+        WriteCommand::ChangeReportAddress(by, change) => reports::address::change(tx, *by, change),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
@@ -228,6 +236,7 @@ fn dispatch(
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),

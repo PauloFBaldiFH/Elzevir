@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod address;
 mod asks;
 mod assisted;
 #[expect(
@@ -18,7 +19,9 @@ mod library_words;
 mod lines;
 #[cfg(test)]
 mod model_tests;
+mod panel;
 mod questions;
+pub(crate) use questions::address::report as by_address;
 mod runs;
 #[cfg(test)]
 mod samples;
@@ -1036,7 +1039,9 @@ fn library_routes() -> axum::Router<AppState> {
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
+        .merge(address::routes())
         .merge(institution::routes())
+        .merge(questions::kept::routes())
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
             get(transfer::download),
@@ -1096,6 +1101,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(super::reports::daily_returns),
         )
         .route("/equipe/relatorios", get(super::reports::page))
+        .route(panel::PANEL, get(panel::page).post(panel::change))
         .route(
             "/equipe/relatorios/estudio",
             get(page)

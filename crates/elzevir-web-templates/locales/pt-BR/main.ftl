@@ -224,6 +224,8 @@ prefs-language = Língua da área da equipe
 prefs-language-library = A da biblioteca ({ $language })
 prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e fornecedores, em papel ou por e-mail, continua na língua da biblioteca.
 prefs-sound = Sons do balcão
+prefs-sound-library-none = Como a biblioteca escolheu (sem som)
+prefs-sound-library-every = Como a biblioteca escolheu (com sons)
 prefs-sound-none = Sem som
 prefs-sound-attention = Só para o que pede atenção
 prefs-sound-every = Para o que pede atenção, e outro para o que deu certo
@@ -1077,6 +1079,12 @@ patron-error-external-id-taken = Outro leitor já tem este identificador externo
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
 patron-error-unknown = Esse leitor não existe mais.
+patron-error-other-branch = Esta conta não vê os leitores dessa unidade. Escolha uma das unidades dela, ou peça a permissão "Ver leitores de outras unidades".
+patron-sight-only = Esta conta vê só os leitores de: { $branches }. Leitores de outras unidades não aparecem na busca.
+patron-sight-nobody = Esta conta não trabalha em nenhuma unidade, e por isso não vê leitores. Peça a quem gerencia contas da equipe que escolha onde ela trabalha.
+patron-sight-refused-title = Leitor de outra unidade
+patron-sight-refused = Este leitor é inscrito em { $branch }, e esta conta não vê os leitores dessa unidade. Nada foi aberto nem mudado.
+patron-sight-next = Peça a alguém dessa unidade que atenda o leitor, ou peça a quem gerencia contas da equipe a permissão "Ver leitores de outras unidades".
 patron-error-stale = Alguém mudou este leitor enquanto você editava. Abra de novo.
 patron-error-has-loans = O leitor ainda tem exemplares emprestados. Faça a devolução antes.
 patron-error-has-holds = O leitor ainda tem reservas. Cancele-as antes.
@@ -1458,7 +1466,6 @@ koha-left-topic-quotes = citações do dia
 koha-left-topic-translations = traduções das descrições da própria biblioteca
 koha-left-topic-table-settings = colunas e ordem definidas para as tabelas do Koha
 koha-left-topic-item-search-fields = campos acrescentados à busca de exemplares
-koha-left-topic-oai-sets = conjuntos OAI-PMH
 koha-left-topic-oai-harvest = repositórios OAI-PMH coletados
 koha-left-topic-service-accounts = chaves e contas de outros serviços
 koha-left-topic-report-definitions = definições dos relatórios guiados
@@ -1596,6 +1603,9 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-group-staff-interface = Interface da equipe
+choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
+choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -1618,6 +1628,8 @@ choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos q
 choice-allow-too-many-override-search = empréstimo, limite, máximo, exceção, passar por cima, impedimento, balcão, matriz, AllowTooManyOverride
 choice-allow-not-for-loan-override = Quem tem a permissão de exceção no balcão pode emprestar um exemplar não emprestável, dando um motivo?
 choice-allow-not-for-loan-override-search = não emprestável, consulta local, exemplar, exceção, passar por cima, impedimento, balcão, matriz, AllowNotForLoanOverride
+choice-allow-hold-policy-override = Quem tem a permissão de exceção no balcão pode fazer uma reserva que as regras recusam, dando um motivo?
+choice-allow-hold-policy-override-search = reserva, regra, limite, exceção, passar por cima, impedimento, balcão, matriz, AllowHoldPolicyOverride
 choice-lost-item-checkout = O que o balcão faz ao emprestar um exemplar marcado como perdido?
 choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avisar, balcão, matriz, IssueLostItem
 choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
@@ -1804,6 +1816,10 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
+choice-print-slip-when-set-aside-search = reserva, papeleta, imprimir, impressora, devolução, separar, automático, HoldsAutoFillPrintSlip
+choice-pass-expired-hold-on = Quando uma reserva que esperava a retirada é cancelada por ter passado do último dia, o exemplar passa na hora para a próxima reserva da fila?
+choice-pass-expired-hold-on-search = reserva, vencer, próxima, fila, retirada, passar adiante, último dia, ExpireReservesAutoFill, ExpireReservesAutoFillEmail
 choice-terminal-holds-wait = Quando um exemplar com reserva é devolvido no terminal de autoatendimento, ele espera a equipe ler o código para só então ser separado e o leitor ser avisado?
 choice-terminal-holds-wait-search = reserva, terminal, autoatendimento, devolução, separar, aviso, SIP2, HoldsNeedProcessingSIP
 choice-renew-when-copies-fill-holds = Um empréstimo pode ser renovado quando outros exemplares na estante bastam para todos os que esperam pelo título? Com "Não", qualquer reserva que o exemplar poderia atender impede a renovação.
@@ -1909,6 +1925,29 @@ choice-preview-accounts-to-close = { $accounts ->
     [0] Nenhuma conta seria encerrada na próxima execução.
     [one] Uma conta seria encerrada na próxima execução, em até uma hora.
    *[other] { $accounts } contas seriam encerradas na próxima execução, em até uma hora.
+}
+choice-kept-patron-reports = Por quanto tempo fica guardado o resultado de um relatório que mostra leitores? Depois ele é apagado. Ele também é esvaziado quando um leitor que está nele é anonimizado.
+choice-kept-patron-reports-search = privacidade, relatório, resultado, guardado, guardar, dias, validade, leitor, apagar, LGPD
+choice-kept-patron-reports-no-origin = O Koha não tem preferência para isto: ele não sabe quais resultados mostram leitores.
+choice-kept-patron-reports-days_7 = 7 dias
+choice-kept-patron-reports-days_15 = 15 dias
+choice-kept-patron-reports-days_30 = 30 dias
+choice-kept-patron-reports-days_60 = 60 dias
+choice-kept-patron-reports-days_90 = 90 dias
+choice-kept-patron-reports-days_180 = 180 dias
+choice-kept-patron-reports-days_365 = 1 ano
+choice-kept-reports = Por quanto tempo fica guardado qualquer outro resultado de relatório?
+choice-kept-reports-search = relatório, resultado, guardado, guardar, estatística, dias, anos, validade, apagar
+choice-kept-reports-no_limit = Até alguém apagar
+choice-kept-reports-days_30 = 30 dias
+choice-kept-reports-days_90 = 90 dias
+choice-kept-reports-days_365 = 1 ano
+choice-kept-reports-years_2 = 2 anos
+choice-kept-reports-years_5 = 5 anos
+choice-preview-kept-reports = { $over ->
+    [0] Dos resultados guardados hoje ({ $now }), nenhum venceria.
+    [one] Dos resultados guardados hoje ({ $now }), um venceria: ele deixaria de abrir e seria apagado no dia seguinte.
+   *[other] Dos resultados guardados hoje ({ $now }), { $over } venceriam: eles deixariam de abrir e seriam apagados no dia seguinte.
 }
 choice-service-idle = Por quanto tempo um atendimento em andamento no balcão dura sem atividade? Depois disso, a volta ao leitor some e a carteirinha é lida de novo.
 choice-service-idle-search = privacidade, atendimento, balcão, tempo, inatividade, parado, minutos, leitor, tela, sessão
@@ -2060,6 +2099,7 @@ block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
 block-matrix-lost-return = Devolver um exemplar marcado como perdido
 block-matrix-withdraw-on-loan = Retirar do acervo um exemplar emprestado
 block-matrix-withdraw-in-transit = Retirar do acervo um exemplar em trânsito para outra biblioteca
+block-matrix-hold-refused = Fazer uma reserva que as regras recusam
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -2243,6 +2283,14 @@ waiting-past = Prazo de retirada vencido, a recolher ({ $count })
 waiting-past-hint = O último dia já passou. Tire o exemplar da estante de reservas e leia o código de barras acima, o que cancela a reserva; quando as reservas aguardando expiram, a rotina de cada hora a cancela.
 waiting-asked = Cancelamento pedido pelo leitor, a recolher ({ $count })
 waiting-asked-hint = Tire o exemplar da estante de reservas e leia o código de barras acima, ou devolva-o: os dois cancelam a reserva e dizem para onde o exemplar vai.
+waiting-passed-on = Passados para a próxima reserva ({ $count })
+waiting-passed-on-hint = A reserva anterior terminou por ter passado do último dia, e o exemplar foi sozinho para a próxima da fila. Leia o código de barras na devolução, troque a papeleta, e ele sai desta parte da lista.
+waiting-passed-on-to = Agora é para
+waiting-passed-on-at = Na estante de reservas de
+waiting-passed-on-next = O que fazer
+waiting-passed-on-shelf = Mantenha na estante de reservas, com papeleta nova.
+waiting-passed-on-send = Envie para { $branch }.
+waiting-passed-on-since = Passou em
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -2649,6 +2697,7 @@ health-search-late = A busca está atrasada e pode não achar o que foi mudado h
 health-index = O que a busca tem
 health-index-about = O que cada busca tem, em comparação com o banco de dados.
 health-index-records = Registros
+health-index-lone-works = Obras sem instância
 health-index-authorities = Autoridades
 health-index-subscriptions = Assinaturas
 health-index-acquisitions = Aquisições
@@ -3678,6 +3727,9 @@ desk-exception-note = Observação (opcional)
 desk-exception-note-required = Motivo (a biblioteca ainda não tem lista de motivos, então escreva um)
 desk-exception-open = Abrir a exceção e emprestar
 desk-exception-renew = Abrir a exceção e renovar
+desk-exception-hold = Abrir a exceção e reservar
+hold-exception-next = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: dar o motivo na seção das reservas, abaixo.
+hold-exception-ask = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: pedir a quem tem a permissão Exceções no balcão que abra uma.
 desk-exception-error-reason = Escolha um dos motivos da biblioteca para a exceção.
 desk-exception-error-unknown = Esse motivo não é mais oferecido; escolha de novo na lista.
 desk-exception-error-note = Escreva o motivo da exceção.
@@ -4329,6 +4381,7 @@ trail-item-circ-renew = Renovado
 trail-item-circ-place-hold = Reserva feita por { $patron }
 trail-item-inventory-read = Lido na estante, em uma sessão de inventário
 trail-circ-set-hold-aside = Separado para uma reserva
+trail-circ-expire-holds = Separado sozinho, quando a reserva anterior terminou
 trail-circ-transfer = Enviado a outra biblioteca
 trail-catalog-add-item = Exemplar incluído
 trail-catalog-save-items = Alterado na grade de exemplares
@@ -4475,6 +4528,7 @@ trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
 trail-reports-category = Categoria de relatório atualizada
 trail-reports-share = Compartilhamento de relatório atualizado
 trail-reports-favorite = Favorito de relatório atualizado
+trail-reports-pin = Relatórios da página de números da biblioteca alterados
 trail-reports-run = Resposta do relatório preparada
 trail-reports-run-patrons = Abriu { $report } com dados de leitores: { $fields }
 trail-reports-run-patrons-file = Baixou { $report } com dados de leitores: { $fields }
@@ -4487,6 +4541,15 @@ trail-reports-give = Entregue à instituição como “{ $name }”
 trail-reports-shelve = Posto em outro grupo
 trail-reports-remove = Apagado para todos: “{ $name }”
 trail-reports-group = Grupo de relatórios alterado
+trail-reports-keep = Guardou um resultado do relatório { $name }
+trail-reports-keep-patrons = Guardou o resultado com dados de leitores ({ $report }): { $fields }
+trail-reports-delete-result = Apagou um resultado guardado do relatório { $name }
+trail-reports-address = O relatório passou a responder por endereço
+trail-reports-address-off = O relatório deixou de responder por endereço
+trail-reports-public = O relatório ficou público por endereço
+trail-reports-public-off = O relatório deixou de ser público por endereço
+trail-reports-new-key = Criou a chave de relatórios “{ $name }”
+trail-reports-delete-key = Apagou a chave de relatórios “{ $name }”
 trail-report-about = Histórico do relatório “{ $name }”
 trail-report-gone = Histórico do relatório { $number }, que foi apagado
 trail-report-back = Voltar ao relatório
@@ -5160,6 +5223,7 @@ opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas c
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
 opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
+opac-privacy-kept-report-results = Resultados de relatórios da biblioteca em que você aparece
 opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
@@ -7406,6 +7470,41 @@ report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
 report-all-delete = Apagar este relatório
 report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
 report-all-delete-now = Apagar para todos
+report-kept-title = Resultado guardado
+report-kept-list = Resultados guardados
+report-kept-none = Nada foi guardado deste relatório. Execute-o e escolha “Guardar este resultado”.
+report-kept-keep = Guardar este resultado
+report-kept-keep-about = Executa de novo o relatório inteiro com as mesmas respostas e guarda o que ele der, como um registro de hoje.
+report-kept-when = Executado em
+report-kept-who = Executado por
+report-kept-by-address = { $who }, por endereço
+report-kept-size = Linhas
+report-kept-until = Guardado até
+report-kept-no-limit = Alguém apagar
+report-kept-is-emptied = Esvaziado: um leitor que estava nele foi anonimizado
+report-kept-about = Executado em { $when } por { $who }. Ele não muda e fica guardado até { $until }.
+report-kept-about-no-limit = Executado em { $when } por { $who }. Ele não muda e fica guardado até alguém apagar.
+report-kept-emptied = Executado em { $when } por { $who }. Um leitor que estava nele foi anonimizado, unificado com outro ou apagado, e por isso as linhas, os totais e as respostas não existem mais. Execute o relatório de novo para ter um resultado de hoje.
+report-kept-open-report = Abrir o relatório
+report-kept-answers = Respostas com que ele foi executado
+report-kept-run-again = Executar de novo com estas respostas
+report-kept-delete = Apagar este resultado guardado
+report-kept-delete-about = Ele deixa de existir para todos que executam este relatório. O relatório continua, e o Histórico continua dizendo que o resultado foi guardado.
+report-kept-delete-now = Apagar o resultado guardado
+report-kept-deleted = O resultado guardado foi apagado.
+report-kept-gone = Este resultado guardado não está aqui: ele foi apagado, o prazo dele acabou ou este relatório não está entre os que a sua conta executa. A página do relatório lista o que está guardado.
+report-kept-branches = Este resultado foi lido com unidades que não estão liberadas para a sua conta: { $branches }. Ele não pode aparecer em parte, porque os totais somam todas. Execute o relatório para ter um resultado das suas unidades, ou peça a um administrador que as libere.
+report-kept-funds = Este resultado foi lido com fundos que a sua conta não pode usar. Ele não pode aparecer em parte, porque os totais somam todos. Execute o relatório para ter um resultado dos seus fundos.
+report-kept-lines = Nada foi guardado: um resultado guardado tem até { $most } linhas, e este tem mais. Acrescente um filtro ao relatório ou leve o resultado como arquivo.
+report-kept-bytes = Nada foi guardado: o texto de um resultado guardado tem até { $most } MB, e o deste é maior. Tire uma coluna, acrescente um filtro ou leve o resultado como arquivo.
+report-kept-patrons = Nada foi guardado: um resultado guardado lê dados pessoais de até { $most } leitores, e este lê de mais. Acrescente um filtro ao relatório.
+report-kept-many = Nada foi guardado: este relatório já tem { $most } resultados guardados, o máximo. Apague um deles primeiro.
+report-kept-changed = Nada foi guardado: o relatório mudou, ou um leitor do resultado foi anonimizado, enquanto ele era executado. Execute-o de novo.
+report-kept-failed = Nada foi guardado, porque o banco de dados da biblioteca não respondeu. Tente de novo.
+report-all-delete-kept = { $kept ->
+    [one] 1 resultado guardado dele também some.
+   *[other] { $kept } resultados guardados dele também somem.
+}
 report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
 report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
 report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
@@ -7415,6 +7514,50 @@ report-subgroup = Subgrupo
 report-group-any = Qualquer grupo
 report-group-none = Sem grupo
 report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-address-title = Resultado por endereço
+report-address-hint = Um programa ou uma página do site da biblioteca pode ler sozinho o resultado deste relatório. Enquanto uma resposta está na validade, o relatório não é executado de novo.
+report-address-validity = Dar a mesma resposta de novo por
+report-address-off = Não responde por endereço
+report-address-5 = 5 minutos
+report-address-15 = 15 minutos
+report-address-60 = 1 hora
+report-address-360 = 6 horas
+report-address-1440 = 1 dia
+report-address-10080 = 7 dias
+report-address-is = Responde em JSON em
+report-address-parameters = As perguntas dele vão no endereço como parâmetros:
+report-address-key = Quem pergunta envia uma chave e lê o que a conta da chave pode ler.
+report-address-public-by = Público: responde a qualquer pessoa, sem chave, com as filiais e os fundos de { $who }, que o marcou.
+report-address-close = Parar de responder ao público
+report-address-open = Tornar público
+report-address-open-about = Ele vai responder a qualquer pessoa, sem chave, com as filiais e os fundos que a sua conta tem para relatórios. Para de responder se a sua conta for desativada ou perder a permissão do sistema.
+report-address-open-now = Responder ao público
+report-address-personal = Não pode ser público, porque lê dados pessoais de leitores: { $field }.
+report-address-lines = Não pode ser público, porque cada linha dele é de uma pessoa: { $entity }. Um relatório que só conta ou soma pode.
+report-address-administrator = Só um administrador (permissão do sistema) torna um relatório público.
+report-address-sql = Um relatório escrito em SQL, ou que só abre no editor, não responde por endereço. Salve-o em blocos para marcá-lo.
+report-keys-title = Chaves de relatórios
+report-keys-about = Uma chave deixa um programa ler, por endereço, os relatórios marcados que a sua conta pode executar. Ela não abre mais nada do Elzevir e para junto com a sua conta.
+report-keys-none = A sua conta não tem nenhuma chave.
+report-key-name = Nome
+report-key-made-on = Criada em
+report-key-until = Funciona até
+report-key-last-run = Última execução pedida com ela
+report-key-never = Nenhuma ainda
+report-key-new = Nova chave
+report-key-new-hint = Dê a ela o nome do que vai usá-la, como o site ou a planilha.
+report-key-days = Por quanto tempo funciona
+report-key-days-of = { $days } dias
+report-key-create = Criar chave
+report-key-made = A chave foi criada. Copie agora: ela não aparece de novo.
+report-key-made-label = A chave
+report-key-invalid = Nenhuma chave foi criada: o nome tem de 1 a { $most } caracteres em uma linha, e o tempo é um dos oferecidos.
+report-key-many = Nenhuma chave foi criada: a sua conta já tem { $most }, o máximo. Apague uma que não é usada.
+report-key-delete = Apagar
+report-key-delete-about = O que usa esta chave para de ler os relatórios na mesma hora.
+report-key-delete-now = Apagar a chave
+report-key-deleted = A chave foi apagada.
+report-key-gone = Esta chave já tinha sido apagada.
 report-shelf-title = Onde ele fica
 report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
 report-groups-title = Grupos de relatórios
@@ -7453,6 +7596,8 @@ studio-run-preview = Prévia
 studio-run-page = Página ao vivo
 studio-run-count = Contagem completa
 studio-run-full = Todas as linhas encontradas
+studio-run-kept = Resultado guardado
+studio-run-address = Resposta por endereço
 studio-run-report = Executar relatório
 studio-run-result = Resultado
 studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
@@ -7960,6 +8105,48 @@ studio-ready-holds-from-patrons = Reservas feitas pelos próprios leitores
 studio-ready-not-seen-since = Não visto desde
 studio-ready-additional = Campo adicional
 studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
+report-panel-title = Números da biblioteca
+report-panel-intro = O que a biblioteca acompanha. Cada número é o total de um relatório: abra o relatório para ver do que ele é feito.
+report-panel-open = Abrir o relatório
+report-panel-lines = Linhas
+report-panel-items = Exemplares do acervo
+report-panel-titles = Títulos do catálogo
+report-panel-checkouts = Empréstimos deste mês
+report-panel-loans = Empréstimos em aberto
+report-panel-overdue = Empréstimos em atraso
+report-panel-holds = Reservas em andamento
+report-panel-pickups = Reservas prontas para retirar
+report-panel-patrons = Leitores cadastrados
+report-panel-owed = Dívidas de leitores
+report-panel-count-items = Exemplares
+report-panel-count-titles = Títulos
+report-panel-count-checkouts = Empréstimos
+report-panel-count-loans = Empréstimos
+report-panel-count-holds = Reservas
+report-panel-count-patrons = Leitores
+report-panel-count-owed = Valor devido
+report-panel-branches = Os números de empréstimos, reservas, leitores e contas são das suas unidades de relatório: { $branches }. Quem gerencia contas da equipe as concede.
+report-panel-no-branches = Sua conta não tem unidades de relatório, por isso os números de empréstimos, reservas, leitores e contas são zero. Quem gerencia contas da equipe as concede na página da conta, em Perfis da equipe.
+report-panel-late = Não deu tempo de contar este: os relatórios antes dele demoraram demais. Abra o relatório para ver.
+report-panel-only-runs = Sua conta abre os relatórios da instituição fixados aqui. Para abrir os outros números, ela precisa da permissão “{ $permission }”. Peça-a a quem cuida das contas da equipe.
+report-panel-before = Este número é de uma revisão anterior: o relatório foi alterado depois de fixado, e abre como está agora.
+report-panel-unseen = Números que a sua conta não vê
+report-panel-choice = Relatórios fixados nesta página
+report-panel-pin-hint = Fixe relatórios da instituição, até { $most } ao todo. Para fixar um seu, entregue-o antes à instituição, pelo histórico de revisões dele. Todos que abrem esta página veem o título e podem abrir o relatório; as permissões de cada pessoa continuam decidindo o que ele conta. Não dá para fixar um relatório que pergunta algo ao rodar, que lê dados de leitores ou que é escrito em SQL.
+report-panel-pin-label = Relatório
+report-panel-pin = Fixar nesta página
+report-panel-again = { $name } (salvo de novo depois de fixado)
+report-panel-none-offered = A instituição não tem outro relatório que possa ser fixado.
+report-panel-on-page = Nesta página agora
+report-panel-remove = Tirar desta página
+report-panel-pinned = “{ $name }” está nesta página agora.
+report-panel-removed = O relatório saiu desta página. Ele continua entre os relatórios da instituição.
+report-panel-full = Esta página já tem todos os relatórios fixados que cabem nela. Tire um para fixar outro.
+report-panel-asks = Este relatório pergunta algo cada vez que roda, e aqui não há quem responda. Troque a pergunta por um valor fixo ou por uma data relativa, como o primeiro dia deste mês, e salve.
+report-panel-personal = Este relatório lê dados pessoais de leitores, o que esta página nunca faz. Tire esses campos das colunas, dos grupos, da ordem e do filtro, e salve.
+report-panel-not-blocks = Este relatório é escrito em SQL ou num formato que esta página não roda. Monte-o com blocos para tê-lo aqui.
+report-panel-not-of-all = O relatório não foi fixado: só dá para fixar um relatório da instituição. Se ele é seu, entregue-o antes à instituição, pelo histórico de revisões dele.
+report-panel-changed = O relatório não foi fixado: ele foi salvo de novo depois que esta página abriu. Escolha-o outra vez.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
 studio-fund-editor = Editar saldos por fundo
@@ -8710,6 +8897,11 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+lone-works-found = { $count ->
+    [one] Uma obra ainda sem instância
+   *[other] { $count } obras ainda sem instância
+}
+lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
 see-reference-agent = ({ $count ->
@@ -10065,7 +10257,7 @@ staff-profile-gone = Esse perfil ou essa conta não existe mais.
 staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de perfis e contas da equipe e acesso à interface da equipe.
 staff-permission-staff_interface = Interface da equipe
 staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
-staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
+staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores, relatórios para o público e a Central de IA
 staff-permission-tasks = Tarefas automáticas: o que o servidor faz sozinho, e mandar rodar uma agora
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
@@ -10083,6 +10275,7 @@ staff-permission-circulation_back_office = Retaguarda da circulação: transfer�
 staff-permission-desk_exception = Exceções no balcão: passar por cima de uma regra que a matriz de impedimentos manda para exceção, dando um motivo
 staff-permission-choose_due_date = Escolher a data de devolução: emprestar com data diferente da que o prazo dá; depois do prazo, também é preciso a exceção no balcão
 staff-permission-see_patrons = Ver leitores: buscar e abrir o cadastro
+staff-permission-see_other_branch_patrons = Ver leitores de outras unidades: os inscritos fora das unidades onde a conta trabalha
 staff-permission-edit_patrons = Cadastrar e editar leitores
 staff-permission-merge_patrons = Mesclar leitores (não pode ser desfeito)
 staff-permission-anonymize_patrons = Anonimizar e apagar leitores (não pode ser desfeito)
@@ -10153,6 +10346,7 @@ staff-permission-about-circulation_back_office = Abre Reservas a separar, Transf
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
 staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
+staff-permission-about-see_other_branch_patrons = Não muda nada para a conta que trabalha em todas as unidades. Sem ela, a conta limitada a algumas unidades só acha e abre os leitores delas.
 staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação do cadastro e os pedidos à espera da equipe. Mostra e muda dados pessoais.
 staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
 staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística, ou apaga um cadastro feito por engano, com o qual nada aconteceu. Risco: os dados não podem ser recuperados.
@@ -10856,6 +11050,7 @@ bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois dest
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
+choice-channel-harvest = na coleta por outros catálogos
 bin-period-option-for-ever = Para sempre: nada é listado para revisão
 bin-period-option-days = Por um número de dias
 bin-period-number = Dias
@@ -11429,7 +11624,7 @@ sources-hidden = { $count ->
 }
 sources-seconds = { $count } s
 sources-too-many = { $count } servidores estão em uso, e a busca consulta no máximo { $limit }: do número { $next } em diante ficam de fora. Cada servidor custa tempo em toda busca. Próximo passo: pare de consultar os que quase nunca ajudam.
-sources-empty = Ainda não há servidor. Próximo passo: use “Novo servidor” com o endereço que a outra biblioteca publica para Z39.50 ou SRU.
+sources-empty = Ainda não há servidor. Próximo passo: “Importar uma lista” mostra servidores públicos para escolher, e “Novo servidor” recebe o endereço que outra biblioteca publica para Z39.50 ou SRU.
 sources-empty-filtered = Nenhum servidor combina com estes filtros. Próximo passo: retire um filtro acima.
 sources-pages = Páginas da lista
 sources-page = Página { $page } de { $pages }
@@ -11601,6 +11796,11 @@ sources-choice-failed = A escolha não foi guardada, porque o sistema não respo
 sources-import = Importar uma lista
 sources-export-json = Exportar a lista (JSON)
 sources-export-csv = Exportar para planilha (CSV)
+sources-starting-title = Servidores públicos
+sources-starting-about = O Elzevir traz uma lista de bibliotecas que deixam copiar os seus registros. Nenhuma está em uso: você vê a lista e escolhe.
+sources-starting-see = Ver os servidores públicos
+sources-starting-hint = Marque os que interessam à biblioteca, começando pelos do seu país e da sua língua. Eles entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
+sources-starting-known = Publicado em { $place }. Respondeu pela última vez em { $day }.
 sources-import-title = Importar uma lista de servidores
 sources-import-file = O arquivo
 sources-import-other = Ler outro arquivo
@@ -12187,6 +12387,57 @@ catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
 
+# Os módulos (docs/specs/operations/modules.md, itens 21 a 26).
+modules-title = Módulos
+modules-intro = Módulo é uma parte do sistema que a biblioteca pode não querer. Desligado, ele sai de todos os menus, telas e endereços, como se nunca tivesse existido. Nada é apagado: ligado de novo, mostra o que tinha.
+modules-back = Voltar aos módulos
+modules-is-on = Ligado
+modules-is-off = Desligado
+modules-never-changed = Como toda biblioteca começa.
+modules-chosen = Escolhido pela biblioteca.
+modules-ask-off = Desligar…
+modules-ask-on = Ligar…
+modules-do-off = Desligar: { $module }
+modules-do-on = Ligar: { $module }
+modules-cancel = Cancelar
+modules-heading-off = Antes de desligar
+modules-heading-on = Antes de ligar
+modules-kept = Nada é apagado. As cópias de segurança e as regras de quanto tempo os dados ficam continuam como antes.
+modules-switched-off = O módulo “{ $module }” está desligado.
+modules-switched-on = O módulo “{ $module }” está ligado.
+modules-error-stale = Alguém ligou ou desligou este módulo depois que você abriu a página. Veja como ele está agora e decida de novo.
+modules-error-already-on = Este módulo já estava ligado.
+modules-error-already-off = Este módulo já estava desligado.
+trail-modules-off = Módulo “{ $module }” desligado
+trail-modules-on = Módulo “{ $module }” ligado
+module-repository = Repositório digital
+module-repository-about = Os arquivos que a biblioteca guarda ou publica, como teses, fotografias e documentos.
+module-repository-off = { $published ->
+        [0] Nenhum depósito publicado sai do portal.
+        [one] 1 depósito publicado sai do portal, com seus arquivos, e o endereço dele deixa de responder.
+       *[other] { $published } depósitos publicados saem do portal, com seus arquivos, e os endereços deles deixam de responder.
+    }
+module-repository-on = { $published ->
+        [0] Não há depósito publicado para mostrar no portal.
+        [one] 1 depósito publicado volta ao portal, com seus arquivos, no endereço que tinha.
+       *[other] { $published } depósitos publicados voltam ao portal, com seus arquivos, nos endereços que tinham.
+    }
+module-repository-holds = Ao todo, o repositório guarda { $drafts ->
+        [one] 1 rascunho
+       *[other] { $drafts } rascunhos
+    } e { $files ->
+        [one] 1 arquivo
+       *[other] { $files } arquivos
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 registro também sai do portal, porque o público não tem mais nada para usar nele.
+       *[other] { $records } registros também saem do portal, porque o público não tem mais nada para usar neles.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 registro volta ao portal com o seu depósito.
+       *[other] { $records } registros voltam ao portal com os seus depósitos.
+    }
+
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos
 harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
@@ -12238,6 +12489,19 @@ harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira
 harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
 harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
 harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
+harvest-items-title = Exemplares na coleta
+choice-harvest-items = Enviar os exemplares junto com os registros que outros catálogos coletam?
+choice-harvest-items-search = coleta, oai, oai-pmh, exemplares, catálogo coletivo, compartilhar, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = Não: sai só a descrição de cada título
+harvest-items-yes = Sim: também cada exemplar que o público vê, com código de barras, unidade, localização, número de chamada, situação e nota pública. Nunca a nota da equipe, o preço nem quem vendeu ou doou
+harvest-items-records = { $count ->
+    [0] Nenhum registro do OPAC tem exemplares agora.
+    [one] 1 registro do OPAC tem exemplares agora.
+   *[other] { $count } registros do OPAC têm exemplares agora.
+}
+harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
+harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê

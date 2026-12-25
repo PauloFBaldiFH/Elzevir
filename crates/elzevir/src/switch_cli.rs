@@ -338,6 +338,9 @@ fn migrate_files(
     let groups = crate::koha_report_groups_cli::migrate(store, plan)
         .map_err(|e| format!("groups of reports: {e}"))?;
     report.push(groups);
+    let sets = crate::koha_oai_sets_cli::migrate(store, plan)
+        .map_err(|e| format!("sets for harvest: {e}"))?;
+    report.push(crate::koha_oai_sets_cli::report(&sets));
 
     let servers = crate::koha_source_servers_cli::migrate(store, plan)
         .map_err(|e| format!("servers to copy records from: {e}"))?;
@@ -828,5 +831,9 @@ fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
         || false,
     )
     .map_err(|e| e.to_string())?;
+    let lone = crate::open_lone_works(data_dir)?;
+    let batch = crate::INDEX_BATCH;
+    elzevir_app::lone_works::index_lone_works_until(store, store, &lone, batch, || false)
+        .map_err(|e| e.to_string())?;
     Ok(indexed)
 }

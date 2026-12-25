@@ -8,14 +8,17 @@ use std::sync::Arc;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::compiler::{Filled, Given};
+use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
-use elzevir_app::reports::run::{Piece, RunError};
+use elzevir_app::reports::kept::Content;
+use elzevir_app::reports::run::{Heads, Piece, RunError, Totals};
 use elzevir_app::reports::sql::{self, SqlError};
 use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
+use tokio::sync::OwnedSemaphorePermit;
 
-use super::super::lines::{Heading, View};
+use super::super::lines::{Heading, View, headings};
 use super::{Refused, Running, Runs, Stopped, Typed, values};
 use crate::AppState;
 
@@ -178,27 +181,112 @@ impl Running {
                 .map(|written| (written, slot))
         })
         .await;
-        let ((file, bytes, personal), slot) = match written {
+        let ((file, personal), slot) = match written {
             Ok(Ok(written)) => written,
             Ok(Err(why)) => return Err(failed(why)),
             Err(_) => return Err(failed(Stopped::Failed.into())),
         };
-        let reader: Box<dyn Read + Send> = Box::new(file);
-        let name = url_encode(&format!("{}.{}", file_name(&self.name), format.ending));
-        let response = (
-            [
-                (header::CONTENT_TYPE, format.media_type.to_owned()),
-                (
-                    header::CONTENT_DISPOSITION,
-                    format!("attachment; filename*=UTF-8''{name}"),
-                ),
-                (header::CACHE_CONTROL, "no-store".to_owned()),
-                (header::CONTENT_LENGTH, bytes.to_string()),
-            ],
-            crate::repository::stream(reader.take(bytes), slot),
-        );
-        Ok((response.into_response(), personal))
+        Ok((sent(file, &self.name, format, slot), personal))
     }
+}
+
+/// The file a kept result is, under the title it had.
+pub(super) async fn of_kept(
+    state: &AppState,
+    report: &Checked,
+    content: Content,
+    format: Format,
+    slot: OwnedSemaphorePermit,
+) -> Result<Response, Refused> {
+    let t = &state.inner.i18n;
+    let columns = headings(t, report, &content.heads);
+    let title = content.name;
+    let (words, name) = (state.clone(), title.clone());
+    let written = tokio::task::spawn_blocking(move || {
+        let t = &words.inner.i18n;
+        let mut file = begin(tempfile::tempfile()?, format.written, &title, &columns)?;
+        for line in content.lines {
+            file.line(&cells(t, &columns, line))?;
+        }
+        Ok((finished(t, &columns, file, content.totals)?, slot))
+    })
+    .await;
+    let written = written.unwrap_or_else(|_| Err(Stopped::Failed.into()));
+    let (file, slot) = written.map_err(|failed| explain(t, &failed, format.ending))?;
+    Ok(sent(file, &name, format, slot))
+}
+
+/// The answer that carries the file. The slot is free once it left.
+fn sent(
+    (file, bytes): (std::fs::File, u64),
+    title: &str,
+    format: Format,
+    slot: OwnedSemaphorePermit,
+) -> Response {
+    let reader: Box<dyn Read + Send> = Box::new(file);
+    let name = url_encode(&format!("{}.{}", file_name(title), format.ending));
+    let response = (
+        [
+            (header::CONTENT_TYPE, format.media_type.to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename*=UTF-8''{name}"),
+            ),
+            (header::CACHE_CONTROL, "no-store".to_owned()),
+            (header::CONTENT_LENGTH, bytes.to_string()),
+        ],
+        crate::repository::stream(reader.take(bytes), slot),
+    );
+    response.into_response()
+}
+
+type Sheet = ReportFile<BufWriter<std::fs::File>>;
+
+/// A whole result as the JSON of a file, in memory: a kept result has a limit of bytes.
+pub(super) fn json(
+    t: &I18n,
+    report: &Checked,
+    title: &str,
+    (heads, lines, totals): (Heads, Vec<Vec<Option<Cell>>>, Option<Totals>),
+) -> Result<Vec<u8>, FileError> {
+    let columns = headings(t, report, &heads);
+    let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
+    let out = io::Cursor::new(Vec::new());
+    let mut file = ReportFile::new(out, FileFormat::Json, title, &names)?;
+    for line in lines {
+        file.line(&cells(t, &columns, line))?;
+    }
+    if let Some(totals) = totals {
+        file.totals("", cells(t, &columns, totals))?;
+    }
+    Ok(file.finish()?.0.into_inner())
+}
+
+fn begin(
+    out: std::fs::File,
+    format: FileFormat,
+    title: &str,
+    columns: &[Heading],
+) -> Result<Sheet, FileError> {
+    let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
+    ReportFile::new(BufWriter::new(out), format, title, &names)
+}
+
+/// The file with its totals, ready to be read from its start, and its bytes.
+fn finished(
+    t: &I18n,
+    columns: &[Heading],
+    mut file: Sheet,
+    totals: Option<Totals>,
+) -> Result<(std::fs::File, u64), Failed> {
+    if let Some(totals) = totals {
+        file.totals(&t.get("studio-run-totals"), cells(t, columns, totals))?;
+    }
+    let (out, _) = file.finish()?;
+    let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
+    let bytes = file.seek(SeekFrom::End(0))?;
+    file.rewind()?;
+    Ok((file, bytes))
 }
 
 /// All it takes to write the file, away from the request.
@@ -214,13 +302,13 @@ struct Job {
     format: FileFormat,
 }
 
-type Written = (std::fs::File, u64, Vec<&'static str>);
+type Written = ((std::fs::File, u64), Vec<&'static str>);
 
 impl Job {
-    /// The file, ready to be read from its start, its bytes, and the personal fields in it.
+    /// The file with its bytes, and the names of the personal fields in it.
     fn write(self, wanted: impl Fn() -> bool) -> Result<Written, Failed> {
         let t = &self.state.inner.i18n;
-        let mut out = Some(BufWriter::new(tempfile::tempfile()?));
+        let mut out = Some(tempfile::tempfile()?);
         // Its columns are known once the report is read.
         let mut file = None;
         let mut stopped = None;
@@ -229,9 +317,8 @@ impl Job {
             match piece {
                 Piece::Heads(heads) => {
                     let columns = self.report.headings(t, heads);
-                    let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
                     if let Some(out) = out.take() {
-                        let new = ReportFile::new(out, self.format, &self.title, &names)?;
+                        let new = begin(out, self.format, &self.title, &columns)?;
                         file = Some((columns, new));
                     }
                 }
@@ -280,17 +367,11 @@ impl Job {
         if let Some(stopped) = stopped {
             return Err(stopped);
         }
-        let Some((columns, mut file)) = file else {
+        let Some((columns, file)) = file else {
             return Err(io::Error::other("the report was read without its columns").into());
         };
-        if let Some(totals) = visited.totals {
-            file.totals(&t.get("studio-run-totals"), cells(t, &columns, totals))?;
-        }
-        let (out, _) = file.finish()?;
-        let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
-        let bytes = file.seek(SeekFrom::End(0))?;
-        file.rewind()?;
-        Ok((file, bytes, visited.personal))
+        let file = finished(t, &columns, file, visited.totals)?;
+        Ok((file, visited.personal))
     }
 }
 
@@ -316,7 +397,7 @@ fn file_name(title: &str) -> String {
     name.trim_matches(['.', ' ']).to_owned()
 }
 
-fn not_allowed(t: &I18n) -> String {
+pub(super) fn not_allowed(t: &I18n) -> String {
     let permission = format!("staff-permission-{}", Permission::ReportExport.as_str());
     t.get_with("studio-file-not-allowed", "permission", &t.get(&permission))
 }

@@ -1455,7 +1455,35 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 358: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 359: the documents of a purchase (purchase-documents.md).
+    // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // their validity are columns `circulation_settings::add_kept_report_columns` adds.
+    include_str!("kept_reports.sql"),
+    // 360: the reports on the manager's page (reports.md, "Manager's page", item 4).
+    "CREATE TABLE IF NOT EXISTS report_pins (
+         report_id INTEGER PRIMARY KEY,
+         revision INTEGER NOT NULL,
+         FOREIGN KEY (report_id,revision) REFERENCES report_revisions(report_id,revision) ON DELETE CASCADE
+     ) STRICT;",
+    // 361: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
+    include_str!("other_branch_patrons.sql"),
+    // 362: whether accounts start with the sounds of the desk (policy-choices.md, item 61), a
+    // column added by `circulation_settings::add_desk_sounds_column` when missing.
+    "SELECT 1;",
+    // 363: the choices about holds at the desk (policy-choices.md, items 62 to 64), columns added
+    // by `circulation_settings::add_hold_override_column`,
+    // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
+    "",
+    // 364: which modules the library switched (docs/specs/operations/modules.md, item 21),
+    // and what the public sees with the repository off.
+    include_str!("module_settings.sql"),
+    // 365: the Works with no Instance, in an index of their own (moving.md, item 28).
+    include_str!("lone_works.sql"),
+    // 366: the reports that answer by address (reports.md, "Reports by address").
+    include_str!("report_addresses.sql"),
+    // 367: the choice of sending the Items to who harvests (oai-pmh.md, items 15a and 15b),
+    // a column and a trigger added by `harvest_items::migrate` when missing.
+    "",
+    // 368: the documents of a purchase (purchase-documents.md).
     include_str!("purchase_files.sql"),
 ];
 
@@ -1591,6 +1619,8 @@ const LOAN_RENEWALS_VERSION: i64 = 338;
 const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration that gives the institution its reports (RS6-01).
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
+/// The migration of the results of reports that are kept (RS6-03).
+const KEPT_REPORTS_VERSION: i64 = 359;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1701,6 +1731,12 @@ const MISSED_DAYS_VERSION: i64 = 353;
 const STAFF_LANGUAGE_VERSION: i64 = 354;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
 const TERMINAL_HOLDS_VERSION: i64 = 357;
+/// The migration of the choice about the sounds of the desk (W4-08).
+const DESK_SOUNDS_VERSION: i64 = 362;
+/// The migration that adds the choices about holds at the desk.
+const HOLD_DESK_CHOICES_VERSION: i64 = 363;
+/// The migration of the choice of sending the Items to who harvests (W4-17).
+const HARVEST_ITEMS_VERSION: i64 = 367;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1959,6 +1995,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         INSTITUTION_REPORTS_VERSION => crate::reports::library::institution::migrate(connection)?,
+        KEPT_REPORTS_VERSION => crate::circulation_settings::add_kept_report_columns(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
@@ -2021,6 +2058,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_hold_columns(connection)?;
         }
         ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
+        HARVEST_ITEMS_VERSION => crate::harvest_items::migrate(connection)?,
         BLOCK_ROWS_VERSION => {
             crate::circulation_settings::add_checkout_block_columns(connection)?;
             crate::circulation_settings::add_checkin_block_columns(connection)?;
@@ -2089,6 +2127,12 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         }
         TERMINAL_HOLDS_VERSION => {
             crate::circulation_settings::add_terminal_holds_column(connection)?;
+        }
+        DESK_SOUNDS_VERSION => crate::circulation_settings::add_desk_sounds_column(connection)?,
+        HOLD_DESK_CHOICES_VERSION => {
+            crate::circulation_settings::add_hold_override_column(connection)?;
+            crate::circulation_settings::add_pass_on_columns(connection)?;
+            crate::circulation_settings::add_print_slip_column(connection)?;
         }
         _ => {}
     }

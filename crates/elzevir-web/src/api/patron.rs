@@ -42,20 +42,24 @@ use crate::circulation::now;
 use crate::opac_account::refusal_code;
 use crate::patron_login::PATRON_IDLE;
 
-/// The token of the request and the patron behind it, while the token lives.
-pub(crate) fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
-    let token = headers
+/// What the request brings in the `Authorization` header.
+pub(crate) fn bearer_text(headers: &HeaderMap) -> Option<&str> {
+    headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .map(str::trim)
-        .filter(|token| !token.is_empty());
-    let token = token?;
+        .filter(|token| !token.is_empty())
+}
+
+/// The token of the request and the patron behind it, while the token lives.
+pub(crate) fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
+    let token = bearer_text(headers)?;
     let live = state.inner.api_tokens.touch(token)?;
     Some((token.to_owned(), live.identity))
 }
 
-fn unauthorized() -> Response {
+pub(crate) fn unauthorized() -> Response {
     let mut response = error(StatusCode::UNAUTHORIZED, "unauthorized");
     response
         .headers_mut()
@@ -544,6 +548,8 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)
         | HoldRefused::MoveReason(_)
+        // Only the staff open an exception.
+        | HoldRefused::Exception(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
@@ -632,6 +638,7 @@ pub(crate) async fn place_hold(
             return Ok(Some(Err("unavailable")));
         };
         let command = CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron,
             barcode,
             level,

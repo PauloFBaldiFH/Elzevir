@@ -75,7 +75,7 @@ fn a_hold_past_its_last_day_waits_for_an_open_day_when_the_library_chose_so() {
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
             }),
         ) {
-            Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled })) => {
+            Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled, .. })) => {
                 cancelled
             }
             other => panic!("{other:?}"),

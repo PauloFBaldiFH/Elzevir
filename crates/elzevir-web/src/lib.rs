@@ -196,9 +196,11 @@ mod loan_counts;
 mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
+mod lone_works;
 mod manual_entry;
 mod missed_days;
 mod missed_searches;
+mod module_pages;
 mod modules;
 mod move_search;
 mod new_record;
@@ -275,6 +277,7 @@ mod patron_recovery;
 mod patron_registration;
 mod patron_restrictions;
 mod patron_sheet;
+mod patron_sight;
 mod patron_situation;
 mod patron_trail;
 mod patrons;
@@ -660,6 +663,8 @@ pub struct AppState {
     /// The subscriptions' search index, for their list (subscriptions.md, item 20).
     subscription_batches: Option<Arc<dyn elzevir_app::subscription_batches::SubscriptionBatches>>,
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
+    /// The Works with no Instance (docs/specs/catalog/moving.md, item 28).
+    lone_works: Option<Arc<dyn elzevir_app::lone_works::LoneWorkIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
     /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
@@ -732,6 +737,8 @@ struct Shared {
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     report_slots: Arc<tokio::sync::Semaphore>,
+    /// The one report that runs for the public at a time.
+    public_report_slot: Arc<tokio::sync::Semaphore>,
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
@@ -739,6 +746,8 @@ struct Shared {
     discharge_checks: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
+    /// Whether accounts that chose nothing hear the sounds of the desk.
+    desk_sounds: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -781,12 +790,14 @@ impl Shared {
             patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
             api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
             report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
+            public_report_slot: Arc::new(tokio::sync::Semaphore::new(1)),
             search_slots: Arc::new(tokio::sync::Semaphore::new(search_slots(
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
             attempts: patron_login::Attempts::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            desk_sounds: std::sync::atomic::AtomicBool::new(false),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
@@ -912,6 +923,7 @@ impl AppState {
             serial_issues: None,
             subscription_batches: None,
             subscription_index: None,
+            lone_works: None,
             serial_alerts: None,
             routing_lists: None,
             staff_profiles: None,
@@ -1581,6 +1593,18 @@ impl AppState {
         self
     }
 
+    /// Connects the index of the Works with no Instance, which the staff search, the move
+    /// dialog and the warnings read (docs/specs/catalog/moving.md, items 29 to 31).
+    /// Without it they show only Works that have an Instance.
+    #[must_use]
+    pub fn with_lone_works(
+        mut self,
+        index: Arc<dyn elzevir_app::lone_works::LoneWorkIndex>,
+    ) -> Self {
+        self.lone_works = Some(index);
+        self
+    }
+
     /// Connects the staff profiles (docs/specs/operations/staff-profiles.md). Without them
     /// the profiles page answers 404.
     #[must_use]
@@ -2021,6 +2045,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             modules::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            patron_sight::gate,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2677,6 +2705,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
+        .merge(module_pages::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())

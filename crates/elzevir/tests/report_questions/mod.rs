@@ -2,12 +2,15 @@
 //! A saved report that asks something runs from a plain form
 //! (docs/specs/operations/reports.md, "Report questions").
 
+mod address;
 mod converted;
 mod editor;
 mod files;
 mod institution;
+mod kept;
 mod loans;
 mod numbers;
+mod panel;
 mod patrons;
 mod pressed;
 mod sending;

@@ -163,9 +163,8 @@
       "nota": "A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together."
     },
     "AllowHoldPolicyOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_hold_policy_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 37), set under Administration."
     },
     "AllowHoldsOnDamagedItems": {
       "destino": "escolha",
@@ -349,9 +348,8 @@
       "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "AudioAlerts": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person."
+      "destino": "escolha",
+      "nota": "`staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none."
     },
     "AuthDisplayHierarchy": {
       "destino": "planejada",
@@ -1246,9 +1244,8 @@
       "nota": "The panel opens with its rows, filters and order in one place, by `Alt+K` (advanced-search.md, item 14)."
     },
     "ExpireReservesAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration."
     },
     "ExpireReservesAutoFillEmail": {
       "destino": "planejada",
@@ -1465,9 +1462,8 @@
       "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47)."
+      "destino": "escolha",
+      "nota": "`circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration."
     },
     "HoldsLog": {
       "destino": "fixo",
@@ -2123,9 +2119,8 @@
       "nota": "The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d)."
     },
     "OAI-PMH:ConfFile": {
-      "destino": "planejada",
-      "item": "W4-17",
-      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets."
+      "destino": "escolha",
+      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10), and whether the items go out is `catalog.portal.harvest_items` of data/elzevir/policy-choices.json (oai-pmh.md, item 15a), set under Administration > Harvest by other catalogs. The dump has the address of the file, not the file, so the switch asks the library to choose."
     },
     "OAI-PMH:DeletedRecord": {
       "destino": "fixo",

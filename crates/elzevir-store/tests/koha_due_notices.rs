@@ -62,7 +62,7 @@ fn patron_notices(store: &ElzevirStore, cardnumber: &str) -> DueNotices {
 fn patron_id(store: &ElzevirStore, cardnumber: &str) -> PatronId {
     let query = PatronQuery::parse(cardnumber).unwrap();
     store
-        .search(&query)
+        .search(elzevir_app::staff::StaffId(0), &query)
         .unwrap()
         .into_iter()
         .find(|patron| patron.cardnumber == cardnumber)

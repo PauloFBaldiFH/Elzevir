@@ -39,8 +39,10 @@ pub(crate) enum Event {
         charged: u64,
     },
     LongOverdueFailed,
+    /// `passed_on`: the Items that went at once to the next hold (holds.md, item 18b).
     HoldsExpired {
         cancelled: u64,
+        passed_on: u64,
     },
     HoldsExpiryFailed,
     /// Suspended holds came back to the queue (docs/specs/circulation/holds.md, item 19).
@@ -87,6 +89,9 @@ pub(crate) enum Event {
         suggestions: u64,
         /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
         donors: u64,
+        /// Results of reports deleted at the end of their validity
+        /// (docs/specs/operations/reports.md, "Kept results", item 5).
+        report_results: u64,
     },
     RetentionFailed,
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
@@ -327,12 +332,20 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
 }
 
 /// The retention run's counts: history entries, patrons anonymized and kept, purchase
-/// suggestions deleted.
+/// suggestions and results of reports deleted.
 fn retention_applied(
     instance: &str,
-    [history, log_lines, anonymized, kept, suggestions, donors]: [u64; 6],
+    [
+        history,
+        log_lines,
+        anonymized,
+        kept,
+        suggestions,
+        donors,
+        report_results,
+    ]: [u64; 7],
 ) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, donors, "retention periods applied");
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, donors, report_results, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -452,12 +465,42 @@ fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// The holds past their last day; `None` when the run failed.
+fn expired_holds(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((cancelled, passed_on)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, passed_on, "holds past their last day cancelled");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
+    }
+}
+
 /// The suspended holds whose day came and were resumed; `None` when the run failed.
 fn suspended_holds(instance: &str, resumed: Option<u64>) {
     if let Some(resumed) = resumed {
         tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
     } else {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
+    }
+}
+
+/// One source of drafts or of authorities answered.
+fn source_answered(instance: &str, event: Event) {
+    match event {
+        Event::DraftSourceAnswered {
+            position,
+            outcome,
+            millis,
+        } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "drafts.answered", position, outcome, millis, "draft source answered");
+        }
+        Event::AuthoritySourceAnswered {
+            position,
+            outcome,
+            millis,
+        } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
+        }
+        _ => {}
     }
 }
 
@@ -498,12 +541,11 @@ pub(crate) fn emit(instance: &str, event: Event) {
             long_overdue(instance, Some((lost, charged)));
         }
         Event::LongOverdueFailed => long_overdue(instance, None),
-        Event::HoldsExpired { cancelled } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
-        }
-        Event::HoldsExpiryFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
-        }
+        Event::HoldsExpired {
+            cancelled,
+            passed_on,
+        } => expired_holds(instance, Some((cancelled, passed_on))),
+        Event::HoldsExpiryFailed => expired_holds(instance, None),
         Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
         Event::SuspendedHoldsFailed => suspended_holds(instance, None),
         Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
@@ -524,9 +566,18 @@ pub(crate) fn emit(instance: &str, event: Event) {
             kept,
             suggestions,
             donors,
+            report_results,
         } => retention_applied(
             instance,
-            [history, log_lines, anonymized, kept, suggestions, donors],
+            [
+                history,
+                log_lines,
+                anonymized,
+                kept,
+                suggestions,
+                donors,
+                report_results,
+            ],
         ),
         Event::RetentionFailed => retention_failed(instance),
         Event::LateIssues(late) => late_issues(instance, late),
@@ -544,19 +595,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
-        Event::DraftSourceAnswered {
-            position,
-            outcome,
-            millis,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "drafts.answered", position, outcome, millis, "draft source answered");
-        }
-        Event::AuthoritySourceAnswered {
-            position,
-            outcome,
-            millis,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
+        Event::DraftSourceAnswered { .. } | Event::AuthoritySourceAnswered { .. } => {
+            source_answered(instance, event);
         }
         Event::NoticesSendFailed { by } => notices_send_failed(instance, by),
         Event::NoticeCopiesFailed { copies } => {

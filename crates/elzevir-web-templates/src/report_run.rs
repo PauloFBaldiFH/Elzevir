@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{CsvOptions, I18n};
+use crate::{CsvOptions, I18n, KeptList};
 
 /// A saved report, ready to run or just run.
 #[derive(Template)]
@@ -37,6 +37,60 @@ pub struct ReportRun<'a> {
     pub refusal: Option<String>,
     /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
+    /// What is kept of it, for a report that keeps its results.
+    pub kept: Option<KeptList>,
+}
+
+/// The manager's page: what the reports the library follows come to.
+#[derive(Template)]
+#[template(path = "report_panel.html")]
+pub struct ReportPanel<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session token of the forms.
+    pub csrf: &'a str,
+    /// Where a report opens.
+    pub opens: &'a str,
+    /// Where the page itself is.
+    pub address: &'a str,
+    /// Its reports, those of the product first.
+    pub cards: Vec<PanelCard>,
+    /// The reports the account may not read, and why.
+    pub unseen: Vec<(String, String)>,
+    /// Which branches the numbers are of, when some are of branches.
+    pub branches: Option<String>,
+    /// Whether the operator opens any report, and not only those of the institution.
+    pub writes: bool,
+    /// What an account that does not is told.
+    pub only_runs: String,
+    /// Whether the operator chooses what is pinned.
+    pub chooses: bool,
+    /// What pinning does and how many reports can be.
+    pub most: String,
+    /// Whether no other can be pinned.
+    pub full: bool,
+    /// What the operator can pin: the report with its revision, and its title.
+    pub offered: Vec<(String, String)>,
+    /// What is pinned: the report and its title.
+    pub pinned: Vec<(i64, String)>,
+    /// What was just done.
+    pub said: Option<String>,
+    /// Why what was asked was not done.
+    pub refused: Option<String>,
+}
+
+/// One report of the manager's page.
+pub struct PanelCard {
+    /// Its title.
+    pub name: String,
+    /// The report itself, for the button that opens it. Nothing when it cannot be opened here.
+    pub definition: Option<String>,
+    /// Where the report runs, for an account that only runs reports.
+    pub runs_at: Option<String>,
+    /// What it comes to: each number, after what it is of.
+    pub figures: Vec<(String, String)>,
+    /// Why there is no number.
+    pub note: Option<String>,
 }
 
 /// One question with what was answered so far.
@@ -123,6 +177,8 @@ pub struct ReportRunLines {
     pub sends_note: Option<String>,
     /// How a CSV file starts out, for an account that may download the report.
     pub file: Option<CsvOptions>,
+    /// Where the form goes to keep the whole result, where it can be kept.
+    pub keep: Option<String>,
 }
 
 /// The chart of a report. Places and lengths are percentages, ready for the attributes of SVG.
