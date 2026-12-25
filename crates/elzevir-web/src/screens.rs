@@ -107,6 +107,8 @@ pub(crate) enum Count {
     LoanNotes,
     /// Circulation: Items patrons say they returned, to be looked for at the active branch.
     ClaimedItems,
+    /// Circulation: lines of the offline desks that wait for a person.
+    OfflineLines,
     /// Patrons: registrations made on the OPAC that wait for the staff.
     SelfRegistrations,
     /// Patrons: requests to change details.

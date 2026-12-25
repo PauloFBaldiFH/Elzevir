@@ -819,10 +819,10 @@ fn the_serial_alert_has_a_text_and_a_short_text() {
 /// modules this version does not have, keeping their values (docs/specs/circulation/
 /// rules.md, items 16 to 19; evolution item W1-4).
 #[test]
-fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
+fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
-    // Values a Koha migration brought: one hidden kind and one stored kind.
+    // Values a Koha migration brought: one hidden kind and one the screen shows.
     rusqlite::Connection::open(data.path().join("elzevir.db"))
         .unwrap()
         .execute_batch(
@@ -836,10 +836,10 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 46 kinds: 45 that decide or annotate, and 1 marked; none of the 12 hidden.
-    assert_eq!(page.matches("class=\"rule-row\"").count(), 46, "{page}");
-    assert_eq!(page.matches("data-effect=\"stored\"").count(), 1);
-    assert_eq!(page.matches(">Stored, no effect yet<").count(), 1);
+    // 49 kinds decide or annotate, and none is only stored; the 12 hidden are not there.
+    assert_eq!(page.matches("class=\"rule-row\"").count(), 49, "{page}");
+    assert_eq!(page.matches("data-effect=\"stored\"").count(), 0);
+    assert_eq!(page.matches(">Stored, no effect yet<").count(), 0);
     // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).
     assert!(page.contains("no rule: 0 applies"), "{page}");
     assert!(
@@ -853,6 +853,10 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
         "waiting_hold_cancellation",
         "hold_fee",
         "expire_reserves_charge",
+        "rental_fee",
+        "rental_fee_daily",
+        "rental_fee_hourly",
+        "rentaldiscount",
     ] {
         let row = page
             .split(&format!("for=\"rule-{deciding}\""))
@@ -880,7 +884,7 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
         assert!(!page.contains(&format!("rule-{hidden}\"")), "{hidden}");
     }
     assert!(!page.contains("Recalls allowed (total)"));
-    // The stored kind shows its migrated value and stays editable.
+    // The other kind shows its migrated value and stays editable.
     assert!(
         page.contains("name=\"v.rentaldiscount\" value=\"10\""),
         "{page}"
@@ -905,7 +909,7 @@ fn the_screen_marks_stored_rules_and_hides_those_of_absent_modules() {
         ),
         "{refused}"
     );
-    // A stored kind is still saved as typed.
+    // One the screen shows is saved as typed.
     let saved = request(
         address,
         "POST",

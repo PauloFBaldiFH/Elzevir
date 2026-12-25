@@ -32,6 +32,7 @@
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
    | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled"; for a `boolean`, `true` or `false`, when the preference holds more than a yes or no. |
    | `koha_off` | The option that Koha's `0` stands for, where the preference answers yes or no and Elzevir's choice says more. |
+   | `koha_each` | For a set whose options are each a yes or no preference of Koha: the preference of each option. |
    | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
    | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -472,6 +473,10 @@
     OPAC has the page of the most borrowed and most held titles
     ([showcases of use](../opac/showcases-of-use.md), item 5), from Koha's
     `OpacTopissue`, off by default.
+    Its eighth is `catalog.portal.next_shelf` (item `W4-11`): whether the
+    OPAC shows what stands beside an Item, and how far a shelf goes
+    ([next shelf](../opac/next-shelf.md), item 1), from Koha's
+    `OPACShelfBrowser` and the three `ShelfBrowserUses…`, all on by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -1066,6 +1071,50 @@
     (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
     is in [suggestions while typing](../interface/bar-suggestions.md), items
     16 to 19.
+
+74. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
+    `W4-01`). Migration 386 adds `circulation.holds.holds_per_item` (Koha:
+    `HoldRatioDefault`, 3), empty at first: past that many holds for each Item
+    in circulation, a queue calls for buying more. Zero counts as one. It has
+    no key in the file, and the switch from Koha saves it. Its preview counts
+    the titles whose queue is long now and with the number typed. Its effect is
+    in [holds](../circulation/holds.md), item 61.
+75. **How old an operation made without the server may be, in the group "Offline
+    operations"** (evolution roadmap item `W6-02`). Migration 387 adds two columns to
+    `circulation_settings`, empty at first. The first is
+    `circulation.offline.offline_oldest_days`, from 0 to 365 (30): a line older than
+    that waits for a person. Koha has no preference for it and takes a line of any age.
+    The group belongs to a module, so the page and the matrix show it only while the
+    module is on ([modules](modules.md), item 20). Its effect is in
+    [offline circulation](../circulation/offline.md), items 21 and 36.
+76. **Payments from a file, in the same group.** `circulation.offline.offline_payments`
+    (yes). With "no", a payment that a file brings waits for a person, who records it
+    or discards it. Koha has no preference for it and always records it. Its effect is
+    in [offline circulation](../circulation/offline.md), items 21 and 36.
+77. **On-site loans in the loan limit, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 390 adds
+    `circulation.loans.on_site_counts_in_limit` (Koha:
+    `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on), empty at first. It has no
+    key in the file, and the switch from Koha saves it. Its effect is in
+    [checkout](../circulation/checkout.md), item 4.
+78. **From on-site to regular in one step, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 390 also adds
+    `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
+    empty at first, with no key in the file; the switch from Koha saves it. Its
+    effect is in [checkout](../circulation/checkout.md), item 23.
+79. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
+    days", `circulation.closed_days.rental_skips_closed_days` (on) says whether
+    the days the library is closed cost nothing in a fee by the day or by the
+    hour. Koha asks it of each item type (`rentalcharge_daily_calendar`,
+    `rentalcharge_hourly_calendar`), so it has no preference as its origin. In
+    the group "Debt and fines", `circulation.debt.confirm_rental_fee` (Koha:
+    `RentalFeesCheckoutConfirmation`, off) asks the desk to confirm a loan with
+    a fee, and `circulation.debt.list_asks_debt_once` (Koha:
+    `IssuingInProcess`, off) stops asking the patron's debt after the first
+    loan of a list. The amounts are circulation rules, so with no such rule
+    none of them changes anything but the third, which any debt can meet. They
+    move money, so a change states its reason. Their effect is in [fees of
+    loans](../circulation/rental-fees.md), items 5, 11 and 12.
 
 ## 2. Koha origins
 

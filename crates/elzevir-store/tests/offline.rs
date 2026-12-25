@@ -22,9 +22,13 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldLevel, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
+use elzevir_app::modules::{
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
+};
 use elzevir_app::offline::{
-    ActKind, LineDecision, LineResult, LineState, OfflineDesk, OfflineError, OfflineLineView,
-    OfflineRefusal, PassedRule, ReceivedFile, SentFile, WaitReason, file_digest,
+    ActKind, LineDecision, LineResult, LineState, LinesAsked, OfflineCommand, OfflineDesk,
+    OfflineError, OfflineFileId, OfflineLineId, OfflineLineView, OfflineRefusal, PassedRule,
+    ReceivedFile, SentFile, WaitReason, file_digest,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
@@ -32,6 +36,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::trail::{TrailReader, What, describe};
+use elzevir_data::module::Module;
 use elzevir_domain::account::ManualKind;
 use elzevir_domain::calendar::DatedEntry;
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
@@ -90,6 +95,20 @@ fn pays(at: &str, card: &str, cents: i64) -> OfflineLine {
     }
 }
 
+/// Switches the module of the offline desks, which starts off.
+fn switch(store: &ElzevirStore, on: bool) -> Result<(), ModuleError> {
+    let state = |state: &ModuleState| state.module == Module::Offline;
+    let row_version = (store.modules().unwrap().into_iter().find(state))
+        .unwrap()
+        .row_version;
+    let command = ModuleCommand::Switch {
+        module: Module::Offline,
+        on,
+        row_version,
+    };
+    store.change_module(STAFF, command)
+}
+
 struct Library {
     store: ElzevirStore,
     branch: BranchId,
@@ -105,6 +124,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
     let path = dir.path().join("elzevir.db");
     let config = StoreConfig::default();
     let store = ElzevirStore::open(&path, &config, ElzevirHandler).unwrap();
+    switch(&store, true).unwrap();
     let names = [
         (CodeTable::Branch, "B1", "Central"),
         (CodeTable::ItemType, "P1", "Livros"),
@@ -291,6 +311,7 @@ impl Library {
             keep_loan_period: false,
             chosen_due: None,
             automatic_renewal: false,
+            later_in_list: false,
             at: zoned(at),
         }));
     }
@@ -336,6 +357,16 @@ impl Library {
         }));
     }
 
+    fn choose(&self, key: ChoiceKey, value: ChoiceValue) {
+        let command = CirculationSettingsCommand::Save {
+            choice: Choice(key),
+            value,
+            row_version: self.store.circulation_row().unwrap().row_version,
+            reason: None,
+        };
+        submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
+    }
+
     fn charge(&self, patron: PatronId, cents: i64) {
         self.circulation(CirculationCommand::PostManual(ManualEntry {
             patron,
@@ -372,13 +403,20 @@ impl Library {
         self.receive(lines);
         let done = self
             .store
-            .apply_received(STAFF, &zoned(NOW), 10_000)
+            .apply_received(STAFF, self.branch, &zoned(NOW), 10_000)
             .unwrap();
         assert_eq!(done.left, 0);
     }
 
     fn lines(&self, states: &[LineState]) -> Vec<OfflineLineView> {
-        self.store.offline_lines(states, 0, 10_000).unwrap().0
+        let asked = LinesAsked {
+            branch: None,
+            file: None,
+            states,
+            offset: 0,
+            most: 10_000,
+        };
+        self.store.offline_lines(asked).unwrap().0
     }
 
     /// Why the only line that waits does so.
@@ -576,7 +614,10 @@ fn applying_goes_on_from_where_it_stopped() {
         lends("2026-12-10 10:01:00", ANA, "0002"),
     ];
     library.receive(file.clone());
-    let done = library.store.apply_received(STAFF, &zoned(NOW), 2).unwrap();
+    let done = library
+        .store
+        .apply_received(STAFF, library.branch, &zoned(NOW), 2)
+        .unwrap();
     assert_eq!((done.settled, done.waiting, done.left), (2, 0, 1));
     // The oldest go first.
     let left = library.lines(&[LineState::Received]);
@@ -793,22 +834,13 @@ fn a_return_counts_from_its_own_moment() {
 fn a_return_without_a_loan_goes_on_to_the_hold() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
-    submit(
-        &library.store,
-        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
-            choice: Choice(ChoiceKey::FillHoldsAtCheckin),
-            value: ChoiceValue::Boolean(true),
-            row_version: library.store.circulation_row().unwrap().row_version,
-            reason: None,
-        }),
-    )
-    .unwrap();
+    library.choose(ChoiceKey::FillHoldsAtCheckin, ChoiceValue::Boolean(true));
     library.items(&["0001"]);
     let hold = library.hold(library.bia, "0001");
     library.receive(vec![returns("2026-12-18 12:00:00", "0001")]);
     library
         .store
-        .apply_received(STAFF, &zoned(NOW), 10)
+        .apply_received(STAFF, library.branch, &zoned(NOW), 10)
         .unwrap();
     assert_eq!(library.only().state, LineState::Applied);
     let waiting: i64 = library.read("SELECT id FROM holds WHERE found = 'W'");
@@ -973,4 +1005,172 @@ fn the_patron_goes_once_the_loan_ends() {
     // The two of who keeps the history, and the loan still open.
     assert_eq!(library.count(named), 3);
     assert_eq!(library.count(logged), 3);
+}
+
+/// Item 27: the module starts off, its commands are refused then, and it is not switched off
+/// while a line has no end.
+#[test]
+fn the_module_stays_on_while_a_line_has_no_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.items(&["0001"]);
+    let line = lends("2026-12-10 10:30:00", ANA, "0009");
+    library.receive(vec![line.clone()]);
+    let open = |waiting, received| {
+        Err(ModuleError::Refused(ModuleRefusal::OfflineLines {
+            waiting,
+            received,
+        }))
+    };
+    assert_eq!(switch(&library.store, false), open(0, 1));
+    library.send(vec![line]);
+    assert_eq!(switch(&library.store, false), open(1, 0));
+    library
+        .decide(LineDecision::Discard {
+            reason: "Etiqueta perdida".to_owned(),
+        })
+        .unwrap();
+    switch(&library.store, false).unwrap();
+
+    let digest = library.store.digest().unwrap();
+    let discard = WriteCommand::Offline(OfflineCommand::Discard {
+        line: OfflineLineId(1),
+        desk: library.branch,
+        reason: "tarde".to_owned(),
+        at: zoned(NOW),
+    });
+    let choice = WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+        choice: Choice(ChoiceKey::OfflinePayments),
+        value: ChoiceValue::Boolean(false),
+        row_version: library.store.circulation_row().unwrap().row_version,
+        reason: None,
+    });
+    for command in [discard, choice] {
+        let answer = submit(&library.store, command.clone());
+        assert!(
+            matches!(
+                answer,
+                Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(
+                    Module::Offline
+                )))
+            ),
+            "{command:?}: {answer:?}"
+        );
+    }
+    assert_eq!(library.store.digest().unwrap(), digest);
+}
+
+/// Item 36: the two choices of the library.
+#[test]
+fn the_library_chooses_the_age_and_the_payments() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.items(&["0001", "0002"]);
+    library.charge(library.ana, 1_000);
+    library.choose(ChoiceKey::OfflineOldestDays, ChoiceValue::WholeNumber(5));
+    library.choose(ChoiceKey::OfflinePayments, ChoiceValue::Boolean(false));
+    library.send(vec![
+        lends("2026-12-16 10:00:00", ANA, "0001"),
+        lends("2026-12-17 10:00:00", ANA, "0002"),
+        pays("2026-12-20 10:00:00", ANA, 300),
+    ]);
+    let waiting: Vec<_> = library
+        .lines(&[LineState::Waiting])
+        .into_iter()
+        .map(|line| line.waits)
+        .collect();
+    assert_eq!(
+        waiting,
+        [vec![WaitReason::TooOld], vec![WaitReason::PaymentsOff]]
+    );
+    assert_eq!((library.count("loans"), library.owed()), (1, 1_000));
+    // Nobody goes past the choice, and the library may change it.
+    let payment = library.lines(&[LineState::Waiting]).pop().unwrap().id;
+    let accept = |accepted| {
+        let decision = LineDecision::Apply {
+            card: None,
+            barcode: None,
+            accepted,
+        };
+        let done = library.store.decide(STAFF, payment, decision, &zoned(NOW));
+        done.unwrap().state.unwrap()
+    };
+    assert_eq!(accept(vec![WaitReason::PaymentsOff]), LineState::Waiting);
+    library.choose(ChoiceKey::OfflinePayments, ChoiceValue::Boolean(true));
+    assert_eq!(accept(Vec::new()), LineState::Applied);
+    assert_eq!(library.owed(), 700);
+
+    // However large the number, a line older than its identity is kept waits (item 26).
+    library.items(&["0003"]);
+    library.choose(
+        ChoiceKey::OfflineOldestDays,
+        ChoiceValue::WholeNumber(9_999),
+    );
+    library.send(vec![lends("2025-12-21 10:00:00", BIA, "0003")]);
+    let kept = library.lines(&[LineState::Waiting]).pop().unwrap();
+    assert_eq!(kept.waits, [WaitReason::TooOld]);
+}
+
+/// Items 31, 32 and 34: what the pages show.
+#[test]
+fn the_pages_say_what_became_of_a_file_and_what_is_known_now() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.items(&["0001", "0002", "0003"]);
+    library.charge(library.ana, 500);
+    library.lend(library.bia, "0002", "2026-12-15 10:00:00");
+    library.set_aside(library.bia, "0003");
+    let first = library.receive(vec![lends("2026-12-10 09:00:00", ANA, "0001")]);
+    library.send(vec![
+        lends("2026-12-11 09:00:00", ANA, "0002"),
+        lends("2026-12-12 09:00:00", ANA, "0003"),
+        pays("2026-12-13 09:00:00", ANA, 900),
+    ]);
+    let store = &library.store;
+    let (files, total) = store.offline_files(None, 0, 1).unwrap();
+    assert_eq!((files.len(), total), (1, 2));
+    let second = files.first().unwrap();
+    assert_eq!((second.read, second.new, second.unread), (3, 3, 0));
+    assert_eq!(second.count(LineState::Waiting), 3);
+    let shown = store.offline_file(first.file).unwrap().unwrap();
+    assert_eq!(shown.states, [(LineState::Applied, 1)]);
+    let of_file = |states| {
+        let asked = LinesAsked {
+            branch: Some(library.branch),
+            file: Some(first.file),
+            states,
+            offset: 0,
+            most: 50,
+        };
+        store.offline_lines(asked).unwrap().1
+    };
+    assert_eq!(of_file(LineState::ALL), 1);
+    assert_eq!(of_file(&[LineState::Waiting]), 0);
+    assert_eq!(store.offline_file(OfflineFileId(9)).unwrap(), None);
+
+    let waiting: Vec<_> = library
+        .lines(&[LineState::Waiting])
+        .into_iter()
+        .map(|line| line.id)
+        .collect();
+    let now = |line| store.offline_line(line, &zoned(NOW)).unwrap().unwrap().1;
+    let [lent, aside, payment] = waiting.as_slice() else {
+        panic!("{waiting:?}");
+    };
+    let known = now(*lent);
+    assert_eq!(known.patron.unwrap().id, library.ana);
+    assert_eq!(known.item.unwrap().1, "Dom Casmurro");
+    let (who, since) = known.loan.unwrap();
+    assert_eq!(who.id, library.bia);
+    assert!(since.starts_with("2026-12-15T10:00:00"), "{since}");
+    assert_eq!(now(*aside).aside.unwrap().id, library.bia);
+    assert_eq!(now(*payment).owed, Some(Money(500)));
+    // From the last one, the list starts again.
+    assert_eq!(store.next_waiting(*lent).unwrap(), Some(*aside));
+    assert_eq!(store.next_waiting(*payment).unwrap(), Some(*lent));
+
+    let made = store.made_offline(library.ana).unwrap();
+    assert_eq!(made.len(), 1);
+    assert_eq!(made.first().unwrap().1, zoned(NOW).to_string());
+    assert_eq!(store.made_offline(library.bia).unwrap(), []);
 }

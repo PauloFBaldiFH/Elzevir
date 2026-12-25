@@ -1,0 +1,25 @@
+{# docs/specs/opac/next-shelf.md, items 2 to 7. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get_with("next-shelf-page-title", "title", title) }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<p class="contents-back"><a href="/record/{{ record }}">{{ title }}</a></p>
+<h1>{{ t.get("next-shelf-title") }}</h1>
+<p class="muted">{{ place }}</p>
+{% if stands.len() == 1 %}<p>{{ t.get("next-shelf-alone") }}</p>{% endif %}
+<ol class="next-shelf">{% for stand in stands %}{% let cover = &stand.cover %}
+  <li{% if stand.here %} class="is-here" aria-current="true"{% endif %}>
+    <a href="/record/{{ cover.id }}">
+      <span class="cover-stack carousel-cover{% if cover.sketched() %} has-sketch{% endif %}"><span class="book-cover" aria-hidden="true">{{ cover.drawn()|safe }}<span>{{ cover.title }}</span></span>{% if let Some(src) = cover.thumbnail %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
+      <strong>{{ cover.title }}</strong>{% if let Some(contributor) = cover.contributor %}
+      <span class="muted">{{ contributor }}</span>{% endif %}
+    </a>
+    <span class="next-shelf-number">{{ stand.number }}</span>{% if stand.here %}
+    <span class="muted">{{ t.get("next-shelf-here") }}</span>{% endif %}
+  </li>{% endfor %}
+</ol>
+<nav class="pages" aria-label="{{ t.get("next-shelf-title") }}">
+  {% if let Some(url) = earlier %}<a href="{{ url }}" rel="prev nofollow">{{ t.get("next-shelf-earlier") }}</a>{% endif %}
+  {% if let Some(url) = later %}<a href="{{ url }}" rel="next nofollow">{{ t.get("next-shelf-later") }}</a>{% endif %}
+</nav>
+{% endblock %}

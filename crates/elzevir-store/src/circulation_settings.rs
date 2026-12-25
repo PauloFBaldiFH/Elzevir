@@ -16,6 +16,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::hold_queue::HoldsPerItem;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -1434,6 +1435,26 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
+/// What on-site loans count for and become (migration 390;
+/// policy-choices.md, items 77 and 78), empty at first.
+const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "on_site_counts_in_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_counts_in_limit INTEGER
+             CHECK (on_site_counts_in_limit IN (0, 1))",
+    ),
+    (
+        "switch_on_site",
+        "ALTER TABLE circulation_settings ADD COLUMN switch_on_site INTEGER
+             CHECK (switch_on_site IN (0, 1))",
+    ),
+];
+
+/// Migration 390: adds the columns above.
+pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_LOANS_COLUMNS)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1465,6 +1486,63 @@ const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
 /// Migration 383: adds the columns of the choices above.
 pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_FEE_COLUMNS)
+}
+
+/// How many holds for each Item a queue has before it is long (migration 386; policy-choices.md, item 74), empty at first.
+const HOLDS_PER_ITEM_COLUMNS: [(&str, &str); 1] = [(
+    "holds_per_item",
+    "ALTER TABLE circulation_settings ADD COLUMN holds_per_item INTEGER
+         CHECK (holds_per_item BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 386: adds the column of the choice above.
+pub(crate) fn add_holds_per_item_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLDS_PER_ITEM_COLUMNS)
+}
+
+/// The choices about offline desks (migration 387; policy-choices.md, items 75 and 76), empty
+/// at first.
+const OFFLINE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "offline_oldest_days",
+        "ALTER TABLE circulation_settings ADD COLUMN offline_oldest_days INTEGER
+             CHECK (offline_oldest_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "offline_payments",
+        "ALTER TABLE circulation_settings ADD COLUMN offline_payments INTEGER
+             CHECK (offline_payments IN (0, 1))",
+    ),
+];
+
+/// Migration 387: adds the columns of the choices above.
+pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OFFLINE_COLUMNS)
+}
+
+/// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
+/// first.
+const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "rental_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN rental_skips_closed_days INTEGER
+             CHECK (rental_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "confirm_rental_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN confirm_rental_fee INTEGER
+             CHECK (confirm_rental_fee IN (0, 1))",
+    ),
+    (
+        "list_asks_debt_once",
+        "ALTER TABLE circulation_settings ADD COLUMN list_asks_debt_once INTEGER
+             CHECK (list_asks_debt_once IN (0, 1))",
+    ),
+];
+
+/// Migration 389: adds the columns of the choices above.
+pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
 
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
@@ -1594,8 +1672,16 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::HoldFeeMode => "hold_fee_mode",
+        ChoiceKey::RentalSkipsClosedDays => "rental_skips_closed_days",
+        ChoiceKey::ConfirmRentalFee => "confirm_rental_fee",
+        ChoiceKey::ListAsksDebtOnce => "list_asks_debt_once",
         ChoiceKey::TitleHoldFee => "title_hold_fee",
+        ChoiceKey::HoldsPerItem => "holds_per_item",
+        ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",
+        ChoiceKey::SwitchOnSite => "switch_on_site",
         ChoiceKey::SeveralItems => "several_items",
+        ChoiceKey::OfflineOldestDays => "offline_oldest_days",
+        ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",
@@ -1961,6 +2047,11 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
                 crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::HoldsPerItem, ChoiceValue::WholeNumber(after)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let after = HoldsPerItem::chosen(after);
+                crate::hold_queue::impact(connection, policy.long_queue(), after).map(Some)
             }
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
                 departure_impact(connection, &self.circulation, at.date(), days).map(Some)

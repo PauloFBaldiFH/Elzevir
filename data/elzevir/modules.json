@@ -5,7 +5,10 @@
       "key": "repository",
       "starts_on": true,
       "hub": "repository",
-      "sources": ["repository.rs", "repository_staff/"],
+      "sources": [
+        "repository.rs",
+        "repository_staff/"
+      ],
       "routes": [
         "/equipe/acervo/instancia/{instance}/deposito",
         "/equipe/acervo/instancia/{instance}/deposito/arquivos",
@@ -17,7 +20,35 @@
         "/repository/{deposit}",
         "/repository/{deposit}/files/{file}/versions/{seq}"
       ],
-      "commands": ["repository."]
+      "commands": [
+        "repository."
+      ],
+      "choices": [],
+      "permissions": []
+    },
+    {
+      "key": "offline",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "offline/"
+      ],
+      "routes": [
+        "/equipe/circulacao/offline",
+        "/equipe/circulacao/offline/arquivos/{file}",
+        "/equipe/circulacao/offline/conferir",
+        "/equipe/circulacao/offline/linhas/{line}",
+        "/equipe/circulacao/offline/planilha"
+      ],
+      "commands": [
+        "offline."
+      ],
+      "choices": [
+        "circulation.offline."
+      ],
+      "permissions": [
+        "offline_operations"
+      ]
     }
   ]
 }

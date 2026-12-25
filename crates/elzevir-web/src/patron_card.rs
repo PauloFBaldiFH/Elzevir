@@ -294,6 +294,13 @@ pub(crate) fn renewals_left(t: &I18n, loan: &PatronLoan, now: &Zoned) -> String 
         "opac-renewals-left",
         &[("count", u64::from(loan.renewals_left))],
     );
+    let left = match loan.renewal_fee {
+        Some(fee) => format!(
+            "{left}, {}",
+            t.get_with("loan-renewal-fee", "amount", &money(t, fee))
+        ),
+        None => left,
+    };
     match loan.opens_for_renewal(now) {
         Some(from) => format!(
             "{left}, {}",
@@ -364,6 +371,7 @@ fn loan_line(
         on_site: loan.on_site,
         new: lent == Some(loan.barcode.as_str()),
         claimed: false,
+        offline: None,
     }
 }
 

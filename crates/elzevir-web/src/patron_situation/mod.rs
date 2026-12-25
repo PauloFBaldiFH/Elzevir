@@ -207,6 +207,9 @@ pub(crate) fn rows(
                         Alert::ReturnedFromAnother => {
                             item_alert(t, t.get("checkout-alert-returned"))
                         }
+                        Alert::SwitchedFromOnSite => {
+                            item_alert(t, t.get("checkout-alert-switched-from-on-site"))
+                        }
                         Alert::LoanShortened(shortened) => {
                             item_alert(t, shortened_text(t, "checkout-alert-shortened", shortened))
                         }

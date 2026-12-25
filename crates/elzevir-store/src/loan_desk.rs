@@ -70,6 +70,20 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn renewal_fees(
+        &self,
+        patron: PatronId,
+        desk: Option<BranchId>,
+        now: &Zoned,
+    ) -> Result<Vec<(ItemId, Money)>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::renewals::fees(c, &read_rules(c)?, (patron, desk), (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn lent_moments_ago(
         &self,
         patron: PatronId,
@@ -136,6 +150,7 @@ impl LoanDesk for ElzevirStore {
                         renewals,
                         renewals_left: u32::try_from(allowed.saturating_sub(u64::from(renewals)))
                             .unwrap_or(u32::MAX),
+                        renewal_fee: None,
                         on_site: row.get(4)?,
                         auto_renewal: scheduled(row.get(13)?, row.get(14)?)?,
                     })
@@ -385,11 +400,12 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
-    fn queued_titles(
-        &self,
-    ) -> Result<Vec<elzevir_app::hold_queue::QueuedTitle>, CirculationDeskError> {
+    fn queued_titles(&self) -> Result<elzevir_app::hold_queue::QueuedTitles, CirculationDeskError> {
         self.readers()
-            .read(crate::hold_queue::queued_titles)
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_queue::queued_titles(c, policy.long_queue())
+            })
             .map_err(|error| unavailable(&error))
     }
 

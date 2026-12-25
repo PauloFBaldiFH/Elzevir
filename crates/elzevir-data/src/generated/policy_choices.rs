@@ -96,6 +96,34 @@ const MISSED_SEARCH_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::PeriodicRun],
 };
 
+/// `catalog.portal.next_shelf`.
+const NEXT_SHELF: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.next_shelf",
+    domain: ChoiceDomain::Catalog,
+    column: "next_shelf",
+    value: ChoiceType::OptionSet {
+        values: &["shown", "branch", "location", "collection"],
+        koha_default: &["shown", "branch", "location", "collection"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACShelfBrowser",
+        "ShelfBrowserUsesHomeBranch",
+        "ShelfBrowserUsesLocation",
+        "ShelfBrowserUsesCcode",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-next-shelf",
+    search_words: "choice-next-shelf-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.opac_on_order`.
 const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.opac_on_order",
@@ -378,6 +406,32 @@ const PICKUP_SKIPS_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.closed_days.rental_skips_closed_days`.
+const RENTAL_SKIPS_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.rental_skips_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "rental_skips_closed_days",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-rental-skips-closed-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-rental-skips-closed-days",
+    search_words: "choice-rental-skips-closed-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.closed_days.suspensions_calendar`.
 const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     key: "circulation.closed_days.suspensions_calendar",
@@ -462,6 +516,28 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     search_words: "choice-checkout-debt-limit-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.confirm_rental_fee`.
+const CONFIRM_RENTAL_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.confirm_rental_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "confirm_rental_fee",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RentalFeesCheckoutConfirmation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-confirm-rental-fee",
+    search_words: "choice-confirm-rental-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
@@ -555,6 +631,28 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.debt.list_asks_debt_once`.
+const LIST_ASKS_DEBT_ONCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.list_asks_debt_once",
+    domain: ChoiceDomain::Circulation,
+    column: "list_asks_debt_once",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IssuingInProcess"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-list-asks-debt-once",
+    search_words: "choice-list-asks-debt-once-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.debt.lost_refund_days`.
@@ -2037,6 +2135,26 @@ const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.holds_per_item`.
+const HOLDS_PER_ITEM: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_per_item",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_per_item",
+    value: ChoiceType::WholeNumber { koha_default: 3 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldRatioDefault"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-per-item",
+    search_words: "choice-holds-per-item-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.later_day`.
 const LATER_DAY: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.later_day",
@@ -2524,6 +2642,26 @@ const ON_SITE_CHECKOUTS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.loans.on_site_counts_in_limit`.
+const ON_SITE_COUNTS_IN_LIMIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.on_site_counts_in_limit",
+    domain: ChoiceDomain::Circulation,
+    column: "on_site_counts_in_limit",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ConsiderOnSiteCheckoutsAsNormalCheckouts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-on-site-counts-in-limit",
+    search_words: "choice-on-site-counts-in-limit-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.loans.patron_loan_notes`.
 const PATRON_LOAN_NOTES: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.patron_loan_notes",
@@ -2655,6 +2793,28 @@ const STAFF_SET_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.loans.switch_on_site`.
+const SWITCH_ON_SITE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.switch_on_site",
+    domain: ChoiceDomain::Circulation,
+    column: "switch_on_site",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SwitchOnSiteCheckouts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-switch-on-site",
+    search_words: "choice-switch-on-site-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.lost_items.update_item_lost_status_when_paid`.
 const UPDATE_ITEM_LOST_STATUS_WHEN_PAID: ChoiceInfo = ChoiceInfo {
     key: "circulation.lost_items.update_item_lost_status_when_paid",
@@ -2690,6 +2850,46 @@ const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
     group: "choice-group-lost-items",
     question: "choice-lost-status-when-writeoff",
     search_words: "choice-lost-status-when-writeoff-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.offline.offline_oldest_days`.
+const OFFLINE_OLDEST_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.offline.offline_oldest_days",
+    domain: ChoiceDomain::Circulation,
+    column: "offline_oldest_days",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-offline-oldest-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-offline",
+    question: "choice-offline-oldest-days",
+    search_words: "choice-offline-oldest-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.offline.offline_payments`.
+const OFFLINE_PAYMENTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.offline.offline_payments",
+    domain: ChoiceDomain::Circulation,
+    column: "offline_payments",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-offline-payments-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-offline",
+    question: "choice-offline-payments",
+    search_words: "choice-offline-payments-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3417,6 +3617,8 @@ pub enum ChoiceKey {
     OverdueNoticeCalendar,
     /// `circulation.closed_days.pickup_skips_closed_days`.
     PickupSkipsClosedDays,
+    /// `circulation.closed_days.rental_skips_closed_days`.
+    RentalSkipsClosedDays,
     /// `circulation.closed_days.suspensions_calendar`.
     SuspensionsCalendar,
     /// `circulation.debt.auto_use_credits`.
@@ -3425,6 +3627,8 @@ pub enum ChoiceKey {
     ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
+    /// `circulation.debt.confirm_rental_fee`.
+    ConfirmRentalFee,
     /// `circulation.debt.credits_lower_renewal_debt`.
     CreditsLowerRenewalDebt,
     /// `circulation.debt.debt_blocks_automatic_renewal`.
@@ -3433,6 +3637,8 @@ pub enum ChoiceKey {
     ForgiveLostItemFine,
     /// `circulation.debt.hold_debt_limit`.
     HoldDebtLimit,
+    /// `circulation.debt.list_asks_debt_once`.
+    ListAsksDebtOnce,
     /// `circulation.debt.lost_refund_days`.
     LostRefundDays,
     /// `circulation.debt.overdue_fine_cap`.
@@ -3563,6 +3769,8 @@ pub enum ChoiceKey {
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
     HoldsOnOwnLoans,
+    /// `circulation.holds.holds_per_item`.
+    HoldsPerItem,
     /// `circulation.holds.later_day`.
     LaterDay,
     /// `circulation.holds.later_day_blocks_renewal`.
@@ -3607,6 +3815,8 @@ pub enum ChoiceKey {
     LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
     OnSiteCheckouts,
+    /// `circulation.loans.on_site_counts_in_limit`.
+    OnSiteCountsInLimit,
     /// `circulation.loans.patron_loan_notes`.
     PatronLoanNotes,
     /// `circulation.loans.patrons_control_automatic_renewal`.
@@ -3619,10 +3829,16 @@ pub enum ChoiceKey {
     RenewalBase,
     /// `circulation.loans.staff_set_automatic_renewal`.
     StaffSetAutomaticRenewal,
+    /// `circulation.loans.switch_on_site`.
+    SwitchOnSite,
     /// `circulation.lost_items.update_item_lost_status_when_paid`.
     UpdateItemLostStatusWhenPaid,
     /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
     UpdateItemLostStatusWhenWriteoff,
+    /// `circulation.offline.offline_oldest_days`.
+    OfflineOldestDays,
+    /// `circulation.offline.offline_payments`.
+    OfflinePayments,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -3689,7 +3905,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 144] = [
+    pub const ALL: [Self; 152] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3700,14 +3916,17 @@ impl ChoiceKey {
         Self::FinesIncludeGracePeriod,
         Self::OverdueNoticeCalendar,
         Self::PickupSkipsClosedDays,
+        Self::RentalSkipsClosedDays,
         Self::SuspensionsCalendar,
         Self::AutoUseCredits,
         Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::ConfirmRentalFee,
         Self::CreditsLowerRenewalDebt,
         Self::DebtBlocksAutomaticRenewal,
         Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
+        Self::ListAsksDebtOnce,
         Self::LostRefundDays,
         Self::OverdueFineCap,
         Self::PaidLostRefundDays,
@@ -3773,6 +3992,7 @@ impl ChoiceKey {
         Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
+        Self::HoldsPerItem,
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
         Self::PassExpiredHoldOn,
@@ -3795,14 +4015,18 @@ impl ChoiceKey {
         Self::BarcodeFilter,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
+        Self::OnSiteCountsInLimit,
         Self::PatronLoanNotes,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewWhenFineIsPaid,
         Self::RenewalBase,
         Self::StaffSetAutomaticRenewal,
+        Self::SwitchOnSite,
         Self::UpdateItemLostStatusWhenPaid,
         Self::UpdateItemLostStatusWhenWriteoff,
+        Self::OfflineOldestDays,
+        Self::OfflinePayments,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::KeptPatronReports,
@@ -3851,14 +4075,17 @@ impl ChoiceKey {
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
             Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
             Self::PickupSkipsClosedDays => &PICKUP_SKIPS_CLOSED_DAYS,
+            Self::RentalSkipsClosedDays => &RENTAL_SKIPS_CLOSED_DAYS,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
             Self::AutoUseCredits => &AUTO_USE_CREDITS,
             Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::ConfirmRentalFee => &CONFIRM_RENTAL_FEE,
             Self::CreditsLowerRenewalDebt => &CREDITS_LOWER_RENEWAL_DEBT,
             Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
             Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
+            Self::ListAsksDebtOnce => &LIST_ASKS_DEBT_ONCE,
             Self::LostRefundDays => &LOST_REFUND_DAYS,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
             Self::PaidLostRefundDays => &PAID_LOST_REFUND_DAYS,
@@ -3926,6 +4153,7 @@ impl ChoiceKey {
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
+            Self::HoldsPerItem => &HOLDS_PER_ITEM,
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PassExpiredHoldOn => &PASS_EXPIRED_HOLD_ON,
@@ -3948,14 +4176,18 @@ impl ChoiceKey {
             Self::BarcodeFilter => &BARCODE_FILTER,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
+            Self::OnSiteCountsInLimit => &ON_SITE_COUNTS_IN_LIMIT,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewWhenFineIsPaid => &RENEW_WHEN_FINE_IS_PAID,
             Self::RenewalBase => &RENEWAL_BASE,
             Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
+            Self::SwitchOnSite => &SWITCH_ON_SITE,
             Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
+            Self::OfflineOldestDays => &OFFLINE_OLDEST_DAYS,
+            Self::OfflinePayments => &OFFLINE_PAYMENTS,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::KeptPatronReports => &KEPT_PATRON_REPORTS,
@@ -4008,6 +4240,8 @@ pub enum CatalogChoiceKey {
     HarvestItems,
     /// `catalog.portal.missed_search_days`.
     MissedSearchDays,
+    /// `catalog.portal.next_shelf`.
+    NextShelf,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
     /// `catalog.portal.popular_titles`.
@@ -4018,11 +4252,12 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
+        Self::NextShelf,
         Self::OpacOnOrder,
         Self::PopularTitles,
         Self::RecordReports,
@@ -4036,6 +4271,7 @@ impl CatalogChoiceKey {
             Self::BinDays => &BIN_DAYS,
             Self::HarvestItems => &HARVEST_ITEMS,
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
+            Self::NextShelf => &NEXT_SHELF,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
             Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,

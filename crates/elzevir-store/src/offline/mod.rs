@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/offline.md, items 17 to 26).
 
 mod evidence;
+mod pages;
 mod port;
 
 use elzevir_app::accounts::PaymentRequest;
@@ -10,9 +11,9 @@ use elzevir_app::circulation_rules::CirculationOutput;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, ReturnDate};
 use elzevir_app::offline::{
-    ActKind, ApplyLine, IDENTITY_DAYS, LineResult, LineState, MAX_DISCARD_CHARS, OLDEST_DAYS,
-    OfflineCommand, OfflineFileId, OfflineLineId, OfflineOutput, OfflineRefusal, PassedRule,
-    ReceivedFile, SentFile, WaitReason, act_kind, fingerprint, joined,
+    ActKind, ApplyLine, IDENTITY_DAYS, LineResult, LineState, MAX_DISCARD_CHARS, OfflineCommand,
+    OfflineFileId, OfflineLineId, OfflineOutput, OfflineRefusal, PassedRule, ReceivedFile,
+    SentFile, WaitReason, act_kind, fingerprint, joined,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{ItemId, Money};
@@ -46,7 +47,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OfflineCommand) -> Result<WriteO
     let output = match command {
         OfflineCommand::Receive(file) => OfflineOutput::Received(receive(tx, file)?),
         OfflineCommand::Apply(asked) => OfflineOutput::Line(settle(tx, asked)?),
-        OfflineCommand::Discard { line, reason, at } => {
+        OfflineCommand::Discard {
+            line, reason, at, ..
+        } => {
             discard(tx, *line, (reason, at))?;
             OfflineOutput::Discarded
         }
@@ -280,7 +283,7 @@ fn act(
         .map_or(0, |span| span.get_days());
     if asked.moment > asked.at {
         waits.push(WaitReason::Future);
-    } else if i64::from(age) > OLDEST_DAYS {
+    } else if i64::from(age) > oldest(policy) {
         waits.push(WaitReason::TooOld);
     }
     // The same checkout or return written twice is done once (item 4).
@@ -297,10 +300,19 @@ fn act(
             if is_repeat {
                 waits.push(WaitReason::Repeat);
             }
+            if !policy.offline_payments().value {
+                waits.push(WaitReason::PaymentsOff);
+            }
             let patron = evidence::patron(connection, card).map_err(storage)?;
             pay(connection, asked, patron, (waits, policy))
         }
     }
+}
+
+/// How many days old a line may be without waiting (item 36): never past the time its
+/// identity is kept, or the same line sent again would be a new one.
+fn oldest(policy: &CirculationPolicy) -> i64 {
+    i64::from(policy.offline_oldest_days().value.min(IDENTITY_DAYS))
 }
 
 /// The reasons that nobody accepted.
@@ -379,6 +391,7 @@ fn checkout(
         keep_loan_period: true,
         chosen_due: None,
         automatic_renewal: false,
+        later_in_list: false,
         at: asked.moment.clone(),
     };
     let mut passed = Vec::new();

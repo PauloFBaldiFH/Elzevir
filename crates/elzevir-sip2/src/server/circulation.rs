@@ -192,6 +192,7 @@ fn lend(
             // A terminal never opens a desk exception (desk-exceptions.md, item 3).
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
             at: now.clone(),
@@ -633,7 +634,7 @@ fn renew_loan(
         barcode: barcode.to_owned(),
         override_limit: false,
         exception: None,
-        desk: None,
+        desk: Some(session.terminal.unit),
         at: now.clone(),
         by_patron: None,
         as_shown: None,

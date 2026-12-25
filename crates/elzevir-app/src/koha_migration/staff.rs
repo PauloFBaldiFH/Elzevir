@@ -180,7 +180,10 @@ pub fn koha_permissions(
             // Koha purges on the server, with no permission of its own (record-bin.md, item
             // 44): only who may do everything there may do it here.
             Permission::PurgeBin => flags & (1 << SUPERLIBRARIAN) != 0,
-            Permission::OperateDesk | Permission::CirculationBackOffice => desk(),
+            // Koha: `offline_circ/process_koc.pl`, for the offline operations.
+            Permission::OperateDesk
+            | Permission::CirculationBackOffice
+            | Permission::OfflineOperations => desk(),
             // Whoever has `edit_catalogue` does the same with cataloguing (desk-record.md,
             // item 11).
             Permission::FastCataloging => sub(EDIT_CATALOGUE, "fast_cataloging"),
@@ -343,6 +346,7 @@ mod tests {
                 Permission::ManageRestrictions,
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
+                Permission::OfflineOperations,
                 Permission::SeePatrons,
                 Permission::SeeOtherBranchPatrons,
                 Permission::EditPatrons,
@@ -379,6 +383,7 @@ mod tests {
                 Permission::OperateDesk,
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
+                Permission::OfflineOperations,
                 Permission::Holds,
                 Permission::RunReports,
                 Permission::ReportExport,

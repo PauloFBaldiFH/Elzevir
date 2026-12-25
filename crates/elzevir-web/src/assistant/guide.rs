@@ -119,6 +119,12 @@ impl Guide<'_> {
                 "record-reports-option-anyone",
             ],
             CatalogChoiceKey::PopularTitles => &["popular-choice-no", "popular-choice-yes"],
+            CatalogChoiceKey::NextShelf => &[
+                "next-shelf-part-shown",
+                "next-shelf-part-branch",
+                "next-shelf-part-location",
+                "next-shelf-part-collection",
+            ],
         };
         for line in said {
             text.push('\n');
@@ -133,7 +139,8 @@ impl Guide<'_> {
                     CatalogChoiceKey::OpacOnOrder
                     | CatalogChoiceKey::MissedSearchDays
                     | CatalogChoiceKey::RecordReports
-                    | CatalogChoiceKey::PopularTitles => crate::opac_rules::PAGE,
+                    | CatalogChoiceKey::PopularTitles
+                    | CatalogChoiceKey::NextShelf => crate::opac_rules::PAGE,
                     CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
                 }
                 .to_owned(),
@@ -162,6 +169,7 @@ impl Guide<'_> {
                 CatalogChoiceKey::PopularTitles => {
                     CatalogChoice::PopularTitles(settings.popular_titles)
                 }
+                CatalogChoiceKey::NextShelf => CatalogChoice::NextShelf(settings.next_shelf),
             };
             bin_period::value_text(t, choice)
         });

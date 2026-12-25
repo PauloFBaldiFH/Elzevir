@@ -43,6 +43,7 @@ use crate::chosen_due::ChosenDue;
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
 use crate::patrons::{clock, failed, full_name, shown, today};
+use crate::rental_fee_texts::{self, with_fee};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
 use crate::service::CardRead;
@@ -707,7 +708,6 @@ fn read_record(
     let Some(patron) = patrons.patron(id)? else {
         return Ok(None);
     };
-    let current = loans.loans(id).map_err(unavailable)?;
     let held = loans
         .loans_held_by_others(id, instant)
         .map_err(unavailable)?;
@@ -732,6 +732,9 @@ fn read_record(
     };
     // At the desk's branch, which the checkout box names (patrons.md, item 39).
     let branch = at.unwrap_or(patron.fields.branch);
+    let current = loans
+        .loans_with_fees(id, Some(branch), instant)
+        .map_err(unavailable)?;
     let situation = loans
         .situation(id, branch, instant)
         .map_err(unavailable)?
@@ -801,12 +804,16 @@ fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<Stri
     [
         usual.map(|usual| {
             let due = due_text(t, &usual.due);
-            t.get_texts(
+            let told = t.get_texts(
                 "checkout-due-preview",
                 &[("policy", usual.policy.as_str()), ("date", &due)],
-            )
+            );
+            with_fee(t, told, usual.rental)
         }),
-        awaited.map(|item| t.get_with("checkout-due-awaiting", "date", &due_text(t, &item.due))),
+        awaited.map(|item| {
+            let told = t.get_with("checkout-due-awaiting", "date", &due_text(t, &item.due));
+            with_fee(t, told, item.rental)
+        }),
     ]
 }
 
@@ -940,6 +947,7 @@ async fn beside(
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
+    let loans = crate::offline::on_record(state, id, loans).await;
     let send = crate::security::random_token()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
     Ok(Beside {
@@ -1246,6 +1254,7 @@ fn desk_command(
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                later_in_list: false,
                 chosen_due,
                 automatic_renewal: form.automatic_renewal.is_some(),
                 at,
@@ -1261,6 +1270,7 @@ fn desk_command(
             confirmed: true,
             exception: None,
             keep_loan_period: form.keep_loan_period.is_some(),
+            later_in_list: false,
             chosen_due,
             automatic_renewal: form.automatic_renewal.is_some(),
             at,
@@ -1274,6 +1284,7 @@ fn desk_command(
             confirmed: true,
             exception: Some(form.exception()),
             keep_loan_period: form.keep_loan_period.is_some(),
+            later_in_list: false,
             chosen_due,
             automatic_renewal: form.automatic_renewal.is_some(),
             at,
@@ -1325,6 +1336,7 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
                 shortened_text(t, "checkout-alert-not-shortened", shortened)
             }
             Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+            Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
             // The library chose to warn only below the limit (desk-exceptions.md, item 9).
             Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
         })
@@ -1332,7 +1344,11 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
     let fee = lent
         .hold_fee
         .map(|fee| ok(t.get_with("checkout-hold-fee", "amount", &money(t, fee))));
-    std::iter::once(done).chain(alerts).chain(fee).collect()
+    std::iter::once(done)
+        .chain(alerts)
+        .chain(fee)
+        .chain(rental_fee_texts::lent(t, lent.rental))
+        .collect()
 }
 
 /// Whether nothing in the collection has the code read, so it may be a patron's card.
@@ -1460,6 +1476,8 @@ pub(crate) async fn operate(
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => {
             outcome.notices = renewed_notices(t, &renewed);
+            let fee = rental_fee_texts::renewed(t, renewed.rental.total());
+            outcome.notices.extend(fee);
         }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);

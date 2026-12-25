@@ -301,6 +301,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::EnrolmentsEnding { now, after } => {
             return counts(t, "choice-preview-ending-soon", now, after, &shown_value);
         }
+        Impact::LongQueues { now, after } => {
+            return counts(t, "choice-preview-long-queues", now, after, &shown_value);
+        }
         Impact::LoansNotRenewing { now, after } => {
             return counts(t, "choice-preview-not-renewing", now, after, &shown_value);
         }
@@ -494,8 +497,16 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
         ChoiceKey::HoldFeeMode => row.hold_fee_mode.is_some(),
+        ChoiceKey::RentalSkipsClosedDays => row.rental_skips_closed_days.is_some(),
+        ChoiceKey::ConfirmRentalFee => row.confirm_rental_fee.is_some(),
+        ChoiceKey::ListAsksDebtOnce => row.list_asks_debt_once.is_some(),
         ChoiceKey::TitleHoldFee => row.title_hold_fee.is_some(),
+        ChoiceKey::HoldsPerItem => row.holds_per_item.is_some(),
+        ChoiceKey::OnSiteCountsInLimit => row.on_site_counts_in_limit.is_some(),
+        ChoiceKey::SwitchOnSite => row.switch_on_site.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
+        ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
+        ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
@@ -699,7 +710,8 @@ fn page(
     let t = &state.inner.i18n;
     let mut groups: Vec<ChoiceGroupShown> = Vec::new();
     let mut group_keys: Vec<&str> = Vec::new();
-    for choice in ChoiceKey::ALL {
+    let there = |choice: &ChoiceKey| state.modules.has_choice(choice.info().key);
+    for choice in ChoiceKey::ALL.into_iter().filter(there) {
         let group = choice.info().group;
         let one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),

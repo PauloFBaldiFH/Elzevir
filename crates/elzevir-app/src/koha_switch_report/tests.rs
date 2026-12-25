@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use elzevir_domain::circulation_rules::{AbsentModule, PendingRule};
+use elzevir_domain::circulation_rules::AbsentModule;
 
 use super::*;
 use crate::koha_prefs::{KohaPreference, PrefsDump, prefs_config};
@@ -165,7 +165,7 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         [
             (1, RuleFate::Decides),
             (2, RuleFate::Note),
-            (3, RuleFate::Pending(PendingRule::Fees)),
+            (3, RuleFate::Decides),
             (4, RuleFate::Hidden(AbsentModule::Recalls)),
             (5, RuleFate::Left(RuleLeftover::Incomplete)),
             (6, RuleFate::Left(RuleLeftover::UnknownCategory)),
@@ -178,7 +178,7 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
         "2"
     );
     assert!(report.rules.get(4).unwrap().rule.is_none());
-    assert_eq!(report.counts(), [2, 2, 3]);
+    assert_eq!(report.counts(), [3, 1, 3]);
     let stored: Vec<u64> = report
         .lines(Outcome::StoredWithoutEffect)
         .map(|line| match line {
@@ -186,5 +186,5 @@ fn each_rule_goes_by_its_declared_effect_or_the_reason_it_was_left_out() {
             ReportLine::Preference(_) => 0,
         })
         .collect();
-    assert_eq!(stored, [3, 4]);
+    assert_eq!(stored, [4]);
 }

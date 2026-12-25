@@ -580,6 +580,14 @@ pub enum Impact {
         /// Every hold.
         holds: u64,
     },
+    /// The holds for each Item above which a queue is long: the titles whose queue is, now
+    /// and with the value previewed (docs/specs/circulation/holds.md, item 61).
+    LongQueues {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -804,8 +812,16 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PrintSlipWhenSetAside => boolean(policy.print_slip_when_set_aside()),
         ChoiceKey::SeveralTitles => boolean(policy.several_titles()),
         ChoiceKey::HoldFeeMode => named_by(policy.hold_fee_mode(), HoldFeeMoment::koha_name),
+        ChoiceKey::RentalSkipsClosedDays => boolean(policy.rental_skips_closed_days()),
+        ChoiceKey::ConfirmRentalFee => boolean(policy.confirm_rental_fee()),
+        ChoiceKey::ListAsksDebtOnce => boolean(policy.list_asks_debt_once()),
         ChoiceKey::TitleHoldFee => named_by(policy.title_hold_fee(), TitleHoldFee::koha_name),
+        ChoiceKey::HoldsPerItem => whole(policy.holds_per_item()),
+        ChoiceKey::OnSiteCountsInLimit => boolean(policy.on_site_counts_in_limit()),
+        ChoiceKey::SwitchOnSite => boolean(policy.switch_on_site()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
+        ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
+        ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),

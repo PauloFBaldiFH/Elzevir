@@ -11,6 +11,7 @@ mod entities;
 
 use std::collections::BTreeSet;
 
+use elzevir_data::module::Module;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
@@ -598,6 +599,9 @@ pub struct Field {
     pub optional: bool,
     /// Who may see it.
     pub exposure: Exposure,
+    /// The module it belongs to: while that is off, the field is not offered, and a report
+    /// that already uses it goes on working.
+    pub module: Option<Module>,
 }
 
 /// Where the value of a field comes from.
@@ -720,6 +724,15 @@ impl Field {
             source: Source::Column(name),
             optional: false,
             exposure: Exposure::Open,
+            module: None,
+        }
+    }
+
+    /// Offered only while this module is on.
+    const fn of_module(self, module: Module) -> Self {
+        Self {
+            module: Some(module),
+            ..self
         }
     }
 
