@@ -12,7 +12,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2 id="title-holds-titles">{{ t.get("title-holds-titles") }}</h2>
   <ul class="opac-list-adding-titles">{% for line in titles %}
-    <li><input type="hidden" name="registro" value="{{ line.instance }}"><a class="currency-link" href="/equipe/acervo/instancia/{{ line.instance }}">{{ line.title }}</a>{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</li>{% endfor %}
+    <li><input type="hidden" name="registro" value="{{ line.instance }}"><a class="currency-link" href="/equipe/acervo/instancia/{{ line.instance }}">{{ line.title }}</a>{% if let Some(fee) = line.fee %} <span class="hold-fee">{{ fee }}</span>{% endif %}{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% if !items.is_empty() %}<fieldset>
     <legend>{% if several_items %}{{ t.get("opac-hold-which-several") }}{% else %}{{ t.get("opac-hold-which") }}{% endif %}</legend>

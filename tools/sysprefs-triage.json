@@ -1254,9 +1254,8 @@
       "nota": "`circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much."
+      "destino": "regra",
+      "nota": "The rule `expire_reserves_charge`: the switch writes the amount as the rule of any branch, category and policy when Koha has no such rule (docs/specs/circulation/hold-fees.md, item 8)."
     },
     "ExpireReservesOnHolidays": {
       "destino": "escolha",
@@ -1443,9 +1442,8 @@
       "nota": "A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13)."
     },
     "HoldFeeMode": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_fee_mode` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 3), set under Administration."
     },
     "HoldRatioDefault": {
       "destino": "planejada",
@@ -3708,9 +3706,8 @@
       "nota": "`staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes."
     },
     "TitleHoldFeeStrategy": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ."
+      "destino": "escolha",
+      "nota": "`circulation.holds.title_hold_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 4), set under Administration."
     },
     "todaysIssuesDefaultSortOrder": {
       "destino": "interface",

@@ -1524,8 +1524,11 @@ const MIGRATIONS: &[&str] = &[
     // 382: whether the OPAC has the page of the most used titles (showcases-of-use.md, item
     // 5), a column that `popular::add_choice` adds when missing.
     "SELECT 1;",
-    // 383: whether the search of patrons suggests while someone types (policy-choices.md,
-    // item 71), a column added by `circulation_settings::add_patron_suggestions_column` when
+    // 383: the choices about the fees of holds (policy-choices.md, item 71), columns added by
+    // `circulation_settings::add_hold_fee_columns`.
+    "",
+    // 384: whether the search of patrons suggests while someone types (policy-choices.md,
+    // item 72), a column added by `circulation_settings::add_patron_suggestions_column` when
     // missing.
     "SELECT 1;",
 ];
@@ -1796,8 +1799,10 @@ const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
 /// The migration of the page of the most used titles (W4-11).
 const POPULAR_VERSION: i64 = 382;
+/// The migration that adds the choices about the fees of holds.
+const HOLD_FEES_VERSION: i64 = 383;
 /// The migration of the suggestions in the search of patrons (W4-20).
-const PATRON_SUGGESTIONS_VERSION: i64 = 383;
+const PATRON_SUGGESTIONS_VERSION: i64 = 384;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2231,6 +2236,14 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
 fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == POPULAR_VERSION {
         crate::popular::add_choice(connection)?;
+    }
+    add_fee_choice_columns(connection, version)
+}
+
+/// The columns of the choices about the fees of holds and loans.
+fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == HOLD_FEES_VERSION {
+        crate::circulation_settings::add_hold_fee_columns(connection)?;
     }
     Ok(())
 }

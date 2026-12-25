@@ -489,6 +489,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PassExpiredHoldOn => row.pass_expired_hold_on.is_some(),
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
+        ChoiceKey::HoldFeeMode => row.hold_fee_mode.is_some(),
+        ChoiceKey::TitleHoldFee => row.title_hold_fee.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),

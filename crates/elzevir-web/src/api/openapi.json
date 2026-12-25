@@ -2839,6 +2839,30 @@
           "position": {
             "type": "integer",
             "minimum": 0
+          },
+          "fee": {
+            "type": "object",
+            "description": "What the hold costs the patron; absent when it has no fee.",
+            "required": [
+              "amount",
+              "charged"
+            ],
+            "properties": {
+              "amount": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "In cents."
+              },
+              "charged": {
+                "type": "string",
+                "enum": [
+                  "now",
+                  "at_pickup"
+                ],
+                "description": "Whether it went to the account with the hold, or goes when the Item is lent."
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

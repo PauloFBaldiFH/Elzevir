@@ -128,8 +128,12 @@ pub(crate) struct Fee {
     pub(crate) kind: DebitType,
     /// How much.
     pub(crate) amount: Money,
+    /// The Item, when it is about one.
+    pub(crate) item: Option<i64>,
     /// The branch it belongs to.
     pub(crate) branch: Option<BranchId>,
+    /// What it is for, when it is about no Item.
+    pub(crate) note: Option<String>,
 }
 
 /// Adds the fee, with its `CREATE` movement, and gives its `account_lines.id`.
@@ -137,14 +141,16 @@ pub(crate) struct Fee {
 /// Koha: `Koha::Account::add_debit`.
 pub(crate) fn add_fee(connection: &Connection, fee: &Fee, at: &str) -> rusqlite::Result<i64> {
     connection.execute(
-        "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
-                                    created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?5)",
+        "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, item_id,
+                                    branch_id, note, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, ?7)",
         params![
             fee.patron.0,
             fee.kind.code(),
             fee.amount.0,
+            fee.item,
             fee.branch.map(|branch| branch.0),
+            fee.note,
             at
         ],
     )?;
