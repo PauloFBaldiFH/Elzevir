@@ -11837,7 +11837,7 @@ catalog-settings-error-format = Escolha um dos formatos.
 harvest-sets-title = Coleta por outros catálogos
 harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
 harvest-sets-address = Os outros catálogos coletam por este endereço:
-harvest-sets-off = Ninguém pode coletar agora: o servidor OAI-PMH está desligado na configuração do servidor (a seção [oai] do elzevir.toml). Os conjuntos ficam guardados e passam a ser oferecidos quando ele for ligado.
+harvest-sets-off = Ninguém pode coletar agora: o servidor de coleta está desligado na configuração do servidor (a seção [oai] do elzevir.toml). Os conjuntos ficam guardados e passam a ser oferecidos quando ele for ligado.
 harvest-sets-total = { $count ->
         [0] Nenhum conjunto ainda. Sem conjuntos, só o catálogo inteiro é oferecido.
         [one] { $count } conjunto

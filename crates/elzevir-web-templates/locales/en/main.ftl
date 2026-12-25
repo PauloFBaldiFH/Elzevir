@@ -11836,7 +11836,7 @@ catalog-settings-error-format = Choose one of the formats.
 harvest-sets-title = Harvest by other catalogs
 harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.
 harvest-sets-address = Other catalogs harvest from this address:
-harvest-sets-off = Nobody can harvest now: the OAI-PMH server is off in the server's configuration (the [oai] section of elzevir.toml). The sets are kept and start to be offered when it is turned on.
+harvest-sets-off = Nobody can harvest now: the harvest server is off in the server's configuration (the [oai] section of elzevir.toml). The sets are kept and start to be offered when it is turned on.
 harvest-sets-total = { $count ->
         [0] No set yet. Without sets, only the whole catalog is offered.
         [one] { $count } set
