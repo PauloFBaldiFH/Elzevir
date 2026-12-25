@@ -1529,12 +1529,8 @@ fn serve_controlled(
             ),
         )?;
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
-        let mut runs = background.spawn(
-            &runtime,
-            (&works, &store, data_dir),
-            app.state.texts(),
-            ran_by,
-        )?;
+        let held = (&works, &store, data_dir);
+        let mut runs = background.spawn(&runtime, held, app.state.texts(), ran_by)?;
         drop(works);
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
