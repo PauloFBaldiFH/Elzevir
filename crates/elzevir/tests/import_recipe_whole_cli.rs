@@ -12,6 +12,9 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use elzevir_app::import::recipe::Engine;
+use elzevir_app::import::undoing::undo_import;
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::BatchId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -66,7 +69,7 @@ impl Library {
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'cli-7', 'x');
              INSERT INTO staff_permissions VALUES
                  (7, 'staff_interface'), (7, 'cataloguing'), (7, 'edit_patrons'),
-                 (7, 'operate_desk');",
+                 (7, 'operate_desk'), (7, 'delete_records');",
         )
         .unwrap();
         Self { folder, data }
@@ -78,6 +81,17 @@ impl Library {
             .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
             .unwrap();
         u64::try_from(count).unwrap()
+    }
+
+    /// Undoes what a confirmation wrote, by the number of its import.
+    fn undo(&self, report: &Value) {
+        let import = at(report, "/confirmation/import").as_i64().unwrap();
+        let path = self.data.join("elzevir.db");
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let now = jiff::Timestamp::UNIX_EPOCH;
+        let done = undo_import(&store, StaffId(7), BatchId(import), now).unwrap();
+        assert_eq!(done.left, 0);
+        store.shutdown().unwrap();
     }
 
     /// Stages fictional titles, whose ISBN `of` gives, under `origin`.
@@ -259,4 +273,130 @@ fn every_refused_row_is_known_before_anything_is_written() {
     assert_eq!(whole["review"]["counts"]["new"], TITLES);
     assert_eq!(whole["review"]["counts"]["refused"], 0);
     assert_eq!(library.records(), 2);
+}
+
+/// What the command says of a confirmed import.
+fn confirm(library: &Library, staged: &Staged, stamp: &str) -> (bool, Value) {
+    let output = library.recipe(staged, &["--all", "--approve", stamp]);
+    let report = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
+    (output.status.success(), report)
+}
+
+fn stamp(whole: &Value) -> &str {
+    at(whole, "/stamp").as_str().unwrap()
+}
+
+impl Library {
+    fn sql(&self, sql: &str) {
+        rusqlite::Connection::open(self.data.join("elzevir.db"))
+            .unwrap()
+            .execute_batch(sql)
+            .unwrap();
+    }
+
+    fn count(&self, sql: &str) -> i64 {
+        rusqlite::Connection::open(self.data.join("elzevir.db"))
+            .unwrap()
+            .query_row(sql, [], |row| row.get(0))
+            .unwrap()
+    }
+}
+
+#[test]
+fn one_confirmation_writes_everything_reviewed() {
+    let library = Library::new();
+    let staged = library.stage("library", TITLES, |id| match id {
+        10 | 20 | 1050 => SHARED.to_owned(),
+        _ => isbn(id),
+    });
+    let whole = library.answer(&staged, &["--all"]);
+    assert!(!confirm(&library, &staged, &"0".repeat(64)).0);
+    assert_eq!(library.records(), 0);
+
+    let (ended, report) = confirm(&library, &staged, stamp(&whole));
+    assert!(ended, "{report}");
+    let confirmation = &report["confirmation"];
+    assert_eq!(confirmation["standing"]["state"], "done");
+    assert_eq!(confirmation["committed"], TITLES);
+    assert_eq!(confirmation["changed"], 0);
+    assert_eq!(report["changes"], json!([]));
+    assert_eq!(library.records(), TITLES - 2);
+    // One import, with one number and one activity, whatever the parts.
+    let batches = "SELECT count(DISTINCT batch_id) FROM import_batch_rows";
+    assert_eq!(library.count(batches), 1);
+    assert_eq!(library.count("SELECT count(*) FROM import_activities"), 1);
+    assert_eq!(
+        confirmation["import"],
+        library.count("SELECT max(batch_id) FROM import_batches")
+    );
+
+    // Asked again, it says the same and writes nothing.
+    assert_eq!(confirm(&library, &staged, stamp(&whole)), (true, report));
+    assert_eq!(library.records(), TITLES - 2);
+}
+
+#[test]
+fn a_title_catalogued_meanwhile_is_tied_to_it_and_listed() {
+    let library = Library::new();
+    let staged = library.stage("library", 200, isbn);
+    let whole = library.answer(&staged, &["--all"]);
+    // While the person reads the review, someone enters title 150.
+    let other = library.stage("meanwhile", 1, |_| isbn(150));
+    library.page(&other, &[]);
+    let (ended, report) = confirm(&library, &staged, stamp(&whole));
+    assert!(ended, "{report}");
+    assert_eq!(report["confirmation"]["changed"], 1);
+    assert_eq!(
+        report["changes"],
+        json!([{"row": 151, "said": "new", "was": "matched"}])
+    );
+    assert_eq!(library.records(), 200);
+    // One undoing takes every part back, and leaves the title entered by hand.
+    library.undo(&report);
+    assert_eq!(library.records(), 1);
+}
+
+#[test]
+fn a_record_deleted_meanwhile_stops_the_import_before_its_part() {
+    let library = Library::new();
+    let other = library.stage("before", 1, |_| isbn(150));
+    library.page(&other, &[]);
+    let staged = library.stage("library", 200, isbn);
+    let whole = library.answer(&staged, &["--all"]);
+    assert_eq!(whole["review"]["counts"]["matched"], 1);
+    // The record no longer answers for its ISBN, as when it goes to the bin.
+    library.sql("DELETE FROM match_keys");
+    let (ended, report) = confirm(&library, &staged, stamp(&whole));
+    assert!(!ended);
+    let confirmation = &report["confirmation"];
+    assert_eq!(
+        confirmation["standing"],
+        json!({"state": "row", "row": 151, "why": "deleted"})
+    );
+    assert_eq!(confirmation["committed"], 128, "two parts of 64");
+    assert_eq!(library.records(), 1 + 128);
+
+    // Its stamp is no longer good; the rest is reviewed and confirmed again.
+    assert!(!confirm(&library, &staged, stamp(&whole)).0);
+    assert_eq!(library.records(), 1 + 128);
+    let rest = library.answer(&staged, &["--all"]);
+    assert_eq!(rest["review"]["counts"]["new"], 72);
+    let (ended, report) = confirm(&library, &staged, stamp(&rest));
+    assert!(ended, "{report}");
+    assert_eq!(library.records(), 1 + 200);
+}
+
+#[test]
+fn an_import_that_stopped_midway_is_undone() {
+    let library = Library::new();
+    let other = library.stage("before", 1, |_| isbn(150));
+    library.page(&other, &[]);
+    let staged = library.stage("library", 200, isbn);
+    let whole = library.answer(&staged, &["--all"]);
+    library.sql("DELETE FROM match_keys");
+    let (ended, report) = confirm(&library, &staged, stamp(&whole));
+    assert!(!ended);
+    assert_eq!(library.records(), 1 + 128);
+    library.undo(&report);
+    assert_eq!(library.records(), 1);
 }

@@ -12,13 +12,15 @@
 //! staging quota and is removed with the batch, as the source is.
 
 use std::fs::File;
-use std::io::{BufRead as _, BufReader, BufWriter, Read as _, Seek as _, Write as _};
+use std::io::{self, BufRead as _, BufReader, BufWriter, Read as _, Seek as _, Write as _};
 
 use cap_std::fs::Dir;
-use elzevir_app::import::recipe::whole::{LISTED, List, Lists, Whole};
+use elzevir_app::import::recipe::confirm::SaidRow;
+use elzevir_app::import::recipe::whole::{Decided, LISTED, List, Lists, Whole};
 use elzevir_app::import::recipe::write::WriteRequest;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 
 use super::item_index::{Budget, directory_size, line, remove_directory};
 use super::{create_dir, create_file, io_error, open_private_dir, read_file, sync_dir};
@@ -28,8 +30,11 @@ const SUM: &str = "sum.json";
 const SUM_NEXT: &str = "sum.next";
 /// How far a review that has not ended is: rows done and rows in all.
 const PROGRESS: &str = "progress";
+/// What was said of each row, a line each, to judge them again when their
+/// turn to be written comes.
+const SAID: &str = "said";
 /// Bumped whenever the files change shape.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 /// Most bytes the sum may take. Its lists and records are few, and a record
 /// is one row of the source.
 const MAX_SUM_BYTES: u64 = 32 * 1024 * 1024;
@@ -45,6 +50,8 @@ struct Sum {
     revision: u64,
     /// The outcome of every row, by its digest.
     digest: String,
+    /// SHA-256 of [`SAID`].
+    said_sha256: String,
     whole: Whole,
 }
 
@@ -53,6 +60,8 @@ pub(super) struct Writer {
     directory: Dir,
     budget: Budget,
     lists: Vec<(List, BufWriter<File>)>,
+    said: BufWriter<File>,
+    said_sha256: Sha256,
     progress: File,
 }
 
@@ -67,10 +76,13 @@ impl Writer {
             .map(|list| Ok((list, BufWriter::new(create_file(&directory, list.name())?))))
             .collect::<Result<_, String>>()?;
         let progress = create_file(&directory, PROGRESS)?;
+        let said = BufWriter::new(create_file(&directory, SAID)?);
         Ok(Self {
             directory,
             budget: Budget(limit),
             lists,
+            said,
+            said_sha256: Sha256::new(),
             progress,
         })
     }
@@ -89,6 +101,17 @@ impl Writer {
             .rewind()
             .and_then(|()| writeln!(self.progress, "{done:>20} {total:>20}"))
             .map_err(io_error)
+    }
+
+    /// Keeps what was said of the rows of a page.
+    pub(super) fn say(&mut self, page: &Decided) -> Result<(), String> {
+        for (title, items) in page.outcomes.iter().zip(&page.items) {
+            let line = SaidRow::line(title, items);
+            self.budget.spend(line.len())?;
+            self.said_sha256.update(&line);
+            self.said.write_all(line.as_bytes()).map_err(io_error)?;
+        }
+        Ok(())
     }
 
     /// Keeps the rows a page lists.
@@ -116,6 +139,8 @@ impl Writer {
             file.flush().map_err(io_error)?;
             file.get_ref().sync_all().map_err(io_error)?;
         }
+        self.said.flush().map_err(io_error)?;
+        self.said.get_ref().sync_all().map_err(io_error)?;
         let sum = Sum {
             format: FORMAT,
             elzevir: env!("CARGO_PKG_VERSION").to_owned(),
@@ -123,6 +148,7 @@ impl Writer {
             request: request.clone(),
             revision,
             digest,
+            said_sha256: format!("{:x}", self.said_sha256.finalize()),
             whole,
         };
         let bytes = line(&sum)?;
@@ -197,6 +223,30 @@ pub(super) fn last(batch: &Dir) -> Result<Last, String> {
         // It reads the whole source before its first page.
         _ => Ok(Last::Midway(0, 0)),
     }
+}
+
+/// What a review said of each row after the first `skipped` it went through.
+/// The whole file is checked before a line of it is read.
+pub(super) fn said(
+    batch: &Dir,
+    asked: &str,
+    skipped: usize,
+) -> Result<impl Iterator<Item = Result<SaidRow, String>> + use<>, String> {
+    let gone = "the review of everything is gone";
+    let directory = opened(batch)?.ok_or(gone)?;
+    let sum = sum(&directory)?
+        .filter(|sum| sum.asked == asked)
+        .ok_or(gone)?;
+    let mut hash = Sha256::new();
+    io::copy(&mut read_file(&directory, SAID)?, &mut hash).map_err(io_error)?;
+    if format!("{:x}", hash.finalize()) != sum.said_sha256 {
+        return Err("the review of everything changed".into());
+    }
+    let lines = BufReader::new(read_file(&directory, SAID)?).lines();
+    Ok(lines.skip(skipped).map(|line| {
+        SaidRow::read(&line.map_err(io_error)?)
+            .ok_or_else(|| "a row of the review cannot be written".to_owned())
+    }))
 }
 
 /// See [`last`].

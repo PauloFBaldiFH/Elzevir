@@ -190,6 +190,7 @@ fn dispatch(
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
+        WriteCommand::ConfirmRecipe(command) => crate::recipe_confirm::apply(tx, command),
         WriteCommand::ImportRecipePatrons(page) => crate::recipe_patrons::write(tx, page),
         // The audit row written before every command is the whole record: the batch's
         // files are removed by the import service once this commits.

@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use elzevir_app::import::recipe::Engine;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use rusqlite::OptionalExtension as _;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -147,6 +148,55 @@ impl Import {
         review(&mut self.page(None))
     }
 
+    /// The command that reviews everything that is left or, with the stamp
+    /// of that review, writes it.
+    fn whole(&self, stamp: Option<&str>) -> Command {
+        let mut command = self.page(stamp);
+        command.arg("--all");
+        command
+    }
+
+    /// How the confirmed import stands: the titles gone through, and what
+    /// the catalog says of it.
+    fn confirmed(&self) -> Option<(u64, String)> {
+        let db = rusqlite::Connection::open(self.data.join("elzevir.db")).unwrap();
+        let sql = "SELECT committed, state FROM recipe_confirmations ORDER BY id DESC LIMIT 1";
+        db.query_row(sql, [], |row| {
+            Ok((row.get::<_, i64>(0)?.unsigned_abs(), row.get(1)?))
+        })
+        .optional()
+        .unwrap()
+    }
+
+    fn backup(&self, name: &str) -> PathBuf {
+        let backup = self.sources.join(name);
+        success(
+            &elzevir()
+                .args(["backup", "snapshot-zst", "--data-dir"])
+                .arg(&self.data)
+                .arg("--output")
+                .arg(&backup)
+                .output()
+                .unwrap(),
+        );
+        backup
+    }
+
+    /// Writes with too little room on the disk, which stops a confirmed
+    /// import after some of its parts.
+    fn run_out_of_room(&self, stamp: &str) {
+        let whole = self.whole(Some(stamp));
+        let output = Command::new("sh")
+            .args(["-c", "trap '' XFSZ; ulimit -f 2000; exec \"$@\"", "sh"])
+            .arg(whole.get_program())
+            .args(whole.get_args())
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{output:?}");
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains("what was written stays"), "{error}");
+    }
+
     fn confirm(&self, stamp: &str) {
         success(&self.page(Some(stamp)).output().unwrap());
     }
@@ -157,6 +207,19 @@ impl Import {
             self.confirm(&stamp(&self.review()));
         }
     }
+}
+
+/// Puts the catalog of `data` back as `backup` has it.
+fn restore(backup: &Path, data: &Path) {
+    success(
+        &elzevir()
+            .args(["backup", "restore", "--confirm-restore", "--input"])
+            .arg(backup)
+            .arg("--data-dir")
+            .arg(data)
+            .output()
+            .unwrap(),
+    );
 }
 
 fn review(command: &mut Command) -> Value {
@@ -256,30 +319,11 @@ fn a_full_disk_writes_nothing_of_the_page_and_the_import_goes_on() {
 fn an_older_backup_takes_the_import_back_to_the_page_it_had() {
     let import = Import::new();
     import.confirm(&stamp(&import.review()));
-    let backup = import.sources.join("first-page.zst");
-    success(
-        &elzevir()
-            .args(["backup", "snapshot-zst", "--data-dir"])
-            .arg(&import.data)
-            .arg("--output")
-            .arg(&backup)
-            .output()
-            .unwrap(),
-    );
+    let backup = import.backup("first-page.zst");
     import.finish();
     assert_whole(&import.data);
 
-    let restore = |data: &Path| {
-        success(
-            &elzevir()
-                .args(["backup", "restore", "--confirm-restore", "--input"])
-                .arg(&backup)
-                .arg("--data-dir")
-                .arg(data)
-                .output()
-                .unwrap(),
-        );
-    };
+    let restore = |data: &Path| restore(&backup, data);
     // In the same library the set is still staged, and the import goes on
     // from the page the backup had.
     restore(&import.data);
@@ -306,4 +350,78 @@ fn an_older_backup_takes_the_import_back_to_the_page_it_had() {
         );
     }
     assert_whole(&other);
+}
+
+/// Titles a part of a confirmed import writes.
+const PART: u64 = 64;
+
+/// The parts written are whole: what is in the catalog is what the
+/// confirmation says.
+fn assert_parts(import: &Import) -> u64 {
+    let written = titles(&import.data).len() as u64;
+    let (committed, state) = import.confirmed().unwrap_or((0, String::new()));
+    assert_eq!(written, committed);
+    assert!(written.is_multiple_of(PART) || state == "done", "{written}");
+    written
+}
+
+#[test]
+fn a_confirmed_import_killed_midway_goes_on_with_the_same_command() {
+    let import = Import::new();
+    let stamp = stamp(&review(&mut import.whole(None)));
+    let mut midway = 0;
+    // Each run gets a little further, until one ends by itself.
+    for wait in (0..).map(|step| Duration::from_millis(150 + step * 40)) {
+        let mut child = import
+            .whole(Some(&stamp))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(wait);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let written = assert_parts(&import);
+        if written == TITLES {
+            break;
+        }
+        midway += u32::from(written > 0);
+    }
+    assert!(midway > 0, "no run was stopped in the middle");
+    assert_eq!(import.confirmed().unwrap().1, "done");
+    assert_whole(&import.data);
+}
+
+#[test]
+fn a_full_disk_stops_a_confirmed_import_and_the_same_command_goes_on() {
+    let import = Import::new();
+    let stamp = stamp(&review(&mut import.whole(None)));
+    import.run_out_of_room(&stamp);
+    assert!(assert_parts(&import) < TITLES);
+    success(&import.whole(Some(&stamp)).output().unwrap());
+    assert_eq!(import.confirmed(), Some((TITLES, "done".to_owned())));
+    assert_whole(&import.data);
+}
+
+#[test]
+fn an_older_backup_takes_a_confirmed_import_back_to_the_part_it_had() {
+    let import = Import::new();
+    let stamp = stamp(&review(&mut import.whole(None)));
+    let before = import.backup("before.zst");
+    import.run_out_of_room(&stamp);
+    let written = assert_parts(&import);
+    assert!(written > 0 && written < TITLES, "{written}");
+    let midway = import.backup("midway.zst");
+    success(&import.whole(Some(&stamp)).output().unwrap());
+    assert_whole(&import.data);
+
+    // The same command goes on from the part the backup had, and from the
+    // start when the backup is from before the confirmation.
+    for (backup, had) in [(midway, written), (before, 0)] {
+        restore(&backup, &import.data);
+        assert_eq!(titles(&import.data).len() as u64, had);
+        success(&import.whole(Some(&stamp)).output().unwrap());
+        assert_eq!(import.confirmed(), Some((TITLES, "done".to_owned())));
+        assert_whole(&import.data);
+    }
 }

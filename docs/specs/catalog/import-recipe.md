@@ -635,11 +635,11 @@ catalog.
    removed with the batch. A review that was interrupted leaves nothing to
    show.
 5. **Stamp.** It covers the question and the outcome of every row and copy.
-   Nothing accepts it yet; the confirmation is delivery 3.
+   The confirmation takes it (next section).
 6. **CLI.** `elzevir import recipe --write --all ...` reviews everything and
    prints it as JSON. `--listed-from 100` with the same options prints the
    rows after the first hundred of each list. `--all` cannot go with
-   `--approve` or `--patrons`: patrons stay page by page.
+   `--patrons`: patrons stay page by page.
 7. **Staff.** The recipe page, and the page that follows a written one, have
    the button "Review all the titles left" beside the review of the next
    page (`POST /equipe/acervo/importar/{id}/receita/conferir`). It needs the
@@ -656,6 +656,56 @@ catalog.
    next page. A review that stopped midway, and one that no longer says what
    is left because rows were written or the set changed, say so. The
    template shows titles of the source, never the cells of a listed row.
+
+## Confirming everything at once
+
+Delivery 3 of [ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md),
+items 5 to 12, on the command line. Staff is delivery 4.
+
+1. **What is confirmed.** The last review of everything, by its stamp, by the
+   person who made it, while the set, the recipe, the matching and the first
+   row are those it answers for. A review with a refused title or copy
+   cannot be confirmed. The confirmation is kept in `recipe_confirmations`
+   with who gave it, when, the first row and the total, and the audit log
+   has `recipe.confirm`.
+2. **Parts.** The rows are written in parts of at most 64 titles. A part is
+   what a page is: one transaction with its records, copies, identities,
+   lineage and cursor, and it also carries how far the confirmation went.
+   The next part is sent only after the answer to the one before, so the
+   desk is served between two of them. The whole has one import number and
+   one activity.
+3. **Each row is judged again** in the transaction that writes it, against
+   what the review said of it:
+
+   | The review said | Now it is | What happens |
+   | --- | --- | --- |
+   | new | matched, imported or different | It follows the rule of what it is, and is listed |
+   | imported, matched or different | another of these | The same |
+   | one of these | new, because its record was deleted | The import stops before that part |
+   | anything | refused | The import stops before that part |
+
+   The same holds for each copy. What the review said of each row is kept
+   beside the batch, a letter for the title and one for each copy, and its
+   digest is checked before the first part.
+4. **What stops it.** A row, as above: the confirmation keeps which row and
+   why, its stamp is no longer good, and the rest is reviewed and confirmed
+   again. Anything else (a full disk, a lost permission, the end of the
+   process) leaves the confirmation as it was after the last part.
+5. **Going on.** The same command with the same stamp goes on where it
+   stopped, for the same person. Nothing starts again by itself. Repeating
+   it after the end writes nothing and gives the same report.
+6. **Report.** The confirmation, how it stands, the number of the import, how
+   many titles and copies were not what the review said, and the first
+   hundred of them by row.
+7. **CLI.** `elzevir import recipe --write --all --approve STAMP ...` writes
+   everything, says on the standard error every ten seconds how far it is,
+   and prints the report as JSON at the end. It fails when a row stopped the
+   import. The commands of the desk are not blocked, but no other source set
+   can be reviewed while it runs.
+8. **Undoing** takes the number of the import, as with pages
+   ([undoing an import](undoing-an-import.md)), also when it stopped midway.
+9. **Migration.** It adds `recipe_confirmations` and
+   `recipe_confirmation_changes`.
 
 ## When something fails
 
@@ -677,6 +727,13 @@ has a test in `crates/elzevir/tests/import_recipe_operation_cli.rs`.
    recognized by their keys and counted as `imported`, so the pages only
    write what is missing. The origin has to be written the same way, since
    it is part of a title's identity.
+5. **A confirmation of everything stops midway,** because the process ended
+   or the disk filled up. The parts written are whole, and the same command
+   goes on after them.
+6. **An older backup is restored in the same library after a confirmation of
+   everything.** The confirmation goes back with the catalog, and the same
+   command goes on from the part the backup had, or starts it when the
+   backup is from before.
 
 ## Writing items
 

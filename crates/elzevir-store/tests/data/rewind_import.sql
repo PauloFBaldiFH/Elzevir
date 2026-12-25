@@ -1,3 +1,6 @@
+-- Undo migration 371 (what was confirmed to be written at once from a staged set).
+DROP TABLE IF EXISTS recipe_confirmation_changes;
+DROP TABLE IF EXISTS recipe_confirmations;
 -- Undo migration 370 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;

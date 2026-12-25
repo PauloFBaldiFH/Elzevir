@@ -17,7 +17,9 @@
 //!   again (docs/specs/circulation/patron-batches.md, item 3);
 //! - a change of one property in 500 and in 5,000 records, in slices, again and again: a text
 //!   of the Instances and a subject of the Works (docs/specs/catalog/record-batches.md,
-//!   item 3).
+//!   item 3);
+//! - a recipe confirmed whole, title after title with a copy each, in parts of several sizes
+//!   (docs/adr/0048-confirming-a-whole-recipe-import.md, item 6).
 //!
 //! Criterion reports the mean wait of a checkout. Each scenario also prints the median, the
 //! 95th and 99th percentiles and the maximum over every checkout it timed, and how often the
@@ -49,6 +51,14 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
+use elzevir_app::import::recipe::confirm::{
+    ConfirmationCommand, Confirmed, Confirming, Said, SaidRow,
+};
+use elzevir_app::import::recipe::item_write::ItemChoice;
+use elzevir_app::import::recipe::project::Projector;
+use elzevir_app::import::recipe::write::{Choice, Lineage, Page};
+use elzevir_app::import::recipe::{Engine, Recipe};
 use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::undoing::{self, undo_import};
 use elzevir_app::import::{ImportOptions, import_marc21};
@@ -119,6 +129,8 @@ enum Load {
     Works(usize),
     /// The undoing of imports of 1,000 records.
     UndoImport,
+    /// A confirmed recipe, in parts of this many titles.
+    Recipe(usize),
 }
 
 impl Load {
@@ -135,6 +147,11 @@ impl Load {
             Self::Works(500) => "subject in 500 records",
             Self::Works(_) => "subject in 5,000 records",
             Self::UndoImport => "undoing 1,000 records",
+            Self::Recipe(16) => "recipe in parts of 16",
+            Self::Recipe(32) => "recipe in parts of 32",
+            Self::Recipe(64) => "recipe in parts of 64",
+            Self::Recipe(128) => "recipe in parts of 128",
+            Self::Recipe(_) => "recipe in parts of 256",
         }
     }
 }
@@ -179,6 +196,11 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Works(500),
         Load::Works(MAX_RECORDS),
         Load::UndoImport,
+        Load::Recipe(16),
+        Load::Recipe(32),
+        Load::Recipe(64),
+        Load::Recipe(128),
+        Load::Recipe(256),
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
@@ -208,6 +230,10 @@ fn writer_queue(criterion: &mut Criterion) {
             if load == Load::UndoImport {
                 let numbers = imports_to_undo(&library);
                 scope.spawn(|| undoings(&library, numbers, &stop, &batches));
+            }
+            if let Load::Recipe(part) = load {
+                let (library, stop, imported) = (&library, &stop, &imported);
+                scope.spawn(move || recipe_parts(library, part, stop, imported));
             }
             group.bench_function(load.name(), |bench| {
                 bench.iter_custom(|iterations| desks(&library, iterations, &timings));
@@ -494,6 +520,134 @@ fn report_batches(load: Load, batches: &mut [Duration]) {
         middle.as_millis(),
         longest.as_millis(),
     );
+}
+
+/// Titles of the recipe confirmed beside the desks: more than they see written.
+const RECIPE_TITLES: usize = 1_000_000;
+
+/// A recipe for titles with a copy each, on the same row.
+fn title_recipe() -> Recipe {
+    let targets = [
+        ("id", "preserve"),
+        ("titulo", "Work.title"),
+        ("barcode", "Item.catalog.barcode"),
+        ("casa", "Item.catalog.home_branch"),
+        ("acervo", "Item.catalog.holding_branch"),
+        ("politica", "Item.catalog.policy"),
+    ];
+    let numbered = |make: &dyn Fn(usize, (&str, &str)) -> serde_json::Value| {
+        (1..)
+            .zip(targets)
+            .map(|(position, column)| make(position, column))
+            .collect::<Vec<_>>()
+    };
+    serde_json::from_value(serde_json::json!({
+        "recipe": "elzevir-import",
+        "version": 2,
+        "engine": Engine::current(),
+        "source": {"members": [{
+            "sha256": "a".repeat(64),
+            "reader": "columns-csv",
+            "columns": numbered(&|position, (header, _)| {
+                serde_json::json!({"position": position, "header": header})
+            }),
+            "primary_key": [1],
+        }]},
+        "mapping": {"subject": 1, "columns": numbered(&|position, (_, target)| {
+            serde_json::json!({"position": position, "target": target})
+        })},
+    }))
+    .unwrap()
+}
+
+/// A recipe confirmed whole, written in parts of `size` titles with only one part in the
+/// queue at a time, until told to stop.
+fn recipe_parts(library: &Library, size: usize, stop: &AtomicBool, imported: &AtomicU64) {
+    let recipe = title_recipe();
+    let projector = Projector::new(&recipe).unwrap();
+    let staged = format!("bench-{size}");
+    let submit = |command| {
+        library
+            .store
+            .submit_as(library.clerk.0, command)
+            .unwrap()
+            .wait()
+            .unwrap()
+    };
+    let confirming = Confirming {
+        staged: staged.clone(),
+        selection: "bench".to_owned(),
+        stamp: "bench".to_owned(),
+        first: 0,
+        total: RECIPE_TITLES,
+    };
+    let confirm = ConfirmationCommand::Confirm(Box::new(confirming));
+    let WriteOutput::RecipeConfirmed(confirmation) = submit(WriteCommand::ConfirmRecipe(confirm))
+    else {
+        panic!("no confirmation");
+    };
+    let targets = projector.targets().to_vec();
+    let mut committed = 0;
+    while !stop.load(Ordering::Relaxed) {
+        let end = committed + size;
+        let rows: Vec<_> = (committed..end)
+            .map(|title| {
+                let cells = [
+                    title.to_string(),
+                    format!("Obra {title}"),
+                    format!("R{size}-{title}"),
+                    "Central".to_owned(),
+                    "Central".to_owned(),
+                    "Livros".to_owned(),
+                ];
+                let row = u64::try_from(title).unwrap() + 2;
+                projector.project(row, &cells).unwrap().unwrap()
+            })
+            .collect();
+        let said = SaidRow {
+            title: Said::New,
+            items: vec![Said::New],
+        };
+        let page = Page {
+            origin: "bench".to_owned() + &staged,
+            choice: Choice::default_for(targets.iter().map(String::as_str)),
+            targets: targets.clone(),
+            confirmed: Some(Confirmed {
+                confirmation,
+                said: vec![said; rows.len()],
+            }),
+            rows,
+            checkpoint: Checkpoint {
+                batch: staged.clone(),
+                selection: "bench".to_owned(),
+                page: Window {
+                    committed,
+                    end,
+                    total: RECIPE_TITLES,
+                    source_without_barcode: None,
+                },
+            },
+            stamp: String::new(),
+            lineage: Lineage {
+                kind: "source_set".to_owned(),
+                member_sha256: "a".repeat(64),
+                recipe_sha256: projector.recipe_sha256().to_owned(),
+                engine: "{}".to_owned(),
+                at: "2026-11-19T10:00:00Z".to_owned(),
+            },
+            items: Some(ItemChoice {
+                mapped: projector.item_fields(),
+                allow_missing_barcode: false,
+                member_sha256: None,
+            }),
+        };
+        let written = submit(WriteCommand::ImportRecipe(Box::new(page)));
+        let WriteOutput::RecipeImported { created, .. } = written else {
+            panic!("the part was not written: {written:?}");
+        };
+        imported.fetch_add(u64::try_from(created).unwrap(), Ordering::Relaxed);
+        committed = end;
+    }
 }
 
 /// The 10,000-record import, again and again, until told to stop.

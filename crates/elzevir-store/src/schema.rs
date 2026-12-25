@@ -1492,6 +1492,9 @@ const MIGRATIONS: &[&str] = &[
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
+    // 371: what was confirmed to be written at once from a staged set (import-recipe.md,
+    // "Confirming everything at once").
+    include_str!("recipe_confirmations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

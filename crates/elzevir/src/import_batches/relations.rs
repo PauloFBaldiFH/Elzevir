@@ -14,12 +14,13 @@ use elzevir_app::import::batches::{
 use elzevir_app::import::declared_keys::MemberReference;
 use elzevir_app::import::evidence::keys::pass;
 use elzevir_app::import::inspection;
+use elzevir_app::import::recipe::confirm::{PART_ROWS, SaidRow};
 use elzevir_app::import::recipe::convert::Staged;
 use elzevir_app::import::recipe::link_values::LinkRows;
 use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
 use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
 use elzevir_app::import::recipe::project::{
-    Copies, LeftOutItems, ProjectionError, Projector, Window,
+    Copies, LeftOutItems, ProjectedRow, ProjectionError, Projector, Window,
 };
 use elzevir_app::import::recipe::propose::{Declared, propose_declared};
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
@@ -429,8 +430,10 @@ impl Batches {
                     return Err("a page of the recipe has no row".into());
                 }
                 next = window.end;
+                let page = decide(&window)?;
+                kept.say(&page)?;
                 let lists = gather
-                    .add(&window.rows, decide(&window)?)
+                    .add(&window.rows, page)
                     .map_err(|error| error.to_string())?;
                 kept.add(&lists)?;
                 kept.went(next - committed, pages.index.rows - committed)?;
@@ -438,6 +441,59 @@ impl Batches {
             let (whole, digest) = gather.finish().ok_or("the recipe has no row to review")?;
             kept.finish((asked, revision, request), whole, digest)
         })
+    }
+
+    /// Goes through the rows after `committed` in small parts, each with what
+    /// the review that answers `asked` said of it (ADR 0048, item 6). That
+    /// review began after `first` rows. `write` says whether to go on.
+    pub(crate) fn recipe_parts(
+        self,
+        batch: Batch,
+        (projector, request): (&Projector<'_>, &WriteRequest),
+        (asked, first, committed): (&str, usize, usize),
+        mut write: impl FnMut(Part) -> Result<bool, String>,
+    ) -> Result<(), String> {
+        let limit = self.spill_limit()?;
+        let set_sha256 = batch.sha256.clone();
+        self.review_unread(batch, |directory, sources| {
+            let skipped = committed
+                .checked_sub(first)
+                .ok_or("the import began after this row")?;
+            let mut said = whole_review::said(directory, asked, skipped)?;
+            let pages = RecipePages::open(
+                (directory, sources, &set_sha256),
+                (projector, &request.recipe),
+                limit,
+                committed,
+            )?;
+            let mut next = committed;
+            while next < pages.index.rows {
+                let mut window = pages.window(next)?;
+                while !window.rows.is_empty() {
+                    let size = window.rows.len().min(PART_ROWS);
+                    let rows: Vec<_> = window.rows.drain(..size).collect();
+                    let said = said.by_ref().take(size).collect::<Result<Vec<_>, _>>()?;
+                    if said.len() != size {
+                        return Err("the review of everything has fewer rows".into());
+                    }
+                    let part = Part {
+                        committed: next,
+                        total: pages.index.rows,
+                        rows,
+                        said,
+                    };
+                    next += size;
+                    if !write(part)? {
+                        return Ok(());
+                    }
+                }
+                if next != window.end {
+                    return Err("a page of the recipe has a row without cells".into());
+                }
+            }
+            Ok(())
+        })
+        .map(|_| ())
     }
 
     /// What the last review of everything was asked, or how far it is.
@@ -979,6 +1035,18 @@ impl<'a> RecipeRows<'a> {
             .map(|row| row.map(|row| row.cells));
         Ok((first, rows))
     }
+}
+
+/// Some rows of a confirmed import, with what the person was shown of them.
+pub(crate) struct Part {
+    /// Data rows before the first of them.
+    pub(crate) committed: usize,
+    /// Data rows of the source.
+    pub(crate) total: usize,
+    /// The rows.
+    pub(crate) rows: Vec<ProjectedRow>,
+    /// What the review said of each one.
+    pub(crate) said: Vec<SaidRow>,
 }
 
 /// Bytes the indexes of a batch take.

@@ -861,6 +861,7 @@ async fn change(
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
             | BatchReply::RecipeWhole(_)
+            | BatchReply::RecipeConfirmed(_)
             | BatchReply::LastRecipeWhole(_)
             | BatchReply::PatronRecipe(_)
             | BatchReply::Proposal(_)

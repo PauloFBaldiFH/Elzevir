@@ -109,7 +109,7 @@ Three samples of 20 to 30 s on 2026-12-22, release (bench) profile, in a cloud c
 ## What this does not cover
 
 - The import measured here maps on every core while the desks run. A machine with fewer cores, or a slower disk, writes fewer records per second, and the wait behind 1,024 records grows in proportion. Windows and a spinning disk are part of `T-MED-05`.
-- The other batch that Pass 3 named (confirming a reviewed import page) was not measured with this bench. Seen from the command line, the confirmation of a page of 1,024 titles takes about 0.3 s, most of it in one transaction, and a loan that arrives then waits for it ([a recipe at scale](../evidence/import-v4/scale/README.md)).
+- The other batch that Pass 3 named (confirming a reviewed import page of 1,024 titles) was not measured with this bench; a recipe confirmed whole was, in the last section. Seen from the command line, the confirmation of a page of 1,024 titles takes about 0.3 s, most of it in one transaction, and a loan that arrives then waits for it ([a recipe at scale](../evidence/import-v4/scale/README.md)).
 - The desks were measured at the store. HTTP, the page, and the network add their own time on top.
 - The busy answers were retried after 10 ms. A person reading the message and trying again takes longer, so the operator's wait in that case is longer than shown.
 
@@ -129,3 +129,20 @@ One run of 20 s for each load on 2026-12-23, release (bench) profile, in a cloud
 
 - **The batch stays inside the budget** of 50 ms at the 95th percentile, and no desk was told to try again. The size of the batch does not matter much, because the desk waits for a slice.
 - **The slice is of 50 records.** A first run with slices of 100 gave 39.8 ms at the 95th percentile with the text in 500 records, against 29.7 ms with 50, and a batch of 500 took 151 ms instead of 206. The smaller slice leaves room for a slower machine, and 5,000 records still take less than 3 s with eight desks at work.
+
+## A recipe confirmed whole (ADR 0048)
+
+[ADR 0048](../adr/0048-confirming-a-whole-recipe-import.md) writes a whole import after one confirmation, in small parts. A part is one command and one transaction, and the next one is sent only after its answer. So a desk waits behind at most one part. The load writes titles with one copy each, part after part, while the eight desks lend and return.
+
+One run of 20 s for each size on 2026-12-25, release (bench) profile without LTO, in a cloud container with four cores, in milliseconds:
+
+| Titles in a part | Checkouts | p50 | p95 | p99 | Maximum | Busy | Titles written |
+|---|---|---|---|---|---|---|---|
+| 16 | 5,288 | 16.0 | **23.9** | 26.3 | 33.5 | 0 | 21,360 |
+| 32 | 4,288 | 18.9 | **27.6** | 34.2 | 48.6 | 0 | 34,368 |
+| **64, chosen** | 3,808 | 24.2 | **33.0** | 34.9 | 38.5 | 0 | 61,056 |
+| 128 | 2,472 | 34.9 | **46.8** | 65.4 | 99.9 | 0 | 79,104 |
+| 256 | 1,688 | 57.9 | **71.7** | 83.6 | 97.3 | 0 | 108,032 |
+
+- **A part has 64 titles.** It stays inside the budget of 50 ms at the 95th percentile with room for a slower machine. A part of 128 is inside it too, but only just, and its longest waits are twice as long. No desk was told to try again.
+- **A title with many copies makes a longer part.** Here each has one. A part of 64 titles with many copies each was not measured.
