@@ -7047,6 +7047,8 @@ studio-send-patron-batch = Alterar leitores em lote
 studio-send-patron-cards = Adicionar a um lote de carteirinhas
 studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muitas reservas de uma vez. Cada uma se altera na ficha do título ou no cadastro do leitor.
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
+studio-send-record-batch = Alterar registros em lote
+studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
 studio-sent-items = { $count ->
@@ -7062,6 +7064,13 @@ studio-sent-patrons = { $count ->
 }
 studio-sent-left-patrons = O relatório tem { $total } leitores, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
 studio-sent-part-patrons = Abrir com os leitores { $first } a { $last }
+studio-sent-records = { $count ->
+    [0] O relatório não tem nenhum registro agora. Volte a ele e rode-o de novo.
+    [one] { $count } registro do relatório está pronto para ir.
+   *[other] { $count } registros do relatório estão prontos para ir.
+}
+studio-sent-left-records = O relatório tem { $total } registros, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-part-records = Abrir com os registros { $first } a { $last }
 studio-sent-parts = A ferramenta recebe até { $most } por vez, por isso eles estão em { $parts } partes. Cada uma abre em outra aba: termine uma, feche-a e abra a próxima daqui.
 studio-sent-part = Abrir com os exemplares { $first } a { $last }
 studio-chart-name = { $measure }, por { $groups }

@@ -8633,6 +8633,8 @@ studio-send-patron-batch = Change patrons in batch
 studio-send-patron-cards = Add to a card batch
 studio-send-none-holds = Elzevir has no tool yet that changes many holds at once. Each one is changed on the record of its title or of its patron.
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
+studio-send-record-batch = Change records in batch
+studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
 studio-sent-items = { $count ->
@@ -8648,6 +8650,13 @@ studio-sent-patrons = { $count ->
 }
 studio-sent-left-patrons = The report has { $total } patrons, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
 studio-sent-part-patrons = Open with patrons { $first } to { $last }
+studio-sent-records = { $count ->
+    [0] The report has no record now. Go back to it and run it again.
+    [one] { $count } record of the report is ready to go.
+   *[other] { $count } records of the report are ready to go.
+}
+studio-sent-left-records = The report has { $total } records, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-part-records = Open with records { $first } to { $last }
 studio-sent-parts = The tool takes up to { $most } at a time, so they are in { $parts } parts. Each opens in another tab: finish one, close it, and open the next from here.
 studio-sent-part = Open with Items { $first } to { $last }
 studio-chart-name = { $measure }, for each { $groups }
