@@ -1174,7 +1174,7 @@ A page of the library's site shows the books that arrived this month; a spreadsh
 
 ## Reports on a schedule
 
-> Status: `RS6-04`. Basis: Koha's task scheduler (`tools/scheduler.pl`, `C4::Scheduler`), which hands a saved report to the `at` daemon of the server for one run, and `misc/cronjobs/runreport.pl`, which a cron table repeats. Migration @MIGRATION@. The rules of time are those of the [scheduler of the copies](scheduler.md).
+> Status: `RS6-04`. Basis: Koha's task scheduler (`tools/scheduler.pl`, `C4::Scheduler`), which hands a saved report to the `at` daemon of the server for one run, and `misc/cronjobs/runreport.pl`, which a cron table repeats. Migration 372. The rules of time are those of the [scheduler of the copies](scheduler.md).
 
 The numbers of the month are asked for on its first day, by somebody who has to remember. In Koha the page schedules one run; a run every month is a line in a file of the server, which nobody at the desk sees.
 
