@@ -43,8 +43,9 @@ Congress is a work of the United States government and comes installed.
 
 1. Open **Check an author table file**, choose the file and preview it. Correct the lines it points
    out in the file and preview again.
-2. Say the source of the table and its edition, review, and publish. The next numbers use it at
-   once.
+2. Say the source of the table and its edition, and whether it is PHA or Cutter-Sanborn. Review, and
+   publish. The next numbers use it at once. When a profile shortens numbers the PHA way and the
+   table is Cutter-Sanborn, the page says which profile to look at. It changes nothing by itself.
 3. Open **Inspect author tables** and look up some names. Compare each answer with the page of the
    printed table before the library trusts it.
 

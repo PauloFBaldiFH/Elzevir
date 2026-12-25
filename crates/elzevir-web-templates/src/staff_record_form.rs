@@ -335,6 +335,8 @@ pub struct DraftNote {
     pub source: String,
     /// ISBNs of the draft the catalog already has, as 13 digits.
     pub duplicates: Vec<String>,
+    /// The title of the stored Work the new Instance goes under.
+    pub work: Option<String>,
 }
 
 /// One source's answer in the capture station (item 5).
@@ -404,8 +406,42 @@ pub struct JoinedLine {
     pub best: JoinedRecord,
     /// The others.
     pub others: Vec<JoinedRecord>,
+    /// What the library already has of it.
+    pub library: Vec<LibraryNote>,
     /// "N records from N sources", in the interface's language.
     pub sources: String,
+}
+
+/// A stored record that a line may be, or belong to (copy-cataloging.md, items 26 to 28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryNote {
+    /// Fluent key of why it is here.
+    pub why_key: &'static str,
+    /// The title of the stored Instance.
+    pub title: String,
+    /// Its main contributor and date.
+    pub details: String,
+    /// The page of its family.
+    pub page: String,
+    /// What can be done with it.
+    pub offer: Option<LibraryOffer>,
+}
+
+/// Where a record can go in the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryOffer {
+    /// Its Instance under a stored Work.
+    Instance {
+        /// The Work.
+        work: i64,
+        /// Whether title, contributor and language are the same, so that a key brings it.
+        likely: bool,
+    },
+    /// Another Work of the same family.
+    Expression {
+        /// An Instance of the stored Work.
+        beside: i64,
+    },
 }
 
 /// One record of a line.

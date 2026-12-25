@@ -15,7 +15,7 @@ mod archive;
 #[path = "postgres_records.rs"]
 mod records;
 pub use records::RecordColumn;
-pub(super) use records::read_rows;
+pub(super) use records::{decode, read_rows};
 
 const MAX_LINE: usize = 4 * 1024 * 1024;
 const MAX_VALUE: usize = 1024 * 1024;
@@ -83,6 +83,11 @@ pub fn inventory(input: impl BufRead) -> Result<Inventory, InventoryError> {
 
 fn read_inventory(input: impl BufRead, byte_limit: usize) -> Result<Inventory, InventoryError> {
     scan(input, byte_limit, |_, _, _| Ok(()))
+}
+
+/// Whether a dump that starts with `prefix` is a custom archive.
+pub(super) fn is_archive(prefix: &[u8]) -> bool {
+    prefix.starts_with(archive::MAGIC)
 }
 
 /// Reads a text dump or a custom archive, told apart by the first bytes, and
