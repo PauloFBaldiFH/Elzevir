@@ -95,11 +95,10 @@ const ORDERS: [(TitleOrder, &str, &str); 3] = [
 
 /// The address of `page` of the titles in the order named `order`.
 fn titles_url(order: &str, page: usize) -> String {
-    match (order, page > 1) {
-        ("fila", false) => PATH.to_owned(),
-        ("fila", true) => format!("{PATH}?pagina={page}"),
-        (order, false) => format!("{PATH}?ordem={order}"),
-        (order, true) => format!("{PATH}?ordem={order}&pagina={page}"),
+    if page > 1 {
+        format!("{PATH}?ordem={order}&pagina={page}")
+    } else {
+        format!("{PATH}?ordem={order}")
     }
 }
 
@@ -471,8 +470,8 @@ mod tests {
 
     #[test]
     fn the_addresses_keep_the_order_the_branch_and_the_page() {
-        assert_eq!(titles_url("fila", 1), PATH);
-        assert_eq!(titles_url("fila", 2), format!("{PATH}?pagina=2"));
+        assert_eq!(titles_url("fila", 1), format!("{PATH}?ordem=fila"));
+        assert_eq!(titles_url("fila", 2), format!("{PATH}?ordem=fila&pagina=2"));
         assert_eq!(titles_url("espera", 1), format!("{PATH}?ordem=espera"));
         assert_eq!(
             titles_url("espera", 3),

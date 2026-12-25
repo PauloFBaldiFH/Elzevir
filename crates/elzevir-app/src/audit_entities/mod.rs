@@ -517,6 +517,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::ChangesSeen(_) => Touched::Nothing(Untouched::NoHistory),
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
         StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
+        StaffCommand::ListView(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 

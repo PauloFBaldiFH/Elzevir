@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use std::collections::BTreeSet;
 
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
-use elzevir_app::staff_preferences::Preferences;
+use elzevir_app::staff_preferences::{ListView, ListViews, Preferences};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
@@ -66,6 +66,8 @@ struct Session<T> {
     branch: Option<i64>,
     /// How the staff account likes its interface; the standard for patron sessions.
     preferences: Preferences,
+    /// How it sees each list it changed (account-preferences.md, item 20).
+    lists: ListViews,
     /// The patron being served, for a staff session with a service in progress. It is kept
     /// here alone: the browser never receives it.
     serving: Option<Service>,
@@ -114,6 +116,8 @@ pub(crate) struct Live<T> {
     /// How the account likes its interface
     /// (docs/specs/interface/account-preferences.md, item 4).
     pub(crate) preferences: Preferences,
+    /// How it sees each list it changed (the same specification, item 20).
+    pub(crate) lists: ListViews,
     /// The patron being served (interface §24.4, item 5). No page may show it outside the
     /// patron's own record.
     pub(crate) serving: Option<PatronId>,
@@ -170,6 +174,7 @@ impl<T: Clone> SessionStore<T> {
                 csrf,
                 branch,
                 preferences: Preferences::default(),
+                lists: ListViews::new(),
                 serving: None,
                 kept_due: None,
                 lent: Vec::new(),
@@ -206,6 +211,7 @@ impl<T: Clone> SessionStore<T> {
             csrf: session.csrf.clone(),
             branch: session.branch,
             preferences: session.preferences.clone(),
+            lists: session.lists.clone(),
             serving: session.serving.map(|service| service.patron),
             kept_due: session.kept_due.filter(|_| session.serving.is_some()),
         })
@@ -274,6 +280,29 @@ impl Sessions {
         for session in self.lock().values_mut() {
             if session.identity.id == staff {
                 session.preferences.clone_from(preferences);
+            }
+        }
+    }
+
+    /// Gives every open session of `staff` the lists the account changed.
+    pub(crate) fn see_lists(&self, staff: StaffId, lists: &ListViews) {
+        for session in self.lock().values_mut() {
+            if session.identity.id == staff {
+                session.lists.clone_from(lists);
+            }
+        }
+    }
+
+    /// Gives every open session of `staff` how the account sees the list `list` now.
+    pub(crate) fn see_list(&self, staff: StaffId, list: &str, view: &ListView) {
+        for session in self.lock().values_mut() {
+            if session.identity.id != staff {
+                continue;
+            }
+            if *view == ListView::default() {
+                session.lists.remove(list);
+            } else {
+                session.lists.insert(list.to_owned(), view.clone());
             }
         }
     }
@@ -521,6 +550,7 @@ mod operational_tests {
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
                 preferences: Preferences::default(),
+                lists: ListViews::new(),
                 serving: None,
                 kept_due: None,
                 lent: Vec::new(),

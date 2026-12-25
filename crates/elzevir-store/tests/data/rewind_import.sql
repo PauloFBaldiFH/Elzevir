@@ -1,22 +1,25 @@
--- Undo migration 350 (the reports on a schedule).
+-- Undo migration 351 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 349 (the reports that answer by address).
+-- Undo migration 350 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 348 (the results of reports that are kept).
+-- Undo migration 349 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 347 (the groups of the reports of the institution; its columns go with
+-- Undo migration 348 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 346 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 346 (how each staff account sees each list).
+DROP TABLE staff_list_hidden_columns;
+DROP TABLE staff_list_views;
 -- Undo migration 345 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
