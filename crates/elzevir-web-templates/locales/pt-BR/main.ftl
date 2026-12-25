@@ -4451,6 +4451,13 @@ trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
+trail-reports-give = Entregue à instituição como “{ $name }”
+trail-reports-shelve = Posto em outro grupo
+trail-reports-remove = Apagado para todos: “{ $name }”
+trail-reports-group = Grupo de relatórios alterado
+trail-report-about = Histórico do relatório “{ $name }”
+trail-report-gone = Histórico do relatório { $number }, que foi apagado
+trail-report-back = Voltar ao relatório
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
 trail-catalog-change-registry-create = Cadastrada: { $name }
@@ -7191,6 +7198,47 @@ studio-library-added = Relatório adicionado aos favoritos.
 studio-library-removed = Relatório retirado dos favoritos.
 studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
+report-all-title = Relatórios da instituição
+report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-count = { $total ->
+    [one] 1 relatório. Página { $page } de { $pages }.
+   *[other] { $total } relatórios. Página { $page } de { $pages }.
+ }
+report-all-open = Detalhes
+report-all-saved-by = Revisão { $number }, gravada por { $who } em { $when } (UTC).
+report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
+report-all-delete = Apagar este relatório
+report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
+report-all-delete-now = Apagar para todos
+report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
+report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
+report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
+report-all-full = Nada foi gravado: cabem { $most } relatórios aqui, e todos os lugares estão em uso. Apague um primeiro.
+report-group = Grupo
+report-subgroup = Subgrupo
+report-group-any = Qualquer grupo
+report-group-none = Sem grupo
+report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-shelf-title = Onde ele fica
+report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
+report-groups-title = Grupos de relatórios
+report-groups-about = Dar a um grupo o nome de outro junta os dois.
+report-groups-empty = Ainda não há grupos. Um grupo é criado quando um relatório é posto nele.
+report-group-count = { $count ->
+    [0] Nenhum relatório
+    [one] 1 relatório
+   *[other] { $count } relatórios
+ }
+report-group-rename = Renomear
+report-group-delete = Apagar
+report-group-delete-about = Os relatórios dele ficam, sem grupo. Os subgrupos dentro dele também são apagados.
+report-group-delete-now = Apagar o grupo
+report-give-title = Entregar à instituição
+report-give-about = O relatório sai dos seus, com as revisões, e passa a ser de todos. Quem abre o Estúdio de relatórios pode executá-lo, alterá-lo e apagá-lo. Para ficar com um só seu, faça uma cópia.
+report-give-name = Escreva um título de até 100 caracteres.
+report-give-now = Entregar a todos
+studio-saved-by = Gravada por
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
 studio-sharing-note = Confira o título e a definição antes de compartilhar. O destinatário pode salvar uma cópia privada. Revogar o acesso ou salvar uma nova revisão impede novas aberturas. As cópias já feitas ficam com o destinatário.

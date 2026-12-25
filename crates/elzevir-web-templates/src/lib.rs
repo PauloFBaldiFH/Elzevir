@@ -10,6 +10,7 @@ pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
+mod report_institution;
 mod report_run;
 mod report_statement;
 mod self_renewal;
@@ -267,6 +268,10 @@ pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
 pub use report_editor::ReportEditor;
+pub use report_institution::{
+    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
+    ReportsOfAll,
+};
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
