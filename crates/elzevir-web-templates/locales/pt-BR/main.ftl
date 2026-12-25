@@ -1585,6 +1585,9 @@ choice-approve-details-search = leitor, conta, dados, aprovar, automático, equi
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
 
+choice-group-portal = OPAC
+choice-opac-maintenance = O OPAC está fechado para manutenção?
+choice-opac-maintenance-search = opac, portal, fechado, fechar, manutenção, atualização, fora do ar, OpacMaintenance
 choice-group-staff-access = Equipe e acesso
 choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
 choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
@@ -2585,6 +2588,12 @@ hub-pending-health-troubles = { $count ->
     [one] 1 parte do sistema precisa de atenção
    *[other] { $count } partes do sistema precisam de atenção
 }
+
+## O OPAC fechado para manutenção (docs/specs/opac/maintenance.md)
+
+opac-maintenance-title = Fechado para manutenção
+opac-maintenance-text = O catálogo da biblioteca está fechado para manutenção e volta logo. Seus empréstimos e suas reservas não mudam. Se precisar de algo agora, fale com a biblioteca.
+home-opac-closed = O OPAC está fechado
 
 ## O que uma atualização mudou (docs/specs/operations/what-changed.md)
 
@@ -9754,6 +9763,7 @@ contents-place-hint = O rodapé, os lugares de entrada e a busca sem resultado m
 contents-place-opac-home = Início do OPAC, abaixo do mural
 contents-place-opac-footer = Rodapé de todas as páginas do OPAC
 contents-place-opac-sign-in = Entrada do leitor no OPAC
+contents-place-opac-maintenance = OPAC fechado para manutenção
 contents-place-opac-no-results = Busca do OPAC sem resultado
 contents-place-staff-home = Início da equipe, abaixo do mural
 contents-place-staff-sign-in = Página de entrada da equipe

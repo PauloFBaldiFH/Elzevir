@@ -1972,6 +1972,21 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.maintenance",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacMaintenance"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-opac-maintenance",
+      "search_words": "choice-opac-maintenance-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "staff.accounts.protect_system_accounts",
       "type": "boolean",
       "koha_default": true,
