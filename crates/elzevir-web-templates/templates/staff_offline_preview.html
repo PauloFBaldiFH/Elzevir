@@ -1,0 +1,37 @@
+{# What a file says, before anything is written (docs/specs/circulation/offline.md, item 29). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("offline-preview-title") }}{% endblock %}
+{% block content %}
+<div class="registries offline">
+<h1 tabindex="-1"{% if !confirms %} autofocus{% endif %}>{{ t.get("offline-preview-title") }}</h1>
+<p>{{ branch }}</p>
+<ul>{% for line in counts %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if let Some(status) = unread_status %}
+<section aria-labelledby="offline-unread">
+<h2 id="offline-unread">{{ t.get("offline-unread") }}</h2>
+<p>{{ status }}</p>
+<div class="table-scroll">
+<table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("offline-line-number") }}</th><th scope="col">{{ t.get("offline-wrong") }}</th></tr></thead>
+  <tbody>{% for (number, fault) in unread %}<tr><th scope="row">{{ number }}</th><td>{{ fault }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+</section>
+{% endif %}
+{% if confirms %}
+<p>{{ t.get("offline-nothing-yet") }}</p>
+<form method="post" action="/equipe/circulacao/offline/conferir">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="envio" value="{{ token }}">
+  <div class="form-actions">
+    <button type="submit" autofocus>{{ t.get("offline-confirm") }}</button>
+    <a href="/equipe/circulacao/offline">{{ t.get("offline-another") }}</a>
+  </div>
+</form>
+{% else %}
+<p>{{ t.get("offline-nothing-read") }}</p>
+<p><a href="/equipe/circulacao/offline">{{ t.get("offline-another") }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

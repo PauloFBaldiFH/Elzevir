@@ -53,31 +53,39 @@ pub(crate) fn open(
     Ok((session, profiles))
 }
 
-fn boxes(t: &I18n, ticked: &BTreeSet<Permission>) -> Vec<PermissionBox> {
+/// The boxes of a profile. The permission of a module that is off has none, and one the
+/// profile already has goes along unseen, so that saving the others does not take it away.
+fn boxes(state: &AppState, ticked: &BTreeSet<Permission>) -> Vec<PermissionBox> {
+    let t = &state.inner.i18n;
+    let there = |permission: Permission| state.modules.has_permission(permission.as_str());
     Permission::ALL
         .iter()
+        .filter(|permission| there(**permission) || ticked.contains(permission))
         .map(|permission| PermissionBox {
             value: permission.as_str(),
             label: t.get(&format!("staff-permission-{}", permission.as_str())),
             about: t.get(&format!("staff-permission-about-{}", permission.as_str())),
             checked: ticked.contains(permission),
+            hidden: !there(*permission),
         })
         .collect()
 }
 
-fn shown(t: &I18n, permissions: &BTreeSet<Permission>) -> String {
+fn shown(state: &AppState, permissions: &BTreeSet<Permission>) -> String {
+    let t = &state.inner.i18n;
     if permissions.is_empty() {
         return t.get("staff-profiles-none");
     }
     Permission::ALL
         .iter()
         .filter(|permission| permissions.contains(permission))
+        .filter(|permission| state.modules.has_permission(permission.as_str()))
         .map(|permission| t.get(&format!("staff-permission-{}", permission.as_str())))
         .collect::<Vec<_>>()
         .join(", ")
 }
 
-fn member_view(t: &I18n, profiles: &[StaffProfile], member: StaffMember) -> MemberView {
+fn member_view(state: &AppState, profiles: &[StaffProfile], member: StaffMember) -> MemberView {
     MemberView {
         id: member.id.0,
         own: member.profile.is_none(),
@@ -89,7 +97,7 @@ fn member_view(t: &I18n, profiles: &[StaffProfile], member: StaffMember) -> Memb
                 selected: member.profile == Some(profile.id),
             })
             .collect(),
-        permissions: shown(t, &member.permissions),
+        permissions: shown(state, &member.permissions),
         active: member.active,
         login: member.login,
     }
@@ -123,7 +131,7 @@ async fn page(
             .map(|profile| ProfileView {
                 id: profile.id.0,
                 name: profile.name.clone(),
-                boxes: boxes(t, &profile.permissions),
+                boxes: boxes(state, &profile.permissions),
                 accounts: t.get_with(
                     "staff-profiles-followers",
                     "count",
@@ -135,14 +143,14 @@ async fn page(
             .into_iter()
             .map(|grants| UndecidedView {
                 id: grants.profile.0,
-                permissions: shown(t, &grants.permissions),
+                permissions: shown(state, &grants.permissions),
                 name: grants.name,
             })
             .collect(),
-        blank: boxes(t, &BTreeSet::new()),
+        blank: boxes(state, &BTreeSet::new()),
         members: members
             .into_iter()
-            .map(|member| member_view(t, &stored, member))
+            .map(|member| member_view(state, &stored, member))
             .collect(),
         notices,
     });

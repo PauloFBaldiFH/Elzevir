@@ -1339,6 +1339,23 @@ impl PatronQuery {
     }
 }
 
+/// A patron suggested while someone types a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronSuggestion {
+    /// The patron.
+    pub id: PatronId,
+    /// Library card number.
+    pub cardnumber: String,
+    /// Surname.
+    pub surname: String,
+    /// The name the library calls the person by.
+    pub first_name: Option<String>,
+    /// Name of the category.
+    pub category_name: String,
+    /// Name of the patron's home branch, in a library with more than one.
+    pub branch_name: Option<String>,
+}
+
 /// Why the patron desk could not answer.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PatronDeskError {
@@ -1429,6 +1446,21 @@ pub trait PatronDesk: Send + Sync {
         query: &PatronQuery,
         offset: usize,
     ) -> Result<PatronPage, PatronDeskError>;
+
+    /// Up to `limit` patrons with every word of `text` at the beginning of a word of their
+    /// name, by surname. Only the text index answers, so it costs the same whether or not
+    /// anybody is found (docs/specs/interface/bar-suggestions.md, item 16). Only patrons that
+    /// `actor` sees are suggested (docs/specs/operations/staff-profiles.md, item 42b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn suggest(
+        &self,
+        actor: StaffId,
+        text: &str,
+        limit: usize,
+    ) -> Result<Vec<PatronSuggestion>, PatronDeskError>;
 
     /// Everything kept about the patron, as one JSON document
     /// (docs/specs/circulation/lgpd.md, item 9); `None` when there is no such patron.

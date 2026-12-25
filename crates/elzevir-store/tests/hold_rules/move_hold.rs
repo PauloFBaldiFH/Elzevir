@@ -277,7 +277,7 @@ fn the_queue_is_read_with_its_items_and_the_titles_with_their_counts() {
     assert_eq!(read.in_circulation(), 2);
 
     let titles = store.queued_titles().unwrap();
-    let [title] = &titles[..] else {
+    let [title] = &titles.titles[..] else {
         panic!("{titles:?}");
     };
     assert_eq!(
