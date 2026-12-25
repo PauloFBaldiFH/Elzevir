@@ -442,6 +442,10 @@ opac-welcome-author = Library
 opac-account = Patron account
 opac-login-title = Sign in to the catalog
 opac-login-hint = See your loans, holds and renewals.
+opac-closed-sign-in = This library's catalog is only for who has an account. Sign in to search.
+opac-no-accounts-title = No accounts here
+opac-no-accounts-text = This library does not offer patron accounts on the internet. To see your loans, renew or place a hold, talk to the library.
+opac-no-accounts-closed = This library's catalog is not open to the public, and it does not offer patron accounts on the internet. Talk to the library.
 opac-login-card = Card number
 opac-login-password = Password
 opac-login-submit = Sign in
@@ -3440,6 +3444,10 @@ choice-password-change-search = patron, account, password, change, opac, OpacPas
 choice-group-portal = OPAC
 choice-opac-maintenance = Is the OPAC closed for maintenance?
 choice-opac-maintenance-search = opac, closed, maintenance, update, offline, OpacMaintenance
+choice-public-catalog = May anyone read the catalog, without signing in?
+choice-public-catalog-search = opac, catalog, public, private, closed, restricted, sign in, school, company, api, sru, z39.50, oai-pmh, OpacPublic, RESTPublicAPI, RESTPublicAnonymousRequests
+choice-patron-accounts = Do patrons have an account in the OPAC?
+choice-patron-accounts-search = opac, account, sign in, password, patron, online, opacuserlogin
 choice-group-staff-access = Staff and access
 choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
@@ -3771,6 +3779,17 @@ choice-preview-staff-passwords = { $patrons ->
     [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
    *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
 }
+choice-preview-catalog-closes = { $patrons ->
+    [one] One patron has a password and would still read the catalog after signing in.
+   *[other] { $patrons } patrons have a password and would still read the catalog after signing in.
+} { $others ->
+    [one] One patron has none and would need to get one.
+   *[other] { $others } have none and would need to get one.
+} The API, SRU, Z39.50, OAI-PMH and the covers close with the pages. If the OPAC has no patron accounts, only the staff gets in.
+choice-preview-accounts-end = { $patrons ->
+    [one] One patron has a password and could no longer sign in to the OPAC to see loans, renew or place holds.
+   *[other] { $patrons } patrons have a password and could no longer sign in to the OPAC to see loans, renew or place holds.
+} The passwords are kept. If the catalog is only for who signs in, only the staff gets in.
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name

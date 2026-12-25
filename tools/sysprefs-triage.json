@@ -2463,9 +2463,8 @@
       "nota": "Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md)."
     },
     "OpacPublic": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The catalog is open to everyone. A school or a company library that shows it only to its own people needs the choice, which goes to the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.portal.public_catalog` of data/elzevir/policy-choices.json (docs/specs/opac/closed-catalog.md), set under Administration > Policy choices. Closed, it closes the pages, the covers, the API, SRU, Z39.50 and OAI-PMH alike."
     },
     "opacreadinghistory": {
       "destino": "fixo",
@@ -2643,9 +2642,8 @@
       "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "opacuserlogin": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A patron has an account only after getting a password (patron-account.md, item 1). An OPAC with no accounts at all, only for searching, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.portal.patron_accounts` of data/elzevir/policy-choices.json (docs/specs/opac/closed-catalog.md, item 9), set under Administration > Policy choices."
     },
     "OPACUserSummary": {
       "destino": "fixo",
@@ -3141,14 +3139,12 @@
       "nota": "The API serves the public and the patron. An account for another system, with its own key and permissions, comes with this card."
     },
     "RESTPublicAnonymousRequests": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC."
+      "destino": "fixo",
+      "nota": "The search and the records of the API answer whoever reads the catalog: anyone while it is public, and only a patron's token while it is not (`opac.portal.public_catalog`, docs/specs/opac/closed-catalog.md, items 1 and 4). Closing the API alone would protect nothing, since the pages show the same records."
     },
     "RESTPublicAPI": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC."
+      "destino": "fixo",
+      "nota": "The search and the records of the API answer whoever reads the catalog: anyone while it is public, and only a patron's token while it is not (`opac.portal.public_catalog`, docs/specs/opac/closed-catalog.md, items 1 and 4). Closing the API alone would protect nothing, since the pages show the same records."
     },
     "RestrictedPageContent": {
       "destino": "planejada",
