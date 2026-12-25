@@ -815,6 +815,29 @@ const ALLOW_TOO_MANY_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.ask_previous_loan`.
+const ASK_PREVIOUS_LOAN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.ask_previous_loan",
+    domain: ChoiceDomain::Circulation,
+    column: "ask_previous_loan",
+    value: ChoiceType::Options {
+        values: &["hardno", "hardyes"],
+        koha_default: "hardno",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CheckPrevCheckout"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-ask-previous-loan",
+    search_words: "choice-ask-previous-loan-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.desk_blocks.auto_return_checked_out`.
 const AUTO_RETURN_CHECKED_OUT: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.auto_return_checked_out",
@@ -998,6 +1021,26 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
         Channel::Sip2,
         Channel::PeriodicRun,
     ],
+};
+
+/// `circulation.desk_blocks.previous_loan_days`.
+const PREVIOUS_LOAN_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.previous_loan_days",
+    domain: ChoiceDomain::Circulation,
+    column: "previous_loan_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CheckPrevCheckoutDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-previous-loan-days",
+    search_words: "choice-previous-loan-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.desk_blocks.restrict_failed_notices`.
@@ -3456,6 +3499,8 @@ pub enum ChoiceKey {
     AllowSeveralCopies,
     /// `circulation.desk_blocks.allow_too_many_override`.
     AllowTooManyOverride,
+    /// `circulation.desk_blocks.ask_previous_loan`.
+    AskPreviousLoan,
     /// `circulation.desk_blocks.auto_return_checked_out`.
     AutoReturnCheckedOut,
     /// `circulation.desk_blocks.block_lost_returns`.
@@ -3472,6 +3517,8 @@ pub enum ChoiceKey {
     OverduesBlockCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
+    /// `circulation.desk_blocks.previous_loan_days`.
+    PreviousLoanDays,
     /// `circulation.desk_blocks.restrict_failed_notices`.
     RestrictFailedNotices,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
@@ -3688,7 +3735,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 144] = [
+    pub const ALL: [Self; 146] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3719,6 +3766,7 @@ impl ChoiceKey {
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
+        Self::AskPreviousLoan,
         Self::AutoReturnCheckedOut,
         Self::BlockLostReturns,
         Self::BlockWithdrawingWhen,
@@ -3727,6 +3775,7 @@ impl ChoiceKey {
         Self::OverdueRestrictionEnd,
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
+        Self::PreviousLoanDays,
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
         Self::YoungerThanAudience,
@@ -3870,6 +3919,7 @@ impl ChoiceKey {
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
+            Self::AskPreviousLoan => &ASK_PREVIOUS_LOAN,
             Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
             Self::BlockWithdrawingWhen => &BLOCK_WITHDRAWING_WHEN,
@@ -3878,6 +3928,7 @@ impl ChoiceKey {
             Self::OverdueRestrictionEnd => &OVERDUE_RESTRICTION_END,
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
+            Self::PreviousLoanDays => &PREVIOUS_LOAN_DAYS,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::YoungerThanAudience => &YOUNGER_THAN_AUDIENCE,

@@ -18,6 +18,7 @@ use elzevir_domain::checkout::{
 };
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::policy::Source;
+use elzevir_domain::previous_loan::PreviousLoan;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
@@ -340,6 +341,14 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             next_for_choice(t, "loan-next-confirm-found", sources),
         ),
         Confirm::TooYoung(young) => too_young(t, *young, "loan-next-confirm-too-young", sources),
+        Confirm::PreviousLoan { loan, origin } => line(
+            t.get(match loan {
+                PreviousLoan::OnLoan => "checkout-confirm-title-on-loan",
+                PreviousLoan::Returned => "checkout-confirm-had-before",
+            }),
+            setting_source(t, Setting::Choice(ChoiceKey::AskPreviousLoan), *origin),
+            next_for_choice(t, "loan-next-confirm-another-copy", sources),
+        ),
         Confirm::TitleOnLoan { origin } => line(
             t.get("checkout-confirm-title-on-loan"),
             setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),

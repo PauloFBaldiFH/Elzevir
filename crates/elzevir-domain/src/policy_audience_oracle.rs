@@ -92,6 +92,7 @@ fn a_younger_patron_is_refused_or_asked_about_as_in_koha() {
             held_for_another: None,
             title_on_loan: false,
             younger_than: younger,
+            previous_loan: None,
         };
         let check = check_checkout(&facts, &policy.checkout());
         let refused = check.impossible.iter().flat_map(Impossible::koha_keys);

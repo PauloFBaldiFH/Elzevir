@@ -1,3 +1,6 @@
+-- Undo migration 386 (the question of a title the patron had before).
+ALTER TABLE circulation_settings DROP COLUMN previous_loan_days;
+ALTER TABLE circulation_settings DROP COLUMN ask_previous_loan;
 -- Undo migration 385 (the age the audience of a Work starts at).
 ALTER TABLE circulation_settings DROP COLUMN younger_than_audience;
 -- Undo migration 384 (who uses the library on site and the box kept).

@@ -1533,6 +1533,9 @@ const MIGRATIONS: &[&str] = &[
     // 385: what the desk does with a Work for older people (policy-choices.md, item
     // 75), a column added by `circulation_settings::add_younger_than_audience_column`.
     "",
+    // 386: the question of a title the patron had before (policy-choices.md, items 76 and
+    // 77), columns added by `circulation_settings::add_previous_loan_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1807,6 +1810,8 @@ const ON_SITE_LOANS_VERSION: i64 = 383;
 const ON_SITE_USE_VERSION: i64 = 384;
 /// The migration of the age the audience of a Work starts at (W2-29).
 const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 385;
+/// The migration of the question of a title the patron had before (W2-29).
+const PREVIOUS_LOAN_VERSION: i64 = 386;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2251,6 +2256,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         ON_SITE_USE_VERSION => crate::circulation_settings::add_on_site_use_columns(connection)?,
         YOUNGER_THAN_AUDIENCE_VERSION => {
             crate::circulation_settings::add_younger_than_audience_column(connection)?;
+        }
+        PREVIOUS_LOAN_VERSION => {
+            crate::circulation_settings::add_previous_loan_columns(connection)?;
         }
         _ => {}
     }

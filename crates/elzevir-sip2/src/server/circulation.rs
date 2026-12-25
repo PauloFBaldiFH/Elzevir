@@ -19,6 +19,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Confirm, HeldFor, Impossible};
 use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::previous_loan::PreviousLoan;
 use elzevir_domain::renewal::RenewalRefusal;
 use jiff::Zoned;
 use jiff::civil::DateTime;
@@ -309,6 +310,16 @@ fn confirmation_refusal(confirms: &[Confirm]) -> Result<Option<String>, String> 
             // The resubmitted checkout takes the shorter due date (high-holds.md, item 14).
             Confirm::HighHolds { .. } => {
                 message = Some("Loan period reduced for high-demand item".to_owned());
+            }
+            // Koha's terminal says it and lends, unless its account is set to block.
+            Confirm::PreviousLoan { loan, .. } => {
+                message = Some(
+                    match loan {
+                        PreviousLoan::OnLoan => "This item is currently checked out by you",
+                        PreviousLoan::Returned => "This item was previously checked out by you",
+                    }
+                    .to_owned(),
+                );
             }
             other => return Err(format!("Item cannot be issued: {}", other.koha_key())),
         }
@@ -740,6 +751,37 @@ mod tests {
                 Err("Outstanding Fines block issue".to_owned())
             );
         }
+    }
+
+    /// Koha: `C4::SIP::ILS::Transaction::Checkout::do_checkout` (`PREVISSUE`,
+    /// `CURRENTISSUE`, with `prevcheckout_block_checkout` off).
+    #[test]
+    fn a_terminal_says_the_title_was_had_before_and_lends() {
+        let origin = Source::KohaDefault;
+        let before = |loan| Confirm::PreviousLoan { loan, origin };
+        for (loan, message) in [
+            (
+                PreviousLoan::Returned,
+                "This item was previously checked out by you",
+            ),
+            (
+                PreviousLoan::OnLoan,
+                "This item is currently checked out by you",
+            ),
+        ] {
+            assert_eq!(
+                confirmation_refusal(&[before(loan)]),
+                Ok(Some(message.to_owned()))
+            );
+        }
+        // What blocks the loan still does.
+        assert!(
+            confirmation_refusal(&[
+                before(PreviousLoan::Returned),
+                Confirm::Held(HeldFor::Waiting)
+            ])
+            .is_err()
+        );
     }
 
     /// A terminal takes the shorter loan, as Koha's does, and says so with Koha's message,

@@ -1449,6 +1449,26 @@ pub(crate) fn add_younger_than_audience_column(connection: &Connection) -> rusql
     add_missing(connection, &YOUNGER_THAN_AUDIENCE_COLUMN)
 }
 
+/// Whether a title the patron had before is asked about, and how long ago (migration 386;
+/// policy-choices.md, items 76 and 77), empty at first.
+const PREVIOUS_LOAN_COLUMNS: [(&str, &str); 2] = [
+    (
+        "ask_previous_loan",
+        "ALTER TABLE circulation_settings ADD COLUMN ask_previous_loan TEXT
+             CHECK (ask_previous_loan IN ('hardno', 'hardyes'))",
+    ),
+    (
+        "previous_loan_days",
+        "ALTER TABLE circulation_settings ADD COLUMN previous_loan_days INTEGER
+             CHECK (previous_loan_days >= 0)",
+    ),
+];
+
+/// Migration 386: adds the columns above.
+pub(crate) fn add_previous_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PREVIOUS_LOAN_COLUMNS)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1622,6 +1642,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
+        ChoiceKey::AskPreviousLoan => "ask_previous_loan",
+        ChoiceKey::PreviousLoanDays => "previous_loan_days",
         ChoiceKey::YoungerThanAudience => "younger_than_audience",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",

@@ -42,6 +42,7 @@ use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
 use crate::policy_consent::PolicyConsent;
+use crate::previous_loan::AskPreviousLoan;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::return_claim::ClaimCharge;
 use crate::service_idle::ServiceIdle;
@@ -278,6 +279,10 @@ pub struct CirculationRow {
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
     pub overdues_block_checkout: Option<OverduesBlockCheckout>,
+    /// `circulation.desk_blocks.ask_previous_loan` (Koha: `CheckPrevCheckout`).
+    pub ask_previous_loan: Option<AskPreviousLoan>,
+    /// `circulation.desk_blocks.previous_loan_days` (Koha: `CheckPrevCheckoutDelay`).
+    pub previous_loan_days: Option<u32>,
     /// `circulation.desk_blocks.younger_than_audience` (Koha: `AgeRestrictionMarker` and
     /// `AgeRestrictionOverride`).
     pub younger_than_audience: Option<YoungerThanAudience>,
@@ -531,6 +536,8 @@ impl CirculationRow {
         auto_use_credits: None,
         overdues_block_checkout: None,
         younger_than_audience: None,
+        ask_previous_loan: None,
+        previous_loan_days: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
         block_lost_returns: None,
@@ -714,6 +721,8 @@ pub struct CirculationPolicy {
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     younger_than_audience: Resolved<YoungerThanAudience>,
+    ask_previous_loan: Resolved<AskPreviousLoan>,
+    previous_loan_days: Resolved<u32>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
     block_lost_returns: Resolved<bool>,
@@ -1383,6 +1392,14 @@ impl CirculationPolicy {
                 row.saved(row.younger_than_audience),
                 YoungerThanAudience::koha_default(),
             ),
+            ask_previous_loan: saved_or_koha(
+                row.saved(row.ask_previous_loan),
+                AskPreviousLoan::koha_default(),
+            ),
+            previous_loan_days: saved_or_koha(
+                row.saved(row.previous_loan_days),
+                koha_whole_number(ChoiceKey::PreviousLoanDays),
+            ),
             restriction_blocks_renewing: saved_or_koha(
                 row.saved(row.restriction_blocks_renewing),
                 koha_boolean(ChoiceKey::RestrictionBlocksRenewing),
@@ -1839,6 +1856,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn overdues_block_checkout(&self) -> Resolved<OverduesBlockCheckout> {
         self.overdues_block_checkout
+    }
+
+    /// Whether the desk is asked about a title the patron had before (Koha:
+    /// `CheckPrevCheckout`, `hardno`).
+    #[must_use]
+    pub const fn ask_previous_loan(&self) -> Resolved<AskPreviousLoan> {
+        self.ask_previous_loan
+    }
+
+    /// How many days ago a title may have come back to be asked about; 0 is any time
+    /// (Koha: `CheckPrevCheckoutDelay`, 0).
+    #[must_use]
+    pub const fn previous_loan_days(&self) -> Resolved<u32> {
+        self.previous_loan_days
     }
 
     /// What the desk does when the patron is younger than the Work's audience (Koha:
@@ -2789,6 +2820,7 @@ impl CirculationPolicy {
             lost_item: self.lost_item_checkout,
             overdues: self.overdues_block_checkout,
             younger_than_audience: self.younger_than_audience,
+            ask_previous_loan: self.ask_previous_loan,
             auto_return_checked_out: self.auto_return_checked_out.value,
             several_copies: self.allow_several_copies,
             held_item: self.allow_held_item_checkout,

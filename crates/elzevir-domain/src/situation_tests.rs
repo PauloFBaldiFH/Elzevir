@@ -300,6 +300,7 @@ proptest! {
                 held_for_another: held,
                 title_on_loan: false,
                 younger_than: None,
+                previous_loan: None,
             },
             &settings,
         );
