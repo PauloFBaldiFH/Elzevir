@@ -927,7 +927,7 @@
     [holds](../circulation/holds.md), item 7a; the staff write notes whatever
     it says.
 
-56. **How long the results of reports are kept** (evolution roadmap item
+58. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
     choices in the group "Privacy", for whoever keeps the **privacy
     policy**, without a reason. `kept_patron_reports` is for a result with
