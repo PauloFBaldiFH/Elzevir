@@ -35,6 +35,8 @@ pub struct StaffPreferences<'a> {
     pub languages: Vec<(&'static str, &'static str, bool)>,
     /// The library's language, in itself.
     pub library_language: &'static str,
-    /// The stored name of what the desk says by sound; empty for nothing.
+    /// The stored name of what the desk says by sound; empty for the library's choice.
     pub sound: &'static str,
+    /// Whether the library's accounts start with the sounds.
+    pub library_sounds: bool,
 }
