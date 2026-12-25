@@ -139,6 +139,7 @@ pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
         CatalogChoice::MissedSearchDays(None) => t.get("missed-days-unsaved"),
         CatalogChoice::BinAutoPurge(on)
         | CatalogChoice::OpacOnOrder(on)
+        | CatalogChoice::PopularTitles(on)
         | CatalogChoice::HarvestItems(on) => t.get(if on { "choice-yes" } else { "choice-no" }),
         CatalogChoice::RecordReports(who) => crate::report_choice::value_text(t, who),
     }
@@ -412,7 +413,8 @@ pub(crate) async fn change(
                 CatalogChoice::OpacOnOrder(_)
                 | CatalogChoice::MissedSearchDays(_)
                 | CatalogChoice::HarvestItems(_)
-                | CatalogChoice::RecordReports(_) => "",
+                | CatalogChoice::RecordReports(_)
+                | CatalogChoice::PopularTitles(_) => "",
             };
             Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
         }

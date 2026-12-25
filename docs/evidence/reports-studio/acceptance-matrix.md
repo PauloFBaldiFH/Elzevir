@@ -1,6 +1,6 @@
 # Report Studio: which test proves each acceptance line
 
-> Card `RS8-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R5 to R8". State of `main` on 2026-12-25. Phases R1 to R5 and R7 are whole. Of R6, `RS6-01` to `RS6-03` are there. The rest of R6, and R8, are listed at the end with what is missing.
+> Card `RS8-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R5 to R8". State of `main` on 2026-12-25. Phases R1 to R7 are whole, and so are `RS8-01` and `RS8-02`. What is missing is at the end.
 
 ## How to read it
 
@@ -29,7 +29,7 @@ Short names of the places:
 | `RS1-02` | Every revision and template converts | app `definition/version_1.rs`: `every_field_of_every_source_has_its_place_in_the_model`, `every_membership_of_every_source_converts`; studio `templates.rs`: `every_template_converts_to_the_version_2_definition` (the 41) |
 | | A converted filter lets the same rows in | app `definition/version_1.rs`: `a_converted_filter_lets_the_same_rows_in` (property) |
 | | Nothing stored is rewritten | pages `converted.rs`: `a_saved_report_of_every_source_of_version_1_runs_and_opens_in_blocks` |
-| `RS1-03` | The text depends only on the structure, and values are bound | app `compiler/tests.rs`: `the_text_of_a_statement_depends_only_on_the_shape_of_the_report` (property); fuzz target `report_compiler` (see "What is not proven", 1) |
+| `RS1-03` | The text depends only on the structure, and values are bound | app `compiler/tests.rs`: `the_text_of_a_statement_depends_only_on_the_shape_of_the_report` (property); fuzz target `report_compiler` |
 | | No row of a branch that was not granted | app `compiler/tests.rs`: `no_report_reads_a_row_without_its_branch`; store `hostile_tests.rs`: `no_question_finds_what_another_branch_has` |
 | `RS1-04` | Page and total are of one instant | store `run_tests.rs`: `a_write_between_the_page_and_its_total_does_not_make_them_disagree` |
 | | The deadline stops it and says what to narrow | store `run_tests.rs`: `a_run_over_the_deadline_stops_and_says_what_to_narrow` |
@@ -108,7 +108,7 @@ Short names of the places:
 | `RS5-05` | Each number is the total of its report, and no patron is on the page | pages `panel.rs`: `each_number_is_the_total_of_the_report_it_opens`; app `panel.rs`: `what_asks_or_reads_a_patron_does_not_fit` |
 | | Pinned and removed | pages `panel.rs`: `a_library_pins_a_report_at_its_revision_and_takes_it_off`; browser `report-page.mjs` |
 
-## R6: the institution (what is on `main`)
+## R6: the institution
 
 | Card | What was promised | What proves it |
 |---|---|---|
@@ -119,6 +119,16 @@ Short names of the places:
 | `RS6-03` | Opens again without a run, with its answers | store `library/kept_tests.rs`: `a_kept_result_opens_as_it_was_after_the_library_changed`; pages `kept.rs`: `a_result_is_kept_opened_downloaded_and_deleted` |
 | | Gone after its validity | store `library/kept_tests.rs`: `the_validity_ends_a_result_and_the_daily_run_deletes_it` |
 | | Gone with the patron | store `library/kept_tests.rs`: `whoever_leaves_takes_the_results_they_are_in`; pages `kept.rs`: `a_kept_result_with_patrons_asks_again_and_goes_with_the_patron` |
+| `RS6-04` | Once for each period, across a restart and a change of the clock, with the clock injected | app `schedule.rs`: `a_claimed_day_never_runs_twice`, `a_change_of_the_clock_neither_skips_nor_repeats`; store `library/schedules_tests.rs`: `a_day_is_claimed_once` |
+| | A missed run is made up once | app `schedule.rs`: `however_many_were_missed_it_runs_once`; pages `schedules.rs`: `the_server_runs_what_was_missed_while_it_was_off` |
+| | On the screen of the tasks, with its last result | pages `schedules.rs`: the same test, which opens that screen as two accounts |
+| | It never delays the desk | **by hand**: [record](../../performance/reports-beside-the-desk.md) of `RS8-02` |
+| `RS6-05` | A result with patrons is not delivered without the permission, and the schedule says why; a link and no file by e-mail; not to a destination without the mark | pages `deliveries.rs`: `a_result_reaches_each_as_it_may`, with a mail server of the test |
+| | The permission of the moment of the delivery | store `library/deliveries_tests.rs`: `a_result_sent_says_whether_it_still_opens`, `a_result_waits_for_each_until_it_is_delivered` |
+| | An empty result, as the schedule says | store `library/deliveries_tests.rs`: `a_result_without_lines_goes_only_when_it_is_asked` |
+| `RS6-06` | JSON at an address, with the key of an account that may run it, from the kept result while it is valid | pages `address.rs`: `a_marked_report_answers_a_key_with_the_same_result_while_it_is_valid`, `a_key_reads_what_its_account_may` |
+| | In the OpenAPI contract | `crates/elzevir-web/tests/opac.rs`, which compares the contract with the routes |
+| | Public only without a personal field and by an administrator | pages `address.rs`: `a_public_report_answers_anybody_and_only_an_administrator_makes_it`; app `address.rs`: `what_is_of_one_patron_or_names_one_is_not_public` |
 
 ## R7: SQL and the switch
 
@@ -133,10 +143,18 @@ Short names of the places:
 | `RS7-05` | One destination for each of the 28 | `crates/elzevir-app/src/koha_left_behind/saved_sql_tests.rs`: `each_entry_of_the_corpus_has_one_destination`, `a_ready_report_is_one_elzevir_brings` |
 | `RS7-06` | Each indicator as its official source says | store `census_tests.rs` (7); [the source and the forms that are pending](../../specs/operations/official-reports.md) |
 
+## R8: qualification
+
+| Card | What was promised | What proves it |
+|---|---|---|
+| `RS8-01` | No row outside the granted branches and no personal field without the permission, by any way out | store `hostile_tests.rs`: for blocks and SQL, `no_question_finds_what_another_branch_has`, `no_question_finds_who_a_patron_is_without_the_permission`, `no_question_finds_the_fund_of_someone_else`; for the kept result, `no_kept_result_tells_what_another_branch_has`; for the schedule, `no_schedule_tells_what_another_branch_has`; for the address, `no_answer_by_address_tells_what_another_branch_has`, `no_report_that_can_be_public_tells_who_a_patron_is` |
+| | The fuzz targets run with the new blocks | `report_compiler`, `report_statement`, and `guided_report`, every night in `fuzz.yml` |
+| `RS8-02` | The desk beside reports, and a file of 2,000,000 rows with flat memory | **by hand**: [record](../../performance/reports-beside-the-desk.md) of 2026-12-25. The 95th percentile of a checkout is at most 11.6 ms at 2,000,000 Items and 33 ms at 30,000, under the 50 ms of its budget |
+
 ## What is not proven
 
-1. **The fuzz targets do not run by themselves.** `report_compiler` and `guided_report` exist, and the nightly workflow (`fuzz.yml`) runs only the target of ISO 2709. The property tests of the same rules do run on every pull request. It belongs to `RS8-01`.
+1. **That a schedule leaves a place for a person.** It takes one of the two places only while the other is free (`questions/scheduled.rs`). This was read in the code and measured beside the desk, but no test fails if it changes.
 2. **Two promises rest on review and not on a test.** That adding a field is one declaration (`RS1-01`), and that no ready report has a local code (`RS7-04`): no list of the local codes of every library exists to test against.
 3. **Parity with Koha is of the catalog counts only** (`RS2-06`). The reports with loans, holds, accounts, and patrons are proven over fictional data. Their counts were never compared with a Koha.
 4. **Nobody has used it.** The editor, the results, and the manager's page await N4: no session with a person, with or without a screen reader, has happened.
-5. **Not on `main` yet.** `RS6-04` (schedules), `RS6-05` (delivery), and `RS6-06` (result by address); of R8, the rest of `RS8-01` (kept results, schedules, the address, and the fuzz targets), `RS8-02`, and `RS8-03`. Their lines enter this matrix when they merge.
+5. **Not on `main` yet.** `RS8-03` (upgrade and restore with saved reports, schedules, and kept results). Its line enters this matrix with the pull request that brings it.

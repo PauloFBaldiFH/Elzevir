@@ -16,6 +16,7 @@ use elzevir_app::page_document::{
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_app::page_showcase::ShowcaseSource;
+use elzevir_app::popular::{Use, UsePeriod};
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, EditorTexts, I18n,
@@ -361,7 +362,8 @@ pub(crate) struct ShowcaseOffer {
     pub(crate) name: String,
 }
 
-/// The sources a Showcase offers, `typed` chosen: the new titles, then the public lists,
+/// The sources a Showcase offers, `typed` chosen: the new titles, the most borrowed and
+/// most held ones, then the public lists,
 /// the digital collections and the saved searches. A source chosen before that is no
 /// longer offered (a list made private, a collection or search deleted) stays chosen,
 /// named as such, so saving the page keeps it; readers see nothing from it (edge case
@@ -372,9 +374,16 @@ fn showcase_sources(t: &I18n, typed: &str, offers: &[ShowcaseOffer]) -> Vec<Cont
         label: t.get("contents-showcase-new-titles"),
         selected: false,
     }];
+    sources.extend(Use::ALL.into_iter().flat_map(|what| {
+        UsePeriod::ALL.map(|period| ContentChoice {
+            value: ShowcaseSource::Popular(what, period).value(),
+            label: crate::popular::source_text(t, what, period),
+            selected: false,
+        })
+    }));
     sources.extend(offers.iter().filter_map(|offer| {
         let key = match offer.source {
-            ShowcaseSource::NewTitles => return None,
+            ShowcaseSource::NewTitles | ShowcaseSource::Popular(..) => return None,
             ShowcaseSource::List(_) => "contents-showcase-list",
             ShowcaseSource::Collection(_) => "contents-showcase-collection",
             ShowcaseSource::Search(_) => "contents-showcase-search",
@@ -393,7 +402,7 @@ fn showcase_sources(t: &I18n, typed: &str, offers: &[ShowcaseOffer]) -> Vec<Cont
         Some(ShowcaseSource::List(_)) => "contents-showcase-list-gone",
         Some(ShowcaseSource::Collection(_)) => "contents-showcase-collection-gone",
         Some(ShowcaseSource::Search(_)) => "contents-showcase-search-gone",
-        Some(ShowcaseSource::NewTitles) | None => return sources,
+        Some(ShowcaseSource::NewTitles | ShowcaseSource::Popular(..)) | None => return sources,
     };
     sources.push(ContentChoice {
         value: typed.to_owned(),
@@ -1096,8 +1105,25 @@ mod tests {
                 .map(|choice| (choice.label, choice.selected))
                 .collect()
         };
+        let popular: Vec<(String, bool)> = [
+            ("Most borrowed", [1, 3, 6, 12]),
+            ("Most held", [1, 3, 6, 12]),
+        ]
+        .into_iter()
+        .flat_map(|(what, months)| {
+            months.map(|months| match months {
+                1 => (format!("{what}, last month"), false),
+                _ => (format!("{what}, last {months} months"), false),
+            })
+        })
+        .collect();
+        let after = |typed: &str| -> Vec<(String, bool)> {
+            let mut all = labels(typed);
+            assert_eq!(all.drain(1..9).collect::<Vec<_>>(), popular);
+            all
+        };
         assert_eq!(
-            labels("search-5"),
+            after("search-5"),
             [
                 ("New titles".to_owned(), false),
                 ("List: Verão".to_owned(), false),
@@ -1118,6 +1144,6 @@ mod tests {
                 true
             )
         );
-        assert_eq!(labels("shelf-1").len(), 4, "no source is not kept");
+        assert_eq!(after("shelf-1").len(), 4, "no source is not kept");
     }
 }
