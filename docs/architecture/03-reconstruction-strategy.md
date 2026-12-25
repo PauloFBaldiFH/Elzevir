@@ -1648,15 +1648,15 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC2-03`, merged | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
 | `CC2-04`, merged | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
 | `CC3-01`, merged | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
-| `CC3-02` | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
-| `CC3-03` | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
-| `CC4-01` | Repeated results joined and ordered by completeness | `CC3-01` | — | N2, awaiting N4 |
-| `CC4-02` | The suggested Work, and only the Instance | `CC4-01` | — | N2, awaiting N4 |
-| `CC4-03` | Comparison, completing fields, only the Work, and the Item draft | `CC4-02` | — | N2, awaiting N4 |
-| `CC5-01` | RDF/XML read, and BIBFRAME over SRU | `CC4-02` | — | N2 |
-| `CC5-02` | A record by its address; Open Library and Crossref as last resorts | `CC5-01` | — | N2 |
-| `CC6-01` | The command that collects, normalizes and tests, and the starting list | `CC2-03`, `CC3-02` | Paulo sees the list of servers it will ask | N2 |
-| `CC6-02` | Discovery from the screen, with pause, resumption and review | `CC6-01` | — | N2, awaiting N4 |
+| `CC3-02`, merged | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
+| `CC3-03`, merged | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
+| `CC4-01`, merged | Repeated results joined and ordered by completeness | `CC3-01` | — | N2, awaiting N4 |
+| `CC4-02`, merged | The suggested Work, and only the Instance | `CC4-01` | — | N2, awaiting N4 |
+| `CC4-03`, merged | Comparison, completing fields, only the Work, and the Item draft | `CC4-02` | — | N2, awaiting N4 |
+| `CC5-01`, merged | RDF/XML read, and BIBFRAME over SRU | `CC4-02` | — | N2 |
+| `CC5-02`, merged | A record by its address; Open Library and Crossref as last resorts | `CC5-01` | — | N2 |
+| `CC6-01`, merged | The command that collects, normalizes and tests, and the starting list | `CC2-03`, `CC3-02` | Paulo sees the list of servers it will ask | N2 |
+| `CC6-02`, merged | Discovery from the screen, with pause, resumption and review | `CC6-01` | — | N2, awaiting N4 |
 
 | # | Accepted when |
 |---|---|
@@ -1677,7 +1677,9 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC6-01` | The same input gives the same file; no test uses the network; a server that finds everything or nothing is refused. |
 | `CC6-02` | A restart in the middle resumes where it stopped; nothing enters use without a mark. |
 
-**Migrations.** Five, numbered in the common queue: the servers (`CC2-01`), their logins (`CC2-04`), their health and the exceptions of the library's own network (`CC3-02`), and the origin of a Work (`CC4-03`).
+**Migrations.** Six, numbered in the common queue: the servers (`CC2-01`, 267), their logins (`CC2-04`, 299), their health and the exceptions of the library's own network (`CC3-02`, 318 and 330), the index of the Works with no Instance (`CC4-03`, 365), and the last discovery (`CC6-02`, 381).
+
+**Added on the way** (Paulo, 2026-12-25): the ISBN agency of Brazil among the last resorts, and a starting list that the workflow `public-servers.yml` refreshes every month and a library can read between two versions ([copy cataloging](../specs/catalog/copy-cataloging.md), items 35e and 40b to 40f). The addresses of the old directories are not asked yet.
 
 **Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
 
