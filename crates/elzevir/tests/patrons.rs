@@ -34,6 +34,7 @@ use jiff::civil::date;
 use store_access::{open, submit};
 
 mod automatic_renewal_box;
+mod cash_pages;
 mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]

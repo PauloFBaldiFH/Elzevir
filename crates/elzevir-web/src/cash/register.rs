@@ -236,17 +236,16 @@ pub(super) async fn act(
     match changed {
         Ok(output) => {
             drawers.used(&session, register.branch, register.id);
-            match output {
-                CashOutput::Counted {
-                    session: counted,
-                    difference,
-                } => use_of::after_count(&state, here, counted, difference),
-                _ => {
-                    let (key, amount) = done;
-                    let said = ok(t.get_with(key, "amount", &amount));
-                    go(&state, here, &address(register.id), said)
-                }
+            if let CashOutput::Counted {
+                session: counted,
+                difference,
+            } = output
+            {
+                return use_of::after_count(&state, here, counted, difference);
             }
+            let (key, amount) = done;
+            let said = ok(t.get_with(key, "amount", &amount));
+            go(&state, here, &address(register.id), said)
         }
         Err(CashError::Refused(refusal)) => {
             let notice = Some(said(t, &refusal));

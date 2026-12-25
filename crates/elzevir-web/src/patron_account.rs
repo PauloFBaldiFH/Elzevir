@@ -178,11 +178,9 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "op" if value == "compensation" => form.kind = Some(PaymentKind::Compensation),
             "op" if value == "credits" => form.use_credits = true,
             "amount" => form.amount = value,
-            // The first option says that the method was not stated.
-            "method" if value.is_empty() => {}
+            // The first option says that the method was not stated, or no register chosen.
+            "method" | "register" if value.is_empty() => {}
             "method" => form.method = Some(PaymentMethodId(value.parse().ok()?)),
-            // The first option says that no register was chosen.
-            "register" if value.is_empty() => {}
             "register" => form.register = Some(CashRegisterId(value.parse().ok()?)),
             "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
             "note" => form.note = value,

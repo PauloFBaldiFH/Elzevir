@@ -118,6 +118,7 @@ pub fn koha_permissions(
     // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
     let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
     let patrons = |code: &str| sub(BORROWERS, code);
+    let settings = || sub(PARAMETERS, "manage_sysprefs");
     let desk = || sub(CIRCULATE, "circulate_remaining_permissions");
     Permission::ALL
         .into_iter()
@@ -137,19 +138,13 @@ pub fn koha_permissions(
                     && sub(PARAMETERS, "manage_transfers")
                     && sub(TOOLS, "edit_calendar")
             }
-            Permission::MoneyPolicy => {
-                sub(PARAMETERS, "manage_circ_rules") && sub(PARAMETERS, "manage_sysprefs")
-            }
+            Permission::MoneyPolicy => sub(PARAMETERS, "manage_circ_rules") && settings(),
             Permission::NoticesPolicy => {
                 sub(TOOLS, "edit_notices") && sub(TOOLS, "edit_notice_status_triggers")
             }
-            Permission::CatalogPolicy => {
-                sub(PARAMETERS, "manage_sysprefs") && sub(PARAMETERS, "manage_classifications")
-            }
+            Permission::CatalogPolicy => settings() && sub(PARAMETERS, "manage_classifications"),
             Permission::CatalogServers => sub(PARAMETERS, "manage_search_targets"),
-            Permission::OpacAppearance | Permission::PrivacyPolicy => {
-                sub(PARAMETERS, "manage_sysprefs")
-            }
+            Permission::OpacAppearance | Permission::PrivacyPolicy => settings(),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::PurchaseSuggestions => sub(SUGGESTIONS, "suggestions_manage"),
