@@ -147,6 +147,7 @@ fn a_renewal_charges_the_fine_of_a_late_loan_and_closes_it_as_koha_does() {
                         send: None,
                         method: None,
                         register: None,
+                        terminal: None,
                     })),
                 )
                 .unwrap();

@@ -74,6 +74,7 @@ impl Library {
                 send: None,
                 method: None,
                 register: None,
+                terminal: None,
             }))
         else {
             panic!("not paid");

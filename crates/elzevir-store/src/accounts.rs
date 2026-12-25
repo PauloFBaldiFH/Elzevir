@@ -431,6 +431,17 @@ fn method_stated(
 ) -> Result<Option<(String, bool)>, CommandFailed<WriteRefusal>> {
     let refused = refused_payment;
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    if let Some(terminal) = &request.terminal
+        && request.kind == PaymentKind::Payment
+    {
+        let method = terminal.method();
+        let is_cash =
+            crate::patron_payment_methods::cash_of(connection, &method).map_err(storage)?;
+        if required.value && is_cash.is_none() {
+            return Err(refused(PayRefusal::UnknownMethod));
+        }
+        return Ok(Some((method, is_cash.unwrap_or(terminal.is_cash()))));
+    }
     Ok(match request.method {
         None if required.value && request.kind == PaymentKind::Payment => {
             return Err(refused(PayRefusal::MethodRequired {
@@ -448,6 +459,64 @@ fn method_stated(
                 .ok_or_else(|| refused(PayRefusal::UnknownMethod))?,
         ),
     })
+}
+
+/// The debits a payment pays first, once its amount is checked: at the desk no more than they
+/// owe, and at a terminal any amount, or no more than the patron's balance (account.md,
+/// items 11 and 56).
+///
+/// Koha: `members/paycollect.pl`; `C4::SIP::ILS::Transaction::FeePayment::pay`.
+fn chosen_debits(
+    connection: &Connection,
+    request: &PaymentRequest,
+) -> Result<Vec<(i64, Money)>, CommandFailed<WriteRefusal>> {
+    let refused = refused_payment;
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let unknown = || refused(PayRefusal::UnknownLine);
+    let Some(terminal) = &request.terminal else {
+        let chosen = owing(connection, request.patron, &request.lines)
+            .map_err(storage)?
+            .ok_or_else(unknown)?;
+        let due = Money(chosen.iter().map(|(_, owed)| owed.0).sum());
+        check_payment(request.amount, due).map_err(|error| refused(error.into()))?;
+        return Ok(chosen);
+    };
+    let due = if terminal.keeps_excess {
+        request.amount
+    } else {
+        balance(connection, request.patron).map_err(storage)?
+    };
+    check_payment(request.amount, due).map_err(|error| refused(error.into()))?;
+    let mut chosen = owing(connection, request.patron, &[])
+        .map_err(storage)?
+        .unwrap_or_default();
+    if request.lines.is_empty() {
+        return Ok(chosen);
+    }
+    // A charge paid meanwhile takes nothing, and the money goes on to the others.
+    for line in &request.lines {
+        let theirs = connection
+            .query_row(
+                "SELECT 1 FROM account_lines
+                 WHERE id = ?1 AND patron_id = ?2 AND debit_type IS NOT NULL",
+                params![line.0, request.patron.0],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(storage)?;
+        theirs.ok_or_else(unknown)?;
+    }
+    chosen.retain(|(id, _)| request.lines.contains(&AccountLineId(*id)));
+    Ok(chosen)
+}
+
+/// What the patron owes less the credits waiting, negative when they have credit.
+fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Result<Money> {
+    connection.query_row(
+        "SELECT coalesce(sum(outstanding), 0) FROM account_lines WHERE patron_id = ?1",
+        [patron.0],
+        |row| Ok(Money(row.get(0)?)),
+    )
 }
 
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
@@ -502,11 +571,7 @@ pub(crate) fn receive_payment(
     } else {
         None
     };
-    let chosen = owing(connection, request.patron, &request.lines)
-        .map_err(storage)?
-        .ok_or_else(|| refused(PayRefusal::UnknownLine))?;
-    let due = Money(chosen.iter().map(|(_, owed)| owed.0).sum());
-    check_payment(request.amount, due).map_err(|error| refused(error.into()))?;
+    let chosen = chosen_debits(connection, request)?;
     let at = request.at.to_string();
     connection
         .execute(

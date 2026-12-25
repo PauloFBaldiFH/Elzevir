@@ -466,6 +466,7 @@ fn credit(
             method: None,
             send: None,
             register: None,
+            terminal: None,
         }),
     ) else {
         panic!("the {kind:?} failed");
