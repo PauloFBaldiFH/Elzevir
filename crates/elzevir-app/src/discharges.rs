@@ -429,7 +429,11 @@ pub trait Discharges: Send + Sync {
     /// # Errors
     ///
     /// When storage fails.
-    fn class_preview(&self, cards: &[String]) -> Result<ClassPreview, CirculationDeskError>;
+    fn class_preview(
+        &self,
+        actor: StaffId,
+        cards: &[String],
+    ) -> Result<ClassPreview, CirculationDeskError>;
 
     /// The classes, the newest first: `page`, from 1, of
     /// [`BATCH_PAGE`](crate::patron_batches::BATCH_PAGE); and how many there are.

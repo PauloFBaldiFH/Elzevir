@@ -28,7 +28,7 @@
       <th scope="col">{{ t.get("discharge-class-paper") }}</th>
     </tr></thead>
     <tbody>{% for statement in statements %}
-      <tr><td><a href="{{ statement.patron.url }}">{{ statement.patron.name }}</a></td><td>{{ statement.patron.cardnumber }}</td><td>{% if statement.reversed %}{{ t.get("discharge-class-is-reversed") }}{% else if let Some(url) = statement.paper %}<a href="{{ url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("discharge-class-print-of", "name", statement.patron.name) }}">{{ t.get("discharges-print") }}</a>{% endif %}</td></tr>{% endfor %}
+      <tr><td>{% if let Some(url) = statement.patron.url %}<a href="{{ url }}">{{ statement.patron.name }}</a>{% else %}{{ statement.patron.name }}{% endif %}</td><td>{{ statement.patron.cardnumber }}</td><td>{% if statement.reversed %}{{ t.get("discharge-class-is-reversed") }}{% else if let Some(url) = statement.paper %}<a href="{{ url }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("discharge-class-print-of", "name", statement.patron.name) }}">{{ t.get("discharges-print") }}</a>{% endif %}</td></tr>{% endfor %}
     </tbody>
   </table>
   {% include "patron_batch_pages.html" %}
