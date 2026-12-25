@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Which branch supplies the rule (docs/specs/circulation/branch-rules.md).
+//!
+//! In a network an Item, its patron and the desk may be of three branches, each with its own
+//! rules. The network chooses whose rules decide, and every channel asks this module, so the
+//! desk, the OPAC, the API and SIP2 get one answer. With one branch every choice gives the
+//! same one.
+
+use crate::catalog::BranchId;
+
+/// The two branches of an Item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemPlaces {
+    /// The branch it belongs to.
+    pub home: BranchId,
+    /// The branch it is at, or was at when it was lent.
+    pub holding: BranchId,
+}
+
+/// Which of the two branches of an Item stands for it (Koha: `HomeOrHoldingBranch`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ItemBranch {
+    /// The one it belongs to.
+    Home,
+    /// The one it is at.
+    #[default]
+    Holding,
+}
+
+impl ItemPlaces {
+    /// The branch that stands for the Item.
+    #[must_use]
+    pub const fn branch(self, which: ItemBranch) -> BranchId {
+        match which {
+            ItemBranch::Home => self.home,
+            ItemBranch::Holding => self.holding,
+        }
+    }
+}
+
+/// Whose rules decide a loan (Koha: `CircControl`) or what a lost Item costs (Koha:
+/// `LostChargesControl`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LoanRules {
+    /// Those of the Item's branch (Koha: `ItemHomeLibrary`, whatever its name says).
+    #[default]
+    Item,
+    /// Those of the patron's branch.
+    Patron,
+    /// Those of the branch of the desk (Koha: `PickupLibrary`).
+    Desk,
+}
+
+/// Whose rules decide a hold (Koha: `ReservesControlBranch`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HoldRules {
+    /// Those of the patron's branch.
+    #[default]
+    Patron,
+    /// Those of the branch the Item belongs to.
+    ItemHome,
+}
+
+/// Whose rules say where a returned Item goes (Koha: `CircControlReturnsBranch`) or what a
+/// found Item gives back (Koha: `RefundLostOnReturnControl`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReturnRules {
+    /// Those of the branch the Item belongs to.
+    ItemHome,
+    /// Those of the branch the Item is at.
+    ItemHolding,
+    /// Those of the branch that takes the return.
+    Desk,
+}
+
+/// At which branch a loan may be returned (Koha: `AllowReturnToBranch`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReturnAt {
+    /// At any.
+    #[default]
+    Anywhere,
+    /// Only at the one the Item belongs to.
+    Home,
+    /// Only at the one the Item is at.
+    Holding,
+    /// Only at one of the two.
+    HomeOrHolding,
+}
+
+/// The branch a renewal without a desk is counted for (Koha: `OpacRenewalBranch` and
+/// `RESTAPIRenewalBranch`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RenewalCounted {
+    /// None: only the channel is known.
+    #[default]
+    Channel,
+    /// The one the Item belongs to.
+    ItemHome,
+    /// The patron's.
+    Patron,
+    /// The one that lent the Item.
+    Loan,
+    /// The one of the account that asks, which only the API has.
+    Account,
+}
+
+/// The branches of what is about to happen to an Item and a patron.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Places {
+    /// The Item's.
+    pub item: ItemPlaces,
+    /// The patron's.
+    pub patron: BranchId,
+    /// The one of who is signed in, the patron's own in the OPAC; `None` for a job of the
+    /// server.
+    pub desk: Option<BranchId>,
+}
+
+impl LoanRules {
+    /// The branch whose rules decide a checkout, a renewal or a suspension at `at`. Without
+    /// a desk, the Item's.
+    ///
+    /// Koha: `C4::Circulation::_GetCircControlBranch`.
+    #[must_use]
+    pub const fn now(self, item: ItemBranch, at: &Places) -> BranchId {
+        match (self, at.desk) {
+            (Self::Patron, _) => at.patron,
+            (Self::Desk, Some(desk)) => desk,
+            (Self::Item, _) | (Self::Desk, None) => at.item.branch(item),
+        }
+    }
+
+    /// The branch a loan in progress belongs to: the one whose rules fine it, and whose
+    /// limit it counts against. `lent_at` is the branch that lent the Item, which a desk
+    /// elsewhere does not change.
+    ///
+    /// Koha: `C4::Circulation::_CalculateAndUpdateFine` and the loans that
+    /// `C4::Circulation::TooMany` counts.
+    #[must_use]
+    pub const fn of_loan(
+        self,
+        item: ItemBranch,
+        places: ItemPlaces,
+        patron: BranchId,
+        lent_at: BranchId,
+    ) -> BranchId {
+        match self {
+            Self::Item => places.branch(item),
+            Self::Patron => patron,
+            Self::Desk => lent_at,
+        }
+    }
+
+    /// The branch whose rules charge a lost Item, and the one of the charge. `None` is no
+    /// branch: only the rules for every branch apply.
+    ///
+    /// Koha: `C4::Accounts::chargelostitem`.
+    #[must_use]
+    pub const fn of_loss(self, item: ItemBranch, at: &Places) -> Option<BranchId> {
+        match self {
+            Self::Item => Some(at.item.branch(item)),
+            Self::Patron => Some(at.patron),
+            Self::Desk => at.desk,
+        }
+    }
+}
+
+impl HoldRules {
+    /// The branch whose rules decide a hold of a patron of `patron` on an Item of `home`.
+    ///
+    /// Koha: `Koha::Policy::Holds::holds_control_library`.
+    #[must_use]
+    pub const fn branch(self, home: BranchId, patron: BranchId) -> BranchId {
+        match self {
+            Self::Patron => patron,
+            Self::ItemHome => home,
+        }
+    }
+
+    /// Whether a hold the patron already has counts against the limit of a new one, whose
+    /// Item belongs to `home`. `held` is where the Item of the earlier hold belongs, `None`
+    /// for a hold of any Item, which counts everywhere.
+    ///
+    /// Koha: `C4::Reserves::CanItemBeReserved`.
+    #[must_use]
+    pub fn counts(self, home: BranchId, held: Option<BranchId>) -> bool {
+        match self {
+            Self::Patron => true,
+            Self::ItemHome => held.is_none_or(|held| held == home),
+        }
+    }
+}
+
+impl ReturnRules {
+    /// The branch whose rules decide what happens to an Item returned at `desk`. Without a
+    /// desk, the one the Item belongs to.
+    ///
+    /// Koha: `Koha::CirculationRules::get_return_branch_policy` and `get_lostreturn_policy`.
+    #[must_use]
+    pub const fn branch(self, item: ItemPlaces, desk: Option<BranchId>) -> BranchId {
+        match (self, desk) {
+            (Self::ItemHolding, _) => item.holding,
+            (Self::Desk, Some(desk)) => desk,
+            (Self::ItemHome, _) | (Self::Desk, None) => item.home,
+        }
+    }
+}
+
+impl ReturnAt {
+    /// The branch to take the Item to instead, when `desk` may not take its return.
+    ///
+    /// Koha: `C4::Circulation::CanBookBeReturned`.
+    #[must_use]
+    pub fn refused(self, item: ItemPlaces, desk: BranchId) -> Option<BranchId> {
+        let right = match self {
+            Self::Anywhere => return None,
+            Self::HomeOrHolding if desk == item.holding => return None,
+            Self::Home | Self::HomeOrHolding => item.home,
+            Self::Holding => item.holding,
+        };
+        (desk != right).then_some(right)
+    }
+}
+
+impl RenewalCounted {
+    /// The branch a renewal is counted for: `lent_at` lent the Item and `account` is the
+    /// branch of the account that asks.
+    ///
+    /// Koha: `Koha::Item::renewal_branchcode`.
+    #[must_use]
+    pub const fn branch(
+        self,
+        home: BranchId,
+        patron: BranchId,
+        lent_at: BranchId,
+        account: Option<BranchId>,
+    ) -> Option<BranchId> {
+        match self {
+            Self::Channel => None,
+            Self::ItemHome => Some(home),
+            Self::Patron => Some(patron),
+            Self::Loan => Some(lent_at),
+            Self::Account => account,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "rule_branch_oracle.rs"]
+mod oracle;

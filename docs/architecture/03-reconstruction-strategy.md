@@ -1064,7 +1064,7 @@ Koha migration, pull request slices and lane, card by card:
 | # | Koha migration | Pull requests | Lane |
 |---|---|---|---|
 | `R-02` | `view_borrower_infos_from_any_libraries` and nine preferences, among them `IndependentBranches`, which arrives on when Koha had it on | 3: the permission and one rule for "whom this operator may see"; pending work and lists by branch; the network's choices and the switch | N |
-| `R-03` | Eleven preferences, among them `CircControl`, `HomeOrHoldingBranch` and `ReservesControlBranch` | 6: scenarios; checkout and renewal; holds; check-in, return branch and account; exceptions by level, with the screen; the switch | N |
+| `R-03` | Eleven preferences, among them `CircControl`, `HomeOrHoldingBranch` and `ReservesControlBranch` | 6: scenarios, with the function that decides ([spec](../specs/circulation/branch-rules.md)); checkout and renewal; holds; check-in, return branch and account; exceptions by level, with the screen; the switch | N |
 | `R-04` | `StaticHoldsQueueWeight` becomes the network's order, with five more preferences; Koha's computed queue does not come | 6: the function and its comparison with Koha; migration, effect and list; "not found" and the order; shipment and receipt; pending work, patron record and OPAC; the switch and the measure | N |
 | `R-05` | `library_groups`, notice texts by branch and ten preferences | 6: groups, with the scenario of the local group; notices and receipts; the OPAC by branch; coordination; the order by branch; the switch | N |
 
