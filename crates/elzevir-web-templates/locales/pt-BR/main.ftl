@@ -345,6 +345,10 @@ hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
 }
+hub-pending-discharge-requests = { $count ->
+    [one] 1 pedido de nada consta
+   *[other] { $count } pedidos de nada consta
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
@@ -1730,6 +1734,9 @@ choice-lost-status-when-writeoff-search = perdido, abono, abonado, situação, n
 choice-group-discharges = Nada consta
 choice-use-discharge = A biblioteca emite a declaração de que o leitor nada deve?
 choice-use-discharge-search = nada consta, quitação, declaração, certidão, débito, desligamento, useDischarge
+choice-discharge-on-date-at-once = A declaração "na data" pedida pelo leitor sai na hora, sem esperar uma pessoa?
+choice-discharge-on-date-at-once-search = nada consta, quitação, pedido, automática, na hora, conta
+choice-discharge-on-date-at-once-no-origin = O Koha não tem preferência para isto: lá todo pedido espera uma pessoa.
 choice-group-return-claims = Devoluções que o leitor alega
 choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
 choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
@@ -5363,6 +5370,9 @@ trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leit
 trail-circ-issue-discharge = Declaração de nada consta emitida, na data
 trail-circ-close-with-discharge = Declaração de nada consta emitida, com o cadastro encerrado
 trail-circ-reverse-discharge = Declaração de nada consta estornada
+trail-circ-ask-discharge = Declaração de nada consta pedida
+trail-circ-withdraw-discharge-request = Pedido de nada consta retirado pelo leitor
+trail-circ-decline-discharge-request = Pedido de nada consta recusado
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -6024,6 +6034,72 @@ discharge-paper-on-date = Declaramos que { $name } não tinha, em { $date }, emp
 discharge-paper-closing = Declaramos que { $name } não tinha, em { $date }, empréstimos nem débitos com esta biblioteca, e que a sua inscrição foi encerrada nesse dia.
 discharge-paper-issued = Emitida em { $date }.
 discharge-paper-id-number = CPF: { $number }
+discharge-paper-check = Confira esta declaração em { $address }
+discharge-paper-check-on-site = Confira esta declaração no site da biblioteca, em /nada-consta
+discharges-asked-by-patron = Pedida pelo leitor em { $date }
+discharges-asked-at-desk-by = Registrada no balcão por { $login } em { $date }
+discharges-asked-at-desk = Registrada no balcão em { $date }
+discharges-asked = Pedido registrado. Quem emite a declaração responde.
+discharges-asked-already = O leitor já tem um pedido aguardando, feito em { $date }. Nada mudou.
+discharges-not-waiting = Este pedido não está mais aguardando: o leitor desistiu, ou outro balcão já respondeu.
+discharges-request-title = Pedido aguardando
+discharges-request-hint = Emitir abaixo a declaração pedida responde ao pedido. Se ela não puder ser emitida, recuse.
+discharges-request-waits = Quem emite a declaração responde.
+discharges-decline-reason = Motivo da recusa (o leitor vai ler)
+discharges-decline = Recusar o pedido
+discharges-declined = Pedido recusado. O leitor lê o motivo na conta dele.
+discharges-ask-title = Pedir a declaração
+discharges-ask-hint = A sua conta não emite a declaração. Registre o pedido em nome do leitor, e quem emite responde.
+discharges-ask-kind = Qual declaração
+discharges-ask-closing-hint = O leitor está deixando a biblioteca. Quando ela for emitida, as reservas são canceladas e o cadastro é encerrado.
+discharges-ask = Registrar o pedido
+discharge-requests-title = Pedidos de nada consta
+discharge-requests-hint = Os leitores que pediram a declaração de que nada devem, do pedido mais antigo para o mais novo. Abra o leitor para emitir a declaração ou recusar o pedido.
+discharge-requests-none = Nenhum pedido aguardando.
+discharge-requests-range = Pedidos { $first } a { $last } de { $total }
+discharge-requests-kind = Declaração
+discharge-requests-asked = Pedido
+discharge-requests-ready = Nada. Já pode ser emitida.
+opac-discharge-title = Nada consta
+opac-discharge-intro = Uma declaração da biblioteca de que você não tem empréstimos e nada deve.
+opac-discharge-closed = O seu cadastro foi encerrado em { $date }, com a declaração de nada consta. Se você está voltando à biblioteca, fale com a equipe no balcão.
+opac-discharge-waiting = Você pediu a declaração "{ $kind }" em { $date }. O pedido aguarda a resposta da biblioteca.
+opac-discharge-withdraw = Desistir do pedido
+opac-discharge-withdrawn = Você desistiu do pedido.
+opac-discharge-declined = Em { $date } a biblioteca recusou o seu pedido da declaração "{ $kind }" por este motivo:
+opac-discharge-stopped = A biblioteca só emite a declaração para quem não tem empréstimo nem débito. O que impede agora:
+opac-discharge-stopped-next = Devolva os exemplares e pague o débito na biblioteca, e depois peça aqui. Veja os detalhes em
+opac-discharge-on-date = Na data
+opac-discharge-on-date-hint = Para rematrícula, renovação de bolsa ou processo administrativo. Diz que hoje você não tem empréstimos e nada deve. Você continua usando a biblioteca.
+opac-discharge-ask-on-date = Pedir a declaração na data
+opac-discharge-closing = Encerramento
+opac-discharge-closing-hint = Para quem está de saída: formatura, transferência, mudança. Quando a biblioteca emitir, as suas reservas são canceladas, a sua inscrição termina e você não pega mais emprestado.
+opac-discharge-closing-confirm = Estou deixando a biblioteca
+opac-discharge-ask-closing = Pedir a declaração de encerramento
+opac-discharge-closing-unconfirmed = Nada foi pedido. Para pedir a declaração de encerramento, marque "Estou deixando a biblioteca" e envie de novo.
+opac-discharge-asked = O seu pedido foi enviado à biblioteca.
+opac-discharge-issued-now = A sua declaração foi emitida. Imprima abaixo.
+opac-discharge-asked-already = Você já tem um pedido aguardando, feito em { $date }. Nada mudou.
+opac-discharge-refused = O pedido não foi enviado: você tem empréstimo ou débito. Veja abaixo o que impede.
+opac-discharge-not-offered = A biblioteca não emite a declaração por aqui no momento. Pergunte no balcão.
+opac-discharge-not-waiting = Este pedido não está mais aguardando: a biblioteca já respondeu, ou você desistiu dele.
+opac-discharge-reversed = A biblioteca estornou esta declaração em { $date }, e o código não vale mais.
+discharge-check-title = Conferir uma declaração de nada consta
+discharge-check-hint = Digite o código impresso no pé da declaração: 16 letras e números.
+discharge-check-code = Código
+discharge-check-do = Conferir
+discharge-check-confirmed = Confirmada.
+discharge-check-on-date = Em { $date }, este leitor não tinha empréstimos nem débitos com a biblioteca.
+discharge-check-closing = Em { $date }, este leitor não tinha empréstimos nem débitos com a biblioteca, e a inscrição dele foi encerrada.
+discharge-check-initials = Iniciais do nome
+discharge-check-branch = Biblioteca
+discharge-check-compare = Compare as iniciais, a data e a biblioteca com o papel que você recebeu.
+discharge-check-not-confirmed = Não confirmada.
+discharge-check-not-confirmed-next = Compare o código com o papel e tente de novo. Se ainda assim não confirmar, fale com a biblioteca que emitiu.
+discharge-check-wait = Muitos códigos não foram confirmados. Aguarde { $minutes ->
+    [one] 1 minuto
+   *[other] { $minutes } minutos
+} e tente de novo.
 claims-list-title = Livros a procurar que leitores dizem ter devolvido
 claims-list-intro = Livros emprestados que um leitor diz já ter devolvido. Estão na ordem das estantes, e nenhum leitor é nomeado.
 claims-list-intro-branch = Livros emprestados que um leitor diz já ter devolvido e que deveriam estar em { $branch }. Estão na ordem das estantes, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.

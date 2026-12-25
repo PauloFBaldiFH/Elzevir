@@ -113,6 +113,8 @@ pub(crate) enum Count {
     DetailRequests,
     /// Patrons: requests to erase data.
     ErasureRequests,
+    /// Patrons: requests for the statement that a patron owes nothing.
+    DischargeRequests,
     /// Patrons: enrolments of the active branch about to end.
     EnrolmentsEnding,
     /// Patrons: those of the active branch over the ages of a category that has a next one.

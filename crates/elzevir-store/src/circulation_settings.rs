@@ -1364,6 +1364,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
         ChoiceKey::UseDischarge => "use_discharge",
+        ChoiceKey::DischargeOnDateAtOnce => "discharge_on_date_at_once",
         ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
