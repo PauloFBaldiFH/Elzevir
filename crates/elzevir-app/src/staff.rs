@@ -146,6 +146,11 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.view_checkout_history` and `view_holds_history` permissions.
     PatronPrivacy,
+    /// May run the reports of the institution, without writing any (docs/specs/operations/
+    /// reports.md, "Running apart from creating"). The Studio runs them as well.
+    ///
+    /// Koha: the `reports.execute_reports` permission.
+    RunReports,
     /// May design and preview reports on the institution-wide inventory projection.
     ReportStudio,
     /// May enter analytical SQL in the inventory studio.
@@ -357,7 +362,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 69] = [
+    pub const ALL: [Self; 70] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -415,6 +420,7 @@ impl Permission {
         Self::MergePatrons,
         Self::AnonymizePatrons,
         Self::PatronPrivacy,
+        Self::RunReports,
         Self::ReportStudio,
         Self::ReportSql,
         Self::ReportExport,
@@ -466,6 +472,7 @@ impl Permission {
             Self::MergePatrons => "merge_patrons",
             Self::AnonymizePatrons => "anonymize_patrons",
             Self::PatronPrivacy => "patron_privacy",
+            Self::RunReports => "run_reports",
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
@@ -542,6 +549,7 @@ impl Permission {
             "merge_patrons" => Some(Self::MergePatrons),
             "anonymize_patrons" => Some(Self::AnonymizePatrons),
             "patron_privacy" => Some(Self::PatronPrivacy),
+            "run_reports" => Some(Self::RunReports),
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),

@@ -1872,9 +1872,9 @@ pub(crate) static SCREENS: &[Screen] = &[
         name_key: "studio-run-report",
         hub: "reports",
         kind: "operation",
-        from: Some("/equipe/relatorios/estudio"),
+        from: Some("/equipe/relatorios/instituicao"),
         words: &[],
-        allowed: crate::report_studio::uses_studio,
+        allowed: crate::report_studio::runs_reports,
     },
     Screen {
         route: "/equipe/relatorios/estudio/{id}/historico",
@@ -1910,7 +1910,7 @@ pub(crate) static SCREENS: &[Screen] = &[
         kind: "worklist",
         from: None,
         words: &[],
-        allowed: crate::report_studio::uses_studio,
+        allowed: crate::report_studio::runs_reports,
     },
     Screen {
         route: "/equipe/relatorios/instituicao/grupos",
@@ -2086,6 +2086,15 @@ pub(crate) static SCREENS: &[Screen] = &[
     Screen {
         route: "/equipe/aquisicao/cestas/{id}/linhas/arquivo",
         name_key: "order-file-title",
+        hub: "acquisitions",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
+        route: "/equipe/aquisicao/cestas/{id}/planilha/trazer",
+        name_key: "order-sheet-back-title",
         hub: "acquisitions",
         kind: "operation",
         from: None,
