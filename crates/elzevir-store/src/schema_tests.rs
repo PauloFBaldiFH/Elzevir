@@ -1961,6 +1961,38 @@ fn the_migration_of_the_full_text_keeps_what_was_chosen_when_it_runs_again() {
     assert_eq!(kept(&connection)[4].as_deref(), Some("serial"));
 }
 
+#[test]
+fn the_migration_of_the_cash_registers_marks_what_is_named_cash_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (CASH_REGISTERS_VERSION - 1, CASH_REGISTERS_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "DELETE FROM patron_payment_methods;
+             INSERT INTO patron_payment_methods (name) VALUES ('Dinheiro'), ('Card');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let cash = |connection: &Connection| -> Vec<(String, bool)> {
+        connection
+            .prepare("SELECT name, is_cash FROM patron_payment_methods ORDER BY name")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let marked = [("Card".to_owned(), false), ("Dinheiro".to_owned(), true)];
+    assert_eq!(cash(&connection), marked);
+    // What the library unmarked stays so.
+    connection
+        .execute("UPDATE patron_payment_methods SET is_cash = 0", [])
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert!(cash(&connection).iter().all(|(_, is_cash)| !is_cash));
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.
