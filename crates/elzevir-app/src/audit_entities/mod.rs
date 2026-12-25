@@ -23,7 +23,7 @@ macro_rules! as_variant {
 mod accounts;
 mod families;
 
-use elzevir_domain::catalog::PolicyId;
+use elzevir_domain::catalog::{ItemId, PolicyId};
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -943,10 +943,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         }),
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
-            Touches::default()
-                .id(E::Patron, patron.0)
-                .id(E::Item, item.0)
-                .or(Untouched::Run)
+            patron_and_item(patron, item)
         }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
@@ -954,6 +951,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
         CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
         CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
+        CirculationCommand::ChangeNoRenewal(change) => rules_of(change.policy()),
+        CirculationCommand::ChangeShelfRule(change) => Touches::default()
+            .id(E::CirculationRules, RULES)
+            .id(E::Branch, change.branch().0)
+            .or(Untouched::Run),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
@@ -977,10 +979,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SuspendHold(request) => own_hold(request.patron, request.hold),
         CirculationCommand::ChangeHoldPickup(change) => own_hold(change.patron, change.hold),
         CirculationCommand::LoanNote(command) => match command.audited() {
-            Some((patron, item)) => Touches::default()
-                .id(E::Patron, patron.0)
-                .id(E::Item, item.0)
-                .or(Untouched::Run),
+            Some((patron, item)) => patron_and_item(patron, item),
             None => marked_notes(output),
         },
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
@@ -1014,6 +1013,14 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
     }
+}
+
+/// The patron and the Item of what was written about a loan.
+fn patron_and_item(patron: PatronId, item: ItemId) -> Touched {
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .id(AuditEntity::Item, item.0)
+        .or(Untouched::Run)
 }
 
 /// The circulation rules, and the item policy a rule is about.

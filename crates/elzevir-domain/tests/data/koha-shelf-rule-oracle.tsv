@@ -1,0 +1,158 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/shelf_rule.pl
+# moment	rules	location	permanent	location after	permanent after
+in	none	-	-	-	-
+in	none	A	A	A	A
+in	none	B	B	B	B
+in	none	CART	A	CART	A
+in	none	CART	-	CART	-
+in	none	PROC	A	PROC	A
+in	_ALL_: CART	-	-	CART	-
+in	_ALL_: CART	A	A	CART	A
+in	_ALL_: CART	B	B	CART	B
+in	_ALL_: CART	CART	A	CART	A
+in	_ALL_: CART	CART	-	CART	-
+in	_ALL_: CART	PROC	A	CART	A
+in	_ALL_: _BLANK_	-	-	-	-
+in	_ALL_: _BLANK_	A	A	-	-
+in	_ALL_: _BLANK_	B	B	-	-
+in	_ALL_: _BLANK_	CART	A	-	-
+in	_ALL_: _BLANK_	CART	-	-	-
+in	_ALL_: _BLANK_	PROC	A	-	-
+in	_ALL_: _PERM_	-	-	-	-
+in	_ALL_: _PERM_	A	A	A	A
+in	_ALL_: _PERM_	B	B	B	B
+in	_ALL_: _PERM_	CART	A	A	A
+in	_ALL_: _PERM_	CART	-	-	-
+in	_ALL_: _PERM_	PROC	A	A	A
+in	A: B	-	-	-	-
+in	A: B	A	A	B	B
+in	A: B	B	B	B	B
+in	A: B	CART	A	CART	A
+in	A: B	CART	-	CART	-
+in	A: B	PROC	A	PROC	A
+in	A: _BLANK_	-	-	-	-
+in	A: _BLANK_	A	A	-	-
+in	A: _BLANK_	B	B	B	B
+in	A: _BLANK_	CART	A	CART	A
+in	A: _BLANK_	CART	-	CART	-
+in	A: _BLANK_	PROC	A	PROC	A
+in	_BLANK_: A	-	-	A	A
+in	_BLANK_: A	A	A	A	A
+in	_BLANK_: A	B	B	B	B
+in	_BLANK_: A	CART	A	CART	A
+in	_BLANK_: A	CART	-	CART	-
+in	_BLANK_: A	PROC	A	PROC	A
+in	CART: _PERM_	-	-	-	-
+in	CART: _PERM_	A	A	A	A
+in	CART: _PERM_	B	B	B	B
+in	CART: _PERM_	CART	A	A	A
+in	CART: _PERM_	CART	-	-	-
+in	CART: _PERM_	PROC	A	PROC	A
+in	PROC: _PERM_	-	-	-	-
+in	PROC: _PERM_	A	A	A	A
+in	PROC: _PERM_	B	B	B	B
+in	PROC: _PERM_	CART	A	CART	A
+in	PROC: _PERM_	CART	-	CART	-
+in	PROC: _PERM_	PROC	A	A	A
+in	A: CART	-	-	-	-
+in	A: CART	A	A	CART	A
+in	A: CART	B	B	B	B
+in	A: CART	CART	A	CART	A
+in	A: CART	CART	-	CART	-
+in	A: CART	PROC	A	PROC	A
+in	_BLANK_: PROC	-	-	PROC	-
+in	_BLANK_: PROC	A	A	A	A
+in	_BLANK_: PROC	B	B	B	B
+in	_BLANK_: PROC	CART	A	CART	A
+in	_BLANK_: PROC	CART	-	CART	-
+in	_BLANK_: PROC	PROC	A	PROC	A
+in	A: B;B: A	-	-	-	-
+in	A: B;B: A	A	A	B	B
+in	A: B;B: A	B	B	A	A
+in	A: B;B: A	CART	A	CART	A
+in	A: B;B: A	CART	-	CART	-
+in	A: B;B: A	PROC	A	PROC	A
+in	_ALL_: B;A: _BLANK_	-	-	B	B
+in	_ALL_: B;A: _BLANK_	A	A	B	B
+in	_ALL_: B;A: _BLANK_	B	B	B	B
+in	_ALL_: B;A: _BLANK_	CART	A	B	B
+in	_ALL_: B;A: _BLANK_	CART	-	B	B
+in	_ALL_: B;A: _BLANK_	PROC	A	B	B
+out	none	-	-	-	-
+out	none	A	A	A	A
+out	none	B	B	B	B
+out	none	CART	A	A	A
+out	none	CART	-	-	-
+out	none	PROC	A	PROC	A
+out	_ALL_: CART	-	-	CART	-
+out	_ALL_: CART	A	A	CART	A
+out	_ALL_: CART	B	B	CART	B
+out	_ALL_: CART	CART	A	A	A
+out	_ALL_: CART	CART	-	-	-
+out	_ALL_: CART	PROC	A	CART	A
+out	_ALL_: _BLANK_	-	-	-	-
+out	_ALL_: _BLANK_	A	A	-	-
+out	_ALL_: _BLANK_	B	B	-	-
+out	_ALL_: _BLANK_	CART	A	-	-
+out	_ALL_: _BLANK_	CART	-	-	-
+out	_ALL_: _BLANK_	PROC	A	-	-
+out	_ALL_: _PERM_	-	-	-	-
+out	_ALL_: _PERM_	A	A	A	A
+out	_ALL_: _PERM_	B	B	B	B
+out	_ALL_: _PERM_	CART	A	A	A
+out	_ALL_: _PERM_	CART	-	-	-
+out	_ALL_: _PERM_	PROC	A	A	A
+out	A: B	-	-	-	-
+out	A: B	A	A	B	B
+out	A: B	B	B	B	B
+out	A: B	CART	A	A	A
+out	A: B	CART	-	-	-
+out	A: B	PROC	A	PROC	A
+out	A: _BLANK_	-	-	-	-
+out	A: _BLANK_	A	A	-	-
+out	A: _BLANK_	B	B	B	B
+out	A: _BLANK_	CART	A	A	A
+out	A: _BLANK_	CART	-	-	-
+out	A: _BLANK_	PROC	A	PROC	A
+out	_BLANK_: A	-	-	A	A
+out	_BLANK_: A	A	A	A	A
+out	_BLANK_: A	B	B	B	B
+out	_BLANK_: A	CART	A	A	A
+out	_BLANK_: A	CART	-	-	-
+out	_BLANK_: A	PROC	A	PROC	A
+out	CART: _PERM_	-	-	-	-
+out	CART: _PERM_	A	A	A	A
+out	CART: _PERM_	B	B	B	B
+out	CART: _PERM_	CART	A	A	A
+out	CART: _PERM_	CART	-	-	-
+out	CART: _PERM_	PROC	A	PROC	A
+out	PROC: _PERM_	-	-	-	-
+out	PROC: _PERM_	A	A	A	A
+out	PROC: _PERM_	B	B	B	B
+out	PROC: _PERM_	CART	A	A	A
+out	PROC: _PERM_	CART	-	-	-
+out	PROC: _PERM_	PROC	A	A	A
+out	A: CART	-	-	-	-
+out	A: CART	A	A	CART	A
+out	A: CART	B	B	B	B
+out	A: CART	CART	A	A	A
+out	A: CART	CART	-	-	-
+out	A: CART	PROC	A	PROC	A
+out	_BLANK_: PROC	-	-	PROC	-
+out	_BLANK_: PROC	A	A	A	A
+out	_BLANK_: PROC	B	B	B	B
+out	_BLANK_: PROC	CART	A	A	A
+out	_BLANK_: PROC	CART	-	-	-
+out	_BLANK_: PROC	PROC	A	PROC	A
+out	A: B;B: A	-	-	-	-
+out	A: B;B: A	A	A	B	B
+out	A: B;B: A	B	B	A	A
+out	A: B;B: A	CART	A	A	A
+out	A: B;B: A	CART	-	-	-
+out	A: B;B: A	PROC	A	PROC	A
+out	_ALL_: B;A: _BLANK_	-	-	B	B
+out	_ALL_: B;A: _BLANK_	A	A	B	B
+out	_ALL_: B;A: _BLANK_	B	B	B	B
+out	_ALL_: B;A: _BLANK_	CART	A	B	B
+out	_ALL_: B;A: _BLANK_	CART	-	B	B
+out	_ALL_: B;A: _BLANK_	PROC	A	B	B

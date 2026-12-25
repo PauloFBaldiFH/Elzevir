@@ -36,13 +36,23 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaStatusesMigrated) -> String {
         "item status names: {} migrated ({} with their number, for a name another number \
          has), {} already named, {} left out for a taken name, {} outside 1 to 99 or \
          unnamed\n\
-         item status dates: {} Items dated, {} Items not found\n",
+         item status dates: {} Items dated, {} Items not found\n\
+         location of an item that passes the desk: {} rules set by branch, {} lines that \
+         could not be read, {} Items in a location they only pass through\n\
+         items whose loans are not renewed: {} conditions, {} with a code the library does not \
+         have, {} lines that could not be read or name another column\n",
         done.names,
         done.names_numbered,
         done.names_existing,
         done.names_taken,
         plan.status_names_left,
         done.dates,
-        done.items_left
+        done.items_left,
+        done.shelf_rules,
+        plan.shelf_rules_left,
+        done.in_passing,
+        done.no_renewals,
+        done.no_renewals_unknown,
+        plan.no_renewals_left
     )
 }

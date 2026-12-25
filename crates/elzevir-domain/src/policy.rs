@@ -228,6 +228,8 @@ pub struct CirculationRow {
     pub holds_for_later_day: Option<bool>,
     /// `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`).
     pub patron_hold_notes: Option<bool>,
+    /// `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`).
+    pub terminal_holds_wait: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -478,6 +480,7 @@ impl CirculationRow {
         default_hold_end_unit: None,
         holds_for_later_day: None,
         patron_hold_notes: None,
+        terminal_holds_wait: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -649,6 +652,7 @@ pub struct CirculationPolicy {
     default_hold_end_unit: Resolved<HoldEndUnit>,
     holds_for_later_day: Resolved<bool>,
     patron_hold_notes: Resolved<bool>,
+    terminal_holds_wait: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1401,6 +1405,10 @@ impl CirculationPolicy {
             patron_hold_notes: saved_or_koha(
                 row.saved(row.patron_hold_notes),
                 koha_boolean(ChoiceKey::PatronNotes),
+            ),
+            terminal_holds_wait: saved_or_koha(
+                row.saved(row.terminal_holds_wait),
+                koha_boolean(ChoiceKey::TerminalHoldsWait),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -2412,6 +2420,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_hold_notes(&self) -> Resolved<bool> {
         self.patron_hold_notes
+    }
+
+    /// Whether an Item a hold is waiting for, returned at a self-service terminal, is set
+    /// aside only when the staff read it in (Koha: `HoldsNeedProcessingSIP`, off).
+    #[must_use]
+    pub const fn terminal_holds_wait(&self) -> Resolved<bool> {
+        self.terminal_holds_wait
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).
