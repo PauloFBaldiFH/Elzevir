@@ -554,6 +554,6 @@ mod tests {
         let long = format!("{}.pdf", "ç".repeat(300));
         let cut = document_name(&long);
         assert_eq!(cut.chars().count(), MAX_DOCUMENT_TEXT);
-        assert!(cut.ends_with(".pdf"));
+        assert_eq!(cut.rsplit_once('.').map(|(_, end)| end), Some("pdf"));
     }
 }
