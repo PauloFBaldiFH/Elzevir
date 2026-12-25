@@ -155,7 +155,7 @@ fn same_work(
 }
 
 /// The main entry of the new record, else its first contributor.
-fn main_contributor(record: &NewRecord) -> Option<&str> {
+pub(crate) fn main_contributor(record: &NewRecord) -> Option<&str> {
     record
         .contributions
         .iter()

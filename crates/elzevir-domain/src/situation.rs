@@ -121,7 +121,7 @@ pub fn situation(facts: &SituationFacts, settings: &SituationSettings) -> Vec<Si
         facts.suspended.is_some(),
         false,
         facts.overdue > 0,
-        facts.balance,
+        settings.renewal.debt(facts.balance, facts.owed),
     )
     .err()
     .map(SituationLine::Renewal);

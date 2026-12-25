@@ -640,6 +640,11 @@ pub(crate) async fn draw_header(
     let headers = request.headers().clone();
     let path = request.uri().path().to_owned();
     let posted = request.method() == axum::http::Method::POST;
+    if let Some(kept) =
+        crate::list_views::kept_order(&state, &headers, request.method(), request.uri())
+    {
+        return Redirect::to(&kept).into_response();
+    }
     // A change of branch goes back to the screen; the answer to the header's own form is
     // not one, so it goes home.
     let address = if path == "/equipe/busca" {
@@ -682,6 +687,10 @@ pub(crate) async fn draw_header(
         posted,
     };
     let drawn = short.and_then(|page| with_header(page, &at, &state, &session, around));
+    let drawn = drawn.map(|page| {
+        let listed = crate::list_views::drawn(&page, &address, &state, &session);
+        listed.unwrap_or(page)
+    });
     let Some(page) = drawn else {
         return Response::from_parts(parts, Body::from(bytes));
     };

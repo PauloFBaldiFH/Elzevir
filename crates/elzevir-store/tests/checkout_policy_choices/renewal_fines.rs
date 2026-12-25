@@ -12,7 +12,7 @@ use super::*;
 const ORACLE: &str = include_str!("../data/koha-renewal-fine-oracle.tsv");
 pub(super) const LENT: &str = "2026-11-02T10:00:00-03:00";
 /// When a loan of seven days made on [`LENT`] is due.
-const DUE: &str = "2026-11-09T23:59:00-03:00[America/Sao_Paulo]";
+pub(super) const DUE: &str = "2026-11-09T23:59:00-03:00[America/Sao_Paulo]";
 
 /// The cases of `kind`, field by field.
 fn cases(kind: &str) -> Vec<Vec<&'static str>> {
@@ -58,7 +58,7 @@ pub(super) fn after(due: &Zoned, days: i64) -> Zoned {
 }
 
 /// `0.5` or `2.00` in cents.
-fn cents(amount: &str) -> i64 {
+pub(super) fn cents(amount: &str) -> i64 {
     let (units, hundredths) = amount.split_once('.').unwrap_or((amount, "0"));
     units.parse::<i64>().unwrap() * 100 + format!("{hundredths:0<2}").parse::<i64>().unwrap()
 }
@@ -92,7 +92,7 @@ impl Library {
         }
     }
 
-    fn daily_run(&self, at: Zoned) {
+    pub(super) fn daily_run(&self, at: Zoned) {
         submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::ChargeOverdues { at }),

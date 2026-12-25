@@ -18,15 +18,16 @@
 <p class="vendors-count" role="status">{{ count }}</p>
 {% if !rows.is_empty() %}
 <div class="table-scroll" tabindex="0" role="region" aria-label="{{ t.get("gifts-title") }}">
+<div data-list-choices></div>
 <table class="currency-table vendor-table">
   <thead><tr>
     <th scope="col">{{ t.get("gift-entry") }}</th>
-    <th scope="col">{{ t.get("gift-received-on") }}</th>
-    <th scope="col">{{ t.get("gift-donor") }}</th>
-    <th scope="col">{{ t.get("gift-branch") }}</th>
-    <th scope="col">{{ t.get("gift-copies-waiting") }}</th>
-    <th scope="col">{{ t.get("gift-copies-accepted") }}</th>
-    <th scope="col">{{ t.get("gift-copies-refused") }}</th>
+    <th scope="col" data-col="gift-received-on">{{ t.get("gift-received-on") }}</th>
+    <th scope="col" data-col="gift-donor">{{ t.get("gift-donor") }}</th>
+    <th scope="col" data-col="gift-branch">{{ t.get("gift-branch") }}</th>
+    <th scope="col" data-col="gift-copies-waiting">{{ t.get("gift-copies-waiting") }}</th>
+    <th scope="col" data-col="gift-copies-accepted">{{ t.get("gift-copies-accepted") }}</th>
+    <th scope="col" data-col="gift-copies-refused">{{ t.get("gift-copies-refused") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}

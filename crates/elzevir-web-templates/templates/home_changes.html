@@ -1,0 +1,11 @@
+{# What an update changed (docs/specs/operations/what-changed.md, item 12); `notice` is it. #}
+<article class="postit note-blue" aria-labelledby="changes-notice">
+  <h3 class="note-top" id="changes-notice">{{ t.get_texts("changes-notice-title", [("version", notice.version.as_str())]) }}</h3>
+  <p class="note-text">{% for line in notice.lines %}{{ line }}{% if !loop.last %}<br>{% endif %}{% endfor %}</p>
+  <form method="post" action="/equipe/admin/o-que-mudou/visto" class="postit-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="versao" value="{{ notice.version }}">
+    <button type="submit" class="note-mini" name="desde" value="{{ notice.since }}">{{ t.get("changes-notice-see") }}</button>
+    <button type="submit" class="note-mini">{{ t.get("changes-notice-close") }}</button>
+  </form>
+</article>

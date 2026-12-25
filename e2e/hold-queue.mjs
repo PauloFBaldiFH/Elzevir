@@ -128,6 +128,32 @@ async function run(name) {
     await page.press("input[name=password]", "Enter");
     await page.waitForURL(`${base}/equipe`);
 
+    // The columns and the order of the list for this account, by keyboard
+    // (docs/specs/interface/account-preferences.md, items 16 to 24; W4-08).
+    const titles = `${base}/equipe/circulacao/filas`;
+    const oldest = page.getByRole("columnheader", { name: "Oldest" });
+    const cells = () => page.locator("main tbody tr:first-child > td").evaluateAll((all) => all.filter((cell) => cell.checkVisibility()).length);
+    await page.goto(`${titles}?ordem=espera`);
+    assert.ok(await oldest.isVisible());
+    assert.equal(await cells(), 4);
+    await page.locator("#colunas > summary").focus();
+    await page.keyboard.press("Enter");
+    await page.getByLabel(await oldest.textContent()).focus();
+    await page.keyboard.press("Space");
+    await page.getByLabel("Always open this list in the order it has now").focus();
+    await page.keyboard.press("Space");
+    await page.getByRole("button", { name: "Keep my choice" }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`${titles}?ordem=espera#colunas`);
+    assert.equal(await oldest.count(), 0, `${name}: the heading left out is not announced`);
+    assert.equal(await cells(), 3, `${name}: its cells are left out too`);
+    await page.goto(titles);
+    assert.equal(page.url(), `${titles}?ordem=espera`, `${name}: the kept order`);
+    await page.locator("#colunas > summary").click();
+    await page.getByRole("button", { name: "Back to the standard" }).click();
+    await page.waitForURL(`${titles}?ordem=espera#colunas`);
+    assert.equal(await cells(), 4, `${name}: back to the standard`);
+
     // From the list, which opens on its first title, Enter opens the queue.
     await page.goto(`${base}/equipe/circulacao/filas`);
     await until(page, () => page.evaluate((title) => document.activeElement.textContent === title, TITLE), "the first title");
