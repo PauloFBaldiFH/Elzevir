@@ -567,3 +567,16 @@ date: 2026-12-25
 ```
 
 In Koha the void of a payment belongs to no register, so the cash-up still adds up a payment that was voided five minutes after it was made, and the drawer is short by it with nobody at fault. In Elzevir the void belongs to the session of the payment while that one takes money, or else to the session open now at the desk, and takes the amount out of what is expected ([cash register](specs/circulation/cash-register.md), item 18).
+
+## DEV-0042: A receipt number is never given twice
+
+```deviation
+id: DEV-0042
+area: multas
+koha: Koha::Account::Line::store
+scenarios: crates/elzevir-store/tests/data/koha-receipt-number-oracle.tsv
+decided_by: Paulo
+date: 2026-12-25
+```
+
+With `AutoCreditNumber` by year or by branch, Koha finds the greatest number by comparing text, so after `9999` it gives `10000` to every credit until the year or the month ends. Its continuous count also starts at 1 although the receipts printed until then showed the numbers of their lines. In Elzevir each series keeps how far it went: after `10000` comes `10001`, and the continuous one starts after the numbers already shown ([receipts](specs/circulation/receipts.md), item 9).

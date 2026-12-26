@@ -447,9 +447,16 @@ const printSlips = (() => {
     frame.addEventListener("load", () => {
       const shown = frame.contentWindow;
       if (pdf) {
+        if (over || frame.contentDocument?.contentType === "text/html") return done();
         over = true;
-        if (frame.contentDocument?.contentType === "text/html") frame.remove();
-        else shown.print();
+        try {
+          shown.print();
+        } catch {
+          // A browser that keeps its viewer apart from the page: the receipt opens in a tab,
+          // when the browser lets it, to be printed by hand.
+          frame.remove();
+          window.open(href, "_blank");
+        }
         return next();
       }
       // A session that ended or a hold picked up meanwhile answers with another page.
@@ -459,6 +466,8 @@ const printSlips = (() => {
     }, { once: true });
     frame.src = href;
     document.body.append(frame);
+    // A browser told to save every PDF shows nothing here, and what comes next must not wait.
+    if (pdf) setTimeout(done, 10000);
   };
   return (within) => {
     for (const link of within.querySelectorAll("a[data-print-slip]")) {
