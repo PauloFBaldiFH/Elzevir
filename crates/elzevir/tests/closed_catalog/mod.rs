@@ -269,6 +269,7 @@ fn a_library_that_renews_and_takes_holds_at_the_desk_offers_neither_online() {
     let hold = "{\"instance\":2,\"pickup\":1}";
     for (path, body) in [
         ("/api/v1/patron/holds", hold),
+        ("/api/v1/patron/hold-requests", hold),
         ("/api/v1/patron/loans/1/renewal", ""),
     ] {
         let answer = request(address, "POST", path, &json, body);

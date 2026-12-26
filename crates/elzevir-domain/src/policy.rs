@@ -256,6 +256,8 @@ pub struct CirculationRow {
     pub holds_for_later_day: Option<bool>,
     /// `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`).
     pub patron_hold_notes: Option<bool>,
+    /// `circulation.holds.patrons_choose_pickup` (Koha: `OPACAllowUserToChooseBranch`).
+    pub patrons_choose_pickup: Option<bool>,
     /// `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`).
     pub terminal_holds_wait: Option<bool>,
     /// `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`).
@@ -456,6 +458,10 @@ pub struct CirculationRow {
     pub patron_changes_pickup: Option<MovableStatuses>,
     /// `circulation.loans.patron_loan_notes` (Koha: `AllowCheckoutNotes`).
     pub patron_loan_notes: Option<bool>,
+    /// `circulation.holds.any_edition` (none in Koha).
+    pub any_edition: Option<bool>,
+    /// `circulation.holds.any_edition_fee_each` (none in Koha).
+    pub any_edition_fee_each: Option<bool>,
     /// `circulation.enrolment.patron_age_restriction` (Koha: `PatronAgeRestriction`).
     pub patron_age_restriction: Option<u32>,
     /// `circulation.enrolment.patron_self_registration_age_restriction` (Koha:
@@ -584,6 +590,7 @@ impl CirculationRow {
         default_hold_end_unit: None,
         holds_for_later_day: None,
         patron_hold_notes: None,
+        patrons_choose_pickup: None,
         terminal_holds_wait: None,
         pass_expired_hold_on: None,
         print_slip_when_set_aside: None,
@@ -672,6 +679,8 @@ impl CirculationRow {
         restrict_failed_notices: None,
         patron_changes_pickup: None,
         patron_loan_notes: None,
+        any_edition: None,
+        any_edition_fee_each: None,
         patron_age_restriction: None,
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
@@ -794,6 +803,7 @@ pub struct CirculationPolicy {
     default_hold_end_unit: Resolved<HoldEndUnit>,
     holds_for_later_day: Resolved<bool>,
     patron_hold_notes: Resolved<bool>,
+    patrons_choose_pickup: Resolved<bool>,
     terminal_holds_wait: Resolved<bool>,
     pass_expired_hold_on: Resolved<bool>,
     print_slip_when_set_aside: Resolved<bool>,
@@ -873,6 +883,8 @@ pub struct CirculationPolicy {
     restrict_failed_notices: Resolved<bool>,
     patron_changes_pickup: Resolved<MovableStatuses>,
     patron_loan_notes: Resolved<bool>,
+    any_edition: Resolved<bool>,
+    any_edition_fee_each: Resolved<bool>,
     patron_age_restriction: Resolved<u32>,
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
@@ -1178,6 +1190,10 @@ impl CirculationPolicy {
                 row.saved(row.patron_hold_notes),
                 koha_boolean(ChoiceKey::PatronNotes),
             ),
+            patrons_choose_pickup: saved_or_koha(
+                row.saved(row.patrons_choose_pickup),
+                koha_boolean(ChoiceKey::PatronsChoosePickup),
+            ),
             terminal_holds_wait: saved_or_koha(
                 row.saved(row.terminal_holds_wait),
                 koha_boolean(ChoiceKey::TerminalHoldsWait),
@@ -1399,6 +1415,14 @@ impl CirculationPolicy {
             patron_loan_notes: saved_or_koha(
                 row.saved(row.patron_loan_notes),
                 koha_boolean(ChoiceKey::PatronLoanNotes),
+            ),
+            any_edition: saved_or_koha(
+                row.saved(row.any_edition),
+                koha_boolean(ChoiceKey::AnyEdition),
+            ),
+            any_edition_fee_each: saved_or_koha(
+                row.saved(row.any_edition_fee_each),
+                koha_boolean(ChoiceKey::AnyEditionFeeEach),
             ),
             // Koha installs the preference empty: disabled.
             policy_consent: saved_or_koha(row.saved(row.policy_consent), PolicyConsent::NotAsked),
@@ -1978,6 +2002,20 @@ impl CirculationPolicy {
         self.patron_loan_notes
     }
 
+    /// Whether a patron may hold any edition of a Work, with one request (off;
+    /// docs/specs/circulation/any-edition.md, item 1).
+    #[must_use]
+    pub const fn any_edition(&self) -> Resolved<bool> {
+        self.any_edition
+    }
+
+    /// Whether a request for any edition pays the hold fee of each edition, as a group of
+    /// holds does in Koha, and not once (off; docs/specs/circulation/any-edition.md, item 5b).
+    #[must_use]
+    pub const fn any_edition_fee_each(&self) -> Resolved<bool> {
+        self.any_edition_fee_each
+    }
+
     /// Whether patrons are asked to accept the library's privacy policy (Koha:
     /// `PrivacyPolicyConsent`, disabled).
     #[must_use]
@@ -2328,6 +2366,14 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_hold_notes(&self) -> Resolved<bool> {
         self.patron_hold_notes
+    }
+
+    /// Whether the patrons say where they pick a hold up, in the OPAC and through the API
+    /// (Koha: `OPACAllowUserToChooseBranch`, on). Off, [`crate::hold::fixed_pickup`] says it.
+    /// The staff always may.
+    #[must_use]
+    pub const fn patrons_choose_pickup(&self) -> Resolved<bool> {
+        self.patrons_choose_pickup
     }
 
     /// Whether an Item a hold is waiting for, returned at a self-service terminal, is set

@@ -463,6 +463,21 @@ pub struct OpacHoldRow {
     pub suspension: HoldSuspensionAction,
     /// Whether they may move it to another pickup branch.
     pub pickup_may_change: bool,
+    /// The editions of a request for any of them that still waits; empty for a hold on one
+    /// record.
+    pub editions: Vec<OpacRequestEdition>,
+}
+
+/// An edition of a request that waits in the queue of each of them
+/// (docs/specs/circulation/any-edition.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacRequestEdition {
+    /// Its hold, posted by the button that takes the edition out.
+    pub hold: i64,
+    /// Its title and date, as shown.
+    pub label: String,
+    /// Its place in the queue, as shown.
+    pub position: String,
 }
 
 /// What a patron may do on their account to give a hold up.
@@ -538,6 +553,9 @@ pub struct OpacHoldForm<'a> {
     pub record_url: String,
     /// The Instance's title.
     pub title: String,
+    /// The patron's own branch, where the library chooses the pickup branch
+    /// (docs/specs/circulation/holds.md, item 5a).
+    pub library_pickup: Option<String>,
     /// The pickup branches.
     pub pickups: Vec<PickupChoice>,
     /// Whether "the next item available" is offered; when not, the patron must choose an
@@ -551,6 +569,8 @@ pub struct OpacHoldForm<'a> {
     /// What a hold on the title costs, as shown, when it does
     /// (docs/specs/circulation/hold-fees.md, item 9).
     pub fee: Option<String>,
+    /// The page that holds any edition of the Work, when the library and the Work take it.
+    pub any_edition: Option<OpacAnyEditionLink>,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
     /// The earliest day the form takes.
@@ -591,6 +611,9 @@ pub struct OpacSeveralHolds<'a> {
     pub placed: Option<String>,
     /// Why nothing could be asked, as shown.
     pub error: Option<String>,
+    /// The patron's own branch, where the library chooses the pickup branch
+    /// (docs/specs/circulation/holds.md, item 5a).
+    pub library_pickup: Option<String>,
     /// The pickup branches.
     pub pickups: Vec<PickupChoice>,
     /// The earliest day the form takes.
@@ -644,4 +667,50 @@ pub struct OpacVirtualCard<'a> {
     pub ended: bool,
     /// The code; `None` when the kind the library chose cannot carry the number.
     pub code: Option<CardImage>,
+}
+
+/// The way from the hold form of a record to the request for any edition of its Work.
+#[derive(Debug, Clone)]
+pub struct OpacAnyEditionLink {
+    /// Its address.
+    pub url: String,
+    /// How many editions serve.
+    pub editions: u64,
+}
+
+/// `GET /conta/reservar/{id}/qualquer-edicao`: one request for any edition of a Work.
+#[derive(Template)]
+#[template(path = "opac_any_edition.html")]
+pub struct OpacAnyEditionForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron's session.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: String,
+    /// The hold form of the record it was opened from, to go back.
+    pub back: String,
+    /// The title of the record it was opened from.
+    pub title: String,
+    /// The editions that serve, each with how many wait for it, as shown.
+    pub serving: Vec<String>,
+    /// Those left out, each with why, as shown.
+    pub left_out: Vec<String>,
+    /// What the request costs, as shown, when it has a fee.
+    pub fee: Option<String>,
+    /// The patron's own branch, where the library chooses the pickup branch
+    /// (docs/specs/circulation/holds.md, item 5a).
+    pub library_pickup: Option<String>,
+    /// The pickup branches that serve; none when the request is not offered.
+    pub pickups: Vec<PickupChoice>,
+    /// Why it is not offered, or was refused, as shown.
+    pub error: Option<String>,
+    /// The earliest day the form takes.
+    pub today: String,
+    /// The day the request enters the queues, where the patron may choose it.
+    pub first_day: Option<HoldDayField>,
+    /// The last day it is still wanted.
+    pub last_day: HoldDayField,
+    /// The note typed, where the library lets patrons write one.
+    pub note: Option<String>,
 }

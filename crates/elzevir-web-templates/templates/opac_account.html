@@ -87,6 +87,14 @@
       <span class="loan-title">{{ hold.title }}</span>
       <span class="loan-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }}</span>
       {% if let Some(note) = hold.note %}<span class="loan-meta">{{ note }}</span>{% endif %}
+      {% if !hold.editions.is_empty() %}
+      <ul class="request-editions">
+      {% for edition in hold.editions %}
+        <li>{{ edition.label }} · {{ edition.position }}
+          <form method="post" action="/conta/reservas/{{ edition.hold }}/tirar-edicao" class="loan-renew"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet" aria-label="{{ t.get_with("opac-request-take-out-label", "edition", edition.label) }}">{{ t.get("opac-request-take-out") }}</button></form></li>
+      {% endfor %}
+      </ul>
+      {% endif %}
       {% match hold.giving_up %}
       {% when HoldGivingUp::Cancel %}
       <form method="post" action="/conta/reservas/{{ hold.id }}/cancelar" class="loan-renew"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("holds-cancel") }}</button></form>

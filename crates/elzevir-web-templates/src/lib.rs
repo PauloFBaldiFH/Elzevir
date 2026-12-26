@@ -268,10 +268,11 @@ pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
     CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
-    OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
-    OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
-    OpacRegistration, OpacRelative, OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep,
-    PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacAnyEditionForm, OpacAnyEditionLink, OpacGuarantorView, OpacHoldForm, OpacHoldPickup,
+    OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
+    OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative, OpacRequestEdition,
+    OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{

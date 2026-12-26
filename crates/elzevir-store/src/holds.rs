@@ -19,8 +19,8 @@ use elzevir_domain::high_holds::RecordItem;
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRefusal,
     HoldRequestFacts, HoldShelf, HoldTarget, QueueState, QueuedHold, RequestId, ShelvedItem,
-    TransferLimit, WaitingPatron, check_hold, expires_despite_closed_days, hold_for_item,
-    holdable_ignoring_counts, kept_from_holds, last_pickup_day, others_fill_queue,
+    TransferLimit, WaitingPatron, check_hold, expires_despite_closed_days, fixed_pickup,
+    hold_for_item, holdable_ignoring_counts, kept_from_holds, last_pickup_day, others_fill_queue,
     passes_by_exception, pickup_days,
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
@@ -424,7 +424,7 @@ pub(crate) fn place_hold(
     } else {
         (HoldPlacer::Staff, HoldChannel::Staff)
     };
-    let hold = NewHold {
+    let mut hold = NewHold {
         patron: request.patron,
         instance: InstanceId(instance),
         target: match request.level {
@@ -438,8 +438,31 @@ pub(crate) fn place_hold(
         exception: Some((actor, request.exception.as_ref())),
         at: &request.at,
     };
+    if request.by_patron && !policy.patrons_choose_pickup().value {
+        hold.pickup = library_pickup(connection, &hold, policy)?;
+    }
     place(connection, &hold, channel, policy)
         .map(|placed| WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)))
+}
+
+/// Where the patron's hold is picked up while the library does not let patrons choose
+/// (docs/specs/circulation/holds.md, item 5a).
+fn library_pickup(
+    connection: &Connection,
+    hold: &NewHold<'_>,
+    policy: &CirculationPolicy,
+) -> Result<BranchId, CommandFailed<WriteRefusal>> {
+    let patron = hold_patron(connection, hold.patron, (hold.at.date(), policy))
+        .map_err(storage)?
+        .ok_or_else(|| refused(HoldRefused::UnknownPatron))?;
+    let rules = read_rules(connection).map_err(storage)?;
+    let items =
+        instance_items(connection, hold.instance.0, (hold.at.date(), policy)).map_err(storage)?;
+    let chosen = items
+        .iter()
+        .map(|shelved| &shelved.item)
+        .find(|item| hold.target == HoldTarget::Item(item.id));
+    Ok(fixed_pickup(&rules, &patron, chosen))
 }
 
 /// A hold to place: whose, on what, where it is picked up, who asks for it and when.
@@ -616,6 +639,7 @@ pub(crate) fn insert(
     Ok(HoldPlaced {
         hold: HoldId(placed),
         priority,
+        pickup: hold.pickup,
         fee: None,
     })
 }
@@ -702,7 +726,8 @@ pub(crate) fn patron_holds(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                i.home_branch, h.item_id, h.instance_id, h.starts_on, h.note
+                i.home_branch, h.item_id, h.instance_id, h.starts_on, h.note, n.date,
+                h.request_id
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -737,6 +762,8 @@ pub(crate) fn patron_holds(
                 giving_up: giving_up((connection, row), rules, 9, today)?,
                 asked_to_cancel: row.get(10)?,
                 pickup_may_change: movable.lets(found, suspended.is_some()),
+                date: row.get(19)?,
+                request: row.get::<_, Option<i64>>(20)?.map(RequestId),
             })
         })?
         .collect()

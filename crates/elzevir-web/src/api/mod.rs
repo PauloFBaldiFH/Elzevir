@@ -24,6 +24,7 @@ use serde::Serialize;
 
 use crate::AppState;
 
+mod any_edition;
 mod hosts;
 mod patron;
 pub(crate) use patron::{bearer, bearer_text, unauthorized};
@@ -55,6 +56,10 @@ const RENEWAL_PATH: &str = "/api/v1/patron/loans/{item}/renewal";
 const DEBTS_PATH: &str = "/api/v1/patron/debts";
 /// Path of the patron's holds.
 const HOLDS_PATH: &str = "/api/v1/patron/holds";
+/// Path of the requests for any edition of a Work.
+const REQUESTS_PATH: &str = "/api/v1/patron/hold-requests";
+/// Path of a hold's part in its request.
+const REQUEST_PATH: &str = "/api/v1/patron/holds/{id}/request";
 /// Path of one hold.
 const HOLD_PATH: &str = "/api/v1/patron/holds/{id}";
 /// Path of a hold's suspension.
@@ -68,7 +73,7 @@ const MAX_BODY: usize = 4 * 1024;
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 17] = [
+const OPERATIONS: [(&str, &str); 19] = [
     (REPORT_PATH, "get"),
     (NOTE_PATH, "put"),
     (OPENAPI_PATH, "get"),
@@ -86,6 +91,8 @@ const OPERATIONS: [(&str, &str); 17] = [
     (SUSPENSION_PATH, "put"),
     (SUSPENSION_PATH, "delete"),
     (PICKUP_PATH, "put"),
+    (REQUESTS_PATH, "post"),
+    (REQUEST_PATH, "delete"),
 ];
 
 /// The API routes, with JSON answers for an unknown path or method (spec, item 3).
@@ -109,6 +116,8 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route(NOTE_PATH, put(patron::write_note))
         .route(PICKUP_PATH, put(patron::change_pickup))
+        .route(REQUESTS_PATH, post(any_edition::place))
+        .route(REQUEST_PATH, delete(any_edition::take_out))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .method_not_allowed_fallback(|| async {
             error(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed")

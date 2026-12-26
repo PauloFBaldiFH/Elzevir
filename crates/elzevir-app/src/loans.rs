@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::AccountLine;
 use crate::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use crate::hold_requests::{AnyEditionOffer, AnyEditionRefusal};
 use crate::holds::CheckinHold;
 use crate::holds::PatronHold;
 use crate::staff::StaffId;
@@ -885,6 +886,19 @@ pub trait LoanDesk: Send + Sync {
         instance: InstanceId,
         today: Date,
     ) -> Result<Option<elzevir_domain::hold_fee::HoldFees>, CirculationDeskError>;
+
+    /// What the page of a request for any edition offers the patron, at `at`, for the Work of
+    /// `instance` (docs/specs/circulation/any-edition.md, item 2), or why it is not offered.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn any_edition_offer(
+        &self,
+        patron: PatronId,
+        instance: InstanceId,
+        at: &Zoned,
+    ) -> Result<Result<AnyEditionOffer, AnyEditionRefusal>, CirculationDeskError>;
 
     /// The patron's ended holds, the latest first (docs/specs/circulation/holds.md,
     /// item 25).

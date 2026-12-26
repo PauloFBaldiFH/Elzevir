@@ -1,3 +1,8 @@
+-- Undo migration 416 (whether patrons say where they pick a hold up).
+ALTER TABLE circulation_settings DROP COLUMN patrons_choose_pickup;
+-- Undo migration 415 (whether a patron may hold any edition of a Work).
+ALTER TABLE circulation_settings DROP COLUMN any_edition_fee_each;
+ALTER TABLE circulation_settings DROP COLUMN any_edition;
 -- Undo migration 414 (where an Item is returned and where it goes then).
 ALTER TABLE circulation_settings DROP COLUMN send_back_at_once;
 ALTER TABLE circulation_settings DROP COLUMN return_at;

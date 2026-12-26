@@ -3739,6 +3739,12 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-any-edition = May patrons ask for any edition of a title, with one hold, and get the first copy to come free?
+choice-any-edition-search = any edition, title, work, hold, request, queue, first available, editions
+choice-any-edition-no-origin = Koha has no preference for this: there the staff join holds in a group by hand.
+choice-any-edition-fee-each = When a patron asks for any edition of a title, charge the hold fee once for each edition? Without this, the request has one fee.
+choice-any-edition-fee-each-search = any edition, title, hold, request, fee, charge, each edition, once
+choice-any-edition-fee-each-no-origin = Koha has no preference for this: it charges the fee of each hold of a group.
 choice-patron-loan-notes = May patrons write a note about a book they have, such as a torn page, on their account in the OPAC?
 choice-patron-loan-notes-search = note, loan, torn page, damage, OPAC, patron, account, checkout note, AllowCheckoutNotes
 choice-patron-changes-pickup = In which states may a patron move their own hold to another pickup branch, in the OPAC? None: only the desk moves it.
@@ -3746,6 +3752,18 @@ choice-patron-changes-pickup-search = hold, pickup, branch, library, change, mov
 choice-patron-changes-pickup-pending = In the queue
 choice-patron-changes-pickup-intransit = On the way to the pickup branch
 choice-patron-changes-pickup-suspended = Suspended
+choice-preview-holds-elsewhere = { $holds ->
+    [0] There is no hold placed by a patron now.
+    [one] There is 1 hold placed by a patron now, and { $elsewhere ->
+        [0] it is for pickup at their own library.
+       *[other] it is for pickup at a library other than their own. It stays as it is.
+    }
+   *[other] Of the { $holds } holds placed by patrons that there are now, { $elsewhere ->
+        [0] none is for pickup at a library other than their own.
+        [one] 1 is for pickup at a library other than the patron's own. It stays as it is.
+       *[other] { $elsewhere } are for pickup at a library other than the patron's own. They stay as they are.
+    }
+}
 choice-preview-holds-that-may-move = { $holds ->
     [0] There is no hold now.
     [one] Of the 1 hold there is now, patrons may move { $now } now and { $after } with this value. An item already waiting for its patron never moves.
@@ -3842,6 +3860,8 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-patrons-choose-pickup = May patrons choose where they pick up a hold they place in the OPAC and the API? If not, it goes to their own library, or to the item's when the hold rules deliver a chosen item only there. Staff may always choose.
+choice-patrons-choose-pickup-search = hold, pickup, branch, library, choose, patron, OPAC, OPACAllowUserToChooseBranch
 choice-holds-per-item = How many holds for each item in circulation may a queue have before it is long and calls for buying more? Zero counts as one.
 choice-holds-per-item-search = hold, queue, long, items, copies, buy, purchase, suggestion, ratio, HoldRatioDefault
 choice-several-items = Can holds be placed on several items of a title in one step?
@@ -7950,8 +7970,10 @@ opac-cite-left-out = { $count ->
     [one] 1 title of the list has no reference, because its record is incomplete.
    *[other] { $count } titles of the list have no reference, because their records are incomplete.
 }
-opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
-opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
+opac-hold-library-chooses = You pick it up at { $branch }.
+opac-hold-library-chooses-item = If you choose an item, it may be another library: your account shows it after you place the hold.
+opac-hold-hint = The first copy to come free is set aside for you at the pickup library; we let you know when it is waiting.
+opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the pickup library when it comes free; we let you know when it is waiting.
 opac-hold-fee-now = This hold costs { $amount }, added to your account when you place it.
 opac-hold-fee-at-pickup = This hold costs { $amount }, added to your account when you borrow the item.
 opac-hold-which = Which item
@@ -8266,6 +8288,32 @@ opac-hold-restricted = While a restriction holds, holds are placed at the librar
 opac-hold-expired = Your enrolment has ended. Renew it at the library desk to place holds here again.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
+opac-any-edition-title = Hold any edition
+opac-any-edition-offer = { $count ->
+    [one] { $count } edition of this title serves.
+   *[other] { $count } editions of this title serve. With one request you get the first copy to come free, of any of them.
+}
+opac-any-edition-serve = { $count ->
+    [one] { $count } edition serves:
+   *[other] { $count } editions serve, and you wait in the queue of each:
+}
+opac-any-edition-edition = { $title } ({ $date })
+opac-any-edition-line = { $edition }: { $count ->
+    [0] nobody waiting
+    [one] { $count } person waiting
+   *[other] { $count } people waiting
+}
+opac-any-edition-left-out = These you cannot hold now, so they stay out:
+opac-any-edition-left = { $edition }: { $reason }
+opac-any-edition-hint = It counts as one hold. The first copy to come free, of any of these editions, is set aside for you at the library you choose, and the other queues go on without you.
+opac-any-edition-back = Hold only one edition
+opac-any-edition-placed = Request made. The first copy to come free, of any of the editions, is yours; you will be told when it is waiting.
+opac-request-waiting = Any of { $count } editions, the first to come free
+opac-request-suspended = Any of { $count } editions, suspended
+opac-request-suspended-until = Any of { $count } editions, suspended until { $date }
+opac-request-take-out = Take this edition out
+opac-request-take-out-label = Take out of the request: { $edition }
+opac-request-taken-out = Edition taken out. The request goes on with the others.
 opac-any-edition-off = The library does not take a hold on any edition.
 opac-any-edition-parts = This title comes in parts or in issues, so any of them would not do. Hold the one you want.
 opac-any-edition-few = Fewer than two editions of this title can be held for you now. Hold the edition you want.
@@ -8280,7 +8328,7 @@ opac-hold-item-not-allowed = The library’s rules take holds on this record for
 opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
 opac-holds-selected = Place holds on the selected
 opac-holds-several = Place holds on several titles
-opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-holds-hint = On each title, the first copy to come free is set aside for you at the pickup library; we let you know when it is waiting.
 opac-holds-confirm = Confirm holds
 opac-holds-none-picked = Select at least one title first.
 opac-holds-all-placed = Holds placed. You will be told when each item is waiting.

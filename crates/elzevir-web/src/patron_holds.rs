@@ -669,6 +669,8 @@ mod tests {
             giving_up: GivingUp::Ask,
             asked_to_cancel: false,
             pickup_may_change: false,
+            date: None,
+            request: None,
         }
     }
 

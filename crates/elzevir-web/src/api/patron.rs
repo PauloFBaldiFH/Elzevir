@@ -26,6 +26,7 @@ use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
@@ -67,7 +68,7 @@ pub(crate) fn unauthorized() -> Response {
 }
 
 /// Answers with a patron's data are never stored by a cache (item 12).
-fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
+pub(super) fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
     let mut response = (status, Json(body)).into_response();
     response
         .headers_mut()
@@ -75,7 +76,7 @@ fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
     response
 }
 
-fn no_content() -> Response {
+pub(super) fn no_content() -> Response {
     empty(StatusCode::NO_CONTENT)
 }
 
@@ -96,12 +97,12 @@ fn unavailable() -> Response {
     error(StatusCode::SERVICE_UNAVAILABLE, "unavailable")
 }
 
-fn bad_request() -> Response {
+pub(super) fn bad_request() -> Response {
     error(StatusCode::BAD_REQUEST, "bad_request")
 }
 
 /// A refusal of circulation: `{"error": "refused", "reason": code}` (item 17).
-fn refused(reason: &'static str) -> Response {
+pub(super) fn refused(reason: &'static str) -> Response {
     #[derive(Serialize)]
     struct Body {
         error: &'static str,
@@ -117,7 +118,7 @@ fn refused(reason: &'static str) -> Response {
         .into_response()
 }
 
-fn not_found() -> Response {
+pub(super) fn not_found() -> Response {
     error(StatusCode::NOT_FOUND, "not_found")
 }
 
@@ -454,6 +455,7 @@ struct HoldJson {
     cancellation: &'static str,
     pickup_may_change: bool,
     note: Option<String>,
+    request: Option<i64>,
 }
 
 fn hold_json(hold: PatronHold) -> HoldJson {
@@ -483,6 +485,7 @@ fn hold_json(hold: PatronHold) -> HoldJson {
         },
         pickup_may_change: hold.pickup_may_change,
         note: hold.note,
+        request: hold.request.map(|request| request.0),
     }
 }
 
@@ -511,7 +514,9 @@ pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> 
 #[derive(Deserialize)]
 pub(crate) struct HoldBody {
     instance: i64,
-    pickup: i64,
+    /// The pickup branch; not read where the library chooses it (holds.md, item 5a).
+    #[serde(default)]
+    pickup: Option<i64>,
     /// The Item chosen; absent for the next Item available (`opacitemholds`).
     #[serde(default)]
     item: Option<i64>,
@@ -530,6 +535,8 @@ pub(crate) struct HoldBody {
 struct Placed {
     hold: i64,
     position: u32,
+    /// The name of the pickup branch.
+    pickup: String,
     /// Absent when the hold has none (docs/specs/circulation/hold-fees.md, item 12).
     #[serde(skip_serializing_if = "Option::is_none")]
     fee: Option<PlacedFee>,
@@ -537,13 +544,25 @@ struct Placed {
 
 /// What the hold costs, in cents, and when it goes to the account.
 #[derive(Serialize)]
-struct PlacedFee {
+pub(super) struct PlacedFee {
     amount: i64,
     charged: &'static str,
 }
 
+impl From<(HoldFeeDue, Money)> for PlacedFee {
+    fn from((due, amount): (HoldFeeDue, Money)) -> Self {
+        Self {
+            amount: amount.0,
+            charged: match due {
+                HoldFeeDue::Now => "now",
+                HoldFeeDue::AtPickup => "at_pickup",
+            },
+        }
+    }
+}
+
 /// The code of a hold refusal (item 16), in the groups the OPAC tells apart.
-const fn hold_reason(refusal: &HoldRefused) -> &'static str {
+pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron
@@ -609,6 +628,16 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     }
 }
 
+/// The name of a branch.
+fn branch_name(
+    catalog: &dyn elzevir_app::catalog::CatalogReader,
+    branch: BranchId,
+) -> Result<String, ()> {
+    let codes = catalog.codes().map_err(drop)?;
+    let named = codes.branches.into_iter().find(|named| named.id == branch);
+    named.map(|named| named.name).ok_or(())
+}
+
 /// `POST /api/v1/patron/holds` (item 16).
 pub(crate) async fn place_hold(
     State(state): State<AppState>,
@@ -628,6 +657,13 @@ pub(crate) async fn place_hold(
     let Ok(Json(body)) = body else {
         return bad_request();
     };
+    let library_chooses = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => !policy.patrons_choose_pickup().value,
+        Err(_) => return unavailable(),
+    };
+    if body.pickup.is_none() && !library_chooses {
+        return bad_request();
+    }
     let at = now(&state);
     let placed = tokio::task::spawn_blocking(move || {
         let catalog = &*state.inner.opac.catalog;
@@ -654,12 +690,17 @@ pub(crate) async fn place_hold(
         let Some((barcode, level)) = asked else {
             return Ok(Some(Err("unavailable")));
         };
+        let pickup = if library_chooses {
+            crate::opac_holds::own_branch(&state, patron)?.id
+        } else {
+            BranchId(body.pickup.ok_or(())?)
+        };
         let command = CirculationCommand::PlaceHold(HoldRequest {
             exception: None,
             patron,
             barcode,
             level,
-            pickup: BranchId(body.pickup),
+            pickup,
             from: body.first_day,
             until: body.last_day,
             note: body.note,
@@ -667,7 +708,10 @@ pub(crate) async fn place_hold(
             by_patron: true,
         });
         Ok::<_, ()>(Some(match desk.patron_hold(command) {
-            Ok(CirculationOutput::HoldPlaced(placed)) => Ok(placed),
+            Ok(CirculationOutput::HoldPlaced(placed)) => {
+                let pickup = branch_name(catalog, placed.pickup)?;
+                Ok((placed, pickup))
+            }
             Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal))) => {
                 Err(hold_reason(&refusal))
             }
@@ -676,18 +720,13 @@ pub(crate) async fn place_hold(
     })
     .await;
     match placed {
-        Ok(Ok(Some(Ok(placed)))) => private(
+        Ok(Ok(Some(Ok((placed, pickup))))) => private(
             StatusCode::CREATED,
             &Placed {
                 hold: placed.hold.0,
                 position: placed.priority,
-                fee: placed.fee.map(|(due, amount)| PlacedFee {
-                    amount: amount.0,
-                    charged: match due {
-                        HoldFeeDue::Now => "now",
-                        HoldFeeDue::AtPickup => "at_pickup",
-                    },
-                }),
+                pickup,
+                fee: placed.fee.map(PlacedFee::from),
             },
         ),
         Ok(Ok(Some(Err(reason)))) => refused(reason),

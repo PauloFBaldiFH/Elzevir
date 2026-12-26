@@ -622,6 +622,26 @@ pub(crate) fn add_loan_counts_column(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Adds whether a patron may hold any edition of a Work, and whether each edition is charged
+/// (any-edition.md, items 1 and 5b), when the row lacks them (schema.rs, `ANY_EDITION_VERSION`); empty means no.
+pub(crate) fn add_any_edition_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[
+            (
+                "any_edition",
+                "ALTER TABLE circulation_settings ADD COLUMN any_edition INTEGER
+             CHECK (any_edition IN (0, 1))",
+            ),
+            (
+                "any_edition_fee_each",
+                "ALTER TABLE circulation_settings ADD COLUMN any_edition_fee_each INTEGER
+             CHECK (any_edition_fee_each IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// Whether a payment states its method (migration 285; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
@@ -1658,6 +1678,19 @@ const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
 /// Migration 389: adds the columns of the choices above.
 pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENTAL_FEE_COLUMNS)
+}
+
+/// Whether patrons say where they pick a hold up (migration 416; policy-choices.md, item 100),
+/// empty at first.
+const PICKUP_CHOICE_COLUMNS: [(&str, &str); 1] = [(
+    "patrons_choose_pickup",
+    "ALTER TABLE circulation_settings ADD COLUMN patrons_choose_pickup INTEGER
+         CHECK (patrons_choose_pickup IN (0, 1))",
+)];
+
+/// Migration 416: adds the column of the choice above.
+pub(crate) fn add_pickup_choice_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PICKUP_CHOICE_COLUMNS)
 }
 
 /// Whether anyone reads the catalog and whether patrons have accounts (migration 395;

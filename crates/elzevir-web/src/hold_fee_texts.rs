@@ -23,13 +23,18 @@ pub(crate) enum Reader {
 /// The fee of a hold on the title, before it is placed.
 pub(crate) fn of_title(t: &I18n, reader: Reader, fees: Option<&HoldFees>) -> Option<String> {
     let fees = fees?;
-    let key = match (reader, fees.due) {
+    Some(before(t, reader, (fees.due, fees.title?)))
+}
+
+/// A fee and when it is paid, before the hold is placed.
+pub(crate) fn before(t: &I18n, reader: Reader, (due, amount): (HoldFeeDue, Money)) -> String {
+    let key = match (reader, due) {
         (Reader::Patron, HoldFeeDue::Now) => "opac-hold-fee-now",
         (Reader::Patron, HoldFeeDue::AtPickup) => "opac-hold-fee-at-pickup",
         (Reader::Staff, HoldFeeDue::Now) => "hold-fee-now",
         (Reader::Staff, HoldFeeDue::AtPickup) => "hold-fee-at-pickup",
     };
-    Some(t.get_with(key, "amount", &money(t, fees.title?)))
+    t.get_with(key, "amount", &money(t, amount))
 }
 
 /// The label of an Item with the fee of its own hold.

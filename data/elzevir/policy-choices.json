@@ -1096,6 +1096,38 @@
       "consumers": ["periodic_run"]
     },
     {
+      "key": "circulation.holds.any_edition",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-any-edition-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-any-edition",
+      "search_words": "choice-any-edition-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
+      "key": "circulation.holds.any_edition_fee_each",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-any-edition-fee-each-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-any-edition-fee-each",
+      "search_words": "choice-any-edition-fee-each-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.holds.patrons_suspend_holds",
       "type": "boolean",
       "koha_default": true,
@@ -1400,6 +1432,21 @@
       "permission": "money_policy",
       "sensitivity": "money",
       "consumers": ["desk", "opac", "api"]
+    },
+    {
+      "key": "circulation.holds.patrons_choose_pickup",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OPACAllowUserToChooseBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-patrons-choose-pickup",
+      "search_words": "choice-patrons-choose-pickup-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
     },
     {
       "key": "circulation.holds.holds_per_item",

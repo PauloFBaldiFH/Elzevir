@@ -12,11 +12,12 @@
     <ul class="opac-list-adding-titles">{% for line in titles %}
       <li><input type="hidden" name="registro" value="{{ line.instance }}"><a href="/record/{{ line.instance }}">{{ line.title }}</a>{% if let Some(fee) = line.fee %} <span class="hold-fee">{{ fee }}</span>{% endif %}{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }} <a href="/conta/reservar/{{ line.instance }}" aria-label="{{ t.get_with("opac-holds-alone-of", "title", line.title) }}">{{ t.get("opac-holds-alone") }}</a></span>{% endif %}</li>{% endfor %}
     </ul>
-    <label for="pickup">{{ t.get("holds-pickup-label") }}</label>
+    {% if let Some(branch) = library_pickup %}<p>{{ t.get_with("opac-hold-library-chooses", "branch", branch) }}</p>
+    {% else %}<label for="pickup">{{ t.get("holds-pickup-label") }}</label>
     <select id="pickup" name="pickup">
     {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}>{{ pickup.name }}</option>{% endfor %}
     </select>
-    <p class="muted">{{ t.get("opac-holds-hint") }}</p>
+    {% endif %}<p class="muted">{{ t.get("opac-holds-hint") }}</p>
     {% if let Some(first) = first_day %}<label for="first-day">{% if first.required %}{{ t.get("holds-first-day-required") }}{% else %}{{ t.get("holds-first-day") }}{% endif %}</label>
     <input type="date" id="first-day" name="first_day" min="{{ today }}" value="{{ first.typed }}"{% if first.required %} required{% endif %} aria-describedby="first-day-hint">
     <p class="muted" id="first-day-hint">{{ t.get("opac-hold-first-day-hint") }}</p>

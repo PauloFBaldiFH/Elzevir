@@ -21,7 +21,7 @@ use elzevir_web_templates::{HoldDayField, HoldTitle, OpacSeveralHolds, PickupCho
 
 use crate::circulation::now;
 use crate::hold_fee_texts::{self, Reader};
-use crate::opac_holds::{Typed, refusal_key};
+use crate::opac_holds::{LibraryPickup, Typed, own_branch, read_pickup, refusal_key};
 use crate::own_list_adding::{Records, records};
 use crate::patron_login::{current_patron, no_store, sign_in_then};
 use crate::security::tokens_match;
@@ -50,6 +50,8 @@ pub(crate) async fn offered(state: &AppState) -> bool {
 struct Asks {
     days: HoldDaysRules,
     notes: bool,
+    /// Whether the patron says where the holds are picked up.
+    pickup: bool,
 }
 
 /// A title asked for: its Instance, its title and the barcode its holds are placed through.
@@ -71,16 +73,26 @@ async fn asks(state: &AppState) -> Result<Asks, StatusCode> {
     Ok(Asks {
         days: policy.hold_days(HoldPlacer::Patron),
         notes: policy.patron_hold_notes().value,
+        pickup: policy.patrons_choose_pickup().value,
     })
 }
 
-/// The titles of `asked` and the pickup branches with the patron's own chosen, or 404 when
-/// one of the records is unknown or hidden from the OPAC.
+/// Where the holds may be picked up.
+enum Pickups {
+    /// The branches the patron chooses from, their own chosen.
+    Offered(Vec<PickupChoice>),
+    /// The library chooses: the patron's own branch.
+    Library(LibraryPickup),
+}
+
+/// The titles of `asked` and where the holds may be picked up, or 404 when one of the records
+/// is unknown or hidden from the OPAC.
 async fn read(
     state: &AppState,
     patron: &PatronIdentity,
+    asks: Asks,
     asked: Vec<InstanceId>,
-) -> Result<(Vec<AskedTitle>, Vec<PickupChoice>), StatusCode> {
+) -> Result<(Vec<AskedTitle>, Pickups), StatusCode> {
     let worker = state.clone();
     let patron = patron.id;
     tokio::task::spawn_blocking(move || {
@@ -105,6 +117,10 @@ async fn read(
                 barcode: page.items.into_iter().find_map(|item| item.barcode),
             });
         }
+        if !asks.pickup {
+            let own = own_branch(&worker, patron).map_err(|()| StatusCode::SERVICE_UNAVAILABLE)?;
+            return Ok((titles, Pickups::Library(own)));
+        }
         let home = worker
             .accounts
             .as_ref()
@@ -123,7 +139,7 @@ async fn read(
                 name: branch.name,
             })
             .collect();
-        Ok((titles, pickups))
+        Ok((titles, Pickups::Offered(pickups)))
     })
     .await
     .unwrap_or(Err(StatusCode::SERVICE_UNAVAILABLE))
@@ -138,6 +154,7 @@ fn nothing_selected(state: &AppState) -> Response {
         titles: Vec::new(),
         placed: None,
         error: Some(t.get("opac-holds-none-picked")),
+        library_pickup: None,
         pickups: Vec::new(),
         today: String::new(),
         first_day: None,
@@ -156,15 +173,20 @@ fn page(
     state: &AppState,
     session: &Live<PatronIdentity>,
     asks: Asks,
-    (titles, pickups): (Vec<HoldTitle>, Vec<PickupChoice>),
+    (titles, pickups): (Vec<HoldTitle>, Pickups),
     (typed, placed): (Typed, Option<String>),
 ) -> Response {
+    let (library_pickup, pickups) = match pickups {
+        Pickups::Offered(pickups) => (None, pickups),
+        Pickups::Library(own) => (Some(own.name), Vec::new()),
+    };
     no_store(render(&OpacSeveralHolds {
         t: &state.inner.i18n,
         csrf: &session.csrf,
         titles,
         placed,
         error: None,
+        library_pickup,
         pickups,
         today: now(state).date().to_string(),
         first_day: asks.days.may_start_later.then_some(HoldDayField {
@@ -204,7 +226,7 @@ async fn form(
     let Some(session) = current_patron(&state, &headers) else {
         return sign_in_then(&address(&asked));
     };
-    match read(&state, &session.identity, asked).await {
+    match read(&state, &session.identity, asks, asked).await {
         Ok((titles, pickups)) => {
             let titles = titles.into_iter().map(|title| shown(title, None)).collect();
             page(
@@ -228,9 +250,10 @@ fn shown(title: AskedTitle, why: Option<String>) -> HoldTitle {
     }
 }
 
-/// What the patron asked of every title: the pickup branch, the days and the note.
+/// What the patron asked of every title: the pickup branch, none where the library chooses
+/// it, the days and the note.
 struct Wanted {
-    pickup: BranchId,
+    pickup: Option<BranchId>,
     typed: Typed,
 }
 
@@ -243,7 +266,7 @@ fn wanted(pairs: &[(String, String)]) -> Option<Wanted> {
             .map_or("", |(_, value)| value.as_str())
     };
     Some(Wanted {
-        pickup: BranchId(field("pickup").parse().ok()?),
+        pickup: read_pickup(field("pickup")).ok()?,
         typed: Typed {
             first: field("first_day").trim().to_owned(),
             last: field("last_day").trim().to_owned(),
@@ -279,9 +302,14 @@ async fn place(
     let Some((from, until)) = typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
-    let (titles, mut pickups) = match read(&state, &session.identity, asked).await {
+    let (titles, mut pickups) = match read(&state, &session.identity, asks, asked).await {
         Ok(read) => read,
         Err(status) => return status.into_response(),
+    };
+    let pickup = match (&pickups, pickup) {
+        (Pickups::Library(own), _) => own.id,
+        (Pickups::Offered(_), Some(asked)) => asked,
+        (Pickups::Offered(_), None) => return StatusCode::BAD_REQUEST.into_response(),
     };
     let patron = session.identity.id;
     let count = titles.len();
@@ -306,8 +334,10 @@ async fn place(
     if left.is_empty() {
         return Redirect::to("/conta?aviso=reservas#holds-title").into_response();
     }
-    for choice in &mut pickups {
-        choice.selected = choice.id == pickup.0;
+    if let Pickups::Offered(choices) = &mut pickups {
+        for choice in choices {
+            choice.selected = choice.id == pickup.0;
+        }
     }
     let done = u64::try_from(count - left.len()).unwrap_or(u64::MAX);
     let said = state
@@ -356,11 +386,13 @@ mod tests {
             ("note", " volume 2 "),
         ]))
         .unwrap();
-        assert_eq!(read.pickup, BranchId(2));
+        assert_eq!(read.pickup, Some(BranchId(2)));
         assert_eq!(read.typed.last, "2027-01-31");
         assert_eq!(read.typed.note, " volume 2 ");
         assert!(read.typed.first.is_empty());
-        assert!(wanted(&pairs(&[("registro", "1")])).is_none());
+        let nowhere = wanted(&pairs(&[("registro", "1")])).unwrap();
+        assert_eq!(nowhere.pickup, None);
+        assert!(wanted(&pairs(&[("pickup", "annex")])).is_none());
         assert_eq!(
             address(&[InstanceId(3), InstanceId(1)]),
             "/conta/reservar?registro=3&registro=1"

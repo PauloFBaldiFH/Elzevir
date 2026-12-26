@@ -34,7 +34,6 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{due_text, money, now, suspension_text};
-use crate::opac_holds::hold_rows;
 use crate::patron_account::account_rows;
 use crate::patron_login::{current_patron, no_store};
 use crate::security::tokens_match;
@@ -279,7 +278,7 @@ pub(crate) async fn account(
         can_renew: t.portal().renewals && circulation.restrictions.is_empty() && !expired,
         loans: own_loans(t, &circulation, &moment),
         account: account_rows(t, &circulation.lines),
-        holds: hold_rows(
+        holds: crate::opac_any_edition::rows(
             t,
             &circulation.holds,
             (
@@ -541,6 +540,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
     Some(match code {
         "reserva" => (false, "opac-hold-placed"),
         "reservas" => (false, "opac-holds-all-placed"),
+        "pedido" => (false, "opac-any-edition-placed"),
+        "edicao_tirada" => (false, "opac-request-taken-out"),
         "reserva_cancelada" => (false, "opac-hold-cancelled"),
         "reserva_separada" => (true, "opac-hold-set-aside"),
         "cancelamento_pedido" => (false, "opac-hold-cancel-asked"),

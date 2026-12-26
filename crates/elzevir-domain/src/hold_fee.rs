@@ -202,6 +202,25 @@ pub fn request_fee(
     (fee.0 > 0).then_some((due, fee))
 }
 
+/// What each edition of a request is charged as it is placed, in their order, where the
+/// library charges every one as Koha does with the holds of a group; zero for none
+/// (docs/specs/circulation/any-edition.md, item 5b).
+///
+/// Koha: `C4::Reserves::AddReserve`, once for each hold.
+#[must_use]
+pub fn fee_of_each_edition(
+    (moment, title): (HoldFeeMoment, TitleHoldFee),
+    editions: &[(TitleQueue, Vec<Money>)],
+) -> Vec<Money> {
+    editions
+        .iter()
+        .map(|(queue, fees)| match fee_due(moment, *queue) {
+            Some(HoldFeeDue::Now) => title.of(fees),
+            Some(HoldFeeDue::AtPickup) | None => Money(0),
+        })
+        .collect()
+}
+
 /// What a hold on a title would cost the patron, for the hold form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoldFees {
@@ -298,6 +317,13 @@ mod tests {
             (queue(true, false), vec![Money(200)]),
         ];
         assert_eq!(request_fee(highest(HoldFeeMoment::Queue), &easy), None);
+        // Charged each: only the edition with everything on loan and somebody waiting.
+        let each = |moment, editions: &[(TitleQueue, Vec<Money>)]| {
+            fee_of_each_edition(highest(moment), editions)
+        };
+        assert_eq!(each(HoldFeeMoment::Queue, &busy), [Money(300), Money(0)]);
+        assert_eq!(each(HoldFeeMoment::Placed, &busy), [Money(300), Money(200)]);
+        assert_eq!(each(HoldFeeMoment::Collected, &busy), [Money(0), Money(0)]);
         let free = [(queue(false, true), vec![Money(0)])];
         assert_eq!(request_fee(highest(HoldFeeMoment::Placed), &free), None);
     }

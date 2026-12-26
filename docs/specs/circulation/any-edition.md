@@ -6,7 +6,7 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 
 ## 1. The request
 
-1. **The choice.** `circulation.holds.any_edition` starts off, in a new library and on an update: it changes what a queue means for whoever is in it. While it is off, nothing of this shows. Requests made while it was on keep their course after it is turned off.
+1. **The choice.** `circulation.holds.any_edition` starts off, in a new library and on an update: it changes what a queue means for whoever is in it. While it is off, nothing of this shows. Requests made while it was on keep their course after it is turned off. With `opac.account.hold_requests` off ([patron account](../opac/patron-account.md), item 23d) patrons make no request either, and the desk still does.
 2. **Which editions serve.** The Instances of the same Work that the patron sees in the OPAC, with at least one Item that the patron may hold by the rules of an ordinary hold ([holds](holds.md), items 3 to 5). The page says how many serve, and which of the ones the patron sees are left out and why.
    - A translation and an adaptation are other Works. They are not part of the request.
    - A Work with a serial among its editions is not offered: each issue is a different thing to read.
@@ -16,7 +16,8 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 4. **Refusals** come before anything is written: the choice is off, the Work does not take it (item 2), or a rule of an ordinary hold refuses the patron. The request is placed whole or not at all.
    - The days and the note of an ordinary hold ([holds](holds.md), items 3b, 7a and 9a) are asked and refused the same way, and belong to the whole request: every edition has them, one that joins later too.
 5. **A hold the patron already has** on one of the editions leaves that edition out of the request, by the rule of holds for each record. A patron does not have two requests for one Work: the second finds every edition taken.
-   - **5a. One fee.** Where the library charges for holds ([hold fees](hold-fees.md)), a request has one fee, as it is one hold for the patron. Its editions count as one title: the fee is chosen, as the library says, among the Items of all of them that may answer it, and "in the queue" charges only when every Item of every edition is on loan and another patron has a hold on one of them. An edition that joins later costs nothing. Collected with the loan, the fee is the one of the Item lent, as for any hold. Koha charges each hold of a group.
+   - **5a. One fee.** Where the library charges for holds ([hold fees](hold-fees.md)), a request has one fee, as it is one hold for the patron. Its editions count as one title: the fee is chosen, as the library says, among the Items of all of them that may answer it, and "in the queue" charges only when every Item of every edition is on loan and another patron has a hold on one of them. An edition that joins later costs nothing. The page of the request says the fee before it is placed. Collected with the loan, the fee is the one of the Item lent, as for any hold. Koha charges each hold of a group.
+   - **5b. Or the fee of each edition.** `circulation.holds.any_edition_fee_each` starts off (Paulo, 2026-12-25). On, each edition is charged as an ordinary hold on it would be, as in Koha, each with its own line in the account, and the patron is told the sum. Collected with the loan, nothing changes: only the edition lent is charged.
 
 ## 2. While it waits
 
@@ -39,11 +40,18 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 16. Koha has no Work, and has a neighbor of this: with `DisplayAddHoldGroups`, off by default, the staff join a patron's holds in a group by hand. The switch brings each group as a request without a Work, whatever its titles, and it behaves by items 6 to 9 and 11 to 15. It does not follow any Work (item 10).
 17. Making a group of any titles by hand stays postponed, as in the triage of preferences.
 
-## 5. Origin in Koha
+## 5. On the OPAC and in the API
+
+18. **The offer.** The hold form of a record ([patron account](../opac/patron-account.md), item 21) says how many editions of the Work serve, and opens `/conta/reservar/{id}/qualquer-edicao`. It is not on the record page, which is kept in memory for every visitor: which editions serve depends on the patron. The offer shows only when the patron may place the request now.
+19. **The page** lists the editions that serve, each with its date and how many people wait for it, and those left out, each with why. It offers the branches where the most editions may be picked up, the patron's own chosen when it is among them, and asks for the days and the note as the hold form does. While the library chooses the pickup branch ([holds](holds.md), item 5a), the page has no list of branches and says the patron's own. When the Work does not take a request, the page says why and offers no form.
+20. **The account** shows the request as one row, with the place in each queue and a button to take one edition out. From the moment an Item is set aside, the row is that of the edition that came.
+21. **The API** does the same ([API](../opac/api.md), item 16c).
+
+## 6. Origin in Koha
 
 - `Koha::HoldGroup` (`skip_non_target_holds_query`), `Koha::Hold` (`set_as_hold_group_target`, `remove_as_hold_group_target`, `fill`, `cleanup_hold_group`), `Koha::Holds::count_holds`, `C4::Reserves::CanItemBeReserved` and `_Findgroupreserve`.
 
-## 6. Parity
+## 7. Parity
 
 What a request shares with a hold group is proven on the oracle: `tools/koha-parity/hold_groups.pl`, run inside a transaction that it undoes, recorded `crates/elzevir-domain/tests/data/koha-hold-groups-oracle.tsv`, which `crates/elzevir-domain/tests/hold_groups.rs` replays.
 
@@ -55,6 +63,6 @@ What a request shares with a hold group is proven on the oracle: `tools/koha-par
 | It is lent, or another title of the group is | The others are cancelled | They end with the request (items 13 and 15) |
 | One is cancelled, set aside or not | The others go on | The whole request ends (item 14) |
 
-The last two rows, and following the Work by itself (item 10), are deviations that ADR 0034 decided. They enter [known deviations](../../known-deviations.md) with the pull request that puts them in practice.
+The last two rows, and following the Work by itself (item 10), are deviations that ADR 0034 decided. They are deviation [DEV-0046](../../known-deviations.md).
 
 The recorded scenarios of the queue do not change: a hold of a request is, in its queue, a hold like the others.
