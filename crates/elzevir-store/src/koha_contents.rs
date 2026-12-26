@@ -156,7 +156,7 @@ fn write(
         None => None,
     };
     let (published, expires) = crate::contents::days(content.dates);
-    let (state, on_home, in_footer) = crate::contents::page_columns(content.dates);
+    let (state, on_home, in_footer, restricted) = crate::contents::page_columns(content.dates);
     // A page gets its address name from its title, in the order the switch writes them
     // (page-builder.md, item 36).
     let slug = match content.dates {
@@ -172,8 +172,8 @@ fn write(
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
                  expires_on, position, author_id, updated_at, place, slug, state, on_home,
-                 in_footer)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                 in_footer, restricted)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 content.dates.kind().as_str(),
                 content.title.as_str(),
@@ -189,7 +189,8 @@ fn write(
                 slug.as_ref().map(PageSlug::as_str),
                 state,
                 on_home,
-                in_footer
+                in_footer,
+                restricted
             ],
         )
         .map_err(StoreError::from)?;

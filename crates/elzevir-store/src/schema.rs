@@ -1627,7 +1627,10 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 417: the bins of the sorters (circulation/sip2.md, items 49 to 52).
     include_str!("sort_bins.sql"),
-    // 418: the reading lists of the courses (same file, item 25); who sees them is two columns
+    // 418: the pages only for who signed in (docs/specs/opac/restricted-pages.md, item 1), a
+    // column added by `contents::add_restricted_column`.
+    "",
+    // 419: the reading lists of the courses (same file, item 25); who sees them is two columns
     // that `circulation_columns::add_reading_list_columns` adds when missing.
     include_str!("reading_lists.sql"),
 ];
@@ -1966,8 +1969,12 @@ const ANY_EDITION_VERSION: i64 = 415;
 
 /// The migration that adds whether patrons say where they pick a hold up.
 const PICKUP_CHOICE_VERSION: i64 = 416;
+
+/// The migration that adds the pages only for who signed in.
+const RESTRICTED_PAGES_VERSION: i64 = 418;
+
 /// The migration of the reading lists (W6-01).
-const READING_LISTS_VERSION: i64 = 418;
+const READING_LISTS_VERSION: i64 = 419;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2457,6 +2464,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PICKUP_CHOICE_VERSION {
         crate::circulation_columns::add_pickup_choice_column(connection)?;
+    }
+    if version == RESTRICTED_PAGES_VERSION {
+        crate::contents::add_restricted_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

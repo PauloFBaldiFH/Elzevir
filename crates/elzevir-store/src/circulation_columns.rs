@@ -1895,7 +1895,7 @@ pub(crate) fn add_missing(
 }
 
 /// Adds the `columns` that `table` lacks, each with its statement.
-fn add_missing_to(
+pub(crate) fn add_missing_to(
     connection: &Connection,
     table: &str,
     columns: &[(&str, &str)],
@@ -1913,7 +1913,7 @@ fn add_missing_to(
     Ok(())
 }
 
-/// Who sees the reading lists and whether they say who teaches (migration 418;
+/// Who sees the reading lists and whether they say who teaches (migration 419;
 /// docs/specs/circulation/course-reserves.md, item 26c), empty at first.
 const READING_LIST_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1928,7 +1928,7 @@ const READING_LIST_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 418: adds the columns of the choices above.
+/// Migration 419: adds the columns of the choices above.
 pub(crate) fn add_reading_list_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "opac_account_settings", &READING_LIST_COLUMNS)
 }

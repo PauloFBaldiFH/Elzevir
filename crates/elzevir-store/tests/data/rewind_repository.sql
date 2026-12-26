@@ -1,7 +1,9 @@
--- Undo migration 418 (the reading lists of the courses).
+-- Undo migration 419 (the reading lists of the courses).
 ALTER TABLE opac_account_settings DROP COLUMN reading_list_instructors;
 ALTER TABLE opac_account_settings DROP COLUMN public_reading_lists;
 DROP TABLE course_entries;
+-- Undo migration 418 (the pages only for who signed in: the column goes with `contents`,
+-- below).
 -- Undo migration 417 (the bins of the sorters).
 DROP TABLE sip_sort_rules;
 -- Undo migration 416 (whether patrons say where they pick a hold up).

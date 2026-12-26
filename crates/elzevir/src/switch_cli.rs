@@ -133,9 +133,9 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
             .map_err(|e| format!("cash registers: {e}"))?,
     );
     migrate_patron_details(store, &read.plan, &mut report)?;
-    let no_results = read.config.report.no_results.as_deref();
+    let preferences = Some(&read.config.report);
     let (contents, contents_read) =
-        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today, no_results)
+        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today, preferences)
             .map_err(|e| format!("news and pages: {e}"))?;
     report.push(crate::koha_contents_cli::report(&contents, &contents_read));
     crate::koha_appearance_cli::migrate(store, &read.config.report)

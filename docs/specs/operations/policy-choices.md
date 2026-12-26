@@ -1275,7 +1275,7 @@
     stay as they are. Its effect is in [holds](../circulation/holds.md), item
     5a.
 101. **The group "Reading lists"** (evolution roadmap item `W6-01`, third part).
-    Migration 418 adds two columns to `opac_account_settings`, empty at first:
+    Migration 419 adds two columns to `opac_account_settings`, empty at first:
     `opac.reading_lists.public_reading_lists` (anyone sees them, as in Koha; the
     other value is only who signs in) and
     `opac.reading_lists.reading_list_instructors` (they say who teaches, as in

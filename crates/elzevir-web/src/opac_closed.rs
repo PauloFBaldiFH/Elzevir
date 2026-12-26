@@ -60,7 +60,7 @@ pub(crate) fn is_catalog_page(address: &str) -> bool {
 
 /// Whether `path` is the library's own privacy policy, when it is written as a page of the
 /// OPAC: people read it before they have an account (item 3).
-fn is_policy(state: &AppState, path: &str) -> bool {
+pub(crate) fn is_policy(state: &AppState, path: &str) -> bool {
     let Some(url) = state.inner.config.policy_url.as_deref() else {
         return false;
     };
