@@ -7,8 +7,9 @@
 > module, its permissions, its choices, and the screens of the day, with the count and
 > the closing (items 31 to 39). Pull request 3 brings the printed summary, the past
 > sessions, and the History (items 40 to 42). Pull request 4 brings the report and the
-> switch from Koha (items 43 to 46). The card closes at N3 for the sum and at N2,
-> awaiting N4, for the rest.
+> switch from Koha (items 43 to 46). Pull request 5 brings the numbering of receipts and
+> the receipt that opens by itself (item 47). The card closes at N3 for the sum and at
+> N2, awaiting N4, for the rest.
 
 A library that takes money at the desk needs to know, at the end of the day, whether
 the drawer has what it should. A **register** is a drawer. A **session** is one use of
@@ -193,17 +194,57 @@ it, from the money put in at the start to the count at the end.
     Both are for who works at the register's branch with `cash_sessions`. They are not among
     the recent records of the hub, which does not ask the branch.
 
-## 8. What the next pull request brings
+## 8. The report and the switch from Koha
 
-43. **The report** of what was received, by session.
-44. **From Koha:** the registers; each cash-up as a closed session marked "not counted",
-    because Koha never asked; and the register of each account line.
-45. The preferences `UseCashRegisters` and `RequireCashRegister`.
+43. **The report** "Received by use of the cash register"
+    ([reports](../operations/reports.md), items 9h to 9j) has a line for each use that
+    stopped taking money in the period, at the branches the account works at: the day of
+    the first count, what was received in the drawer and by other methods, what was handed
+    back, what was expected, the last count, and what was missing or too much. A register
+    still open is not in it, because it would say what the count should find. It is for
+    who operates the register, and is not there while the module is off.
+44. **From Koha** ([switch](../migration/koha-circulation.md)). Nothing is found by a key of
+    Koha's: a register is known by its branch and name, and a session by its register and
+    the moment it closed, so a second run adds nothing.
+    - **The registers** (`cash_registers`): name, description, branch, whether it is the
+      default, the usual change, and whether it is archived. One of a branch that did not
+      come is left out and counted.
+    - **Each cash-up** (`cash_register_actions` of code `CASHUP`) becomes a closed session
+      marked "not counted", because Koha never asked for a count: it has no count and no
+      difference, and what is expected is the amount Koha wrote. It starts where the
+      cash-up before it ended, or at the first line of the register, with no change stated.
+      Who made it comes when that person has a staff account here.
+    - **Each account line** with a `register_id` belongs to the first cash-up at or after
+      it, as `Cashup::summary` reads it, and is in the drawer when its method is cash or is
+      not stated. The line itself does not change.
+    - **The money since the last cash-up** is still in the drawer. When the library used
+      the registers and one that is not archived has such lines, it comes with an open
+      session that holds them and starts with the usual change, so the first count at the
+      desk finds them. Otherwise these lines belong to no session, and the report counts
+      them.
+    - A void has no register in Koha. That of a payment at a register made since the last
+      cash-up enters the open session with it, so the count does not look for money that
+      was given back. Those of before are in no session: the amount Koha wrote had not
+      taken them out ([DEV-0041](../../known-deviations.md)).
+    - A cash-up came from Koha, so its page and its line in the list say "closed in Koha,
+      not counted" and "written by Koha, with every payment method", and never "expected in
+      the drawer", because Koha adds up the cards too.
+    - A sale to nobody has no patron and waits for `W7-03`. The switch counts these lines
+      and says how much they left in a drawer that comes open.
+45. **`UseCashRegisters`** switches this module on when the library had it on.
+    `RequireCashRegister` is the choice of item 34, which the switch saves already.
+    The methods Koha treats as cash (`CASH` and `SIP00`) arrive marked as cash.
 46. A SIP2 terminal that takes money (message `37`, [SIP2](sip2.md), item 32a) has a
     register of its own once a terminal is a record of the library (`W4-16`, part 4). Until
     then it says none, so while this module is on a payment in cash at a terminal is
     refused, as Koha refuses one by a terminal account with no register, and one by card
     passes and belongs to no session.
+
+### What the next pull request brings
+
+47. **The number of a receipt** by year or by branch (`AutoCreditNumber`) and **the receipt
+    that opens by itself** after a payment (`FinePaymentAutoPopup`), as choices of
+    receiving payment.
 
 ## 9. Origin in Koha
 
@@ -212,6 +253,7 @@ it, from the money put in at the start to the count at the end.
 - `Koha::Account::pay` and `Koha::Account::Line::payout` (`RegisterRequired`),
   `Koha::Account::Line::void`.
 - `admin/cash_registers.pl`, `pos/register.pl`, `pos/registers.pl`.
+- `reports/cash_register_stats.pl`, for item 43.
 - Tests: `t/db_dependent/Koha/Cash/Register.t`, `Register/Cashup.t`.
 
 ## 10. Edge cases
@@ -226,6 +268,13 @@ it, from the money put in at the start to the count at the end.
 5. A refund of a payment made in a closed session: its payout belongs to today's session.
 6. Two people opening the same register at once: one opens, and the other reads who did.
 7. Two people counting at once: the second is refused and reads the first count.
+8. Two cash-ups of Koha in the same second close the same lines: they come as one, with
+   both amounts.
+9. A payment in the same second as a cash-up is in the session of that cash-up, whose
+   amount may not have it ([DEV-0040](../../known-deviations.md)): the lines then add up to
+   more than what Koha wrote.
+10. A library that stopped using the registers (`UseCashRegisters` off) gets them with their
+    cash-ups. The lines since the last one belong to no session, and the module stays off.
 
 ## 11. Out of scope
 

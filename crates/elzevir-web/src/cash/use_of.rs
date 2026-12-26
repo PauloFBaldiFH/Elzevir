@@ -198,6 +198,9 @@ fn kinds(t: &I18n, read: &CashSession) -> Vec<CashKindRow> {
 }
 
 fn facts(t: &I18n, read: &CashSession) -> Vec<CashFact> {
+    if read.never_counted() {
+        return koha_facts(t, read);
+    }
     let state = match (read.state, &read.closed) {
         (SessionState::Open, _) => t.get("cash-session-open"),
         (SessionState::Closed, Some(closed)) => by_at(t, "cash-session-closed", closed),
@@ -223,6 +226,24 @@ fn facts(t: &I18n, read: &CashSession) -> Vec<CashFact> {
     }
     if !read.reason.is_empty() {
         facts.push(fact(t, "cash-reason", read.reason.clone()));
+    }
+    facts
+}
+
+/// What a cash-up of Koha says: there is no change at the start, no count, and no difference
+/// to show (item 44).
+fn koha_facts(t: &I18n, read: &CashSession) -> Vec<CashFact> {
+    let closed = read.closed.as_ref();
+    let mut facts = vec![
+        fact(
+            t,
+            "cash-session-state",
+            closed.map_or_else(String::new, |closed| by_at(t, "cash-koha-closed", closed)),
+        ),
+        fact(t, "cash-koha-since", stored_moment(t, &read.opened.at)),
+    ];
+    if let Some(amount) = read.expected {
+        facts.push(fact(t, "cash-koha-amount", money(t, amount)));
     }
     facts
 }

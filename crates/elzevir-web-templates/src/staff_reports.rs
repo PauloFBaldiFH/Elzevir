@@ -21,10 +21,12 @@ pub struct StaffReports<'a> {
     pub circulation: bool,
     /// Show the report of the payments received.
     pub payments: bool,
+    /// Show the report of the uses of the cash registers.
+    pub cash: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The report asked for: `circulacao`, `acervo`, `leitores`,
-    /// `recebido` or `entradas`; empty for none.
+    /// `recebido`, `caixas` or `entradas`; empty for none.
     pub report: &'a str,
     /// The first day of the period, as typed.
     pub from: &'a str,

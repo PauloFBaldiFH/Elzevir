@@ -189,6 +189,7 @@ mod koha_baskets;
 mod koha_budgets;
 mod koha_calendar;
 mod koha_card_batches;
+mod koha_cash;
 mod koha_circulation;
 mod koha_ended_holds;
 mod koha_guarantors;

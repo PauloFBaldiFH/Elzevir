@@ -40,6 +40,9 @@ pub struct KohaAccountLine {
     /// The name of its `payment_type`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
+    /// The session of a cash register it belongs to (cash-register.md, item 44).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cash: Option<super::KohaCashPlace>,
     /// `date`, else `timestamp`, in the library's zone.
     pub created_at: String,
     /// `timestamp`, in the library's zone.
@@ -208,6 +211,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         .collect();
     let methods = payment_methods(rows(Table::AuthorisedValues));
     plan.payment_methods = methods.iter().map(|(_, name)| name.clone()).collect();
+    plan.cash_methods = (methods.iter())
+        .filter(|(code, _)| super::cash::is_cash(code))
+        .map(|(_, name)| name.clone())
+        .collect();
     let methods: BTreeMap<String, String> = methods.into_iter().collect();
     let read = &mut plan.accounts_read;
     let mut accounts: BTreeMap<u64, KohaAccount> = BTreeMap::new();
@@ -289,6 +296,7 @@ fn line(
                 .and_then(|issue| loans.get(&issue).cloned()),
             branch: text(row, "branchcode"),
             method: None,
+            cash: None,
             updated_at: updated_at.unwrap_or_else(|| created_at.clone()),
             created_at,
         },

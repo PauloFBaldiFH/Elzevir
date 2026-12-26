@@ -124,6 +124,8 @@ pub enum WriteCommand {
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
     BringReportGroups(Vec<crate::reports::institution::Shelf>),
+    /// Adds a cash register of Koha with cash-ups of it (cash-register.md, item 44).
+    BringKohaCash(Box<crate::koha_migration::KohaCashRegister>),
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
@@ -587,6 +589,8 @@ pub enum WriteOutput {
     KohaListMigrated(crate::koha_migration::KohaListWritten),
     /// How many groups of reports the switch created.
     ReportGroupsBrought(usize),
+    /// What bringing a cash register of Koha did.
+    KohaCashBrought(crate::koha_migration::KohaCashMigrated),
     /// A result was kept, with this number.
     ReportResultKept(i64),
     /// A destination of the results was made, with this number.
@@ -1167,6 +1171,7 @@ impl WriteCommand {
             // A batch's description and Items stay at the edge, as the lists' do.
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
             Self::BringReportGroups(shelves) => Some(shelves.len()),
+            Self::BringKohaCash(register) => Some(register.cash_ups.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
             Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
@@ -1392,6 +1397,7 @@ impl WriteCommand {
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::BringReportGroups(_) => "reports.bring_groups",
+            Self::BringKohaCash(_) => "koha.bring_cash",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::KohaSwitchPreviewed(_) => "koha.switch_previewed",
@@ -1601,6 +1607,7 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
+            | Self::BringKohaCash(_)
             | Self::Photograph(_)
             | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)
