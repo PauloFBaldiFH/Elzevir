@@ -10,6 +10,7 @@
 | `elzevir-report-editor.js`, `elzevir-report-editor.css` | Elzevir: the blocks of a report, their way to a definition and back, and the box that finds a field (reports, "Blocks of a report") | GPL-3.0-or-later |
 | `elzevir-report-page.js` | Elzevir: the page that opens a report as blocks and saves them (reports, "Page of the block editor") | GPL-3.0-or-later |
 | `elzevir.css` | Elzevir | GPL-3.0-or-later |
+| `elzevir-crossing.css` | Elzevir: what animates the crossing between a patron and the catalog, for the staff pages alone (interaction specification, section 24.4) | GPL-3.0-or-later |
 | `elzevir-mark.svg` | Elzevir, from the Rust generator in `assets/assets/elzevir_assets_rust` | GPL-3.0-or-later |
 | `elzevir-welcome-crab.svg` | Elzevir: the librarian crab on the staff sign-in page, from the same generator (`--only caranguejo_bibliotecario_recortado --svg-only`), with its comments removed and its text alternative in English | GPL-3.0-or-later |
 | `backdrops/*.svg` | Elzevir: the OPAC backgrounds, two masks each, painted by `elzevir.css` with the library's accent (appearance §1, items 15 to 18) | GPL-3.0-or-later |

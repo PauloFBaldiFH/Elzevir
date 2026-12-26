@@ -1,0 +1,40 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/hold_groups.pl
+# cases	case	answer
+limit	reservesallowed separate	tooManyReserves
+limit	reservesallowed group	OK
+limit	max_holds separate	tooManyReserves
+limit	max_holds group	OK
+limit	holds_per_day separate	tooManyReservesToday
+limit	holds_per_day group	OK
+queued	Item of the first title answers	group
+queued	Item of the second title answers	group
+queued	holds of the group	1 1
+queued	holds after them	2 2
+set aside	Item of the first title answers	group
+set aside	Item of the second title answers	other
+set aside	holds of the group	W 1
+set aside	holds after them	1 2
+back to the queue	Item of the first title answers	group
+back to the queue	Item of the second title answers	group
+back to the queue	holds of the group	1 1
+back to the queue	holds after them	2 2
+set aside and cancelled	Item of the first title answers	other
+set aside and cancelled	Item of the second title answers	group
+set aside and cancelled	holds of the group	cancelled 1
+set aside and cancelled	holds after them	1 2
+cancelled in the queue	Item of the first title answers	other
+cancelled in the queue	Item of the second title answers	group
+cancelled in the queue	holds of the group	cancelled 1
+cancelled in the queue	holds after them	1 2
+lent the Item set aside	Item of the first title answers	other
+lent the Item set aside	Item of the second title answers	other
+lent the Item set aside	holds of the group	filled cancelled
+lent the Item set aside	holds after them	1 1
+lent the other title	Item of the first title answers	other
+lent the other title	Item of the second title answers	other
+lent the other title	holds of the group	cancelled filled
+lent the other title	holds after them	1 1
+lent with none set aside	Item of the first title answers	other
+lent with none set aside	Item of the second title answers	other
+lent with none set aside	holds of the group	cancelled filled
+lent with none set aside	holds after them	1 1

@@ -280,6 +280,17 @@ pub(crate) async fn report_page_script() -> impl IntoResponse {
     )
 }
 
+/// What animates the crossing between a patron and the catalog, for the staff pages alone.
+pub(crate) async fn crossing_style() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-crossing.css"),
+    )
+}
+
 /// The style of the page and of the lists the editor opens.
 pub(crate) async fn report_editor_style() -> impl IntoResponse {
     (

@@ -195,7 +195,14 @@ async fn static_assets_are_served() {
     let app = app();
     let css = send(&app, get("/static/elzevir.css", None)).await;
     assert_eq!(css.status(), StatusCode::OK);
-    assert!(body(css).await.contains("--elzevir-color-primary"));
+    let css = body(css).await;
+    assert!(css.contains("--elzevir-color-primary"));
+    // Only the staff pages animate a change of page (interaction specification, section 24.4).
+    assert!(!css.contains("@view-transition"));
+    let crossing = send(&app, get("/static/elzevir-crossing.css", None)).await;
+    assert!(body(crossing).await.contains("@view-transition"));
+    let opac = body(send(&app, get("/", None)).await).await;
+    assert!(opac.contains("/static/elzevir.css") && !opac.contains("elzevir-crossing"));
     let js = send(&app, get("/static/htmx.min.js", None)).await;
     assert_eq!(js.status(), StatusCode::OK);
     for path in [
