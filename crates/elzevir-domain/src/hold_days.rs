@@ -154,6 +154,7 @@ mod tests {
     use super::*;
     use crate::catalog::{BranchId, ItemId, PolicyId};
     use crate::hold::{Found, HoldId, HoldItem, QueuedHold, hold_for_item};
+    use crate::rule_branch::HoldRules;
 
     const TODAY: Date = date(2026, 12, 22);
 
@@ -189,6 +190,7 @@ mod tests {
             let hold = |id, priority, state, item| QueuedHold {
                 id: HoldId(id),
                 patron_branch: BranchId(1),
+                rules_of: HoldRules::Patron,
                 pickup: BranchId(1),
                 priority,
                 state,

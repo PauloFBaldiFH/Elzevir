@@ -14,6 +14,7 @@ use crate::hold::{
     ShelvedItem, check_hold, kept_from_holds,
 };
 use crate::patron::PatronCategoryId;
+use crate::rule_branch::HoldRules;
 
 /// The recording.
 const ORACLE: &str = include_str!("../tests/data/koha-hold-subjects-oracle.tsv");
@@ -49,6 +50,7 @@ fn a_damaged_item_and_a_title_on_loan_are_held_as_in_koha() {
     let patron = HoldPatron {
         expired: false,
         branch: HERE,
+        rules_of: HoldRules::Patron,
         category: PatronCategoryId(1),
         suspended: false,
         balance: Money(0),
@@ -102,6 +104,7 @@ fn a_damaged_item_and_a_title_on_loan_are_held_as_in_koha() {
                 instance: InstanceId(1),
                 item: Some(ItemId(1)),
                 policy: Some(PolicyId(1)),
+                home: None,
                 placed_on: jiff::civil::date(2026, 12, 21),
                 request: None,
             }]

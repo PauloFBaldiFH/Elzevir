@@ -91,7 +91,7 @@ fn serving(
     hold: &Movable,
     (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<BranchId>> {
-    let Some(holder) = hold_patron(connection, patron, today)? else {
+    let Some(holder) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(Vec::new());
     };
     let items: Vec<HoldItem> = instance_items(connection, hold.instance, (today, policy))?

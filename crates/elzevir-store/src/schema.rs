@@ -1605,6 +1605,9 @@ const MIGRATIONS: &[&str] = &[
     // 408: the courses, their periods and what each changes about an Item
     // (circulation/course-reserves.md, section 1).
     include_str!("course_rules.sql"),
+    // 409: whose rules decide a hold (policy-choices.md, item 96), a column added by
+    // `circulation_settings::add_hold_branch_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1751,6 +1754,8 @@ const OWN_BRANCH_VERSION: i64 = 391;
 const KEPT_ITEMS_VERSION: i64 = 396;
 /// The migration of whose rules decide a loan (R-03).
 const LOAN_BRANCH_VERSION: i64 = 405;
+/// The migration of whose rules decide a hold (R-03).
+const HOLD_BRANCH_VERSION: i64 = 409;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2372,6 +2377,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         LOAN_BRANCH_VERSION => {
             crate::circulation_settings::add_loan_branch_columns(connection)?;
         }
+        HOLD_BRANCH_VERSION => crate::circulation_settings::add_hold_branch_column(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)

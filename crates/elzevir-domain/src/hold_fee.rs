@@ -5,9 +5,9 @@
 use elzevir_data::RuleKind;
 
 use crate::account::rule_money;
-use crate::catalog::{ItemId, Money, PolicyId};
+use crate::catalog::{ItemId, Money};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
-use crate::hold::{HoldPatron, HoldRequestFacts, HoldTarget, may_answer};
+use crate::hold::{HoldItem, HoldPatron, HoldRequestFacts, HoldTarget, may_answer};
 
 /// When a hold is charged (Koha: `HoldFeeMode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,22 +91,21 @@ impl TitleHoldFee {
     }
 }
 
-/// The amount of the rule of `kind` for this patron and a circulation policy, at the
-/// patron's branch; none is no fee, and so is an amount below zero.
+/// The amount of the rule of `kind` for this patron and Item, at the branch whose rules decide
+/// the patron's holds; none is no fee, and so is an amount below zero.
 ///
-/// Koha: `Koha::Item::holds_fee`, `Koha::CirculationRules::get_effective_expire_reserves_charge`
-/// (`ReservesControlBranch` `PatronLibrary`).
+/// Koha: `Koha::Item::holds_fee`, `Koha::CirculationRules::get_effective_expire_reserves_charge`.
 #[must_use]
 pub fn rule_fee(
     rules: &[CirculationRule],
     kind: RuleKind,
     patron: &HoldPatron,
-    policy: PolicyId,
+    item: &HoldItem,
 ) -> Option<Money> {
     let scope = RuleScopeKey {
-        branch: Some(patron.branch),
+        branch: Some(patron.rules_branch(item)),
         category: Some(patron.category),
-        policy: Some(policy),
+        policy: Some(item.policy),
     };
     effective_rule(rules, kind, &scope)
         .and_then(|rule| rule_money(&rule.value))
@@ -125,19 +124,19 @@ pub fn hold_fee(
     title: TitleHoldFee,
 ) -> Option<Money> {
     let of_item =
-        |policy| rule_fee(facts.rules, RuleKind::HoldFee, facts.patron, policy).unwrap_or(Money(0));
+        |item| rule_fee(facts.rules, RuleKind::HoldFee, facts.patron, item).unwrap_or(Money(0));
     let fee = match target {
         HoldTarget::Item(id) => facts
             .items
             .iter()
             .find(|shelved| shelved.item.id == id)
-            .map_or(Money(0), |shelved| of_item(shelved.item.policy)),
+            .map_or(Money(0), |shelved| of_item(&shelved.item)),
         HoldTarget::Record => {
             let fees: Vec<Money> = facts
                 .items
                 .iter()
                 .filter(|shelved| may_answer(facts, shelved))
-                .map(|shelved| of_item(shelved.item.policy))
+                .map(|shelved| of_item(&shelved.item))
                 .collect();
             title.of(&fees)
         }

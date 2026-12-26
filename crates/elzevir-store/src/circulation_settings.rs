@@ -1119,6 +1119,19 @@ pub(crate) fn add_loan_branch_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &LOAN_BRANCH_COLUMNS)
 }
 
+/// Migration 409: whose rules decide a hold (policy-choices.md, item 96), empty at first, which
+/// is Koha's default.
+pub(crate) fn add_hold_branch_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "hold_rules_of",
+            "ALTER TABLE circulation_settings ADD COLUMN hold_rules_of TEXT
+                 CHECK (hold_rules_of IN ('PatronLibrary', 'ItemHomeLibrary'))",
+        )],
+    )
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1883,6 +1896,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::KeepOnSite => "keep_on_site",
         ChoiceKey::LoanRulesOf => "loan_rules_of",
         ChoiceKey::ItemBranch => "item_branch",
+        ChoiceKey::HoldRulesOf => "hold_rules_of",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",

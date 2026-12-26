@@ -16,6 +16,7 @@ use crate::expired_patron::{ExpiredPatronBlocks, OwnAction};
 use crate::hold::{HoldPatron, HoldRefusal, check_patron};
 use crate::patron::PatronCategoryId;
 use crate::renewal::{RenewalFacts, RenewalRefusal, can_renew};
+use crate::rule_branch::HoldRules;
 
 /// The recording.
 const ORACLE: &str = include_str!("../tests/data/koha-expired-patron-oracle.tsv");
@@ -122,6 +123,7 @@ fn a_patron_s_own_hold_is_refused_where_koha_refuses_it() {
         };
         let patron = HoldPatron {
             branch: BranchId(1),
+            rules_of: HoldRules::Patron,
             category: PatronCategoryId(1),
             suspended: false,
             expired: expired(ends_in),

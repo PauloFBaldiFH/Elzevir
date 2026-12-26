@@ -17,6 +17,7 @@ use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::patron::PatronCategoryId;
 use crate::policy::{Resolved, Source};
 use crate::renewal::{OverduesBlockRenewing, RenewalFacts, can_renew};
+use crate::rule_branch::HoldRules;
 
 const CATEGORY: PatronCategoryId = PatronCategoryId(1);
 
@@ -24,6 +25,7 @@ fn hold_patron(suspended: bool, balance: Money) -> HoldPatron {
     HoldPatron {
         expired: false,
         branch: BranchId(1),
+        rules_of: HoldRules::Patron,
         category: CATEGORY,
         suspended,
         balance,
