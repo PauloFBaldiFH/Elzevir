@@ -145,6 +145,8 @@ pub struct StaffPatron<'a> {
     pub section: PatronSection,
     /// Whether the patron agreed to keep a reading history.
     pub keeps_history: bool,
+    /// The address of the reading history, where the library shows it to this account.
+    pub reading_history: Option<String>,
     /// What the patron owes, when they owe something.
     pub owed: Option<String>,
     /// The lines of the account, newest first.
@@ -421,6 +423,10 @@ pub struct ListedCode {
 }
 
 /// The top of the patron's card: who they are and how they stand (interface §24.2).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent thing the card says or offers"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PatronHeader {
     /// Up to two initials, for the round badge.
@@ -443,6 +449,8 @@ pub struct PatronHeader {
     pub usage: Vec<(&'static str, String)>,
     /// Identification rows; the CPF masked unless the staff asked for it.
     pub identity: Vec<(&'static str, String)>,
+    /// The library hides the contacts, so "Show contacts" is offered (patrons.md, item 8a).
+    pub contacts_hidden: bool,
     /// The CPF is masked, so "Show CPF" is offered (interface §18.4).
     pub cpf_hidden: bool,
     /// The additional fields: name and value, a list value by its label
@@ -1390,6 +1398,66 @@ pub struct StaffHoldHistory<'a> {
     pub rows: Vec<HoldHistoryRow>,
     /// How many ended holds the patron has, when more than the rows shown.
     pub more_of: Option<u64>,
+}
+
+/// The reading history of a patron, for the staff (docs/specs/circulation/lgpd.md, item 55).
+#[derive(Template)]
+#[template(path = "staff_reading_history.html")]
+pub struct StaffReadingHistory<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The patron's name.
+    pub name: String,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// The patron's record, to go back.
+    pub record: String,
+    /// The address of the page, where the search goes.
+    pub address: String,
+    /// How long each loan is kept, when the library set a period.
+    pub retention: Option<String>,
+    /// The search typed, shown again in its field.
+    pub search: Option<String>,
+    /// What there is to show.
+    pub readings: StaffReadings,
+}
+
+/// What the staff read in place of a reading history, or the history.
+pub enum StaffReadings {
+    /// The library does not show reading histories to the staff.
+    Closed,
+    /// The patron keeps no reading history.
+    NotKept,
+    /// A page of the history the patron keeps.
+    Kept(Box<StaffReadingsPage>),
+}
+
+/// A page of the reading history of a patron.
+pub struct StaffReadingsPage {
+    /// "N returned loans", or "N returned loans found" with a search.
+    pub count: String,
+    /// "Page 2 of 5".
+    pub page_text: String,
+    /// The orders offered, the current one marked.
+    pub orders: Vec<crate::HistoryOrderLink>,
+    /// The loans of the page.
+    pub loans: Vec<StaffReadLoan>,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
+
+/// One returned loan of the reading history.
+pub struct StaffReadLoan {
+    /// The title, or that it is no longer in the catalog.
+    pub title: String,
+    /// The main author, when the record names one.
+    pub author: Option<String>,
+    /// The day it was lent, as shown.
+    pub issued: String,
+    /// The day it came back, as shown.
+    pub returned: String,
 }
 
 /// One ended hold, as shown.

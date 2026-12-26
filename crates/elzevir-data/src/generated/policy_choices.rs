@@ -4774,6 +4774,48 @@ const PATRON_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.privacy.hide_patron_contacts`.
+const HIDE_PATRON_CONTACTS: ChoiceInfo = ChoiceInfo {
+    key: "staff.privacy.hide_patron_contacts",
+    domain: ChoiceDomain::Staff,
+    column: "hide_patron_contacts",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HidePersonalPatronDetailOnCirculation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-hide-patron-contacts",
+    search_words: "choice-hide-patron-contacts-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.privacy.staff_see_history`.
+const STAFF_SEE_HISTORY: ChoiceInfo = ChoiceInfo {
+    key: "staff.privacy.staff_see_history",
+    domain: ChoiceDomain::Staff,
+    column: "staff_see_history",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["intranetreadinghistory"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-staff-see-history",
+    search_words: "choice-staff-see-history-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -5179,11 +5221,15 @@ pub enum ChoiceKey {
     OwnBranchItems,
     /// `staff.interface.patron_suggestions`.
     PatronSuggestions,
+    /// `staff.privacy.hide_patron_contacts`.
+    HidePatronContacts,
+    /// `staff.privacy.staff_see_history`.
+    StaffSeeHistory,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 201] = [
+    pub const ALL: [Self; 203] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5385,6 +5431,8 @@ impl ChoiceKey {
         Self::FirstWeekday,
         Self::OwnBranchItems,
         Self::PatronSuggestions,
+        Self::HidePatronContacts,
+        Self::StaffSeeHistory,
     ];
 
     /// What the registry declares about this choice.
@@ -5595,6 +5643,8 @@ impl ChoiceKey {
             Self::FirstWeekday => &FIRST_WEEKDAY,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
             Self::PatronSuggestions => &PATRON_SUGGESTIONS,
+            Self::HidePatronContacts => &HIDE_PATRON_CONTACTS,
+            Self::StaffSeeHistory => &STAFF_SEE_HISTORY,
         }
     }
 

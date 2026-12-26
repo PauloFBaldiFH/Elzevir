@@ -96,8 +96,8 @@ pub(crate) struct Outcome {
     pub(crate) receipt: Option<i64>,
     /// Whether that receipt goes to the printer by itself (receipts.md, item 13).
     pub(crate) print_receipt: bool,
-    /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
-    pub(crate) reveal_cpf: bool,
+    /// What the staff asked to see whole, which is logged before it is shown (§18.4).
+    pub(crate) reveal: Reveal,
     /// The page of ended messages, and a refused message to keep in its form
     /// (patron-messages.md, item 5 and edge case 1).
     pub(crate) messages: crate::patron_messages::Shown,
@@ -113,6 +113,18 @@ pub(crate) struct Outcome {
     /// What the answer to a checkout leaves in the "Return by" field; without one, the
     /// field shows what the service keeps (checkout.md, item 35).
     pub(crate) chosen_due: Option<ChosenDue>,
+}
+
+/// What the record shows only on an explicit, logged request.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Reveal {
+    /// Nothing was asked for.
+    #[default]
+    Nothing,
+    /// The whole CPF (interface §18.4).
+    Cpf,
+    /// The contacts a library hides at the desk (docs/specs/circulation/patrons.md, item 8a).
+    Contacts,
 }
 
 impl Outcome {
@@ -163,7 +175,7 @@ impl Outcome {
             && !self.confirm
             && self.exception.is_none()
             && self.desk_record.is_none()
-            && !self.reveal_cpf
+            && self.reveal == Reveal::Nothing
     }
 }
 
@@ -476,6 +488,11 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(status_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
+        .route("/equipe/leitores/{id}/contatos", post(reveal_contacts))
+        .route(
+            "/equipe/leitores/{id}/leituras",
+            get(crate::staff_reading_history::page),
+        )
         .route(
             "/equipe/circulacao/motivos",
             get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
@@ -696,18 +713,23 @@ type RecordRead = (
     ),
 );
 
-/// Logs the opening (and the CPF shown), then reads the record; `None` for an unknown
+/// Logs the opening (and what was asked to be shown), then reads the record; `None` for an unknown
 /// patron.
 fn read_record(
     (patrons, loans): (&dyn PatronDesk, &dyn LoanDesk),
-    (actor, id, reveal_cpf): (StaffId, PatronId, bool),
+    (actor, id, reveal): (StaffId, PatronId, Reveal),
     (day, at, instant): (jiff::civil::Date, Option<BranchId>, &Zoned),
     awaiting: Option<&str>,
 ) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
     // The opening is logged before the data leaves the server.
     patrons.apply(actor, PatronCommand::View(id))?;
-    if reveal_cpf {
-        patrons.apply(actor, PatronCommand::RevealCpf(id))?;
+    let asked = match reveal {
+        Reveal::Nothing => None,
+        Reveal::Cpf => Some(PatronCommand::RevealCpf(id)),
+        Reveal::Contacts => Some(PatronCommand::RevealContacts(id)),
+    };
+    if let Some(asked) = asked {
+        patrons.apply(actor, asked)?;
     }
     let Some(patron) = patrons.patron(id)? else {
         return Ok(None);
@@ -824,7 +846,7 @@ fn due_told(t: &I18n, [usual, awaited]: [Option<DuePreview>; 2]) -> [Option<Stri
 /// [`read_record`] off the async workers.
 async fn read_record_aside(
     (patrons, loans): (Arc<dyn PatronDesk>, Arc<dyn LoanDesk>),
-    who: (StaffId, PatronId, bool),
+    who: (StaffId, PatronId, Reveal),
     (day, at, instant): (jiff::civil::Date, Option<BranchId>, Zoned),
     awaiting: Option<String>,
 ) -> Result<Option<RecordRead>, elzevir_app::patrons::PatronDeskError> {
@@ -847,15 +869,15 @@ fn opened(
 }
 
 /// The record as answered: with the status its notices ask for, and kept by no cache when it
-/// shows the whole CPF.
-fn answered(mut response: Response, status: StatusCode, reveal_cpf: bool) -> Response {
+/// shows what was hidden.
+fn answered(mut response: Response, status: StatusCode, reveal: Reveal) -> Response {
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
     }
-    if reveal_cpf {
-        crate::patron_login::no_store(response)
-    } else {
+    if reveal == Reveal::Nothing {
         response
+    } else {
+        crate::patron_login::no_store(response)
     }
 }
 
@@ -997,10 +1019,10 @@ pub(crate) async fn page(
     id: PatronId,
     outcome: Outcome,
 ) -> Response {
-    let (reveal_cpf, status) = (outcome.reveal_cpf, outcome.status());
+    let (reveal, status) = (outcome.reveal, outcome.status());
     let (day, moment, t) = (today(state), now(state), &state.inner.i18n);
     let at = desk_at(state, session, outcome.desk).await;
-    let who = (session.identity.id, id, reveal_cpf);
+    let who = (session.identity.id, id, reveal);
     let when = (day, at, moment.clone());
     let read = read_record_aside((patrons, loans), who, when, outcome.awaiting);
     let (
@@ -1011,6 +1033,10 @@ pub(crate) async fn page(
     ) = match opened(read.await) {
         Ok(read) => read,
         Err(response) => return *response,
+    };
+    let sight = match crate::staff_reading_history::Sight::read(state).await {
+        Ok(sight) => sight,
+        Err(status) => return status.into_response(),
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
@@ -1035,7 +1061,14 @@ pub(crate) async fn page(
     let response = render(&StaffPatron {
         t,
         name: full_name(&patron.fields.surname, patron.fields.called()),
-        header: header(t, &patron, &current, &moment, (owed, day, reveal_cpf)),
+        header: header(
+            t,
+            &patron,
+            &current,
+            &moment,
+            (owed, day),
+            (reveal, sight.hides_contacts()),
+        ),
         zoom,
         edit_url,
         suggest_url,
@@ -1050,6 +1083,7 @@ pub(crate) async fn page(
         sections,
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
+        reading_history: sight.link(session, &patron),
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: beside.loans,
         claims: beside.claims,
@@ -1105,10 +1139,10 @@ pub(crate) async fn page(
         serial_alerts: beside.serial_alerts,
         routing_lists: beside.routing_lists,
     });
-    answered(response, status, reveal_cpf)
+    answered(response, status, reveal)
 }
 
-/// Fields of the "Show CPF" button, which submits the record's form.
+/// Fields of the buttons that show what the record hides, which submit the record's form.
 #[derive(serde::Deserialize)]
 pub(crate) struct RevealFields {
     csrf: String,
@@ -1123,7 +1157,28 @@ pub(crate) async fn reveal_cpf(
     Path(id): Path<i64>,
     Form(form): Form<RevealFields>,
 ) -> Response {
-    let (session, patrons, loans) = match open(&state, &headers) {
+    revealed(&state, &headers, (PatronId(id), Reveal::Cpf), &form).await
+}
+
+/// `POST /equipe/leitores/{id}/contatos`: the record again with the contacts the library
+/// hides, after logging that the staff member asked for them (patrons.md, item 8a).
+async fn reveal_contacts(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(form): Form<RevealFields>,
+) -> Response {
+    revealed(&state, &headers, (PatronId(id), Reveal::Contacts), &form).await
+}
+
+/// The record of the patron with what `reveal` names shown.
+async fn revealed(
+    state: &AppState,
+    headers: &HeaderMap,
+    (id, reveal): (PatronId, Reveal),
+    form: &RevealFields,
+) -> Response {
+    let (session, patrons, loans) = match open(state, headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -1131,18 +1186,10 @@ pub(crate) async fn reveal_cpf(
         return StatusCode::FORBIDDEN.into_response();
     }
     let outcome = Outcome {
-        reveal_cpf: true,
+        reveal,
         ..Outcome::of(PatronSection::Registration, form.desk.map(BranchId))
     };
-    page(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        PatronId(id),
-        outcome,
-    )
-    .await
+    page(state, &session, headers, (patrons, loans), id, outcome).await
 }
 
 pub(crate) fn unavailable(error: CirculationDeskError) -> elzevir_app::patrons::PatronDeskError {

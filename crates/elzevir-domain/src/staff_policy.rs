@@ -141,6 +141,10 @@ pub struct StaffRow {
     pub own_branch_items: Option<bool>,
     /// `staff.interface.patron_suggestions` (Koha: `PatronAutoComplete`).
     pub patron_suggestions: Option<bool>,
+    /// `staff.privacy.hide_patron_contacts` (Koha: `HidePersonalPatronDetailOnCirculation`).
+    pub hide_patron_contacts: Option<bool>,
+    /// `staff.privacy.staff_see_history` (Koha: `intranetreadinghistory`).
+    pub staff_see_history: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -165,6 +169,8 @@ impl StaffRow {
         limited_item_fields: None,
         own_branch_items: None,
         patron_suggestions: None,
+        hide_patron_contacts: None,
+        staff_see_history: None,
         row_version: 0,
     };
 
@@ -210,6 +216,8 @@ pub struct StaffPolicy {
     limited_item_fields: Resolved<ItemFields>,
     own_branch_items: Resolved<bool>,
     patron_suggestions: Resolved<bool>,
+    hide_patron_contacts: Resolved<bool>,
+    staff_see_history: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -270,6 +278,14 @@ impl StaffPolicy {
             patron_suggestions: row.saved_or(
                 row.patron_suggestions,
                 koha_boolean(ChoiceKey::PatronSuggestions),
+            ),
+            hide_patron_contacts: row.saved_or(
+                row.hide_patron_contacts,
+                koha_boolean(ChoiceKey::HidePatronContacts),
+            ),
+            staff_see_history: row.saved_or(
+                row.staff_see_history,
+                koha_boolean(ChoiceKey::StaffSeeHistory),
             ),
         }
     }
@@ -398,6 +414,20 @@ impl StaffPolicy {
     #[must_use]
     pub const fn patron_suggestions(&self) -> Resolved<bool> {
         self.patron_suggestions
+    }
+
+    /// Whether the record of a patron opens with the e-mail, telephone and address hidden
+    /// (Koha: `HidePersonalPatronDetailOnCirculation`, off).
+    #[must_use]
+    pub const fn hide_patron_contacts(&self) -> Resolved<bool> {
+        self.hide_patron_contacts
+    }
+
+    /// Whether staff open the reading history of a patron who keeps one
+    /// (Koha: `intranetreadinghistory`, on).
+    #[must_use]
+    pub const fn staff_see_history(&self) -> Resolved<bool> {
+        self.staff_see_history
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual

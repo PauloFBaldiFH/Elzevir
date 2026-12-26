@@ -211,6 +211,8 @@
     "staff.interface.desk_sounds": false,
     "staff.interface.first_weekday": "0",
     "staff.interface.own_branch_items": false,
-    "staff.interface.patron_suggestions": true
+    "staff.interface.patron_suggestions": true,
+    "staff.privacy.hide_patron_contacts": false,
+    "staff.privacy.staff_see_history": true
   }
 }

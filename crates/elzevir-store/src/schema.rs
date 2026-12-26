@@ -1676,6 +1676,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("kept_searches.sql"),
     // 433: the partner libraries (circulation/interlibrary-loan.md, section 2).
     include_str!("interlibrary.sql"),
+    // 434: what of a patron the staff see (docs/specs/operations/policy-choices.md, item 107),
+    // columns added by `circulation_columns::add_patron_sight_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2044,6 +2047,9 @@ const SELF_REGISTRATION_VERSION: i64 = 428;
 
 /// The migration that adds where they wait and the branches they may choose.
 const REGISTRATION_MARKS_VERSION: i64 = 431;
+
+/// The migration that adds what of a patron the staff see.
+const PATRON_SIGHT_VERSION: i64 = 434;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2556,6 +2562,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == REGISTRATION_MARKS_VERSION {
         crate::self_registration::add_mark_columns(connection)?;
+    }
+    if version == PATRON_SIGHT_VERSION {
+        crate::circulation_columns::add_patron_sight_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

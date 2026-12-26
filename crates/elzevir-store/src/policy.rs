@@ -191,6 +191,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions,
                     requests_of_own_branches,
                     transfers_need_every_branch,
+                    hide_patron_contacts, staff_see_history,
                     branches_kept_apart
                FROM staff_settings WHERE id = 1",
             [],
@@ -215,7 +216,9 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions: flag(row, 14)?,
                     requests_of_own_branches: flag(row, 15)?,
                     transfers_need_every_branch: flag(row, 16)?,
-                    branches_kept_apart: flag(row, 17)?,
+                    branches_kept_apart: flag(row, 19)?,
+                    hide_patron_contacts: flag(row, 17)?,
+                    staff_see_history: flag(row, 18)?,
                 })
             },
         )

@@ -1256,6 +1256,23 @@ pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 434: what of a patron the staff see (policy-choices.md, item 107). The contacts
+/// start empty, shown as they were. The reading history starts closed to the staff, as it
+/// was, saved as the library's own value: Koha's default would open it.
+pub(crate) fn add_patron_sight_columns(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'staff_see_history')",
+        [],
+        |row| row.get(0),
+    )?;
+    add_staff_flags(connection, &["hide_patron_contacts", "staff_see_history"])?;
+    if !present {
+        connection.execute_batch("UPDATE staff_settings SET staff_see_history = 0 WHERE id = 1")?;
+    }
+    Ok(())
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(

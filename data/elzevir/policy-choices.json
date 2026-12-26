@@ -3316,6 +3316,36 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["api"]
+    },
+    {
+      "key": "staff.privacy.hide_patron_contacts",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HidePersonalPatronDetailOnCirculation"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-hide-patron-contacts",
+      "search_words": "choice-hide-patron-contacts-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.privacy.staff_see_history",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["intranetreadinghistory"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-staff-see-history",
+      "search_words": "choice-staff-see-history-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

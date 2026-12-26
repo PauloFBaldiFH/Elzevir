@@ -17,7 +17,7 @@ use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::{AppState, render};
 
-/// Query string of `/conta/historico`.
+/// Query string of `/conta/historico` and of the same list for the staff.
 #[derive(Deserialize)]
 pub(crate) struct HistoryParams {
     /// The page, from 1; anything else reads as the first.
@@ -41,6 +41,23 @@ pub(crate) fn kept_from(today: Date, days: Option<u32>) -> Option<Date> {
     today.checked_sub(span).ok()
 }
 
+/// The page the address asks for, inside the retention period in force.
+pub(crate) fn ask_of(state: &AppState, params: HistoryParams) -> HistoryAsk {
+    HistoryAsk {
+        page: params
+            .pagina
+            .as_deref()
+            .and_then(|page| page.parse().ok())
+            .unwrap_or(1),
+        order: HistoryOrder::from_code(params.ordem.as_deref().unwrap_or_default()),
+        kept_from: kept_from(today(state), state.inner.config.reading_history_days),
+        search: params
+            .busca
+            .map(|search| search.trim().to_owned())
+            .filter(|search| !search.is_empty()),
+    }
+}
+
 /// `GET /conta/historico`: the returned loans the library keeps for the patron signed in
 /// (spec, items 54 to 58). Without the patron's consent the page does not exist.
 ///
@@ -58,19 +75,7 @@ async fn page(
     };
     let patron = session.identity.id;
     let days = state.inner.config.reading_history_days;
-    let ask = HistoryAsk {
-        page: params
-            .pagina
-            .as_deref()
-            .and_then(|page| page.parse().ok())
-            .unwrap_or(1),
-        order: HistoryOrder::from_code(params.ordem.as_deref().unwrap_or_default()),
-        kept_from: kept_from(today(&state), days),
-        search: params
-            .busca
-            .map(|search| search.trim().to_owned())
-            .filter(|search| !search.is_empty()),
-    };
+    let ask = ask_of(&state, params);
     let shown = ask.clone();
     let read = tokio::task::spawn_blocking(move || accounts.reading_history(patron, ask)).await;
     match read {

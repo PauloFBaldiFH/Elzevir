@@ -1,0 +1,58 @@
+{# The reading history of a patron who keeps one, for the staff (docs/specs/circulation/lgpd.md, item 55). #}
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("staff-readings-title") }}{% endblock %}
+{% block content %}
+<div class="patrons staff-readings">
+<p><a href="{{ record }}">{{ t.get("hold-history-back") }}</a></p>
+<h1>{{ t.get("staff-readings-title") }}</h1>
+<p>{{ name }} · {{ t.get("patron-cardnumber") }}: {{ cardnumber }}</p>
+{% match readings %}
+{% when StaffReadings::Closed %}
+<div class="codes-alert codes-refused" role="alert">
+  <p>{{ t.get("staff-readings-closed") }}</p>
+  <p>{{ t.get("staff-readings-closed-source") }}</p>
+</div>
+{% when StaffReadings::NotKept %}
+<p role="status">{{ t.get("staff-readings-not-kept") }}</p>
+{% when StaffReadings::Kept(page) %}
+<p class="form-hint">{{ t.get("staff-readings-hint") }}{% if let Some(retention) = retention %} {{ retention }}{% endif %}</p>
+<form class="history-search" method="get" action="{{ address }}" role="search">
+  <label>{{ t.get("opac-history-search") }}
+    <input type="search" name="busca" maxlength="200" value="{% if let Some(search) = search %}{{ search }}{% endif %}"></label>
+  <button type="submit">{{ t.get("opac-history-search-go") }}</button>
+</form>
+{% if page.loans.is_empty() %}
+<p role="status">{% if search.is_some() %}{{ t.get("opac-history-none-found") }}{% else %}{{ t.get("staff-readings-none") }}{% endif %}</p>
+{% else %}
+<p role="status">{{ page.count }} · {{ page.page_text }}</p>
+<nav class="history-order" aria-label="{{ t.get("opac-history-order") }}">
+  <span>{{ t.get("opac-history-order") }}:</span>
+  {% for order in page.orders %}{% if order.current %}<strong aria-current="true">{{ order.label }}</strong>{% else %}<a href="{{ order.url }}">{{ order.label }}</a>{% endif %} {% endfor %}
+</nav>
+<table class="registry-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("opac-history-column-title") }}</th>
+    <th scope="col">{{ t.get("opac-history-column-author") }}</th>
+    <th scope="col">{{ t.get("opac-history-column-issued") }}</th>
+    <th scope="col">{{ t.get("opac-history-column-returned") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for loan in page.loans %}
+  <tr>
+    <td>{{ loan.title }}</td>
+    <td>{% if let Some(author) = loan.author %}{{ author }}{% endif %}</td>
+    <td>{{ loan.issued }}</td>
+    <td>{{ loan.returned }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<nav class="patron-pages" aria-label="{{ t.get("opac-history-pages") }}">
+  {% if let Some(url) = page.previous %}<a href="{{ url }}" rel="prev">{{ t.get("patrons-previous") }}</a>{% endif %}
+  {% if let Some(url) = page.next %}<a href="{{ url }}" rel="next">{{ t.get("patrons-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endmatch %}
+</div>
+{% endblock %}

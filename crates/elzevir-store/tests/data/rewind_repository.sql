@@ -1,3 +1,6 @@
+-- Undo migration 434 (what of a patron the staff see).
+ALTER TABLE staff_settings DROP COLUMN staff_see_history;
+ALTER TABLE staff_settings DROP COLUMN hide_patron_contacts;
 -- Undo migration 433 (the partner libraries).
 DELETE FROM staff_permissions WHERE permission = 'interlibrary_partners';
 DELETE FROM staff_profile_permissions WHERE permission = 'interlibrary_partners';

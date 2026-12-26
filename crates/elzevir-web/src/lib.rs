@@ -375,6 +375,7 @@ mod staff_account;
 mod staff_bar;
 mod staff_preferences;
 mod staff_profiles;
+mod staff_reading_history;
 mod staff_report;
 mod staff_sign_in;
 mod subscription_order_lines;

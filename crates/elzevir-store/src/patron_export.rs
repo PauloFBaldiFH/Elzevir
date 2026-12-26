@@ -296,15 +296,19 @@ const LISTS: &[(&str, &str)] = &[
          JOIN patrons p ON p.id = g.guarantee_id
          WHERE g.guarantor_id = ?1 ORDER BY g.id",
     ),
-    // Item 10: when the record was opened, its CPF shown or this copy taken, without who
+    // Item 10: when the record was opened, its CPF, contacts or reading history shown, or this copy taken, without who
     // did it (the staff member's login is theirs, not the patron's).
     (
         "record_access",
         "SELECT at, kind FROM audit_log
-         WHERE kind IN ('patrons.view', 'patrons.consult', 'patrons.reveal_cpf', 'patrons.export')
+         WHERE kind IN ('patrons.view', 'patrons.consult', 'patrons.reveal_cpf',
+                        'patrons.reveal_contacts', 'patrons.view_reading_history',
+                        'patrons.export')
            AND coalesce(json_extract(command, '$.Patrons.View'),
                         json_extract(command, '$.Patrons.Consult'),
                         json_extract(command, '$.Patrons.RevealCpf'),
+                        json_extract(command, '$.Patrons.RevealContacts'),
+                        json_extract(command, '$.Patrons.ViewReadingHistory'),
                         json_extract(command, '$.Patrons.Export')) = ?1
          ORDER BY seq",
     ),

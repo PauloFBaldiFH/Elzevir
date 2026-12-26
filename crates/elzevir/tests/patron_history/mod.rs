@@ -18,6 +18,8 @@ use super::{assert_status, library, open, request, sign_in, start, stock, submit
 mod loan_counts;
 /// The patron's own reading history on the OPAC (evolution roadmap item W1-13).
 mod reading_history;
+/// What of a patron the library lets the staff see (evolution roadmap item W4-18).
+mod staff_sight;
 
 /// The trail rows of the patron, and the openings of their record, as the database
 /// keeps them.
