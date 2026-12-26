@@ -13539,7 +13539,7 @@ harvest-items-records = { $count ->
 harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
 harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
 
-# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 and 41).
+# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 to 42).
 terminals-title = Terminais de autoatendimento
 terminals-hint = Um terminal de autoatendimento é uma máquina em que o leitor empresta, devolve e renova sem ir ao balcão. Cada um entra com uma conta da equipe feita para ele e trabalha para uma filial.
 terminals-address = As máquinas se conectam em:
@@ -13616,6 +13616,36 @@ terminals-error-branch = Nada foi salvo: esta filial não existe mais. Escolha o
 terminals-error-many = Nada foi salvo: a biblioteca já tem { $limit } terminais, o máximo que ela guarda. Apague um primeiro.
 terminals-error-gone = Nada foi salvo: alguém apagou este terminal nesse meio-tempo.
 terminals-error-stale = Nada foi salvo: alguém mudou este terminal nesse meio-tempo. O que você digitou continua aqui; salve de novo para ficar com o seu.
+terminals-imported = Terminais incluídos. Já podem se conectar.
+terminals-import-title = Trazer os terminais do Koha
+terminals-import-text = Texto do arquivo SIPconfig.xml do Koha
+terminals-import-text-hint = Cole o arquivo inteiro ou só as linhas <login …>. Nada é incluído antes de você ver a lista. As senhas do texto não são lidas nem guardadas: cada máquina entra com a senha da conta da equipe dela aqui.
+terminals-import-read-button = Mostrar os terminais
+terminals-import-read = { $count ->
+    [one] O texto tem 1 terminal.
+   *[other] O texto tem { $count } terminais.
+}
+terminals-import-new = Podem ser incluídos
+terminals-import-new-hint = Nada foi incluído ainda. Escolha a filial de cada um: o arquivo do Koha diz qual é por um código.
+terminals-import-add = Incluir
+terminals-import-add-one = Incluir o terminal { $login }
+terminals-import-branch-of = Filial do terminal { $login }
+terminals-import-institution = Filial no Koha
+terminals-import-notes = Para conferir
+terminals-import-unused = O arquivo também pede isto, que o Elzevir não tem:
+terminals-import-confirm = Incluir os terminais escolhidos
+terminals-import-out = Não podem ser incluídos
+terminals-import-why = Motivo
+terminals-import-no-account = Nenhuma conta da equipe tem este login. Crie a conta ou traga as contas da equipe do Koha e cole o texto de novo.
+terminals-import-here = O terminal desta conta já está aqui.
+terminals-import-named = Outro terminal já tem este nome. Mude o nome dele e cole o texto de novo.
+terminals-import-no-branch = Nada foi incluído: escolha a filial do terminal { $login } ou desmarque-o.
+terminals-import-none = Nada foi incluído: nenhum terminal está marcado.
+terminals-import-stopped = Parou no terminal { $login }. { $why } Os anteriores foram incluídos.
+terminals-import-too-long = Nada foi lido: o texto tem mais de { $limit } KiB. Cole só as linhas <login …>.
+terminals-import-broken = Nada foi lido: o texto não é o arquivo SIPconfig.xml do Koha, ou falta um pedaço dele. Copie de novo, do começo ao fim.
+terminals-import-empty = Nada foi lido: o texto não tem nenhum terminal. No arquivo, cada um é uma linha que começa com <login.
+terminals-import-many = Nada foi lido: o texto tem mais de { $limit } terminais, o máximo que a biblioteca guarda. Cole menos linhas <login …>.
 harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).

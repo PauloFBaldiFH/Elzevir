@@ -13538,7 +13538,7 @@ harvest-items-records = { $count ->
 harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
 harvest-items-saved = Saved. The next harvest already follows it.
 
-# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 and 41).
+# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 to 42).
 terminals-title = Self-check terminals
 terminals-hint = A self-check terminal is a machine where the patron borrows, returns and renews without going to the desk. Each one signs in with a staff account made for it and works for one branch.
 terminals-address = The machines connect to:
@@ -13615,6 +13615,36 @@ terminals-error-branch = Nothing was saved: this branch no longer exists. Choose
 terminals-error-many = Nothing was saved: the library already has { $limit } terminals, the most it keeps. Delete one first.
 terminals-error-gone = Nothing was saved: someone deleted this terminal meanwhile.
 terminals-error-stale = Nothing was saved: someone changed this terminal meanwhile. What you typed is still here; save again to keep yours.
+terminals-imported = Terminals added. They can connect now.
+terminals-import-title = Bring the terminals from Koha
+terminals-import-text = Text of Koha's SIPconfig.xml file
+terminals-import-text-hint = Paste the whole file, or only its <login …> lines. Nothing is added before you see the list. The passwords in the text are not read or kept: each machine signs in with the password of its staff account here.
+terminals-import-read-button = Show the terminals
+terminals-import-read = { $count ->
+    [one] The text has 1 terminal.
+   *[other] The text has { $count } terminals.
+}
+terminals-import-new = Can be added
+terminals-import-new-hint = Nothing was added yet. Choose the branch of each one: Koha's file says it by a code.
+terminals-import-add = Add
+terminals-import-add-one = Add the terminal { $login }
+terminals-import-branch-of = Branch of the terminal { $login }
+terminals-import-institution = Branch in Koha
+terminals-import-notes = To check
+terminals-import-unused = The file also asks for this, which Elzevir does not have:
+terminals-import-confirm = Add the chosen terminals
+terminals-import-out = Cannot be added
+terminals-import-why = Why
+terminals-import-no-account = No staff account has this login. Create the account, or bring the staff accounts from Koha, and paste the text again.
+terminals-import-here = The terminal of this account is already here.
+terminals-import-named = Another terminal already has this name. Rename it, and paste the text again.
+terminals-import-no-branch = Nothing was added: choose the branch of the terminal { $login }, or untick it.
+terminals-import-none = Nothing was added: no terminal is ticked.
+terminals-import-stopped = It stopped at the terminal { $login }. { $why } The ones before it were added.
+terminals-import-too-long = Nothing was read: the text has more than { $limit } KiB. Paste only the <login …> lines.
+terminals-import-broken = Nothing was read: the text is not Koha's SIPconfig.xml file, or a piece of it is missing. Copy it again from the beginning to the end.
+terminals-import-empty = Nothing was read: the text has no terminal. In the file, each one is a line that starts with <login.
+terminals-import-many = Nothing was read: the text has more than { $limit } terminals, the most the library keeps. Paste fewer <login …> lines.
 harvest-items-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).

@@ -138,3 +138,65 @@ impl TerminalPage<'_> {
         self.wrong_name() || self.row_version.is_none() && self.refused.is_none()
     }
 }
+
+/// A terminal of the pasted file that may be added.
+pub struct BroughtTerminal {
+    /// Its place in the file.
+    pub place: usize,
+    /// What its box says to who does not see the table.
+    pub label: String,
+    /// What its list of branches says to who does not see the table.
+    pub branch_label: String,
+    /// The login of its account.
+    pub login: String,
+    /// The branch the file names, by Koha's code.
+    pub institution: String,
+    /// How its responses end.
+    pub ending: &'static str,
+    /// How their text becomes bytes.
+    pub encoding: &'static str,
+    /// Whether what is paid in excess stays as credit.
+    pub keeps_excess: bool,
+    /// The way of paying that forgives, or nothing.
+    pub writeoff_type: String,
+    /// The branches to choose from.
+    pub branches: Vec<TerminalChoice>,
+    /// Why it could not connect yet.
+    pub warning: Option<String>,
+    /// The names of what else the file asks for, which Elzevir does not have.
+    pub unused: String,
+    /// Whether it is to be added.
+    pub ticked: bool,
+}
+
+/// A terminal of the pasted file that cannot be added.
+pub struct TerminalLeftOut {
+    /// The login of its account.
+    pub login: String,
+    /// Why, and what to do.
+    pub why: String,
+}
+
+/// What was read of the pasted file.
+pub struct TerminalPreview {
+    /// How many terminals it has, in words.
+    pub summary: String,
+    /// Those that may be added.
+    pub new: Vec<BroughtTerminal>,
+    /// The others.
+    pub out: Vec<TerminalLeftOut>,
+}
+
+/// `GET` and `POST /equipe/admin/autoatendimento/importar`.
+#[derive(Template)]
+#[template(path = "staff_terminals_import.html")]
+pub struct TerminalImportPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why nothing was read or added.
+    pub refused: Option<String>,
+    /// What was read.
+    pub preview: Option<TerminalPreview>,
+}

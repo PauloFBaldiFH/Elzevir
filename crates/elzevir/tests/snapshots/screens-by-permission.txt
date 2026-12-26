@@ -28,6 +28,7 @@
 /equipe/admin/aparencia/historico: opac_appearance
 /equipe/admin/autoatendimento: self_check_terminals
 /equipe/admin/autoatendimento/historico: self_check_terminals
+/equipe/admin/autoatendimento/importar: self_check_terminals
 /equipe/admin/autoatendimento/novo: self_check_terminals
 /equipe/admin/avisos: notices_policy
 /equipe/admin/cadastros: cataloguing
