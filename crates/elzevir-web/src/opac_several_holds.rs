@@ -39,8 +39,7 @@ pub(crate) fn routes() -> Router<AppState> {
 /// Whether the pages of titles offer it: patrons sign in, the server lends, and the
 /// library did not choose otherwise. A choice that cannot be read offers nothing.
 pub(crate) async fn offered(state: &AppState) -> bool {
-    state.has_accounts()
-        && state.loans.is_some()
+    state.takes_holds()
         && crate::policy_in_force::read(state)
             .await
             .is_ok_and(|policy| policy.several_titles().value)

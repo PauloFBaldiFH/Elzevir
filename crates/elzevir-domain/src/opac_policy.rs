@@ -23,6 +23,10 @@ pub struct OpacRow {
     pub public_catalog: Option<bool>,
     /// `opac.portal.patron_accounts` (Koha: `opacuserlogin`).
     pub patron_accounts: Option<bool>,
+    /// `opac.account.renewals` (Koha: `OpacRenewalAllowed`).
+    pub renewals: Option<bool>,
+    /// `opac.account.hold_requests` (Koha: `OPACHoldRequests`).
+    pub hold_requests: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -36,6 +40,8 @@ impl OpacRow {
         maintenance: None,
         public_catalog: None,
         patron_accounts: None,
+        renewals: None,
+        hold_requests: None,
         row_version: 0,
     };
 
@@ -86,6 +92,8 @@ pub struct OpacPolicy {
     maintenance: Resolved<bool>,
     public_catalog: Resolved<bool>,
     patron_accounts: Resolved<bool>,
+    renewals: Resolved<bool>,
+    hold_requests: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -114,6 +122,8 @@ impl OpacPolicy {
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
             patron_accounts: row.saved_or_koha(row.patron_accounts, ChoiceKey::PatronAccounts),
+            renewals: row.saved_or_koha(row.renewals, ChoiceKey::Renewals),
+            hold_requests: row.saved_or_koha(row.hold_requests, ChoiceKey::HoldRequests),
         }
     }
 
@@ -167,6 +177,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn patron_accounts(&self) -> Resolved<bool> {
         self.patron_accounts
+    }
+
+    /// Whether patrons renew their loans from the account (Koha: `OpacRenewalAllowed`, on;
+    /// docs/specs/opac/patron-account.md, item 20a).
+    #[must_use]
+    pub const fn renewals(&self) -> Resolved<bool> {
+        self.renewals
+    }
+
+    /// Whether patrons place holds from the OPAC (Koha: `OPACHoldRequests`, on;
+    /// docs/specs/opac/patron-account.md, item 23d).
+    #[must_use]
+    pub const fn hold_requests(&self) -> Resolved<bool> {
+        self.hold_requests
     }
 }
 

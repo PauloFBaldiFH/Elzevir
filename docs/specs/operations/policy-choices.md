@@ -1143,6 +1143,13 @@
     permission system. Turning either off shows in the preview how many
     patrons sign in and how many could not. Their effect is in
     [closed catalog](../opac/closed-catalog.md).
+88. **What patrons do in their account, in the group "Patron account"** (same
+    item, second part). Migration 399 adds two columns to
+    `opac_account_settings`, empty at first: `opac.account.renewals` (Koha:
+    `OpacRenewalAllowed`, yes) and `opac.account.hold_requests` (Koha:
+    `OPACHoldRequests`, yes). Turning one off shows in the preview how many
+    patrons have a password. Their effect is in
+    [patron account](../opac/patron-account.md), items 20a and 23d.
 
 84. **The Items of each branch, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 396 adds the column

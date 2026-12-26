@@ -126,7 +126,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
-                    public_catalog, patron_accounts
+                    public_catalog, patron_accounts, renewals, hold_requests
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -138,6 +138,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     row_version: row.get(4)?,
                     public_catalog: flag(row, 5)?,
                     patron_accounts: flag(row, 6)?,
+                    renewals: flag(row, 7)?,
+                    hold_requests: flag(row, 8)?,
                 })
             },
         )
