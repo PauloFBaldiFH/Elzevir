@@ -200,6 +200,7 @@ impl Network {
     fn status(&self, item: ItemId) -> Result<WriteOutput, WriteRefusal> {
         self.send(WriteCommand::Circulation(
             CirculationCommand::SetItemStatus(ItemStatusChange {
+                desk: None,
                 item,
                 kind: StatusKind::Damaged,
                 from: 0,

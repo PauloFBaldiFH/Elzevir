@@ -98,7 +98,6 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ReturnClaimCommand) -> Applied {
 /// The loan to claim and its Item.
 struct Loan {
     lost: i64,
-    holding: BranchId,
     policy: PolicyId,
     replacement_price: Option<Money>,
 }
@@ -106,16 +105,15 @@ struct Loan {
 fn open_loan(connection: &Connection, asked: &MakeClaim) -> rusqlite::Result<Option<Loan>> {
     connection
         .query_row(
-            "SELECT i.lost, i.holding_branch, i.policy_id, i.replacement_price_cents
+            "SELECT i.lost, i.policy_id, i.replacement_price_cents
              FROM loans l JOIN items i ON i.id = l.item_id
              WHERE l.id = ?1 AND l.patron_id = ?2 AND l.item_id = ?3",
             params![asked.loan.0, asked.patron.0, asked.item.0],
             |row| {
                 Ok(Loan {
                     lost: row.get(0)?,
-                    holding: BranchId(row.get(1)?),
-                    policy: PolicyId(row.get(2)?),
-                    replacement_price: row.get::<_, Option<i64>>(3)?.map(Money),
+                    policy: PolicyId(row.get(1)?),
+                    replacement_price: row.get::<_, Option<i64>>(2)?.map(Money),
                 })
             },
         )
@@ -136,11 +134,14 @@ fn make(
         .ok_or(refused(ReturnClaimRefusal::NotOnLoan))?;
     let earlier = claim_of_loan(connection, asked.loan).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
+    let of = (asked.item.0, asked.patron);
+    let desk = Some(asked.desk);
+    let branch = crate::loan_branch::of_loss(connection, of, desk, policy).map_err(storage)?;
     let facts = ClaimedLoan {
         lost: loan.lost,
         claimed: earlier.is_some(),
         charged: charged_for_loss(connection, asked.loan.0).map_err(storage)?,
-        processing_fee: processing_fee(&rules, loan.holding, loan.policy),
+        processing_fee: processing_fee(&rules, branch, loan.policy),
         replacement_price: crate::loss_charges::price(
             connection,
             loan.policy,
@@ -161,14 +162,14 @@ fn make(
         loan: asked.loan.0,
         patron: asked.patron,
         item: asked.item.0,
-        branch: loan.holding,
+        branch,
     };
     // The library's choices about a lost Item hold for a claim that charges (item 5).
     let choices = policy.lost_items();
     let mut forgiven = None;
     if made.fine_lost {
         if choices.forgives_fine {
-            forgiven = forgive_growing_fine(connection, &about, &at).map_err(storage)?;
+            forgiven = forgive_growing_fine(connection, &about, desk, &at).map_err(storage)?;
         }
         close_overdue(
             connection,
@@ -378,8 +379,10 @@ fn give_up(
     }
     let at = asked.at.to_string();
     set_lost(connection, asked.item, status, &at).map_err(storage)?;
-    let changed = crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))
-        .map_err(storage)?;
+    let moment = (&asked.at, policy);
+    let desk = Some(asked.desk);
+    let changed =
+        crate::item_status::declare_lost(connection, asked.item, desk, moment).map_err(storage)?;
     // An Item deleted since the claim has nothing to declare; its claim ends all the same.
     item_given_up(connection, asked.item, &at).map_err(storage)?;
     Ok(answer(ClaimDone {

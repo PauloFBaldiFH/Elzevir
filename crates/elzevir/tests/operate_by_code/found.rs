@@ -64,6 +64,7 @@ fn seed(data: &Path, ana: i64) {
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: ItemId(13),
             kind: StatusKind::Lost,
             from: 0,

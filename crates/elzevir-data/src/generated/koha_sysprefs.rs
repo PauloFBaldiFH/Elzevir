@@ -2700,7 +2700,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "ItemHomeLibrary",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "MARCAuthorityControlField008",
@@ -4527,7 +4527,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "CheckinLibrary",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RenewAccruingItemInOpac",

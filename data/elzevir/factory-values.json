@@ -16,6 +16,8 @@
     "circulation.branches.hold_rules_of": "PatronLibrary",
     "circulation.branches.item_branch": "holdingbranch",
     "circulation.branches.loan_rules_of": "ItemHomeLibrary",
+    "circulation.branches.loss_rules_of": "ItemHomeLibrary",
+    "circulation.branches.refund_rules_of": "CheckinLibrary",
     "circulation.branches.return_at": "anywhere",
     "circulation.branches.return_rules_of": "ItemHomeLibrary",
     "circulation.branches.send_back_at_once": true,

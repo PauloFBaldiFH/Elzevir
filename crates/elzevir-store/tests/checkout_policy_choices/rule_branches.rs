@@ -26,7 +26,7 @@ const SUSPENSION_DAYS: i64 = 41;
 
 pub(super) const DAY: &str = "2026-11-12T10:00:00-03:00";
 
-fn moment(text: &str) -> Zoned {
+pub(super) fn moment(text: &str) -> Zoned {
     format!("{text}[America/Sao_Paulo]").parse().unwrap()
 }
 

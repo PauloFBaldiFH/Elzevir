@@ -1284,6 +1284,15 @@
     have no preview, since no record or patron on file changes. Their effect is
     in [course reserves](../circulation/course-reserves.md), item 26c.
 
+102. **Whose rules charge a lost Item and give the charge back, in the same
+    group** (evolution roadmap item `R-03`, fourth part). Migration 420 adds
+    two columns to `circulation_settings`, empty at first:
+    `circulation.branches.loss_rules_of` (Koha: `LostChargesControl`, the
+    Item's branch) and `circulation.branches.refund_rules_of` (Koha:
+    `RefundLostOnReturnControl`, the branch where it is found). They have no
+    key in the file, and are saved by the switch from Koha. Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), item 9.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

@@ -3115,6 +3115,38 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.branches.loss_rules_of",
+      "type": "options",
+      "options": ["ItemHomeLibrary", "PatronLibrary", "PickupLibrary"],
+      "koha_default": "ItemHomeLibrary",
+      "exceptions": [],
+      "koha_origin": ["LostChargesControl"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-loss-rules-of",
+      "search_words": "choice-loss-rules-of-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "periodic_run"]
+    },
+    {
+      "key": "circulation.branches.refund_rules_of",
+      "type": "options",
+      "options": ["CheckinLibrary", "ItemHomeBranch", "ItemHoldingBranch"],
+      "koha_default": "CheckinLibrary",
+      "exceptions": [],
+      "koha_origin": ["RefundLostOnReturnControl"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-refund-rules-of",
+      "search_words": "choice-refund-rules-of-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
     }
   ]
 }
