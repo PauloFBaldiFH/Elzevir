@@ -70,6 +70,7 @@ The task has two parts, each in its own PR:
     - `listen`: address and port (Koha uses 6001);
     - `timeout_seconds`: inactivity that closes the connection (default 300, Koha's `client_timeout`);
     - `currency`: currency for `BH` (up to three letters. Without it, omit the field);
+    - `certificate` and `key`: the files of the secure connection (item 43);
     - `[[sip2.terminals]]`: the terminals as versions before the register kept them. They enter the register once (item 36).
 16a. **Response encoding.** Without `encoding`, responses are written as Koha writes them when the `SIPconfig.xml` login has no `encoding`. Perl prints text in Latin-1, one byte per character, and the checksum sums those bytes. If a character does not fit Latin-1 (for example `€`), Perl prints the entire response in UTF-8 but still sums the low byte of each character, so the checksum does not match the transmitted bytes. Elzevir does the same. With `encoding = "utf-8"` (Koha's `encoding="utf8"`), the response is sent in UTF-8 and the checksum uses the UTF-8 bytes. Paulo's choice, 2026-11-27: the default follows Koha so a terminal that works with Koha keeps working after cutover.
 17. Up to 64 simultaneous connections. The next one is closed without a response.
@@ -174,6 +175,8 @@ These items say what Koha does, recorded before the code. `tools/koha-parity/sip
 
 42. **From Koha's file.** Older versions of Koha keep the terminals only in `SIPconfig.xml` (26.05 has them in `sip_accounts` too), so the screen takes its text, pasted whole or only its `<login>` lines, up to 256 KiB and 200 terminals. It shows what it read before anything is added: the login, Koha's code of the branch (`institution`), and what the line asks for and Elzevir does not have, by name. `terminator`, `encoding`, `disallow_overpayment` and `payment_type_writeoff` come over. Each terminal has its login as its name, and the person chooses its branch; one whose name is the code, or the only branch, comes chosen. One whose login no staff account has, or that is already here, is listed apart with what to do. The password in the text is skipped when it is read: no page, refusal, log or History has it, and the text itself is never shown again. A text that is cut, is not XML or has a document type is refused. Each terminal added is in the History as one added by hand.
 
+43. **A secure connection is a choice of the installation.** With `certificate` and `key` in `[sip2]`, two files in PEM named from the data folder, every connection is TLS 1.2 or 1.3, and a machine that does not speak it is closed without an answer. Without them the connection is in clear, as Koha's, and the screen asks to keep the machines on the library's own network. One without the other, a file that cannot be read, or a key that is not the certificate's, stops the server at the start with the reason, never with a piece of the key. Files that change are read again at the next connection, so a renewed certificate needs no restart; while they are wrong, the one in use stays. A certificate that ended does not stop the server, because it is the machine that decides whether to trust it: the screen says when it ends, warns 14 days before, and warns when it has ended. The log says when a connection did not become secure. Koha's server has no TLS of its own.
+
 **Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, payments that would go wrong in item 32a, holds in item 33a, the messages of item 34 that end Koha's connection, no comment on a restriction a rule made (item 21a), a return date that cannot be right in item 27, and offline transactions in item 29.
 
 ## 2. Origin in Koha
@@ -190,6 +193,6 @@ Required (doc 04, §2). Codec tests use messages from Koha's tests and the stand
 
 ## 4. Outside this task
 
-- SIP over TLS (it comes with part 6 of `W4-16`) and Koha's telnet transport.
+- Koha's telnet transport.
 - Blocking a card for real when a terminal asks (item 34): Koha does not, and the staff restrict a patron at the desk.
 - Output encodings other than Latin-1 and UTF-8 (Koha `encoding` accepts any Perl encoding). Input is still read as UTF-8 (item 3).

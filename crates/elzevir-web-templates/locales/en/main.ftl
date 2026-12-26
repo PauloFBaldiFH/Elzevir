@@ -13622,6 +13622,10 @@ terminals-title = Self-check terminals
 terminals-hint = A self-check terminal is a machine where the patron borrows, returns and renews without going to the desk. Each one signs in with a staff account made for it and works for one branch.
 terminals-address = The machines connect to:
 terminals-closed = No machine can connect now: the self-check server is off in the server's configuration (the [sip2] section of elzevir.toml). The terminals are kept and work when it is turned on.
+terminals-secure = The connection is secure (TLS). Its certificate holds until { $when }.
+terminals-not-secure = The connection is not encrypted, so keep the machines on the library's own network. To make it secure, set certificate and key in the [sip2] section of elzevir.toml.
+terminals-certificate-ends-soon = The certificate of the secure connection ends on { $when }. After that, a machine that checks it stops connecting. Put the new certificate in the same files; the server needs no restart.
+terminals-certificate-ended = The certificate of the secure connection ended on { $when }. A machine that checks it cannot connect. Put the new certificate in the same files; the server needs no restart.
 terminals-total = { $count ->
     [0] No terminals yet.
     [one] 1 terminal
