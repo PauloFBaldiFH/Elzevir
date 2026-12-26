@@ -165,6 +165,10 @@ pub struct StaffPatron<'a> {
     pub may_charge: bool,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
+    /// How many they count as: the holds of a request for any edition are one.
+    pub held: u64,
+    /// Whether the library takes holds on any edition of a Work.
+    pub takes_any_edition: bool,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
@@ -853,6 +857,9 @@ pub struct HoldRow {
     pub queue: Option<String>,
     /// From when it counts and until when it stays in the queue, when it has such days.
     pub days: Option<String>,
+    /// The request for any edition it is part of, as shown, while the desk may take this
+    /// edition out (docs/specs/circulation/any-edition.md, item 22).
+    pub request: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }

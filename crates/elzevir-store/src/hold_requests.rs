@@ -171,10 +171,10 @@ pub(crate) fn offer(
     let Some(best) = best else {
         return Ok(Err(refusal));
     };
-    let shown = |instance| edition_offered(connection, instance).map_err(storage);
+    let shown = |instance| edition_offered(connection, work, instance);
     Ok(Ok(AnyEditionOffer {
         work,
-        fee: fees_of(connection, patron, (&best.serving, &fees), policy)
+        fee: fees_of(connection, patron, (&best.serving, &fees, &[]), policy)
             .map_err(storage)?
             .told,
         pickups: pickups
@@ -197,22 +197,28 @@ pub(crate) fn offer(
 
 fn edition_offered(
     connection: &Connection,
+    work: WorkId,
     instance: InstanceId,
-) -> rusqlite::Result<EditionOffered> {
+) -> Result<EditionOffered, CommandFailed<WriteRefusal>> {
+    let material = crate::catalog::material(connection, work.0, instance.0)?;
     connection
         .prepare_cached(
             "SELECT n.title, n.date,
                     (SELECT count(*) FROM holds h WHERE h.instance_id = n.id AND h.found IS NULL)
              FROM instances n WHERE n.id = ?1",
-        )?
-        .query_row([instance.0], |row| {
-            Ok(EditionOffered {
-                instance,
-                title: row.get(0)?,
-                date: row.get(1)?,
-                waiting: row.get(2)?,
+        )
+        .and_then(|mut edition| {
+            edition.query_row([instance.0], |row| {
+                Ok(EditionOffered {
+                    instance,
+                    title: row.get(0)?,
+                    date: row.get(1)?,
+                    material,
+                    waiting: row.get(2)?,
+                })
             })
         })
+        .map_err(storage)
 }
 
 /// Applies `circ.hold_any_edition`: every edition is checked before anything is written, and
@@ -259,6 +265,10 @@ pub(crate) fn hold_any_edition(
         edition.holdable = answer;
         fees.insert(edition.instance.0, of_items);
     }
+    // One fee is the one the page of the request said, for every edition that serves: taking
+    // one out does not change it.
+    let all = editions_that_serve(&editions).map_or_else(|_| Vec::new(), |all| all.serving);
+    editions.retain(|edition| !asked.without.contains(&edition.instance));
     // The days and the note are the request's: they are read once, for every edition.
     let start = day_and_note(&on(InstanceId(0)), policy).map_err(refused)?;
     let editions = editions_that_serve(&editions)
@@ -271,10 +281,24 @@ pub(crate) fn hold_any_edition(
         .map_err(storage)?;
     let request = RequestId(connection.last_insert_rowid());
     // An edition that joins later costs nothing.
-    let cost =
-        fees_of(connection, asked.patron, (&editions.serving, &fees), policy).map_err(storage)?;
+    let cost = fees_of(
+        connection,
+        asked.patron,
+        (&all, &fees, &asked.without),
+        policy,
+    )
+    .map_err(storage)?;
     for (instance, fee, home) in cost.charged {
         charge(connection, &on(instance), (fee, home)).map_err(storage)?;
+    }
+    for unwanted in &asked.without {
+        connection
+            .prepare_cached(
+                "INSERT OR IGNORE INTO hold_request_exclusions (request_id, instance_id)
+                 SELECT ?1, id FROM instances WHERE id = ?2 AND work_id = ?3",
+            )
+            .and_then(|mut keep| keep.execute([request.0, unwanted.0, asked.work.0]))
+            .map_err(storage)?;
     }
     let mut holds = Vec::with_capacity(editions.serving.len());
     for instance in editions.serving {
@@ -315,12 +339,12 @@ struct RequestFees {
     charged: Vec<(InstanceId, Money, BranchId)>,
 }
 
-/// What a request of `patron` on the editions `serving` costs: one fee, or that of each edition
-/// where the library says so (items 5a and 5b).
+/// What a request of `patron` costs when the editions `serving` serve and `without` are left
+/// out of it: one fee, or that of each edition where the library says so (items 5a and 5b).
 fn fees_of(
     connection: &Connection,
     patron: PatronId,
-    (serving, fees): (&[InstanceId], &HashMap<i64, EditionFees>),
+    (serving, fees, without): (&[InstanceId], &HashMap<i64, EditionFees>, &[InstanceId]),
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<RequestFees> {
     let mut named = Vec::with_capacity(serving.len());
@@ -339,7 +363,7 @@ fn fees_of(
         let charged: Vec<_> = named
             .into_iter()
             .zip(fee_of_each_edition(ways, &editions))
-            .filter(|(_, fee)| fee.0 > 0)
+            .filter(|((instance, _), fee)| fee.0 > 0 && !without.contains(instance))
             .map(|((instance, home), fee)| (instance, fee, home))
             .collect();
         let sum = charged.iter().map(|(_, fee, _)| fee.0).sum();
@@ -350,7 +374,10 @@ fn fees_of(
     }
     // One fee goes to the account by the title of the first edition.
     let told = request_fee(ways, &editions);
-    let charged = match (told, named.first()) {
+    let first = named
+        .iter()
+        .find(|(instance, _)| !without.contains(instance));
+    let charged = match (told, first) {
         (Some((HoldFeeDue::Now, fee)), Some((instance, home))) => vec![(*instance, fee, *home)],
         _ => Vec::new(),
     };

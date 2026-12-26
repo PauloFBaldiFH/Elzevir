@@ -3227,6 +3227,13 @@
             "maxLength": 1000,
             "nullable": true,
             "description": "What the patron writes for the library, where it lets patrons write one; absent, null or empty for none."
+          },
+          "without": {
+            "type": "array",
+            "description": "The editions the patron does not want, which stay out of the request.",
+            "items": {
+              "type": "integer"
+            }
           }
         },
         "additionalProperties": false

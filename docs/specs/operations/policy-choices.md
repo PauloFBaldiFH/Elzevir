@@ -366,7 +366,10 @@
     through the API ([patron account](../opac/patron-account.md), item 25b).
     Its preview counts the holds there are now that their patrons may move,
     with the value in force and with the one previewed. Its migration adds
-    its column. The same item adds `circulation.loans.patron_loan_notes`
+    its column. Item `W4-13` adds `circulation.holds.any_edition` (no
+    preference of Koha decides it; default no): whether holds are taken on any
+    edition of a Work, at the desk, on the OPAC and through the API
+    ([any edition](../circulation/any-edition.md), item 18). The same item adds `circulation.loans.patron_loan_notes`
     (Koha: `AllowCheckoutNotes`, default no): whether patrons write notes
     about their loans, on the OPAC and through the API
     ([notes about loans](../circulation/loan-notes.md), item 1). It has no

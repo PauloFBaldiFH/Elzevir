@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 pub use elzevir_domain::any_edition::AnyEditionRefusal;
 
+use crate::material::Material;
+
 /// A patron wants any edition of a Work (item 3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnyEditionHold {
@@ -35,6 +37,9 @@ pub struct AnyEditionHold {
     /// The patron asks on the OPAC or the API, under the limits a patron is held to.
     #[serde(default)]
     pub by_patron: bool,
+    /// The editions the patron does not want, such as the audiobook (item 24).
+    #[serde(default)]
+    pub without: Vec<InstanceId>,
 }
 
 /// A request placed.
@@ -94,6 +99,8 @@ pub struct EditionOffered {
     pub title: String,
     /// Its date, as recorded.
     pub date: Option<String>,
+    /// Its content and carrier.
+    pub material: Material,
     /// How many wait for it.
     pub waiting: u32,
 }

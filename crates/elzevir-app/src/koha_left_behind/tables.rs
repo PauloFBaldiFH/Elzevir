@@ -145,8 +145,6 @@ topics! {
         ItemGroups,
         /// Items lent together as one.
         ItemBundles,
-        /// Holds grouped so that one of them is enough.
-        HoldGroups,
         /// Accounts for orders by EDIFACT or files with vendors.
         VendorExchange,
         /// Addresses and passwords of vendors' sites.
@@ -356,6 +354,9 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "overduerules_transport_types"
         | "printers_profile"
         | "repeatable_holidays"
+        // A group is told by its holds, and its target by the one set aside.
+        | "hold_groups"
+        | "hold_groups_target_holds"
         | "reserves"
         | "restriction_types"
         | "search_filters"
@@ -469,7 +470,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "erm_usage_titles"
         | "erm_usage_yus"
         | "erm_user_roles"
-        | "hold_groups_target_holds"
         | "housebound_role"
         | "housebound_visit"
         | "identity_provider_domains"
@@ -545,7 +545,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "problem_reports" => counted(Topic::ProblemReports),
         "item_groups" => counted(Topic::ItemGroups),
         "item_bundles" => counted(Topic::ItemBundles),
-        "hold_groups" => counted(Topic::HoldGroups),
         "edifact_ean" | "file_transports" | "marc_order_accounts" | "vendor_edi_accounts" => {
             counted(Topic::VendorExchange)
         }

@@ -6,8 +6,8 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::holds::{HoldChannel, Suspension};
 use elzevir_app::koha_migration::{
-    CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated, KohaHold, KohaHoldState,
-    KohaItem, KohaLoan,
+    CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated, KohaHold, KohaHoldGroup,
+    KohaHoldState, KohaItem, KohaLoan,
 };
 use elzevir_app::loans::RenewalChannel;
 use elzevir_app::patrons::PatronOutput;
@@ -41,7 +41,53 @@ pub(crate) fn apply(
     }
     crate::koha_transfers::add_transfers(connection, &batch.transfers, &mut done)?;
     crate::koha_return_claims::add_claims(connection, &batch.claims, &mut done)?;
+    for group in &batch.groups {
+        done.groups += usize::from(add_group(connection, group)?);
+    }
     Ok(PatronOutput::KohaCirculationMigrated(done))
+}
+
+/// Joins the holds of a Koha group in a request with no Work, unless a former run did or
+/// fewer than two of them came (any-edition.md, item 16).
+fn add_group(connection: &Connection, group: &KohaHoldGroup) -> Result<bool, StoreError> {
+    let Ok(patron) = patron(connection, group.borrowernumber)? else {
+        return Ok(false);
+    };
+    let mut holds = Vec::new();
+    for biblionumber in &group.records {
+        let Ok(instance) = instance(connection, *biblionumber)? else {
+            continue;
+        };
+        holds.extend(
+            connection
+                .prepare_cached(
+                    "SELECT id, placed_on FROM holds
+                     WHERE patron_id = ?1 AND instance_id = ?2 AND request_id IS NULL",
+                )?
+                .query_map([patron, instance], |row| {
+                    Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?,
+        );
+    }
+    let Some(placed_on) = holds.iter().map(|(_, day)| day).min() else {
+        return Ok(false);
+    };
+    if holds.len() < 2 {
+        return Ok(false);
+    }
+    connection.execute(
+        "INSERT INTO hold_requests (work_id, placed_on) VALUES (NULL, ?1)",
+        [placed_on],
+    )?;
+    let request = connection.last_insert_rowid();
+    for (hold, _) in &holds {
+        connection.execute(
+            "UPDATE holds SET request_id = ?2 WHERE id = ?1",
+            [*hold, request],
+        )?;
+    }
+    Ok(true)
 }
 
 /// The one id `sql` finds for `key`; none or more than one is `why`.

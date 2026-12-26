@@ -20,7 +20,8 @@ use elzevir_app::patron_account::PatronIdentity;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold_days::HoldDaysRules;
 use elzevir_web_templates::{
-    I18n, OpacAnyEditionForm, OpacAnyEditionLink, OpacHoldRow, OpacRequestEdition, PickupChoice,
+    I18n, OpacAnyEditionForm, OpacAnyEditionLink, OpacEditionChoice, OpacHoldRow,
+    OpacRequestEdition, PickupChoice,
 };
 use serde::Deserialize;
 
@@ -219,13 +220,13 @@ async fn opened(state: &AppState, patron: &PatronIdentity, id: i64) -> Result<As
     }
 }
 
-/// The page; `refused` is what the command answered, said over what the page itself found,
-/// and `typed` what the patron had written.
+/// The page; `refused` is what the command answered, said over what the page itself found.
 fn page(
     state: &AppState,
     session: &Live<PatronIdentity>,
     asked: Asked,
-    (refused, typed): (Option<&HoldRefused>, Typed),
+    refused: Option<&HoldRefused>,
+    Written { typed, unwanted }: Written,
 ) -> Response {
     let t = &state.inner.i18n;
     let note = asked.notes.then(|| typed.note.clone());
@@ -242,7 +243,16 @@ fn page(
     };
     let (serving, left_out, reason) = match &asked.offer {
         Ok(offer) => (
-            offer.serving.iter().map(line).collect(),
+            offer
+                .serving
+                .iter()
+                .map(|edition| OpacEditionChoice {
+                    id: edition.instance.0,
+                    label: line(edition),
+                    material: crate::icons::material_badges(edition.material),
+                    wanted: !unwanted.contains(&edition.instance),
+                })
+                .collect(),
             offer
                 .left_out
                 .iter()
@@ -308,25 +318,54 @@ async fn form(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
         Ok(asked) if asked.offer == Err(AnyEditionRefusal::Off) => {
             StatusCode::NOT_FOUND.into_response()
         }
-        Ok(asked) => page(&state, &session, asked, (None, Typed::default())),
+        Ok(asked) => page(&state, &session, asked, None, Written::default()),
         Err(response) => response,
     }
 }
 
-/// Fields of the page.
-#[derive(Deserialize)]
+/// Fields of the page. A checkbox left unmarked sends nothing, so the page says which
+/// editions it offered: one cataloged since is not taken for one the patron refused.
+#[derive(Default)]
 struct Fields {
     csrf: String,
-    /// The branch asked for; none where the library chooses it.
-    #[serde(default)]
+    /// The branch asked for; empty where the library chooses it.
     pickup: String,
-    /// The days and the note, as in the hold form; empty or absent for none.
-    #[serde(default)]
-    first_day: String,
-    #[serde(default)]
-    last_day: String,
-    #[serde(default)]
-    note: String,
+    written: Written,
+}
+
+/// What the patron had written, kept when the request was refused.
+#[derive(Default)]
+struct Written {
+    /// The days and the note, as in the hold form.
+    typed: Typed,
+    /// The editions they do not want.
+    unwanted: Vec<InstanceId>,
+}
+
+/// Reads the page's form; `None` when a field is unknown or no number.
+fn fields(form: Vec<(String, String)>) -> Option<Fields> {
+    let mut read = Fields::default();
+    let (mut first, mut last, mut note) = (String::new(), String::new(), String::new());
+    let mut unwanted = Vec::new();
+    let mut wanted = Vec::new();
+    for (name, value) in form {
+        match name.as_str() {
+            "csrf" => read.csrf = value,
+            "pickup" => read.pickup = value,
+            "offered" => unwanted.push(InstanceId(value.parse().ok()?)),
+            "edition" => wanted.push(InstanceId(value.parse().ok()?)),
+            "first_day" => first = value,
+            "last_day" => last = value,
+            "note" => note = value,
+            _ => return None,
+        }
+    }
+    unwanted.retain(|offered| !wanted.contains(offered));
+    read.written = Written {
+        typed: Typed::new(&first, &last, note),
+        unwanted,
+    };
+    Some(read)
 }
 
 /// `POST /conta/reservar/{id}/qualquer-edicao`: the patron asks for any edition.
@@ -334,8 +373,11 @@ async fn place(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(form): Form<Fields>,
+    Form(form): Form<Vec<(String, String)>>,
 ) -> Response {
+    let Some(form) = fields(form) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let Some(desk) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -349,8 +391,8 @@ async fn place(
         Ok(asked) => asked,
         Err(response) => return response,
     };
-    let typed = Typed::new(&form.first_day, &form.last_day, form.note);
-    let Some((from, until)) = typed.read() else {
+    let written = form.written;
+    let Some((from, until)) = written.typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
     let Ok(chosen) = read_pickup(&form.pickup) else {
@@ -363,7 +405,7 @@ async fn place(
     let work = match &asked.offer {
         Ok(offer) => offer.work,
         Err(AnyEditionRefusal::Off) => return StatusCode::NOT_FOUND.into_response(),
-        Err(_) => return page(&state, &session, asked, (None, typed)),
+        Err(_) => return page(&state, &session, asked, None, written),
     };
     let command = CirculationCommand::HoldAnyEdition(AnyEditionHold {
         patron: session.identity.id,
@@ -371,14 +413,15 @@ async fn place(
         pickup,
         from,
         until,
-        note: Some(typed.note.clone()),
+        note: Some(written.typed.note.clone()),
         at: now(&state),
         by_patron: true,
+        without: written.unwanted.clone(),
     });
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
         Ok(Ok(_)) => Redirect::to("/conta?aviso=pedido#holds-title").into_response(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
-            page(&state, &session, asked, (Some(&refusal), typed))
+            page(&state, &session, asked, Some(&refusal), written)
         }
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
