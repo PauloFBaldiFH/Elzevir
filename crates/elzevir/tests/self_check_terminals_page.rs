@@ -402,6 +402,142 @@ fn the_terminals_of_koha_are_pasted_seen_and_added_without_their_passwords() {
     assert!(!history.contains("SEGREDO"), "{history}");
 }
 
+/// A certificate for `localhost` that ends in `year`, and its key, as the files of the folder.
+fn certificate(data: &Path, year: i32) -> Vec<u8> {
+    let mut asked = rcgen::CertificateParams::new(vec!["localhost".to_owned()]).unwrap();
+    asked.not_before = rcgen::date_time_ymd(2020, 1, 1);
+    asked.not_after = rcgen::date_time_ymd(year, 1, 1);
+    let key = rcgen::KeyPair::generate().unwrap();
+    let signed = asked.self_signed(&key).unwrap();
+    // The key first: the server reads both again when either changed.
+    std::fs::write(data.join("sip2.key"), key.serialize_pem()).unwrap();
+    std::fs::write(data.join("sip2.crt"), signed.pem()).unwrap();
+    signed.der().to_vec()
+}
+
+/// What the machine that trusts `trusted` hears back to its login, or why it gave up.
+fn login_securely(machines: SocketAddr, trusted: &[u8], login: &str) -> Result<String, String> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(trusted.to_vec().into()).unwrap();
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let name = "localhost".try_into().unwrap();
+    let client = rustls::ClientConnection::new(std::sync::Arc::new(config), name).unwrap();
+    let mut line = rustls::StreamOwned::new(client, TcpStream::connect(machines).unwrap());
+    line.write_all(format!("{login}\r").as_bytes())
+        .map_err(|error| error.to_string())?;
+    let mut answer = Vec::new();
+    BufReader::new(line)
+        .read_until(b'\r', &mut answer)
+        .map_err(|error| error.to_string())?;
+    Ok(String::from_utf8(answer).unwrap().trim().to_owned())
+}
+
+/// The secure connection, its certificate that ends and the one that replaces it (item 43).
+#[test]
+fn the_connection_is_secure_when_the_library_has_a_certificate() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let ended = certificate(data.path(), 2021);
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[sip2]\nlisten = \"127.0.0.1:0\"\ncertificate = \"sip2.crt\"\nkey = \"sip2.key\"\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let output = std::fs::read_to_string(data.path().join("output.log")).unwrap();
+    let machines: SocketAddr = output
+        .lines()
+        .find_map(|line| line.strip_prefix("SIP2 on "))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let login = format!("9300CNtotem|CO{PASSWORD}|");
+    let desk = Desk::at(address, "chefe");
+    assert!(has_status(&desk.post(NEW, &typed("Entrada", 2, "")), 303));
+
+    // An ended certificate does not keep the server from starting: the screen says it, and
+    // the machine that checks refuses it.
+    let page = desk.get(LIST);
+    assert!(
+        page.contains("The certificate of the secure connection ended on"),
+        "{page}"
+    );
+    let refused = login_securely(machines, &ended, &login).unwrap_err();
+    assert!(refused.contains("expired"), "{refused}");
+
+    // The new certificate goes in the same files, with no restart.
+    let good = certificate(data.path(), 2099);
+    assert_eq!(
+        login_securely(machines, &good, &login),
+        Ok("941".to_owned())
+    );
+    let page = desk.list_saying("The connection is secure (TLS).");
+    assert!(
+        page.contains("Sign-in of the machine, answered, "),
+        "{page}"
+    );
+
+    // Files that are wrong leave the one in use.
+    std::fs::write(data.path().join("sip2.crt"), "half a cert").unwrap();
+    assert_eq!(
+        login_securely(machines, &good, &login),
+        Ok("941".to_owned())
+    );
+
+    // A machine without TLS hears nothing, and its password goes nowhere.
+    let mut open = TcpStream::connect(machines).unwrap();
+    open.write_all(format!("{login}\r").as_bytes()).unwrap();
+    let mut heard = Vec::new();
+    // The server may close with a reset, which is an answer too: nothing was said in clear.
+    drop(std::io::Read::read_to_end(&mut open, &mut heard));
+    assert!(!heard.starts_with(b"94"), "{heard:?}");
+}
+
+/// Files that cannot be used stop the server at the start, which says why and not the key.
+#[test]
+fn the_server_does_not_start_with_a_certificate_it_cannot_read() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    certificate(data.path(), 2099);
+    let key = std::fs::read_to_string(data.path().join("sip2.key")).unwrap();
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[sip2]\nlisten = \"127.0.0.1:0\"\ncertificate = \"sip2.crt\"\nkey = \"sip2.key\"\n",
+    )
+    .unwrap();
+    let told = || {
+        let done = std::process::Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data.path())
+            .args(["--listen", "127.0.0.1:0"])
+            .output()
+            .unwrap();
+        assert!(!done.status.success());
+        String::from_utf8_lossy(&done.stderr).into_owned()
+    };
+    // The key of another certificate.
+    let other = tempfile::tempdir().unwrap();
+    certificate(other.path(), 2099);
+    std::fs::copy(other.path().join("sip2.key"), data.path().join("sip2.key")).unwrap();
+    let error = told();
+    assert!(
+        error.contains("the certificate and its key do not match"),
+        "{error}"
+    );
+    std::fs::write(data.path().join("sip2.key"), key.replace("BEGIN", "BEGAN")).unwrap();
+    let error = told();
+    assert!(error.contains("not a private key in PEM"), "{error}");
+    let secret = key.lines().nth(1).unwrap();
+    assert!(!error.contains(secret), "{error}");
+    std::fs::remove_file(data.path().join("sip2.crt")).unwrap();
+    assert!(told().contains("sip2.crt"));
+}
+
 /// `text` as a form sends it.
 fn url_encoded(text: &str) -> String {
     let bytes: Vec<_> = text.bytes().map(|byte| format!("%{byte:02X}")).collect();
