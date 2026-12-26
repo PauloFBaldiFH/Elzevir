@@ -1,0 +1,76 @@
+{# The terminals of Koha's SIPconfig.xml (docs/specs/circulation/sip2.md, item 42). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("terminals-import-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/admin/autoatendimento">{{ t.get("terminals-back") }}</a></p>
+<h1>{{ t.get("terminals-import-title") }}</h1>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+{% if let Some(preview) = preview %}
+<p class="codes-alert" role="status"{% if refused.is_none() %} tabindex="-1" autofocus{% endif %}>{{ preview.summary }}</p>
+{% if !preview.new.is_empty() %}
+<section aria-labelledby="terminals-new">
+<h2 id="terminals-new">{{ t.get("terminals-import-new") }}</h2>
+<p class="form-hint">{{ t.get("terminals-import-new-hint") }}</p>
+<form method="post" action="/equipe/admin/autoatendimento/importar" data-unsaved="true">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="servers-scroll">
+  <table class="currency-table servers-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("terminals-import-add") }}</th>
+      <th scope="col">{{ t.get("terminals-account") }}</th>
+      <th scope="col">{{ t.get("terminals-import-institution") }}</th>
+      <th scope="col">{{ t.get("terminals-branch") }}</th>
+      <th scope="col">{{ t.get("terminals-import-notes") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for one in preview.new %}
+    <tr>
+      <td><input type="checkbox" name="incluir-{{ one.place }}" value="sim" aria-label="{{ one.label }}"{% if one.ticked %} checked{% endif %}>
+        <input type="hidden" name="login-{{ one.place }}" value="{{ one.login }}">
+        <input type="hidden" name="instituicao-{{ one.place }}" value="{{ one.institution }}">
+        <input type="hidden" name="fim-{{ one.place }}" value="{{ one.ending }}">
+        <input type="hidden" name="codificacao-{{ one.place }}" value="{{ one.encoding }}">
+        <input type="hidden" name="excesso-{{ one.place }}" value="{% if one.keeps_excess %}credito{% else %}recusar{% endif %}">
+        <input type="hidden" name="perdao-{{ one.place }}" value="{{ one.writeoff_type }}">
+        <input type="hidden" name="sobra-{{ one.place }}" value="{{ one.unused }}"></td>
+      <th scope="row"><code>{{ one.login }}</code></th>
+      <td>{{ one.institution }}</td>
+      <td><select name="filial-{{ one.place }}" aria-label="{{ one.branch_label }}">
+        <option value="">{{ t.get("terminals-choose") }}</option>
+        {% for branch in one.branches %}<option value="{{ branch.value }}"{% if branch.chosen %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}
+      </select></td>
+      <td>{% if let Some(warning) = &one.warning %}<span class="servers-left-out">{{ warning }}</span>{% endif %}{% if !one.unused.is_empty() %}<p class="form-hint">{{ t.get("terminals-import-unused") }} <code>{{ one.unused }}</code></p>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><button type="submit" class="vendors-add" name="acao" value="incluir">{{ t.get("terminals-import-confirm") }}</button></p>
+</form>
+</section>
+{% endif %}
+{% if !preview.out.is_empty() %}
+<section aria-labelledby="terminals-out">
+<h2 id="terminals-out">{{ t.get("terminals-import-out") }}</h2>
+<table class="currency-table servers-table">
+  <thead><tr><th scope="col">{{ t.get("terminals-account") }}</th><th scope="col">{{ t.get("terminals-import-why") }}</th></tr></thead>
+  <tbody>{% for one in preview.out %}<tr><th scope="row"><code>{{ one.login }}</code></th><td>{{ one.why }}</td></tr>{% endfor %}</tbody>
+</table>
+</section>
+{% endif %}
+{% endif %}
+<form method="post" action="/equipe/admin/autoatendimento/importar" class="vendor-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="currency-form">
+    <label class="currency-field"><span>{{ t.get("terminals-import-text") }}</span><textarea name="texto" rows="10" required autocomplete="off" spellcheck="false" aria-describedby="terminals-text-hint"{% if preview.is_none() && refused.is_none() %} autofocus{% endif %}></textarea></label>
+    <p class="form-hint" id="terminals-text-hint">{{ t.get("terminals-import-text-hint") }}</p>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit" name="acao" value="ler">{{ t.get("terminals-import-read-button") }}</button>
+    <a class="currency-link" href="/equipe/admin/autoatendimento">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

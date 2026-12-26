@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
@@ -31,6 +31,8 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+mod import;
+
 /// The address of the list.
 pub(crate) const LIST: &str = "/equipe/admin/autoatendimento";
 
@@ -50,6 +52,12 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/admin/autoatendimento", get(list))
         .route("/equipe/admin/autoatendimento/novo", get(new).post(add))
+        .route(
+            "/equipe/admin/autoatendimento/importar",
+            get(import::form)
+                .post(import::send)
+                .layer(DefaultBodyLimit::max(import::MAX_BODY)),
+        )
         .route("/equipe/admin/autoatendimento/{id}", get(show).post(change))
 }
 
@@ -167,6 +175,7 @@ async fn list(
         rows,
         notice: match query.feito.as_deref() {
             Some("salvo") => Some((t.get("terminals-saved"), false)),
+            Some("incluidos") => Some((t.get("terminals-imported"), false)),
             Some("retirado") => Some((t.get("terminals-removed"), false)),
             Some("sumiu") => Some((t.get("terminals-error-gone"), true)),
             _ => None,
