@@ -4315,3 +4315,10 @@ html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(-
 
 .results-walk { display: flex; flex-wrap: wrap; gap: 1rem; margin-block-end: .75rem; }
 .results-walk[hidden], .results-walk a[hidden] { display: none; }
+
+/* A visitor's own searches (docs/specs/opac/own-searches.md). */
+.own-searches { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.own-searches[hidden] { display: none; }
+.icon-btn[data-own-searches][hidden] { display: none; }
+.own-searches > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.own-searches a { overflow-wrap: anywhere; }

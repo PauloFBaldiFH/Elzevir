@@ -1,4 +1,4 @@
-<section id="results" aria-live="polite">
+<section id="results" aria-live="polite"{% if let Some(said) = own_search() %} data-own-search="{{ said }}" data-own-address="{{ page_base }}" data-own-found="{{ count_text() }}"{% endif %}>
   {% if repository %}<div class="facet-strip" role="group" aria-label="{{ t.get("facet-strip-label") }}">
     {% if !collections.is_empty() %}<details class="facet-menu" data-facet="digital_collection">
       <summary>{{ t.get("facet-digital-collection") }}</summary>

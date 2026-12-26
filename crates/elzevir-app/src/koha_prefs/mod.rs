@@ -270,6 +270,9 @@ pub struct PrefsReport {
     /// The next shelf, from Koha's `OPACShelfBrowser` and the three `ShelfBrowserUses…`, when
     /// the dump has the first (docs/specs/opac/next-shelf.md, item 8).
     pub next_shelf: Option<crate::next_shelf::NextShelf>,
+    /// Whether the OPAC lists a visitor's searches, from Koha's `EnableOpacSearchHistory`,
+    /// when the dump has it (docs/specs/opac/own-searches.md, item 8).
+    pub own_searches: Option<bool>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -1009,6 +1012,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         page_problems: page_problems(&values),
         popular_titles: popular_titles(&values),
         next_shelf: next_shelf(&values),
+        own_searches: own_searches(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1105,6 +1109,12 @@ fn next_shelf(values: &Values) -> Option<crate::next_shelf::NextShelf> {
             .map(|(part, _)| part),
         )
     })
+}
+
+/// Whether Koha's OPAC kept the searches of a visit.
+fn own_searches(values: &Values) -> Option<bool> {
+    let name = "EnableOpacSearchHistory";
+    values.has(name).then(|| koha_yes(values.get(name)))
 }
 
 /// Whether Koha's OPAC had the page of the most borrowed titles.

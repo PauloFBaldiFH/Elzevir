@@ -146,6 +146,26 @@ const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `catalog.portal.own_searches`.
+const OWN_SEARCHES: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.own_searches",
+    domain: ChoiceDomain::Catalog,
+    column: "own_searches",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EnableOpacSearchHistory"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-own-searches",
+    search_words: "choice-own-searches-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.page_problems`.
 const PAGE_PROBLEMS: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.page_problems",
@@ -5424,6 +5444,8 @@ pub enum CatalogChoiceKey {
     NextShelf,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
+    /// `catalog.portal.own_searches`.
+    OwnSearches,
     /// `catalog.portal.page_problems`.
     PageProblems,
     /// `catalog.portal.popular_titles`.
@@ -5434,13 +5456,14 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
         Self::NextShelf,
         Self::OpacOnOrder,
+        Self::OwnSearches,
         Self::PageProblems,
         Self::PopularTitles,
         Self::RecordReports,
@@ -5456,6 +5479,7 @@ impl CatalogChoiceKey {
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::NextShelf => &NEXT_SHELF,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
+            Self::OwnSearches => &OWN_SEARCHES,
             Self::PageProblems => &PAGE_PROBLEMS,
             Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,

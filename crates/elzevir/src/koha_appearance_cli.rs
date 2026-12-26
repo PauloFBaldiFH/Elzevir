@@ -52,6 +52,10 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         let choice = CatalogChoice::NextShelf(shelf);
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
     });
+    let own_searches = prefs.own_searches.map(|on| {
+        let choice = CatalogChoice::OwnSearches(on);
+        WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
+    });
     set_languages(store, &prefs.languages)?;
     set_public_pages(store, &prefs.public_pages)?;
     // Whatever the row's version: the switch runs before anyone saves a choice here.
@@ -74,6 +78,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         .chain(problems)
         .chain(popular)
         .chain(shelf)
+        .chain(own_searches)
         .chain(choices)
         .chain(new_items)
     {
@@ -213,6 +218,16 @@ fn languages_report(koha: &KohaLanguages) -> String {
     text
 }
 
+/// The line of a catalog choice that is only on or off, with the Koha preference it came from.
+fn yes_or_no(text: &mut String, choice: CatalogChoice, on: bool) {
+    let info = choice.key().info();
+    text.push_str("policy choices: ");
+    text.push_str(info.key);
+    text.push_str(if on { " = yes from " } else { " = no from " });
+    text.push_str(&info.koha_origin.join(", "));
+    text.push('\n');
+}
+
 /// The report lines: whether the name came, and which preferences to review, by name
 /// only, never their values.
 pub(crate) fn report(prefs: &PrefsReport) -> String {
@@ -266,12 +281,7 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push('\n');
     }
     if let Some(on) = prefs.opac_on_order {
-        let info = CatalogChoice::OpacOnOrder(on).key().info();
-        text.push_str("policy choices: ");
-        text.push_str(info.key);
-        text.push_str(if on { " = yes from " } else { " = no from " });
-        text.push_str(&info.koha_origin.join(", "));
-        text.push('\n');
+        yes_or_no(&mut text, CatalogChoice::OpacOnOrder(on), on);
     }
     let reports = prefs.record_reports.map(CatalogChoice::RecordReports);
     let problems = prefs.page_problems.map(CatalogChoice::PageProblems);
@@ -289,12 +299,10 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push('\n');
     }
     if let Some(on) = prefs.popular_titles {
-        let info = CatalogChoice::PopularTitles(on).key().info();
-        text.push_str("policy choices: ");
-        text.push_str(info.key);
-        text.push_str(if on { " = yes from " } else { " = no from " });
-        text.push_str(&info.koha_origin.join(", "));
-        text.push('\n');
+        yes_or_no(&mut text, CatalogChoice::PopularTitles(on), on);
+    }
+    if let Some(on) = prefs.own_searches {
+        yes_or_no(&mut text, CatalogChoice::OwnSearches(on), on);
     }
     if let Some(shelf) = prefs.next_shelf {
         let info = CatalogChoice::NextShelf(shelf).key().info();
@@ -329,6 +337,7 @@ mod tests {
             record_reports: Some(elzevir_app::record_reports::WhoReports::Patrons),
             page_problems: Some(elzevir_app::record_reports::WhoReports::Nobody),
             popular_titles: Some(false),
+            own_searches: Some(true),
             next_shelf: Some(elzevir_app::next_shelf::NextShelf::default()),
             languages: KohaLanguages::read(|name| match name {
                 "OPACLanguages" => "pt-BR,en,fr-FR",
@@ -357,6 +366,7 @@ mod tests {
              policy choices: catalog.portal.record_reports = patrons from OpacCatalogConcerns\n\
              policy choices: catalog.portal.page_problems = nobody from OPACReportProblem\n\
              policy choices: catalog.portal.popular_titles = no from OpacTopissue\n\
+             policy choices: catalog.portal.own_searches = yes from EnableOpacSearchHistory\n\
              policy choices: catalog.portal.next_shelf = shown,branch,location,collection from OPACShelfBrowser, ShelfBrowserUsesHomeBranch, ShelfBrowserUsesLocation, ShelfBrowserUsesCcode\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"
         );

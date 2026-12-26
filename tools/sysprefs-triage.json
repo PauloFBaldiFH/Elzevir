@@ -1170,9 +1170,8 @@
       "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
     },
     "EnableOpacSearchHistory": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "No search is kept today. The card keeps the last combination of each account, and never the searches of a visitor."
+      "destino": "escolha",
+      "nota": "`catalog.portal.own_searches` of data/elzevir/policy-choices.json (docs/specs/opac/own-searches.md, item 1), set under Administration > What the public does not see. The searches stay in the visitor's browser tab and never reach the server."
     },
     "EnablePointOfSale": {
       "destino": "planejada",
@@ -1783,9 +1782,8 @@
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "LoadSearchHistoryToTheFirstLoggedUser": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in."
+      "destino": "fixo",
+      "nota": "Never done: on a computer of the library it would give one person's searches to the next who signs in. The searches of a visit are forgotten at the sign-in (docs/specs/opac/own-searches.md, item 7)."
     },
     "LocalCoverImages": {
       "destino": "fixo",
