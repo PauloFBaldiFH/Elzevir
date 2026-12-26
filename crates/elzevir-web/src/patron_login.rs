@@ -13,6 +13,8 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
+use elzevir_domain::opac_policy::SignInWith;
+use elzevir_domain::patron::Cpf;
 use elzevir_web_templates::{OpacLogin, PatronPanel};
 use serde::Deserialize;
 
@@ -265,6 +267,90 @@ pub(crate) struct LoginFields {
     voltar: String,
 }
 
+/// Why a sign-in failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NotSignedIn {
+    /// Too many refusals of what was typed (spec, item 7).
+    Locked,
+    /// The pair is wrong, or stands for a card that is locked (item 5a).
+    Invalid,
+    /// The accounts did not answer.
+    Unavailable,
+}
+
+/// What the refusals of `typed` are counted under: one text for the ways of writing the same
+/// address or ID number (item 5a).
+fn counted_as(typed: &str, with: SignInWith) -> String {
+    if with.email() && typed.contains('@') {
+        return typed.to_lowercase();
+    }
+    match Cpf::parse(typed) {
+        Ok(cpf) if with.id_number() => cpf.digits().to_owned(),
+        _ => typed.to_owned(),
+    }
+}
+
+/// The patron of the pair, by the page of the OPAC or by the API (items 5a, 6 and 7).
+///
+/// The refusals count for what was typed and for the card it stands for, so an address and
+/// an ID number give no more tries than the card. A card locked by another way of writing it
+/// answers as a wrong pair: "locked" at the first try would tell that the address has a card.
+pub(crate) async fn checked(
+    state: &AppState,
+    typed: &str,
+    password: String,
+) -> Result<PatronIdentity, NotSignedIn> {
+    let with = state.inner.i18n.portal().sign_in_with;
+    let attempts = &state.inner.attempts;
+    let counted = counted_as(typed, with);
+    if attempts.locked(&counted, Instant::now()) {
+        return Err(NotSignedIn::Locked);
+    }
+    // Argon2 and the lookups are blocking work.
+    let (accounts, identities) = (state.accounts.clone(), state.identities());
+    let name = typed.to_owned();
+    let answer = tokio::task::spawn_blocking(move || {
+        let behind =
+            match accounts {
+                Some(accounts) if with != SignInWith::CardNumber => accounts
+                    .card_behind(&name, with)
+                    .map_err(|_| None::<Option<String>>)?,
+                _ => None,
+            };
+        let found = identities.patron(Proof::Password {
+            name: behind.as_deref().unwrap_or(&name),
+            password: &password,
+        });
+        match found {
+            Ok(identity) => Ok((behind, identity)),
+            Err(PatronLoginRefused::InvalidCredentials) => Err(Some(behind)),
+            Err(PatronLoginRefused::Unavailable(_)) => Err(None),
+        }
+    })
+    .await;
+    let now = Instant::now();
+    match answer {
+        Ok(Ok((behind, identity))) => {
+            if let Some(card) = &behind {
+                if attempts.locked(card, now) {
+                    return Err(NotSignedIn::Invalid);
+                }
+                attempts.succeeded(card);
+            }
+            attempts.succeeded(&counted);
+            Ok(identity)
+        }
+        Ok(Err(Some(behind))) => {
+            attempts.failed(&counted, now);
+            if let Some(card) = &behind {
+                attempts.failed(card, now);
+            }
+            Err(NotSignedIn::Invalid)
+        }
+        Ok(Err(None)) | Err(_) => Err(NotSignedIn::Unavailable),
+    }
+}
+
 /// `POST /conta/entrar`.
 pub(crate) async fn log_in_patron(
     State(state): State<AppState>,
@@ -279,45 +365,22 @@ pub(crate) async fn log_in_patron(
     }
     let card = form.card.trim().to_owned();
     let back = return_path(&form.voltar).map(str::to_owned);
-    if state.inner.attempts.locked(&card, Instant::now()) {
-        return login_page(
-            &state,
-            (card, back),
-            Some("opac-login-locked"),
-            StatusCode::TOO_MANY_REQUESTS,
-        );
-    }
-    // Argon2 and the lookup are blocking work.
-    let (typed, password) = (card.clone(), form.password);
-    let identities = state.identities();
-    let checked = tokio::task::spawn_blocking(move || {
-        identities.patron(Proof::Password {
-            name: &typed,
-            password: &password,
-        })
-    })
-    .await;
-    let identity = match checked {
-        Ok(Ok(identity)) => identity,
-        Ok(Err(PatronLoginRefused::InvalidCredentials)) => {
-            state.inner.attempts.failed(&card, Instant::now());
-            return login_page(
-                &state,
-                (card, back),
-                Some("opac-login-invalid"),
-                StatusCode::UNAUTHORIZED,
-            );
-        }
-        Ok(Err(PatronLoginRefused::Unavailable(_))) | Err(_) => {
-            return login_page(
-                &state,
-                (card, back),
-                Some("opac-login-unavailable"),
-                StatusCode::SERVICE_UNAVAILABLE,
-            );
+    let identity = match checked(&state, &card, form.password).await {
+        Ok(identity) => identity,
+        Err(refused) => {
+            let (error, status) = match refused {
+                NotSignedIn::Locked => ("opac-login-locked", StatusCode::TOO_MANY_REQUESTS),
+                NotSignedIn::Invalid => (
+                    state.inner.i18n.portal().sign_in_refused(),
+                    StatusCode::UNAUTHORIZED,
+                ),
+                NotSignedIn::Unavailable => {
+                    ("opac-login-unavailable", StatusCode::SERVICE_UNAVAILABLE)
+                }
+            };
+            return login_page(&state, (card, back), Some(error), status);
         }
     };
-    state.inner.attempts.succeeded(&card);
     let patron = identity.id;
     let Ok(id) = state.inner.patron_sessions.start(identity) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();

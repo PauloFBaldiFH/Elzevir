@@ -1150,6 +1150,14 @@
     `OPACHoldRequests`, yes). Turning one off shows in the preview how many
     patrons have a password. Their effect is in
     [patron account](../opac/patron-account.md), items 20a and 23d.
+95. **What patrons type to sign in, in the group "Patron account"** (evolution
+    roadmap item `W4-18`, group 1). Migration 406
+    adds the column `sign_in_with` to `opac_account_settings`, empty at first:
+    `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`, the card
+    number), with the permission `system`. The preview counts the patrons who
+    could sign in with an e-mail of their own, those whose only e-mail others
+    have too, and those with an ID number. Its effect is in
+    [patron account](../opac/patron-account.md), item 5a.
 
 84. **The Items of each branch, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 396 adds the column
@@ -1205,7 +1213,6 @@
 93. **The receipt printed by itself after a payment.** Migration 403 also adds
     `circulation.debt.open_receipt_after_payment` (Koha:
     `FinePaymentAutoPopup`, off). Its effect is in receipts, item 13.
-
 94. **Whose rules decide a loan, in the group "Rules between branches"**
     (evolution roadmap item `R-03`, second part). Migration 405 adds two
     columns to `circulation_settings`, empty at first:

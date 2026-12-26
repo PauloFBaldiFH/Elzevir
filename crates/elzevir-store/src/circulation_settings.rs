@@ -17,7 +17,7 @@ use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold_queue::HoldsPerItem;
-use elzevir_domain::opac_policy::OpacPolicy;
+use elzevir_domain::opac_policy::{OpacPolicy, SignInWith};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::StaffPolicy;
@@ -1722,6 +1722,21 @@ pub(crate) fn add_receipt_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &RECEIPT_COLUMNS)
 }
 
+/// Migration 406: what patrons type to sign in on the OPAC, empty at first
+/// (docs/specs/opac/patron-account.md, item 5a).
+pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "sign_in_with",
+            "ALTER TABLE opac_account_settings ADD COLUMN sign_in_with TEXT
+             CHECK (sign_in_with IN ('cardnumber', 'cardnumber_or_email',
+                                     'cardnumber_or_id_number', 'any'))",
+        )],
+    )
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1898,6 +1913,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronAccounts => "patron_accounts",
         ChoiceKey::Renewals => "renewals",
         ChoiceKey::HoldRequests => "hold_requests",
+        ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
@@ -2300,6 +2316,10 @@ impl ElzevirStore {
             (ChoiceKey::PublicCatalog, ChoiceValue::Boolean(false)) => {
                 let (patrons, others) = sign_in_counts(connection)?;
                 Ok(Some(Impact::PatronsWhoSignIn { patrons, others }))
+            }
+            (ChoiceKey::SignInWith, ChoiceValue::Option(name)) => {
+                let with = SignInWith::from_name(name.0).unwrap_or_default();
+                crate::patron_sign_in::impact(connection, with)
             }
             (
                 ChoiceKey::PatronAccounts | ChoiceKey::Renewals | ChoiceKey::HoldRequests,

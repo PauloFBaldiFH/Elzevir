@@ -2375,6 +2375,22 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.account.sign_in_with",
+      "type": "options",
+      "options": ["cardnumber", "cardnumber_or_email", "cardnumber_or_id_number", "any"],
+      "koha_default": "cardnumber",
+      "exceptions": [],
+      "koha_origin": ["OPACLoginLabelTextContent"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-sign-in-with",
+      "search_words": "choice-sign-in-with-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
       "key": "opac.account.renewals",
       "type": "boolean",
       "koha_default": true,

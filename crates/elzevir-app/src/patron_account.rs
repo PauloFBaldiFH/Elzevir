@@ -3,6 +3,7 @@
 //! (docs/specs/opac/patron-account.md).
 
 use elzevir_domain::language::Language;
+use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
@@ -294,6 +295,18 @@ pub trait PatronAccounts: Send + Sync {
         cardnumber: &str,
     ) -> Result<Option<PatronCredentials>, PatronAccountError>;
 
+    /// The card number behind `typed`, when it is an e-mail address or an ID number that
+    /// `with` takes and that only one patron has (spec, item 5a); `None` for anything else,
+    /// a card number included.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn card_behind(
+        &self,
+        typed: &str,
+        with: SignInWith,
+    ) -> Result<Option<String>, PatronAccountError>;
+
     /// The patron's own account.
     ///
     /// # Errors
@@ -492,6 +505,14 @@ mod tests {
             cardnumber: &str,
         ) -> Result<Option<PatronCredentials>, PatronAccountError> {
             Ok((cardnumber == "0042").then(|| self.0.clone()))
+        }
+
+        fn card_behind(
+            &self,
+            _: &str,
+            _: SignInWith,
+        ) -> Result<Option<String>, PatronAccountError> {
+            Ok(None)
         }
 
         fn account(&self, _: PatronId) -> Result<Option<PatronAccount>, PatronAccountError> {

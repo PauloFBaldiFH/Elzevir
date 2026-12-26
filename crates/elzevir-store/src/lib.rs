@@ -270,6 +270,7 @@ mod patron_messages;
 mod patron_payment_methods;
 mod patron_sheet;
 mod patron_sight;
+mod patron_sign_in;
 mod print_defaults;
 mod print_images;
 mod print_settings;
