@@ -149,6 +149,8 @@
     "opac.account.password_change": true,
     "opac.account.patron_details": true,
     "opac.portal.maintenance": false,
+    "opac.portal.patron_accounts": true,
+    "opac.portal.public_catalog": true,
     "staff.accounts.ask_branch": false,
     "staff.accounts.branch_by_network": true,
     "staff.accounts.branch_only_from_network": false,

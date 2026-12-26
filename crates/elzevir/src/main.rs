@@ -1325,9 +1325,26 @@ impl Listeners {
     ) -> Result<Self, String> {
         Ok(Self {
             _sip2: sip2_server::open(loaded.sip2.as_ref(), store, &loaded.time_zone, instance)?,
-            _z3950: z3950_server::open(loaded.z3950.as_ref(), catalog, index, instance)?,
+            _z3950: z3950_server::open(
+                loaded.z3950.as_ref(),
+                catalog,
+                index,
+                (instance, &catalog_is_public(store)),
+            )?,
         })
     }
+}
+
+/// Whether anyone may read the catalog now. A choice that cannot be read lets nobody in
+/// (docs/specs/opac/closed-catalog.md, item 8).
+fn catalog_is_public(store: &Arc<ElzevirStore>) -> z3950_server::IsPublic {
+    use elzevir_app::circulation_settings::CirculationSettingsStore as _;
+    let store = Arc::clone(store);
+    Arc::new(move || {
+        store
+            .policies_in_force()
+            .is_ok_and(|policies| policies.opac.public_catalog().value)
+    })
 }
 
 /// What the server runs besides answering requests: the circulation runs and the mail.

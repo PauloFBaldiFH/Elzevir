@@ -3316,6 +3316,46 @@ const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.patron_accounts`.
+const PATRON_ACCOUNTS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.patron_accounts",
+    domain: ChoiceDomain::Opac,
+    column: "patron_accounts",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["opacuserlogin"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-patron-accounts",
+    search_words: "choice-patron-accounts-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.portal.public_catalog`.
+const PUBLIC_CATALOG: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.public_catalog",
+    domain: ChoiceDomain::Opac,
+    column: "public_catalog",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacPublic"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-public-catalog",
+    search_words: "choice-public-catalog-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `staff.accounts.ask_branch`.
 const ASK_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.ask_branch",
@@ -3965,6 +4005,10 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.portal.maintenance`.
     Maintenance,
+    /// `opac.portal.patron_accounts`.
+    PatronAccounts,
+    /// `opac.portal.public_catalog`.
+    PublicCatalog,
     /// `staff.accounts.ask_branch`.
     AskBranch,
     /// `staff.accounts.branch_by_network`.
@@ -4001,7 +4045,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 156] = [
+    pub const ALL: [Self; 158] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4142,6 +4186,8 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Maintenance,
+        Self::PatronAccounts,
+        Self::PublicCatalog,
         Self::AskBranch,
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
@@ -4307,6 +4353,8 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Maintenance => &MAINTENANCE,
+            Self::PatronAccounts => &PATRON_ACCOUNTS,
+            Self::PublicCatalog => &PUBLIC_CATALOG,
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,

@@ -19,6 +19,10 @@ pub struct OpacRow {
     pub password_change: Option<bool>,
     /// `opac.portal.maintenance` (Koha: `OpacMaintenance`).
     pub maintenance: Option<bool>,
+    /// `opac.portal.public_catalog` (Koha: `OpacPublic`).
+    pub public_catalog: Option<bool>,
+    /// `opac.portal.patron_accounts` (Koha: `opacuserlogin`).
+    pub patron_accounts: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -30,6 +34,8 @@ impl OpacRow {
         approve_details: None,
         password_change: None,
         maintenance: None,
+        public_catalog: None,
+        patron_accounts: None,
         row_version: 0,
     };
 
@@ -43,6 +49,18 @@ impl OpacRow {
                 },
             }),
             None => None,
+        }
+    }
+
+    /// The value saved in `column`, or Koha's default of `choice`, which has no key in the
+    /// file.
+    const fn saved_or_koha(&self, column: Option<bool>, choice: ChoiceKey) -> Resolved<bool> {
+        match self.saved(column) {
+            Some(saved) => saved,
+            None => Resolved {
+                value: koha_boolean(choice),
+                source: Source::KohaDefault,
+            },
         }
     }
 }
@@ -66,6 +84,8 @@ pub struct OpacPolicy {
     approve_details: Resolved<bool>,
     password_change: Resolved<bool>,
     maintenance: Resolved<bool>,
+    public_catalog: Resolved<bool>,
+    patron_accounts: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -91,13 +111,9 @@ impl OpacPolicy {
                 "[opac] password_change",
                 koha_boolean(ChoiceKey::PasswordChange),
             ),
-            maintenance: match row.saved(row.maintenance) {
-                Some(saved) => saved,
-                None => Resolved {
-                    value: koha_boolean(ChoiceKey::Maintenance),
-                    source: Source::KohaDefault,
-                },
-            },
+            maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
+            public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
+            patron_accounts: row.saved_or_koha(row.patron_accounts, ChoiceKey::PatronAccounts),
         }
     }
 
@@ -137,6 +153,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn maintenance(&self) -> Resolved<bool> {
         self.maintenance
+    }
+
+    /// Whether anyone reads the catalog, or only who signed in (Koha: `OpacPublic`, on;
+    /// docs/specs/opac/closed-catalog.md).
+    #[must_use]
+    pub const fn public_catalog(&self) -> Resolved<bool> {
+        self.public_catalog
+    }
+
+    /// Whether patrons have accounts on the OPAC (Koha: `opacuserlogin`, on;
+    /// docs/specs/opac/closed-catalog.md, item 9).
+    #[must_use]
+    pub const fn patron_accounts(&self) -> Resolved<bool> {
+        self.patron_accounts
     }
 }
 

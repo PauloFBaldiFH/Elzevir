@@ -39,15 +39,16 @@ const MAX_FOLLOWED: usize = 10_000;
 /// The longest address the sign-in leads back to.
 const MAX_RETURN: usize = 2_048;
 
-/// `path` when the sign-in may lead back to it: a page of the patron's account, written
-/// only with the characters our own addresses use, so that the parameter cannot send the
-/// patron to another site (docs/specs/opac/lists.md, item 19).
+/// `path` when the sign-in may lead back to it: a page of the patron's account or of a
+/// catalog only for who signed in, written only with the characters our own addresses use,
+/// so that the parameter cannot send the patron to another site
+/// (docs/specs/opac/lists.md, item 19; docs/specs/opac/closed-catalog.md, item 4).
 pub(crate) fn return_path(path: &str) -> Option<&str> {
-    let ours = path.starts_with("/conta/")
+    let ours = (path.starts_with("/conta/") || crate::opac_closed::is_catalog_page(path))
         && path.len() <= MAX_RETURN
         && path
             .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"/?=&%._-".contains(&byte));
+            .all(|byte| byte.is_ascii_alphanumeric() || b"/?=&%+._-".contains(&byte));
     ours.then_some(path)
 }
 
@@ -149,6 +150,9 @@ pub(crate) fn no_store(mut response: Response) -> Response {
 
 /// The "Patron account" panel for this request, and the sign-in cookie it needs.
 pub(crate) fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Option<String>) {
+    if !state.inner.i18n.portal().accounts {
+        return (PatronPanel::Absent, None);
+    }
     if state.accounts.is_none() {
         return (PatronPanel::Soon, None);
     }
@@ -403,16 +407,24 @@ mod tests {
     }
 
     #[test]
-    fn the_sign_in_leads_back_only_to_pages_of_the_account() {
+    fn the_sign_in_leads_back_only_to_pages_for_readers() {
         let adding = "/conta/listas/adicionar?registro=12&registro=7";
         assert_eq!(return_path(adding), Some(adding));
         assert_eq!(return_path("/conta/listas/3"), Some("/conta/listas/3"));
+        // A catalog only for who signed in asks for it before its own pages too.
+        for page in ["/", "/search?q=farol+antigo", "/record/7", "/page/horarios"] {
+            assert_eq!(return_path(page), Some(page));
+        }
         for elsewhere in [
             "",
             "/conta",
             "https://example.org/conta/",
             "//example.org/conta/",
-            "/search?q=x",
+            "//example.org/record/7",
+            "/\\example.org",
+            "/equipe",
+            "/equipe/leitores/3",
+            "/api/v1/search?q=x",
             "/conta/\\example.org",
             "/conta/x y",
             "/conta/\"\u{e9}",

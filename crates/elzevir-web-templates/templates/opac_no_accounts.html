@@ -1,0 +1,8 @@
+{# The accounts of an OPAC that has none (docs/specs/opac/closed-catalog.md, item 10). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-no-accounts-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("opac-no-accounts-title") }}</h1>
+{% if !t.portal().public_catalog %}<p>{{ t.get("opac-no-accounts-closed") }}</p>{% else %}<p>{{ t.get("opac-no-accounts-text") }}</p>
+<p><a href="/">{{ t.get("opac-not-found-back") }}</a></p>{% endif %}
+{% endblock %}
