@@ -1825,6 +1825,34 @@ pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Resu
     )
 }
 
+/// Whose rules say where a returned Item goes, where it may be returned and whether it is sent
+/// at once (migration 414; policy-choices.md, item 99), empty at first, which is Koha's
+/// default.
+const RETURN_BRANCH_COLUMNS: [(&str, &str); 3] = [
+    (
+        "return_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN return_rules_of TEXT
+             CHECK (return_rules_of IN
+                    ('ItemHomeLibrary', 'ItemHoldingLibrary', 'CheckInLibrary'))",
+    ),
+    (
+        "return_at",
+        "ALTER TABLE circulation_settings ADD COLUMN return_at TEXT
+             CHECK (return_at IN
+                    ('anywhere', 'homebranch', 'holdingbranch', 'homeorholdingbranch'))",
+    ),
+    (
+        "send_back_at_once",
+        "ALTER TABLE circulation_settings ADD COLUMN send_back_at_once INTEGER
+             CHECK (send_back_at_once IN (0, 1))",
+    ),
+];
+
+/// Migration 414: adds the columns of the choices above.
+pub(crate) fn add_return_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RETURN_BRANCH_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

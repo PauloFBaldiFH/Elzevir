@@ -248,6 +248,24 @@ impl HoldRules {
 }
 
 impl ReturnRules {
+    /// Koha's value of `CircControlReturnsBranch`.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::ItemHome => "ItemHomeLibrary",
+            Self::ItemHolding => "ItemHoldingLibrary",
+            Self::Desk => "CheckInLibrary",
+        }
+    }
+
+    /// The value of `CircControlReturnsBranch` that Koha names `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::ItemHome, Self::ItemHolding, Self::Desk]
+            .into_iter()
+            .find(|value| value.koha_name() == name)
+    }
+
     /// The branch whose rules decide what happens to an Item returned at `desk`. Without a
     /// desk, the one the Item belongs to.
     ///
@@ -263,6 +281,30 @@ impl ReturnRules {
 }
 
 impl ReturnAt {
+    /// Koha's value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Anywhere => "anywhere",
+            Self::Home => "homebranch",
+            Self::Holding => "holdingbranch",
+            Self::HomeOrHolding => "homeorholdingbranch",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [
+            Self::Anywhere,
+            Self::Home,
+            Self::Holding,
+            Self::HomeOrHolding,
+        ]
+        .into_iter()
+        .find(|value| value.koha_name() == name)
+    }
+
     /// The branch to take the Item to instead, when `desk` may not take its return.
     ///
     /// Koha: `C4::Circulation::CanBookBeReturned`.

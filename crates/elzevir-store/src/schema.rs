@@ -1615,6 +1615,9 @@ const MIGRATIONS: &[&str] = &[
     // 413: what a course says of each period, and who works with it (same file, section 2); the
     // columns of the periods are added by `courses::add_columns` when missing.
     include_str!("course_module.sql"),
+    // 414: where an Item is returned and where it goes then (policy-choices.md, item 99),
+    // columns added by `circulation_columns::add_return_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1763,6 +1766,8 @@ const KEPT_ITEMS_VERSION: i64 = 396;
 const LOAN_BRANCH_VERSION: i64 = 405;
 /// The migration of whose rules decide a hold (R-03).
 const HOLD_BRANCH_VERSION: i64 = 409;
+/// The migration of where an Item is returned and where it goes then (R-03).
+const RETURN_BRANCH_VERSION: i64 = 414;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2395,6 +2400,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
             crate::circulation_columns::add_loan_branch_columns(connection)?;
         }
         HOLD_BRANCH_VERSION => crate::circulation_columns::add_hold_branch_column(connection)?,
+        RETURN_BRANCH_VERSION => {
+            crate::circulation_columns::add_return_branch_columns(connection)?;
+        }
         _ => {}
     }
     add_portal_columns(connection, version)

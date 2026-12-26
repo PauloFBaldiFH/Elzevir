@@ -28,6 +28,7 @@ use elzevir_app::catalog::ItemStatus;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionName,
 };
 use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
@@ -379,6 +380,45 @@ fn a_renewal_at_the_terminal_is_made_at_its_branch() {
         .unwrap();
     let here = (setup.unit.0, 3);
     assert_eq!(made, [here, here]);
+}
+
+/// A return the network does not take at the terminal's branch is refused with the branch to
+/// take the Item to (docs/specs/circulation/branch-rules.md, item 7).
+#[test]
+fn a_return_at_another_branch_says_where_to_take_the_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let sign_in = "9300CNterm1|COterminal-secret|CPCentral|";
+    let lending = format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|");
+    converse(&setup, &[sign_in, &lending]);
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute(
+            "UPDATE items SET home_branch = ?1 WHERE barcode = '1001'",
+            [setup.annex.0],
+        )
+        .unwrap();
+    submit(
+        &setup.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::ReturnAt),
+            value: ChoiceValue::Option(OptionName("homebranch")),
+            row_version: setup.store.circulation_row().unwrap().row_version,
+            reason: Some("Council of November".to_owned()),
+        }),
+    )
+    .unwrap();
+    let returning = format!("09N{NOW}{NOW}APCentral|AOCentral|AB1001|AC|");
+    let (answers, _) = converse(&setup, &[sign_in, &returning]);
+    let answer = answers.last().unwrap();
+    assert!(answer.starts_with("100"), "{answer}");
+    for said in ["|CTAnexo|", "|CV04|", "|AFCheckin failed|"] {
+        assert!(answer.contains(said), "{said}: {answer}");
+    }
+    let loans: i64 = database
+        .query_row("SELECT count(*) FROM loans", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(loans, 1);
 }
 
 /// What the library leaves out of renewals is not renewed at the terminal, with the text of

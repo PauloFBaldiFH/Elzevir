@@ -95,6 +95,10 @@ fn impossible_reasons() -> Vec<Impossible> {
             from: 16,
             origin: Source::Institution { row_version: 3 },
         }),
+        Impossible::ReturnElsewhere {
+            return_to: BranchId(2),
+            origin: Source::Institution { row_version: 3 },
+        },
         Impossible::Held {
             held: HeldFor::Waiting,
             origin: Source::Institution { row_version: 3 },

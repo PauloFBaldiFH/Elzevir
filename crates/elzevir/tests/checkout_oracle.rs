@@ -198,6 +198,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Impossible::Withdrawn => "WTHDRAWN",
                     Impossible::Restricted => "RESTRICTED",
                     Impossible::TooYoung(_) => "AGE_RESTRICTION",
+                    Impossible::ReturnElsewhere { .. } => "RETURN_IMPOSSIBLE",
                     Impossible::Held { held, .. } => held.koha_key(),
                 };
                 keys.blockers.insert(key.to_owned());

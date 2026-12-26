@@ -323,6 +323,13 @@ pub enum LoanHolder {
     ThisPatronOnSite,
     /// On loan to another patron.
     AnotherPatron,
+    /// On loan to another patron, and the network does not take its return at this desk.
+    AnotherPatronElsewhere {
+        /// The branch to return it at.
+        return_to: BranchId,
+        /// Where `AllowReturnToBranch`, which refuses, comes from.
+        origin: Source,
+    },
 }
 
 impl LoanHolder {
@@ -572,6 +579,14 @@ pub enum Impossible {
     Withdrawn,
     /// The Item is restricted (`RESTRICTED`).
     Restricted,
+    /// Another patron has the Item, and the network does not take its return at this desk
+    /// (`RETURN_IMPOSSIBLE`, with `branch_to_return`).
+    ReturnElsewhere {
+        /// The branch to return it at.
+        return_to: BranchId,
+        /// Where `AllowReturnToBranch`, which refuses, comes from.
+        origin: Source,
+    },
     /// The Item answers another patron's hold, and the library lends none of those
     /// (`RESERVE_WAITING`, `TRANSFERRED`, `RESERVED`, which Koha's desk makes blocking).
     Held {
@@ -601,6 +616,7 @@ impl Impossible {
             Self::Withdrawn => &["WTHDRAWN"],
             Self::Restricted => &["RESTRICTED"],
             Self::TooYoung(_) => &["AGE_RESTRICTION"],
+            Self::ReturnElsewhere { .. } => &["RETURN_IMPOSSIBLE", "branch_to_return"],
             Self::Held { held, .. } => match held {
                 HeldFor::Waiting => &["RESERVE_WAITING"],
                 HeldFor::InTransit => &["TRANSFERRED"],
@@ -1115,6 +1131,10 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
         Some(LoanHolder::ThisPatronOnSite) => check.alerts.push(Alert::SwitchedFromOnSite),
+        Some(LoanHolder::AnotherPatronElsewhere { return_to, origin }) => {
+            let elsewhere = Impossible::ReturnElsewhere { return_to, origin };
+            check.impossible.push(elsewhere);
+        }
         Some(LoanHolder::AnotherPatron) if settings.auto_return_checked_out => {
             check.alerts.push(Alert::ReturnedFromAnother);
         }

@@ -1,3 +1,7 @@
+-- Undo migration 414 (where an Item is returned and where it goes then).
+ALTER TABLE circulation_settings DROP COLUMN send_back_at_once;
+ALTER TABLE circulation_settings DROP COLUMN return_at;
+ALTER TABLE circulation_settings DROP COLUMN return_rules_of;
 -- Undo migration 413 (what a course says of each period, and who works with it).
 DELETE FROM staff_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
 DELETE FROM staff_profile_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');

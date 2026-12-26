@@ -53,7 +53,7 @@ use crate::previous_loan::AskPreviousLoan;
 use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::return_claim::ClaimCharge;
-use crate::rule_branch::{HoldRules, ItemBranch, LoanBranches, LoanRules};
+use crate::rule_branch::{HoldRules, ItemBranch, LoanBranches, LoanRules, ReturnAt, ReturnRules};
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 use crate::withdrawal::WithdrawalBlocks;
@@ -288,6 +288,12 @@ pub struct CirculationRow {
     pub item_branch: Option<ItemBranch>,
     /// `circulation.branches.hold_rules_of` (Koha: `ReservesControlBranch`).
     pub hold_rules_of: Option<HoldRules>,
+    /// `circulation.branches.return_rules_of` (Koha: `CircControlReturnsBranch`).
+    pub return_rules_of: Option<ReturnRules>,
+    /// `circulation.branches.return_at` (Koha: `AllowReturnToBranch`).
+    pub return_at: Option<ReturnAt>,
+    /// `circulation.branches.send_back_at_once` (Koha: `AutomaticItemReturn`).
+    pub send_back_at_once: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
@@ -594,6 +600,9 @@ impl CirculationRow {
         loan_rules_of: None,
         item_branch: None,
         hold_rules_of: None,
+        return_rules_of: None,
+        return_at: None,
+        send_back_at_once: None,
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
@@ -801,6 +810,9 @@ pub struct CirculationPolicy {
     loan_rules_of: Resolved<LoanRules>,
     item_branch: Resolved<ItemBranch>,
     hold_rules_of: Resolved<HoldRules>,
+    return_rules_of: Resolved<ReturnRules>,
+    return_at: Resolved<ReturnAt>,
+    send_back_at_once: Resolved<bool>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
@@ -1215,6 +1227,12 @@ impl CirculationPolicy {
             loan_rules_of: saved_or_koha(row.saved(row.loan_rules_of), LoanRules::Item),
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
+            return_rules_of: saved_or_koha(row.saved(row.return_rules_of), ReturnRules::ItemHome),
+            return_at: saved_or_koha(row.saved(row.return_at), ReturnAt::Anywhere),
+            send_back_at_once: saved_or_koha(
+                row.saved(row.send_back_at_once),
+                koha_boolean(ChoiceKey::SendBackAtOnce),
+            ),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
@@ -2402,22 +2420,10 @@ impl CirculationPolicy {
         self.keep_on_site
     }
 
-    /// Whose rules decide a loan (Koha: `CircControl`, the Item's branch).
-    #[must_use]
-    pub const fn loan_rules_of(&self) -> Resolved<LoanRules> {
-        self.loan_rules_of
-    }
-
     /// Which branch stands for an Item (Koha: `HomeOrHoldingBranch`, where it is).
     #[must_use]
     pub const fn item_branch(&self) -> Resolved<ItemBranch> {
         self.item_branch
-    }
-
-    /// Whose rules decide a hold (Koha: `ReservesControlBranch`, the patron's branch).
-    #[must_use]
-    pub const fn hold_rules_of(&self) -> Resolved<HoldRules> {
-        self.hold_rules_of
     }
 
     /// The two choices of a loan, as the loans ask them.
@@ -2735,13 +2741,14 @@ impl CirculationPolicy {
     /// What a check-in checks.
     ///
     /// Koha: `BlockReturnOfWithdrawnItems` and `BlockReturnOfLostItems` as resolved,
-    /// `AutomaticItemReturn` on.
+    /// `AllowReturnToBranch` and `AutomaticItemReturn` too.
     #[must_use]
     pub const fn checkin(&self) -> CheckinSettings {
         CheckinSettings {
             block_withdrawn: self.block_withdrawn_returns.value,
             block_lost: self.block_lost_returns.value,
-            automatic_return: true,
+            return_at: self.return_at.value,
+            automatic_return: self.send_back_at_once.value,
         }
     }
 
@@ -2825,6 +2832,8 @@ impl CirculationPolicy {
 /// No hours: loans by the hour, which read the calendar's, come with item `U-03`.
 static NO_HOURS: LibraryHours = LibraryHours([None; 7]);
 
+#[path = "policy_branches.rs"]
+mod branches;
 #[path = "policy_groups.rs"]
 mod groups;
 

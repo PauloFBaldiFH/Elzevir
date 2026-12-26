@@ -365,6 +365,77 @@ const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.branches.return_at`.
+const RETURN_AT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.return_at",
+    domain: ChoiceDomain::Circulation,
+    column: "return_at",
+    value: ChoiceType::Options {
+        values: &[
+            "anywhere",
+            "homebranch",
+            "holdingbranch",
+            "homeorholdingbranch",
+        ],
+        koha_default: "anywhere",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowReturnToBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-return-at",
+    search_words: "choice-return-at-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.branches.return_rules_of`.
+const RETURN_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.return_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "return_rules_of",
+    value: ChoiceType::Options {
+        values: &["ItemHomeLibrary", "ItemHoldingLibrary", "CheckInLibrary"],
+        koha_default: "ItemHomeLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CircControlReturnsBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-return-rules-of",
+    search_words: "choice-return-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.branches.send_back_at_once`.
+const SEND_BACK_AT_ONCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.send_back_at_once",
+    domain: ChoiceDomain::Circulation,
+    column: "send_back_at_once",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutomaticItemReturn"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-send-back-at-once",
+    search_words: "choice-send-back-at-once-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.cash.difference_closed_alone`.
 const DIFFERENCE_CLOSED_ALONE: ChoiceInfo = ChoiceInfo {
     key: "circulation.cash.difference_closed_alone",
@@ -4320,6 +4391,12 @@ pub enum ChoiceKey {
     ItemBranch,
     /// `circulation.branches.loan_rules_of`.
     LoanRulesOf,
+    /// `circulation.branches.return_at`.
+    ReturnAt,
+    /// `circulation.branches.return_rules_of`.
+    ReturnRulesOf,
+    /// `circulation.branches.send_back_at_once`.
+    SendBackAtOnce,
     /// `circulation.cash.difference_closed_alone`.
     DifferenceClosedAlone,
     /// `circulation.cash.require_cash_session`.
@@ -4674,13 +4751,16 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 181] = [
+    pub const ALL: [Self; 184] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
         Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
+        Self::ReturnAt,
+        Self::ReturnRulesOf,
+        Self::SendBackAtOnce,
         Self::DifferenceClosedAlone,
         Self::RequireCashSession,
         Self::ChargeFinesOnClosedDays,
@@ -4869,6 +4949,9 @@ impl ChoiceKey {
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
+            Self::ReturnAt => &RETURN_AT,
+            Self::ReturnRulesOf => &RETURN_RULES_OF,
+            Self::SendBackAtOnce => &SEND_BACK_AT_ONCE,
             Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
             Self::RequireCashSession => &REQUIRE_CASH_SESSION,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
