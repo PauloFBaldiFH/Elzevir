@@ -108,16 +108,27 @@ async function walk(name, browser, base) {
   await said("Period added.");
   assert.equal((await focused(page)).name, "codigo", `${name}: ready for the first barcode`);
 
-  // The rule is chosen once; the reader does not wait for the page between two barcodes.
+  // The rule is chosen once; the reader does not wait for the page between two barcodes. The
+  // answer to the first is kept back until the others were read, so that they always come
+  // before it: a browser on a busy machine may be between two pages at any other moment.
   await page.getByLabel("Circulation policy").selectOption("2");
   await page.getByLabel("Location").selectOption("2");
   await page.locator("#course-barcode").focus();
+  let answer;
+  const read = new Promise((resolve) => (answer = resolve));
+  const period = `${base}${PAGE}/ofertas/1`;
+  await page.route(period, async (route) => {
+    await read;
+    await route.continue();
+  });
   for (const barcode of ["900701", "900702", "900703"]) {
     await page.keyboard.type(barcode);
     await page.keyboard.press("Enter");
   }
+  answer();
   await said(/900703.* set aside for this period/);
   await page.getByText("3 Items set aside").waitFor();
+  await page.unroute(period);
   const at = await focused(page);
   assert.deepEqual([at.name, at.value], ["codigo", ""], `${name}: empty and ready`);
   assert.equal(await page.getByLabel("Circulation policy").inputValue(), "2", `${name}: kept`);

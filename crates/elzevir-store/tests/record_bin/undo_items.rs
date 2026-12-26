@@ -63,10 +63,12 @@ impl Library {
         self.last()
     }
 
-    /// Another branch and another policy.
+    /// Another branch and another policy, for an Item no course keeps in its branch
+    /// (course-reserves.md, item 24).
     fn elsewhere(&self) -> (BranchId, PolicyId) {
         self.write(
-            "INSERT INTO branches (id, name) VALUES (800, 'Filial Fictícia');
+            "DELETE FROM course_item_rules;
+             INSERT INTO branches (id, name) VALUES (800, 'Filial Fictícia');
              INSERT INTO circulation_policies (id, name) VALUES (800, 'Outra política');",
         );
         (BranchId(800), PolicyId(800))
