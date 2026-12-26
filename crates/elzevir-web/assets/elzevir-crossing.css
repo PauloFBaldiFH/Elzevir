@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The animated crossing between a patron and the catalog (UI_BIBFRAME_INTERACTION_SPEC.md,
+   section 24.4). A page that loads this file animates its page changes, and
+   elzevir-staff.js skips every one that is not a crossing. The OPAC has no crossing and does
+   not load it: there, a change of page would slide, and one cut short would be an error. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  @view-transition { navigation: auto; }
+}

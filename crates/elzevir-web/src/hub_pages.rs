@@ -292,7 +292,9 @@ async fn count(
             own(crate::enrolments_ending::opening_count(state, session).await)
         }
         Count::GrownPatrons => own(crate::outside_ages::opening_count(state, session).await),
-        Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
+        Count::PendingSuggestions => {
+            own(crate::suggestion_worklist::opening_count(state, session.identity.id).await)
+        }
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::FundsNearLimit => {
             purchase_pendings::opening_count(state, session, List::Funds).await

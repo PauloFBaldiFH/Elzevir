@@ -110,6 +110,8 @@ pub(crate) fn current_holds(
                 item: row.get::<_, Option<i64>>(1)?.map(ItemId),
                 policy: row.get::<_, Option<i64>>(2)?.map(PolicyId),
                 placed_on: date(&placed_on, 3)?,
+                // No hold belongs to a request yet (docs/specs/circulation/any-edition.md).
+                request: None,
             })
         })?
         .collect()

@@ -1025,6 +1025,8 @@ printSlips(document);
   window.addEventListener("pageswap", (event) => {
     const transition = event.viewTransition;
     if (!transition) return;
+    // A page change that is skipped or cut short rejects `ready`, on which nobody waits.
+    transition.ready.catch(() => {});
     let cross = read(CROSS);
     const arrived = read(ARRIVED);
     if (!cross && arrived?.url === window.location.href && event.activation?.navigationType === "traverse") {
@@ -1036,8 +1038,6 @@ printSlips(document);
       }
     }
     if (!cross) {
-      // Skipping rejects `ready`; nobody waits on it, so the rejection is not an error.
-      transition.ready.catch(() => {});
       transition.skipTransition();
       return;
     }
@@ -1055,9 +1055,9 @@ printSlips(document);
     }
     const transition = event.viewTransition;
     if (!transition) return;
+    // A page change that is skipped or cut short rejects `ready`, on which nobody waits.
+    transition.ready.catch(() => {});
     if (!cross) {
-      // Skipping rejects `ready`; nobody waits on it, so the rejection is not an error.
-      transition.ready.catch(() => {});
       transition.skipTransition();
       return;
     }

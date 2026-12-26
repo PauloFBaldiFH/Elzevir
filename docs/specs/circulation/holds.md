@@ -228,7 +228,7 @@ Items 52 to 61: `crates/elzevir-store/tests/hold_rules/move_hold.rs` replays `cr
 
 - Changing the first or the last day of a hold already placed, notes, and minimum priority (`lowestPriority`, a hold kept at the end of the queue).
 - Suspending all of a patron's holds at once (`SuspendAll`). Patrons suspend and resume them one at a time through OPAC and the API ([patron account](../opac/patron-account.md), item 25a; [API](../opac/api.md), item 16a).
-- Holds by material type and item group, and branch groups.
+- Holds by material type and item group, and branch groups. A hold on any edition of a Work has a specification of its own ([any edition](any-edition.md)).
 - Age restriction.
 - Overriding the rules (`AllowHoldPolicyOverride`), including item 4.8: Koha's desk form offers an item on the shelf to staff who may override.
 - Cancelling or requeueing another patron's hold when confirming checkout (`cancelreserve`), patron-requested hold expiry, and expiry deferred on closed days.
