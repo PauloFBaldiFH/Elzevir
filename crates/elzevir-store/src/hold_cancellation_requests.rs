@@ -62,7 +62,8 @@ pub(crate) fn request(
         .ok_or_else(|| refused(HoldRefused::UnknownHold))?;
     match giving_up {
         GivingUp::Ask | GivingUp::Asked => {}
-        GivingUp::AtTheDesk if request.at_terminal => {}
+        // The library chose which holds a terminal asks about (sip2.md, item 46).
+        GivingUp::Cancel | GivingUp::AtTheDesk if request.at_terminal => {}
         GivingUp::Cancel => return Err(refused(HoldRefused::NotSetAside)),
         GivingUp::AtTheDesk => return Err(refused(HoldRefused::SetAside)),
     }

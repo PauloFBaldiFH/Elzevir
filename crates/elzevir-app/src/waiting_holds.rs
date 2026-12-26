@@ -65,6 +65,27 @@ pub struct PassedOnHold {
     pub since: Date,
 }
 
+/// A hold still in the queue whose patron asked the staff to cancel it (holds.md, item 46).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedRequest {
+    /// Which hold.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// The Instance's title.
+    pub title: String,
+    /// The pickup branch's name.
+    pub pickup: String,
+    /// Its place in the queue.
+    pub priority: u32,
+    /// The day the patron asked.
+    pub asked_on: Date,
+}
+
 /// The four groups of the list, in the order the page shows them (holds.md, item 26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WaitingGroup {
