@@ -194,7 +194,8 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
 fn circulation(command: &CirculationCommand) -> Named<'_> {
     let one = |patron: PatronId| Named::patron(patron);
     match command {
-        CirculationCommand::Checkout(request) => one(request.patron),
+        CirculationCommand::Checkout(request)
+        | CirculationCommand::CheckoutAtTerminal(request) => one(request.patron),
         CirculationCommand::UndoCheckout(request) => one(request.patron),
         CirculationCommand::RehearseRenewals(asked) => one(asked.patron),
         CirculationCommand::Pay(payment) => one(payment.patron),
@@ -205,6 +206,8 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         CirculationCommand::ReturnClaim(command) => one(command.about().0),
         CirculationCommand::Discharge(command) => one(command.patron()),
         CirculationCommand::PlaceHold(request) => one(request.patron),
+        CirculationCommand::HoldAnyEdition(asked) => one(asked.patron),
+        CirculationCommand::TakeEditionOut(removal) => one(removal.patron),
         CirculationCommand::CancelHold(cancel) => one(cancel.patron),
         CirculationCommand::RequestHoldCancellation(request) => one(request.patron),
         CirculationCommand::SuspendHold(request) => one(request.patron),

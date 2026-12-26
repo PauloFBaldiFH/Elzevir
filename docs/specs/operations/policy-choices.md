@@ -1147,22 +1147,6 @@
     permission system. Turning either off shows in the preview how many
     patrons sign in and how many could not. Their effect is in
     [closed catalog](../opac/closed-catalog.md).
-88. **What patrons do in their account, in the group "Patron account"** (same
-    item, second part). Migration 399 adds two columns to
-    `opac_account_settings`, empty at first: `opac.account.renewals` (Koha:
-    `OpacRenewalAllowed`, yes) and `opac.account.hold_requests` (Koha:
-    `OPACHoldRequests`, yes). Turning one off shows in the preview how many
-    patrons have a password. Their effect is in
-    [patron account](../opac/patron-account.md), items 20a and 23d.
-95. **What patrons type to sign in, in the group "Patron account"** (evolution
-    roadmap item `W4-18`, group 1). Migration 406
-    adds the column `sign_in_with` to `opac_account_settings`, empty at first:
-    `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`, the card
-    number), with the permission `system`. The preview counts the patrons who
-    could sign in with an e-mail of their own, those whose only e-mail others
-    have too, and those with an ID number. Its effect is in
-    [patron account](../opac/patron-account.md), item 5a.
-
 84. **The Items of each branch, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 396 adds the column
     `branches_kept_apart` to `staff_settings`, empty at first:
@@ -1191,6 +1175,13 @@
     `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
     off), empty at first and with the module too. The switch from Koha saves it.
     Its effect is in [cash register](../circulation/cash-register.md), item 34.
+88. **What patrons do in their account, in the group "Patron account"** (evolution roadmap
+    item `W4-18`, second part). Migration 399 adds two columns to
+    `opac_account_settings`, empty at first: `opac.account.renewals` (Koha:
+    `OpacRenewalAllowed`, yes) and `opac.account.hold_requests` (Koha:
+    `OPACHoldRequests`, yes). Turning one off shows in the preview how many
+    patrons have a password. Their effect is in
+    [patron account](../opac/patron-account.md), items 20a and 23d.
 89. **The question of a title the patron already borrowed, in the group "Desk
     blocks and exceptions"** (evolution roadmap item `W2-29`). Migration 400
     adds `circulation.desk_blocks.ask_previous_loan` (Koha: `CheckPrevCheckout`,
@@ -1226,6 +1217,42 @@
     and are saved by the switch from Koha. Their effect is in
     [which branch supplies the rule](../circulation/branch-rules.md), items 2
     to 5.
+95. **What patrons type to sign in, in the group "Patron account"** (evolution
+    roadmap item `W4-18`, group 1). Migration 406
+    adds the column `sign_in_with` to `opac_account_settings`, empty at first:
+    `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`, the card
+    number), with the permission `system`. The preview counts the patrons who
+    could sign in with an e-mail of their own, those whose only e-mail others
+    have too, and those with an ID number. Its effect is in
+    [patron account](../opac/patron-account.md), item 5a.
+96. **Whose rules decide a hold, in the same group** (evolution roadmap item
+    `R-03`, third part). Migration 409 adds a column to
+    `circulation_settings`, empty at first:
+    `circulation.branches.hold_rules_of` (Koha: `ReservesControlBranch`, the
+    patron's branch; the other value is the branch the Item belongs to). It
+    has no key in the file, and is saved by the switch from Koha. Its effect is
+    in [which branch supplies the rule](../circulation/branch-rules.md), item 6.
+97. **The group "Self-service terminals"** (evolution roadmap item `W4-16`).
+    Migration 411 adds five columns to `circulation_settings`, empty at first,
+    read only over SIP2: `circulation.terminals.terminal_lends_held_items`
+    (Koha: `AllowItemsOnHoldCheckoutSIP`, whose 0, 1 and 2 are `none`, `queue`
+    and `all`), `terminal_lends_lent_items` (Koha:
+    `AllowItemsOnLoanCheckoutSIP`, off), `terminal_asks_to_cancel` (Koha:
+    `HoldCancellationRequestSIP`, whose 0 and 1 are `no` and `set_aside`),
+    `terminal_tells_messages` (Koha:
+    `SIP2AddOpacMessagesToScreenMessage`, on) and `terminal_tells_location`
+    (Koha: `UseLocationAsAQInSIP`, off). None has a key in the file, and the
+    switch from Koha saves them. Their effect is in
+    [SIP2](../circulation/sip2.md), items 44 to 48.
+98. **The card on the telephone and what the loans would have cost** (evolution roadmap
+    item `W4-18`, fourth part). Migration 412 adds three columns to
+    `opac_account_settings`, empty at first: `opac.account.virtual_card` (Koha:
+    `OPACVirtualCard`, no) and `opac.account.virtual_card_code` (Koha:
+    `OPACVirtualCardBarcode`, Code 39), whose previews say how many card
+    numbers the kind of code cannot carry
+    ([virtual card](../opac/virtual-card.md)); and `opac.account.savings` (Koha:
+    `OPACShowSavings`, nowhere), the pages that tell patrons what their loans
+    would have cost ([patron account](../opac/patron-account.md), item 72a).
 
 ## 2. Koha origins
 

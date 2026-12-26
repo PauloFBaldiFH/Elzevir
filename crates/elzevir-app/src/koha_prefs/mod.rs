@@ -1491,6 +1491,14 @@ fn koha_choice_value(
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
+        ChoiceKey::TerminalLendsHeldItems => {
+            return elzevir_domain::checkout::TerminalHeldItems::from_koha(text)
+                .map(|value| ChoiceValue::Option(OptionName(value.name())));
+        }
+        ChoiceKey::TerminalAsksToCancel => {
+            return elzevir_domain::hold::TerminalCancellation::from_koha(text)
+                .map(|value| ChoiceValue::Option(OptionName(value.name())));
+        }
         ChoiceKey::LoanCountFields => return loan_count_fields(text),
         ChoiceKey::AskPreviousLoan => {
             return AskPreviousLoan::from_koha(text)

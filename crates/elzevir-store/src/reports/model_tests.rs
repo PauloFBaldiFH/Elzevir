@@ -316,6 +316,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "tells the desk the hold took over the Item of an expired one",
     ),
     (
+        "holds",
+        "request_id",
+        "what joins the holds of one request, a number with no name of its own",
+    ),
+    (
         "loans",
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",

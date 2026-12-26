@@ -179,14 +179,12 @@
       "nota": "Self-service in the browser is a module of its own, off by default, and this is one of the choices of the station."
     },
     "AllowItemsOnHoldCheckoutSIP": {
-      "destino": "planejada",
-      "item": "W4-16",
-      "nota": "A terminal refuses an item held for another patron (sip2.md, item 26), Koha's default. The other two answers become a choice of the terminal."
+      "destino": "escolha",
+      "nota": "`circulation.terminals.terminal_lends_held_items` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/sip2.md, item 44), set under Administration."
     },
     "AllowItemsOnLoanCheckoutSIP": {
-      "destino": "planejada",
-      "item": "W4-16",
-      "nota": "A terminal refuses an item still on loan to someone else, Koha's default. Ending the other loan by itself becomes a choice of the terminal."
+      "destino": "escolha",
+      "nota": "`circulation.terminals.terminal_lends_lent_items` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/sip2.md, item 45), set under Administration."
     },
     "AllowMultipleCovers": {
       "destino": "interface",
@@ -1426,9 +1424,8 @@
       "nota": "The patron record shows the contacts to whoever has the circulation permission. A desk with the screen facing the public may need them hidden, so it becomes a choice of the group \"Privacy and retention\"."
     },
     "HoldCancellationRequestSIP": {
-      "destino": "planejada",
-      "item": "W4-16",
-      "nota": "A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13)."
+      "destino": "escolha",
+      "nota": "`circulation.terminals.terminal_asks_to_cancel` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/sip2.md, item 46), set under Administration."
     },
     "HoldFeeMode": {
       "destino": "escolha",
@@ -2545,9 +2542,8 @@
       "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "OPACShowSavings": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The reading history shows no prices (patron-account.md). Showing how much the loans would have cost, which public libraries use to tell their value, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.savings` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 72a), with the three pages of Koha."
     },
     "OPACShowUnusedAuthorities": {
       "destino": "fixo",
@@ -2633,14 +2629,12 @@
       "nota": "A reader sees only their own suggestions (suggestions.md, item 6). Showing the titles others asked for, never by whom, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "OPACVirtualCard": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.virtual_card` of data/elzevir/policy-choices.json (docs/specs/opac/virtual-card.md), set under Administration > Policy choices."
     },
     "OPACVirtualCardBarcode": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.virtual_card_code` of data/elzevir/policy-choices.json (docs/specs/opac/virtual-card.md, item 4), with the twelve kinds of Koha."
     },
     "OPACXSLTDetailsDisplay": {
       "destino": "plataforma",
@@ -3082,9 +3076,8 @@
       "nota": "The length is what protects a password, and there is no rule about capital letters and digits, which leads people to predictable ones such as \"Senha123\" (patron-account.md)."
     },
     "ReservesControlBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses."
+      "destino": "escolha",
+      "nota": "`circulation.branches.hold_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 6), set under Administration."
     },
     "ReservesMaxPickUpDelay": {
       "destino": "regra",
@@ -3368,9 +3361,8 @@
       "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "SIP2AddOpacMessagesToScreenMessage": {
-      "destino": "planejada",
-      "item": "W4-16",
-      "nota": "Messages to the patron come with `W2-24`, and showing them on the terminal with this card."
+      "destino": "escolha",
+      "nota": "`circulation.terminals.terminal_tells_messages` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/sip2.md, item 47), set under Administration."
     },
     "SIP2SortBinMapping": {
       "destino": "planejada",
@@ -3890,9 +3882,8 @@
       "nota": "Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`."
     },
     "UseLocationAsAQInSIP": {
-      "destino": "planejada",
-      "item": "W4-16",
-      "nota": "The field AQ takes the home branch (sip2.md, item 25), Koha's default. Sending the location to a sorter becomes a choice of the terminal."
+      "destino": "escolha",
+      "nota": "`circulation.terminals.terminal_tells_location` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/sip2.md, item 48), set under Administration."
     },
     "UseOCLCEncodingLevels": {
       "destino": "plataforma",

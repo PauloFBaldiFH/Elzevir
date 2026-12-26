@@ -122,6 +122,7 @@ impl Library {
             .store
             .patron_hold(CirculationCommand::RequestHoldCancellation(
                 HoldCancellationRequest {
+                    at_terminal: false,
                     patron,
                     hold,
                     at: AT.parse().unwrap(),

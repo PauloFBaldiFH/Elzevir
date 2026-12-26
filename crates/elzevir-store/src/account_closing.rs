@@ -20,7 +20,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError};
 /// Adds the choices about the privacy policy, and when an account was closed for a request to
 /// erase, each column only when missing (schema.rs, `POLICY_ANSWERS_VERSION`).
 pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
-    crate::circulation_settings::add_privacy_choice_columns(connection)?;
+    crate::circulation_columns::add_privacy_choice_columns(connection)?;
     let has: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_erasure_requests')
                          WHERE name = 'closed_at')",

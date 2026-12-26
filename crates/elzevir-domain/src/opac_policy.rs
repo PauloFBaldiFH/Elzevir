@@ -6,6 +6,7 @@
 use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
+use crate::symbology::CardCode;
 
 /// What a patron types, with the password, to sign in on the OPAC
 /// (docs/specs/opac/patron-account.md, item 5a). The card number always works.
@@ -63,6 +64,49 @@ impl SignInWith {
     }
 }
 
+/// The pages that tell patrons what their loans would have cost
+/// (docs/specs/opac/patron-account.md, item 72a; Koha: `OPACShowSavings`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SavingsPages {
+    /// The account (`user`).
+    pub account: bool,
+    /// The reading history (`checkouthistory`).
+    pub history: bool,
+    /// The home page of who signed in (`summary`).
+    pub home: bool,
+}
+
+impl SavingsPages {
+    /// No page, Koha's default.
+    pub const NONE: Self = Self {
+        account: false,
+        history: false,
+        home: false,
+    };
+
+    /// The pages of Koha's names joined by commas, as the institution row keeps them.
+    #[must_use]
+    pub fn from_text(text: &str) -> Self {
+        let has = |name| text.split(',').any(|given| given == name);
+        Self {
+            account: has("user"),
+            history: has("checkouthistory"),
+            home: has("summary"),
+        }
+    }
+
+    /// Koha's names of the pages.
+    pub fn names(self) -> impl Iterator<Item = &'static str> {
+        [
+            (self.account, "user"),
+            (self.history, "checkouthistory"),
+            (self.home, "summary"),
+        ]
+        .into_iter()
+        .filter_map(|(shown, name)| shown.then_some(name))
+    }
+}
+
 /// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +129,12 @@ pub struct OpacRow {
     pub hold_requests: Option<bool>,
     /// `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`).
     pub sign_in_with: Option<SignInWith>,
+    /// `opac.account.virtual_card` (Koha: `OPACVirtualCard`).
+    pub virtual_card: Option<bool>,
+    /// `opac.account.virtual_card_code` (Koha: `OPACVirtualCardBarcode`).
+    pub virtual_card_code: Option<CardCode>,
+    /// `opac.account.savings` (Koha: `OPACShowSavings`).
+    pub savings: Option<SavingsPages>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -101,17 +151,25 @@ impl OpacRow {
         renewals: None,
         hold_requests: None,
         sign_in_with: None,
+        virtual_card: None,
+        virtual_card_code: None,
+        savings: None,
         row_version: 0,
     };
+
+    /// The row as the source of a value.
+    const fn source(&self) -> Source {
+        Source::Institution {
+            row_version: self.row_version,
+        }
+    }
 
     /// The value saved in `column`, with the row's version as its source.
     const fn saved(&self, column: Option<bool>) -> Option<Resolved<bool>> {
         match column {
             Some(value) => Some(Resolved {
                 value,
-                source: Source::Institution {
-                    row_version: self.row_version,
-                },
+                source: self.source(),
             }),
             None => None,
         }
@@ -154,6 +212,9 @@ pub struct OpacPolicy {
     renewals: Resolved<bool>,
     hold_requests: Resolved<bool>,
     sign_in_with: Resolved<SignInWith>,
+    virtual_card: Resolved<bool>,
+    virtual_card_code: Resolved<CardCode>,
+    savings: Resolved<SavingsPages>,
 }
 
 impl OpacPolicy {
@@ -187,12 +248,31 @@ impl OpacPolicy {
             sign_in_with: match row.sign_in_with {
                 Some(value) => Resolved {
                     value,
-                    source: Source::Institution {
-                        row_version: row.row_version,
-                    },
+                    source: row.source(),
                 },
                 None => Resolved {
                     value: SignInWith::CardNumber,
+                    source: Source::KohaDefault,
+                },
+            },
+            virtual_card: row.saved_or_koha(row.virtual_card, ChoiceKey::VirtualCard),
+            virtual_card_code: match row.virtual_card_code {
+                Some(value) => Resolved {
+                    value,
+                    source: row.source(),
+                },
+                None => Resolved {
+                    value: CardCode::Code39,
+                    source: Source::KohaDefault,
+                },
+            },
+            savings: match row.savings {
+                Some(value) => Resolved {
+                    value,
+                    source: row.source(),
+                },
+                None => Resolved {
+                    value: SavingsPages::NONE,
                     source: Source::KohaDefault,
                 },
             },
@@ -270,6 +350,26 @@ impl OpacPolicy {
     #[must_use]
     pub const fn sign_in_with(&self) -> Resolved<SignInWith> {
         self.sign_in_with
+    }
+
+    /// Whether the account shows the patron's card with its code (Koha: `OPACVirtualCard`,
+    /// off; docs/specs/opac/virtual-card.md).
+    #[must_use]
+    pub const fn virtual_card(&self) -> Resolved<bool> {
+        self.virtual_card
+    }
+
+    /// What the code of that card is drawn in (Koha: `OPACVirtualCardBarcode`, Code 39).
+    #[must_use]
+    pub const fn virtual_card_code(&self) -> Resolved<CardCode> {
+        self.virtual_card_code
+    }
+
+    /// Where patrons read what their loans would have cost (Koha: `OPACShowSavings`,
+    /// nowhere; docs/specs/opac/patron-account.md, item 72a).
+    #[must_use]
+    pub const fn savings(&self) -> Resolved<SavingsPages> {
+        self.savings
     }
 }
 

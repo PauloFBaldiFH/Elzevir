@@ -1061,6 +1061,21 @@ fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
         .or(Untouched::Run)
 }
 
+/// A request for any edition: the patron, the Work and the hold on each edition.
+fn any_edition(
+    asked: &crate::hold_requests::AnyEditionHold,
+    output: &CirculationOutput,
+) -> Touched {
+    let holds = as_variant!(output, CirculationOutput::AnyEditionHeld)
+        .into_iter()
+        .flat_map(|held| held.holds.iter().map(|held| held.hold.0));
+    Touches::default()
+        .id(AuditEntity::Patron, asked.patron.0)
+        .id(AuditEntity::Work, asked.work.0)
+        .ids(AuditEntity::Hold, holds)
+        .or(Untouched::Run)
+}
+
 #[expect(clippy::too_many_lines, reason = "one arm for each command")]
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
@@ -1068,7 +1083,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
-        CirculationCommand::Checkout(request) => lent(request.patron, &request.barcode, output),
+        CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
+            lent(request.patron, &request.barcode, output)
+        }
         CirculationCommand::UndoCheckout(request) => lent(request.patron, &request.barcode, output),
         CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
@@ -1131,6 +1148,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Hold, hold)
                 .or(Untouched::Run)
         }
+        CirculationCommand::HoldAnyEdition(asked) => any_edition(asked, output),
+        CirculationCommand::TakeEditionOut(removal) => own_hold(removal.patron, removal.hold),
         CirculationCommand::CancelHold(cancel) => own_hold(cancel.patron, cancel.hold),
         CirculationCommand::RequestHoldCancellation(request) => {
             own_hold(request.patron, request.hold)

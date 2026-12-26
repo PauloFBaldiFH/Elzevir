@@ -2021,6 +2021,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         // Koha: `circulate_remaining_permissions` for the desk, which here also marks
         // printed notices and sends notices again (staff-profiles.md, item 41).
         CirculationCommand::Checkout(_)
+        | CirculationCommand::CheckoutAtTerminal(_)
         | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
@@ -2057,6 +2058,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         }
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
+        | CirculationCommand::HoldAnyEdition(_)
+        | CirculationCommand::TakeEditionOut(_)
         | CirculationCommand::CancelHold(_)
         | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)

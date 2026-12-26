@@ -262,6 +262,14 @@ const FATES: &[(&str, Fate)] = &[
         "record_reports",
         Elsewhere("what the public said of the record, which goes with it"),
     ),
+    (
+        "hold_requests",
+        Elsewhere("a request ends with its holds, and a Work with editions is not deleted"),
+    ),
+    (
+        "hold_request_exclusions",
+        Elsewhere("an edition the patron does not want, which goes with the request"),
+    ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
         "returned_loans",

@@ -16,6 +16,7 @@ use rusqlite::{Connection, params};
 
 use crate::cash::lines::demand;
 use crate::catalog::exists;
+use crate::hold_requests;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::item_status::set_status;
 use crate::manual_restrictions::apply as restrict;
@@ -72,6 +73,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Checkout(request) => {
             loans::checkout(connection, (request, tx.actor()), &policy)
         }
+        CirculationCommand::CheckoutAtTerminal(request) => {
+            loans::checkout(connection, (request, tx.actor()), &policy.at_terminal())
+        }
         CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
@@ -116,9 +120,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::PlaceHold(request) => {
             holds::place_hold(connection, (request, tx.actor()), &policy)
         }
+        CirculationCommand::HoldAnyEdition(asked) => {
+            hold_requests::hold_any_edition(connection, asked, &policy)
+        }
+        CirculationCommand::TakeEditionOut(removal) => {
+            hold_requests::take_edition_out(connection, removal)
+        }
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),
         CirculationCommand::RequestHoldCancellation(request) => {
-            crate::hold_cancellation_requests::request(connection, request)
+            crate::hold_cancellation_requests::request(connection, request, &policy)
         }
         CirculationCommand::ChangeCancellationReason(change) => {
             hold_reasons::change(connection, change)

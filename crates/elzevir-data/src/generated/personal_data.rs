@@ -109,6 +109,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "channel",
             "wanted_until",
             "starts_on",
+            "request_id",
             "passed_on",
         ],
         export: &["holds"],

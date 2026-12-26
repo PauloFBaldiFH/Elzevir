@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Static assets compiled into the binary (see `assets/README.md`).
 
+use axum::Router;
 use axum::extract::Path;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+
+use crate::AppState;
 
 const STYLESHEET: &str = include_str!("../assets/elzevir.css");
 const CATALOG_SCRIPT: &str = include_str!("../assets/elzevir-catalog.js");
@@ -604,4 +608,60 @@ pub(crate) async fn blockly(Path(file): Path<String>) -> Response {
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// The stylesheet, scripts and images, all served from the binary.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/static/elzevir.css", get(stylesheet))
+        .route("/static/elzevir-crossing.css", get(crossing_style))
+        .route("/static/htmx.min.js", get(htmx))
+        .route("/static/elzevir-catalog.js", get(catalog_script))
+        .route("/static/elzevir-cords.js", get(cords_script))
+        .route("/static/elzevir-pile.js", get(pile_script))
+        .route("/static/elzevir-shelf.js", get(shelf_script))
+        .route("/static/elzevir-sound.js", get(sound_script))
+        .route("/static/elzevir-items.js", get(items_script))
+        .route("/static/elzevir-covers.js", get(covers_script))
+        .route("/static/elzevir-relations.js", get(relations_script))
+        .route("/static/elzevir-form.js", get(form_script))
+        .route("/static/elzevir-advanced.js", get(advanced_script))
+        .route("/static/elzevir-pages.js", get(pages_script))
+        .route("/static/elzevir-markdown.js", get(markdown_script))
+        .route("/static/elzevir-reports.js", get(report_script))
+        .route(
+            "/static/elzevir-report-blocks.js",
+            get(report_blocks_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.js",
+            get(report_editor_script),
+        )
+        .route("/static/elzevir-report-page.js", get(report_page_script))
+        .route(
+            "/static/elzevir-report-editor.css",
+            get(report_editor_style),
+        )
+        .route("/static/blockly/{file}", get(blockly))
+        .route("/static/elzevir-import.js", get(import_script))
+        .route("/static/elzevir-card.js", get(card_script))
+        .route("/static/elzevir-undo.js", get(undo_script))
+        .route("/static/elzevir-record-batch.js", get(record_batch_script))
+        .route(
+            "/static/elzevir-library-lists.js",
+            get(library_lists_script),
+        )
+        .route("/static/elzevir-print.js", get(print_script))
+        .route("/static/elzevir-label-design.js", get(label_design_script))
+        .route("/static/elzevir-card-design.js", get(card_design_script))
+        .route("/static/elzevir-icons.svg", get(icons))
+        .route("/static/elzevir-mark.svg", get(mark))
+        .route("/static/backdrops/{file}", get(backdrop))
+        .route("/static/elzevir-welcome-crab.svg", get(welcome_crab))
+        .route("/static/prefetch.js", get(prefetch_script))
+        .route("/static/elzevir-theme.js", get(theme_script))
+        .route("/static/elzevir-staff.js", get(staff_script))
+        .route("/static/elzevir-suggest.js", get(suggest_script))
+        .route("/static/elzevir-assistant.js", get(assistant_script))
+        .route("/static/elzevir-opac.js", get(opac_script))
 }

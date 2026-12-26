@@ -13,12 +13,13 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::checkout::TerminalHeldItems;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::ExpiredPatronBlocks;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
-use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::HoldFeeMoment;
@@ -30,7 +31,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::{OpacRow, SignInWith};
+use elzevir_domain::opac_policy::{OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -40,10 +41,11 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{ItemBranch, LoanRules};
+use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules};
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -130,7 +132,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .query_row(
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
                     public_catalog, patron_accounts, renewals, hold_requests,
-                    sign_in_with
+                    sign_in_with, virtual_card, virtual_card_code, savings
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -145,6 +147,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     renewals: flag(row, 7)?,
                     hold_requests: flag(row, 8)?,
                     sign_in_with: named(row, 9, SignInWith::from_name)?,
+                    virtual_card: flag(row, 10)?,
+                    virtual_card_code: named(row, 11, CardCode::from_koha)?,
+                    savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
                 })
             },
         )
@@ -282,7 +287,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days,
                     receipt_numbering, numbered_credits, open_receipt_after_payment,
-                    loan_rules_of, item_branch
+                    loan_rules_of, item_branch, hold_rules_of,
+                    terminal_lends_held_items,
+                    terminal_lends_lent_items,
+                    terminal_asks_to_cancel,
+                    terminal_tells_messages,
+                    terminal_tells_location
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -451,6 +461,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     open_receipt_after_payment: flag(row, 144)?,
                     loan_rules_of: named(row, 145, LoanRules::from_koha)?,
                     item_branch: named(row, 146, ItemBranch::from_koha)?,
+                    hold_rules_of: named(row, 147, HoldRules::from_koha)?,
+                    terminal_lends_held_items: named(row, 148, TerminalHeldItems::from_name)?,
+                    terminal_lends_lent_items: flag(row, 149)?,
+                    terminal_asks_to_cancel: named(row, 150, TerminalCancellation::from_name)?,
+                    terminal_tells_messages: flag(row, 151)?,
+                    terminal_tells_location: flag(row, 152)?,
                 })
             },
         )

@@ -15,6 +15,9 @@
 use elzevir_data::policy_choice::ChoiceKey;
 use jiff::civil::Date;
 
+use self::groups::{
+    HighHoldsChoices, LostItemChoices, PullLossChoices, ReturnClaimChoices, SettledLossChoices,
+};
 use crate::account::DebtSettings;
 use crate::audience::YoungerThanAudience;
 use crate::barcode_filter::BarcodeFilter;
@@ -22,14 +25,16 @@ use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::category_move::{CategoryMove, OnCategoryChange};
 use crate::checkin::CheckinSettings;
-use crate::checkout::{CheckoutSettings, LostItemCheckout, OverduesBlockCheckout};
+use crate::checkout::{
+    CheckoutSettings, LostItemCheckout, OverduesBlockCheckout, TerminalHeldItems,
+};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::expired_patron::{ExpiredPatronBlocks, OwnAction};
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
-use crate::hold::{HoldPickup, HoldSettings};
+use crate::hold::{HoldPickup, HoldSettings, TerminalCancellation};
 use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_fee::{HoldFeeMoment, TitleHoldFee};
@@ -48,7 +53,7 @@ use crate::previous_loan::AskPreviousLoan;
 use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::return_claim::ClaimCharge;
-use crate::rule_branch::{ItemBranch, LoanBranches, LoanRules};
+use crate::rule_branch::{HoldRules, ItemBranch, LoanBranches, LoanRules};
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 use crate::withdrawal::WithdrawalBlocks;
@@ -281,6 +286,8 @@ pub struct CirculationRow {
     pub loan_rules_of: Option<LoanRules>,
     /// `circulation.branches.item_branch` (Koha: `HomeOrHoldingBranch`).
     pub item_branch: Option<ItemBranch>,
+    /// `circulation.branches.hold_rules_of` (Koha: `ReservesControlBranch`).
+    pub hold_rules_of: Option<HoldRules>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
@@ -333,6 +340,16 @@ pub struct CirculationRow {
     /// `circulation.desk_blocks.younger_than_audience` (Koha: `AgeRestrictionMarker` and
     /// `AgeRestrictionOverride`).
     pub younger_than_audience: Option<YoungerThanAudience>,
+    /// `circulation.terminals.terminal_lends_held_items` (Koha: `AllowItemsOnHoldCheckoutSIP`).
+    pub terminal_lends_held_items: Option<TerminalHeldItems>,
+    /// `circulation.terminals.terminal_lends_lent_items` (Koha: `AllowItemsOnLoanCheckoutSIP`).
+    pub terminal_lends_lent_items: Option<bool>,
+    /// `circulation.terminals.terminal_asks_to_cancel` (Koha: `HoldCancellationRequestSIP`).
+    pub terminal_asks_to_cancel: Option<TerminalCancellation>,
+    /// `circulation.terminals.terminal_tells_messages` (Koha: `SIP2AddOpacMessagesToScreenMessage`).
+    pub terminal_tells_messages: Option<bool>,
+    /// `circulation.terminals.terminal_tells_location` (Koha: `UseLocationAsAQInSIP`).
+    pub terminal_tells_location: Option<bool>,
     /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
     /// `RestrictionBlockRenewing`).
     pub restriction_blocks_renewing: Option<bool>,
@@ -576,6 +593,7 @@ impl CirculationRow {
         keep_on_site: None,
         loan_rules_of: None,
         item_branch: None,
+        hold_rules_of: None,
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
@@ -600,6 +618,11 @@ impl CirculationRow {
         younger_than_audience: None,
         ask_previous_loan: None,
         previous_loan_days: None,
+        terminal_lends_held_items: None,
+        terminal_lends_lent_items: None,
+        terminal_asks_to_cancel: None,
+        terminal_tells_messages: None,
+        terminal_tells_location: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
         block_lost_returns: None,
@@ -777,6 +800,7 @@ pub struct CirculationPolicy {
     keep_on_site: Resolved<bool>,
     loan_rules_of: Resolved<LoanRules>,
     item_branch: Resolved<ItemBranch>,
+    hold_rules_of: Resolved<HoldRules>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
@@ -800,6 +824,11 @@ pub struct CirculationPolicy {
     younger_than_audience: Resolved<YoungerThanAudience>,
     ask_previous_loan: Resolved<AskPreviousLoan>,
     previous_loan_days: Resolved<u32>,
+    terminal_lends_held_items: Resolved<TerminalHeldItems>,
+    terminal_lends_lent_items: Resolved<bool>,
+    terminal_asks_to_cancel: Resolved<TerminalCancellation>,
+    terminal_tells_messages: Resolved<bool>,
+    terminal_tells_location: Resolved<bool>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
     block_lost_returns: Resolved<bool>,
@@ -917,154 +946,6 @@ impl EventNoticeChoices {
     }
 }
 
-/// The group "Holds and loan period", resolved: the institution row's values, else Koha's
-/// (`elzevir.toml` has no key for them).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct HighHoldsChoices {
-    enabled: Resolved<bool>,
-    control: Resolved<HighHoldsControl>,
-    threshold: Resolved<u32>,
-    duration: Resolved<u32>,
-    ignored: Resolved<IgnoredStatuses>,
-}
-
-impl HighHoldsChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            enabled: saved_or_koha(
-                row.saved(row.decrease_loan_high_holds),
-                koha_boolean(ChoiceKey::DecreaseLoanHighHolds),
-            ),
-            control: saved_or_koha(
-                row.saved(row.decrease_loan_high_holds_control),
-                koha_high_holds_control(),
-            ),
-            threshold: saved_or_koha(
-                row.saved(row.decrease_loan_high_holds_value),
-                koha_whole_number(ChoiceKey::DecreaseLoanHighHoldsValue),
-            ),
-            duration: saved_or_koha(
-                row.saved(row.decrease_loan_high_holds_duration),
-                koha_whole_number(ChoiceKey::DecreaseLoanHighHoldsDuration),
-            ),
-            ignored: saved_or_koha(
-                row.saved(row.decrease_loan_high_holds_ignore_statuses),
-                koha_ignored_statuses(),
-            ),
-        }
-    }
-}
-
-/// What a claim that an Item was returned does, by the library's choices.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ReturnClaimChoices {
-    charge: Resolved<ClaimCharge>,
-    lost_value: Resolved<u32>,
-    term_days: Resolved<u32>,
-    warning_threshold: Resolved<u32>,
-    clean_up_days: Resolved<u32>,
-}
-
-impl ReturnClaimChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            charge: saved_or_koha(row.saved(row.claim_returned_charge_fee), ClaimCharge::Ask),
-            lost_value: saved_or_koha(
-                row.saved(row.claim_returned_lost_value),
-                koha_whole_number(ChoiceKey::ClaimReturnedLostValue),
-            ),
-            term_days: saved_or_koha(
-                row.saved(row.claim_returned_term_days),
-                koha_whole_number(ChoiceKey::ClaimReturnedTermDays),
-            ),
-            warning_threshold: saved_or_koha(
-                row.saved(row.claim_returned_warning_threshold),
-                koha_whole_number(ChoiceKey::ClaimReturnedWarningThreshold),
-            ),
-            clean_up_days: saved_or_koha(
-                row.saved(row.clean_up_return_claims_days),
-                koha_whole_number(ChoiceKey::CleanUpReturnClaimsDays),
-            ),
-        }
-    }
-}
-
-/// The lost status an Item gets once its loss is settled, by the library's choices.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SettledLossChoices {
-    paid: Resolved<u32>,
-    written_off: Resolved<u32>,
-}
-
-impl SettledLossChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            paid: saved_or_koha(
-                row.saved(row.update_item_lost_status_when_paid),
-                koha_whole_number(ChoiceKey::UpdateItemLostStatusWhenPaid),
-            ),
-            written_off: saved_or_koha(
-                row.saved(row.update_item_lost_status_when_writeoff),
-                koha_whole_number(ChoiceKey::UpdateItemLostStatusWhenWriteoff),
-            ),
-        }
-    }
-}
-
-/// What the staff may say of an Item not found on the shelf, by the library's choices.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct PullLossChoices {
-    allowed: Resolved<PullLoss>,
-    status: Resolved<u32>,
-}
-
-impl PullLossChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            allowed: saved_or_koha(
-                row.saved(row.can_mark_holds_to_pull_as_lost),
-                PullLoss::DoNotAllow,
-            ),
-            status: saved_or_koha(
-                row.saved(row.update_item_when_lost_from_hold_list),
-                koha_whole_number(ChoiceKey::UpdateItemWhenLostFromHoldList),
-            ),
-        }
-    }
-}
-
-/// The choices about the money of a lost Item, resolved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct LostItemChoices {
-    charge_lost_items: Resolved<bool>,
-    forgive_lost_item_fine: Resolved<bool>,
-    lost_refund_days: Resolved<u32>,
-    paid_lost_refund_days: Resolved<u32>,
-}
-
-impl LostItemChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            charge_lost_items: saved_or_koha(
-                row.saved(row.charge_lost_items),
-                koha_boolean(ChoiceKey::ChargeLostItems),
-            ),
-            forgive_lost_item_fine: saved_or_koha(
-                row.saved(row.forgive_lost_item_fine),
-                koha_boolean(ChoiceKey::ForgiveLostItemFine),
-            ),
-            lost_refund_days: saved_or_koha(
-                row.saved(row.lost_refund_days),
-                koha_whole_number(ChoiceKey::LostRefundDays),
-            ),
-            paid_lost_refund_days: saved_or_koha(
-                row.saved(row.paid_lost_refund_days),
-                koha_whole_number(ChoiceKey::PaidLostRefundDays),
-            ),
-        }
-    }
-}
-
 /// A money choice as the operations read it: the amount, or `None` for no limit, with its
 /// source.
 const fn amount(limit: Resolved<MoneyLimit>) -> Resolved<Option<Money>> {
@@ -1167,6 +1048,26 @@ impl CirculationPolicy {
             previous_loan_days: saved_or_koha(
                 row.saved(row.previous_loan_days),
                 koha_whole_number(ChoiceKey::PreviousLoanDays),
+            ),
+            terminal_lends_held_items: saved_or_koha(
+                row.saved(row.terminal_lends_held_items),
+                TerminalHeldItems::koha_default(),
+            ),
+            terminal_lends_lent_items: saved_or_koha(
+                row.saved(row.terminal_lends_lent_items),
+                koha_boolean(ChoiceKey::TerminalLendsLentItems),
+            ),
+            terminal_asks_to_cancel: saved_or_koha(
+                row.saved(row.terminal_asks_to_cancel),
+                TerminalCancellation::koha_default(),
+            ),
+            terminal_tells_messages: saved_or_koha(
+                row.saved(row.terminal_tells_messages),
+                koha_boolean(ChoiceKey::TerminalTellsMessages),
+            ),
+            terminal_tells_location: saved_or_koha(
+                row.saved(row.terminal_tells_location),
+                koha_boolean(ChoiceKey::TerminalTellsLocation),
             ),
             restriction_blocks_renewing: saved_or_koha(
                 row.saved(row.restriction_blocks_renewing),
@@ -1313,6 +1214,7 @@ impl CirculationPolicy {
             ),
             loan_rules_of: saved_or_koha(row.saved(row.loan_rules_of), LoanRules::Item),
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
+            hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
@@ -2512,7 +2414,13 @@ impl CirculationPolicy {
         self.item_branch
     }
 
-    /// The two choices above, as the loans ask them.
+    /// Whose rules decide a hold (Koha: `ReservesControlBranch`, the patron's branch).
+    #[must_use]
+    pub const fn hold_rules_of(&self) -> Resolved<HoldRules> {
+        self.hold_rules_of
+    }
+
+    /// The two choices of a loan, as the loans ask them.
     #[must_use]
     pub const fn loan_branches(&self) -> LoanBranches {
         LoanBranches {
@@ -2719,6 +2627,51 @@ impl CirculationPolicy {
         }
     }
 
+    /// Which Items held for someone else a self-service terminal lends
+    /// (Koha: `AllowItemsOnHoldCheckoutSIP`).
+    #[must_use]
+    pub const fn terminal_lends_held_items(&self) -> Resolved<TerminalHeldItems> {
+        self.terminal_lends_held_items
+    }
+
+    /// Whether a self-service terminal lends an Item still on loan to someone else, whose loan ends
+    /// (Koha: `AllowItemsOnLoanCheckoutSIP`).
+    #[must_use]
+    pub const fn terminal_lends_lent_items(&self) -> Resolved<bool> {
+        self.terminal_lends_lent_items
+    }
+
+    /// Which holds cancelled at a terminal wait for the staff to cancel them
+    /// (Koha: `HoldCancellationRequestSIP`).
+    #[must_use]
+    pub const fn terminal_asks_to_cancel(&self) -> Resolved<TerminalCancellation> {
+        self.terminal_asks_to_cancel
+    }
+
+    /// Whether a terminal shows the patron the open messages of the library
+    /// (Koha: `SIP2AddOpacMessagesToScreenMessage`).
+    #[must_use]
+    pub const fn terminal_tells_messages(&self) -> Resolved<bool> {
+        self.terminal_tells_messages
+    }
+
+    /// Whether a terminal says the Item's location in the place of its home branch
+    /// (Koha: `UseLocationAsAQInSIP`).
+    #[must_use]
+    pub const fn terminal_tells_location(&self) -> Resolved<bool> {
+        self.terminal_tells_location
+    }
+
+    /// The policy of a checkout at a self-service terminal: the terminal's own choices say what
+    /// happens with an Item held for or lent to someone else, so both ask to be confirmed,
+    /// whatever the desk does (docs/specs/circulation/sip2.md, items 44 and 45).
+    #[must_use]
+    pub const fn at_terminal(mut self) -> Self {
+        self.allow_held_item_checkout.value = true;
+        self.auto_return_checked_out.value = false;
+        self
+    }
+
     /// What a checkout checks.
     ///
     /// Koha: `AllowTooManyOverride`, `AllowNotForLoanOverride` and `IssueLostItem` as
@@ -2871,6 +2824,9 @@ impl CirculationPolicy {
 
 /// No hours: loans by the hour, which read the calendar's, come with item `U-03`.
 static NO_HOURS: LibraryHours = LibraryHours([None; 7]);
+
+#[path = "policy_groups.rs"]
+mod groups;
 
 #[cfg(test)]
 #[path = "policy_tests.rs"]

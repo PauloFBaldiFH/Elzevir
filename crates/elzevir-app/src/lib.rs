@@ -103,6 +103,7 @@ pub mod guarantors;
 pub mod history;
 pub mod hold_queue;
 pub mod hold_reasons;
+pub mod hold_requests;
 pub mod holds;
 pub mod holds_to_pull;
 pub mod host_editing;

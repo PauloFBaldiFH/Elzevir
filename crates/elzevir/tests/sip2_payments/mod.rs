@@ -29,9 +29,16 @@ pub(super) struct Exchange {
 /// The cases whose names start with one of `kinds`, with the names of this library where Koha writes its codes
 /// (DEV-0004).
 pub(super) fn recording(kinds: &[&str]) -> Vec<Exchange> {
+    recorded(
+        include_str!("../data/koha-sip2-money-and-holds-oracle.tsv"),
+        kinds,
+    )
+}
+
+/// The same of any recording of the terminals.
+pub(super) fn recorded(rows: &'static str, kinds: &[&str]) -> Vec<Exchange> {
     let mut cases: Vec<&str> = Vec::new();
-    include_str!("../data/koha-sip2-money-and-holds-oracle.tsv")
-        .lines()
+    rows.lines()
         .filter(|line| !line.starts_with('#'))
         .filter_map(|line| {
             let mut columns = line.split('\t');

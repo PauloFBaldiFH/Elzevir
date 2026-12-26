@@ -32,8 +32,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, OpacWithdrawn, PickedTitles, RecentCard, ResultLine, ResultsPanel, url_encode,
-    with_words,
+    OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, RecentCard, ResultLine, ResultsPanel,
+    url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -147,7 +147,14 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     };
     let shown = crate::contents_shown::opac_home(&state, &headers).await;
     let notes = crate::board::opac_cards(&state, shown.news.len()).await;
-    let (panel, csrf) = crate::patron_login::panel(&state, &headers);
+    let (mut panel, csrf) = crate::patron_login::panel(&state, &headers);
+    if let (PatronPanel::SignedIn { savings, .. }, Some(session)) = (
+        &mut panel,
+        crate::patron_login::current_patron(&state, &headers),
+    ) {
+        let patron = session.identity.id;
+        *savings = crate::opac_virtual_card::savings(&state, patron, |pages| pages.home).await;
+    }
     let page = render(&OpacHome {
         t: &state.inner.i18n,
         notes,

@@ -88,3 +88,57 @@ pub(super) fn coop(data: &str) -> Result<Symbol, SymbolRefusal> {
         text: data.to_owned(),
     })
 }
+
+/// The five elements of `digit`, which every 2 of 5 but COOP's writes alike.
+fn elements(digit: u8) -> [bool; 5] {
+    INDUSTRIAL
+        .get(usize::from(digit))
+        .map_or([false; 5], |pattern| pattern.map(|element| element == b'1'))
+}
+
+/// `digits` in Matrix 2 of 5: bars and spaces alternate within a character, with one narrow
+/// space after each (docs/specs/opac/virtual-card.md, item 4).
+pub(super) fn matrix(digits: &[u8]) -> Vec<u8> {
+    let of = |wide: bool| if wide { WIDE } else { NARROW };
+    let mut widths = vec![WIDE, NARROW, NARROW, NARROW, NARROW, NARROW];
+    for digit in digits {
+        widths.extend(elements(*digit).map(of));
+        widths.push(NARROW);
+    }
+    widths.extend([WIDE, NARROW, NARROW, NARROW, NARROW]);
+    widths
+}
+
+/// `digits` in IATA 2 of 5: Industrial 2 of 5 with a start and a stop of its own.
+pub(super) fn iata(digits: &[u8]) -> Vec<u8> {
+    let mut widths = vec![NARROW; 4];
+    for digit in digits {
+        widths.extend(
+            elements(*digit)
+                .into_iter()
+                .flat_map(|wide| [if wide { WIDE } else { NARROW }, NARROW]),
+        );
+    }
+    widths.extend([WIDE, NARROW, NARROW]);
+    widths
+}
+
+/// The 14 `digits` of an ITF-14: two by two, the first in the bars and the second in the
+/// spaces, a wide element two modules.
+pub(super) fn interleaved_14(digits: &[u8]) -> Vec<u8> {
+    let of = |wide: bool| if wide { 2 } else { NARROW };
+    let mut widths = vec![NARROW; 4];
+    for pair in digits.chunks_exact(2) {
+        if let [first, second] = pair {
+            let spaces = elements(*second);
+            widths.extend(
+                elements(*first)
+                    .into_iter()
+                    .zip(spaces)
+                    .flat_map(|(bar, space)| [of(bar), of(space)]),
+            );
+        }
+    }
+    widths.extend([2, NARROW, NARROW]);
+    widths
+}

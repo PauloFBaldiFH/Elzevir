@@ -124,7 +124,8 @@ macro_rules! search_row {
                     (SELECT b.name FROM branches b WHERE b.id = p.branch_id),
                     (SELECT group_concat(l.due, char(31)) FROM loans l
                      WHERE l.patron_id = p.id),
-                    (SELECT count(*) FROM holds h WHERE h.patron_id = p.id),
+                    (SELECT count(DISTINCT coalesce(-h.request_id, h.id)) FROM holds h
+                     WHERE h.patron_id = p.id),
                     (SELECT count(*) FROM holds h
                      WHERE h.patron_id = p.id AND h.found = 'W'),
                     p.enrolled, p.reading_history,
@@ -649,6 +650,12 @@ impl PatronAccounts for ElzevirStore {
                 )
                 .optional()
             })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn savings(&self, id: PatronId, kept_from: Option<Date>) -> Result<Money, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_reading_history::savings(c, id, kept_from))
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 

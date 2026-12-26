@@ -17,6 +17,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
+use crate::hold_requests::whole_request;
 use crate::holds::{branches, hold_patron, instance_items, limits_of};
 use crate::{CommandFailed, StoreError};
 
@@ -30,8 +31,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 
 /// A hold of the patron's own, as moving it needs it.
 struct Movable {
-    instance: i64,
-    item: Option<i64>,
+    id: HoldId,
     pickup: BranchId,
     pickup_name: String,
     title: String,
@@ -46,8 +46,7 @@ fn own_hold(
 ) -> rusqlite::Result<Option<Movable>> {
     connection
         .query_row(
-            "SELECT h.instance_id, h.item_id, h.pickup_id, n.title, h.found, h.suspended,
-                    b.name
+            "SELECT h.pickup_id, n.title, h.found, h.suspended, b.name
              FROM holds h
              JOIN instances n ON n.id = h.instance_id
              JOIN branches b ON b.id = h.pickup_id
@@ -55,16 +54,15 @@ fn own_hold(
             params![hold.0, patron.0],
             |row| {
                 Ok(Movable {
-                    instance: row.get(0)?,
-                    item: row.get(1)?,
-                    pickup: BranchId(row.get(2)?),
-                    title: row.get(3)?,
+                    id: hold,
+                    pickup: BranchId(row.get(0)?),
+                    title: row.get(1)?,
                     found: row
-                        .get::<_, Option<String>>(4)?
+                        .get::<_, Option<String>>(2)?
                         .as_deref()
                         .and_then(Found::from_code),
-                    suspended: row.get(5)?,
-                    pickup_name: row.get(6)?,
+                    suspended: row.get(3)?,
+                    pickup_name: row.get(4)?,
                 })
             },
         )
@@ -84,29 +82,29 @@ fn may_move(hold: &Movable, allowed: MovableStatuses) -> Result<(), PickupChange
 }
 
 /// The branches that serve the hold on `today`: read from its Item when it has one, and
-/// from every Item of the record when it takes the next one.
+/// from every Item of the record when it takes the next one. Every edition of a request has
+/// to be picked up there (docs/specs/circulation/any-edition.md, item 12).
 fn serving(
     connection: &Connection,
     patron: PatronId,
     hold: &Movable,
     (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<BranchId>> {
-    let Some(holder) = hold_patron(connection, patron, today)? else {
+    let Some(holder) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(Vec::new());
     };
-    let items: Vec<HoldItem> = instance_items(connection, hold.instance, (today, policy))?
-        .into_iter()
-        .map(|shelved| shelved.item)
-        .filter(|item| hold.item.is_none_or(|asked| asked == item.id.0))
-        .collect();
-    let limits = limits_of(connection, &items)?;
-    Ok(serving_branches(
-        &read_rules(connection)?,
-        &limits,
-        &holder,
-        &items,
-        &branches(connection)?,
-    ))
+    let rules = read_rules(connection)?;
+    let mut serving = branches(connection)?;
+    for (instance, asked) in whole_request(connection, hold.id)? {
+        let items: Vec<HoldItem> = instance_items(connection, instance.0, (today, policy))?
+            .into_iter()
+            .map(|shelved| shelved.item)
+            .filter(|item| asked.is_none_or(|asked| asked == item.id.0))
+            .collect();
+        let limits = limits_of(connection, &items)?;
+        serving = serving_branches(&rules, &limits, &holder, &items, &serving);
+    }
+    Ok(serving)
 }
 
 /// What the page of the pickup change shows; `None` when the hold is not the patron's.
@@ -176,7 +174,8 @@ pub(crate) fn change(
     }
     connection
         .execute(
-            "UPDATE holds SET pickup_id = ?2 WHERE id = ?1",
+            "UPDATE holds SET pickup_id = ?2
+             WHERE id = ?1 OR request_id = (SELECT request_id FROM holds WHERE id = ?1)",
             params![request.hold.0, request.pickup.0],
         )
         .map_err(storage)?;

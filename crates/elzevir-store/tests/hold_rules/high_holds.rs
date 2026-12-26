@@ -27,7 +27,7 @@ struct Asked {
 }
 
 impl Library {
-    fn choose(&self, choice: ChoiceKey, value: ChoiceValue) {
+    pub(super) fn choose(&self, choice: ChoiceKey, value: ChoiceValue) {
         let row_version = self.store.circulation_row().unwrap().row_version;
         let saved = submit(
             &self.store,
@@ -35,7 +35,7 @@ impl Library {
                 choice: Choice(choice),
                 value,
                 row_version,
-                reason: None,
+                reason: Some("Council of November".to_owned()),
             }),
         );
         assert!(saved.is_ok(), "{saved:?}");

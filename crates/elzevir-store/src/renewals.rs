@@ -33,6 +33,7 @@ use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
+use crate::hold_requests::other_set_aside;
 use crate::holds::{hold_for_checkout, other_copies_fill_queue};
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
@@ -201,9 +202,13 @@ fn on_hold(
     (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<bool> {
     let on_item: bool = connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM holds
-                 WHERE item_id = ?1 AND found IS NULL AND suspended = 0
-                   AND (starts_on IS NULL OR starts_on <= ?2))",
+        concat!(
+            "SELECT EXISTS (SELECT 1 FROM holds h
+                 WHERE h.item_id = ?1 AND h.found IS NULL AND h.suspended = 0
+                   AND (h.starts_on IS NULL OR h.starts_on <= ?2) AND NOT ",
+            other_set_aside!(),
+            ")"
+        ),
         params![
             loan.item.0,
             policy.renewal_holds_until(now.date()).to_string()

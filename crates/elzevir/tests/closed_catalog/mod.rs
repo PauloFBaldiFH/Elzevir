@@ -4,7 +4,7 @@
 
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
-    OptionName,
+    OptionName, OptionSet,
 };
 use elzevir_app::commands::StaffCommand;
 use elzevir_app::staff::Permission;
@@ -355,4 +355,70 @@ fn an_email_or_an_id_number_signs_in_where_the_library_takes_it() {
     assert_eq!(tried(address, "lia@example.org", RIGHT), "401");
     assert_eq!(tried(address, "ninguem@example.org", RIGHT), "401");
     drop(server);
+}
+
+/// docs/specs/opac/virtual-card.md, items 1, 2 and 5, and patron-account.md, item 72a.
+#[test]
+fn the_account_shows_the_card_and_what_the_loans_would_have_cost() {
+    let data = tempfile::tempdir().unwrap();
+    library_with_people(data.path());
+    let (server, address) = start(data.path());
+    let patron = signed_in(address, "000001");
+    let hidden = request(address, "GET", "/conta/cartao", &patron, "");
+    assert!(hidden.starts_with("HTTP/1.0 404 "), "{hidden}");
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert!(!account.contains("/conta/cartao"), "{account}");
+    drop(server);
+
+    choose(data.path(), ChoiceKey::VirtualCard, true);
+    choose_value(
+        data.path(),
+        ChoiceKey::Savings,
+        ChoiceValue::OptionSet(OptionSet::from_text("user,summary").unwrap()),
+    );
+    let lent = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    lent.execute_batch(
+        "UPDATE items SET replacement_price_cents = 4550 WHERE barcode = 'VISIVEL-2';
+         INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+         SELECT i.id, p.id, i.home_branch, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', '2099-12-31T23:59:00-03:00[America/Sao_Paulo]', 0
+           FROM items i, patrons p
+          WHERE i.barcode = 'VISIVEL-2' AND p.cardnumber = '000001';",
+    )
+    .unwrap();
+    drop(lent);
+    let (server, address) = start(data.path());
+    let away = request(address, "GET", "/conta/cartao", "", "");
+    assert_eq!(
+        header(&away, "location"),
+        Some("/conta/entrar?voltar=/conta/cartao")
+    );
+    let patron = signed_in(address, "000001");
+    let card = request(address, "GET", "/conta/cartao", &patron, "");
+    assert!(card.contains("<svg class=\"card-code\""), "{card}");
+    assert!(card.contains("Code of the card number 000001"), "{card}");
+    assert_eq!(header(&card, "cache-control"), Some("no-store"));
+    for page in ["/conta", "/"] {
+        let page = request(address, "GET", page, &patron, "");
+        assert!(page.contains("would have cost"), "{page}");
+        assert!(page.contains("45"), "{page}");
+    }
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert!(account.contains("href=\"/conta/cartao\""), "{account}");
+    drop(server);
+
+    // Six digits are no EAN-13: the number shows without a code.
+    let ean = OptionName::declared("ean13").unwrap();
+    choose_value(
+        data.path(),
+        ChoiceKey::VirtualCardCode,
+        ChoiceValue::Option(ean),
+    );
+    let (_server, address) = start(data.path());
+    let patron = signed_in(address, "000001");
+    let card = request(address, "GET", "/conta/cartao", &patron, "");
+    assert!(!card.contains("card-code"), "{card}");
+    assert!(
+        card.contains("Show the number at the desk") && card.contains("000001"),
+        "{card}"
+    );
 }

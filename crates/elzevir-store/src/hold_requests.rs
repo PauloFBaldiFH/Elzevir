@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `hold_requests`: one request with a hold in the queue of each edition of a Work
+//! (docs/specs/circulation/any-edition.md).
+
+use std::collections::HashMap;
+
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::hold_requests::{AnyEditionHeld, AnyEditionHold, EditionHeld, EditionRemoval};
+use elzevir_app::holds::{HoldChannel, HoldId, HoldRefused};
+use elzevir_app::undo_checkout::{FilledHold, FilledRequest};
+use elzevir_domain::any_edition::{Edition, editions_that_serve};
+use elzevir_domain::catalog::{InstanceId, Money, WorkId};
+use elzevir_domain::hold::{HoldTarget, RequestId};
+use elzevir_domain::hold_fee::{HoldFeeDue, request_fee};
+use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
+use rusqlite::{Connection, OptionalExtension as _, params};
+
+use crate::hold_fees::{charge, title_queue};
+use crate::holds::{EditionFees, NewHold, day_and_note, fix_priority, insert, rules_answer};
+use crate::{CommandFailed, StoreError};
+
+type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
+
+fn refused(refusal: HoldRefused) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Hold(refusal)))
+}
+
+fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+    StoreError::from(error).into()
+}
+
+/// Whether another hold of the request of `h` is set aside, so no Item answers this one
+/// (item 7).
+///
+/// Koha: `Koha::Holds->filter_by_found` with `skip_non_target_holds_query`.
+macro_rules! other_set_aside {
+    () => {
+        "EXISTS (SELECT 1 FROM holds other WHERE other.request_id = h.request_id
+                 AND other.id <> h.id AND other.found IS NOT NULL)"
+    };
+}
+pub(crate) use other_set_aside;
+
+/// Adds the request a hold belongs to; a hold placed before belongs to none.
+pub(crate) fn add_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('holds') WHERE name = 'request_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(
+            "ALTER TABLE holds ADD COLUMN request_id INTEGER REFERENCES hold_requests (id);",
+        )?;
+    }
+    connection.execute_batch(
+        "CREATE INDEX IF NOT EXISTS holds_by_request ON holds (request_id)
+             WHERE request_id IS NOT NULL;",
+    )
+}
+
+/// The editions of `work`, the most recent last, with whether each is a serial or comes in
+/// parts (item 2). Whether the patron may hold each is asked apart.
+fn editions(connection: &Connection, work: WorkId) -> rusqlite::Result<Vec<Edition>> {
+    connection
+        .prepare_cached(
+            "SELECT n.id, n.opac_hidden = 0,
+                    EXISTS (SELECT 1 FROM subscriptions s WHERE s.instance_id = n.id)
+                    OR EXISTS (SELECT 1 FROM statements s
+                               JOIN ontology_names p ON p.id = s.property
+                               JOIN lc_concepts c ON c.id = s.concept
+                               WHERE s.subject_kind = 3 AND s.subject_id = n.id
+                                 AND s.parent IS NULL AND p.name = 'issuance'
+                                 AND c.code = 'serl'),
+                    EXISTS (SELECT 1 FROM items i JOIN item_issues u ON u.item_id = i.id
+                            WHERE i.instance_id = n.id AND trim(coalesce(u.enumeration, '')) <> '')
+                    OR EXISTS (SELECT 1 FROM statements s
+                               JOIN ontology_names p ON p.id = s.property
+                               JOIN lc_concepts c ON c.id = s.concept
+                               WHERE s.subject_kind = 3 AND s.subject_id = n.id
+                                 AND s.parent IS NULL AND p.name = 'issuance'
+                                 AND c.code = 'mulm')
+                    OR EXISTS (SELECT 1 FROM statements t
+                               JOIN ontology_names tp ON tp.id = t.property
+                               JOIN statements s ON s.parent = t.id
+                               JOIN ontology_names p ON p.id = s.property
+                               WHERE t.subject_kind = 3 AND t.subject_id = n.id
+                                 AND t.parent IS NULL AND tp.name = 'title'
+                                 AND p.name IN ('partNumber', 'partName'))
+             FROM instances n WHERE n.work_id = ?1 ORDER BY n.id",
+        )?
+        .query_map([work.0], |row| {
+            Ok(Edition {
+                instance: InstanceId(row.get(0)?),
+                seen: row.get(1)?,
+                serial: row.get(2)?,
+                in_parts: row.get(3)?,
+                holdable: Ok(()),
+            })
+        })?
+        .collect()
+}
+
+/// Applies `circ.hold_any_edition`: every edition is checked before anything is written, and
+/// each hold goes to the end of its queue (items 2 to 5).
+///
+/// Koha: `Koha::Patron::create_hold_group`, which ties holds already placed.
+pub(crate) fn hold_any_edition(
+    connection: &Connection,
+    asked: &AnyEditionHold,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let (placer, channel) = if asked.by_patron {
+        (HoldPlacer::Patron, HoldChannel::Patron)
+    } else {
+        (HoldPlacer::Staff, HoldChannel::Staff)
+    };
+    let on = |instance| NewHold {
+        patron: asked.patron,
+        instance,
+        target: HoldTarget::Record,
+        pickup: asked.pickup,
+        placer,
+        days: Some((asked.from, asked.until)),
+        note: asked.note.as_deref(),
+        exception: None,
+        at: &asked.at,
+    };
+    let mut editions = editions(connection, asked.work).map_err(storage)?;
+    let mut fees = HashMap::new();
+    for edition in editions.iter_mut().filter(|edition| edition.seen) {
+        let (answer, of_items) = rules_answer(connection, &on(edition.instance), policy)?;
+        edition.holdable = answer;
+        fees.insert(edition.instance.0, of_items);
+    }
+    // The days and the note are the request's: they are read once, for every edition.
+    let start = day_and_note(&on(InstanceId(0)), policy).map_err(refused)?;
+    let editions = editions_that_serve(&editions)
+        .map_err(|refusal| refused(HoldRefused::AnyEdition(refusal)))?;
+    connection
+        .execute(
+            "INSERT INTO hold_requests (work_id, placed_on) VALUES (?1, ?2)",
+            params![asked.work.0, asked.at.date().to_string()],
+        )
+        .map_err(storage)?;
+    let request = RequestId(connection.last_insert_rowid());
+    let fee = charge_once(connection, &editions.serving, (&fees, on), policy).map_err(storage)?;
+    let mut holds = Vec::with_capacity(editions.serving.len());
+    for instance in editions.serving {
+        let queued = insert(
+            connection,
+            &on(instance),
+            (channel, start.clone(), Some(request)),
+            policy,
+        )
+        .map_err(storage)?;
+        holds.push(EditionHeld {
+            instance,
+            hold: queued.hold,
+            priority: queued.priority,
+        });
+    }
+    // One message for one request, by the title of its first edition.
+    if let Some(first) = holds.first() {
+        crate::hold_placed_notices::queue(connection, first.hold.0, &asked.at, policy)
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(CirculationOutput::AnyEditionHeld(
+        AnyEditionHeld {
+            request,
+            holds,
+            left_out: editions.left_out,
+            fee,
+        },
+    )))
+}
+
+/// Charges the one fee of a request on the editions `serving`, by the title of the first, when
+/// it is paid now. An edition that joins later costs nothing (item 5a).
+fn charge_once<'a>(
+    connection: &Connection,
+    serving: &[InstanceId],
+    (fees, on): (
+        &HashMap<i64, EditionFees>,
+        impl Fn(InstanceId) -> NewHold<'a>,
+    ),
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<(HoldFeeDue, Money)>> {
+    let mut editions = Vec::with_capacity(serving.len());
+    for instance in serving {
+        let of_items = fees
+            .get(&instance.0)
+            .map(|edition| edition.fees.clone())
+            .unwrap_or_default();
+        let queue = title_queue(connection, on(*instance).patron, instance.0)?;
+        editions.push((queue, of_items));
+    }
+    let ways = (policy.hold_fee_mode().value, policy.title_hold_fee().value);
+    let fee = request_fee(ways, &editions);
+    let first = serving
+        .first()
+        .and_then(|instance| Some((*instance, fees.get(&instance.0)?)));
+    if let (Some((HoldFeeDue::Now, amount)), Some((instance, edition))) = (fee, first) {
+        charge(connection, &on(instance), (amount, edition.home))?;
+    }
+    Ok(fee)
+}
+
+/// The request of `hold`, when it belongs to one.
+fn request_of(connection: &Connection, hold: i64) -> rusqlite::Result<Option<RequestId>> {
+    connection
+        .prepare_cached("SELECT request_id FROM holds WHERE id = ?1")?
+        .query_row([hold], |row| row.get::<_, Option<i64>>(0))
+        .optional()
+        .map(|found| found.flatten().map(RequestId))
+}
+
+/// The holds of `request` but `hold`, each with its edition.
+fn others(
+    connection: &Connection,
+    request: RequestId,
+    hold: i64,
+) -> rusqlite::Result<Vec<(HoldId, InstanceId)>> {
+    connection
+        .prepare_cached(
+            "SELECT id, instance_id FROM holds WHERE request_id = ?1 AND id <> ?2 ORDER BY id",
+        )?
+        .query_map([request.0, hold], |row| {
+            Ok((HoldId(row.get(0)?), InstanceId(row.get(1)?)))
+        })?
+        .collect()
+}
+
+/// Every hold of the request of `hold`, with its edition and the Item it is on; `hold` alone
+/// when it belongs to none.
+pub(crate) fn whole_request(
+    connection: &Connection,
+    hold: HoldId,
+) -> rusqlite::Result<Vec<(InstanceId, Option<i64>)>> {
+    connection
+        .prepare_cached(
+            "SELECT instance_id, item_id FROM holds
+             WHERE id = ?1 OR request_id = (SELECT request_id FROM holds WHERE id = ?1)
+             ORDER BY id",
+        )?
+        .query_map([hold.0], |row| Ok((InstanceId(row.get(0)?), row.get(1)?)))?
+        .collect()
+}
+
+/// Whether another hold of the same request is set aside.
+pub(crate) fn passed_over(connection: &Connection, hold: HoldId) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached(concat!(
+            "SELECT EXISTS (SELECT 1 FROM holds h WHERE h.id = ?1 AND ",
+            other_set_aside!(),
+            ")"
+        ))?
+        .query_row([hold.0], |row| row.get(0))
+}
+
+fn delete_hold(connection: &Connection, hold: i64) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached("DELETE FROM holds WHERE id = ?1")?
+        .execute([hold])
+        .map(drop)
+}
+
+/// Deletes `hold`, whose end is already written, and the rest of its request with it: they
+/// leave no line of their own (items 13 to 15). What they were is given back, for a checkout
+/// to be undone.
+pub(crate) fn close(
+    connection: &Connection,
+    hold: HoldId,
+) -> rusqlite::Result<Option<FilledRequest>> {
+    let request = request_of(connection, hold.0)?;
+    delete_hold(connection, hold.0)?;
+    let Some(request) = request else {
+        return Ok(None);
+    };
+    let (work, placed_on) = connection
+        .prepare_cached("SELECT work_id, placed_on FROM hold_requests WHERE id = ?1")?
+        .query_row([request.0], |row| {
+            Ok((row.get::<_, Option<i64>>(0)?.map(WorkId), row.get(1)?))
+        })?;
+    let taken_out = connection
+        .prepare_cached(
+            "SELECT instance_id FROM hold_request_exclusions WHERE request_id = ?1
+             ORDER BY instance_id",
+        )?
+        .query_map([request.0], |row| row.get(0).map(InstanceId))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut ended = Vec::new();
+    for (other, instance) in others(connection, request, hold.0)? {
+        ended.push(crate::undo_checkout::whole_hold(connection, other)?);
+        delete_hold(connection, other.0)?;
+        fix_priority(connection, instance.0)?;
+    }
+    connection
+        .prepare_cached("DELETE FROM hold_requests WHERE id = ?1")?
+        .execute([request.0])?;
+    Ok(Some(FilledRequest {
+        work,
+        placed_on,
+        others: ended,
+        taken_out,
+    }))
+}
+
+/// Takes `hold` out of its request with no line among the ended holds, and lets the request
+/// of one edition become an ordinary hold (item 14); `false` when it belongs to none.
+pub(crate) fn take_out(connection: &Connection, hold: HoldId) -> rusqlite::Result<bool> {
+    let Some(request) = request_of(connection, hold.0)? else {
+        return Ok(false);
+    };
+    let instance: i64 = connection
+        .prepare_cached("SELECT instance_id FROM holds WHERE id = ?1")?
+        .query_row([hold.0], |row| row.get(0))?;
+    delete_hold(connection, hold.0)?;
+    fix_priority(connection, instance)?;
+    if others(connection, request, hold.0)?.len() < 2 {
+        dissolve(connection, request)?;
+    }
+    Ok(true)
+}
+
+/// Lets go the holds of `request`: each is an ordinary hold from now on.
+fn dissolve(connection: &Connection, request: RequestId) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached("UPDATE holds SET request_id = NULL WHERE request_id = ?1")?
+        .execute([request.0])?;
+    connection
+        .prepare_cached("DELETE FROM hold_requests WHERE id = ?1")?
+        .execute([request.0])
+        .map(drop)
+}
+
+/// Keeps `instance` out of `request` from now on.
+fn exclude(
+    connection: &Connection,
+    request: RequestId,
+    instance: InstanceId,
+) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(
+            "INSERT OR IGNORE INTO hold_request_exclusions (request_id, instance_id)
+             SELECT ?1, id FROM instances WHERE id = ?2",
+        )?
+        .execute([request.0, instance.0])
+        .map(drop)
+}
+
+/// Applies `circ.take_edition_out` (item 14). The edition set aside is not taken out: it is
+/// the one the request goes on with, so it is cancelled or picked up.
+pub(crate) fn take_edition_out(connection: &Connection, removal: &EditionRemoval) -> Applied {
+    let (set_aside, instance, request): (bool, i64, Option<i64>) = connection
+        .query_row(
+            "SELECT found IS NOT NULL, instance_id, request_id FROM holds
+             WHERE id = ?1 AND patron_id = ?2",
+            params![removal.hold.0, removal.patron.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(HoldRefused::UnknownHold))?;
+    let Some(request) = request.map(RequestId) else {
+        return Err(refused(HoldRefused::NotInRequest));
+    };
+    if set_aside {
+        return Err(refused(HoldRefused::SetAside));
+    }
+    exclude(connection, request, InstanceId(instance)).map_err(storage)?;
+    take_out(connection, removal.hold).map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::EditionTakenOut))
+}
+
+/// Puts a request back around `hold`, given back when a checkout was undone: each edition at
+/// its place, but those whose record is gone or that the patron holds again since then.
+pub(crate) fn give_back(
+    connection: &Connection,
+    hold: HoldId,
+    request: &FilledRequest,
+    put: impl Fn(&FilledHold) -> rusqlite::Result<HoldId>,
+) -> rusqlite::Result<()> {
+    let mut holds = vec![hold];
+    for other in &request.others {
+        let fits: bool = connection
+            .prepare_cached(
+                "SELECT EXISTS (SELECT 1 FROM instances WHERE id = ?1)
+                    AND NOT EXISTS (SELECT 1 FROM holds WHERE instance_id = ?1 AND patron_id =
+                                        (SELECT patron_id FROM holds WHERE id = ?2))",
+            )?
+            .query_row([other.instance, hold.0], |row| row.get(0))?;
+        if fits {
+            holds.push(put(other)?);
+        }
+    }
+    if holds.len() < 2 {
+        return Ok(());
+    }
+    connection.execute(
+        "INSERT INTO hold_requests (work_id, placed_on)
+         VALUES ((SELECT id FROM works WHERE id = ?1), ?2)",
+        params![request.work.map(|work| work.0), request.placed_on],
+    )?;
+    let request_id = connection.last_insert_rowid();
+    for instance in &request.taken_out {
+        exclude(connection, RequestId(request_id), *instance)?;
+    }
+    for hold in holds {
+        connection
+            .prepare_cached("UPDATE holds SET request_id = ?2 WHERE id = ?1")?
+            .execute([hold.0, request_id])?;
+    }
+    Ok(())
+}

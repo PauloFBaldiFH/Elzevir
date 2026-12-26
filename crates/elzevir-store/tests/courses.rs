@@ -23,6 +23,7 @@ use elzevir_app::items_found::{ItemsAsked, ItemsFoundReader as _};
 use elzevir_app::modules::{ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleUse};
 use elzevir_app::next_shelf::{NextShelf, PublicShelves};
 use elzevir_app::registries::{RegistryChange, RegistryEntry};
+use elzevir_app::self_check::SelfCheck as _;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, Reach, StaffProfiles};
 use elzevir_data::module::Module;
@@ -313,6 +314,19 @@ impl Library {
         let listed = &mut found.first_mut().unwrap().view;
         listed.stand_on(today);
         assert_eq!(listed.location, ours.location);
+        // And so does a self-service terminal that tells the location.
+        let told = self.store.item(&self.ours.1, today).unwrap().unwrap();
+        let name = ours.location.map(|place| {
+            let read = |row: &rusqlite::Row<'_>| row.get::<_, String>(0);
+            self.database()
+                .query_row(
+                    "SELECT name FROM sublocations WHERE id = ?1",
+                    [place.0],
+                    read,
+                )
+                .unwrap()
+        });
+        assert_eq!(told.location, name);
         ours.location
     }
 }

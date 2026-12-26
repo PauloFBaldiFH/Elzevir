@@ -285,6 +285,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("patrons", patrons), ("others", others)];
             return t.get_numbers("choice-preview-catalog-closes", &numbers);
         }
+        Impact::CardsWithoutCode { patrons, all } => {
+            let numbers = [("patrons", patrons), ("all", all)];
+            return t.get_numbers("choice-preview-cards-without-code", &numbers);
+        }
         Impact::MoreWaysToSignIn { emails, id_numbers } => {
             let emails = emails.map(|(own, shared)| {
                 let numbers = [("own", own), ("shared", shared)];
@@ -472,6 +476,9 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::Renewals => rows.opac.renewals.is_some(),
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
+        ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
+        ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
+        ChoiceKey::Savings => rows.opac.savings.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -540,6 +547,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::KeepOnSite => row.keep_on_site.is_some(),
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
+        ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
@@ -564,6 +572,11 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::AskPreviousLoan => row.ask_previous_loan.is_some(),
         ChoiceKey::PreviousLoanDays => row.previous_loan_days.is_some(),
         ChoiceKey::YoungerThanAudience => row.younger_than_audience.is_some(),
+        ChoiceKey::TerminalLendsHeldItems => row.terminal_lends_held_items.is_some(),
+        ChoiceKey::TerminalLendsLentItems => row.terminal_lends_lent_items.is_some(),
+        ChoiceKey::TerminalAsksToCancel => row.terminal_asks_to_cancel.is_some(),
+        ChoiceKey::TerminalTellsMessages => row.terminal_tells_messages.is_some(),
+        ChoiceKey::TerminalTellsLocation => row.terminal_tells_location.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
         ChoiceKey::BlockWithdrawnReturns => row.block_withdrawn_returns.is_some(),
         ChoiceKey::BlockLostReturns => row.block_lost_returns.is_some(),

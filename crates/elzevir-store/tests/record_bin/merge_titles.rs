@@ -126,10 +126,21 @@ fn a_work_goes_into_another_and_comes_back_row_by_row() {
     let (mut library, third) = library();
     let staff = library.merger();
     let full = library.full;
+    library
+        .connection()
+        .execute(
+            "INSERT INTO hold_requests (work_id, placed_on) VALUES (?1, '2026-12-01')",
+            [full.work],
+        )
+        .unwrap();
     let before = both(&mut library);
 
     let merge = library.merging_works(full.other_work, full.work);
     let merged = library.merge_titles(staff, CatalogCommand::MergeWorks(merge));
+    assert_eq!(
+        library.number_of("SELECT work_id FROM hold_requests"),
+        full.other_work
+    );
     assert_eq!(merged.kept, at(EntityKind::Work, full.other_work));
     assert_eq!(merged.above, Some(at(EntityKind::Hub, full.hub)));
     assert_eq!(merged.moved, [at(EntityKind::Instance, full.instance)]);
@@ -488,6 +499,7 @@ const NAMING: &[(&str, &str)] = &[
         "capture_confirmations.work_id",
         "history, which keeps the number",
     ),
+    ("hold_requests.work_id", "moves"),
     (
         "authority_merge_works.work_id",
         "what a merge of authorities changed in it; one that went stays as it is (authority-merge.md, item 58)",

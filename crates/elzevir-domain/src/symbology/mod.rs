@@ -7,8 +7,10 @@
 mod code128;
 mod ean13;
 mod two_of_five;
+mod virtual_card;
 
 pub(crate) use ean13::check_digit as ean13_check_digit;
+pub use virtual_card::{CardCode, CardDrawing};
 
 #[cfg(test)]
 mod tests;

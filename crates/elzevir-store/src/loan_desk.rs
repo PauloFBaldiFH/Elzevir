@@ -515,7 +515,7 @@ impl LoanDesk for ElzevirStore {
                 Ok::<_, rusqlite::Error>(crate::loans::would_lend(
                     c,
                     (request, Some(actor.0)),
-                    &policy,
+                    &policy.at_terminal(),
                 ))
             })
             .map_err(|error| unavailable(&error))?;
@@ -573,6 +573,8 @@ impl LoanDesk for ElzevirStore {
         // Only what a patron may ask for passes without a staff member behind it.
         match command {
             CirculationCommand::PlaceHold(_)
+            | CirculationCommand::HoldAnyEdition(_)
+            | CirculationCommand::TakeEditionOut(_)
             | CirculationCommand::CancelHold(_)
             | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_)

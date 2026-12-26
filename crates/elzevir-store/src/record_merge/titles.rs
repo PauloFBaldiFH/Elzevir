@@ -65,6 +65,13 @@ pub(crate) fn merge_works(tx: &WriteTx<'_>, merge: &WorkMerge) -> Checked<Catalo
         "UPDATE instances SET work_id = ?2 WHERE work_id = ?1 RETURNING id",
         params![absorbed.0, kept.0],
     )?;
+    // The requests for any edition follow the editions (any-edition.md, item 10).
+    connection
+        .execute_cached(
+            "UPDATE hold_requests SET work_id = ?2 WHERE work_id = ?1",
+            params![absorbed.0, kept.0],
+        )
+        .map_err(StoreError::from)?;
     let related = relate_to_kept(tx, kept, absorbed)?;
     let named = name_kept(tx, work(kept), work(absorbed))?;
     let emptied = left_empty(

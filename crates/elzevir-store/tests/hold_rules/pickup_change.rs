@@ -462,3 +462,85 @@ fn the_preview_counts_the_holds_patrons_may_move() {
     branches.allow("suspended");
     assert_eq!(impact(""), counted(1, 0));
 }
+
+/// Item 12 of docs/specs/circulation/any-edition.md: one pickup branch for every edition.
+#[test]
+fn a_request_for_any_edition_moves_whole_to_a_branch_that_serves_every_edition() {
+    let library = Branches::new();
+    let other = record(&library.library.store, "Dom Casmurro, 2019");
+    let work: i64 = library
+        .db()
+        .query_row(
+            "UPDATE instances SET work_id = (SELECT work_id FROM instances WHERE id <> ?1)
+             WHERE id = ?1 RETURNING work_id",
+            [other.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    library
+        .db()
+        .execute(
+            "UPDATE items SET instance_id = ?1 WHERE barcode = ?2",
+            params![other.0, ITEM_B],
+        )
+        .unwrap();
+    library.allow("pending");
+    submit(
+        &library.library.store,
+        WriteCommand::Circulation(CirculationCommand::HoldAnyEdition(
+            elzevir_app::hold_requests::AnyEditionHold {
+                patron: library.patron,
+                work: elzevir_domain::catalog::WorkId(work),
+                pickup: A,
+                from: None,
+                until: None,
+                note: None,
+                at: AT.parse().unwrap(),
+                by_patron: true,
+            },
+        )),
+    )
+    .unwrap();
+    let holds = library
+        .library
+        .store
+        .holds(library.patron, date(2026, 11, 20))
+        .unwrap();
+    let [first, second] = holds.as_slice() else {
+        panic!("{holds:?}");
+    };
+    let change = |hold: HoldId, pickup| {
+        submit(
+            &library.library.store,
+            WriteCommand::Circulation(CirculationCommand::ChangeHoldPickup(HoldPickupChange {
+                patron: library.patron,
+                hold,
+                pickup: BranchId(pickup),
+                at: AT.parse().unwrap(),
+            })),
+        )
+    };
+    // The Item of the second edition is at the second branch and may go anywhere; that of
+    // the first may not go there.
+    library.limit(&[(1, 2)]);
+    let refused = change(second.id, 2);
+    assert!(
+        matches!(
+            refused,
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Hold(HoldRefused::Rules(HoldRefusal::PickupNotValid))
+            )))
+        ),
+        "{refused:?}"
+    );
+    change(first.id, 3).unwrap();
+    let pickups: Vec<i64> = library
+        .db()
+        .prepare("SELECT pickup_id FROM holds")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(pickups, [3, 3]);
+}

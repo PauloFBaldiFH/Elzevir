@@ -19,7 +19,7 @@ use crate::patron_reading_history::{AUTHOR, consents};
 const KEPT: &str = "t.patron_id = ?1 AND (?2 IS NULL OR substr(t.ended_at, 1, 10) >= ?2)";
 
 /// Page `page` of the ended holds of `patron`, the latest placed first, or `None` when the
-/// patron is gone, anonymized or does not keep a reading history now (spec, item 75).
+/// patron is gone, anonymized or does not keep a reading history now (spec, item 72a).
 ///
 /// Koha: `opac/opac-holdshistory.pl`, ordered by `reservedate`.
 pub(crate) fn page(

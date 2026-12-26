@@ -2226,6 +2226,23 @@ fn what_the_staff_and_the_public_reported_stays_when_the_migrations_run_again() 
     assert_eq!(kept, ("patrons".to_owned(), 1));
 }
 
+#[test]
+fn the_requests_for_any_edition_stay_when_their_migration_runs_again() {
+    let requests = run_twice(
+        HOLD_REQUESTS_VERSION,
+        "INSERT INTO hold_requests (placed_on) VALUES ('2026-12-24');",
+    );
+    let kept: (i64, i64) = requests
+        .query_row(
+            "SELECT (SELECT count(*) FROM hold_requests),
+                    (SELECT count(*) FROM holds WHERE request_id IS NULL)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(kept, (1, 0));
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.

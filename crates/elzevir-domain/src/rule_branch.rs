@@ -205,6 +205,23 @@ impl LoanRules {
 }
 
 impl HoldRules {
+    /// Koha's value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Patron => "PatronLibrary",
+            Self::ItemHome => "ItemHomeLibrary",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::Patron, Self::ItemHome]
+            .into_iter()
+            .find(|rules| rules.koha_name() == name)
+    }
+
     /// The branch whose rules decide a hold of a patron of `patron` on an Item of `home`.
     ///
     /// Koha: `Koha::Policy::Holds::holds_control_library`.

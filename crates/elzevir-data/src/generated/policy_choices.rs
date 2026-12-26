@@ -278,6 +278,35 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.branches.hold_rules_of`.
+const HOLD_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.hold_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_rules_of",
+    value: ChoiceType::Options {
+        values: &["PatronLibrary", "ItemHomeLibrary"],
+        koha_default: "PatronLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ReservesControlBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-hold-rules-of",
+    search_words: "choice-hold-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.branches.item_branch`.
 const ITEM_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.item_branch",
@@ -3505,6 +3534,116 @@ const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.terminals.terminal_asks_to_cancel`.
+const TERMINAL_ASKS_TO_CANCEL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_asks_to_cancel",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_asks_to_cancel",
+    value: ChoiceType::Options {
+        values: &["no", "set_aside"],
+        koha_default: "no",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldCancellationRequestSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-asks-to-cancel",
+    search_words: "choice-terminal-asks-to-cancel-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_lends_held_items`.
+const TERMINAL_LENDS_HELD_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_lends_held_items",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_lends_held_items",
+    value: ChoiceType::Options {
+        values: &["none", "queue", "all"],
+        koha_default: "none",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowItemsOnHoldCheckoutSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-lends-held-items",
+    search_words: "choice-terminal-lends-held-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_lends_lent_items`.
+const TERMINAL_LENDS_LENT_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_lends_lent_items",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_lends_lent_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowItemsOnLoanCheckoutSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-lends-lent-items",
+    search_words: "choice-terminal-lends-lent-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_tells_location`.
+const TERMINAL_TELLS_LOCATION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_tells_location",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_tells_location",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UseLocationAsAQInSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-tells-location",
+    search_words: "choice-terminal-tells-location-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_tells_messages`.
+const TERMINAL_TELLS_MESSAGES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_tells_messages",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_tells_messages",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SIP2AddOpacMessagesToScreenMessage"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-tells-messages",
+    search_words: "choice-terminal-tells-messages-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
 /// `opac.account.approve_details`.
 const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     key: "opac.account.approve_details",
@@ -3607,6 +3746,29 @@ const RENEWALS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.account.savings`.
+const SAVINGS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.savings",
+    domain: ChoiceDomain::Opac,
+    column: "savings",
+    value: ChoiceType::OptionSet {
+        values: &["user", "checkouthistory", "summary"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACShowSavings"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-savings",
+    search_words: "choice-savings-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.sign_in_with`.
 const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
     key: "opac.account.sign_in_with",
@@ -3633,6 +3795,64 @@ const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `opac.account.virtual_card`.
+const VIRTUAL_CARD: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.virtual_card",
+    domain: ChoiceDomain::Opac,
+    column: "virtual_card",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACVirtualCard"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-virtual-card",
+    search_words: "choice-virtual-card-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.virtual_card_code`.
+const VIRTUAL_CARD_CODE: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.virtual_card_code",
+    domain: ChoiceDomain::Opac,
+    column: "virtual_card_code",
+    value: ChoiceType::Options {
+        values: &[
+            "code39",
+            "code128",
+            "ean13",
+            "upca",
+            "upce",
+            "ean8",
+            "itf14",
+            "qrcode",
+            "matrix2of5",
+            "industrial2of5",
+            "iata2of5",
+            "coop2of5",
+        ],
+        koha_default: "code39",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACVirtualCardBarcode"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-virtual-card-code",
+    search_words: "choice-virtual-card-code-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
 };
 
 /// `opac.portal.maintenance`.
@@ -4094,6 +4314,8 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.branches.hold_rules_of`.
+    HoldRulesOf,
     /// `circulation.branches.item_branch`.
     ItemBranch,
     /// `circulation.branches.loan_rules_of`.
@@ -4380,6 +4602,16 @@ pub enum ChoiceKey {
     CleanUpReturnClaimsDays,
     /// `circulation.service.service_idle`.
     ServiceIdle,
+    /// `circulation.terminals.terminal_asks_to_cancel`.
+    TerminalAsksToCancel,
+    /// `circulation.terminals.terminal_lends_held_items`.
+    TerminalLendsHeldItems,
+    /// `circulation.terminals.terminal_lends_lent_items`.
+    TerminalLendsLentItems,
+    /// `circulation.terminals.terminal_tells_location`.
+    TerminalTellsLocation,
+    /// `circulation.terminals.terminal_tells_messages`.
+    TerminalTellsMessages,
     /// `opac.account.approve_details`.
     ApproveDetails,
     /// `opac.account.hold_requests`.
@@ -4390,8 +4622,14 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.account.renewals`.
     Renewals,
+    /// `opac.account.savings`.
+    Savings,
     /// `opac.account.sign_in_with`.
     SignInWith,
+    /// `opac.account.virtual_card`.
+    VirtualCard,
+    /// `opac.account.virtual_card_code`.
+    VirtualCardCode,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4436,10 +4674,11 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 172] = [
+    pub const ALL: [Self; 181] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
         Self::DifferenceClosedAlone,
@@ -4583,12 +4822,20 @@ impl ChoiceKey {
         Self::ClaimReturnedWarningThreshold,
         Self::CleanUpReturnClaimsDays,
         Self::ServiceIdle,
+        Self::TerminalAsksToCancel,
+        Self::TerminalLendsHeldItems,
+        Self::TerminalLendsLentItems,
+        Self::TerminalTellsLocation,
+        Self::TerminalTellsMessages,
         Self::ApproveDetails,
         Self::HoldRequests,
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Renewals,
+        Self::Savings,
         Self::SignInWith,
+        Self::VirtualCard,
+        Self::VirtualCardCode,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -4619,6 +4866,7 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
@@ -4764,12 +5012,20 @@ impl ChoiceKey {
             Self::ClaimReturnedWarningThreshold => &CLAIM_RETURNED_WARNING_THRESHOLD,
             Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
             Self::ServiceIdle => &SERVICE_IDLE,
+            Self::TerminalAsksToCancel => &TERMINAL_ASKS_TO_CANCEL,
+            Self::TerminalLendsHeldItems => &TERMINAL_LENDS_HELD_ITEMS,
+            Self::TerminalLendsLentItems => &TERMINAL_LENDS_LENT_ITEMS,
+            Self::TerminalTellsLocation => &TERMINAL_TELLS_LOCATION,
+            Self::TerminalTellsMessages => &TERMINAL_TELLS_MESSAGES,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::HoldRequests => &HOLD_REQUESTS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Renewals => &RENEWALS,
+            Self::Savings => &SAVINGS,
             Self::SignInWith => &SIGN_IN_WITH,
+            Self::VirtualCard => &VIRTUAL_CARD,
+            Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,

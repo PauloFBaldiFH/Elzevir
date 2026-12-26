@@ -12,12 +12,13 @@ use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::checkout::TerminalHeldItems;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
-use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
@@ -38,9 +39,10 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{ItemBranch, LoanRules};
+use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -603,6 +605,14 @@ pub enum Impact {
         /// How many have none.
         others: u64,
     },
+    /// Drawing the code of the card in another kind: how many card numbers it cannot carry
+    /// (docs/specs/opac/virtual-card.md, item 7).
+    CardsWithoutCode {
+        /// The patrons whose number does not fit.
+        patrons: u64,
+        /// Every patron with a card.
+        all: u64,
+    },
     /// Taking the e-mail or the ID number at the sign-in: the patrons it would serve
     /// (docs/specs/opac/patron-account.md, item 5a).
     MoreWaysToSignIn {
@@ -772,6 +782,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
+        ChoiceKey::VirtualCard => boolean(policies.opac.virtual_card()),
+        ChoiceKey::VirtualCardCode => {
+            named_by(policies.opac.virtual_card_code(), CardCode::koha_name)
+        }
+        ChoiceKey::Savings => {
+            let pages = policies.opac.savings();
+            set_of(pages.value.names(), pages.source)
+        }
         ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
@@ -827,6 +845,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::YoungerThanAudience => {
             named_by(policy.younger_than_audience(), YoungerThanAudience::name)
         }
+        ChoiceKey::TerminalLendsHeldItems => {
+            named_by(policy.terminal_lends_held_items(), TerminalHeldItems::name)
+        }
+        ChoiceKey::TerminalLendsLentItems => boolean(policy.terminal_lends_lent_items()),
+        ChoiceKey::TerminalAsksToCancel => {
+            named_by(policy.terminal_asks_to_cancel(), TerminalCancellation::name)
+        }
+        ChoiceKey::TerminalTellsMessages => boolean(policy.terminal_tells_messages()),
+        ChoiceKey::TerminalTellsLocation => boolean(policy.terminal_tells_location()),
         ChoiceKey::OverduesBlockCheckout => named_by(
             policy.overdues_block_checkout(),
             OverduesBlockCheckout::koha_name,
@@ -870,6 +897,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::KeepOnSite => boolean(policy.keep_on_site()),
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
+        ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),

@@ -59,6 +59,10 @@ pub enum CirculationCommand {
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
+    /// The same checkout asked by a self-service terminal, whose own choices say what happens
+    /// with an Item held for or lent to someone else (docs/specs/circulation/sip2.md, items
+    /// 44 and 45).
+    CheckoutAtTerminal(CheckoutRequest),
     /// Undoes a checkout made by mistake (docs/specs/circulation/checkout.md, items 38 to
     /// 43).
     UndoCheckout(Box<UndoCheckout>),
@@ -120,6 +124,10 @@ pub enum CirculationCommand {
     ChangeNoRenewal(crate::no_renewal::NoRenewalChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
+    /// Holds any edition of a Work (docs/specs/circulation/any-edition.md).
+    HoldAnyEdition(crate::hold_requests::AnyEditionHold),
+    /// Takes one edition out of such a request (any-edition.md, item 14).
+    TakeEditionOut(crate::hold_requests::EditionRemoval),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
     /// Records that a patron asks to cancel their hold waiting for pickup
@@ -322,7 +330,7 @@ impl CirculationCommand {
     #[must_use]
     pub const fn desk(&self) -> Option<BranchId> {
         match self {
-            Self::Checkout(request) => Some(request.desk),
+            Self::Checkout(request) | Self::CheckoutAtTerminal(request) => Some(request.desk),
             Self::UndoCheckout(undo) => Some(undo.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
@@ -360,7 +368,7 @@ impl CirculationCommand {
             Self::SetRules(_) => "circ.set_rules",
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
-            Self::Checkout(_) => "circ.checkout",
+            Self::Checkout(_) | Self::CheckoutAtTerminal(_) => "circ.checkout",
             Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
@@ -393,6 +401,8 @@ impl CirculationCommand {
             Self::ChangeNoRenewal(_) => "circ.change_no_renewal",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
+            Self::HoldAnyEdition(_) => "circ.hold_any_edition",
+            Self::TakeEditionOut(_) => "circ.take_edition_out",
             Self::CancelHold(_) => "circ.cancel_hold",
             Self::RequestHoldCancellation(_) => "circ.request_hold_cancellation",
             Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
@@ -660,6 +670,10 @@ pub enum CirculationOutput {
     },
     /// A status name was set or removed.
     StatusNameChanged,
+    /// Any edition of a Work was held.
+    AnyEditionHeld(crate::hold_requests::AnyEditionHeld),
+    /// An edition left its request.
+    EditionTakenOut,
     /// A hold was suspended or resumed.
     HoldSuspensionChanged,
     /// A hold is picked up at the branch its patron asked for.

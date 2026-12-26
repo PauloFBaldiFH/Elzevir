@@ -74,7 +74,12 @@ async fn page(
     let shown = ask.clone();
     let read = tokio::task::spawn_blocking(move || accounts.reading_history(patron, ask)).await;
     match read {
-        Ok(Ok(Some(history))) => no_store(render(&view(&state.inner.i18n, &history, &shown, days))),
+        Ok(Ok(Some(history))) => {
+            let savings =
+                crate::opac_virtual_card::savings(&state, patron, |pages| pages.history).await;
+            let page = view(&state.inner.i18n, &history, &shown, days);
+            no_store(render(&OpacReadingHistory { savings, ..page }))
+        }
         // No consent now, or the patron is gone: as any address the OPAC does not have.
         Ok(Ok(None)) => no_store(crate::opac::not_found(&state)),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -179,6 +184,7 @@ fn view<'a>(
         ),
         retention: days
             .map(|days| t.get_numbers("opac-history-retention", &[("days", u64::from(days))])),
+        savings: None,
         orders: [
             (HistoryOrder::Returned, "opac-history-order-date"),
             (HistoryOrder::Title, "opac-history-order-title"),

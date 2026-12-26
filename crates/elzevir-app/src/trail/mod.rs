@@ -965,14 +965,16 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     match circulation {
-        CirculationCommand::Checkout(request) => What::Done {
-            kind: entry.kind.clone(),
-            barcode: Some(request.barcode.clone()),
-            patron: Some(request.patron.0),
-            exception: request.exception.clone(),
-            // An on-site loan ends today whatever the field said.
-            chosen_due: request.chosen_due.filter(|_| !request.on_site),
-        },
+        CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
+            What::Done {
+                kind: entry.kind.clone(),
+                barcode: Some(request.barcode.clone()),
+                patron: Some(request.patron.0),
+                exception: request.exception.clone(),
+                // An on-site loan ends today whatever the field said.
+                chosen_due: request.chosen_due.filter(|_| !request.on_site),
+            }
+        }
         CirculationCommand::UndoCheckout(request) => What::Done {
             kind: entry.kind.clone(),
             barcode: Some(request.barcode.clone()),
@@ -1001,6 +1003,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             chosen_due: None,
         },
+        CirculationCommand::HoldAnyEdition(asked) => named(None, Some(asked.patron.0)),
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,

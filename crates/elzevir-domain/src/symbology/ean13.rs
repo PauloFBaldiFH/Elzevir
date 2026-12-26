@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! EAN-13 (docs/specs/catalog/labels.md, item 43): 12 digits and their check digit, or 13
-//! digits whose check digit is right.
+//! digits whose check digit is right. With it, the shorter codes of the same family that a
+//! virtual card may use (docs/specs/opac/virtual-card.md, item 4).
 
 use super::{Symbol, SymbolRefusal};
 
@@ -77,8 +78,61 @@ fn modules(all: &[u8]) -> Vec<bool> {
     modules
 }
 
+/// The modules of the digit in set A, whose complement is set C.
+fn set_a(digit: u8) -> [bool; 7] {
+    SET_A
+        .get(usize::from(digit))
+        .map_or([false; 7], |pattern| pattern.map(|bit| bit == b'1'))
+}
+
+/// The modules of the 12 digits of a UPC-A: the EAN-13 with a zero before.
+pub(super) fn upc_a(digits: &[u8]) -> Vec<bool> {
+    let mut all = vec![0];
+    all.extend(digits);
+    modules(&all)
+}
+
+/// The modules of the 8 digits of an EAN-8.
+pub(super) fn eight(digits: &[u8]) -> Vec<bool> {
+    let mut modules = vec![true, false, true];
+    modules.extend(digits.iter().take(4).flat_map(|digit| set_a(*digit)));
+    modules.extend([false, true, false, true, false]);
+    let right = digits.iter().skip(4).flat_map(|digit| set_a(*digit));
+    modules.extend(right.map(|module| !module));
+    modules.extend([true, false, true]);
+    modules
+}
+
+/// For each check digit, which of the six digits of a UPC-E of system 0 use set B; system 1
+/// uses the other set of each.
+const UPC_E_PARITY: [&[u8; 6]; 10] = [
+    b"BBBAAA", b"BBABAA", b"BBAABA", b"BBAAAB", b"BABBAA", b"BAABBA", b"BAAABB", b"BABABA",
+    b"BABAAB", b"BAABAB",
+];
+
+/// The modules of the 8 digits of a UPC-E: the number system, six digits and the check digit.
+pub(super) fn upc_e(digits: &[u8]) -> Vec<bool> {
+    let system = digits.first().copied().unwrap_or(0);
+    let check = digits.last().copied().unwrap_or(0);
+    let parity = UPC_E_PARITY
+        .get(usize::from(check))
+        .copied()
+        .unwrap_or(&[b'A'; 6]);
+    let mut modules = vec![true, false, true];
+    for (digit, set) in digits.iter().skip(1).zip(parity) {
+        let a = set_a(*digit);
+        if (*set == b'B') == (system == 0) {
+            modules.extend(a.iter().rev().map(|module| !module));
+        } else {
+            modules.extend(a);
+        }
+    }
+    modules.extend([false, true, false, true, false, true]);
+    modules
+}
+
 /// The widths of the runs of `modules`, which start with a bar.
-fn runs(modules: &[bool]) -> Vec<u8> {
+pub(super) fn runs(modules: &[bool]) -> Vec<u8> {
     let mut widths: Vec<u8> = Vec::new();
     let mut previous = None;
     for module in modules {

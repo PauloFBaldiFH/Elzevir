@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_app::description::concept;
+use elzevir_domain::catalog::SubjectKind;
+use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 use rusqlite::{Connection, params};
 
 use super::*;
+use crate::statements::{read_description, store_description};
 
 #[test]
 fn migrations_6_and_7_read_notes_and_audience_from_the_source_record() {

@@ -1,4 +1,4 @@
--- Undo migration 409 (what a course says of each period, and who works with it).
+-- Undo migration 413 (what a course says of each period, and who works with it).
 DELETE FROM staff_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
 DELETE FROM staff_profile_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
 DROP TABLE course_instructors;
@@ -8,6 +8,22 @@ ALTER TABLE course_offerings DROP COLUMN staff_note;
 ALTER TABLE course_offerings DROP COLUMN places;
 ALTER TABLE course_offerings DROP COLUMN class;
 ALTER TABLE course_offerings DROP COLUMN term;
+-- Undo migration 412 (the virtual card and the savings: the columns go with
+-- `opac_account_settings`, below).
+-- Undo migration 411 (the choices about the self-service terminals).
+ALTER TABLE circulation_settings DROP COLUMN terminal_lends_held_items;
+ALTER TABLE circulation_settings DROP COLUMN terminal_lends_lent_items;
+ALTER TABLE circulation_settings DROP COLUMN terminal_asks_to_cancel;
+ALTER TABLE circulation_settings DROP COLUMN terminal_tells_messages;
+ALTER TABLE circulation_settings DROP COLUMN terminal_tells_location;
+-- Undo migration 410 (the requests for any edition of a Work: each hold becomes an ordinary
+-- one).
+DROP INDEX holds_by_request;
+ALTER TABLE holds DROP COLUMN request_id;
+DROP TABLE hold_request_exclusions;
+DROP TABLE hold_requests;
+-- Undo migration 409 (whose rules decide a hold).
+ALTER TABLE circulation_settings DROP COLUMN hold_rules_of;
 -- Undo migration 408 (the courses and what they change about an Item).
 DROP TABLE course_item_rules;
 DROP TABLE course_offerings;

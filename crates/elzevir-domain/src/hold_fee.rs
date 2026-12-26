@@ -5,9 +5,9 @@
 use elzevir_data::RuleKind;
 
 use crate::account::rule_money;
-use crate::catalog::{ItemId, Money, PolicyId};
+use crate::catalog::{ItemId, Money};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
-use crate::hold::{HoldPatron, HoldRequestFacts, HoldTarget, may_answer};
+use crate::hold::{HoldItem, HoldPatron, HoldRequestFacts, HoldTarget, may_answer};
 
 /// When a hold is charged (Koha: `HoldFeeMode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,22 +91,21 @@ impl TitleHoldFee {
     }
 }
 
-/// The amount of the rule of `kind` for this patron and a circulation policy, at the
-/// patron's branch; none is no fee, and so is an amount below zero.
+/// The amount of the rule of `kind` for this patron and Item, at the branch whose rules decide
+/// the patron's holds; none is no fee, and so is an amount below zero.
 ///
-/// Koha: `Koha::Item::holds_fee`, `Koha::CirculationRules::get_effective_expire_reserves_charge`
-/// (`ReservesControlBranch` `PatronLibrary`).
+/// Koha: `Koha::Item::holds_fee`, `Koha::CirculationRules::get_effective_expire_reserves_charge`.
 #[must_use]
 pub fn rule_fee(
     rules: &[CirculationRule],
     kind: RuleKind,
     patron: &HoldPatron,
-    policy: PolicyId,
+    item: &HoldItem,
 ) -> Option<Money> {
     let scope = RuleScopeKey {
-        branch: Some(patron.branch),
+        branch: Some(patron.rules_branch(item)),
         category: Some(patron.category),
-        policy: Some(policy),
+        policy: Some(item.policy),
     };
     effective_rule(rules, kind, &scope)
         .and_then(|rule| rule_money(&rule.value))
@@ -125,24 +124,30 @@ pub fn hold_fee(
     title: TitleHoldFee,
 ) -> Option<Money> {
     let of_item =
-        |policy| rule_fee(facts.rules, RuleKind::HoldFee, facts.patron, policy).unwrap_or(Money(0));
+        |item| rule_fee(facts.rules, RuleKind::HoldFee, facts.patron, item).unwrap_or(Money(0));
     let fee = match target {
         HoldTarget::Item(id) => facts
             .items
             .iter()
             .find(|shelved| shelved.item.id == id)
-            .map_or(Money(0), |shelved| of_item(shelved.item.policy)),
-        HoldTarget::Record => {
-            let fees: Vec<Money> = facts
-                .items
-                .iter()
-                .filter(|shelved| may_answer(facts, shelved))
-                .map(|shelved| of_item(shelved.item.policy))
-                .collect();
-            title.of(&fees)
-        }
+            .map_or(Money(0), |shelved| of_item(&shelved.item)),
+        HoldTarget::Record => title.of(&title_fees(facts)),
     };
     (fee.0 > 0).then_some(fee)
+}
+
+/// The fees of the Items that may answer a hold on the title; zero for one that has none.
+#[must_use]
+pub fn title_fees(facts: &HoldRequestFacts<'_>) -> Vec<Money> {
+    facts
+        .items
+        .iter()
+        .filter(|shelved| may_answer(facts, shelved))
+        .map(|shelved| {
+            rule_fee(facts.rules, RuleKind::HoldFee, facts.patron, &shelved.item)
+                .unwrap_or(Money(0))
+        })
+        .collect()
 }
 
 /// What the title is like when somebody places a hold on it.
@@ -174,6 +179,27 @@ pub const fn fee_due(moment: HoldFeeMoment, queue: TitleQueue) -> Option<HoldFee
         HoldFeeMoment::Queue if !queue.not_on_loan && queue.others_wait => Some(HoldFeeDue::Now),
         HoldFeeMoment::Queue => None,
     }
+}
+
+/// The one fee of a request for any edition of a Work, and when it is paid: its editions,
+/// each with how its queue is and the fees of its Items, count as one title
+/// (docs/specs/circulation/any-edition.md, item 5a).
+#[must_use]
+pub fn request_fee(
+    (moment, title): (HoldFeeMoment, TitleHoldFee),
+    editions: &[(TitleQueue, Vec<Money>)],
+) -> Option<(HoldFeeDue, Money)> {
+    let queue = TitleQueue {
+        not_on_loan: editions.iter().any(|(queue, _)| queue.not_on_loan),
+        others_wait: editions.iter().any(|(queue, _)| queue.others_wait),
+    };
+    let due = fee_due(moment, queue)?;
+    let fees: Vec<Money> = editions
+        .iter()
+        .flat_map(|(_, fees)| fees.iter().copied())
+        .collect();
+    let fee = title.of(&fees);
+    (fee.0 > 0).then_some((due, fee))
 }
 
 /// What a hold on a title would cost the patron, for the hold form.
@@ -240,6 +266,40 @@ mod tests {
         let four = fees(&[100, 300, 200, 100]);
         assert_eq!(TitleHoldFee::MostCommon.of(&four), Money(100));
         assert_eq!(TitleHoldFee::Highest.of(&[]), Money(0));
+    }
+
+    #[test]
+    fn the_editions_of_a_request_count_as_one_title() {
+        let queue = |not_on_loan, others_wait| TitleQueue {
+            not_on_loan,
+            others_wait,
+        };
+        let highest = |moment| (moment, TitleHoldFee::Highest);
+        // Every Item of both is on loan, and somebody waits for one of them.
+        let busy = [
+            (queue(false, true), vec![Money(100), Money(300)]),
+            (queue(false, false), vec![Money(200)]),
+        ];
+        assert_eq!(
+            request_fee(highest(HoldFeeMoment::Queue), &busy),
+            Some((HoldFeeDue::Now, Money(300)))
+        );
+        assert_eq!(
+            request_fee((HoldFeeMoment::Placed, TitleHoldFee::Lowest), &busy),
+            Some((HoldFeeDue::Now, Money(100)))
+        );
+        assert_eq!(
+            request_fee(highest(HoldFeeMoment::Collected), &busy),
+            Some((HoldFeeDue::AtPickup, Money(300)))
+        );
+        // One edition has an Item on the shelf.
+        let easy = [
+            (queue(false, true), vec![Money(100)]),
+            (queue(true, false), vec![Money(200)]),
+        ];
+        assert_eq!(request_fee(highest(HoldFeeMoment::Queue), &easy), None);
+        let free = [(queue(false, true), vec![Money(0)])];
+        assert_eq!(request_fee(highest(HoldFeeMoment::Placed), &free), None);
     }
 
     proptest! {

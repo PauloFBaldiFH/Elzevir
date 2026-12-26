@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_data::RuleKind;
+use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
 
 use crate::calendar::Calendar;
@@ -14,6 +15,7 @@ use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::{DaysMode, open_days_forward};
 use crate::patron::PatronCategoryId;
 use crate::policy::HoldPlacer;
+use crate::rule_branch::HoldRules;
 
 /// One hold.
 #[derive(
@@ -93,8 +95,10 @@ impl QueueState {
 pub struct QueuedHold {
     /// Which hold.
     pub id: HoldId,
-    /// The branch of its patron, whose rules apply.
+    /// The branch of its patron.
     pub patron_branch: BranchId,
+    /// Whose rules decide it.
+    pub rules_of: HoldRules,
     /// Where it is picked up.
     pub pickup: BranchId,
     /// Its place in the queue; 0 when set aside.
@@ -215,7 +219,7 @@ pub fn hold_for_item(
 /// whose rules ask for one.
 fn may_fill(rules: &[CirculationRule], hold: &QueuedHold, item: &HoldItem) -> bool {
     let scope = RuleScopeKey {
-        branch: Some(hold.patron_branch),
+        branch: Some(hold.rules_of.branch(item.home, hold.patron_branch)),
         category: None,
         policy: Some(item.policy),
     };
@@ -477,8 +481,10 @@ impl Default for HoldSettings {
 /// The patron asking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HoldPatron {
-    /// The patron's branch, whose rules apply (`ReservesControlBranch` `PatronLibrary`).
+    /// The patron's branch.
     pub branch: BranchId,
+    /// Whose rules decide the patron's holds (Koha: `ReservesControlBranch`).
+    pub rules_of: HoldRules,
     /// The patron's category.
     pub category: PatronCategoryId,
     /// Whether the enrolment ended before today.
@@ -487,6 +493,14 @@ pub struct HoldPatron {
     pub suspended: bool,
     /// Debits and credits still outstanding, credits counting against debits.
     pub balance: Money,
+}
+
+impl HoldPatron {
+    /// The branch whose rules decide a hold of the patron on `item`.
+    #[must_use]
+    pub const fn rules_branch(&self, item: &HoldItem) -> BranchId {
+        self.rules_of.branch(item.home, self.branch)
+    }
 }
 
 /// A hold the patron already has.
@@ -498,6 +512,8 @@ pub struct CurrentHold {
     pub item: Option<ItemId>,
     /// The policy of that Item.
     pub policy: Option<PolicyId>,
+    /// The branch that Item belongs to.
+    pub home: Option<BranchId>,
     /// The day it was placed.
     pub placed_on: Date,
     /// The request for any of several titles it is part of.
@@ -919,11 +935,10 @@ fn rule_value<'a>(
 }
 
 /// Whether the rule `waiting_hold_cancellation` lets a patron ask to cancel a hold waiting
-/// for pickup, read at the patron's branch and category and the policy of the Item set
-/// aside: any value but empty and "0" (docs/specs/circulation/holds.md, item 42).
+/// for pickup, read at the branch whose rules decide the hold, the patron's category and the
+/// policy of the Item set aside: any value but empty and "0" (docs/specs/circulation/holds.md, item 42).
 ///
-/// Koha: `Koha::Hold::cancellation_requestable_from_opac`, with `ReservesControlBranch`
-/// `PatronLibrary` (the default)
+/// Koha: `Koha::Hold::cancellation_requestable_from_opac`
 #[must_use]
 pub fn may_ask_to_cancel(rules: &[CirculationRule], at: &RuleScopeKey) -> bool {
     rule_value(rules, RuleKind::WaitingHoldCancellation, at)
@@ -946,7 +961,7 @@ fn branch_item_rule<'a>(
     item: &HoldItem,
 ) -> (&'a str, &'a str) {
     let scope = RuleScopeKey {
-        branch: Some(patron.branch),
+        branch: Some(patron.rules_branch(item)),
         category: None,
         policy: Some(item.policy),
     };
@@ -1033,7 +1048,7 @@ fn check_item(
         return Err(HoldRefusal::AlreadyLent);
     }
     let scope = RuleScopeKey {
-        branch: Some(facts.patron.branch),
+        branch: Some(facts.patron.rules_branch(item)),
         category: Some(facts.patron.category),
         policy: Some(item.policy),
     };
@@ -1065,7 +1080,8 @@ fn check_item(
         let counted = count_holds(
             holds
                 .iter()
-                .filter(|hold| policy.is_none() || hold.policy == policy),
+                .filter(|hold| policy.is_none() || hold.policy == policy)
+                .filter(|hold| facts.patron.rules_of.counts(item.home, hold.home)),
         );
         if let Some(limit) = reaches(Some(allowed_value), counted) {
             return Err(HoldRefusal::TooManyReserves { limit });
@@ -1106,7 +1122,7 @@ pub fn holdable_ignoring_counts(
     item: &HoldItem,
 ) -> bool {
     let scope = RuleScopeKey {
-        branch: Some(patron.branch),
+        branch: Some(patron.rules_branch(item)),
         category: Some(patron.category),
         policy: Some(item.policy),
     };
@@ -1166,6 +1182,71 @@ pub fn others_fill_queue(
     })
 }
 
+/// Which holds a patron cancels at a self-service terminal wait for the staff to cancel
+/// them.
+///
+/// Koha: `HoldCancellationRequestSIP`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalCancellation {
+    /// None: every one is cancelled at once (`0`).
+    No,
+    /// Those with an Item set aside, which someone takes off the shelf (`1`).
+    SetAside,
+}
+
+impl TerminalCancellation {
+    /// The name of the value in the registry and the institution row.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::No => "no",
+            Self::SetAside => "set_aside",
+        }
+    }
+
+    /// The value of that name, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_name(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"no" => Some(Self::No),
+            b"set_aside" => Some(Self::SetAside),
+            _ => None,
+        }
+    }
+
+    /// The value of Koha's number, `None` for a text its form does not offer.
+    #[must_use]
+    pub fn from_koha(text: &str) -> Option<Self> {
+        match text.trim() {
+            "" | "0" => Some(Self::No),
+            "1" => Some(Self::SetAside),
+            _ => None,
+        }
+    }
+
+    /// Koha's default, as the registry declares it.
+    #[must_use]
+    pub const fn koha_default() -> Self {
+        if let ChoiceType::Options { koha_default, .. } =
+            ChoiceKey::TerminalAsksToCancel.info().value
+            && let Some(value) = Self::from_name(koha_default)
+        {
+            return value;
+        }
+        Self::No
+    }
+
+    /// Whether a hold that stands at `found` waits for the staff.
+    #[must_use]
+    pub const fn asks(self, found: Option<Found>) -> bool {
+        match self {
+            Self::No => false,
+            Self::SetAside => found.is_some(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1192,6 +1273,7 @@ mod tests {
         HoldPatron {
             expired: false,
             branch: CENTRAL,
+            rules_of: HoldRules::Patron,
             category: PatronCategoryId(1),
             suspended: false,
             balance: Money(0),
@@ -1216,6 +1298,7 @@ mod tests {
             instance: InstanceId(instance),
             item: item.map(|(id, _)| ItemId(id)),
             policy: item.map(|(_, policy)| policy),
+            home: item.map(|_| CENTRAL),
             placed_on,
             request: None,
         }
@@ -1266,6 +1349,7 @@ mod tests {
         QueuedHold {
             id: HoldId(id),
             patron_branch: CENTRAL,
+            rules_of: HoldRules::Patron,
             pickup: CENTRAL,
             priority,
             state: found.map_or(QueueState::Queued, QueueState::Found),
@@ -1342,6 +1426,7 @@ mod tests {
             queued(1, 1, None, None),
             QueuedHold {
                 patron_branch: ANNEX,
+                rules_of: HoldRules::Patron,
                 pickup: ANNEX,
                 ..queued(2, 2, None, None)
             },

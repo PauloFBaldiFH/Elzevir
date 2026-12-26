@@ -8,29 +8,23 @@
 use std::path::Path;
 use std::time::Duration;
 
-use elzevir_app::description::concept;
-use elzevir_app::listing::sort_key;
 use elzevir_app::marc_mapping::{
-    source_admin, source_audience, source_books, source_classification, source_content,
-    source_contributions, source_description, source_extent, source_fixed, source_forms,
-    source_hosts, source_leader_conventions, source_notes, source_numbering, source_opac_hidden,
-    source_parts, source_periods_and_numbers, source_physical, source_provision,
-    source_publication, source_relations, source_responsibility, source_subjects, source_titles,
-    source_typed_notes,
+    source_admin, source_books, source_classification, source_content, source_fixed, source_forms,
+    source_hosts, source_numbering, source_parts, source_periods_and_numbers, source_provision,
+    source_relations, source_responsibility, source_titles, source_typed_notes,
 };
-use elzevir_app::matching::{identifier_key, koha_biblionumber_key};
-use elzevir_domain::catalog::IdentifierKind;
-use elzevir_domain::catalog::SubjectKind;
-use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 use rusqlite::config::DbConfig;
-use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags};
 
-use crate::catalog::{
-    insert_contribution_identifiers, insert_notes, insert_subject_identifiers, set_name_parts,
-    subject_id,
+pub(crate) use self::backfills::describe;
+use self::backfills::{
+    FromSource, backfill_agent_identifiers, backfill_audience, backfill_descriptions,
+    backfill_from_source, backfill_leader_conventions, backfill_match_keys, backfill_name_parts,
+    backfill_notes, backfill_opac_hidden, backfill_physical, backfill_publication,
+    backfill_sort_keys, backfill_subdivisions, backfill_subject_agents, check_extra_is_empty,
+    check_foreign_keys,
 };
-use crate::statements::{read_description, store_description};
-use crate::{CommandFailed, StoreError};
+use crate::StoreError;
 
 /// Ordered migrations; migration `n` (1-based) moves `user_version` from `n - 1` to `n`.
 const MIGRATIONS: &[&str] = &[
@@ -1057,13 +1051,13 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX IF NOT EXISTS report_shares_received ON report_shares(recipient);",
     // 224: the ceilings of the group "Debt and fines" of the circulation choices
     // (policy-choices.md, item 23), one column each, added by
-    // `circulation_settings::add_debt_columns` when missing, so that tests can run the
+    // `circulation_columns::add_debt_columns` when missing, so that tests can run the
     // step again.
     "SELECT 1;",
     include_str!("desk_exceptions.sql"),
     // 226: the debt rows of the block matrix of the circulation choices
     // (docs/specs/circulation/desk-exceptions.md, items 8 to 10), one column each, added
-    // by `circulation_settings::add_block_columns` when missing, so that tests can run the
+    // by `circulation_columns::add_block_columns` when missing, so that tests can run the
     // step again.
     "SELECT 1;",
     // 227. Immutable author table versions and their selection history.
@@ -1072,13 +1066,13 @@ const MIGRATIONS: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS audit_report_runs ON audit_log(actor,seq)
          WHERE kind='reports.run';",
     // 229: the overdue-renewal row of the block matrix (desk-exceptions.md, item 16), a
-    // column added by `circulation_settings::add_overdue_column` when missing.
+    // column added by `circulation_columns::add_overdue_column` when missing.
     "SELECT 1;",
     // 230: the group "Closed days" of the circulation choices (policy-choices.md, item 25),
-    // six columns added by `circulation_settings::add_closed_days_columns` when missing.
+    // six columns added by `circulation_columns::add_closed_days_columns` when missing.
     "SELECT 1;",
     // 231: the group "Holds and loan period" of the circulation choices (high-holds.md,
-    // part b), five columns added by `circulation_settings::add_high_holds_columns` when
+    // part b), five columns added by `circulation_columns::add_high_holds_columns` when
     // missing.
     "SELECT 1;",
     // 232: the split of the circulation and fines permissions (staff-profiles.md, item 43a).
@@ -1092,7 +1086,7 @@ const MIGRATIONS: &[&str] = &[
     // added by `appearance::add_background_columns` when missing.
     "SELECT 1;",
     // 236: the notice that an enrolment is about to end (expiry-notices.md); its columns are
-    // added by `circulation_settings::add_enrolment_columns` when missing.
+    // added by `circulation_columns::add_enrolment_columns` when missing.
     include_str!("enrolment_notice.sql"),
     // 237: the patrons' requests to cancel a waiting hold (holds.md, items 41 to 46).
     include_str!("hold_cancellation_requests.sql"),
@@ -1119,10 +1113,10 @@ const MIGRATIONS: &[&str] = &[
     // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
     include_str!("erasure_requests.sql"),
     // 247: the reminder of a hold waiting for pickup (hold-reminder.md), one column added by
-    // `circulation_settings::add_hold_reminder_column` when missing.
+    // `circulation_columns::add_hold_reminder_column` when missing.
     "SELECT 1;",
     // 248: the messages about a patron's account (account-messages.md), with the columns
-    // `circulation_settings::add_account_message_columns` adds when missing.
+    // `circulation_columns::add_account_message_columns` adds when missing.
     include_str!("account_messages.sql"),
     // 249: the name of the form a payment came from (account.md, item 37); the column and
     // its index are added by `accounts::add_send_id`.
@@ -1133,12 +1127,12 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
     include_str!("opac_rules.sql"),
     // 252: the patron form of the library (patron-form.md), two columns added by
-    // `circulation_settings::add_patron_form_columns` when missing.
+    // `circulation_columns::add_patron_form_columns` when missing.
     "SELECT 1;",
     // 253: the last save of each block, to undo it (undo.md).
     include_str!("last_saves.sql"),
     // 254: the privacy policy (policy-choices.md, item 32); its column is added by
-    // `circulation_settings::add_service_columns` when missing.
+    // `circulation_columns::add_service_columns` when missing.
     include_str!("privacy_policy.sql"),
     // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
     include_str!("authority_search_terms.sql"),
@@ -1152,13 +1146,13 @@ const MIGRATIONS: &[&str] = &[
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
     // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
-    // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
+    // with the columns `circulation_columns::add_event_notice_columns` adds when missing:
     // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
     include_str!("hold_placed_notices.sql"),
     // 261: the words staff find a patron by (patrons.md, item 52).
     include_str!("patron_names.sql"),
     // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
-    // column added by `circulation_settings::add_desk_search_column` when missing.
+    // column added by `circulation_columns::add_desk_search_column` when missing.
     "SELECT 1;",
     // 263: where the new Items of a branch start (items.md, item 44).
     include_str!("branch_new_item_places.sql"),
@@ -1175,17 +1169,17 @@ const MIGRATIONS: &[&str] = &[
     include_str!("record_merges.sql"),
     // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
     // and the length of the card numbers (patrons.md, item 53), three columns added by
-    // `circulation_settings::add_departure_columns` when missing.
+    // `circulation_columns::add_departure_columns` when missing.
     "SELECT 1;",
     // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
-    // one column added by `circulation_settings::add_dependent_column` when missing.
+    // one column added by `circulation_columns::add_dependent_column` when missing.
     "SELECT 1;",
     // 271: what a change of category gives the patron (patrons.md, item 58), two columns
-    // added by `circulation_settings::add_category_move_columns` when missing.
+    // added by `circulation_columns::add_category_move_columns` when missing.
     "SELECT 1;",
     // 272: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
     // the notes patrons write about their loans (loan-notes.md), with the columns
-    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // `circulation_columns::add_patron_choice_columns` adds when missing: theirs, and in which
     // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
     concat!(
         include_str!("failed_notice_restrictions.sql"),
@@ -1199,15 +1193,15 @@ const MIGRATIONS: &[&str] = &[
     // 275: the inventory sessions at the shelf (inventory.md, section 6).
     include_str!("shelf_inventory.sql"),
     // 276: the age limits of a registration (patrons.md, item 63), two columns added by
-    // `circulation_settings::add_age_columns` when missing.
+    // `circulation_columns::add_age_columns` when missing.
     "SELECT 1;",
     // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
-    // `circulation_settings::add_first_name_column`, each when missing.
+    // `circulation_columns::add_first_name_column`, each when missing.
     "SELECT 1;",
     // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
-    // `circulation_settings::add_notice_email_column`, each when missing.
+    // `circulation_columns::add_notice_email_column`, each when missing.
     "SELECT 1;",
     // 279: what patrons answered to the library's privacy policy, and closing the account of
     // who refused it or asked to be erased and did not change their mind
@@ -1223,13 +1217,13 @@ const MIGRATIONS: &[&str] = &[
     // `staff_set_passwords::add_columns` adds when missing.
     "",
     // 283: the fields the desk form folds (patron-form.md, item 11), a column added by
-    // `circulation_settings::add_folded_column` when missing.
+    // `circulation_columns::add_folded_column` when missing.
     "SELECT 1;",
     // 284: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
     // 285: the choice to require a payment method (account.md, item 54), a column added by
-    // `circulation_settings::add_payment_method_column`.
+    // `circulation_columns::add_payment_method_column`.
     "",
     // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
     // `restrictions::add_origin` when missing.
@@ -1241,24 +1235,24 @@ const MIGRATIONS: &[&str] = &[
     // 288: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
     // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
-    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    // 5), the column `circulation_columns::add_loan_counts_column` adds when missing.
     "",
     // 290: the loan, enrolment and hold choices that `elzevir.toml` could already set
     // (policy-choices.md, items 29 and 31), columns added by
-    // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
+    // `circulation_columns::add_loan_columns`, `circulation_columns::add_hold_columns`.
     "",
     // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
     // 24a), a column added by `on_the_way::add_choice` when missing.
     "SELECT 1;",
     // 292: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
-    // `circulation_settings::add_checkout_block_columns`,
-    // `circulation_settings::add_checkin_block_columns`,
-    // `circulation_settings::add_patron_block_columns`,
-    // `circulation_settings::add_auto_return_column`.
+    // `circulation_columns::add_checkout_block_columns`,
+    // `circulation_columns::add_checkin_block_columns`,
+    // `circulation_columns::add_patron_block_columns`,
+    // `circulation_columns::add_auto_return_column`.
     "",
     // 293: the hold of who suggested a purchase (suggestions.md, item 24a): the choice's
     // column and what the notice says of it, both added when missing by
-    // `circulation_settings::add_suggester_hold_column` and
+    // `circulation_columns::add_suggester_hold_column` and
     // `suggestion_decisions::add_hold_column`.
     "SELECT 1;",
     // 294: what arrived of what a staff member ordered (noticeboard.md, item 10).
@@ -1271,7 +1265,7 @@ const MIGRATIONS: &[&str] = &[
     // 297: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
     // 298: what patrons say they already returned (return-claims.md), and its two choices,
-    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    // columns added by `circulation_columns::add_return_claim_columns` when missing.
     include_str!("return_claims.sql"),
     // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
@@ -1286,15 +1280,15 @@ const MIGRATIONS: &[&str] = &[
     include_str!("opac_account_settings.sql"),
     // 304: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
-    // `circulation_settings::add_lost_item_columns`,
-    // `circulation_settings::add_auto_credits_column`.
+    // `circulation_columns::add_lost_item_columns`,
+    // `circulation_columns::add_auto_credits_column`.
     "",
     // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
     // 306: whether who grew past the ages of their category goes to the next one by itself
     // (category-ages.md, item 16), a column added by
-    // `circulation_settings::add_age_move_column` when missing.
+    // `circulation_columns::add_age_move_column` when missing.
     "SELECT 1;",
     // 307: what enters without a purchase, and how the library came to have an Item
     // (gifts.md, items 17 to 26).
@@ -1306,9 +1300,9 @@ const MIGRATIONS: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
     // 310: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
-    // `circulation_settings::add_several_copies_column`,
-    // `circulation_settings::add_fill_holds_column`,
-    // `circulation_settings::add_hold_subject_columns`.
+    // `circulation_columns::add_several_copies_column`,
+    // `circulation_columns::add_fill_holds_column`,
+    // `circulation_columns::add_hold_subject_columns`.
     "",
     // 311: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
@@ -1320,16 +1314,16 @@ const MIGRATIONS: &[&str] = &[
     // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
     include_str!("task_permission.sql"),
     // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
-    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    // by `circulation_columns::add_return_claim_days_columns` when missing.
     "SELECT 1;",
     // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
     include_str!("call_batches.sql"),
     // 317: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
-    // `circulation_settings::add_hold_closed_days_columns`,
-    // `circulation_settings::add_overdue_ends_columns`,
-    // `circulation_settings::add_renew_with_copies_columns`,
-    // `circulation_settings::add_block_withdrawing_columns`.
+    // `circulation_columns::add_hold_closed_days_columns`,
+    // `circulation_columns::add_overdue_ends_columns`,
+    // `circulation_columns::add_renew_with_copies_columns`,
+    // `circulation_columns::add_block_withdrawing_columns`.
     "",
     // 318: how the servers records are copied from have been answering (copy-cataloging.md,
     // items 17 to 21).
@@ -1343,21 +1337,21 @@ const MIGRATIONS: &[&str] = &[
     include_str!("kept_numbers.sql"),
     // 322: the enrolment fee (enrolment-fee.md, items 6 and 9): whether a change of category
     // charges it, and the debit a change of many patrons posted, columns added by
-    // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
+    // `circulation_columns::add_enrolment_fee_column` and `patron_batches::add_fee_column`
     // when missing.
     "SELECT 1;",
     // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
-    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    // columns added by `circulation_columns::add_settled_loss_columns` when missing.
     "SELECT 1;",
     // 324: the subscriptions changed at once, and their domain in the register of batches
     // (subscription-batches.md, item 11).
     include_str!("subscription_batches.sql"),
     // 325: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
-    // `circulation_settings::add_held_items_columns`,
-    // `circulation_settings::add_sign_in_columns`,
-    // `circulation_settings::add_long_overdue_column`,
-    // `circulation_settings::add_barcode_filter_column`.
+    // `circulation_columns::add_held_items_columns`,
+    // `circulation_columns::add_sign_in_columns`,
+    // `circulation_columns::add_long_overdue_column`,
+    // `circulation_columns::add_barcode_filter_column`.
     "",
     // 326: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
@@ -1369,7 +1363,7 @@ const MIGRATIONS: &[&str] = &[
     // (undoing-an-import.md, items 1 to 13).
     include_str!("import_register.sql"),
     // 329: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
-    // `circulation_settings::add_pull_loss_columns` when missing.
+    // `circulation_columns::add_pull_loss_columns` when missing.
     "SELECT 1;",
     // 330: which of them may be on the library's own network (copy-cataloging.md, item 22).
     include_str!("source_server_own_network.sql"),
@@ -1386,7 +1380,7 @@ const MIGRATIONS: &[&str] = &[
     // 333: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
     // 334: the pickup branch a hold starts with (policy-choices.md, item 50), added by
-    // `circulation_settings::add_default_pickup_column`.
+    // `circulation_columns::add_default_pickup_column`.
     "",
     // 335: how dates, times and amounts are written (written-forms.md, item 6), columns that
     // `appearance::add_form_columns` adds when missing.
@@ -1394,13 +1388,13 @@ const MIGRATIONS: &[&str] = &[
     // 336: how each staff account likes its interface (account-preferences.md, item 3).
     include_str!("staff_preferences.sql"),
     // 337: the statements that a patron owes nothing (discharge.md), and the columns of
-    // their choices, added by `circulation_settings::add_discharge_columns` when missing.
+    // their choices, added by `circulation_columns::add_discharge_columns` when missing.
     include_str!("discharges.sql"),
     // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
     // 339: the days of a hold (holds.md, items 3b and 9a), columns added by
-    // `circulation_settings::add_hold_end_columns`,
-    // `circulation_settings::add_later_hold_columns`.
+    // `circulation_columns::add_hold_end_columns`,
+    // `circulation_columns::add_later_hold_columns`.
     "",
     // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
@@ -1413,9 +1407,9 @@ const MIGRATIONS: &[&str] = &[
     // (searches-without-result.md, item 8).
     include_str!("missed_searches.sql"),
     // 344: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
-    // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
-    // `circulation_settings::add_staff_set_automatic_column`,
-    // `circulation_settings::add_renew_when_paid_column`.
+    // to 55), columns added by `circulation_columns::add_expired_patron_columns`,
+    // `circulation_columns::add_staff_set_automatic_column`,
+    // `circulation_columns::add_renew_when_paid_column`.
     "",
     // 345: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
@@ -1433,7 +1427,7 @@ const MIGRATIONS: &[&str] = &[
     // 350: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
     include_str!("order_sheets.sql"),
     // 351: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
-    // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
+    // added by `shelf_pickup::add_columns`, `circulation_columns::add_hold_note_columns`.
     "",
     // 352: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
@@ -1446,17 +1440,17 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 355: the place of the blocks of the closed OPAC, and whether it is closed
     // (maintenance.md, items 1 and 3), a column added by
-    // `circulation_settings::add_maintenance_column`.
+    // `circulation_columns::add_maintenance_column`.
     include_str!("maintenance_blocks.sql"),
     // 356: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
     // 357: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 59),
-    // added by `circulation_settings::add_terminal_holds_column`.
+    // added by `circulation_columns::add_terminal_holds_column`.
     "",
     // 358: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
     // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
-    // their validity are columns `circulation_settings::add_kept_report_columns` adds.
+    // their validity are columns `circulation_columns::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
     // 360: the reports on the manager's page (reports.md, "Manager's page", item 4).
     "CREATE TABLE IF NOT EXISTS report_pins (
@@ -1467,11 +1461,11 @@ const MIGRATIONS: &[&str] = &[
     // 361: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
     include_str!("other_branch_patrons.sql"),
     // 362: whether accounts start with the sounds of the desk (policy-choices.md, item 61), a
-    // column added by `circulation_settings::add_desk_sounds_column` when missing.
+    // column added by `circulation_columns::add_desk_sounds_column` when missing.
     "SELECT 1;",
     // 363: the choices about holds at the desk (policy-choices.md, items 62 to 64), columns added
-    // by `circulation_settings::add_hold_override_column`,
-    // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
+    // by `circulation_columns::add_hold_override_column`,
+    // `circulation_columns::add_pass_on_columns`, `circulation_columns::add_print_slip_column`.
     "",
     // 364: which modules the library switched (docs/specs/operations/modules.md, item 21),
     // and what the public sees with the repository off.
@@ -1489,11 +1483,11 @@ const MIGRATIONS: &[&str] = &[
     // columns that `appearance::add_discovery_columns` adds when missing.
     "SELECT 1;",
     // 370: holds on several titles or Items in one step (policy-choices.md, items 65 and 66),
-    // columns added by `circulation_settings::add_several_titles_column`,
-    // `circulation_settings::add_several_items_column`.
+    // columns added by `circulation_columns::add_several_titles_column`,
+    // `circulation_columns::add_several_items_column`.
     "",
     // 371: the first day of the week (policy-choices.md, item 67), columns added by
-    // `circulation_settings::add_first_weekday_columns` when missing.
+    // `circulation_columns::add_first_weekday_columns` when missing.
     "SELECT 1;",
     // 372: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
@@ -1505,7 +1499,7 @@ const MIGRATIONS: &[&str] = &[
     // 375: the library's own fields on baskets and invoices (purchase-fields.md).
     include_str!("purchase_fields.sql"),
     // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
-    // column added by `circulation_settings::add_limited_item_fields_column`.
+    // column added by `circulation_columns::add_limited_item_fields_column`.
     "",
     // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
     // "Confirming everything at once").
@@ -1514,10 +1508,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("report_deliveries.sql"),
     // 379: whether the catalog shows only the Items of the session's branch
     // (policy-choices.md, item 69), columns added by
-    // `circulation_settings::add_own_branch_items_columns` when missing.
+    // `circulation_columns::add_own_branch_items_columns` when missing.
     "SELECT 1;",
     // 380: the network of each branch and where a staff session starts (staff-profiles.md, items
-    // 57 to 60), the choices as columns `circulation_settings::add_session_branch_columns` adds.
+    // 57 to 60), the choices as columns `circulation_columns::add_session_branch_columns` adds.
     include_str!("branch_work_networks.sql"),
     // 381: the last discovery of servers to copy records from (copy-cataloging.md, item 41).
     include_str!("server_discovery.sql"),
@@ -1525,32 +1519,32 @@ const MIGRATIONS: &[&str] = &[
     // 5), a column that `popular::add_choice` adds when missing.
     "SELECT 1;",
     // 383: the choices about the fees of holds (policy-choices.md, item 71), columns added by
-    // `circulation_settings::add_hold_fee_columns`.
+    // `circulation_columns::add_hold_fee_columns`.
     "",
     // 384: which screens of rules open at the branch of the session (staff-profiles.md, item
-    // 61), columns added by `circulation_settings::add_opening_branch_columns`.
+    // 61), columns added by `circulation_columns::add_opening_branch_columns`.
     "",
     // 385: whether the search of patrons suggests while someone types (policy-choices.md,
-    // item 73), a column added by `circulation_settings::add_patron_suggestions_column` when
+    // item 73), a column added by `circulation_columns::add_patron_suggestions_column` when
     // missing.
     "SELECT 1;",
     // 386: the holds for each Item above which a queue is long (policy-choices.md, item 74), a
-    // column added by `circulation_settings::add_holds_per_item_column`.
+    // column added by `circulation_columns::add_holds_per_item_column`.
     "",
     // 387: the permission of the offline desks (circulation/offline.md, item 28); their two
-    // choices are columns that `circulation_settings::add_offline_columns` adds when missing.
+    // choices are columns that `circulation_columns::add_offline_columns` adds when missing.
     include_str!("offline_module.sql"),
     // 388: the next shelf and how far it goes (next-shelf.md, item 1), a column that
     // `next_shelf::add_choice` adds when missing.
     "SELECT 1;",
     // 389: the choices about the fees of loans (policy-choices.md, item 79), columns added by
-    // `circulation_settings::add_rental_fee_columns`.
+    // `circulation_columns::add_rental_fee_columns`.
     "",
     // 390: what on-site loans count for and become (policy-choices.md, items 77 and 78),
-    // columns added by `circulation_settings::add_on_site_loans_columns`.
+    // columns added by `circulation_columns::add_on_site_loans_columns`.
     "",
     // 391: what an account of some branches does not do for the others (staff-profiles.md, item
-    // 42d), columns added by `circulation_settings::add_own_branch_columns`.
+    // 42d), columns added by `circulation_columns::add_own_branch_columns`.
     "",
     // 392: the ways to the full text (full-text.md, item 10), columns that
     // `full_text::add_columns_of_full_text` adds when missing.
@@ -1559,27 +1553,27 @@ const MIGRATIONS: &[&str] = &[
     // which payment methods are cash is a column that `cash::add_columns` adds when missing.
     include_str!("cash_registers.sql"),
     // 394: who uses the library on site and the box kept (policy-choices.md, items 81 and
-    // 82), columns added by `circulation_settings::add_on_site_use_columns`.
+    // 82), columns added by `circulation_columns::add_on_site_use_columns`.
     "",
     // 395: whether anyone reads the catalog and whether patrons have accounts
     // (docs/specs/opac/closed-catalog.md, items 1 and 9), columns added by
-    // `circulation_settings::add_closed_catalog_columns`.
+    // `circulation_columns::add_closed_catalog_columns`.
     "",
     // 396: whether the Items of a branch are changed only by who works there (staff-profiles.md,
-    // item 42e), a column added by `circulation_settings::add_kept_items_column`.
+    // item 42e), a column added by `circulation_columns::add_kept_items_column`.
     "",
     // 397: what the desk does with a Work for older people (policy-choices.md, item
-    // 85), a column added by `circulation_settings::add_younger_than_audience_column`.
+    // 85), a column added by `circulation_columns::add_younger_than_audience_column`.
     "",
     // 398: the permissions of the cash register (circulation/cash-register.md, item 32); its two
-    // choices are columns that `circulation_settings::add_cash_columns` adds when missing.
+    // choices are columns that `circulation_columns::add_cash_columns` adds when missing.
     include_str!("cash_module.sql"),
     // 399: whether patrons renew and place holds from the OPAC
     // (docs/specs/opac/patron-account.md, items 20a and 23d), columns added by
-    // `circulation_settings::add_account_services_columns`.
+    // `circulation_columns::add_account_services_columns`.
     "",
     // 400: the question of a title the patron had before (policy-choices.md, items 89 and
-    // 90), columns added by `circulation_settings::add_previous_loan_columns`.
+    // 90), columns added by `circulation_columns::add_previous_loan_columns`.
     "",
     // 401: the other catalogs a record leads to (title-elsewhere.md, item 5), a column that
     // `elsewhere::add_column` adds when missing.
@@ -1594,10 +1588,10 @@ const MIGRATIONS: &[&str] = &[
     // `record_reports::add_staff_columns` adds when missing.
     "SELECT 1;",
     // 405: whose rules decide a loan (policy-choices.md, item 94), columns added by
-    // `circulation_settings::add_loan_branch_columns`.
+    // `circulation_columns::add_loan_branch_columns`.
     "",
     // 406: what patrons type to sign in on the OPAC (docs/specs/opac/patron-account.md, item
-    // 5a), a column added by `circulation_settings::add_sign_in_with_column`.
+    // 5a), a column added by `circulation_columns::add_sign_in_with_column`.
     "",
     // 407: the problems the public reports in the pages (page-problems.md); who may report is
     // a column that `page_problems::add_choice` adds when missing.
@@ -1605,7 +1599,20 @@ const MIGRATIONS: &[&str] = &[
     // 408: the courses, their periods and what each changes about an Item
     // (circulation/course-reserves.md, section 1).
     include_str!("course_rules.sql"),
-    // 409: what a course says of each period, and who works with it (same file, section 2); the
+    // 409: whose rules decide a hold (policy-choices.md, item 96), a column added by
+    // `circulation_columns::add_hold_branch_column`.
+    "",
+    // 410: the request of several holds, any of which meets it (any-edition.md, item 3); the
+    // request of each hold is a column that `hold_requests::add_column` adds when missing.
+    include_str!("hold_requests.sql"),
+    // 411: what the library chooses for its terminals (circulation/sip2.md, items 44 to 48),
+    // columns added by `circulation_columns::add_terminal_columns`.
+    "",
+    // 412: the virtual card (docs/specs/opac/virtual-card.md) and what the loans would have
+    // cost (patron-account.md, item 72a), columns added by
+    // `circulation_columns::add_card_and_savings_columns`.
+    "",
+    // 413: what a course says of each period, and who works with it (same file, section 2); the
     // columns of the periods are added by `courses::add_columns` when missing.
     include_str!("course_module.sql"),
 ];
@@ -1754,6 +1761,8 @@ const OWN_BRANCH_VERSION: i64 = 391;
 const KEPT_ITEMS_VERSION: i64 = 396;
 /// The migration of whose rules decide a loan (R-03).
 const LOAN_BRANCH_VERSION: i64 = 405;
+/// The migration of whose rules decide a hold (R-03).
+const HOLD_BRANCH_VERSION: i64 = 409;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1910,6 +1919,9 @@ const CLOSED_CATALOG_VERSION: i64 = 395;
 const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 /// The migration of the choices about the cash register.
 const CASH_CHOICES_VERSION: i64 = 398;
+/// The migration of the choices about the self-service terminals (W4-16).
+const TERMINAL_CHOICES_VERSION: i64 = 411;
+
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
 /// The migration of the question of a title the patron had before (W2-29).
@@ -1925,8 +1937,13 @@ const STAFF_REPORTS_VERSION: i64 = 404;
 const SIGN_IN_WITH_VERSION: i64 = 406;
 /// The migration of the problems the public reports in the pages (W4-11).
 const PAGE_PROBLEMS_VERSION: i64 = 407;
+/// The migration of the requests for any edition of a Work (W4-13).
+const HOLD_REQUESTS_VERSION: i64 = 410;
+
+/// The migration that adds the virtual card and what the loans would have cost.
+const CARD_AND_SAVINGS_VERSION: i64 = 412;
 /// The migration of the module of the courses (W6-01).
-const COURSES_VERSION: i64 = 409;
+const COURSES_VERSION: i64 = 413;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2172,77 +2189,77 @@ fn apply_migrations(
 /// schema may already have them, and the stored records it reads again.
 fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
-        DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
-        BLOCK_CHOICES_VERSION => crate::circulation_settings::add_block_columns(connection)?,
-        OVERDUE_CHOICE_VERSION => crate::circulation_settings::add_overdue_column(connection)?,
-        CLOSED_DAYS_VERSION => crate::circulation_settings::add_closed_days_columns(connection)?,
-        HIGH_HOLDS_VERSION => crate::circulation_settings::add_high_holds_columns(connection)?,
+        DEBT_CHOICES_VERSION => crate::circulation_columns::add_debt_columns(connection)?,
+        BLOCK_CHOICES_VERSION => crate::circulation_columns::add_block_columns(connection)?,
+        OVERDUE_CHOICE_VERSION => crate::circulation_columns::add_overdue_column(connection)?,
+        CLOSED_DAYS_VERSION => crate::circulation_columns::add_closed_days_columns(connection)?,
+        HIGH_HOLDS_VERSION => crate::circulation_columns::add_high_holds_columns(connection)?,
         CATALOG_BIN_VERSION => crate::record_bin::add_columns(connection)?,
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
-        ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
+        ENROLMENT_NOTICE_VERSION => crate::circulation_columns::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
         TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
         LINK_KEYS_VERSION => crate::links::backfill(connection)?,
         HOLD_REMINDER_VERSION => {
-            crate::circulation_settings::add_hold_reminder_column(connection)?;
+            crate::circulation_columns::add_hold_reminder_column(connection)?;
         }
         ACCOUNT_MESSAGES_VERSION => {
-            crate::circulation_settings::add_account_message_columns(connection)?;
+            crate::circulation_columns::add_account_message_columns(connection)?;
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         INSTITUTION_REPORTS_VERSION => crate::reports::library::institution::migrate(connection)?,
-        KEPT_REPORTS_VERSION => crate::circulation_settings::add_kept_report_columns(connection)?,
-        PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
-        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        KEPT_REPORTS_VERSION => crate::circulation_columns::add_kept_report_columns(connection)?,
+        PATRON_FORM_VERSION => crate::circulation_columns::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_columns::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
-            crate::circulation_settings::add_event_notice_columns(connection)?;
+            crate::circulation_columns::add_event_notice_columns(connection)?;
         }
         RETURN_CLAIMS_VERSION => {
-            crate::circulation_settings::add_return_claim_columns(connection)?;
+            crate::circulation_columns::add_return_claim_columns(connection)?;
         }
         RETURN_CLAIM_DAYS_VERSION => {
-            crate::circulation_settings::add_return_claim_days_columns(connection)?;
+            crate::circulation_columns::add_return_claim_days_columns(connection)?;
         }
         SETTLED_LOSS_VERSION => {
-            crate::circulation_settings::add_settled_loss_columns(connection)?;
+            crate::circulation_columns::add_settled_loss_columns(connection)?;
         }
         PULL_LOSS_VERSION => {
-            crate::circulation_settings::add_pull_loss_columns(connection)?;
+            crate::circulation_columns::add_pull_loss_columns(connection)?;
         }
-        DISCHARGE_VERSION => crate::circulation_settings::add_discharge_columns(connection)?,
-        DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
-        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
-        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        DISCHARGE_VERSION => crate::circulation_columns::add_discharge_columns(connection)?,
+        DESK_SEARCH_VERSION => crate::circulation_columns::add_desk_search_column(connection)?,
+        DEPARTURE_VERSION => crate::circulation_columns::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_columns::add_dependent_column(connection)?,
         CATEGORY_MOVE_VERSION => {
-            crate::circulation_settings::add_category_move_columns(connection)?;
+            crate::circulation_columns::add_category_move_columns(connection)?;
         }
         PATRON_CHOICES_VERSION => {
-            crate::circulation_settings::add_patron_choice_columns(connection)?;
+            crate::circulation_columns::add_patron_choice_columns(connection)?;
         }
         AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
-        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        AGE_LIMIT_VERSION => crate::circulation_columns::add_age_columns(connection)?,
         PREFERRED_NAME_VERSION => {
             crate::patrons::add_preferred_name(connection)?;
-            crate::circulation_settings::add_first_name_column(connection)?;
+            crate::circulation_columns::add_first_name_column(connection)?;
         }
-        FOLDED_VERSION => crate::circulation_settings::add_folded_column(connection)?,
+        FOLDED_VERSION => crate::circulation_columns::add_folded_column(connection)?,
         SECOND_EMAIL_VERSION => {
             crate::patrons::add_second_email(connection)?;
-            crate::circulation_settings::add_notice_email_column(connection)?;
+            crate::circulation_columns::add_notice_email_column(connection)?;
         }
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
         PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
         REQUIRE_PAYMENT_METHOD_VERSION => {
-            crate::circulation_settings::add_payment_method_column(connection)?;
+            crate::circulation_columns::add_payment_method_column(connection)?;
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
-        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_columns::add_loan_counts_column(connection)?,
         _ => add_choice_columns(connection, version)?,
     }
     Ok(())
@@ -2253,100 +2270,100 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
 fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         LIBRARY_CHOICES_VERSION => {
-            crate::circulation_settings::add_loan_columns(connection)?;
-            crate::circulation_settings::add_hold_columns(connection)?;
+            crate::circulation_columns::add_loan_columns(connection)?;
+            crate::circulation_columns::add_hold_columns(connection)?;
         }
         ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
         HARVEST_ITEMS_VERSION => crate::harvest_items::migrate(connection)?,
         BLOCK_ROWS_VERSION => {
-            crate::circulation_settings::add_checkout_block_columns(connection)?;
-            crate::circulation_settings::add_checkin_block_columns(connection)?;
-            crate::circulation_settings::add_patron_block_columns(connection)?;
-            crate::circulation_settings::add_auto_return_column(connection)?;
+            crate::circulation_columns::add_checkout_block_columns(connection)?;
+            crate::circulation_columns::add_checkin_block_columns(connection)?;
+            crate::circulation_columns::add_patron_block_columns(connection)?;
+            crate::circulation_columns::add_auto_return_column(connection)?;
         }
         SUGGESTER_HOLD_VERSION => {
-            crate::circulation_settings::add_suggester_hold_column(connection)?;
+            crate::circulation_columns::add_suggester_hold_column(connection)?;
             crate::suggestion_decisions::add_hold_column(connection)?;
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
         MONEY_CHOICES_VERSION => {
-            crate::circulation_settings::add_lost_item_columns(connection)?;
-            crate::circulation_settings::add_auto_credits_column(connection)?;
+            crate::circulation_columns::add_lost_item_columns(connection)?;
+            crate::circulation_columns::add_auto_credits_column(connection)?;
         }
-        AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
+        AGE_MOVE_VERSION => crate::circulation_columns::add_age_move_column(connection)?,
         HOLD_SUBJECTS_VERSION => {
-            crate::circulation_settings::add_several_copies_column(connection)?;
-            crate::circulation_settings::add_fill_holds_column(connection)?;
-            crate::circulation_settings::add_hold_subject_columns(connection)?;
+            crate::circulation_columns::add_several_copies_column(connection)?;
+            crate::circulation_columns::add_fill_holds_column(connection)?;
+            crate::circulation_columns::add_hold_subject_columns(connection)?;
         }
         ENROLMENT_FEE_VERSION => {
-            crate::circulation_settings::add_enrolment_fee_column(connection)?;
+            crate::circulation_columns::add_enrolment_fee_column(connection)?;
             crate::patron_batches::add_fee_column(connection)?;
         }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         OPAC_MAINTENANCE_VERSION => {
-            crate::circulation_settings::add_maintenance_column(connection)?;
+            crate::circulation_columns::add_maintenance_column(connection)?;
         }
         LOAN_ENDS_VERSION => {
-            crate::circulation_settings::add_hold_closed_days_columns(connection)?;
-            crate::circulation_settings::add_overdue_ends_columns(connection)?;
-            crate::circulation_settings::add_renew_with_copies_columns(connection)?;
-            crate::circulation_settings::add_block_withdrawing_columns(connection)?;
+            crate::circulation_columns::add_hold_closed_days_columns(connection)?;
+            crate::circulation_columns::add_overdue_ends_columns(connection)?;
+            crate::circulation_columns::add_renew_with_copies_columns(connection)?;
+            crate::circulation_columns::add_block_withdrawing_columns(connection)?;
         }
         CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
         DESK_CHOICES_VERSION => {
-            crate::circulation_settings::add_held_items_columns(connection)?;
-            crate::circulation_settings::add_sign_in_columns(connection)?;
-            crate::circulation_settings::add_long_overdue_column(connection)?;
-            crate::circulation_settings::add_barcode_filter_column(connection)?;
+            crate::circulation_columns::add_held_items_columns(connection)?;
+            crate::circulation_columns::add_sign_in_columns(connection)?;
+            crate::circulation_columns::add_long_overdue_column(connection)?;
+            crate::circulation_columns::add_barcode_filter_column(connection)?;
         }
         NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
         DEFAULT_PICKUP_VERSION => {
-            crate::circulation_settings::add_default_pickup_column(connection)?;
+            crate::circulation_columns::add_default_pickup_column(connection)?;
         }
         WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
         HOLD_DAYS_VERSION => {
-            crate::circulation_settings::add_hold_end_columns(connection)?;
-            crate::circulation_settings::add_later_hold_columns(connection)?;
+            crate::circulation_columns::add_hold_end_columns(connection)?;
+            crate::circulation_columns::add_later_hold_columns(connection)?;
         }
         TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
         RENEWAL_CHOICES_VERSION => {
-            crate::circulation_settings::add_expired_patron_columns(connection)?;
-            crate::circulation_settings::add_staff_set_automatic_column(connection)?;
-            crate::circulation_settings::add_renew_when_paid_column(connection)?;
+            crate::circulation_columns::add_expired_patron_columns(connection)?;
+            crate::circulation_columns::add_staff_set_automatic_column(connection)?;
+            crate::circulation_columns::add_renew_when_paid_column(connection)?;
         }
         HOLD_PLACES_VERSION => {
             crate::shelf_pickup::add_columns(connection)?;
-            crate::circulation_settings::add_hold_note_columns(connection)?;
+            crate::circulation_columns::add_hold_note_columns(connection)?;
         }
         MISSED_DAYS_VERSION => crate::missed_searches::add_days_column(connection)?,
         STAFF_LANGUAGE_VERSION => {
             crate::staff_preferences::add_language_and_sound(connection)?;
         }
         TERMINAL_HOLDS_VERSION => {
-            crate::circulation_settings::add_terminal_holds_column(connection)?;
+            crate::circulation_columns::add_terminal_holds_column(connection)?;
         }
-        DESK_SOUNDS_VERSION => crate::circulation_settings::add_desk_sounds_column(connection)?,
+        DESK_SOUNDS_VERSION => crate::circulation_columns::add_desk_sounds_column(connection)?,
         HOLD_DESK_CHOICES_VERSION => {
-            crate::circulation_settings::add_hold_override_column(connection)?;
-            crate::circulation_settings::add_pass_on_columns(connection)?;
-            crate::circulation_settings::add_print_slip_column(connection)?;
+            crate::circulation_columns::add_hold_override_column(connection)?;
+            crate::circulation_columns::add_pass_on_columns(connection)?;
+            crate::circulation_columns::add_print_slip_column(connection)?;
         }
         DISCOVERY_VERSION => crate::appearance::add_discovery_columns(connection)?,
         SEVERAL_HOLDS_VERSION => {
-            crate::circulation_settings::add_several_titles_column(connection)?;
-            crate::circulation_settings::add_several_items_column(connection)?;
+            crate::circulation_columns::add_several_titles_column(connection)?;
+            crate::circulation_columns::add_several_items_column(connection)?;
         }
         FIRST_WEEKDAY_VERSION => {
-            crate::circulation_settings::add_first_weekday_columns(connection)?;
+            crate::circulation_columns::add_first_weekday_columns(connection)?;
         }
         RECORD_REPORTS_VERSION => crate::record_reports::add_choice(connection)?,
         LIMITED_ITEM_FIELDS_VERSION => {
-            crate::circulation_settings::add_limited_item_fields_column(connection)?;
+            crate::circulation_columns::add_limited_item_fields_column(connection)?;
         }
         OWN_BRANCH_ITEMS_VERSION => {
-            crate::circulation_settings::add_own_branch_items_columns(connection)?;
+            crate::circulation_columns::add_own_branch_items_columns(connection)?;
         }
         _ => add_network_choice_columns(connection, version)?,
     }
@@ -2360,23 +2377,24 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         SESSION_BRANCH_VERSION => {
-            crate::circulation_settings::add_session_branch_columns(connection)?;
+            crate::circulation_columns::add_session_branch_columns(connection)?;
         }
         OPENING_BRANCH_VERSION => {
-            crate::circulation_settings::add_opening_branch_columns(connection)?;
+            crate::circulation_columns::add_opening_branch_columns(connection)?;
         }
         PATRON_SUGGESTIONS_VERSION => {
-            crate::circulation_settings::add_patron_suggestions_column(connection)?;
+            crate::circulation_columns::add_patron_suggestions_column(connection)?;
         }
         HOLDS_PER_ITEM_VERSION => {
-            crate::circulation_settings::add_holds_per_item_column(connection)?;
+            crate::circulation_columns::add_holds_per_item_column(connection)?;
         }
-        OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
-        OWN_BRANCH_VERSION => crate::circulation_settings::add_own_branch_columns(connection)?,
-        KEPT_ITEMS_VERSION => crate::circulation_settings::add_kept_items_column(connection)?,
+        OFFLINE_CHOICES_VERSION => crate::circulation_columns::add_offline_columns(connection)?,
+        OWN_BRANCH_VERSION => crate::circulation_columns::add_own_branch_columns(connection)?,
+        KEPT_ITEMS_VERSION => crate::circulation_columns::add_kept_items_column(connection)?,
         LOAN_BRANCH_VERSION => {
-            crate::circulation_settings::add_loan_branch_columns(connection)?;
+            crate::circulation_columns::add_loan_branch_columns(connection)?;
         }
+        HOLD_BRANCH_VERSION => crate::circulation_columns::add_hold_branch_column(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2392,16 +2410,20 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
         STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
         PAGE_PROBLEMS_VERSION => crate::page_problems::add_choice(connection)?,
+        HOLD_REQUESTS_VERSION => crate::hold_requests::add_column(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {
-        crate::circulation_settings::add_closed_catalog_columns(connection)?;
+        crate::circulation_columns::add_closed_catalog_columns(connection)?;
     }
     if version == ACCOUNT_SERVICES_VERSION {
-        crate::circulation_settings::add_account_services_columns(connection)?;
+        crate::circulation_columns::add_account_services_columns(connection)?;
     }
     if version == SIGN_IN_WITH_VERSION {
-        crate::circulation_settings::add_sign_in_with_column(connection)?;
+        crate::circulation_columns::add_sign_in_with_column(connection)?;
+    }
+    if version == CARD_AND_SAVINGS_VERSION {
+        crate::circulation_columns::add_card_and_savings_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }
@@ -2409,7 +2431,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
 /// The columns of the choices about the fees of holds and loans, and of the payment methods.
 fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == HOLD_FEES_VERSION {
-        crate::circulation_settings::add_hold_fee_columns(connection)?;
+        crate::circulation_columns::add_hold_fee_columns(connection)?;
         return Ok(());
     }
     add_loan_choice_columns(connection, version)
@@ -2420,29 +2442,30 @@ fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), S
 fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         ON_SITE_LOANS_VERSION => {
-            crate::circulation_settings::add_on_site_loans_columns(connection)?;
+            crate::circulation_columns::add_on_site_loans_columns(connection)?;
         }
-        ON_SITE_USE_VERSION => crate::circulation_settings::add_on_site_use_columns(connection)?,
+        ON_SITE_USE_VERSION => crate::circulation_columns::add_on_site_use_columns(connection)?,
         YOUNGER_THAN_AUDIENCE_VERSION => {
-            crate::circulation_settings::add_younger_than_audience_column(connection)?;
+            crate::circulation_columns::add_younger_than_audience_column(connection)?;
         }
         PREVIOUS_LOAN_VERSION => {
-            crate::circulation_settings::add_previous_loan_columns(connection)?;
+            crate::circulation_columns::add_previous_loan_columns(connection)?;
         }
+        TERMINAL_CHOICES_VERSION => crate::circulation_columns::add_terminal_columns(connection)?,
         _ => {}
     }
     if version == RENTAL_FEES_VERSION {
-        crate::circulation_settings::add_rental_fee_columns(connection)?;
+        crate::circulation_columns::add_rental_fee_columns(connection)?;
     }
     if version == CASH_REGISTERS_VERSION {
         crate::cash::add_columns(connection)?;
     }
     if version == CASH_CHOICES_VERSION {
-        crate::circulation_settings::add_cash_columns(connection)?;
+        crate::circulation_columns::add_cash_columns(connection)?;
     }
     if version == RECEIPT_NUMBERS_VERSION {
         crate::receipt_numbers::add_column(connection)?;
-        crate::circulation_settings::add_receipt_columns(connection)?;
+        crate::circulation_columns::add_receipt_columns(connection)?;
     }
     if version == COURSES_VERSION {
         crate::courses::add_columns(connection)?;
@@ -2450,533 +2473,8 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     Ok(())
 }
 
-/// Hides from the OPAC every stored Instance whose source record hides it.
-fn backfill_opac_hidden(connection: &Connection) -> Result<(), StoreError> {
-    let mut rows = connection.prepare(
-        "SELECT i.id, s.record FROM instances i JOIN source_records s ON s.instance_id = i.id",
-    )?;
-    let mut rows = rows.query([])?;
-    let mut hide = connection.prepare("UPDATE instances SET opac_hidden = 1 WHERE id = ?1")?;
-    while let Some(row) = rows.next()? {
-        let id: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        if source_opac_hidden(&source) {
-            hide.execute(params![id])?;
-        }
-    }
-    Ok(())
-}
-
-/// Computes the match keys of every record already stored when `match_keys` is created.
-fn backfill_match_keys(connection: &Connection) -> Result<(), StoreError> {
-    let mut insert = connection
-        .prepare("INSERT OR IGNORE INTO match_keys (rule, key, instance_id) VALUES (?1, ?2, ?3)")?;
-    let mut identifiers =
-        connection.prepare("SELECT instance_id, kind, value FROM instance_identifiers")?;
-    let mut rows = identifiers.query([])?;
-    while let Some(row) = rows.next()? {
-        let kind: u8 = row.get(1)?;
-        let value: String = row.get(2)?;
-        let key = IdentifierKind::from_code(kind).and_then(|kind| identifier_key(kind, &value));
-        if let Some(key) = key {
-            insert.execute(params![key.rule.code(), key.key, row.get::<_, i64>(0)?])?;
-        }
-    }
-    let mut sources = connection.prepare("SELECT instance_id, record FROM source_records")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let record: Vec<u8> = row.get(1)?;
-        if let Some(key) = koha_biblionumber_key(&record) {
-            insert.execute(params![key.rule.code(), key.key, row.get::<_, i64>(0)?])?;
-        }
-    }
-    Ok(())
-}
-
-/// Reads the notes of every record already stored when `instance_notes` is created. Without
-/// them, the export would see the notes of the original as removed and drop them.
-fn backfill_notes(connection: &Connection) -> Result<(), StoreError> {
-    let mut sources = connection.prepare("SELECT instance_id, record FROM source_records")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let record: Vec<u8> = row.get(1)?;
-        insert_notes(connection, row.get(0)?, &source_notes(&record))?;
-    }
-    Ok(())
-}
-
-/// Reads the target audience of every Work already stored when `works.audience` is
-/// added, from the source record of its first Instance, for the same reason as the notes.
-fn backfill_audience(connection: &Connection) -> Result<(), StoreError> {
-    let mut sources = connection.prepare(
-        "SELECT instances.work_id, source_records.record FROM source_records
-         JOIN instances ON instances.id = source_records.instance_id
-         ORDER BY instances.id",
-    )?;
-    let mut update =
-        connection.prepare("UPDATE works SET audience = ?2 WHERE id = ?1 AND audience IS NULL")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let record: Vec<u8> = row.get(1)?;
-        if let Some(audience) = source_audience(&record) {
-            update.execute(params![row.get::<_, i64>(0)?, audience])?;
-        }
-    }
-    Ok(())
-}
-
-/// After a rebuild with foreign keys off, every reference must still hold.
-fn check_foreign_keys(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    let broken: i64 =
-        connection.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |row| {
-            row.get(0)
-        })?;
-    if broken > 0 {
-        return Err(StoreError::Sqlite(format!(
-            "{broken} rows reference missing rows after migration {version}"
-        )));
-    }
-    Ok(())
-}
-
-/// No version of Elzevir wrote `extra`, so a value in it came from outside: the migration
-/// stops rather than lose it.
-fn check_extra_is_empty(connection: &Connection) -> Result<(), StoreError> {
-    for table in ["hubs", "works", "instances", "items"] {
-        // Table names come from the constant list above, never from data.
-        let filled: i64 = connection.query_row(
-            &format!("SELECT count(*) FROM {table} WHERE extra <> '{{}}'"),
-            [],
-            |row| row.get(0),
-        )?;
-        if filled > 0 {
-            return Err(StoreError::Sqlite(format!(
-                "{filled} rows of {table} hold data in `extra`; move it to statements first"
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// Describes every Work and Instance already stored (bibframe-completo.md, item 31): from
-/// the source record as the import now reads it, or else from the category of material.
-fn backfill_descriptions(connection: &Connection) -> Result<(), StoreError> {
-    let mut works = connection.prepare(
-        "SELECT w.id, w.material_type, i.id, i.material_type, s.record
-         FROM works w
-         LEFT JOIN instances i ON i.work_id = w.id
-         LEFT JOIN source_records s ON s.instance_id = i.id
-         ORDER BY w.id, s.record IS NULL, i.id",
-    )?;
-    let mut rows = works.query([])?;
-    let mut described_work = None;
-    while let Some(row) = rows.next()? {
-        let work: i64 = row.get(0)?;
-        let instance: Option<i64> = row.get(2)?;
-        let source: Option<Vec<u8>> = row.get(4)?;
-        let from_source = source.as_deref().and_then(source_description);
-        let (work_description, instance_description) = match from_source {
-            Some(both) => both,
-            None => legacy_description(row.get(1)?, row.get(3)?)?,
-        };
-        // The first row of a Work is the one with a source record, when it has one.
-        if described_work != Some(work) {
-            described_work = Some(work);
-            describe(connection, EntityKind::Work, work, &work_description)?;
-        }
-        if let Some(instance) = instance {
-            describe(
-                connection,
-                EntityKind::Instance,
-                instance,
-                &instance_description,
-            )?;
-        }
-    }
-    Ok(())
-}
-
-/// Gives every stored record all the places and publishers of its source record. A value
-/// changed since the import (not the first `$a` or `$b` any more) is left as it is.
-fn backfill_publication(connection: &Connection) -> Result<(), StoreError> {
-    let mut rows = connection.prepare(
-        "SELECT i.id, s.record FROM instances i JOIN source_records s ON s.instance_id = i.id",
-    )?;
-    let mut rows = rows.query([])?;
-    let mut place =
-        connection.prepare("UPDATE instances SET place = ?2 WHERE id = ?1 AND place IS ?3")?;
-    let mut publisher = connection
-        .prepare("UPDATE instances SET publisher = ?2 WHERE id = ?1 AND publisher IS ?3")?;
-    while let Some(row) = rows.next()? {
-        let id: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        let Some([(old_place, new_place), (old_publisher, new_publisher)]) =
-            source_publication(&source)
-        else {
-            continue;
-        };
-        place.execute(params![id, new_place, old_place])?;
-        publisher.execute(params![id, new_publisher, old_publisher])?;
-    }
-    Ok(())
-}
-
-/// Moves the physical details, dimensions and accompanying material of every stored record
-/// out of the extent into statements. An extent edited since the import is left as the
-/// cataloguer wrote it, and its record gets no statements that would repeat it.
-fn backfill_physical(connection: &Connection) -> Result<(), StoreError> {
-    let mut rows = connection.prepare(
-        "SELECT i.id, s.record FROM instances i JOIN source_records s ON s.instance_id = i.id",
-    )?;
-    let mut rows = rows.query([])?;
-    let mut extent =
-        connection.prepare("UPDATE instances SET extent = ?2 WHERE id = ?1 AND extent IS ?3")?;
-    while let Some(row) = rows.next()? {
-        let id: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        let Some((old, new)) = source_extent(&source) else {
-            continue;
-        };
-        let unedited = old == new || extent.execute(params![id, new, old])? == 1;
-        if unedited && let Some((_, of_instance)) = source_physical(&source) {
-            add_missing(connection, EntityKind::Instance, id, of_instance)?;
-        }
-    }
-    Ok(())
-}
-
-/// Gives every stored agent without name parts the parts the source records of its Works
-/// give it, for the same kind and heading.
-fn backfill_name_parts(connection: &Connection) -> Result<(), StoreError> {
-    let mut sources = connection.prepare("SELECT record FROM source_records")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let source: Vec<u8> = row.get(0)?;
-        for contribution in source_contributions(&source).unwrap_or_default() {
-            set_name_parts(connection, &contribution)?;
-        }
-    }
-    Ok(())
-}
-
-/// Gives every stored contribution the identifiers and the relator term its source record
-/// writes, where the Work still has the contribution as the record gives it.
-fn backfill_agent_identifiers(connection: &Connection) -> Result<(), StoreError> {
-    let mut sources = connection.prepare(
-        "SELECT i.work_id, s.record FROM instances i
-         JOIN source_records s ON s.instance_id = i.id
-         WHERE i.id = (SELECT min(id) FROM instances WHERE work_id = i.work_id
-                       AND id IN (SELECT instance_id FROM source_records))",
-    )?;
-    let mut same = connection.prepare(
-        "SELECT count(*) FROM contributions c JOIN agents a ON a.id = c.agent_id
-         WHERE c.work_id = ?1 AND c.position = ?2 AND a.kind = ?3 AND a.heading = ?4",
-    )?;
-    let mut term = connection
-        .prepare("UPDATE contributions SET role_term = ?3 WHERE work_id = ?1 AND position = ?2")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let work: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        let contributions = source_contributions(&source).unwrap_or_default();
-        for (contribution, position) in contributions.iter().zip(0_i64..) {
-            let kept: i64 = same.query_row(
-                params![
-                    work,
-                    position,
-                    contribution.kind.code(),
-                    contribution.heading
-                ],
-                |row| row.get(0),
-            )?;
-            if kept == 0 {
-                continue;
-            }
-            insert_contribution_identifiers(connection, work, position, contribution)?;
-            if let Some(role_term) = &contribution.role_term {
-                term.execute(params![work, position, role_term])?;
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Gives the subjects of every stored Work what the source record of its first Instance
-/// says of them: the kind of agent a name heading is, the parts of the name and the links.
-/// A subject is changed only where the Work still has it at the place and with the heading
-/// the record gives it, and with its kind or, for a name stored before the kinds were told
-/// apart, as a person.
-fn backfill_subject_agents(connection: &Connection) -> Result<(), StoreError> {
-    let mut sources = connection.prepare(
-        "SELECT i.work_id, s.record FROM instances i
-         JOIN source_records s ON s.instance_id = i.id
-         WHERE i.id = (SELECT min(id) FROM instances WHERE work_id = i.work_id
-                       AND id IN (SELECT instance_id FROM source_records))",
-    )?;
-    let mut stored = connection.prepare(
-        "SELECT s.kind, s.thesaurus FROM work_subjects ws JOIN subjects s ON s.id = ws.subject_id
-         WHERE ws.work_id = ?1 AND ws.position = ?2 AND s.heading = ?3",
-    )?;
-    let mut repoint = connection
-        .prepare("UPDATE work_subjects SET subject_id = ?3 WHERE work_id = ?1 AND position = ?2")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let work: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        let subjects = source_subjects(&source).unwrap_or_default();
-        for (subject, position) in subjects.iter().zip(0_i64..) {
-            let present: Option<(u8, Option<i64>)> = stored
-                .query_row(params![work, position, subject.heading], |row| {
-                    Ok((row.get(0)?, row.get(1)?))
-                })
-                .optional()?;
-            let Some((kind, thesaurus)) = present else {
-                continue;
-            };
-            let person = SubjectKind::Person.code();
-            if kind != subject.kind.code() && !(kind == person && subject.kind.agent().is_some()) {
-                continue;
-            }
-            let id = subject_id(connection, subject, thesaurus)?;
-            repoint.execute(params![work, position, id])?;
-            insert_subject_identifiers(connection, work, position, subject)?;
-        }
-    }
-    Ok(())
-}
-
-/// A subject of a Work as stored: position, kind, heading, thesaurus id and its code.
-type StoredSubject = (i64, u8, String, Option<i64>, Option<String>);
-
-/// Gives the subjects of every stored Work what their subdivisions name, from the source
-/// record of its first Instance. A subject is changed only where the Work still has it as
-/// the source record gives it (kind, heading and thesaurus), so an edited one stays as is.
-fn backfill_subdivisions(connection: &Connection) -> Result<(), StoreError> {
-    let mut sources = connection.prepare(
-        "SELECT i.work_id, s.record FROM instances i
-         JOIN source_records s ON s.instance_id = i.id
-         WHERE i.id = (SELECT min(id) FROM instances WHERE work_id = i.work_id
-                       AND id IN (SELECT instance_id FROM source_records))",
-    )?;
-    let mut current = connection.prepare(
-        "SELECT ws.position, s.kind, s.heading, s.thesaurus, t.code FROM work_subjects ws
-         JOIN subjects s ON s.id = ws.subject_id
-         LEFT JOIN terms t ON t.id = s.thesaurus
-         WHERE ws.work_id = ?1 AND s.subdivisions = '' ORDER BY ws.position",
-    )?;
-    let mut repoint = connection
-        .prepare("UPDATE work_subjects SET subject_id = ?3 WHERE work_id = ?1 AND position = ?2")?;
-    let mut rows = sources.query([])?;
-    while let Some(row) = rows.next()? {
-        let work: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        let Some(subjects) = source_subjects(&source) else {
-            continue;
-        };
-        let mut present: Vec<StoredSubject> = current
-            .query_map(params![work], |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                    row.get(3)?,
-                    row.get(4)?,
-                ))
-            })?
-            .collect::<Result<_, _>>()?;
-        for subject in subjects.iter().filter(|s| !s.subdivisions.is_empty()) {
-            let found = present.iter().position(|(_, kind, heading, _, thesaurus)| {
-                *kind == subject.kind.code()
-                    && *heading == subject.heading
-                    && *thesaurus == subject.thesaurus
-            });
-            let Some(found) = found else {
-                continue;
-            };
-            let (position, _, _, thesaurus, _) = present.remove(found);
-            let id = subject_id(connection, subject, thesaurus)?;
-            repoint.execute(params![work, position, id])?;
-        }
-    }
-    Ok(())
-}
-
-/// The statements of the Work and of the Instance that a stored source record gives.
-type FromSource = fn(&[u8]) -> Option<(Vec<Statement>, Vec<Statement>)>;
-
-/// Adds to every stored record the statements `read` finds in its source record that its
-/// Work and its Instance do not have yet. A Work takes them from its first Instance with a
-/// source.
-fn backfill_from_source(connection: &Connection, read: FromSource) -> Result<(), StoreError> {
-    let mut rows = connection.prepare(
-        "SELECT i.work_id, i.id, s.record FROM instances i
-         JOIN source_records s ON s.instance_id = i.id ORDER BY i.work_id, i.id",
-    )?;
-    let mut rows = rows.query([])?;
-    let mut done_work = None;
-    while let Some(row) = rows.next()? {
-        let work: i64 = row.get(0)?;
-        let instance: i64 = row.get(1)?;
-        let source: Vec<u8> = row.get(2)?;
-        let Some((of_work, of_instance)) = read(&source) else {
-            continue;
-        };
-        if done_work != Some(work) {
-            done_work = Some(work);
-            add_missing(connection, EntityKind::Work, work, of_work)?;
-        }
-        add_missing(connection, EntityKind::Instance, instance, of_instance)?;
-    }
-    Ok(())
-}
-
-/// Gives every Instance with a stored source record the description conventions its
-/// Leader/18 names: in its administrative metadata, after the status, or as the
-/// administrative metadata the source record gives when the Instance has none.
-fn backfill_leader_conventions(connection: &Connection) -> Result<(), StoreError> {
-    let mut rows = connection.prepare(
-        "SELECT i.id, s.record FROM instances i JOIN source_records s ON s.instance_id = i.id",
-    )?;
-    let mut rows = rows.query([])?;
-    while let Some(row) = rows.next()? {
-        let instance: i64 = row.get(0)?;
-        let source: Vec<u8> = row.get(1)?;
-        let Some(conventions) = source_leader_conventions(&source) else {
-            continue;
-        };
-        let subject = EntityRef {
-            entity: EntityKind::Instance,
-            id: instance,
-        };
-        let mut description = read_description(connection, subject)?;
-        let admin = description
-            .statements
-            .iter_mut()
-            .find_map(|s| match &mut s.value {
-                Value::Resource(admin) if s.property == "adminMetadata" => Some(admin),
-                _ => None,
-            });
-        match admin {
-            Some(admin) if admin.statements.contains(&conventions) => continue,
-            Some(admin) => {
-                let after_status = usize::from(
-                    admin
-                        .statements
-                        .first()
-                        .is_some_and(|s| s.property == "status"),
-                );
-                admin.statements.insert(after_status, conventions);
-            }
-            None => match source_admin(&source) {
-                Some((_, admin)) if !admin.is_empty() => description.statements.extend(admin),
-                _ => continue,
-            },
-        }
-        describe(connection, EntityKind::Instance, instance, &description)?;
-    }
-    Ok(())
-}
-
-fn add_missing(
-    connection: &Connection,
-    entity: EntityKind,
-    id: i64,
-    statements: Vec<Statement>,
-) -> Result<(), StoreError> {
-    let subject = EntityRef { entity, id };
-    let mut description = read_description(connection, subject)?;
-    let before = description.statements.len();
-    for statement in statements {
-        if !description.statements.contains(&statement) {
-            description.statements.push(statement);
-        }
-    }
-    if description.statements.len() == before {
-        return Ok(());
-    }
-    describe(connection, entity, id, &description)
-}
-
-/// What a stored category of material (the codes of migration 4) stood for, as migration
-/// 12 described records without a source record (bibframe-completo.md, item 10l). Rows
-/// written before categories existed read as books; only a digital Instance under a Work
-/// of another category is `Electronic`.
-fn legacy_description(
-    work: Option<u8>,
-    instance: Option<u8>,
-) -> Result<(Description, Description), StoreError> {
-    let work = work.unwrap_or(1);
-    let (classes, content): (&[&str], Option<&str>) = match work {
-        1 => (&["Text", "Monograph"], Some("txt")),
-        2 => (&["Text", "Serial"], Some("txt")),
-        3 => (&["Cartography"], Some("cri")),
-        4 => (&["NotatedMusic"], Some("ntm")),
-        // The category did not tell spoken word from music.
-        5 => (&["Audio"], None),
-        6 => (&["MovingImage"], Some("tdi")),
-        7 => (&["Multimedia"], Some("cop")),
-        8 => (&["StillImage"], Some("sti")),
-        9 => (&["MixedMaterial"], None),
-        code => {
-            return Err(StoreError::Sqlite(format!(
-                "material type code {code} is unknown"
-            )));
-        }
-    };
-    let work_description = Description {
-        classes: classes.iter().map(|class| (*class).to_owned()).collect(),
-        statements: content
-            .map(|code| concept("content", "contentTypes", code))
-            .into_iter()
-            .collect(),
-    };
-    let instance_description = Description {
-        classes: if instance == Some(7) {
-            vec!["Electronic".to_owned()]
-        } else {
-            Vec::new()
-        },
-        statements: Vec::new(),
-    };
-    Ok((work_description, instance_description))
-}
-
-pub(crate) fn describe(
-    connection: &Connection,
-    entity: EntityKind,
-    id: i64,
-    description: &Description,
-) -> Result<(), StoreError> {
-    store_description(connection, EntityRef { entity, id }, description).map_err(|failed| {
-        match failed {
-            CommandFailed::Storage(error) => error,
-            other => StoreError::Sqlite(format!("{entity:?} {id} cannot be described: {other}")),
-        }
-    })
-}
-
-/// Computes the listing key of every Work and Hub already stored.
-fn backfill_sort_keys(connection: &Connection) -> Result<(), StoreError> {
-    for (select, update) in [
-        (
-            "SELECT id, title FROM works",
-            "UPDATE works SET sort_key = ?2 WHERE id = ?1",
-        ),
-        (
-            "SELECT id, title FROM hubs",
-            "UPDATE hubs SET sort_key = ?2 WHERE id = ?1",
-        ),
-    ] {
-        let mut rows_statement = connection.prepare(select)?;
-        let mut update = connection.prepare(update)?;
-        let mut rows = rows_statement.query([])?;
-        while let Some(row) = rows.next()? {
-            let title: String = row.get(1)?;
-            update.execute(params![row.get::<_, i64>(0)?, sort_key(&title)])?;
-        }
-    }
-    Ok(())
-}
+#[path = "schema_backfills.rs"]
+mod backfills;
 
 #[cfg(test)]
 #[path = "schema_import_tests.rs"]

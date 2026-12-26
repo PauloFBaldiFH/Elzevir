@@ -247,6 +247,7 @@ pub(crate) async fn account(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
+    let savings = crate::opac_virtual_card::savings(&state, patron, |pages| pages.account).await;
     let privacy = crate::policy_consent::on_account(&state, patron).await;
     let expired = left_to_the_desk(&policy, account.expires, today);
     let t = &state.inner.i18n;
@@ -287,14 +288,7 @@ pub(crate) async fn account(
             ),
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
-        due: DueNoticesForm {
-            languages: crate::due_notices::languages(&state, account.notice_language),
-            ..crate::due_notices::form_of(
-                account.due_notices,
-                String::new(),
-                crate::due_notices::Boxes::of(&state).await,
-            )
-        },
+        due: due_form(&state, account.due_notices, account.notice_language).await,
         has_email: account.has_email,
         auto_renew: own_auto_renewal(&policy, account.auto_renew),
         guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {
@@ -309,6 +303,11 @@ pub(crate) async fn account(
             .then_some("/conta/dados"),
         password: (state.own_passwords.is_some() && offers.password_change().value)
             .then_some("/conta/senha/trocar"),
+        card: offers
+            .virtual_card()
+            .value
+            .then_some(crate::opac_virtual_card::PAGE),
+        savings,
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         discharges: crate::opac_discharges::link(&state, patron, &policy).await,
@@ -316,6 +315,22 @@ pub(crate) async fn account(
         serial_alerts: serial_alerts_link(&state),
         routing_lists,
     }))
+}
+
+/// The boxes of the notices the patron takes, and the language they take them in.
+async fn due_form(
+    state: &AppState,
+    chosen: elzevir_domain::due_notice::DueNotices,
+    language: Option<elzevir_domain::language::Language>,
+) -> DueNoticesForm {
+    DueNoticesForm {
+        languages: crate::due_notices::languages(state, language),
+        ..crate::due_notices::form_of(
+            chosen,
+            String::new(),
+            crate::due_notices::Boxes::of(state).await,
+        )
+    }
 }
 
 /// The patron's loans, each with the note the patron may write.

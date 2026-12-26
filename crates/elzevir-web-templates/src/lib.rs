@@ -267,11 +267,11 @@ pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
-    HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
+    CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
     OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
     OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
-    OpacRegistration, OpacRelative, OpacSeveralHolds, OwnPasswordStep, PatronPanel, PickupChoice,
-    PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacRegistration, OpacRelative, OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep,
+    PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{
@@ -1432,6 +1432,8 @@ pub struct OpacReadingHistory<'a> {
     pub page_text: String,
     /// How long each loan is kept, when the library set a period.
     pub retention: Option<String>,
+    /// What the loans would have cost, where the library tells it here (item 72a).
+    pub savings: Option<String>,
     /// The orders offered, the current one marked.
     pub orders: Vec<HistoryOrderLink>,
     /// The number of the first loan of the page in the whole list, from 1.

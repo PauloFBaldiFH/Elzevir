@@ -6,7 +6,9 @@
 //! `alter_hold` and `C4::SIP::ILS::Transaction::Hold`.
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
-use elzevir_app::holds::{HoldCancellation, HoldLevel, HoldPickupChange, HoldRequest, PatronHold};
+use elzevir_app::holds::{
+    HoldCancellation, HoldCancellationRequest, HoldLevel, HoldPickupChange, HoldRequest, PatronHold,
+};
 use elzevir_app::self_check::SelfCheckItem;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::Found;
@@ -196,14 +198,27 @@ fn cancel(
     let Some(hold) = told_by(found, item) else {
         return Ok(failed());
     };
-    let command = CirculationCommand::CancelHold(HoldCancellation {
-        patron: found.patron.id,
-        hold: hold.id,
-        at: now.clone(),
-        by_patron: false,
-        reason: None,
-    });
+    let asks = (session.policy()?.terminal_asks_to_cancel().value).asks(hold.found);
+    let command = if asks {
+        CirculationCommand::RequestHoldCancellation(HoldCancellationRequest {
+            at_terminal: true,
+            patron: found.patron.id,
+            hold: hold.id,
+            at: now.clone(),
+        })
+    } else {
+        CirculationCommand::CancelHold(HoldCancellation {
+            patron: found.patron.id,
+            hold: hold.id,
+            at: now.clone(),
+            by_patron: false,
+            reason: None,
+        })
+    };
     Ok(match circulate(session, command)? {
+        Ok(CirculationOutput::HoldCancellationRequested) => {
+            Ok(Some("Hold Cancellation Requested.".to_owned()))
+        }
         Ok(_) => Ok(Some("Hold Cancelled.".to_owned())),
         Err(_) => failed(),
     })

@@ -34,7 +34,7 @@
       "table": "holds",
       "links": ["patron_id"],
       "personal": ["note"],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel", "wanted_until", "starts_on", "passed_on"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel", "wanted_until", "starts_on", "request_id", "passed_on"],
       "export": ["holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "refused",
