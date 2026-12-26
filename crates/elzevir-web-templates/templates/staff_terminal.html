@@ -1,0 +1,70 @@
+{# One self-check terminal (docs/specs/circulation/sip2.md, item 40). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/admin/autoatendimento">{{ t.get("terminals-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some((text, _)) = refused %}<p class="codes-alert codes-refused" role="alert" id="terminal-refused" tabindex="-1"{% if self.refusal_focused() %} autofocus{% endif %}>{{ text }}{% if conflict %} <a href="{{ action }}">{{ t.get("sources-conflict-theirs") }}</a>{% endif %}</p>{% endif %}
+<form class="vendor-form" method="post" action="{{ action }}" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form">
+    <div class="currency-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("terminals-name") }}</span><input type="text" name="nome" value="{{ name }}" maxlength="80" required autocomplete="off"{% if self.wrong_name() %} aria-invalid="true" aria-describedby="terminal-refused"{% endif %}{% if self.starts_at_name() %} autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("terminals-account") }}</span><select name="conta" required aria-describedby="terminal-account-hint{% if self.wrong_account() %} terminal-refused{% endif %}"{% if self.wrong_account() %} aria-invalid="true" autofocus{% endif %}>
+        <option value="">{{ t.get("terminals-choose") }}</option>
+        {% for one in accounts %}<option value="{{ one.value }}"{% if one.chosen %} selected{% endif %}>{{ one.label }}</option>{% endfor %}
+      </select></label>
+      <label class="currency-field"><span>{{ t.get("terminals-branch") }}</span><select name="filial" required{% if self.wrong_branch() %} aria-invalid="true" aria-describedby="terminal-refused" autofocus{% endif %}>
+        <option value="">{{ t.get("terminals-choose") }}</option>
+        {% for one in branches %}<option value="{{ one.value }}"{% if one.chosen %} selected{% endif %}>{{ one.label }}</option>{% endfor %}
+      </select></label>
+    </div>
+    <p class="form-hint" id="terminal-account-hint">{{ t.get("terminals-account-hint") }}</p>
+    <label><input type="checkbox" name="ligado" value="sim"{% if active %} checked{% endif %}> {{ t.get("terminals-active") }}</label>
+  </section>
+  <section class="currency-form">
+    <h2>{{ t.get("terminals-payments") }}</h2>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("terminals-excess") }}</span><select name="excesso">
+        <option value="credito"{% if keeps_excess %} selected{% endif %}>{{ t.get("terminals-excess-credit") }}</option>
+        <option value="recusar"{% if !keeps_excess %} selected{% endif %}>{{ t.get("terminals-excess-refuse") }}</option>
+      </select></label>
+      <label class="currency-field"><span>{{ t.get("terminals-writeoff") }}</span><input type="text" name="perdao" value="{{ writeoff_type }}" maxlength="2" inputmode="numeric" autocomplete="off" aria-describedby="terminal-writeoff-hint{% if self.wrong_writeoff() %} terminal-refused{% endif %}"{% if self.wrong_writeoff() %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="terminal-writeoff-hint">{{ t.get("terminals-writeoff-hint") }}</p>
+  </section>
+  <section class="currency-form">
+    <h2>{{ t.get("terminals-machine") }}</h2>
+    <p class="form-hint" id="terminal-machine-hint">{{ t.get("terminals-machine-hint") }}</p>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("terminals-ending") }}</span><select name="fim" aria-describedby="terminal-machine-hint">
+        <option value="crlf"{% if ending == "crlf" %} selected{% endif %}>CR LF</option>
+        <option value="cr"{% if ending == "cr" %} selected{% endif %}>CR</option>
+      </select></label>
+      <label class="currency-field"><span>{{ t.get("terminals-encoding") }}</span><select name="codificacao" aria-describedby="terminal-machine-hint">
+        <option value="latin-1"{% if encoding == "latin-1" %} selected{% endif %}>Latin-1</option>
+        <option value="utf-8"{% if encoding == "utf-8" %} selected{% endif %}>UTF-8</option>
+      </select></label>
+    </div>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit" name="acao" value="salvar">{{ t.get("registries-save") }}</button>
+    <a class="currency-link" href="/equipe/admin/autoatendimento">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(row_version) = row_version %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("terminals-remove") }}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("terminals-remove-warning") }}</p>
+    <button type="submit" class="danger" name="acao" value="retirar">{{ t.get("terminals-remove-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

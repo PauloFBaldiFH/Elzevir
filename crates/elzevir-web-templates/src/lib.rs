@@ -81,11 +81,15 @@ mod loan_notes;
 mod markdown;
 mod next_shelf;
 mod opac_account;
+mod self_check_terminals;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
     HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+pub use self_check_terminals::{
+    TerminalChoice, TerminalField, TerminalPage, TerminalRow, TerminalsPage,
+};
 mod found_by;
 mod opac_cite;
 mod opac_lists;

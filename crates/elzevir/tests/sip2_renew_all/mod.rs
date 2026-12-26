@@ -389,7 +389,7 @@ fn only_a_terminal_on_version_2_renews_all() {
     assert_eq!(answers[4], format!("66100000000{NOW}AOCentral|"));
     // The log names the message, never the card or the loans.
     assert_eq!(
-        (events[3].message.as_str(), events[3].outcome),
+        (events[3].message.as_str(), events[3].outcome.as_str()),
         ("65", "answered")
     );
 }

@@ -13509,6 +13509,84 @@ harvest-items-records = { $count ->
 }
 harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
 harvest-items-saved = Saved. The next harvest already follows it.
+
+# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 and 41).
+terminals-title = Self-check terminals
+terminals-hint = A self-check terminal is a machine where the patron borrows, returns and renews without going to the desk. Each one signs in with a staff account made for it and works for one branch.
+terminals-address = The machines connect to:
+terminals-closed = No machine can connect now: the self-check server is off in the server's configuration (the [sip2] section of elzevir.toml). The terminals are kept and work when it is turned on.
+terminals-total = { $count ->
+    [0] No terminals yet.
+    [one] 1 terminal
+   *[other] { $count } terminals
+}
+terminals-new = New terminal
+terminals-one = Terminal { $name }
+terminals-back = Back to the terminals
+terminals-name = Name
+terminals-account = Staff account
+terminals-branch = Branch
+terminals-choose = Choose…
+terminals-account-hint = The machine is set up with the login and the password of this account, which needs the staff interface and the circulation desk. Each account is of one terminal, so the history says which machine did what.
+terminals-account-lacks = { $login } (may not operate the desk)
+terminals-active = Turned on: the machine may connect
+terminals-payments = Payments
+terminals-excess = When the patron pays more than they owe
+terminals-excess-credit = Keep the rest as credit
+terminals-excess-refuse = Refuse the payment
+terminals-writeoff = Payment code that forgives the debt (optional)
+terminals-writeoff-hint = Two digits, such as 06. Leave it empty unless the machine has a payment type that forgives the debt instead of receiving money.
+terminals-machine = How the machine reads the answers
+terminals-machine-hint = Keep what is here unless the machine's manual asks for something else, or it does not understand the answers, or shows accents wrong.
+terminals-ending = End of each message
+terminals-encoding = Accented letters
+terminals-now = Now
+terminals-last = Last message
+terminals-last-hint = What the machines did since the server started. It says neither which patron nor which item.
+terminals-none-yet = None since the server started
+terminals-connected = { $count ->
+    [one] Connected
+   *[other] Connected, { $count } times
+}
+terminals-not-connected = Not connected
+terminals-off = Turned off
+terminals-account-disabled = Cannot connect: its staff account is disabled. Enable the account, or choose another.
+terminals-account-no-desk = Cannot connect: its staff account may not operate the desk. Give it the permission, or choose another.
+terminals-last-message = { $message }, { $outcome }, { $when }
+terminals-outcome-answered = answered
+terminals-outcome-refused = refused: check the login and the password in the machine
+terminals-outcome-unavailable = not answered: the database did not respond, and the machine was asked to try again
+terminals-outcome-closed = connection closed, to sign in again
+terminals-message-block = Block of a card
+terminals-message-checkin = Return
+terminals-message-checkout = Checkout
+terminals-message-hold = Hold
+terminals-message-item = Question about an item
+terminals-message-item-update = Update of an item
+terminals-message-patron = Question about a patron
+terminals-message-enable = Unblock of a card
+terminals-message-renew = Renewal
+terminals-message-end = End of a patron's visit
+terminals-message-payment = Payment
+terminals-message-renew-all = Renewal of every loan
+terminals-message-login = Sign-in of the machine
+terminals-message-resend = Request to repeat the answer
+terminals-message-status = Check of the connection
+terminals-message-unknown = Message that Elzevir does not know
+terminals-saved = Terminal saved. It holds now; a machine already connected signs in again by itself.
+terminals-removed = Terminal deleted. Its staff account stays.
+terminals-remove = Delete this terminal
+terminals-remove-warning = The machine can no longer connect. The staff account stays, and so does the history. To stop it for a while, turn it off instead.
+terminals-remove-confirm = Delete the terminal
+terminals-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+terminals-error-name-taken = Nothing was saved: another terminal is already named { $name }. Choose another name.
+terminals-error-writeoff = Nothing was saved: the payment code that forgives has two digits, such as 06, and what was typed is { $typed }.
+terminals-error-account = Nothing was saved: this staff account no longer exists. Choose another.
+terminals-error-account-taken = Nothing was saved: this account is already of the terminal { $name }. Choose another, or create an account for this machine.
+terminals-error-branch = Nothing was saved: this branch no longer exists. Choose another.
+terminals-error-many = Nothing was saved: the library already has { $limit } terminals, the most it keeps. Delete one first.
+terminals-error-gone = Nothing was saved: someone deleted this terminal meanwhile.
+terminals-error-stale = Nothing was saved: someone changed this terminal meanwhile. What you typed is still here; save again to keep yours.
 harvest-items-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).

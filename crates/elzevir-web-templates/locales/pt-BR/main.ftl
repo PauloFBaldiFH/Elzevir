@@ -13510,6 +13510,84 @@ harvest-items-records = { $count ->
 }
 harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
 harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+
+# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 and 41).
+terminals-title = Terminais de autoatendimento
+terminals-hint = Um terminal de autoatendimento é uma máquina em que o leitor empresta, devolve e renova sem ir ao balcão. Cada um entra com uma conta da equipe feita para ele e trabalha para uma filial.
+terminals-address = As máquinas se conectam em:
+terminals-closed = Nenhuma máquina consegue se conectar agora: o servidor de autoatendimento está desligado na configuração do servidor (a seção [sip2] do elzevir.toml). Os terminais ficam guardados e funcionam quando ele for ligado.
+terminals-total = { $count ->
+    [0] Nenhum terminal ainda.
+    [one] 1 terminal
+   *[other] { $count } terminais
+}
+terminals-new = Novo terminal
+terminals-one = Terminal { $name }
+terminals-back = Voltar aos terminais
+terminals-name = Nome
+terminals-account = Conta da equipe
+terminals-branch = Filial
+terminals-choose = Escolha…
+terminals-account-hint = A máquina é configurada com o login e a senha desta conta, que precisa da interface da equipe e do balcão de circulação. Cada conta é de um terminal só, para o histórico dizer qual máquina fez o quê.
+terminals-account-lacks = { $login } (não pode operar o balcão)
+terminals-active = Ligado: a máquina pode se conectar
+terminals-payments = Pagamentos
+terminals-excess = Quando o leitor paga mais do que deve
+terminals-excess-credit = Guardar o resto como crédito
+terminals-excess-refuse = Recusar o pagamento
+terminals-writeoff = Código de pagamento que perdoa a dívida (opcional)
+terminals-writeoff-hint = Dois algarismos, como 06. Deixe vazio, a não ser que a máquina tenha um tipo de pagamento que perdoa a dívida em vez de receber dinheiro.
+terminals-machine = Como a máquina lê as respostas
+terminals-machine-hint = Deixe como está, a não ser que o manual da máquina peça outra coisa, ou que ela não entenda as respostas ou mostre os acentos errados.
+terminals-ending = Fim de cada mensagem
+terminals-encoding = Letras com acento
+terminals-now = Agora
+terminals-last = Última mensagem
+terminals-last-hint = O que as máquinas fizeram desde que o servidor foi ligado. Não diz qual leitor nem qual exemplar.
+terminals-none-yet = Nenhuma desde que o servidor foi ligado
+terminals-connected = { $count ->
+    [one] Conectado
+   *[other] Conectado, { $count } vezes
+}
+terminals-not-connected = Não conectado
+terminals-off = Desligado
+terminals-account-disabled = Não consegue se conectar: a conta da equipe está desativada. Reative a conta ou escolha outra.
+terminals-account-no-desk = Não consegue se conectar: a conta da equipe não pode operar o balcão. Dê a permissão a ela ou escolha outra.
+terminals-last-message = { $message }, { $outcome }, { $when }
+terminals-outcome-answered = respondida
+terminals-outcome-refused = recusada: confira o login e a senha na máquina
+terminals-outcome-unavailable = sem resposta: o banco de dados não respondeu, e a máquina foi avisada para tentar de novo
+terminals-outcome-closed = conexão encerrada, para entrar de novo
+terminals-message-block = Bloqueio de cartão
+terminals-message-checkin = Devolução
+terminals-message-checkout = Empréstimo
+terminals-message-hold = Reserva
+terminals-message-item = Pergunta sobre um exemplar
+terminals-message-item-update = Atualização de um exemplar
+terminals-message-patron = Pergunta sobre um leitor
+terminals-message-enable = Desbloqueio de cartão
+terminals-message-renew = Renovação
+terminals-message-end = Fim do atendimento de um leitor
+terminals-message-payment = Pagamento
+terminals-message-renew-all = Renovação de todos os empréstimos
+terminals-message-login = Entrada da máquina
+terminals-message-resend = Pedido para repetir a resposta
+terminals-message-status = Teste da conexão
+terminals-message-unknown = Mensagem que o Elzevir não conhece
+terminals-saved = Terminal salvo. Já está valendo; uma máquina conectada entra de novo sozinha.
+terminals-removed = Terminal apagado. A conta da equipe continua.
+terminals-remove = Apagar este terminal
+terminals-remove-warning = A máquina não consegue mais se conectar. A conta da equipe continua, e o histórico também. Para parar por um tempo, desligue o terminal em vez de apagar.
+terminals-remove-confirm = Apagar o terminal
+terminals-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+terminals-error-name-taken = Nada foi salvo: outro terminal já se chama { $name }. Escolha outro nome.
+terminals-error-writeoff = Nada foi salvo: o código de pagamento que perdoa tem dois algarismos, como 06, e o que foi digitado é { $typed }.
+terminals-error-account = Nada foi salvo: esta conta da equipe não existe mais. Escolha outra.
+terminals-error-account-taken = Nada foi salvo: esta conta já é do terminal { $name }. Escolha outra ou crie uma conta para esta máquina.
+terminals-error-branch = Nada foi salvo: esta filial não existe mais. Escolha outra.
+terminals-error-many = Nada foi salvo: a biblioteca já tem { $limit } terminais, o máximo que ela guarda. Apague um primeiro.
+terminals-error-gone = Nada foi salvo: alguém apagou este terminal nesse meio-tempo.
+terminals-error-stale = Nada foi salvo: alguém mudou este terminal nesse meio-tempo. O que você digitou continua aqui; salve de novo para ficar com o seu.
 harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).

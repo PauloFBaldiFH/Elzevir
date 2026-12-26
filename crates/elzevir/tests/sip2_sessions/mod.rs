@@ -74,7 +74,7 @@ fn answers(setup: &Setup, steps: Vec<Step<'_>>) -> (Vec<String>, &'static str) {
         .filter(|answer| !answer.is_empty())
         .map(|answer| answer.chars().take(2).collect())
         .collect();
-    let last = log.lock().unwrap().last().unwrap().outcome;
+    let last = log.lock().unwrap().last().unwrap().outcome.as_str();
     (codes, last)
 }
 

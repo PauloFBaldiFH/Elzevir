@@ -16,6 +16,7 @@ use elzevir_app::policy::CirculationPolicies;
 use elzevir_app::self_check::SelfCheck;
 use elzevir_app::sip_terminals::{SipTerminal, SipTerminals, TerminalId, TerminalWays, Terminator};
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffIdentity};
+use elzevir_app::terminal_board::{Connected, LastMessage, Outcome, TerminalBoard};
 use elzevir_domain::catalog::BranchId;
 use jiff::Zoned;
 
@@ -66,8 +67,8 @@ pub struct SipEvent {
     pub terminal: Option<String>,
     /// The message code.
     pub message: String,
-    /// What happened: `answered`, `refused`, `unavailable`, `closed`.
-    pub outcome: &'static str,
+    /// What came of it.
+    pub outcome: Outcome,
 }
 
 /// What the server answers with: the circulation ports, the settings and the clock.
@@ -91,6 +92,8 @@ pub struct Desk {
     pub terminals: Arc<dyn SipTerminals>,
     /// Now, in the library's time zone.
     pub clock: Arc<dyn Fn() -> Zoned + Send + Sync>,
+    /// What each terminal is doing, for the screen.
+    pub board: Arc<TerminalBoard>,
     /// Where each message goes in the log.
     pub log: Arc<dyn Fn(SipEvent) + Send + Sync>,
 }
@@ -99,6 +102,19 @@ impl Desk {
     /// The identity port the terminals' login asks (docs/specs/operations/identity.md).
     fn identities(&self) -> impl IdentityProvider + use<> {
         LocalIdentities::new(Arc::clone(&self.staff), Some(Arc::clone(&self.accounts)))
+    }
+
+    /// Says what came of a message in the log and, when its terminal is known, on the screen.
+    fn heard(&self, from: Option<TerminalId>, event: SipEvent) {
+        if let Some(terminal) = from {
+            let last = LastMessage {
+                code: event.message.clone(),
+                outcome: event.outcome,
+                at: (self.clock)().timestamp(),
+            };
+            self.board.heard(terminal, last);
+        }
+        (self.log)(event);
     }
 }
 
@@ -124,6 +140,7 @@ pub fn serve<S: Read + Write>(stream: &mut S, desk: &Desk) -> io::Result<()> {
     let mut framer = Framer::default();
     let mut channel = Channel::new(Terminator::CrLf);
     let mut session: Option<Session<'_>> = None;
+    let mut seat: Option<Connected<'_>> = None;
     let mut buffer = [0_u8; 4096];
     loop {
         let read = match stream.read(&mut buffer) {
@@ -141,6 +158,10 @@ pub fn serve<S: Read + Write>(stream: &mut S, desk: &Desk) -> io::Result<()> {
             let Some(bytes) = answer(&message, &mut channel, &mut session, desk) else {
                 return Ok(());
             };
+            let terminal = session.as_ref().map(|session| session.terminal.id);
+            if seat.as_ref().map(Connected::terminal) != terminal {
+                seat = terminal.map(|terminal| desk.board.connected(terminal));
+            }
             stream.write_all(&bytes)?;
             stream.flush()?;
         }
@@ -158,24 +179,35 @@ fn answer<'desk>(
     let Some(before) = session.as_ref() else {
         return sign_in(message, channel, session, desk, code);
     };
-    let terminal = Some(before.terminal.login.clone());
+    let (from, terminal) = (
+        Some(before.terminal.id),
+        Some(before.terminal.login.clone()),
+    );
     let signed_in = match still_in(before) {
         Ok(Some(now)) => &*session.insert(now),
         // What the terminal signed in with no longer stands: it signs in again.
         Ok(None) => {
-            (desk.log)(SipEvent {
-                terminal,
-                message: code,
-                outcome: "closed",
-            });
+            let outcome = Outcome::Closed;
+            desk.heard(
+                from,
+                SipEvent {
+                    terminal,
+                    message: code,
+                    outcome,
+                },
+            );
             return None;
         }
         Err(Unavailable) => {
-            (desk.log)(SipEvent {
-                terminal,
-                message: code,
-                outcome: "unavailable",
-            });
+            let outcome = Outcome::Unavailable;
+            desk.heard(
+                from,
+                SipEvent {
+                    terminal,
+                    message: code,
+                    outcome,
+                },
+            );
             return Some(channel.ask_again());
         }
     };
@@ -184,15 +216,18 @@ fn answer<'desk>(
         Received::Request(request) => *request,
     };
     let (outcome, bytes) = match respond(signed_in, &request) {
-        Ok(Some(response)) => ("answered", channel.reply(&response)),
-        Ok(None) => ("answered", channel.ask_again()),
-        Err(Unavailable) => ("unavailable", channel.ask_again()),
+        Ok(Some(response)) => (Outcome::Answered, channel.reply(&response)),
+        Ok(None) => (Outcome::Answered, channel.ask_again()),
+        Err(Unavailable) => (Outcome::Unavailable, channel.ask_again()),
     };
-    (desk.log)(SipEvent {
-        terminal,
-        message: code,
-        outcome,
-    });
+    desk.heard(
+        from,
+        SipEvent {
+            terminal,
+            message: code,
+            outcome,
+        },
+    );
     if let Request::Login(login) = request
         && let Some(again) = check_login(&login, desk)
     {
@@ -213,7 +248,7 @@ fn sign_in<'desk>(
         (desk.log)(SipEvent {
             terminal: None,
             message: code,
-            outcome: "closed",
+            outcome: Outcome::Closed,
         });
         return None;
     }
@@ -230,15 +265,33 @@ fn sign_in<'desk>(
         channel.set_terminator(terminal.ways.terminator);
         channel.set_encoding(terminal.ways.encoding);
     }
-    (desk.log)(SipEvent {
-        terminal: signed
-            .as_ref()
-            .map(|session| session.terminal.login.clone()),
-        message: code,
-        outcome: if ok { "answered" } else { "refused" },
-    });
+    // A terminal of the register that could not sign in says so on the screen.
+    let from = match &signed {
+        Some(session) => Some(session.terminal.id),
+        None => named(&login, desk),
+    };
+    desk.heard(
+        from,
+        SipEvent {
+            terminal: signed
+                .as_ref()
+                .map(|session| session.terminal.login.clone()),
+            message: code,
+            outcome: if ok {
+                Outcome::Answered
+            } else {
+                Outcome::Refused
+            },
+        },
+    );
     *session = signed;
     Some(channel.reply(&Response::Login(ok)))
+}
+
+/// The terminal of the register that `login` names, signed in or not.
+fn named(login: &Login, desk: &Desk) -> Option<TerminalId> {
+    let terminal = desk.terminals.terminal_of(login.user.as_deref()?);
+    terminal.ok().flatten().map(|terminal| terminal.id)
 }
 
 /// The session of a login that names a terminal and a staff account allowed to

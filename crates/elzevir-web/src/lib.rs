@@ -348,6 +348,7 @@ mod screens;
 mod search_feed;
 mod security;
 mod see_references;
+mod self_check_terminals;
 mod self_renewal;
 mod serials;
 mod server_ports;
@@ -414,6 +415,7 @@ pub use opac::OpacPorts;
 pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
+pub use self_check_terminals::SelfCheckTerminals;
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -2746,6 +2748,7 @@ fn block_routes() -> Router<AppState> {
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
+        .merge(self_check_terminals::routes())
         .merge(module_pages::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
