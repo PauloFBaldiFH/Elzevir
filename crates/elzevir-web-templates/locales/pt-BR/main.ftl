@@ -8029,6 +8029,7 @@ studio-field-line-created-on = Lançado em
 studio-field-line-created-at = Dia e hora do lançamento
 studio-field-line-changed-on = Última alteração em
 studio-field-line-payment-method = Forma de pagamento
+studio-field-line-receipt-number = Número do recibo
 studio-relation-line-branch = Unidade do lançamento
 studio-entity-transfer = Transferência
 studio-field-transfer-id = Número da transferência

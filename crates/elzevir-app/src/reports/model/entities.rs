@@ -1474,6 +1474,7 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
             ("created_at", "created_at"),
             ("updated_at", "updated_at"),
             ("payment_method", "payment_method"),
+            ("receipt_number", "receipt_number"),
         ],
     }]),
     key: &["id"],
@@ -1499,6 +1500,12 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
         Field::new(
             "payment_method",
             "studio-field-line-payment-method",
+            Kind::Text,
+        )
+        .optional(),
+        Field::new(
+            "receipt_number",
+            "studio-field-line-receipt-number",
             Kind::Text,
         )
         .optional(),

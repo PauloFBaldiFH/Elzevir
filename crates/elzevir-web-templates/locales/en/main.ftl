@@ -9680,6 +9680,7 @@ studio-field-line-created-on = Posted on
 studio-field-line-created-at = Posted at
 studio-field-line-changed-on = Last changed on
 studio-field-line-payment-method = Payment method
+studio-field-line-receipt-number = Receipt number
 studio-relation-line-branch = Branch of the account line
 studio-entity-transfer = Transfer
 studio-field-transfer-id = Transfer number
