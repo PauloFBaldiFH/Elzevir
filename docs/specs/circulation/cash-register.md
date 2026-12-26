@@ -196,9 +196,28 @@ it, from the money put in at the start to the count at the end.
 ## 8. What the next pull request brings
 
 43. **The report** of what was received, by session.
-44. **From Koha:** the registers; each cash-up as a closed session marked "not counted",
-    because Koha never asked; and the register of each account line.
-45. The preferences `UseCashRegisters` and `RequireCashRegister`.
+44. **From Koha** ([switch](../migration/koha-circulation.md)). Nothing is found by a key of
+    Koha's: a register is known by its branch and name, and a session by its register and
+    the moment it closed, so a second run adds nothing.
+    - **The registers** (`cash_registers`): name, description, branch, whether it is the
+      default, the usual change, and whether it is archived. One of a branch that did not
+      come is left out and counted.
+    - **Each cash-up** (`cash_register_actions` of code `CASHUP`) becomes a closed session
+      marked "not counted", because Koha never asked for a count: it has no count and no
+      difference, and what is expected is the amount Koha wrote. It starts where the
+      cash-up before it ended, or at the first line of the register, with no change stated.
+      Who made it comes when that person has a staff account here.
+    - **Each account line** with a `register_id` belongs to the first cash-up at or after
+      it, as `Cashup::summary` reads it, and is in the drawer when its method is cash or is
+      not stated. The line itself does not change.
+    - **The money since the last cash-up** is still in the drawer. When the library used
+      the registers and one that is not archived has such lines, it comes with an open
+      session that holds them and starts with the usual change, so the first count at the
+      desk finds them. Otherwise these lines belong to no session, and the report counts
+      them.
+    - A sale to nobody has no patron and waits for `W7-03`; the report counts them.
+45. **`UseCashRegisters`** switches this module on when the library had it on.
+    `RequireCashRegister` is the choice of item 34, which the switch saves already.
 46. A SIP2 terminal that takes money (message `37`, [SIP2](sip2.md), item 32a) has a
     register of its own once a terminal is a record of the library (`W4-16`, part 4). Until
     then it says none, so while this module is on a payment in cash at a terminal is
