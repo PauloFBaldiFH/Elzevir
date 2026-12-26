@@ -10,6 +10,7 @@ use elzevir_app::patrons::{
 use elzevir_domain::enrolment_fee::EnrolmentCharge;
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -62,6 +63,7 @@ fn count_sign_in(
 }
 
 /// Applies one patron command inside the writer's transaction.
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let connection = tx.connection();
     let output = match command {
@@ -81,7 +83,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         | PatronCommand::ViewReadingHistory(patron)
         | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
         PatronCommand::CountSignIn { patron, day } => {
+            let policy = tx.circulation_policy()?;
+            crate::patron_activity::note(connection, &policy, (*patron, Activity::Login, *day))
+                .map_err(StoreError::from)?;
             count_sign_in(connection, *patron, *day).map_err(StoreError::from)?
+        }
+        PatronCommand::NoteActivity {
+            patron,
+            activity,
+            day,
+        } => {
+            let policy = tx.circulation_policy()?;
+            crate::patron_activity::note(connection, &policy, (*patron, *activity, *day))
+                .map_err(StoreError::from)?;
+            PatronOutput::ActivityNoted
         }
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
@@ -700,6 +715,9 @@ pub(crate) fn enrolled(
     };
     let of = (fields.category, fields.branch);
     crate::enrolment_fees::charge(tx, patron, of, EnrolmentCharge::Enrolment)?;
+    let active = (patron, Activity::Creation, tx.at()?.date());
+    crate::patron_activity::note(tx.connection(), &tx.circulation_policy()?, active)
+        .map_err(StoreError::from)?;
     Ok(patron)
 }
 

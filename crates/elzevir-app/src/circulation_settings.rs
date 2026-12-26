@@ -34,6 +34,7 @@ use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
@@ -1226,6 +1227,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::LastBorrowers => whole(policy.last_borrowers()),
         ChoiceKey::LastBorrowersDays => whole(policy.last_borrowers_days()),
+        ChoiceKey::PatronActivity => {
+            let resolved = policy.patron_activity();
+            set_of(
+                resolved.value.iter().map(Activity::koha_name),
+                resolved.source,
+            )
+        }
         ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
         ChoiceKey::LoanCountFields => {
             let resolved = policy.loan_count_fields();

@@ -26,6 +26,7 @@ const EXPIRED: &str = "SELECT p.id,
         AND coalesce((SELECT sum(outstanding) FROM account_lines WHERE patron_id = p.id), 0) <= 0
      FROM patrons p
      WHERE p.anonymized_at IS NULL AND p.expires <= ?1
+       AND (p.last_active_on IS NULL OR p.last_active_on <= ?1)
      ORDER BY p.id";
 
 /// Patrons still in the waiting category of self-registration, enrolled before the day
@@ -77,6 +78,7 @@ pub(crate) fn apply(
     applied.history +=
         crate::last_borrowers::retain(connection, policy, (today, kept_from.as_deref()))
             .map_err(StoreError::from)?;
+    crate::patron_activity::retain(connection, policy).map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten
         // characters compare as dates.

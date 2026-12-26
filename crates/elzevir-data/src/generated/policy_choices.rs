@@ -3736,6 +3736,44 @@ const LAST_BORROWERS_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::PeriodicRun],
 };
 
+/// `circulation.privacy.patron_activity`.
+const PATRON_ACTIVITY: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.patron_activity",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_activity",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "creation",
+            "login",
+            "connection",
+            "check_out",
+            "renewal",
+            "check_in",
+            "hold",
+            "api_verify",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["TrackLastPatronActivityTriggers"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-patron-activity",
+    search_words: "choice-patron-activity-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.privacy.policy_consent`.
 const POLICY_CONSENT: ChoiceInfo = ChoiceInfo {
     key: "circulation.privacy.policy_consent",
@@ -5236,6 +5274,8 @@ pub enum ChoiceKey {
     LastBorrowers,
     /// `circulation.privacy.last_borrowers_days`.
     LastBorrowersDays,
+    /// `circulation.privacy.patron_activity`.
+    PatronActivity,
     /// `circulation.privacy.policy_consent`.
     PolicyConsent,
     /// `circulation.privacy.unsubscribe_reflection_days`.
@@ -5346,7 +5386,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 208] = [
+    pub const ALL: [Self; 209] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5502,6 +5542,7 @@ impl ChoiceKey {
         Self::KeptReports,
         Self::LastBorrowers,
         Self::LastBorrowersDays,
+        Self::PatronActivity,
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
@@ -5719,6 +5760,7 @@ impl ChoiceKey {
             Self::KeptReports => &KEPT_REPORTS,
             Self::LastBorrowers => &LAST_BORROWERS,
             Self::LastBorrowersDays => &LAST_BORROWERS_DAYS,
+            Self::PatronActivity => &PATRON_ACTIVITY,
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,

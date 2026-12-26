@@ -289,11 +289,13 @@ fn add_patron(
         .map_err(StoreError::from)?;
     connection
         .execute(
-            "UPDATE patrons SET auto_renew = ?2, notice_language = ?3 WHERE id = ?1",
+            "UPDATE patrons SET auto_renew = ?2, notice_language = ?3, last_active_on = ?4
+             WHERE id = ?1",
             params![
                 id.0,
                 patron.auto_renew,
-                patron.notice_language.map(Language::tag)
+                patron.notice_language.map(Language::tag),
+                patron.last_active.map(|day| day.to_string())
             ],
         )
         .map_err(StoreError::from)?;

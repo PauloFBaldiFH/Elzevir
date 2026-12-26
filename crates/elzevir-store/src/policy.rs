@@ -36,6 +36,7 @@ use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignIn
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::patron::{AgeLimit, CardLength};
+use elzevir_domain::patron_activity::Activities;
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
@@ -305,6 +306,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     on_site_when_blocked,
                     keep_on_site,
                     patrons_choose_pickup, last_borrowers, last_borrowers_days,
+                    patron_activity,
                     younger_than_audience,
                     difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days,
@@ -478,42 +480,46 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     switch_on_site: flag(row, 134)?,
                     on_site_when_blocked: flag(row, 135)?,
                     keep_on_site: flag(row, 136)?,
-                    younger_than_audience: named(row, 140, YoungerThanAudience::from_name)?,
-                    difference_closed_alone: row.get::<_, Option<i64>>(141)?.map(money_limit),
-                    require_cash_session: flag(row, 142)?,
-                    ask_previous_loan: named(row, 143, AskPreviousLoan::from_name)?,
-                    previous_loan_days: whole(row, 144)?,
-                    receipt_numbering: named(row, 145, ReceiptNumbering::from_koha)?,
+                    younger_than_audience: named(row, 141, YoungerThanAudience::from_name)?,
+                    difference_closed_alone: row.get::<_, Option<i64>>(142)?.map(money_limit),
+                    require_cash_session: flag(row, 143)?,
+                    ask_previous_loan: named(row, 144, AskPreviousLoan::from_name)?,
+                    previous_loan_days: whole(row, 145)?,
+                    receipt_numbering: named(row, 146, ReceiptNumbering::from_koha)?,
                     numbered_credits: row
-                        .get::<_, Option<String>>(146)?
+                        .get::<_, Option<String>>(147)?
                         .as_deref()
                         .map(NumberedCredits::from_text),
-                    open_receipt_after_payment: flag(row, 147)?,
-                    loan_rules_of: named(row, 148, LoanRules::from_koha)?,
-                    item_branch: named(row, 149, ItemBranch::from_koha)?,
-                    hold_rules_of: named(row, 150, HoldRules::from_koha)?,
-                    terminal_lends_held_items: named(row, 151, TerminalHeldItems::from_name)?,
-                    terminal_lends_lent_items: flag(row, 152)?,
-                    terminal_asks_to_cancel: named(row, 153, TerminalCancellation::from_name)?,
-                    terminal_tells_messages: flag(row, 154)?,
-                    terminal_tells_location: flag(row, 155)?,
+                    open_receipt_after_payment: flag(row, 148)?,
+                    loan_rules_of: named(row, 149, LoanRules::from_koha)?,
+                    item_branch: named(row, 150, ItemBranch::from_koha)?,
+                    hold_rules_of: named(row, 151, HoldRules::from_koha)?,
+                    terminal_lends_held_items: named(row, 152, TerminalHeldItems::from_name)?,
+                    terminal_lends_lent_items: flag(row, 153)?,
+                    terminal_asks_to_cancel: named(row, 154, TerminalCancellation::from_name)?,
+                    terminal_tells_messages: flag(row, 155)?,
+                    terminal_tells_location: flag(row, 156)?,
                     patrons_choose_pickup: flag(row, 137)?,
-                    return_rules_of: named(row, 156, ReturnRules::from_koha)?,
-                    return_at: named(row, 157, ReturnAt::from_koha)?,
-                    send_back_at_once: flag(row, 158)?,
-                    any_edition: flag(row, 159)?,
-                    any_edition_fee_each: flag(row, 160)?,
+                    return_rules_of: named(row, 157, ReturnRules::from_koha)?,
+                    return_at: named(row, 158, ReturnAt::from_koha)?,
+                    send_back_at_once: flag(row, 159)?,
+                    any_edition: flag(row, 160)?,
+                    any_edition_fee_each: flag(row, 161)?,
                     last_borrowers: whole(row, 138)?,
                     last_borrowers_days: whole(row, 139)?,
-                    loss_rules_of: named(row, 161, LoanRules::from_koha)?,
-                    refund_rules_of: named(row, 162, ReturnRules::from_koha_refund)?,
-                    opac_renewals_for: named(row, 163, RenewalCounted::from_koha)?,
-                    api_renewals_for: named(row, 164, RenewalCounted::from_koha)?,
-                    course_end_notice_days: whole(row, 165)?,
-                    hold_other_branches: flag(row, 166)?,
-                    pull_by: named(row, 167, PullBy::from_name)?,
-                    pull_shuffled: flag(row, 168)?,
-                    pull_skips_closed: flag(row, 169)?,
+                    loss_rules_of: named(row, 162, LoanRules::from_koha)?,
+                    refund_rules_of: named(row, 163, ReturnRules::from_koha_refund)?,
+                    patron_activity: row
+                        .get::<_, Option<String>>(140)?
+                        .as_deref()
+                        .map(Activities::from_koha),
+                    opac_renewals_for: named(row, 164, RenewalCounted::from_koha)?,
+                    api_renewals_for: named(row, 165, RenewalCounted::from_koha)?,
+                    course_end_notice_days: whole(row, 166)?,
+                    hold_other_branches: flag(row, 167)?,
+                    pull_by: named(row, 168, PullBy::from_name)?,
+                    pull_shuffled: flag(row, 169)?,
+                    pull_skips_closed: flag(row, 170)?,
                 })
             },
         )

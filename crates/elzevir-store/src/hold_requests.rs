@@ -17,6 +17,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, Money, WorkId};
 use elzevir_domain::hold::{HoldTarget, RequestId};
 use elzevir_domain::hold_fee::{HoldFeeDue, HoldFeeMoment, fee_of_each_edition, request_fee};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
@@ -320,6 +321,8 @@ pub(crate) fn hold_any_edition(
         crate::hold_placed_notices::queue(connection, first.hold.0, &asked.at, policy)
             .map_err(storage)?;
     }
+    let active = (asked.patron, Activity::Hold, asked.at.date());
+    crate::patron_activity::note(connection, policy, active).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::AnyEditionHeld(
         AnyEditionHeld {
             request,

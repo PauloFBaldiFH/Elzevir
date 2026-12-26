@@ -136,6 +136,12 @@ pub(crate) fn merge(
          WHERE id = ?1",
         params![keeper.0, last_issued],
     )?;
+    run(
+        "UPDATE patrons SET last_active_on = o.last_active_on FROM patrons o
+         WHERE patrons.id = ?1 AND o.id = ?2 AND o.last_active_on IS NOT NULL
+           AND (patrons.last_active_on IS NULL OR patrons.last_active_on < o.last_active_on)",
+        params![keeper.0, merged.0],
+    )?;
     // Lists, shares and the entries the record added (docs/specs/opac/lists.md, item 29).
     crate::patron_list_privacy::merge(connection, keeper, merged).map_err(StoreError::from)?;
     // New-issue alert requests (docs/specs/serials/history-and-alerts.md, item 24).

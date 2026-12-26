@@ -183,6 +183,10 @@ pub(crate) fn header(
             ("patron-enrolled", Some(shown(t, fields.enrolled))),
             ("patron-expires", fields.expires.map(|day| shown(t, day))),
             (
+                "patron-last-active",
+                patron.last_active.map(|day| shown(t, day)),
+            ),
+            (
                 "patron-reading-history",
                 Some(t.get(match fields.reading_history {
                     ReadingHistory::Kept => "patron-history-kept",

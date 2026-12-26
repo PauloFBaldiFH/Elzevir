@@ -48,6 +48,7 @@ use crate::lost_item::LostSettings;
 use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
+use crate::patron_activity::Activities;
 use crate::patron_form::{FormFields, PatronForm};
 use crate::policy_consent::PolicyConsent;
 use crate::previous_loan::AskPreviousLoan;
@@ -73,9 +74,9 @@ use koha_defaults::{
     koha_expired_patron_blocks, koha_fines_calendar, koha_high_holds_control, koha_hold_end_unit,
     koha_hold_fee_mode, koha_ignored_statuses, koha_loan_count_fields, koha_lost_item, koha_money,
     koha_movable_statuses, koha_numbered_credits, koha_on_category_change,
-    koha_overdue_restriction_end, koha_overdues, koha_overdues_at_checkout, koha_receipt_numbering,
-    koha_required_hold_days, koha_suspensions_calendar, koha_title_hold_fee,
-    koha_withdrawal_blocks,
+    koha_overdue_restriction_end, koha_overdues, koha_overdues_at_checkout, koha_patron_activity,
+    koha_receipt_numbering, koha_required_hold_days, koha_suspensions_calendar,
+    koha_title_hold_fee, koha_withdrawal_blocks,
 };
 pub(crate) use koha_defaults::{koha_boolean, koha_whole_number};
 
@@ -525,6 +526,8 @@ pub struct CirculationRow {
     /// `circulation.privacy.last_borrowers_days` (Koha: `AnonymizeLastBorrower`,
     /// `AnonymizeLastBorrowerDays`).
     pub last_borrowers_days: Option<u32>,
+    /// `circulation.privacy.patron_activity` (Koha: `TrackLastPatronActivityTriggers`).
+    pub patron_activity: Option<Activities>,
     /// `circulation.enrolment.change_staff_password` (Koha:
     /// `ForcePasswordResetWhenSetByStaff`).
     pub change_staff_password: Option<bool>,
@@ -740,6 +743,7 @@ impl CirculationRow {
         unsubscribe_reflection_days: None,
         last_borrowers: None,
         last_borrowers_days: None,
+        patron_activity: None,
         change_staff_password: None,
         loan_count_fields: None,
         renewal_base: None,
@@ -955,6 +959,7 @@ pub struct CirculationPolicy {
     unsubscribe_reflection_days: Resolved<u32>,
     last_borrowers: Resolved<u32>,
     last_borrowers_days: Resolved<u32>,
+    patron_activity: Resolved<Activities>,
     change_staff_password: Resolved<bool>,
     loan_count_fields: Resolved<LoanCountFields>,
     return_claims: ReturnClaimChoices,
@@ -1477,6 +1482,7 @@ impl CirculationPolicy {
                 row.saved(row.last_borrowers_days),
                 koha_whole_number(ChoiceKey::LastBorrowersDays),
             ),
+            patron_activity: saved_or_koha(row.saved(row.patron_activity), koha_patron_activity()),
             change_staff_password: saved_or_koha(
                 row.saved(row.change_staff_password),
                 koha_boolean(ChoiceKey::ChangeStaffPassword),
@@ -2096,6 +2102,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn last_borrowers_days(&self) -> Resolved<u32> {
         self.last_borrowers_days
+    }
+
+    /// What counts as a patron being active, for the day the record keeps; with nothing
+    /// chosen the day is not kept (Koha: `TrackLastPatronActivityTriggers`, empty).
+    #[must_use]
+    pub const fn patron_activity(&self) -> Resolved<Activities> {
+        self.patron_activity
     }
 
     /// Whether a patron whose password the staff set has to choose another one before using

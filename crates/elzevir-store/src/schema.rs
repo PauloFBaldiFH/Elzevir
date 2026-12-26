@@ -1694,6 +1694,10 @@ const MIGRATIONS: &[&str] = &[
          branch_id INTEGER PRIMARY KEY REFERENCES branches (id) ON DELETE CASCADE,
          place INTEGER NOT NULL
      ) STRICT;",
+    // 439: what counts as a patron being active and the day kept
+    // (docs/specs/circulation/lgpd.md, items 61 to 65), columns added by
+    // `circulation_columns::add_patron_activity_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2075,6 +2079,9 @@ const PATRON_SIGHT_VERSION: i64 = 434;
 
 /// The migration that adds who returned each Item last.
 const LAST_BORROWERS_VERSION: i64 = 437;
+
+/// The migration that adds what counts as a patron being active and the day kept.
+const PATRON_ACTIVITY_VERSION: i64 = 439;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2595,6 +2602,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == LAST_BORROWERS_VERSION {
         crate::circulation_columns::add_last_borrowers_columns(connection)?;
+    }
+    if version == PATRON_ACTIVITY_VERSION {
+        crate::circulation_columns::add_patron_activity_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

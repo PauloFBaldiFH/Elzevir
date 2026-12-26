@@ -267,6 +267,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::LastBorrowers => "last_borrowers",
         ChoiceKey::LastBorrowersDays => "last_borrowers_days",
+        ChoiceKey::PatronActivity => "patron_activity",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::LoanCountFields => "loan_count_fields",
         ChoiceKey::RenewalBase => "renewal_base",

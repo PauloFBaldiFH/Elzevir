@@ -7,6 +7,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::category_ages::{BadCategoryAges, CategoryAges, OutsideAges};
 use elzevir_domain::language::Language;
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_domain::self_renewal::{BadSelfRenewal, SelfRenewal, SelfRenewalBlock};
 use jiff::Zoned;
@@ -63,6 +64,16 @@ pub enum PatronCommand {
     /// Records that a staff member opened the reading history of a patron who keeps one;
     /// changes nothing else (docs/specs/circulation/lgpd.md, item 55).
     ViewReadingHistory(PatronId),
+    /// Keeps this day as the last one the patron was active, when the library counts this
+    /// activity. The audit log does not say who (docs/specs/circulation/lgpd.md, item 61).
+    NoteActivity {
+        /// Who was active.
+        patron: PatronId,
+        /// What they did.
+        activity: Activity,
+        /// The day in the library.
+        day: Date,
+    },
     /// Counts one sign-in to the OPAC on this day, for the home branch and the category of the
     /// patron. Neither the count nor the audit log says who
     /// (docs/specs/circulation/lgpd.md, item 33b).
@@ -552,6 +563,8 @@ pub enum PatronOutput {
     Viewed(PatronId),
     /// The sign-in to the OPAC was counted.
     SignInCounted,
+    /// The day the patron was active was noted, or the library does not count it.
+    ActivityNoted,
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
     /// The opening of a title's hold queue was recorded.
@@ -1199,6 +1212,9 @@ pub struct Patron {
     /// The language the patron asked the library's messages in; `None` is the library's
     /// (docs/specs/circulation/notice-language.md, item 1).
     pub notice_language: Option<Language>,
+    /// The last day the patron was active, by what the library counts; `None` while it
+    /// counts nothing (docs/specs/circulation/lgpd.md, item 62).
+    pub last_active: Option<Date>,
 }
 
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).

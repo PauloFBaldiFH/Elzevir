@@ -796,9 +796,9 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
             .ids(E::Patron, guarantors.iter().filter_map(guarantor_patron))
             .or(Untouched::Run),
         // The count is of nobody.
-        PatronCommand::ApplyRetention { .. } | PatronCommand::CountSignIn { .. } => {
-            Touched::Nothing(Untouched::Run)
-        }
+        PatronCommand::ApplyRetention { .. }
+        | PatronCommand::CountSignIn { .. }
+        | PatronCommand::NoteActivity { .. } => Touched::Nothing(Untouched::Run),
         PatronCommand::MigrateKoha(_)
         | PatronCommand::MigrateKohaCirculation(_)
         | PatronCommand::MigrateKohaAccounts(_)

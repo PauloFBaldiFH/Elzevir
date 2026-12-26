@@ -1194,6 +1194,7 @@ pub(super) static PATRON: Entity = Entity {
         Field::new("enrolled_on", "patron-enrolled", Kind::Date).column("enrolled"),
         Field::new("expires_on", "patron-expires", Kind::Date).column("expires"),
         Field::new("last_issued_on", "studio-field-last-issued-on", Kind::Date).optional(),
+        Field::new("last_active_on", "patron-last-active", Kind::Date).optional(),
         lent(
             "open_loan_count",
             "studio-field-open-loan-count",

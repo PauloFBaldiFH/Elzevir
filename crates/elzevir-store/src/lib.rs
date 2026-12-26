@@ -264,6 +264,7 @@ mod overdue_fines;
 mod overdue_reports;
 mod page_index;
 mod password_recovery;
+mod patron_activity;
 mod patron_batches;
 mod patron_deletion;
 mod patron_desk;

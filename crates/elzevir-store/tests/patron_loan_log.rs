@@ -41,6 +41,8 @@ use jiff::civil::{Date, date};
 
 /// Who returned each Item last (items 56 to 60).
 mod last_borrowers;
+/// The last day a patron was active (items 61 to 65).
+mod patron_activity;
 
 const DESK: BranchId = BranchId(1);
 

@@ -28,6 +28,7 @@ use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
 use elzevir_domain::hold_fee::{hold_fee, title_fees};
 use elzevir_domain::hold_note::check_note;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::policy::HoldPlacer;
 use jiff::civil::Date;
@@ -590,6 +591,8 @@ pub(crate) fn place(
         Ok((fee, facts.patron.branch))
     })?;
     let mut placed = insert(connection, hold, (channel, start, None), policy).map_err(storage)?;
+    let active = (hold.patron, Activity::Hold, hold.at.date());
+    crate::patron_activity::note(connection, policy, active).map_err(storage)?;
     crate::hold_placed_notices::queue(connection, placed.hold.0, hold.at, policy)
         .map_err(storage)?;
     if let Some(amount) = fee {

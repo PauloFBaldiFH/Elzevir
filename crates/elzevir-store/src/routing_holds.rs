@@ -10,6 +10,7 @@ use elzevir_app::routing_lists::{RoutingHoldsOutput, RoutingListRefusal};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::hold_end::queue_end;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::serial::routing::moved;
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -94,6 +95,8 @@ pub(crate) fn place(
                     .map_err(storage)?;
                 let hold = connection.last_insert_rowid();
                 fix_priority(connection, instance).map_err(storage)?;
+                let active = (*patron, Activity::Hold, at.date());
+                crate::patron_activity::note(connection, &policy, active).map_err(storage)?;
                 crate::hold_placed_notices::queue(connection, hold, at, &policy)
                     .map_err(storage)?;
                 output.placed += 1;

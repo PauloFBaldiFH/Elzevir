@@ -16,6 +16,7 @@ use elzevir_domain::account::{DebitType, DebtSettings};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold::Found;
 use elzevir_domain::patron::{PatronId, terminal_tells_enrolment_end};
+use elzevir_domain::patron_activity::Activity;
 use jiff::Zoned;
 use jiff::civil::Date;
 
@@ -283,6 +284,19 @@ fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) 
     }
 }
 
+/// Notes that the card was read at the terminal, for the last day the patron was active
+/// (docs/specs/circulation/lgpd.md, item 61).
+fn connected(session: &Session<'_>, found: Option<&FoundPatron>, now: &Zoned) {
+    if let Some(found) = found {
+        // A day that cannot be written is given up: the terminal still answers.
+        let _unnoted =
+            session
+                .desk
+                .accounts
+                .note_activity(found.patron.id, Activity::Connection, now.date());
+    }
+}
+
 /// `23`.
 pub(crate) fn status(
     session: &Session<'_>,
@@ -290,6 +304,7 @@ pub(crate) fn status(
     now: &Zoned,
 ) -> Result<Response, Unavailable> {
     let found = find(session, asked.patron.as_deref(), now)?;
+    connected(session, found.as_ref(), now);
     // Koha checks the password only when one that Perl reads as true was sent.
     let password = asked
         .patron_password
@@ -373,6 +388,7 @@ pub(crate) fn information(
     now: &Zoned,
 ) -> Result<Response, Unavailable> {
     let found = find(session, asked.patron.as_deref(), now)?;
+    connected(session, found.as_ref(), now);
     let patron = found.as_ref().map(|found| {
         let ok = asked
             .patron_password

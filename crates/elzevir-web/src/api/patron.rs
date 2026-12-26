@@ -31,6 +31,7 @@ use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
 use elzevir_domain::hold_fee::HoldFeeDue;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -139,9 +140,9 @@ pub(crate) async fn issue(
     State(state): State<AppState>,
     body: Result<Json<Credentials>, JsonRejection>,
 ) -> Response {
-    if state.accounts.is_none() {
+    let Some(accounts) = state.accounts.clone() else {
         return not_found();
-    }
+    };
     let Ok(Json(credentials)) = body else {
         return bad_request();
     };
@@ -152,9 +153,16 @@ pub(crate) async fn issue(
         Err(NotSignedIn::Invalid) => return unauthorized(),
         Err(NotSignedIn::Unavailable) => return unavailable(),
     };
+    let patron = identity.id;
     let Ok(token) = state.inner.api_tokens.start(identity) else {
         return unavailable();
     };
+    let day = crate::patrons::today(&state);
+    // A day that cannot be written is given up: a busy store does not keep a patron out.
+    let _unnoted = tokio::task::spawn_blocking(move || {
+        accounts.note_activity(patron, Activity::ApiVerify, day)
+    })
+    .await;
     private(
         StatusCode::CREATED,
         &Issued {

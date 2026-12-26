@@ -6,6 +6,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_activity::Activity;
 use jiff::civil::Date;
 
 use crate::patrons::ReadingHistory;
@@ -382,6 +383,19 @@ pub trait PatronAccounts: Send + Sync {
         kept_from: Option<Date>,
     ) -> Result<Option<EndedHoldsPage>, PatronAccountError>;
 
+    /// Notes that this patron was active on this day, when the library counts `activity` and
+    /// the record has no such day yet (docs/specs/circulation/lgpd.md, item 61). It does not
+    /// wait for the day to be written.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when the record cannot be read or the note asked for.
+    fn note_activity(
+        &self,
+        id: PatronId,
+        activity: Activity,
+        day: Date,
+    ) -> Result<(), PatronAccountError>;
+
     /// Counts that this patron signed in on this day, without keeping who
     /// (docs/specs/circulation/lgpd.md, item 33b). It does not wait for the count to be
     /// written.
@@ -603,6 +617,15 @@ mod tests {
             &self,
             _: PatronId,
             _: elzevir_domain::guarantor::GuarantorView,
+        ) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn note_activity(
+            &self,
+            _: PatronId,
+            _: Activity,
+            _: Date,
         ) -> Result<(), PatronAccountError> {
             Ok(())
         }

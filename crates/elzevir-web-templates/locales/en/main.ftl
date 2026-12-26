@@ -2689,6 +2689,7 @@ patron-category = Category
 patron-branch = Home branch
 patron-expires = Enrolled until
 patron-enrolled = Enrolled on
+patron-last-active = Last active on
 patron-expired = expired
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
@@ -4174,6 +4175,16 @@ choice-last-borrowers = How many of the last patrons who returned an item are no
 choice-last-borrowers-search = privacy, last borrower, patron, return, damaged, item, who returned, StoreLastBorrower
 choice-last-borrowers-days = After how many days are those names erased from the item? Zero keeps each one until later returns take its place. An item that is damaged, lost or withdrawn keeps them.
 choice-last-borrowers-days-search = privacy, last borrower, patron, return, erase, anonymize, days, period, AnonymizeLastBorrower, AnonymizeLastBorrowerDays
+choice-patron-activity = What counts as a patron using the library? The record keeps only the last day, and a patron whose enrolment ended is not anonymized while they still come. With nothing marked, the day is not kept, and the days kept before are erased at the next daily run.
+choice-patron-activity-search = privacy, patron, activity, active, inactive, last seen, last day, abandoned, anonymize, TrackLastPatronActivityTriggers
+choice-patron-activity-creation = Enrolling
+choice-patron-activity-login = Signing in to the account on the OPAC
+choice-patron-activity-connection = Showing the card at a self-check machine
+choice-patron-activity-check_out = Borrowing
+choice-patron-activity-renewal = Renewing a loan, also automatically
+choice-patron-activity-check_in = Returning
+choice-patron-activity-hold = Placing a hold
+choice-patron-activity-api_verify = Signing in through another program
 choice-preview-last-borrowers = { $names ->
         [0] No name noted on an item is erased at the next daily run.
         [one] 1 name noted on an item is erased at the next daily run, for good.
@@ -8369,6 +8380,7 @@ opac-privacy-kept-kept-searches-since = Your choice to keep your searches
 opac-privacy-kept-kept-searches = Searches you asked to keep
 opac-privacy-kept-other = Other records ({ $key })
 opac-privacy-periods-title = For how long
+opac-privacy-last-active = The library keeps the last day you used it, not what you did. If your enrolment ends, your data is kept while you still come.
 opac-privacy-last-borrowers = Whoever returned an item last is noted on it, for damage found after the return. This holds even if you keep no reading history. Your name stays until later returns take its place.
 opac-privacy-last-borrowers-days = Whoever returned an item last is noted on it, for damage found after the return. This holds even if you keep no reading history. Your name is erased after { $days ->
     [one] 1 day

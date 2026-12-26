@@ -23,6 +23,7 @@ use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::patron_activity::Activity;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{OptionalExtension, Row, params};
@@ -52,7 +53,7 @@ pub(crate) const PATRON: &str =
                              p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number,
                              p.external_id, p.preferred_name, p.second_email,
                              (SELECT notice_email FROM circulation_settings WHERE id = 1),
-                             p.notice_language
+                             p.notice_language, p.last_active_on
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -103,6 +104,7 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         guarantors: elzevir_app::guarantors::Guarantors::default(),
         due_notices: DueNotices::default(),
         auto_renew: row.get(19)?,
+        last_active: optional_day(row.get::<_, Option<String>>(26)?.as_deref())?,
         // A language no longer written reads as the library's, as the CPF above.
         notice_language: row
             .get::<_, Option<String>>(25)?
@@ -849,6 +851,32 @@ impl PatronAccounts for ElzevirStore {
             Ok(_) => Ok(()),
             Err(failure) => Err(PatronAccountError(failure.to_string())),
         }
+    }
+
+    fn note_activity(
+        &self,
+        id: PatronId,
+        activity: Activity,
+        day: Date,
+    ) -> Result<(), PatronAccountError> {
+        let news = self
+            .readers()
+            .read(|connection| {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                crate::patron_activity::news(connection, &policy, (id, activity, day))
+            })
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        if !news {
+            return Ok(());
+        }
+        // Nobody waits for it, as for the count below.
+        self.submit(WriteCommand::Patrons(PatronCommand::NoteActivity {
+            patron: id,
+            activity,
+            day,
+        }))
+        .map(|_unread| ())
+        .map_err(|error| PatronAccountError(error.to_string()))
     }
 
     fn count_sign_in(&self, id: PatronId, day: Date) -> Result<(), PatronAccountError> {

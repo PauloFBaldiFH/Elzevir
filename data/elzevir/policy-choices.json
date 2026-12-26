@@ -2173,6 +2173,22 @@
       "consumers": ["opac", "periodic_run"]
     },
     {
+      "key": "circulation.privacy.patron_activity",
+      "type": "option_set",
+      "options": ["creation", "login", "connection", "check_out", "renewal", "check_in", "hold", "api_verify"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["TrackLastPatronActivityTriggers"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-patron-activity",
+      "search_words": "choice-patron-activity-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
       "key": "circulation.service.service_idle",
       "type": "options",
       "options": [
