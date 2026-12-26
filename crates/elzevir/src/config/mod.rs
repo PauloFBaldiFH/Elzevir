@@ -1256,7 +1256,7 @@ pub(crate) fn from_text(
     let sip2 = config
         .sip2
         .as_ref()
-        .map(crate::sip2_server::Sip2Section::settings)
+        .map(|sip2| sip2.settings(data_dir))
         .transpose()
         .map_err(|e| format!("{}: sip2: {e}", path.display()))?;
     let (oai, sru, z3950) = servers(&config, path)?;
