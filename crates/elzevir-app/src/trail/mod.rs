@@ -997,6 +997,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             chosen_due: None,
         },
+        CirculationCommand::HoldAnyEdition(asked) => named(None, Some(asked.patron.0)),
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,

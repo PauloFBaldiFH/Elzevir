@@ -248,6 +248,10 @@ fn cancel_holds(connection: &Connection, instance: InstanceId) -> Result<(), Sto
         |row| row.get(0),
     )?;
     for hold in holds {
+        // A request for any edition goes on with the others (any-edition.md, item 14).
+        if crate::hold_requests::take_out(connection, elzevir_domain::hold::HoldId(hold))? {
+            continue;
+        }
         crate::holds::end_hold(connection, hold, &at, ("CANCELLED", None))?;
     }
     Ok(())

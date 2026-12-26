@@ -14,6 +14,7 @@ use elzevir_app::accounts::{AccountLine, LineKind};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::hold_requests::AnyEditionRefusal;
 use elzevir_app::holds::{
     GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldPickupChange,
     HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
@@ -549,6 +550,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
+        | HoldRefused::OtherEdition
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)
         | HoldRefused::MoveReason(_)
@@ -573,7 +575,14 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             "pickup"
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
-        HoldRefused::UnknownHold | HoldRefused::UnknownReason => "unknown_hold",
+        HoldRefused::UnknownHold | HoldRefused::UnknownReason | HoldRefused::NotInRequest => {
+            "unknown_hold"
+        }
+        HoldRefused::AnyEdition(refusal) => match refusal {
+            AnyEditionRefusal::Off => "not_allowed",
+            AnyEditionRefusal::Serial | AnyEditionRefusal::InParts => "in_parts",
+            AnyEditionRefusal::TooFew { .. } => "too_few_editions",
+        },
         HoldRefused::SetAside
         | HoldRefused::NotSetAside
         | HoldRefused::SuspendSetAside

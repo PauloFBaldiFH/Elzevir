@@ -87,6 +87,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
                 wanted_until: row.get(14)?,
                 note: row.get(15)?,
                 passed_on: row.get(16)?,
+                request: None,
             })
         },
     )
@@ -340,5 +341,10 @@ fn give_back(
     )?;
     let id = HoldId(connection.last_insert_rowid());
     fix_priority(connection, hold.instance)?;
+    if let Some(request) = &hold.request {
+        crate::hold_requests::give_back(connection, id, request, |other| {
+            give_back(connection, patron, other)
+        })?;
+    }
     Ok(id)
 }

@@ -120,6 +120,10 @@ pub enum CirculationCommand {
     ChangeNoRenewal(crate::no_renewal::NoRenewalChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
+    /// Holds any edition of a Work (docs/specs/circulation/any-edition.md).
+    HoldAnyEdition(crate::hold_requests::AnyEditionHold),
+    /// Takes one edition out of such a request (any-edition.md, item 14).
+    TakeEditionOut(crate::hold_requests::EditionRemoval),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
     /// Records that a patron asks to cancel their hold waiting for pickup
@@ -393,6 +397,8 @@ impl CirculationCommand {
             Self::ChangeNoRenewal(_) => "circ.change_no_renewal",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
+            Self::HoldAnyEdition(_) => "circ.hold_any_edition",
+            Self::TakeEditionOut(_) => "circ.take_edition_out",
             Self::CancelHold(_) => "circ.cancel_hold",
             Self::RequestHoldCancellation(_) => "circ.request_hold_cancellation",
             Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
@@ -660,6 +666,10 @@ pub enum CirculationOutput {
     },
     /// A status name was set or removed.
     StatusNameChanged,
+    /// Any edition of a Work was held.
+    AnyEditionHeld(crate::hold_requests::AnyEditionHeld),
+    /// An edition left its request.
+    EditionTakenOut,
     /// A hold was suspended or resumed.
     HoldSuspensionChanged,
     /// A hold is picked up at the branch its patron asked for.

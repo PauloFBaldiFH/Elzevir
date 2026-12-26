@@ -33,6 +33,7 @@ use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+mod any_edition;
 mod cancellation_notice;
 mod cancellation_requests;
 mod high_holds;
@@ -60,6 +61,35 @@ struct Library {
     central: BranchId,
     category: PatronCategoryId,
     instance: InstanceId,
+}
+
+/// A record with its own Work, both named `title`.
+fn record(store: &ElzevirStore, title: &str) -> InstanceId {
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: title.to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: title.to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    instance
 }
 
 /// A library with one record, holds allowed and `onshelfholds` set to `on_shelf`, or not
@@ -97,30 +127,7 @@ fn library(on_shelf: Option<&str>) -> Library {
     ) else {
         panic!("no category");
     };
-    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
-        &store,
-        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
-            work_title: "Dom Casmurro".to_owned(),
-            work_description: elzevir_domain::statement::Description::default(),
-            hub: None,
-            relations: Vec::new(),
-            classification: None,
-            classification_scheme: None,
-            summary: None,
-            audience: None,
-            languages: Vec::new(),
-            contributions: Vec::new(),
-            subjects: Vec::new(),
-            items: RecordItems::default(),
-            source: None,
-            instance: NewInstance {
-                title: "Dom Casmurro".to_owned(),
-                ..NewInstance::default()
-            },
-        }))),
-    ) else {
-        panic!("no record");
-    };
+    let instance = record(&store, "Dom Casmurro");
     let mut values = vec![
         ("reservesallowed", "5"),
         ("maxissueqty", "5"),

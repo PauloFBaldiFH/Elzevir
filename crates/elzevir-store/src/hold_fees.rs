@@ -39,7 +39,7 @@ pub(crate) fn preview(
 /// hold on it.
 ///
 /// Koha: `Koha::Hold::_should_charge_not_always_mode`.
-fn title_queue(
+pub(crate) fn title_queue(
     connection: &Connection,
     patron: PatronId,
     instance: i64,
@@ -74,21 +74,31 @@ pub(crate) fn at_placement(
         return Ok(None);
     };
     if due == HoldFeeDue::Now {
-        let item = match hold.target {
-            HoldTarget::Item(item) => Some(item.0),
-            HoldTarget::Record => None,
-        };
-        let fee = Fee {
-            patron: hold.patron,
-            kind: DebitType::Reserve,
-            amount,
-            item,
-            branch: Some(home),
-            note: title_of(connection, hold.instance.0)?,
-        };
-        add_fee(connection, &fee, &hold.at.to_string())?;
+        charge(connection, hold, (amount, home))?;
     }
     Ok(Some((due, amount)))
+}
+
+/// Writes the fee `amount` of `hold` in the patron's account.
+pub(crate) fn charge(
+    connection: &Connection,
+    hold: &NewHold<'_>,
+    (amount, home): (Money, BranchId),
+) -> rusqlite::Result<()> {
+    let item = match hold.target {
+        HoldTarget::Item(item) => Some(item.0),
+        HoldTarget::Record => None,
+    };
+    let fee = Fee {
+        patron: hold.patron,
+        kind: DebitType::Reserve,
+        amount,
+        item,
+        branch: Some(home),
+        note: title_of(connection, hold.instance.0)?,
+    };
+    add_fee(connection, &fee, &hold.at.to_string())?;
+    Ok(())
 }
 
 /// Charges the fee of the hold that this checkout answered, when the library charges it

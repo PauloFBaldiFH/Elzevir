@@ -14,7 +14,9 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
    - With fewer than two editions that serve, there is no such request: one edition is an ordinary hold.
 3. **What it is.** One request, with one record-level hold in the queue of each edition that serves. Each hold goes to the end of its queue and passes nobody. No Item is chosen, and one pickup branch holds for all of them.
 4. **Refusals** come before anything is written: the choice is off, the Work does not take it (item 2), or a rule of an ordinary hold refuses the patron. The request is placed whole or not at all.
+   - The days and the note of an ordinary hold ([holds](holds.md), items 3b, 7a and 9a) are asked and refused the same way, and belong to the whole request: every edition has them, one that joins later too.
 5. **A hold the patron already has** on one of the editions leaves that edition out of the request, by the rule of holds for each record. A patron does not have two requests for one Work: the second finds every edition taken.
+   - **5a. One fee.** Where the library charges for holds ([hold fees](hold-fees.md)), a request has one fee, as it is one hold for the patron. Its editions count as one title: the fee is chosen, as the library says, among the Items of all of them that may answer it, and "in the queue" charges only when every Item of every edition is on loan and another patron has a hold on one of them. An edition that joins later costs nothing. Collected with the loan, the fee is the one of the Item lent, as for any hold. Koha charges each hold of a group.
 
 ## 2. While it waits
 
@@ -29,7 +31,7 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 ## 3. How it ends
 
 13. **Met.** When the patron borrows an Item of any edition of the request, set aside or not, that hold is met and the others end with it.
-14. **Cancelled.** Cancelling, by the patron or the staff, cancels the request. So does the end of the pickup period: the patron did not come, and bringing them another edition the next day would occupy a second copy. The patron, or the staff, may take one edition out instead. A request left with one edition is an ordinary hold from then on.
+14. **Cancelled.** Cancelling, by the patron or the staff, cancels the request. So does its last day in the queue, which counts only while no edition is set aside, and the end of the pickup period: the patron did not come, and bringing them another edition the next day would occupy a second copy. The patron, or the staff, may take one edition out instead. A request left with one edition is an ordinary hold from then on.
 15. **History.** The request ends as one line, with the edition that met it. The other holds do not appear as cancelled, neither to the patron nor in the counts of cancelled holds, where they would say something that did not happen.
 
 ## 4. Koha's hold groups

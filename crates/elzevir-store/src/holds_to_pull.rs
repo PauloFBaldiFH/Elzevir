@@ -20,20 +20,27 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
+use crate::hold_requests::other_set_aside;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
 
 /// The holds not yet set aside; the set-aside ones neither count nor add patrons.
 fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
-    let mut statement = connection.prepare_cached(
+    let mut statement = connection.prepare_cached(concat!(
         // A hold for a later day enters the list on that day, as Koha's `reservedate`.
-        "SELECT id, instance_id, patron_id, item_id, coalesce(starts_on, placed_on), priority,
-                suspended
-         FROM holds WHERE found IS NULL",
-    )?;
+        "SELECT h.id, h.instance_id, h.patron_id, h.item_id, coalesce(h.starts_on, h.placed_on),
+                h.priority, h.suspended, ",
+        other_set_aside!(),
+        " FROM holds h WHERE h.found IS NULL",
+    ))?;
     statement
         .query_map([], |row| {
             let placed_on: String = row.get(4)?;
+            let in_queue = if row.get(6)? {
+                QueueState::Suspended
+            } else {
+                QueueState::Queued
+            };
             Ok(PullHold {
                 id: HoldId(row.get(0)?),
                 instance: InstanceId(row.get(1)?),
@@ -41,11 +48,7 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
                 item: row.get::<_, Option<i64>>(3)?.map(ItemId),
                 placed_on: date(&placed_on, 4)?,
                 priority: row.get(5)?,
-                state: if row.get(6)? {
-                    QueueState::Suspended
-                } else {
-                    QueueState::Queued
-                },
+                state: QueueState::of(None, in_queue, row.get(7)?),
             })
         })?
         .collect()

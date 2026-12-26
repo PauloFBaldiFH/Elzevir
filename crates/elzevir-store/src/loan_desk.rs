@@ -573,6 +573,8 @@ impl LoanDesk for ElzevirStore {
         // Only what a patron may ask for passes without a staff member behind it.
         match command {
             CirculationCommand::PlaceHold(_)
+            | CirculationCommand::HoldAnyEdition(_)
+            | CirculationCommand::TakeEditionOut(_)
             | CirculationCommand::CancelHold(_)
             | CirculationCommand::RequestHoldCancellation(_)
             | CirculationCommand::SuspendHold(_)

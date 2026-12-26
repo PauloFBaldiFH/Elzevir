@@ -1,3 +1,9 @@
+-- Undo migration 410 (the requests for any edition of a Work: each hold becomes an ordinary
+-- one).
+DROP INDEX holds_by_request;
+ALTER TABLE holds DROP COLUMN request_id;
+DROP TABLE hold_request_exclusions;
+DROP TABLE hold_requests;
 -- Undo migration 409 (whose rules decide a hold).
 ALTER TABLE circulation_settings DROP COLUMN hold_rules_of;
 -- Undo migration 408 (the courses and what they change about an Item).
