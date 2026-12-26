@@ -65,6 +65,10 @@ impl Module {
                 routes: &[
                     "/equipe/admin/caixas",
                     "/equipe/circulacao/caixa",
+                    "/equipe/circulacao/caixa/{register}/historico",
+                    "/equipe/circulacao/caixa/{register}/usos",
+                    "/equipe/circulacao/caixa/sessoes/{session}/historico",
+                    "/equipe/circulacao/caixa/sessoes/{session}/resumo",
                     "/equipe/circulacao/caixa/sessoes/{session}",
                     "/equipe/circulacao/caixa/{register}",
                 ],

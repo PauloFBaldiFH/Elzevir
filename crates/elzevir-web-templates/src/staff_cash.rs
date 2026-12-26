@@ -147,6 +147,17 @@ pub struct CashTakingsRow {
     pub given_back: String,
 }
 
+/// What came in and went out for one kind of charge.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashKindRow {
+    /// What was charged.
+    pub what: String,
+    /// What was received.
+    pub received: String,
+    /// What was given back.
+    pub given_back: String,
+}
+
 /// One count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashCountRow {
@@ -179,6 +190,8 @@ pub struct CashSessionPage<'a> {
     pub takings: Option<Vec<CashTakingsRow>>,
     /// The money put in and taken out.
     pub movements: Vec<CashMovementRow>,
+    /// What came in and went out for each kind of charge.
+    pub kinds: Vec<CashKindRow>,
     /// The counts.
     pub counts: Vec<CashCountRow>,
     /// How many counts this page shows, for the forms; `None` when nothing is asked.
@@ -194,6 +207,8 @@ pub struct CashSessionPage<'a> {
 /// A register in the list the library keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashKeptRow {
+    /// The list of its uses, for who works at the registers.
+    pub uses: Option<String>,
     /// Its id.
     pub id: i64,
     /// The version read.
@@ -232,4 +247,65 @@ pub struct CashRegistersPage<'a> {
     pub typed: (String, String, String),
     /// Whether that form came back refused.
     pub warns: bool,
+}
+
+/// The summary of a use of a register, to print (item 40).
+#[derive(Template)]
+#[template(path = "staff_cash_summary.html")]
+pub struct CashSummaryPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The page of the use.
+    pub back: String,
+    /// The number and the register, in words.
+    pub title: String,
+    /// The branch of the register.
+    pub branch: String,
+    /// What is said of it.
+    pub facts: Vec<CashFact>,
+    /// What came in and went out by each method.
+    pub takings: Vec<CashTakingsRow>,
+    /// What came in and went out for each kind of charge.
+    pub kinds: Vec<CashKindRow>,
+    /// The money put in and taken out.
+    pub movements: Vec<CashMovementRow>,
+    /// The counts.
+    pub counts: Vec<CashCountRow>,
+}
+
+/// One use in the list of a register.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashUseRow {
+    /// Its page.
+    pub href: String,
+    /// Its number.
+    pub number: i64,
+    /// When it was opened, and by whom.
+    pub opened: String,
+    /// Where it is.
+    pub state: String,
+    /// The last count.
+    pub counted: Option<String>,
+    /// The last count less what was expected.
+    pub difference: Option<String>,
+}
+
+/// The uses of a register, the latest first (item 41).
+#[derive(Template)]
+#[template(path = "staff_cash_uses.html")]
+pub struct CashUsesPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The register's name.
+    pub register: String,
+    /// Its page.
+    pub register_url: String,
+    /// How many uses there are.
+    pub total: String,
+    /// Those of this page.
+    pub rows: Vec<CashUseRow>,
+    /// The page of later uses.
+    pub previous: Option<String>,
+    /// The page of earlier uses.
+    pub next: Option<String>,
 }

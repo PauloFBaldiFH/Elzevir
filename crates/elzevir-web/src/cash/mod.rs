@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/circulacao/caixa`: the cash registers of a branch, the day at each one, and the
-//! count (docs/specs/circulation/cash-register.md, items 31 to 39).
+//! count (docs/specs/circulation/cash-register.md, items 31 to 42).
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -23,12 +23,14 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+mod before;
 mod keep;
 mod register;
 mod use_of;
 mod words;
 
-pub(crate) use words::needs_register;
+pub(crate) use before::Logged;
+pub(crate) use words::{logged, needs_register};
 
 /// The registers of a branch; the others are under it.
 pub(crate) const PATH: &str = "/equipe/circulacao/caixa";
@@ -91,6 +93,22 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/circulacao/caixa/sessoes/{session}",
             get(use_of::show).post(use_of::act),
+        )
+        .route(
+            "/equipe/circulacao/caixa/sessoes/{session}/resumo",
+            get(use_of::summary),
+        )
+        .route(
+            "/equipe/circulacao/caixa/sessoes/{session}/historico",
+            get(before::of_session),
+        )
+        .route(
+            "/equipe/circulacao/caixa/{register}/usos",
+            get(before::list),
+        )
+        .route(
+            "/equipe/circulacao/caixa/{register}/historico",
+            get(before::of_register),
         )
         .route("/equipe/admin/caixas", get(keep::list).post(keep::change))
 }

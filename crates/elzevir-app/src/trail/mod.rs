@@ -48,7 +48,8 @@ pub struct TrailEntry {
 
 impl TrailEntry {
     /// The branch the command was given at, when the log says it: the desk of a checkout, a
-    /// check-in, a renewal, a transfer, a payment, a void or an Item set aside. `None` for a
+    /// check-in, a renewal, a transfer, a payment, a void, an Item set aside or what was done
+    /// at a cash register. `None` for a
     /// command that holds no desk, one given without a desk (the OPAC, the API) and one this
     /// build does not know. It is never taken from the patron's or the Item's branch
     /// (docs/specs/catalog/history.md, section 5, item 8).
@@ -59,12 +60,12 @@ impl TrailEntry {
         let command: Value = serde_json::from_str(&self.command).ok()?;
         let family = command
             .get("Circulation")
-            .or_else(|| command.get("Offline"))?;
+            .or_else(|| command.get("Offline"))
+            .or_else(|| command.get("Cash"))?;
         let (name, request) = family.as_object()?.iter().next()?;
         let field = match name.as_str() {
-            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" | "Apply" => {
-                "desk"
-            }
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" | "Apply"
+            | "AddRegister" | "ChangeRegister" | "Open" | "Move" | "Count" | "Explain" => "desk",
             "Transfer" => "from",
             _ => return None,
         };
@@ -372,6 +373,9 @@ pub enum What {
     Changed(Vec<PartChange>),
     /// The record changed, with no earlier record in the trail to say which parts.
     ChangedWhole,
+    /// What was done at a cash register
+    /// (docs/specs/circulation/cash-register.md, item 42).
+    Cash(crate::cash::CashCommand),
     /// A row named `name` was added or renamed (a branch, a circulation policy): the
     /// sentence of `kind` with `$name`.
     Named {
@@ -608,6 +612,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             records::registry(&entry.kind, change)
         }
         WriteCommand::Staff(staff) => staff_line(&entry.kind, staff).unwrap_or_else(|| done(None)),
+        WriteCommand::Cash(command) => What::Cash(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }

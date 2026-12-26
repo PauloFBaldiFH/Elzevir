@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What is said of the registers and their sessions, and of what was refused.
 
-use elzevir_app::cash::{ByAt, CashMovement, CashRefusal, NoCashSession};
+use elzevir_app::cash::{
+    ByAt, CashCommand, CashMovement, CashRefusal, MovementWay, NoCashSession, RegisterChange,
+};
 use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{CashFact, CashMovementRow, I18n, Notice};
@@ -112,4 +114,49 @@ pub(super) fn said(t: &I18n, refusal: &CashRefusal) -> Notice {
             )
         }
     })
+}
+
+/// What a command did, for the History (item 42).
+pub(crate) fn logged(t: &I18n, command: &CashCommand) -> String {
+    let of = |key: &str, amount: Money| t.get_with(key, "amount", &money(t, amount));
+    match command {
+        CashCommand::AddRegister { register, .. } => {
+            let float = money(t, register.float);
+            t.get_texts(
+                "trail-cash-added",
+                &[("name", &register.name), ("float", &float)],
+            )
+        }
+        CashCommand::ChangeRegister { change, .. } => match change {
+            RegisterChange::Details(details) => {
+                let float = money(t, details.float);
+                t.get_texts(
+                    "trail-cash-changed",
+                    &[("name", &details.name), ("float", &float)],
+                )
+            }
+            RegisterChange::Default(true) => t.get("trail-cash-made-default"),
+            RegisterChange::Default(false) => t.get("trail-cash-dropped-default"),
+            RegisterChange::Archived(true) => t.get("trail-cash-archived"),
+            RegisterChange::Archived(false) => t.get("trail-cash-restored"),
+        },
+        CashCommand::Open { float, .. } => of("trail-cash-opened", *float),
+        CashCommand::Move {
+            way,
+            amount,
+            reason,
+            ..
+        } => {
+            let key = match way {
+                MovementWay::In => "trail-cash-moved-in",
+                MovementWay::Out => "trail-cash-moved-out",
+            };
+            let amount = money(t, *amount);
+            t.get_texts(key, &[("amount", &amount), ("reason", reason.trim())])
+        }
+        CashCommand::Count { counted, .. } => of("trail-cash-counted", *counted),
+        CashCommand::Explain { reason, .. } => {
+            t.get_with("trail-cash-explained", "reason", reason.trim())
+        }
+    }
 }
