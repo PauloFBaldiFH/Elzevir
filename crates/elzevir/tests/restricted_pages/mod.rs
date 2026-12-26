@@ -162,3 +162,111 @@ fn a_restricted_page_is_read_only_by_who_signed_in() {
     let made = request(address, "POST", "/equipe/conteudo", &headers, &body);
     assert_eq!(answer(&made).0, "303", "{made}");
 }
+
+/// The library's computers, by the address the server sees, and whether the catalog is open.
+fn choose(data: &Path, networks: &str, open_catalog: bool) {
+    use elzevir_app::circulation_settings::{
+        Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    };
+    let store = open(data);
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+            values: vec![
+                (
+                    Choice(ChoiceKey::LibraryNetworks),
+                    ChoiceValue::Text(networks.to_owned()),
+                ),
+                (
+                    Choice(ChoiceKey::PublicCatalog),
+                    ChoiceValue::Boolean(open_catalog),
+                ),
+            ],
+        }),
+    );
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn the_computers_of_the_library_read_a_restricted_page_and_nothing_else_opens() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(elzevir_app::commands::StaffCommand::Create {
+            login: "ana".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                elzevir_app::staff::Permission::StaffInterface,
+                elzevir_app::staff::Permission::NewsAndPages,
+            ]
+            .into_iter()
+            .collect(),
+        }),
+    );
+    pictures(&store);
+    store.shutdown().unwrap();
+    {
+        let (_server, address) = start(data.path());
+        let editor = running_server::sign_in(address, "ana", "synthetic-password");
+        for page in [
+            "title=Bases+assinadas&text=senha-ficticia+/media/1&restricted=1",
+            "title=Visite+o+farol&text=/media/2+farol",
+        ] {
+            let created = send(address, &editor, "/equipe/conteudo", page);
+            assert_eq!(answer(&created).0, "303", "{created}");
+        }
+    }
+    let secret = "/page/bases-assinadas";
+
+    choose(data.path(), "127.0.0.1", true);
+    {
+        let (_server, address) = start(data.path());
+        let read = request(address, "GET", secret, "", "");
+        assert!(read.contains("senha-ficticia"), "{read}");
+        assert_eq!(header(&read, "cache-control"), Some("no-store"));
+        let picture = request(address, "GET", "/media/1", "", "");
+        assert_eq!(answer(&picture).0, "200");
+        assert_eq!(header(&picture, "cache-control"), Some("no-store"));
+        assert!(request(address, "GET", "/", "", "").contains(SECRETS[0]));
+        // A visit another server passes on comes from that server's address, not its own.
+        for passed_on in [
+            "X-Forwarded-For: 127.0.0.1\r\n",
+            "X-Real-IP: 127.0.0.1\r\n",
+            "Forwarded: for=127.0.0.1\r\n",
+            "Via: 1.1 example\r\n",
+        ] {
+            let sent = request(address, "GET", secret, passed_on, "");
+            assert_eq!(answer(&sent).0, "303", "{passed_on}{sent}");
+            let picture = request(address, "GET", "/media/1", passed_on, "");
+            assert_eq!(answer(&picture).0, "404", "{passed_on}");
+        }
+    }
+
+    // With the catalog closed, they read that page and the rest still asks for the sign-in.
+    choose(data.path(), "127.0.0.1", false);
+    {
+        let (_server, address) = start(data.path());
+        assert!(request(address, "GET", secret, "", "").contains("senha-ficticia"));
+        for path in ["/", "/search?q=farol", "/page/visite-o-farol"] {
+            let sent = request(address, "GET", path, "Accept: text/html\r\n", "");
+            assert_eq!(answer(&sent).0, "303", "{path}: {sent}");
+        }
+        let asked = public_requests();
+        assert_eq!(said(address, "", &asked, &SECRETS), BTreeMap::new());
+    }
+
+    // Nobody says by hand that they are in the library.
+    choose(data.path(), "192.0.2.0/24", true);
+    let (_server, address) = start(data.path());
+    let forged = "X-Elzevir-In-Library: 1\r\n";
+    assert_eq!(
+        answer(&request(address, "GET", secret, forged, "")).0,
+        "303"
+    );
+    assert_eq!(
+        answer(&request(address, "GET", "/media/1", forged, "")).0,
+        "404"
+    );
+}

@@ -274,7 +274,7 @@ pub struct PrefsReport {
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
     /// Koha's page for who signed in or is in the library, when it has a text
-    /// (docs/specs/opac/restricted-pages.md, item 7).
+    /// (docs/specs/opac/restricted-pages.md, item 10).
     pub restricted_page: Option<crate::koha_migration::KohaRestrictedPage>,
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
@@ -928,6 +928,21 @@ fn restricted_page(values: &Values) -> Option<crate::koha_migration::KohaRestric
     })
 }
 
+/// How the search box finds: only what is not the Elzevir's default is written.
+fn search_section(values: &mut Values<'_>) -> Option<Section> {
+    let mut settings = Vec::new();
+    if values.get("QueryAutoTruncate").trim() == "0" {
+        values.place("QueryAutoTruncate");
+        settings.push(("complete_words", Setting::Boolean(false)));
+    }
+    let cancelled = "SearchCancelledAndInvalidISBNandISSN";
+    if koha_yes(values.get(cancelled)) {
+        values.place(cancelled);
+        settings.push(("cancelled_numbers", Setting::Boolean(true)));
+    }
+    (!settings.is_empty()).then(|| Section::new("search", settings))
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -937,12 +952,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    // Completing words is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("QueryAutoTruncate").trim() == "0" {
-        values.place("QueryAutoTruncate");
-        let settings = vec![("complete_words", Setting::Boolean(false))];
-        sections.push(Section::new("search", settings));
-    }
+    sections.extend(search_section(&mut values));
     // `OFF` is the default on both sides; an unknown format stays in `[koha_legacy]`.
     if let Some(format) = auto_barcode(values.get("autoBarcode").trim()) {
         values.place("autoBarcode");
@@ -1563,6 +1573,11 @@ fn koha_choice_value(
             .then(|| text.parse().ok())
             .flatten()
             .map(ChoiceValue::WholeNumber),
+        // Koha compares starts of addresses as text, so `10.1` also takes `10.10.0.1`; here
+        // a number is whole. A pattern that is no start of an address is not brought.
+        ChoiceType::Text { format, .. } => {
+            crate::circulation_settings::text_value(format, text).map(ChoiceValue::Text)
+        }
         // Koha keeps the names joined by commas; a name the choice does not list is not
         // brought.
         ChoiceType::OptionSet { values, .. } => {
@@ -1802,6 +1817,21 @@ mod tests {
 
     fn table(text: &str) -> toml::Table {
         toml::from_str(text).unwrap()
+    }
+
+    /// docs/specs/catalog/cancelled-numbers.md, item 7.
+    #[test]
+    fn the_search_by_cancelled_numbers_comes_beside_the_words() {
+        let config = prefs_config(&preferences(&[
+            ("QueryAutoTruncate", "0"),
+            ("SearchCancelledAndInvalidISBNandISSN", "1"),
+        ]));
+        let search = &table(&config.toml)["search"];
+        assert_eq!(search["complete_words"], false.into());
+        assert_eq!(search["cancelled_numbers"], true.into());
+        let off = [("SearchCancelledAndInvalidISBNandISSN", "0")];
+        let config = prefs_config(&preferences(&off));
+        assert!(!config.toml.contains("[search]"), "{}", config.toml);
     }
 
     #[test]
@@ -2180,6 +2210,32 @@ mod tests {
 
     /// policy-choices.md, item 23: an amount preference is read as Perl compares it;
     /// a value the type cannot take is not brought, and the report says so.
+    /// The computers of the library come as whole numbers of an address; a pattern that is
+    /// no start of one lets nobody in (docs/specs/opac/restricted-pages.md, item 12).
+    #[test]
+    fn the_library_computers_come_only_as_addresses() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (koha, kept) in [
+            ("", Some("")),
+            ("192.0.2.", Some("192.0.2.0/24")),
+            ("192.0.2.7,198.51.100", Some("192.0.2.7 198.51.100.0/24")),
+            (".*", None),
+            ("192.0.2.7,^10", None),
+        ] {
+            let config = prefs_config(&preferences(&[("RestrictedPageLocalIPs", koha)]));
+            let expected: Vec<_> = kept
+                .map(|text| {
+                    (
+                        Choice(ChoiceKey::LibraryNetworks),
+                        ChoiceValue::Text(text.to_owned()),
+                    )
+                })
+                .into_iter()
+                .collect();
+            assert_eq!(config.report.policy_choices, expected, "{koha:?}");
+        }
+    }
+
     #[test]
     fn a_money_choice_reads_koha_amounts_and_refuses_what_is_not_one() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, MoneyLimit};
@@ -2259,7 +2315,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.patron_folded_fields")
-                .map(|(_, value)| *value);
+                .map(|(_, value)| value.clone());
             match found {
                 Some(ChoiceValue::OptionSet(set)) => {
                     let mut names = set.names();
@@ -2418,7 +2474,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.notice_email")
-                .map(|(_, value)| *value)
+                .map(|(_, value)| value.clone())
         };
         let named = |name| {
             Some(crate::circulation_settings::ChoiceValue::Option(

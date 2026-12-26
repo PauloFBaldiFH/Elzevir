@@ -3478,6 +3478,8 @@ choice-savings-search = opac, account, savings, saved, price, cost, value, OPACS
 choice-savings-user = In the account
 choice-savings-checkouthistory = In the reading history
 choice-savings-summary = On the home page, after signing in
+choice-library-networks = Which computers read the pages only for who signed in without signing in?
+choice-library-networks-search = opac, page, restricted, sign in, library computers, network, address, IP, databases, RestrictedPageLocalIPs
 choice-sign-in-with = What do patrons type to sign in to the OPAC?
 choice-sign-in-with-search = opac, account, sign in, login, e-mail, ID number, card number, OPACLoginLabelTextContent
 choice-sign-in-with-cardnumber = The card number
@@ -3980,6 +3982,16 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] One patron has a password and would place holds at the desk only.
    *[other] { $patrons } patrons have a password and would place holds at the desk only.
 } The holds already placed stay, and patrons still see and cancel them.
+choice-preview-networks = { $pages ->
+    [0] No page is only for who signed in yet. These computers would read the ones the library writes.
+    [one] These computers would read, without signing in, the page that is only for who signed in.
+   *[other] These computers would read, without signing in, the { $pages } pages that are only for who signed in.
+}
+choice-preview-networks-none = { $pages ->
+    [0] No page is only for who signed in yet, and no computer would read one without signing in.
+    [one] The page only for who signed in would ask everyone to sign in, in the library too.
+   *[other] The { $pages } pages only for who signed in would ask everyone to sign in, in the library too.
+}
 choice-preview-sign-in-email = { $own ->
     [one] One patron has an e-mail of their own and could sign in with it.
    *[other] { $own } patrons have an e-mail of their own and could sign in with it.
@@ -4131,6 +4143,8 @@ choice-enrolment-renewal-base-combination = From whichever is later
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
+choice-networks = Addresses of the computers
+choice-networks-hint = Up to 16, separated by spaces: one computer (10.0.0.7) or the start of the addresses of a network (10.0.0.*). Leave it empty for none.
 choice-none = None
 choice-reason = Reason for the change
 choice-reason-hint = Required: this choice moves money or blocks patrons. The reason stays in the History.
@@ -4210,6 +4224,7 @@ choices-error-stale = Someone saved the choices after you opened this page. The 
 choices-error-value = That value does not fit the choice "{ $choice }". Choose yes or no and save again.
 choices-error-amount = "{ $choice }": type an amount of zero or more, with at most two decimals, such as 5.00. A limit of 0.00 stops at any debt; for none, choose "No limit".
 choices-error-number = "{ $choice }": type a whole number of zero or more, such as 3.
+choices-error-networks = "{ $choice }": type addresses of computers, such as 10.0.0.7 or 10.0.0.*, at most 16, separated by spaces.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
@@ -11427,7 +11442,7 @@ contents-links-standalone = With neither ticked, the page opens only by its addr
 contents-field-readers = Who reads it in the OPAC
 contents-restricted = Only who signed in
 contents-restricted-hint = Whoever opens its address signs in to their account first. The lists, the search and the pictures of the page are only for them too. It cannot be in the footer links, which are the same for everyone.
-contents-reach-restricted = Only patrons who signed in, and the staff, read it.
+contents-reach-restricted = Only patrons who signed in, the staff, and the computers of the library chosen under Policy choices read it.
 contents-save-draft = Save draft
 contents-publish = Publish
 contents-unpublish = Return to draft

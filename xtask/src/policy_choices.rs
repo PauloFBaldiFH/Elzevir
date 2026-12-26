@@ -227,10 +227,35 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
         "options" => options(value, at, koha_defaults),
         "whole_number" => whole_number(value, at, koha_defaults),
         "option_set" => option_set(value, at, koha_defaults),
+        "text" => free_text(value, at, koha_defaults),
         other => Err(format!(
             "{JSON}: {at}: type {other:?} is not supported yet; add it to ChoiceType first"
         )),
     }
+}
+
+/// A text in a form the server reads, with Koha's own default.
+fn free_text(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
+    let format = match text(value, "format", at)? {
+        "networks" => "Networks",
+        other => {
+            return Err(format!(
+                "{JSON}: {at}: format {other:?} is not supported yet; add it to TextFormat first"
+            ));
+        }
+    };
+    let default = value
+        .get("koha_default")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{JSON}: {at}: a text needs Koha's text as `koha_default`"))?;
+    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
+        ));
+    }
+    Ok(format!(
+        "ChoiceType::Text {{ format: TextFormat::{format}, koha_default: {default:?} }}"
+    ))
 }
 
 /// A closed list of values, as Koha's `Choice` preferences name them, with Koha's default
@@ -660,7 +685,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
         "//! The choice registry (ADR 0021, item 6), from `{JSON}`.\n\n\
          use crate::RuleScope;\n\
          use crate::policy_choice::{{\n\
-             Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment, Sensitivity,\n\
+             Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment, Sensitivity, TextFormat,\n\
          }};\n\n\
          /// No choice allows an exception by level before roadmap item R-03.\n\
          const NO_EXCEPTION: &[RuleScope] = &[];\n"

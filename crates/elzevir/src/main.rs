@@ -572,6 +572,7 @@ fn open_index_for(
 ) -> Result<(TantivyIndex, Parallelism), String> {
     let (mut index, parallelism) = open_index(data_dir)?;
     index.complete_words(loaded.complete_words);
+    index.cancelled_numbers(loaded.cancelled_numbers);
     Ok((index, parallelism))
 }
 

@@ -6,7 +6,7 @@
 use crate::RuleScope;
 use crate::policy_choice::{
     Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment,
-    Sensitivity,
+    Sensitivity, TextFormat,
 };
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -4036,6 +4036,29 @@ const VIRTUAL_CARD_CODE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.library_networks`.
+const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.library_networks",
+    domain: ChoiceDomain::Opac,
+    column: "library_networks",
+    value: ChoiceType::Text {
+        format: TextFormat::Networks,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictedPageLocalIPs"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-library-networks",
+    search_words: "choice-library-networks-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.maintenance`.
 const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.maintenance",
@@ -4867,6 +4890,8 @@ pub enum ChoiceKey {
     VirtualCard,
     /// `opac.account.virtual_card_code`.
     VirtualCardCode,
+    /// `opac.portal.library_networks`.
+    LibraryNetworks,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4915,7 +4940,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 191] = [
+    pub const ALL: [Self; 192] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5085,6 +5110,7 @@ impl ChoiceKey {
         Self::SignInWith,
         Self::VirtualCard,
         Self::VirtualCardCode,
+        Self::LibraryNetworks,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -5285,6 +5311,7 @@ impl ChoiceKey {
             Self::SignInWith => &SIGN_IN_WITH,
             Self::VirtualCard => &VIRTUAL_CARD,
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
+            Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,

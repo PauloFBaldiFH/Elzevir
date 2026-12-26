@@ -11,6 +11,7 @@ use elzevir_marc::Field;
 use super::Marc;
 use super::admin;
 use super::books;
+use super::cancelled;
 use super::classification;
 use super::content;
 use super::fixed;
@@ -82,6 +83,7 @@ pub(super) fn instance(marc: &Marc<'_>) -> Description {
     statements.extend(relations::of_owner(marc, Owner::Instance));
     statements.extend(hosts::of_instance(marc));
     statements.extend(national::of_instance(marc));
+    statements.extend(cancelled::of_instance(marc));
     statements.extend(physical::of_instance(marc));
     statements.extend(admin::of_instance(marc));
     Description {

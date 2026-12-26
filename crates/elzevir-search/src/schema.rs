@@ -57,6 +57,7 @@ pub(crate) struct Fields {
     pub(crate) carrier: tantivy::schema::Field,
     pub(crate) classification: tantivy::schema::Field,
     pub(crate) identifier: tantivy::schema::Field,
+    pub(crate) cancelled_number: tantivy::schema::Field,
     pub(crate) call_number: tantivy::schema::Field,
     pub(crate) call_number_key: tantivy::schema::Field,
     pub(crate) location: tantivy::schema::Field,
@@ -215,6 +216,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         carrier: builder.add_text_field("carrier", code.clone() | FAST),
         classification: builder.add_text_field("classification", code.clone()),
         identifier: builder.add_text_field("identifier", code.clone()),
+        cancelled_number: builder.add_text_field("cancelled_number", code.clone()),
         call_number: builder.add_text_field("call_number", STORED),
         call_number_key: builder.add_text_field("call_number_key", STRING),
         // A facet named by the place's registered name (advanced-search.md, item 30).

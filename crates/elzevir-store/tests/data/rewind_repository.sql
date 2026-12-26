@@ -1,3 +1,7 @@
+-- Undo migration 422 (the computers of the library: the column goes with
+-- `opac_account_settings`, below).
+-- Undo migration 421 (the cancelled and wrong numbers): the statements stay, and running it
+-- again adds none twice.
 -- Undo migration 420 (whose rules charge a lost Item and give the charge back).
 ALTER TABLE circulation_settings DROP COLUMN refund_rules_of;
 ALTER TABLE circulation_settings DROP COLUMN loss_rules_of;

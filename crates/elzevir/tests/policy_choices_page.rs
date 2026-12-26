@@ -1361,3 +1361,72 @@ fn the_files_values_are_brought_by_group_and_hidden_by_a_saved_choice() {
     assert_status(&refused, 422);
     drop(server);
 }
+
+/// The computers of the library: a text typed in its field, written one way, refused when it
+/// is no list of addresses, emptied, and undone (policy-choices.md, item 103).
+#[test]
+fn the_library_computers_are_typed_refused_and_undone() {
+    const NETWORKS: &str = "opac.portal.library_networks";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let system = sign_in(address, "system");
+    let page = request(address, "GET", PAGE, &system, "");
+    assert_says(
+        &page,
+        &[
+            "Which computers read the pages only for who signed in without signing in?",
+            "Koha preference RestrictedPageLocalIPs",
+            "Addresses of the computers",
+        ],
+    );
+    let token = csrf(&page);
+    let send = |action: &str, value: &str, typed: &str, version: &str| {
+        let fields = [
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("choice", NETWORKS),
+            ("action", action),
+            ("value", value),
+            ("amount", typed),
+        ];
+        post(address, &system, PAGE, &fields)
+    };
+    let now = || request(address, "GET", PAGE, &system, "");
+
+    let refused = send("save", "text", "the reading room", "1");
+    assert_status(&refused, 422);
+    assert_says(
+        &refused,
+        &[
+            "type addresses of computers, such as 10.0.0.7 or 10.0.0.*, at most 16",
+            "value=\"the reading room\"",
+        ],
+    );
+    let preview = send("preview", "text", "192.0.2.*", "1");
+    assert_says(&preview, &["No page is only for who signed in yet."]);
+    assert_status(&send("save", "text", " 192.0.2.*,198.51.100.7 ", "1"), 303);
+    let saved = now();
+    assert_says(
+        &saved,
+        &[
+            "In force: 192.0.2.0/24 198.51.100.7, saved by the library",
+            "value=\"192.0.2.0/24 198.51.100.7\"",
+        ],
+    );
+    assert_status(&send("save", "text", "", "2"), 303);
+    let emptied = now();
+    assert_says(&emptied, &["In force: None, saved by the library"]);
+    let undo = "save:t192.0.2.0/24 198.51.100.7";
+    assert_says(&emptied, &[undo]);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("row_version", "3"),
+        ("choice", NETWORKS),
+        ("action", "undo"),
+        ("undo", undo),
+    ];
+    assert_status(&post(address, &system, PAGE, &fields), 303);
+    assert_says(&now(), &["In force: 192.0.2.0/24 198.51.100.7, saved"]);
+    drop(server);
+}

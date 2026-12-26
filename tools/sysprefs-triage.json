@@ -3110,13 +3110,12 @@
       "nota": "Any page of the library may be only for who signed in (docs/specs/opac/restricted-pages.md). The switch brings Koha's as one of them, and its old address leads there."
     },
     "RestrictedPageLocalIPs": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The pages only for who signed in exist (docs/specs/opac/restricted-pages.md). Reading them from the computers of the library without signing in, by network address, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.portal.library_networks` of data/elzevir/policy-choices.json (docs/specs/opac/restricted-pages.md, items 7 to 9), set under Administration > Policy choices. The switch brings the starts of addresses Koha compares; a pattern that is no start of an address is listed."
     },
     "RestrictedPageTitle": {
       "destino": "interface",
-      "nota": "The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 7)."
+      "nota": "The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 10)."
     },
     "RestrictionBlockRenewing": {
       "destino": "escolha",
@@ -3198,9 +3197,9 @@
       "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SearchCancelledAndInvalidISBNandISSN": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "A cancelled or wrong number, as printed in some books, is kept in the record and does not find it. The card makes the search box recognize ISBN and ISSN."
+      "destino": "config",
+      "campo": "[search] cancelled_numbers",
+      "nota": "See docs/specs/catalog/cancelled-numbers.md, item 5."
     },
     "SearchEngine": {
       "destino": "plataforma",

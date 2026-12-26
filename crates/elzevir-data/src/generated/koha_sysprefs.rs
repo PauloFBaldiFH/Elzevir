@@ -4667,7 +4667,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RestrictedPageTitle",
@@ -4847,7 +4847,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SearchCancelledAndInvalidISBNandISSN",
         default: "0",
-        field: None,
+        field: Some("[search] cancelled_numbers"),
         secret: false,
         destination: SysprefDestination::Config,
     },

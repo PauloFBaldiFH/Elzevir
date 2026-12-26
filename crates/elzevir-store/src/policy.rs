@@ -31,7 +31,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::{OpacRow, SavingsPages, SignInWith};
+use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -133,6 +133,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
                     public_catalog, patron_accounts, renewals, hold_requests,
                     sign_in_with, virtual_card, virtual_card_code, savings,
+                    library_networks,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -151,8 +152,10 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 13)?,
-                    reading_list_instructors: flag(row, 14)?,
+                    public_reading_lists: flag(row, 14)?,
+                    reading_list_instructors: flag(row, 15)?,
+                    // The writer keeps only what is read; another text is no network.
+                    library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
                 })
             },
         )

@@ -650,6 +650,47 @@ fn migration_34_reads_the_time_periods_and_national_numbers_from_the_source_reco
 }
 
 #[test]
+fn the_cancelled_numbers_are_read_from_the_source_record_once() {
+    use elzevir_marc::{Field, Record, Subfield, Tag};
+    let mut source = Vec::new();
+    Record {
+        leader: *b"00000nam a2200000   4500",
+        fields: vec![Field::Data {
+            tag: Tag::new(*b"020"),
+            indicators: *b"  ",
+            subfields: vec![Subfield {
+                code: b'z',
+                value: b"0804429570".to_vec(),
+            }],
+        }],
+    }
+    .write_iso2709(&mut source)
+    .unwrap();
+    let (_dir, mut connection) = catalog();
+    connection
+        .execute(
+            "UPDATE source_records SET record = ?1 WHERE instance_id = 1",
+            params![source],
+        )
+        .unwrap();
+    let (_, wanted) = source_cancelled(&source).unwrap();
+    assert_eq!(wanted.len(), 1);
+    for _ in 0..2 {
+        // It changes no table: only the version goes back.
+        connection
+            .pragma_update(None, "user_version", CANCELLED_VERSION - 1)
+            .unwrap();
+        migrate(&mut connection).unwrap();
+        let instance = EntityRef {
+            entity: EntityKind::Instance,
+            id: 1,
+        };
+        let stored = read_description(&connection, instance).unwrap().statements;
+        assert_eq!(stored.iter().filter(|s| **s == wanted[0]).count(), 1);
+    }
+}
+
+#[test]
 fn migration_33_reads_the_positions_of_a_book_from_the_source_record() {
     use elzevir_marc::{Field, Record, Tag};
     let mut source = Vec::new();

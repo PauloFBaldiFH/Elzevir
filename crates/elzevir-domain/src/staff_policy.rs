@@ -92,6 +92,7 @@ const fn koha_first_weekday() -> FirstWeekday {
             None => FirstWeekday::Sunday,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => FirstWeekday::Sunday,

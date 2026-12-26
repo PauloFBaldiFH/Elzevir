@@ -33,6 +33,10 @@
     {% else if choice.field == "number" %}
     <input type="hidden" name="value" value="number">
     <label>{{ t.get("choice-number") }} <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" maxlength="10" size="6" value="{{ choice.amount }}"></label>
+    {% else if choice.field == "text" %}
+    <input type="hidden" name="value" value="text">
+    <label>{{ t.get("choice-networks") }} <input type="text" name="amount" maxlength="800" size="40" spellcheck="false" autocomplete="off" value="{{ choice.amount }}" aria-describedby="{{ choice.anchor }}-text"></label>
+    <p class="form-hint" id="{{ choice.anchor }}-text">{{ t.get("choice-networks-hint") }}</p>
     {% else if choice.field == "set" %}
     {% for (name, label) in choice.options %}<label><input type="checkbox" name="value" value="{{ name }}"{% if choice.checked.contains(name) %} checked{% endif %}> {{ label }}</label>
     {% endfor %}
@@ -56,7 +60,7 @@
   {% if let Some(text) = choice.locked %}<p class="form-hint policy-choice-locked">{{ text }}</p>{% else %}
   {% if let Some(text) = choice.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
   <div class="form-actions">
-    {% if choice.field == "money" || choice.field == "list" %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
+    {% if choice.field == "money" || choice.field == "list" || choice.field == "text" %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
     <button type="submit" name="action" value="save">{{ t.get("choices-save") }}</button>
     {% if choice.saved %}<button type="submit" name="action" value="reset">{{ t.get("choices-reset") }}</button>{% endif %}
   </div>

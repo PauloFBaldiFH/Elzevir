@@ -75,7 +75,7 @@ fn the_files_values_are_brought_together_and_the_file_no_longer_decides() {
     let values: Vec<_> = set
         .iter()
         .filter(|(choice, _)| *choice != ChoiceKey::EnrolmentRenewalBase)
-        .map(|(choice, (value, _))| (*choice, *value))
+        .map(|(choice, (value, _))| (*choice, value.clone()))
         .collect();
     let taken = change(&library, taking(values.clone(), 1));
     assert!(
@@ -123,12 +123,15 @@ fn values_changed_with_two_permissions_or_for_money_are_refused() {
     );
     let override_on = (ChoiceKey::AllowFineOverride, ChoiceValue::Boolean(true));
     assert_eq!(
-        refused(change(&library, taking(vec![notices, override_on], 1))),
+        refused(change(
+            &library,
+            taking(vec![notices, override_on.clone()], 1)
+        )),
         CirculationSettingsRefusal::OtherPermission(Choice(override_on.0))
     );
     // A choice about money or blocks asks for a reason, which the file does not give.
     assert_eq!(
-        refused(change(&library, taking(vec![override_on], 1))),
+        refused(change(&library, taking(vec![override_on.clone()], 1))),
         CirculationSettingsRefusal::ReasonRequired(Choice(override_on.0))
     );
     let policy = library.store.circulation_policy().unwrap();

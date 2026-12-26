@@ -16,7 +16,7 @@ use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
     CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
     MoneyLimit, OptionName, OptionSet, Policies, PolicyRows, choice_permission, in_force,
-    last_change,
+    last_change, text_value,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
@@ -103,6 +103,8 @@ fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String
         Some(ChoiceValue::Option(name)) => option_text(t, choice, name),
         Some(ChoiceValue::WholeNumber(number)) => number.to_string(),
         Some(ChoiceValue::OptionSet(set)) => set_text(t, choice, set),
+        Some(ChoiceValue::Text(text)) if text.is_empty() => t.get("choice-none"),
+        Some(ChoiceValue::Text(text)) => text,
         None => t.get("choice-unsaved"),
     }
 }
@@ -154,7 +156,7 @@ pub(crate) fn said(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> S
 pub(crate) fn said_all(t: &I18n, choices: &[(ChoiceKey, Option<ChoiceValue>)]) -> String {
     choices
         .iter()
-        .map(|(choice, value)| said(t, *choice, *value))
+        .map(|(choice, value)| said(t, *choice, value.clone()))
         .collect::<Vec<_>>()
         .join("; ")
 }
@@ -304,6 +306,14 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("holds", holds), ("elsewhere", elsewhere)];
             return t.get_numbers("choice-preview-holds-elsewhere", &numbers);
         }
+        Impact::RestrictedPages { pages, nowhere } => {
+            let key = if nowhere {
+                "choice-preview-networks-none"
+            } else {
+                "choice-preview-networks"
+            };
+            return t.get_numbers(key, &[("pages", pages)]);
+        }
         Impact::PatronsWithPassword { patrons } => {
             let key = match choice {
                 ChoiceKey::Renewals => "choice-preview-renewals-at-desk",
@@ -371,15 +381,15 @@ fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String)
         &[
             ("when", &when),
             ("who", &who),
-            ("was", &value_text(t, choice, last.before)),
-            ("became", &value_text(t, choice, last.after)),
+            ("was", &value_text(t, choice, last.before.clone())),
+            ("became", &value_text(t, choice, last.after.clone())),
         ],
     );
     if let Some(reason) = &last.reason {
         text.push(' ');
         text.push_str(&t.get_with("choice-reason-said", "reason", reason));
     }
-    (text, undo_value(last.before))
+    (text, undo_value(last.before.clone()))
 }
 
 /// The value the undo button posts to restore `before`: `save:` and the value, or
@@ -393,6 +403,7 @@ fn undo_value(before: Option<ChoiceValue>) -> String {
         Some(ChoiceValue::Option(name)) => format!("save:{}", name.0),
         Some(ChoiceValue::WholeNumber(number)) => format!("save:n{number}"),
         Some(ChoiceValue::OptionSet(set)) => format!("save:{}", set.names().join(",")),
+        Some(ChoiceValue::Text(text)) => format!("save:t{text}"),
         None => "reset:".to_owned(),
     }
 }
@@ -411,6 +422,9 @@ struct Shown {
     typed: Option<Typed>,
 }
 
+/// Most characters of an amount or a text typed that come back to the person.
+const TEXT_MAX_CHARS: usize = 800;
+
 /// What the person typed in one choice's form, kept when the page comes back to them.
 #[derive(Clone)]
 struct Typed {
@@ -422,13 +436,14 @@ struct Typed {
 
 /// The value a yes-or-no choice would take if saved now: the other one. An amount has no
 /// single other value: its preview waits for the amount the person types.
-const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
+fn other(value: &ChoiceValue) -> Option<ChoiceValue> {
     match value {
         ChoiceValue::Boolean(on) => Some(ChoiceValue::Boolean(!on)),
         ChoiceValue::MoneyLimit(_)
         | ChoiceValue::Option(_)
         | ChoiceValue::WholeNumber(_)
-        | ChoiceValue::OptionSet(_) => None,
+        | ChoiceValue::OptionSet(_)
+        | ChoiceValue::Text(_) => None,
     }
 }
 
@@ -444,11 +459,12 @@ async fn read(
         let mut impacts = Vec::new();
         for choice in ChoiceKey::ALL {
             let previewed = match &typed {
-                Some(typed) if typed.choice == choice => typed.value,
-                _ => other(in_force(&policy, choice).value),
+                Some(typed) if typed.choice == choice => typed.value.clone(),
+                _ => other(&in_force(&policy, choice).value),
             };
             if let Some(value) = previewed {
-                impacts.push((choice, value, store.impact(choice, value, &at)?));
+                let impact = store.impact(choice, value.clone(), &at)?;
+                impacts.push((choice, value, impact));
             }
         }
         Ok(Shown {
@@ -485,6 +501,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
         ChoiceKey::Savings => rows.opac.savings.is_some(),
+        ChoiceKey::LibraryNetworks => rows.opac.library_networks.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -696,12 +713,13 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let typed = shown.typed.as_ref().filter(|typed| typed.choice == choice);
     // The form shows what the person typed, else the value in force.
     let value = typed
-        .and_then(|typed| typed.value)
-        .unwrap_or(resolved.value);
-    let amount = match (typed, value) {
+        .and_then(|typed| typed.value.clone())
+        .unwrap_or_else(|| resolved.value.clone());
+    let amount = match (typed, &value) {
         (Some(typed), _) => typed.amount.clone(),
-        (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
+        (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, *limit),
         (None, ChoiceValue::WholeNumber(number)) => number.to_string(),
+        (None, ChoiceValue::Text(text)) => text.clone(),
         (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_) | ChoiceValue::OptionSet(_)) => {
             String::new()
         }
@@ -716,6 +734,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             ChoiceType::Options { .. } => "list",
             ChoiceType::WholeNumber { .. } => "number",
             ChoiceType::OptionSet { .. } => "set",
+            ChoiceType::Text { .. } => "text",
         },
         options: match info.value {
             ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values
@@ -724,7 +743,8 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
                 .collect(),
             ChoiceType::Boolean { .. }
             | ChoiceType::MoneyLimit { .. }
-            | ChoiceType::WholeNumber { .. } => Vec::new(),
+            | ChoiceType::WholeNumber { .. }
+            | ChoiceType::Text { .. } => Vec::new(),
         },
         picked: match value {
             ChoiceValue::Boolean(true) => "yes",
@@ -734,6 +754,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             ChoiceValue::Option(name) => name.0,
             ChoiceValue::WholeNumber(_) => "number",
             ChoiceValue::OptionSet(_) => "set",
+            ChoiceValue::Text(_) => "text",
         },
         checked: match value {
             ChoiceValue::OptionSet(set) => set.names(),
@@ -742,7 +763,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         amount,
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
-        source: source_text(t, choice, resolved.value, resolved.source),
+        source: source_text(t, choice, resolved.value.clone(), resolved.source),
         origin: match (info.koha_job, info.no_koha_origin) {
             (Some(script), _) => t.get_with("choice-origin-script", "script", script),
             (None, Some(reason)) => t.get(reason),
@@ -754,7 +775,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             .iter()
             .find(|(key, _, _)| *key == choice)
             .and_then(|(_, value, impact)| {
-                impact.map(|impact| preview_text(t, choice, impact, *value))
+                impact.map(|impact| preview_text(t, choice, impact, value.clone()))
             }),
         hidden: from_file::hidden(
             t,
@@ -922,6 +943,8 @@ enum Unasked {
     Amount(ChoiceKey),
     /// The number typed is not a whole number of zero or more.
     Number(ChoiceKey),
+    /// The text typed is not a list of addresses of computers.
+    Networks(ChoiceKey),
 }
 
 /// The value the fields name for `choice`.
@@ -956,6 +979,14 @@ fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue,
         (ChoiceType::OptionSet { .. }, names) => OptionSet::from_text(names)
             .map(ChoiceValue::OptionSet)
             .filter(|value| value.fits(choice))
+            .ok_or(Unasked::Malformed),
+        (ChoiceType::Text { format, .. }, "text") => text_value(format, amount)
+            .map(ChoiceValue::Text)
+            .ok_or(Unasked::Networks(choice)),
+        (ChoiceType::Text { format, .. }, undone) => undone
+            .strip_prefix('t')
+            .and_then(|text| text_value(format, text))
+            .map(ChoiceValue::Text)
             .ok_or(Unasked::Malformed),
         (ChoiceType::Boolean { .. }, _) => Err(Unasked::Malformed),
     }
@@ -1041,7 +1072,7 @@ fn typed(fields: &ChoiceFields) -> Option<Typed> {
     Some(Typed {
         choice,
         value: value_of(choice, &fields.value, &fields.amount).ok(),
-        amount: fields.amount.chars().take(32).collect(),
+        amount: fields.amount.chars().take(TEXT_MAX_CHARS).collect(),
         reason: fields
             .reason
             .chars()
@@ -1097,12 +1128,14 @@ pub(crate) async fn save(
         Ok(Asked::Change(command)) => command,
         // A preview saves nothing: the page comes back with the impact of the value typed.
         Ok(Asked::Preview(..)) => return again(&state, &session, &store, &fields, None).await,
-        Err(wrong @ (Unasked::Amount(choice) | Unasked::Number(choice))) => {
+        Err(
+            wrong @ (Unasked::Amount(choice) | Unasked::Number(choice) | Unasked::Networks(choice)),
+        ) => {
             let t = &state.inner.i18n;
-            let key = if wrong == Unasked::Number(choice) {
-                "choices-error-number"
-            } else {
-                "choices-error-amount"
+            let key = match wrong {
+                Unasked::Number(_) => "choices-error-number",
+                Unasked::Networks(_) => "choices-error-networks",
+                Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",
             };
             let message = t.get_with(key, "choice", &t.get(choice.info().question));
             return again(&state, &session, &store, &fields, Some(message)).await;
@@ -1307,13 +1340,13 @@ mod tests {
             command(&typed),
             Ok(Asked::Change(CirculationSettingsCommand::Save {
                 choice: Choice(cap),
-                value: limit,
+                value: limit.clone(),
                 row_version: 4,
                 reason: Some("board decision".to_owned()),
             }))
         );
         typed.action = "preview".to_owned();
-        assert_eq!(command(&typed), Ok(Asked::Preview(cap, limit)));
+        assert_eq!(command(&typed), Ok(Asked::Preview(cap, limit.clone())));
         typed.amount = "abc".to_owned();
         assert_eq!(command(&typed), Err(Unasked::Amount(cap)));
         typed.value = "no_limit".to_owned();

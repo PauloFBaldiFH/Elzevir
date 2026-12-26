@@ -3,10 +3,13 @@
 //! the choice registry, resolved once for every screen (ADR 0021, items 1, 2 and 4;
 //! docs/specs/operations/policy-choices.md, item 36).
 
+use std::net::IpAddr;
+
 use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::symbology::CardCode;
+use crate::work_network::WorkNetwork;
 
 /// What a patron types, with the password, to sign in on the OPAC
 /// (docs/specs/opac/patron-account.md, item 5a). The card number always works.
@@ -107,9 +110,36 @@ impl SavingsPages {
     }
 }
 
+/// The computers of the library, by the addresses the server sees: none when it named none
+/// (docs/specs/opac/restricted-pages.md, item 7).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LibraryNetworks(Option<WorkNetwork>);
+
+impl LibraryNetworks {
+    /// The networks `text` names; an unreadable text names none, so it lets nobody in.
+    #[must_use]
+    pub fn read(text: &str) -> Self {
+        Self(WorkNetwork::parse(text).ok().flatten())
+    }
+
+    /// Whether the computer at `address` is one of them.
+    #[must_use]
+    pub fn has(&self, address: IpAddr) -> bool {
+        self.0
+            .as_ref()
+            .is_some_and(|networks| networks.has(address))
+    }
+}
+
+impl std::fmt::Display for LibraryNetworks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.as_ref().map_or(Ok(()), |networks| networks.fmt(f))
+    }
+}
+
 /// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpacRow {
     /// `opac.account.patron_details` (Koha: `OPACPatronDetails`).
     pub patron_details: Option<bool>,
@@ -139,6 +169,8 @@ pub struct OpacRow {
     pub public_reading_lists: Option<bool>,
     /// `opac.reading_lists.reading_list_instructors`.
     pub reading_list_instructors: Option<bool>,
+    /// `opac.portal.library_networks` (Koha: `RestrictedPageLocalIPs`).
+    pub library_networks: Option<LibraryNetworks>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -160,6 +192,7 @@ impl OpacRow {
         savings: None,
         public_reading_lists: None,
         reading_list_instructors: None,
+        library_networks: None,
         row_version: 0,
     };
 
@@ -207,7 +240,7 @@ pub struct OpacFile {
 }
 
 /// The policy of the patron's account in force, each value with its source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpacPolicy {
     patron_details: Resolved<bool>,
     approve_details: Resolved<bool>,
@@ -223,12 +256,13 @@ pub struct OpacPolicy {
     savings: Resolved<SavingsPages>,
     public_reading_lists: Resolved<bool>,
     reading_list_instructors: Resolved<bool>,
+    library_networks: Resolved<LibraryNetworks>,
 }
 
 impl OpacPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
-    pub const fn resolve(file: &OpacFile, row: &OpacRow) -> Self {
+    pub fn resolve(file: &OpacFile, row: &OpacRow) -> Self {
         Self {
             patron_details: saved_or_file(
                 row.saved(row.patron_details),
@@ -290,12 +324,22 @@ impl OpacPolicy {
                     source: Source::KohaDefault,
                 },
             },
+            library_networks: match &row.library_networks {
+                Some(value) => Resolved {
+                    value: value.clone(),
+                    source: row.source(),
+                },
+                None => Resolved {
+                    value: LibraryNetworks::default(),
+                    source: Source::KohaDefault,
+                },
+            },
         }
     }
 
     /// Koha's defaults, with nothing saved and no key in the file.
     #[must_use]
-    pub const fn koha_defaults() -> Self {
+    pub fn koha_defaults() -> Self {
         Self::resolve(
             &OpacFile {
                 patron_details: None,
@@ -397,6 +441,14 @@ impl OpacPolicy {
     #[must_use]
     pub const fn reading_list_instructors(&self) -> Resolved<bool> {
         self.reading_list_instructors
+    }
+
+    /// The computers of the library, which read the pages only for who signed in without
+    /// signing in (Koha: `RestrictedPageLocalIPs`, none;
+    /// docs/specs/opac/restricted-pages.md, item 7).
+    #[must_use]
+    pub const fn library_networks(&self) -> &Resolved<LibraryNetworks> {
+        &self.library_networks
     }
 }
 
