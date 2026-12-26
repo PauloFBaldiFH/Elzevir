@@ -700,7 +700,7 @@ fn an_exception_needs_the_permission_of_its_choice() {
             ("csrf", &csrf(&page)),
             ("row_version", "1"),
             ("choice", "circulation.debt.checkout_debt_limit"),
-            ("level", &level_code(&page, "Professor")),
+            ("level", "c7"),
             ("value", "no_limit"),
             ("reason", "board decision"),
         ],
