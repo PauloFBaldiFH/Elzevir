@@ -1,3 +1,7 @@
+-- Undo migration 401 (the other catalogs, whose column goes with `appearance` below).
+-- Undo migration 400 (the question of a title the patron had before).
+ALTER TABLE circulation_settings DROP COLUMN previous_loan_days;
+ALTER TABLE circulation_settings DROP COLUMN ask_previous_loan;
 -- Undo migration 399 (the renewals and the holds of the OPAC: the columns go with
 -- `opac_account_settings`, below).
 -- Undo migration 398 (the permissions and the choices of the cash register).

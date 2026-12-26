@@ -71,6 +71,7 @@ fn shown(state: &AppState, appearance: &Appearance) {
     state.inner.i18n.set_discovery(appearance.discovery.clone());
     state.inner.carousel.set_home(appearance.carousel);
     state.open_full_text(&appearance.full_text);
+    state.lead_elsewhere(&appearance.elsewhere);
     state.offer_languages(appearance.languages.clone(), appearance.language_selector);
 }
 
@@ -134,6 +135,8 @@ pub(crate) struct Shown {
     pub(crate) discovery: Option<DiscoveryGroup>,
     /// The ways to the full text, as typed; `None` shows the ones in use.
     pub(crate) full_text: Option<crate::full_text::Typed>,
+    /// The other catalogs, as chosen; `None` shows the ones in use.
+    pub(crate) elsewhere: Option<Vec<elzevir_domain::elsewhere::Place>>,
 }
 
 impl Shown {
@@ -153,6 +156,7 @@ impl Shown {
             forms: None,
             discovery: None,
             full_text: None,
+            elsewhere: None,
         }
     }
 }
@@ -213,6 +217,7 @@ pub(crate) async fn page(
             .discovery
             .unwrap_or_else(|| crate::discovery::group(t.discovery())),
         full_text: crate::full_text::group(t, shown.full_text, &appearance.full_text),
+        elsewhere: crate::title_elsewhere::group(shown.elsewhere.as_deref(), &appearance.elsewhere),
         row_version: shown.row_version,
         notice,
         refused: refused.map(|(_, message)| message),
@@ -255,6 +260,7 @@ pub(crate) async fn form(
         Some("idiomas") => Some(t.get("appearance-languages-saved")),
         Some("buscadores") => Some(t.get("appearance-discovery-saved")),
         Some("texto-completo") => Some(t.get("appearance-full-text-saved")),
+        Some("outros-catalogos") => Some(t.get("appearance-elsewhere-saved")),
         Some("formas") => Some(t.get("appearance-forms-saved")),
         Some("carrossel") => Some(t.get("appearance-carousel-saved")),
         _ => None,
@@ -299,6 +305,7 @@ pub(crate) async fn save(
         forms: None,
         discovery: None,
         full_text: None,
+        elsewhere: None,
     };
     let checked = match (
         LibraryName::new(&fields.name),
@@ -703,6 +710,7 @@ mod tests {
             forms: WrittenForms::default(),
             discovery: elzevir_domain::discovery::Discovery::default(),
             full_text: elzevir_app::full_text::FullText::default(),
+            elsewhere: Vec::new(),
             row_version: 3,
         };
         assert_eq!(

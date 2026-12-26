@@ -82,6 +82,7 @@
 ### The patron reading their own history
 
 21. **Own history, under consent, within the period (evolution roadmap item W1-13).** The OPAC account shows a patron their own reading history only while they keep one ([patron account](../opac/patron-account.md), items 54 to 58). The page applies the retention period of item 13 when it reads: a return dated before today minus `reading_history_days` is not shown even if the daily run of item 15 has not yet taken the patron off the row, so the period is the same on screen and in the database. An anonymized patron has no account and no page (item 7). Nothing is stored for the page and nothing is logged about a patron reading their own data.
+21a. **The question at the desk (evolution roadmap item W2-29).** When the library turns it on, the desk is asked to confirm the loan of a title the patron already borrowed ([checkout](checkout.md), items 23g to 23i). It reads the returned loans only of a patron who keeps a reading history now, shows neither dates nor other titles, and is not stored. The page where the patron chooses the history says so.
 
 ### Where personal data is declared
 

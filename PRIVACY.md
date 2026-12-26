@@ -27,7 +27,7 @@ Everything below is stored in the installation's data folder, on the computer wh
 | --- | --- |
 | Patron record | Name, card number, ID number (CPF), date of birth, e-mail, phone, mobile number, address, guarantor, staff note and any additional fields the library creates. Most are optional. |
 | Library use | Current loans and holds, fines and payments, suspensions, statements that the patron owed nothing, purchase suggestions, lists, alerts and routing lists. |
-| Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. |
+| Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. If the library turned it on, the desk is told that this patron already borrowed the title they are taking, without dates or other titles. |
 | Donors | For who gave books to the library: name and, if the library fills them in, address, e-mail, phone and notes. A donor who is a patron is kept as a link to the patron record, with nothing copied. |
 | Documents of purchases | The files staff attach to an order or an invoice, such as the invoice itself or a contract. They may name a vendor's people, with identity numbers and signatures. Elzevir does not read what is inside, and only staff of the acquisitions open them. |
 | Messages | The language the patron asked for them in, if any, the notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |

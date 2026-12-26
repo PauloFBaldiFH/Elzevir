@@ -4298,3 +4298,6 @@ html[data-sheet] body::after, .backdrop-sample::after { filter: hue-rotate(var(-
 .next-shelf > li.is-here { border-color: var(--elzevir-color-border-strong); background: var(--elzevir-color-surface); }
 .next-shelf a { display: flex; flex-direction: column; gap: 4px; }
 .next-shelf-number { font-variant-numeric: tabular-nums; }
+
+/* The address of a record as a QR code (docs/specs/catalog/citation-and-interchange.md, item 19). */
+.address-code { display: block; width: 180px; height: 180px; }

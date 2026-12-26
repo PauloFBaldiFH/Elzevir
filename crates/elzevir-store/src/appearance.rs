@@ -119,6 +119,13 @@ pub(crate) fn apply(
             crate::full_text::save(connection, full_text, *row_version)?;
             AppearanceOutput::Done
         }
+        AppearanceCommand::Elsewhere {
+            places,
+            row_version,
+        } => {
+            crate::elsewhere::save(connection, places, *row_version)?;
+            AppearanceOutput::Done
+        }
         AppearanceCommand::MigrateKohaName(name) => {
             name_from_koha(connection, name)?;
             AppearanceOutput::Done
@@ -537,6 +544,7 @@ fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
             },
         },
         full_text: crate::full_text::read(row, 19)?,
+        elsewhere: crate::elsewhere::read(&row.get::<_, String>(24)?),
     })
 }
 
@@ -550,7 +558,7 @@ impl AppearanceSettings for ElzevirStore {
                             background_image_shown, icon_id, opac_languages, language_selector,
                             date_form, time_form, amount_form, search_engines, description,
                             proxy_address, proxy_sites, resolver_address, resolver_label,
-                            resolver_kinds
+                            resolver_kinds, elsewhere
                      FROM appearance WHERE id = 1",
                     [],
                     appearance,

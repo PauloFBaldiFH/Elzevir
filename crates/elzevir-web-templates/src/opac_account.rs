@@ -373,6 +373,8 @@ pub struct OpacAccount<'a> {
 /// A loan on the patron's account page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpacLoan {
+    /// The address of its record.
+    pub record: String,
     /// The Item's barcode, posted by the renewal button.
     pub barcode: String,
     /// The Instance's title.

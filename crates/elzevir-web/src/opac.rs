@@ -918,6 +918,7 @@ pub(crate) async fn record_page(
             let page = render(&OpacRecord {
                 t,
                 resolver: state.resolver_link(t, &record.told),
+                elsewhere: state.elsewhere_links(&record.told),
                 told: record.told.at(origin.as_deref(), id, covers.first()),
                 title: &record.title,
                 work_id: record.work.0,

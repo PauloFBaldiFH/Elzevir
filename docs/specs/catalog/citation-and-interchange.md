@@ -82,6 +82,7 @@ An Instance can be exported in RIS, BibTeX, MODS, and Dublin Core for reference 
 16. **On a list.** A published list ([lists](../opac/lists.md), item 12) has "Cite these titles", `GET /listas/{id}/cite`, and so has a list in "My lists", `GET /conta/listas/{id}/cite`, for its owner and those it is shared with: one reference for each title of the list that the OPAC shows, on every page of it, in alphabetical order (item 14e of the card), with "Copy all". The page says how many titles have no reference because their record cannot be written. Whoever does not see the list gets 404.
 17. **Never kept.** The page is sent with `no-store`: it gives today as the day of access, and shows what this reader may see.
 18. **Nothing is counted or stored.** Who cited what is reading data, and Elzevir does not write it anywhere.
+19. **To a telephone.** The page of one record also has a QR code with the record's address, and the address in words beside it. Elzevir draws the code itself, black on white in every theme so that a camera reads it, with nothing asked of another site. A list has no code. It needs the public address of the OPAC to be known, as the reference's own address does; without it there is no code. Koha: `OPACDetailQRCode`, off in a new library and drawn in the browser; here it is always on that page, which only who asks for it opens.
 
 ## 2. Origin in Koha
 

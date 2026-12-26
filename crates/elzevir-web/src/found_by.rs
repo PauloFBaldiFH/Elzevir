@@ -17,6 +17,8 @@ pub(crate) struct Told {
     description: String,
     coins: String,
     content: Option<ContentKind>,
+    title: String,
+    author: Option<String>,
 }
 
 impl Told {
@@ -27,12 +29,19 @@ impl Told {
             description: description(instance),
             coins: attribute(&Cited::of(instance)),
             content: instance.material.content,
+            title: instance.title.clone(),
+            author: (instance.contributors.first()).map(|(_, name)| name.clone()),
         }
     }
 
     /// What it says of itself to a link resolver.
     pub(crate) fn keys(&self) -> &str {
         &self.coins
+    }
+
+    /// Its title and its first contributor, by which another catalog finds it.
+    pub(crate) fn sought(&self) -> (&str, Option<&str>) {
+        (&self.title, self.author.as_deref())
     }
 
     /// Its kind of content.

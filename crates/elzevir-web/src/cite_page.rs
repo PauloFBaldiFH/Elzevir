@@ -2,6 +2,8 @@
 //! "Cite" in the OPAC (docs/specs/catalog/citation-and-interchange.md, items 13 to 18):
 //! the ABNT reference of a record, and those of every title of a list, ready to copy.
 
+use std::fmt::Write as _;
+
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -11,9 +13,10 @@ use elzevir_app::citation::{Reference, abnt_read_on};
 use elzevir_app::export::ExportOptions;
 use elzevir_app::opac_lists::{ReaderLists, list_references};
 use elzevir_app::record_lists::ListId;
+use elzevir_domain::card_design::{QR_QUIET_ZONE, qr_symbol};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{CitedReference, OpacCite};
+use elzevir_web_templates::{AddressCode, CitedReference, OpacCite};
 
 use crate::citation::{Reader, Refusal, deposit_url, record_for};
 use crate::patron_login::no_store;
@@ -36,6 +39,23 @@ fn shown(reference: Reference) -> CitedReference {
     }
 }
 
+/// The code a telephone reads to open `address` (item 19); none for an address no code
+/// holds.
+fn code(address: &str) -> Option<AddressCode> {
+    let symbol = qr_symbol(address).ok()?;
+    let mut path = String::new();
+    for (row, column, length) in symbol.runs() {
+        let (x, y) = (column + QR_QUIET_ZONE, row + QR_QUIET_ZONE);
+        // Writing to a String cannot fail.
+        write!(path, "M{x} {y}h{length}v1h-{length}z").unwrap_or_default();
+    }
+    Some(AddressCode {
+        side: symbol.side + 2 * QR_QUIET_ZONE,
+        path,
+        address: address.to_owned(),
+    })
+}
+
 /// `GET /record/{id}/cite`: the reference of a record the OPAC shows (item 13).
 async fn record(
     State(state): State<AppState>,
@@ -48,6 +68,7 @@ async fn record(
     let patron = crate::opac_rules::signed_in(&state, &headers);
     let origin = crate::catalog::request_origin(&state, &headers);
     let accessed = crate::patrons::today(&state);
+    let own = (origin.as_deref()).map(|origin| format!("{origin}/record/{}", id.0));
     let worker = state.clone();
     let read = tokio::task::spawn_blocking(move || {
         let record = record_for(&worker, id, Reader::Opac(patron))?;
@@ -65,6 +86,7 @@ async fn record(
             files: Some(format!("/record/{}/export", id.0)),
             list: None,
             references: vec![shown(reference)],
+            code: own.as_deref().and_then(code),
             left_out: 0,
         })),
         Err(Refusal::Missing | Refusal::Unwritable(_)) => {
@@ -144,6 +166,7 @@ async fn list_page(state: &AppState, headers: &HeaderMap, list: List) -> Respons
             back: list.address,
             list: Some(found.name),
             references: found.references.into_iter().map(shown).collect(),
+            code: None,
             left_out: found.left_out,
         })),
         Ok(None | Some(Ok(None))) => StatusCode::NOT_FOUND.into_response(),
