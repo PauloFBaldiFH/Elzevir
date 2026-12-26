@@ -3450,6 +3450,34 @@ choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk,
 choice-opac-holds = Do patrons place holds in the OPAC?
 choice-opac-holds-search = opac, account, hold, queue, online, desk, OPACHoldRequests
 
+# The loan simulator (docs/specs/circulation/loan-simulator.md).
+simulator-title = Simulate a loan
+simulator-link = Can this patron borrow? Simulate
+simulator-intro = Shows what a loan would give, with the source of each value. Nothing is recorded and nobody is charged.
+simulator-back-to-patron = Back to the patron
+simulator-patron = Patron
+simulator-choose = Choose
+simulator-barcode = Barcode of the item
+simulator-barcode-hint = With a barcode the item's own policy and branch count. Without one, choose a policy.
+simulator-desk = Branch of the desk
+simulator-day = Day of the loan
+simulator-submit = Simulate
+simulator-answer = What the loan would give
+simulator-case = Rules of { $branch }, for { $category } and { $policy }.
+simulator-lends = Can it be lent?
+simulator-yes = Yes
+simulator-no = No
+simulator-asks = Yes, after the desk confirms
+simulator-no-loans = No: the rule allows no loan in this case
+simulator-by-the-rules = Yes, by the rules. The rest depends on the patron and the item
+simulator-due = Due
+simulator-no-due = The rules and the calendar give no date
+simulator-closed-days = Without the days the branch is closed it would be { $date }.
+simulator-rules = Rules that apply, and why
+simulator-bad-day = Type the day of the loan as a date.
+simulator-unknown-patron = This patron does not exist.
+simulator-unknown-barcode = No item has this barcode. Check the number and type it again.
+
 choice-group-portal = OPAC
 choice-opac-maintenance = Is the OPAC closed for maintenance?
 choice-opac-maintenance-search = opac, closed, maintenance, update, offline, OpacMaintenance

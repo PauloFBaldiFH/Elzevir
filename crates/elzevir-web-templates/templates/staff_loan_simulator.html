@@ -1,0 +1,45 @@
+{# What a checkout would give (docs/specs/circulation/loan-simulator.md). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("simulator-title") }}{% endblock %}
+{% block content %}
+<div class="registries circulation-rules">
+<h1>{{ t.get("simulator-title") }}</h1>
+<p><a href="{{ back.0 }}">{{ back.1 }}</a></p>
+<p class="form-hint">{{ t.get("simulator-intro") }}</p>
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<form method="get" action="{{ action }}" class="rules-chooser">
+  {% if let Some(name) = patron %}<p>{{ t.get("simulator-patron") }}: <strong>{{ name }}</strong></p>{% else %}
+  <label>{{ t.get("rules-category") }} <select name="category" required>{% for choice in categories %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>{% endif %}
+  <label>{{ t.get("simulator-barcode") }} <input type="text" name="codigo" value="{{ barcode }}" maxlength="64" autocomplete="off" autofocus aria-describedby="simulator-barcode-hint"></label>
+  <label>{{ t.get("rules-policy") }} <select name="policy">{% for choice in policies %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("simulator-desk") }} <select name="branch">{% for choice in branches %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("simulator-day") }} <input type="date" name="data" value="{{ day }}"></label>
+  <button type="submit">{{ t.get("simulator-submit") }}</button>
+</form>
+<p class="form-hint" id="simulator-barcode-hint">{{ t.get("simulator-barcode-hint") }}</p>
+{% if let Some(answer) = answer %}
+<section aria-labelledby="simulator-answer">
+  <h2 id="simulator-answer">{{ t.get("simulator-answer") }}</h2>
+  <p class="form-hint">{{ answer.case }}</p>
+  <dl class="patron-fields" role="status">
+    <dt>{{ t.get("simulator-lends") }}</dt><dd><strong>{{ answer.verdict }}</strong>{% for reason in answer.reasons %}<br>{{ reason.text }}{% endfor %}</dd>
+    <dt>{{ t.get("simulator-due") }}</dt><dd><strong>{{ answer.due }}</strong>{% if let Some(closed) = answer.closed %}<br><span class="form-hint">{{ closed }}</span>{% endif %}</dd>
+  </dl>
+  <h3>{{ t.get("simulator-rules") }}</h3>
+  <div class="rules-scroll">
+  <table class="rules-grid">
+    <thead><tr>
+      <th scope="col">{{ t.get("rules-rule") }}</th>
+      <th scope="col">{{ t.get("rules-effective") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in answer.rules %}
+      <tr><th scope="row">{{ row.label }}</th><td><strong>{{ row.effective }}</strong> <span class="form-hint">{{ row.origin }}{% if let Some(explanation) = row.explanation %}<br>{{ explanation }}{% endif %}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="registries circulation-rules">
 <h1>{{ t.get("rules-title") }}</h1>
-<p class="entity-history-link"><a href="/equipe/admin/regras/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="entity-history-link"><a href="/equipe/admin/regras/historico">{{ t.get("trail-item-link") }}</a> <a href="/equipe/admin/regras/simular">{{ t.get("simulator-title") }}</a></p>
 <p class="form-hint">{{ t.get("rules-intro") }}</p>
 {% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("rules-saved") }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}

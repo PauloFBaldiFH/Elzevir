@@ -245,7 +245,7 @@ pub(crate) async fn rules(
 }
 
 /// What a value field holds: the text and whether an empty text is kept on purpose.
-type Typed = BTreeMap<RuleKind, (String, bool)>;
+pub(crate) type Typed = BTreeMap<RuleKind, (String, bool)>;
 
 /// The posted form: the scope, then `v.<rule>` for each value and `b.<rule>` for each
 /// empty value kept on purpose.
@@ -770,7 +770,9 @@ fn saved_origin(t: &I18n, names: &Names, rule: &CirculationRule) -> String {
     )
 }
 
-fn row(
+/// The line of `kind` at `scope`: the value set there or typed, and the one that applies with
+/// its origin.
+pub(crate) fn row(
     t: &I18n,
     names: &Names,
     stored: &[CirculationRule],

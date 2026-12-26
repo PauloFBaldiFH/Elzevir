@@ -55,6 +55,7 @@ mod hold_pickup_change;
 mod holds_filled_at_checkin;
 mod item_history;
 mod limited_items;
+mod loan_simulator;
 mod manual_entry_page;
 mod on_site_choices;
 mod opac_item_holds;

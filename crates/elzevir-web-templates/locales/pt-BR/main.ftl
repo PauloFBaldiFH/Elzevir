@@ -1642,6 +1642,34 @@ choice-opac-renewals-search = opac, portal, conta, renovar, renovação, emprés
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
 choice-opac-holds-search = opac, portal, conta, reserva, reservar, fila, pela internet, balcão, OPACHoldRequests
 
+# O simulador de empréstimo (docs/specs/circulation/loan-simulator.md).
+simulator-title = Simular um empréstimo
+simulator-link = Este leitor pode emprestar? Simular
+simulator-intro = Mostra o que um empréstimo daria, com a origem de cada valor. Nada é gravado e ninguém é cobrado.
+simulator-back-to-patron = Voltar ao leitor
+simulator-patron = Leitor
+simulator-choose = Escolha
+simulator-barcode = Código de barras do exemplar
+simulator-barcode-hint = Com o código de barras, valem a política e a unidade do próprio exemplar. Sem ele, escolha uma política.
+simulator-desk = Unidade do balcão
+simulator-day = Dia do empréstimo
+simulator-submit = Simular
+simulator-answer = O que o empréstimo daria
+simulator-case = Regras de { $branch }, para { $category } e { $policy }.
+simulator-lends = Pode emprestar?
+simulator-yes = Sim
+simulator-no = Não
+simulator-asks = Sim, depois que o balcão confirmar
+simulator-no-loans = Não: a regra não permite nenhum empréstimo neste caso
+simulator-by-the-rules = Sim, pelas regras. O resto depende do leitor e do exemplar
+simulator-due = Vencimento
+simulator-no-due = As regras e o calendário não dão uma data
+simulator-closed-days = Sem os dias em que a unidade fecha, seria { $date }.
+simulator-rules = Regras que valem, e por quê
+simulator-bad-day = Digite o dia do empréstimo como uma data.
+simulator-unknown-patron = Este leitor não existe.
+simulator-unknown-barcode = Nenhum exemplar tem este código de barras. Confira o número e digite de novo.
+
 choice-group-portal = OPAC
 choice-opac-maintenance = O OPAC está fechado para manutenção?
 choice-opac-maintenance-search = opac, portal, fechado, fechar, manutenção, atualização, fora do ar, OpacMaintenance

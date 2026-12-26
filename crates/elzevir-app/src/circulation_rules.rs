@@ -1038,6 +1038,20 @@ pub trait RuleBook: Send + Sync {
     /// When storage fails.
     fn rules(&self) -> Result<Vec<CirculationRule>, CirculationDeskError>;
 
+    /// What a checkout would give, writing nothing
+    /// (docs/specs/circulation/loan-simulator.md, items 4 to 8).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn simulate(
+        &self,
+        loan: &crate::loan_simulator::SimulatedLoan,
+    ) -> Result<
+        Result<crate::loan_simulator::Simulated, crate::loan_simulator::NothingToSimulate>,
+        CirculationDeskError,
+    >;
+
     /// Runs `circ.set_rules` as `actor`.
     ///
     /// # Errors

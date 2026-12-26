@@ -144,6 +144,7 @@ pub mod late_orders;
 pub mod linking;
 pub mod listing;
 pub mod loan_notes;
+pub mod loan_simulator;
 pub mod loans;
 pub mod lone_works;
 pub mod loss_charges;

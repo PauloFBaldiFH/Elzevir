@@ -51,6 +51,7 @@
 /equipe/admin/qualidade/historico: catalog_policy
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
+/equipe/admin/regras/simular: circulation_policy money_policy
 /equipe/admin/saude: tasks
 /equipe/admin/servidores: catalog_servers
 /equipe/admin/servidores/descobrir: catalog_servers

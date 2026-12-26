@@ -6,6 +6,7 @@ use elzevir_app::circulation_rules::{
     NoticeRules, RuleBook, RuleChange, RuleKind, checked_rules,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::loan_simulator::{NothingToSimulate, Simulated, SimulatedLoan};
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, PolicyId};
@@ -300,6 +301,18 @@ impl RuleBook for ElzevirStore {
     fn rules(&self) -> Result<Vec<CirculationRule>, CirculationDeskError> {
         self.readers()
             .read(read_rules)
+            .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
+    }
+
+    fn simulate(
+        &self,
+        loan: &SimulatedLoan,
+    ) -> Result<Result<Simulated, NothingToSimulate>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::loan_simulator::read(c, loan, &policy)
+            })
             .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
     }
 
