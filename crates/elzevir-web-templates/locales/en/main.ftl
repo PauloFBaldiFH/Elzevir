@@ -3891,6 +3891,7 @@ choice-terminal-asks-to-cancel = Does a hold the patron cancels at a self-servic
 choice-terminal-asks-to-cancel-search = hold, cancel, cancellation, request, set aside, waiting, queue, terminal, self-service, SIP2, HoldCancellationRequestSIP
 choice-terminal-asks-to-cancel-no = No, it is cancelled at once
 choice-terminal-asks-to-cancel-set_aside = Only when an Item is already set aside, which the staff take off the shelf
+choice-terminal-asks-to-cancel-every = Always, also while the hold is in the queue
 choice-terminal-tells-messages = Does a self-service terminal show the messages the library left for the patron? The people near the screen may read them.
 choice-terminal-tells-messages-search = message, note, notice, screen, patron, terminal, self-service, privacy, SIP2, SIP2AddOpacMessagesToScreenMessage
 choice-terminal-tells-location = Does a self-service terminal receive the location of the Item instead of its home branch? Sorting machines that separate by location need it.
@@ -4406,6 +4407,10 @@ waiting-passed-on-next = What to do
 waiting-passed-on-shelf = Keep it on the hold shelf with a new slip.
 waiting-passed-on-send = Send it to { $branch }.
 waiting-passed-on-since = Passed on
+waiting-queued = Patron asked to cancel, still in the queue ({ $count })
+waiting-queued-hint = No Item is set aside for these holds, so there is nothing to collect. Until you cancel one, it keeps its place in the queue.
+waiting-queued-asked = Asked on
+waiting-queued-place = Place in the queue
 waiting-last-day = Last day
 waiting-patron = Patron
 waiting-hold-title = Title
@@ -4878,6 +4883,8 @@ task-name-expired-holds = Holds not picked up
 task-about-expired-holds = Cancels the holds that waited past their last day to pick up.
 task-name-suspended-holds = Suspended holds
 task-about-suspended-holds = Puts back in the queue the holds whose suspension ended.
+task-name-any-edition-requests = Holds on any edition
+task-about-any-edition-requests = Brings the holds on any edition of a title to the editions it has now.
 task-name-auto-renewals = Automatic renewals
 task-about-auto-renewals = Renews the loans marked for automatic renewal.
 task-name-overdue-notices = Overdue notices
@@ -7254,6 +7261,7 @@ any-edition-error-parts = This title comes in volumes, so choose the one you wan
 any-edition-error-one = Only one edition can be held. Place an ordinary hold on it.
 holds-waiting = Waiting until { $date }
 holds-asked-to-cancel = the patron asked to cancel; check the Item in to end the hold
+holds-asked-in-queue = the patron asked to cancel; cancel it to end the hold
 holds-in-transit = In transit to the pickup branch
 hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
@@ -7663,6 +7671,10 @@ home-pending-holds = { $count ->
 home-pending-cancellations = { $count ->
     [one] 1 patron asked to cancel a waiting hold
    *[other] { $count } waiting holds whose patrons asked to cancel
+}
+home-pending-queued-requests = { $count ->
+    [one] 1 patron asked to cancel a hold in the queue
+   *[other] { $count } holds in the queue whose patrons asked to cancel
 }
 home-pending-notices = { $count ->
     [one] 1 notice to print

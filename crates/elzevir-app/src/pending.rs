@@ -20,6 +20,9 @@ pub struct PendingCounts {
     /// Those of the waiting holds whose patrons asked to cancel them (Koha: `mainpage.pl`,
     /// `holds_with_cancellation_requests`).
     pub cancellation_requests: u64,
+    /// Holds still in the queue whose patrons asked the staff to cancel them, at the branch
+    /// where they are to be picked up.
+    pub queued_requests: u64,
     /// Notices queued to be printed.
     pub notices_to_print: u64,
 }

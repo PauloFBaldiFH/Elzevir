@@ -161,6 +161,7 @@ mod hold_queue;
 mod hold_reasons;
 mod hold_reminders;
 mod hold_requests;
+mod hold_requests_follow;
 mod hold_slip;
 mod hold_suspension;
 mod holds;

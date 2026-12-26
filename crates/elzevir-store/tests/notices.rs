@@ -641,6 +641,7 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
             overdue: 3,
             waiting_holds: 0,
             cancellation_requests: 0,
+            queued_requests: 0,
             notices_to_print: 1,
         }
     );

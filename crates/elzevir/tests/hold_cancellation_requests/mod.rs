@@ -216,3 +216,55 @@ fn without_the_rule_only_the_desk_cancels_a_waiting_hold() {
     let (status, _, answer) = api(address, "DELETE", &uri, HOLD, Some(&token), "");
     assert_eq!((status, &answer["reason"]), (409, &"set_aside".into()));
 }
+
+/// What a self-service terminal asks about a hold still in the queue (sip2.md, item 46):
+/// the home and the list tell it apart, the record says it, and the list cancels it.
+#[test]
+fn the_desk_cancels_a_hold_in_the_queue_its_patron_asked_about() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, address, hold) = waiting(data.path(), None);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "UPDATE holds SET found = NULL, item_id = NULL, priority = 1, waiting_since = NULL,
+                expires_on = NULL WHERE id = ?1",
+        [hold],
+    )
+    .unwrap();
+    let cir = sign_in(address, "cir");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let before = request(address, "GET", WAITING, &cir, "");
+    assert!(!before.contains("waiting-queued"), "{before}");
+    db.execute(
+        "INSERT INTO hold_cancellation_requests (hold_id, requested_at) VALUES (?1, ?2)",
+        rusqlite::params![hold, jiff::Zoned::now().to_string()],
+    )
+    .unwrap();
+
+    let list = request(address, "GET", WAITING, &cir, "");
+    assert!(
+        list.contains("Patron asked to cancel, still in the queue (1)")
+            && list.contains(&format!("name=\"reserva\" value=\"{hold}\""))
+            && list.contains("Patron asked to cancel: 0. In all: 0."),
+        "{list}"
+    );
+    let central = format!("csrf={}&unidade=1", csrf(&list));
+    let changed = request(address, "POST", "/equipe/unidade", &form, &central);
+    assert_status(&changed, 303);
+    let home = request(address, "GET", "/equipe", &cir, "");
+    assert!(
+        home.contains("1 patron asked to cancel a hold in the queue"),
+        "{home}"
+    );
+    let record = request(address, "GET", "/equipe/leitores/1", &cir, "");
+    assert!(
+        record.contains("the patron asked to cancel; cancel it to end the hold"),
+        "{record}"
+    );
+    let body = format!("csrf={}&acao=cancelar&reserva={hold}", csrf(&list));
+    let cancelled = request(address, "POST", WAITING, &form, &body);
+    assert!(
+        cancelled.contains("Cancelled: 1 hold.") && !cancelled.contains("still in the queue ("),
+        "{cancelled}"
+    );
+    drop(server);
+}

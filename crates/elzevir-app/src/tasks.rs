@@ -41,6 +41,8 @@ pub enum Task {
     ExpiredHolds,
     /// The suspended holds whose day came.
     SuspendedHolds,
+    /// The requests for any edition of a title, brought to the editions it has now.
+    AnyEditionRequests,
     /// The automatic renewals.
     AutoRenewals,
     /// The overdue notices.
@@ -94,6 +96,7 @@ impl Task {
         Self::HoldReminders,
         Self::ExpiredHolds,
         Self::SuspendedHolds,
+        Self::AnyEditionRequests,
         Self::LongOverdue,
         Self::ReturnClaims,
         Self::LateIssues,
@@ -119,6 +122,7 @@ impl Task {
             Self::Fines => "fines",
             Self::ExpiredHolds => "expired_holds",
             Self::SuspendedHolds => "suspended_holds",
+            Self::AnyEditionRequests => "any_edition_requests",
             Self::AutoRenewals => "auto_renewals",
             Self::OverdueNotices => "overdue_notices",
             Self::DueNotices => "due_notices",
@@ -175,6 +179,7 @@ impl Task {
             Self::RestoreRehearsal => 21,
             Self::SubscriptionBatches => 22,
             Self::ScheduledReports => 23,
+            Self::AnyEditionRequests => 24,
         }
     }
 
@@ -195,6 +200,7 @@ impl Task {
             Self::Fines
             | Self::ExpiredHolds
             | Self::SuspendedHolds
+            | Self::AnyEditionRequests
             | Self::LongOverdue
             | Self::ReturnClaims
             | Self::AccountClosing

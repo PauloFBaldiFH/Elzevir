@@ -155,6 +155,12 @@ pub enum CirculationCommand {
     /// A patron's note about a loan: written, removed or marked by the staff
     /// (docs/specs/circulation/loan-notes.md).
     LoanNote(LoanNoteCommand),
+    /// Brings the requests for any edition to the editions their Works have now
+    /// (docs/specs/circulation/any-edition.md, item 10): the hourly run.
+    FollowRequests {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Resumes the holds suspended until a day that has come
     /// (docs/specs/circulation/holds.md, item 19).
     ResumeSuspendedHolds {
@@ -417,6 +423,7 @@ impl CirculationCommand {
             Self::SuspendHold(_) => "circ.suspend_hold",
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
+            Self::FollowRequests { .. } => "circ.follow_requests",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
@@ -674,6 +681,13 @@ pub enum CirculationOutput {
     AnyEditionHeld(crate::hold_requests::AnyEditionHeld),
     /// An edition left its request.
     EditionTakenOut,
+    /// The requests follow their Works.
+    RequestsFollowed {
+        /// Holds placed on editions that serve now.
+        joined: usize,
+        /// Holds that left their request.
+        left: usize,
+    },
     /// A hold was suspended or resumed.
     HoldSuspensionChanged,
     /// A hold is picked up at the branch its patron asked for.
