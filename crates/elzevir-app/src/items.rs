@@ -9,6 +9,7 @@ use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use elzevir_domain::course_rule::CourseRule;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -120,6 +121,9 @@ pub enum RowProblem {
     /// The Item is of a branch where the account does not work, and the library keeps the
     /// Items of each branch to who works there (staff-profiles.md, item 42e).
     OtherBranch,
+    /// The Item would leave its home branch while a course keeps it in a location or a
+    /// collection of that branch (course-reserves.md, item 24).
+    InCourse,
     /// The barcode is empty, the format is the branch one and the row's home branch has
     /// no barcode prefix (automatic-barcodes.md, item 6).
     NoBarcodePrefix,
@@ -158,6 +162,7 @@ impl RowProblem {
             Self::BarcodeTaken => "items-error-barcode-taken",
             Self::UnknownItem => "items-error-unknown-item",
             Self::OtherBranch => "items-error-other-branch",
+            Self::InCourse => "items-error-in-course",
             Self::NoBarcodePrefix => "items-error-no-barcode-prefix",
             Self::NoAutomaticBarcode => "items-error-no-automatic-barcode",
         }
@@ -333,6 +338,18 @@ pub struct GridItem {
     pub fields: ItemFields,
     /// Its circulation status, shown as a signal and not edited (item 1).
     pub status: ItemStatus,
+    /// The offerings it is set aside for, the first to begin first (course-reserves.md, item
+    /// 23).
+    pub courses: Vec<ItemCourse>,
+}
+
+/// An offering an Item is set aside for, as the grid says it under the Item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemCourse {
+    /// The course and its term, in one line.
+    pub course: String,
+    /// The offering, its days and what it changes.
+    pub rule: CourseRule,
 }
 
 /// Port: what the grid reads.

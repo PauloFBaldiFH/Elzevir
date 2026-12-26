@@ -2083,6 +2083,10 @@ items-error-unknown-item = This item is not one of this edition's items.
 items-error-no-barcode-prefix = This row's home branch has no barcode prefix, which automatic barcodes need. Type a barcode, or give the branch a prefix in Branches and policies.
 items-error-no-automatic-barcode = No automatic barcode is left for this row. Type a barcode.
 items-error-other-branch = This account does not work at that branch, and the library keeps the items of each branch to who works there (Policy choices, Staff and access). Ask somebody of that branch.
+items-courses = Set aside for a course
+items-course-line = { $item }: { $course } ({ $days }). { $changes }
+items-course-change = { $what }: { $value }
+items-error-in-course = A course has this item in a location or a collection of its home branch, so it does not change branch. Next: take it out of the course (Circulation, Courses), and then change the branch.
 new-family = New family
 new-family-hint = N
 pile = Process a pile
@@ -2433,6 +2437,7 @@ past-import-why-other-items = It has items the import did not bring
 past-import-why-on-hold = Patrons wait for it
 past-import-why-barcode-taken = Another item now has the barcode it had
 past-import-why-place-missing = The branch or the policy it had no longer exists
+past-import-why-in-course = A course keeps an item at the branch it is at now
 past-import-why-partly = Undone, but something it named no longer exists
 past-import-why-item-on-loan = An item is on loan
 past-import-why-item-other-branch = An item belongs to a branch where this account does not work
@@ -6408,6 +6413,134 @@ cash-refused-not-open = The register was already counted and takes no more money
 cash-refused-closed = This use of the register is closed and does not change.
 cash-refused-not-counted = Count the money first. Only then is there a difference to explain.
 cash-refused-counted-meanwhile = Somebody counted meanwhile. Nothing was recorded. See the last count and go on from it.
+courses-title = Course reserves
+courses-hint = Set books aside for a course. While the period lasts, they follow the loan policy and stand where the course says; afterwards they go back to their own by themselves.
+courses-search = Search the courses
+courses-search-hint = By name, number, department or teacher.
+courses-search-button = Search
+courses-new = New course
+courses-total = { $count ->
+    [one] { $count } course
+   *[other] { $count } courses
+}
+courses-none-found = No course has these words. Check the spelling, or search with fewer of them.
+courses-none-keep = No course yet. Add the first one.
+courses-none-ask = No course yet. Whoever has the permission "Course reserves: keep courses and periods" adds one.
+courses-pages = Pages of the courses
+courses-course = Course
+courses-department = Department
+courses-period = Period
+courses-instructors = Teachers
+courses-no-period = No period yet
+courses-period-line = { $period }: { $state }
+courses-name = Name
+courses-number = Number
+courses-save = Save
+courses-cancel = Cancel
+courses-edit = Change the course
+courses-delete = Delete the course
+courses-delete-hint = A course with periods is not deleted: delete the periods first.
+courses-go-course = See the course
+courses-added = Course added. Now add its first period.
+courses-saved = Course saved.
+courses-deleted = Course deleted.
+courses-periods = Periods
+courses-periods-total = { $count ->
+    [one] { $count } period
+   *[other] { $count } periods
+}
+courses-days = Days
+courses-days-until = { $first } to { $last }
+courses-days-open = From { $first }, with no last day
+courses-state = State
+courses-state-off = Switched off by hand
+courses-state-next = Starts on { $date }
+courses-state-ended = Ended on { $date }
+courses-state-until = In force until { $date }
+courses-state-on = In force
+courses-items = Items
+courses-period-new = New period
+courses-period-edit = Change the period
+courses-period-delete = Delete the period
+courses-period-delete-confirm = Yes, delete it
+courses-period-delete-hint = { $count ->
+    [one] { $count } Item leaves this period and goes back to its own policy and place.
+   *[other] { $count } Items leave this period and go back to their own policy and place.
+}
+courses-period-added = Period added. Now set the Items aside.
+courses-period-saved = Period saved.
+courses-period-deleted = Period deleted. Its Items are back to their own policy and place.
+courses-term = Term
+courses-class = Class
+courses-first-day = First day
+courses-last-day = Last day
+courses-last-day-hint = The rules hold until the end of this day. Leave it empty for a course with no end.
+courses-teachers = Teachers
+courses-teachers-hint = One on each line, at least one.
+courses-places = Students
+courses-public-note = Note for the public
+courses-staff-note = Note for the staff
+courses-off = Switched off
+courses-off-hint = While it is marked, the Items follow their own policy and place, even within the days above.
+courses-policy = Circulation policy
+courses-location = Location
+courses-collection = Collection
+courses-own-value = Do not change
+courses-aside-hint = Choose what changes while the period lasts, then scan the Items one after the other.
+courses-set-aside = Set aside
+courses-item-aside = { $barcode } set aside for this period.
+courses-item-saved = Changed for this Item.
+courses-item-taken-out = Item taken out. It is back to its own policy and place.
+courses-items-total = { $count ->
+    [one] { $count } Item set aside
+   *[other] { $count } Items set aside
+}
+courses-item-title = Title
+courses-item-branch = Branch
+courses-item-changes = What changes
+courses-item-actions = Actions
+courses-item-own = its own: { $value }
+courses-item-no-value = none
+courses-item-change = Change
+courses-item-changing = Change { $item }
+courses-item-take-out = Take out
+courses-item-pages = Pages of the Items
+courses-refused-unknown-course = There is no such course any more. Choose one from the list.
+courses-refused-unknown-period = There is no such period any more. Choose a course from the list to see the ones it has.
+courses-refused-name = { $count ->
+    [one] The name of the course is empty or has more than { $count } character. Write a shorter one and save again.
+   *[other] The name of the course is empty or has more than { $count } characters. Write one within that and save again.
+}
+courses-refused-label = { $count ->
+    [one] Department, number, term, class and the name of a teacher go up to { $count } character. Shorten the longest one and save again.
+   *[other] Department, number, term, class and the name of a teacher go up to { $count } characters. Shorten the longest one and save again.
+}
+courses-refused-note = { $count ->
+    [one] A note goes up to { $count } character. Shorten it and save again.
+   *[other] A note goes up to { $count } characters. Shorten it and save again.
+}
+courses-refused-teachers = A period has from 1 to { $count } teachers, each on a line of up to 200 characters. Correct the list and save again.
+courses-refused-places = { $count ->
+    [one] The number of students goes up to { $count }. Correct it and save again.
+   *[other] The number of students goes up to { $count }. Correct it and save again.
+}
+courses-refused-places-number = The number of students is not a number. Correct it, or leave it empty.
+courses-refused-first-day = The first day is empty or is not a date. Write it and save again.
+courses-refused-last-day = The last day is not a date. Correct it, or leave it empty for a course with no end.
+courses-refused-days = The last day comes before the first one. Correct the days and save again.
+courses-refused-stale = Somebody changed this meanwhile, and nothing was saved. What you typed is still in the form: compare it with what is there now, and save again if it still holds.
+courses-refused-has-periods = { $count ->
+    [one] This course still has { $count } period, so it was not deleted. Delete the period first.
+   *[other] This course still has { $count } periods, so it was not deleted. Delete the periods first.
+}
+courses-refused-barcode = No Item in the catalog has the barcode { $barcode }. Nothing was set aside. Check it and scan again.
+courses-refused-not-aside = This Item is not aside for this period any more. Nothing was changed.
+courses-refused-changes-nothing = Nothing was chosen to change, so the Item would stay as it is. Choose a circulation policy, a location or a collection, and scan again.
+courses-refused-already = { $item } is already aside for this period. To give it another rule, use Change on its line.
+courses-refused-unknown-value = { $value }: the one chosen is not in the library's list any more. Choose another one.
+courses-refused-other-branch = { $item } belongs to { $home }, and the one chosen for "{ $value }" is of another branch. Choose one of { $home }.
+courses-refused-kept-apart = { $item } is of another branch, and in this library each person cares only for the Items of their own branch (Administration, Circulation policy). Ask somebody of that branch to set it aside.
+courses-refused-disagrees = { $item } is already aside for { $course } ({ $days }), which sets "{ $value }" to { $says }. On days they share, two courses cannot say different things. Choose the same, or change the days of one of them (Circulation, Courses).
 cash-refused-amount = Write an amount, such as 20.00.
 cash-refused-below-zero = The amount cannot be below zero.
 cash-refused-not-positive = Write an amount above zero.
@@ -6756,6 +6889,22 @@ trail-cash-moved-in = { $amount } put in: { $reason }
 trail-cash-moved-out = { $amount } taken out: { $reason }
 trail-cash-counted = Counted { $amount }
 trail-cash-explained = Closed with the difference: { $reason }
+trail-course-about = Course { $name }
+trail-course-gone = Course number { $number }, which no longer exists
+trail-course-period-about = Period { $name }
+trail-course-period-gone = Course period number { $number }, which no longer exists
+trail-course-period-back = Back to the period
+trail-courses-unknown = a course that no longer exists
+trail-courses-added = Added as { $name }
+trail-courses-changed = Now called { $name }
+trail-courses-deleted = Deleted
+trail-courses-period-added = Period added: { $name } ({ $days })
+trail-courses-period-changed = Period saved: { $name } ({ $days })
+trail-courses-period-off = Period switched off by hand: { $name } ({ $days })
+trail-courses-period-deleted = Period deleted, and its Items back to their own policy and place
+trail-courses-aside = { $barcode } set aside for { $course }. Changes: { $values }
+trail-courses-rule = Another rule for Item number { $item } in { $course }. Changes: { $values }
+trail-courses-taken-out = Item number { $item } taken out of { $course }
 trail-vendor-about = Vendor { $name }
 trail-vendor-gone = Vendor number { $number }, deleted
 trail-vendor-back = Back to the vendor
@@ -11388,6 +11537,9 @@ staff-permission-refund = Refund: give back what was paid of a charge, with a re
 staff-permission-cash_sessions = Cash register: open it, put money in, take it out, and count it
 staff-permission-close_cash_of_others = Close the cash register of others: count what somebody else opened, and give the reason of a large difference
 staff-permission-cash_registers = Keep the list of cash registers
+staff-permission-course_reserves = Course reserves: keep courses and periods
+staff-permission-course_items_add = Course reserves: set Items aside
+staff-permission-course_items_remove = Course reserves: take Items out
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -11465,6 +11617,9 @@ staff-permission-about-refund = On the patron's record, gives back what was paid
 staff-permission-about-cash_sessions = Opens Cash register, in Circulation. Receiving payments is another permission.
 staff-permission-about-close_cash_of_others = Goes together with the cash register. For whoever answers for the money of the desk.
 staff-permission-about-cash_registers = Opens Cash registers, in Administration: names, usual change, the default of each branch, and archiving.
+staff-permission-about-course_reserves = Opens Courses, in Circulation: names, days, teachers, and switching a period off.
+staff-permission-about-course_items_add = Sets Items aside for a course, and chooses which policy and place they have meanwhile.
+staff-permission-about-course_items_remove = Takes Items out of a course before its last day.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
@@ -12000,6 +12155,7 @@ undo-left-gone = { $block } is no longer in the catalog. If it was deleted, look
 undo-left-barcode = { $block } stays as it is: another Item has the barcode { $barcode } now.
 undo-left-branch = { $block } stays as it is: its earlier branch, “{ $name }”, no longer exists.
 undo-left-policy = { $block } stays as it is: its earlier circulation policy, “{ $name }”, no longer exists.
+undo-left-in-course = { $block } stays as it is: a course has it in a location or a collection of the branch it is at now. Take it out of the course (Circulation, Courses), and then undo.
 undo-left-record = { $block } stays as it is: its earlier record, “{ $name }”, is not in the catalog.
 undo-left-heading-agent = Another agent is called “{ $heading }” now. If they are the same, merge the two.
 undo-left-heading-subject = Another subject is called “{ $heading }” now. If they are the same, merge the two.
@@ -13613,6 +13769,18 @@ module-cash-off = { $registers ->
     }
 module-cash-open = It cannot be switched off yet. Registers open: { $open }. Counts that wait for a reason: { $waiting }. Close each of them first.
 module-cash-way = See the cash registers
+module-course-reserves = Course reserves
+module-course-reserves-about = Sets books aside for a course: while the period lasts they follow another circulation policy or stand elsewhere, and afterwards they go back by themselves.
+module-course-reserves-on = Circulation gains the page of the courses, with three permissions. Nothing changes for any book until somebody sets it aside for a course.
+module-course-reserves-off = { $courses ->
+    [one] The page of the courses leaves Circulation. { $courses } course stays stored and comes back if the module is switched on again.
+   *[other] The page of the courses leaves Circulation. { $courses } courses stay stored and come back if the module is switched on again.
+}
+module-course-reserves-open = { $items ->
+    [one] It cannot be switched off yet: { $items } Item is under the rule of a course today. Take it out, or switch its period off.
+   *[other] It cannot be switched off yet: { $items } Items are under the rule of a course today. Take them out, or switch their periods off.
+}
+module-course-reserves-way = See the courses
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs

@@ -58,6 +58,7 @@
     "modules": "node modules.mjs",
     "offline": "node offline.mjs",
     "cash": "node cash.mjs",
+    "courses": "node courses.mjs",
     "receipt-print": "node receipt-print.mjs",
     "quality-marks": "node quality-marks.mjs",
     "record-defaults": "node record-defaults.mjs",

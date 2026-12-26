@@ -1,0 +1,35 @@
+{# The form of a period of a course (docs/specs/circulation/course-reserves.md, items 12 to 14, 17 and 18). #}
+{% extends "staff_base.html" %}
+{% block title %}{% if is_new %}{{ t.get("courses-period-new") }}{% else %}{{ t.get("courses-period-edit") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="registries courses">
+<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a> · <a href="{{ back }}">{{ course }}</a></p>
+<h1>{% if is_new %}{{ t.get("courses-period-new") }}{% else %}{{ t.get("courses-period-edit") }}{% endif %}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("courses-term") }} <input type="text" name="periodo" value="{{ typed.term }}" maxlength="100" list="courses-terms" placeholder="2026/1" autofocus></label>
+  <datalist id="courses-terms">{% for one in terms %}<option value="{{ one }}">{% endfor %}</datalist>
+  <label>{{ t.get("courses-class") }} <input type="text" name="turma" value="{{ typed.class }}" maxlength="100"></label>
+  <label>{{ t.get("courses-first-day") }} <input type="date" name="inicio" value="{{ typed.first }}" required></label>
+  <label>{{ t.get("courses-last-day") }} <input type="date" name="fim" value="{{ typed.last }}" aria-describedby="courses-last-hint"></label>
+  <p class="form-hint" id="courses-last-hint">{{ t.get("courses-last-day-hint") }}</p>
+  <label>{{ t.get("courses-teachers") }} <textarea name="professores" rows="3" required aria-describedby="courses-teachers-hint">{{ typed.instructors }}</textarea></label>
+  <p class="form-hint" id="courses-teachers-hint">{{ t.get("courses-teachers-hint") }}</p>
+  <label>{{ t.get("courses-places") }} <input type="number" name="vagas" value="{{ typed.places }}" min="1" max="100000"></label>
+  <label>{{ t.get("courses-public-note") }} <textarea name="nota_publica" rows="2" maxlength="1000">{{ typed.public_note }}</textarea></label>
+  <label>{{ t.get("courses-staff-note") }} <textarea name="nota_equipe" rows="2" maxlength="1000">{{ typed.staff_note }}</textarea></label>
+  <label><input type="checkbox" name="desligada" value="sim"{% if typed.is_off %} checked{% endif %} aria-describedby="courses-off-hint"> {{ t.get("courses-off") }}</label>
+  <p class="form-hint" id="courses-off-hint">{{ t.get("courses-off-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("courses-save") }}</button> <a href="{{ back }}">{{ t.get("courses-cancel") }}</a></div>
+</form>
+{% if !is_new %}<details class="courses-delete"><summary>{{ t.get("courses-period-delete") }}</summary>
+<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <p>{{ leaving }}</p>
+  <button type="submit" name="acao" value="excluir" class="danger">{{ t.get("courses-period-delete-confirm") }}</button>
+</form></details>{% endif %}
+</div>
+{% endblock %}

@@ -555,7 +555,12 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
 
     // As every library starts; the preview changes nothing.
     assert_eq!(now(store), state(true, 0));
-    assert_eq!(store.use_of(Module::Repository).unwrap(), kept);
+    assert_eq!(
+        store
+            .use_of(Module::Repository, date(2026, 11, 20))
+            .unwrap(),
+        kept
+    );
     assert!(library.is_public(thesis));
 
     let before = library.cursor();
@@ -573,7 +578,12 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
         [true, true, false]
     );
     // Off, the preview says what would come back.
-    assert_eq!(store.use_of(Module::Repository).unwrap(), kept);
+    assert_eq!(
+        store
+            .use_of(Module::Repository, date(2026, 11, 20))
+            .unwrap(),
+        kept
+    );
 
     // Refused, nothing changes.
     let digest = store.digest().unwrap();

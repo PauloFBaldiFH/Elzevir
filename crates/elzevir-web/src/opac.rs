@@ -1098,6 +1098,7 @@ fn rendered_record(
     // The notes are read with the Items, since they change without the record's version.
     let notes = catalog.item_notes(id).map_err(drop)?;
     let walks = crate::next_shelf::offered(state);
+    let today = crate::patrons::today(state);
     let lines = |items: &[ItemView]| -> Vec<ItemLine> {
         items
             .iter()
@@ -1113,16 +1114,27 @@ fn rendered_record(
     let canvas = |head: FamilyHead| -> Result<Option<Canvas>, ()> {
         let listing = &*state.inner.staff_ports.listing;
         let family = opac::family(listing, head, id, sight).map_err(drop)?;
-        Ok(family.map(|family| (family_line(&family.row, &codes, t), family.more_works)))
+        Ok(family.map(|family| {
+            (
+                family_line(&family.row, &codes, t, today),
+                family.more_works,
+            )
+        }))
     };
     if let Some(record) = version.and_then(|version| cache.get(id, t.language(), version)) {
-        let items = opac::public_items(catalog, id).map_err(drop)?;
+        let mut items = opac::public_items(catalog, id).map_err(drop)?;
+        for item in &mut items {
+            item.stand_on(today);
+        }
         let family = canvas(record.head)?;
         return Ok(Some((record, lines(&items), family)));
     }
-    let Some(page) = opac::record(catalog, id, sight).map_err(drop)? else {
+    let Some(mut page) = opac::record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
+    for item in &mut page.items {
+        item.stand_on(today);
+    }
     let body = record_body(state, &page);
     let work_fields = body.as_work().render().map_err(drop)?;
     let edition_fields = body.as_edition().render().map_err(drop)?;

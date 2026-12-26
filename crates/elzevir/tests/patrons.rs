@@ -40,6 +40,7 @@ mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
 mod cords;
+mod courses_pages;
 mod desk_statuses_page;
 mod desk_without_search;
 mod discharges_page;

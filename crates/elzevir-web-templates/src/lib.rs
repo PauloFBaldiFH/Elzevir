@@ -130,6 +130,7 @@ mod staff_cash;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_cords;
+mod staff_courses;
 mod staff_cover_receiving;
 mod staff_currencies;
 mod staff_desk_record;
@@ -412,6 +413,10 @@ pub use staff_circulation_rules::{
 pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
+};
+pub use staff_courses::{
+    AsideRow, ChangingItem, CourseChoice, CourseChoices, CoursePage, CourseRow, CourseTyped,
+    CoursesPage, OfferingFormPage, OfferingPage, OfferingRow, OfferingTyped,
 };
 pub use staff_cover_receiving::{
     CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
@@ -2200,6 +2205,21 @@ mod tests {
             include_str!("../templates/opac_several_holds.html"),
             include_str!("../templates/opac_picked.html"),
             include_str!("../templates/zoom_toggle.html"),
+        ];
+        let missing = missing_keys(&t, &templates);
+        assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The same for the pages of the courses.
+    #[test]
+    fn every_key_of_the_courses_exists() {
+        let t = I18n::english().unwrap();
+        let templates = [
+            include_str!("../templates/staff_courses.html"),
+            include_str!("../templates/staff_course.html"),
+            include_str!("../templates/staff_course_period.html"),
+            include_str!("../templates/course_choices.html"),
+            include_str!("../templates/staff_course_items.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

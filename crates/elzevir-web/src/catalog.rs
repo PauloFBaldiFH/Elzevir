@@ -43,6 +43,7 @@ use elzevir_web_templates::{
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PhotoSubjects, PillLine, ScanLine,
     SignalCountLine, SourceSlot, StaffCatalog, WorkLine, url_encode,
 };
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::icons::{
@@ -363,6 +364,8 @@ fn new_notice(
 
 /// What a page's lines carry besides their rows, read with them.
 struct Decor {
+    /// The day, for where each Item stands (course-reserves.md, item 23).
+    today: Date,
     /// Each Instance's main cover (covers.md, item 11).
     covers: BTreeMap<InstanceId, ShownCover>,
     /// Each Instance's deposit, when the canvas draws digital files.
@@ -388,7 +391,7 @@ struct Decor {
 impl Decor {
     /// A row as the listing draws it.
     fn line(&self, row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
-        let line = with_covers(family_line(row, codes, t), &self.covers);
+        let line = with_covers(family_line(row, codes, t, self.today), &self.covers);
         let line = crate::host_parts::with_hosts(line, &self.hosts);
         let line = crate::serials::instance_subscriptions::with_counts(line, &self.subscriptions);
         let line = crate::record_order_lines::with_counts(line, &self.orders);
@@ -850,6 +853,7 @@ async fn read_with_covers(
         Some((
             read,
             Decor {
+                today: crate::patrons::today(&reading),
                 covers,
                 deposits,
                 hosts,
@@ -1265,7 +1269,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>, t: &I18n) ->
     cords
 }
 
-pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n, today: Date) -> FamilyLine {
     let hub = match (row.cursor.head, &row.hub_title) {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
             id: id.0,
@@ -1293,7 +1297,7 @@ pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> Famil
                 });
             }
             cords.extend(authority_cords(work, &mut authorities, t));
-            work_line(work, cords, codes, t)
+            work_line(work, cords, codes, (t, today))
         })
         .collect();
     let instances = || row.works.iter().flat_map(|work| work.instances.iter());
@@ -1339,7 +1343,12 @@ fn shelf_call_number(row: &FamilyRow) -> Option<String> {
         })
 }
 
-fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> WorkLine {
+fn work_line(
+    work: &WorkRow,
+    cords: Vec<Cord>,
+    codes: &CodeLists,
+    (t, today): (&I18n, Date),
+) -> WorkLine {
     WorkLine {
         cords,
         id: work.id.0,
@@ -1357,7 +1366,7 @@ fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> W
         instances: work
             .instances
             .iter()
-            .map(|instance| instance_line(instance, codes, t))
+            .map(|instance| instance_line(instance, codes, t, today))
             .collect(),
         missing: None,
     }
@@ -1381,7 +1390,7 @@ pub(crate) fn imprint(
     (!text.is_empty()).then_some(text)
 }
 
-fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> InstanceLine {
+fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n, today: Date) -> InstanceLine {
     let imprint = imprint(
         instance.place.as_deref(),
         instance.publisher.as_deref(),
@@ -1414,7 +1423,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         pills: instance
             .pills
             .iter()
-            .map(|pill| pill_line(pill, codes, t))
+            .map(|pill| pill_line(pill, codes, t, today))
             .collect(),
         more_items: instance.more_items,
         digital: elzevir_web_templates::DigitalFiles::Hidden,
@@ -1432,10 +1441,10 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
 }
 
 /// One Item in a line, with names in place of codes (exemplares.md, item 29).
-pub(crate) fn pill_line(pill: &ItemPill, codes: &CodeLists, t: &I18n) -> PillLine {
+pub(crate) fn pill_line(pill: &ItemPill, codes: &CodeLists, t: &I18n, today: Date) -> PillLine {
     let parts = [
         Some(codes.branch(pill.home_branch)),
-        pill.location.map(|id| codes.location(id)),
+        pill.location_on(today).map(|id| codes.location(id)),
         pill.call_number.as_deref(),
         pill.inventory_number.as_deref(),
     ];

@@ -41,6 +41,24 @@ pub(crate) fn desks(
     Ok(names)
 }
 
+/// The names of the periods of courses `whats` set Items aside for, by id. One that is gone
+/// has none.
+pub(crate) fn courses(
+    trail: &dyn TrailReader,
+    whats: &[What],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let mut names = BTreeMap::new();
+    for what in whats {
+        if let What::Courses(command) = what
+            && let Some(offering) = command.offering()
+            && let Some(name) = trail.name(AuditEntity::CourseOffering, offering.0)?
+        {
+            names.insert(offering.0, name);
+        }
+    }
+    Ok(names)
+}
+
 /// What a History page needs to put its lines in words.
 pub(crate) struct Words<'a> {
     t: &'a I18n,
@@ -53,6 +71,8 @@ pub(crate) struct Words<'a> {
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
     branches: BTreeMap<i64, String>,
+    /// The periods of courses a line may name, by id.
+    courses: BTreeMap<i64, String>,
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
@@ -88,6 +108,7 @@ impl<'a> Words<'a> {
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
+            courses: BTreeMap::new(),
             hold: None,
             batches: BTreeMap::new(),
         }
@@ -108,6 +129,11 @@ impl<'a> Words<'a> {
         Self { branches, ..self }
     }
 
+    /// The same words, naming these periods of courses.
+    pub(crate) fn naming_courses(self, courses: BTreeMap<i64, String>) -> Self {
+        Self { courses, ..self }
+    }
+
     /// An entity's own sentences first, the patrons a line may name and the status names.
     pub(crate) fn of(
         t: &'a I18n,
@@ -121,6 +147,7 @@ impl<'a> Words<'a> {
             patrons,
             statuses,
             branches: BTreeMap::new(),
+            courses: BTreeMap::new(),
             hold: None,
             batches: BTreeMap::new(),
         }
@@ -169,6 +196,7 @@ impl<'a> Words<'a> {
 
     /// The sentence of a command kind; "Other change" for a kind this build has no sentence
     /// for.
+    #[expect(clippy::too_many_lines, reason = "one arm for each kind of operation")]
     fn sentence(&self, kind: &str, what: What) -> (String, Vec<TrailChange>) {
         let t = self.t;
         let key = self.key(kind);
@@ -241,6 +269,11 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone),
             ),
             What::Cash(command) => (crate::cash::logged(t, &command), Vec::new()),
+            What::Courses(command) => {
+                let of = command.offering().and_then(|id| self.courses.get(&id.0));
+                let said = crate::courses::logged(t, &command, of.map(String::as_str));
+                (said, Vec::new())
+            }
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }

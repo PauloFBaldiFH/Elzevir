@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use elzevir_data::module::MODULES;
 pub use elzevir_data::module::Module;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::StaffId;
@@ -122,6 +123,10 @@ pub enum ModuleRefusal {
         /// Those that wait for a reason.
         waiting: u64,
     },
+    /// Items follow the rule of a course today, and they would all change rule at once
+    /// (docs/specs/circulation/course-reserves.md, item 10).
+    #[error("{0} Items follow the rule of a course today")]
+    CourseRules(u64),
 }
 
 /// A module could not be read or switched.
@@ -161,6 +166,17 @@ pub enum ModuleUse {
     Offline(OfflineUse),
     /// The cash register.
     Cash(CashUse),
+    /// The course reserves.
+    Courses(CourseUse),
+}
+
+/// What the library keeps of its courses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CourseUse {
+    /// Courses.
+    pub courses: u64,
+    /// Items that follow the rule of a course today.
+    pub in_force: u64,
 }
 
 /// What the library keeps of its cash registers.
@@ -207,12 +223,12 @@ pub trait ModuleSettings: Send + Sync {
     /// [`ModuleError::Unavailable`] when storage fails.
     fn modules(&self) -> Result<Vec<ModuleState>, ModuleError>;
 
-    /// What the library keeps in `module`, on or off.
+    /// What the library keeps in `module`, on or off, on `today`.
     ///
     /// # Errors
     ///
     /// [`ModuleError::Unavailable`] when storage fails.
-    fn use_of(&self, module: Module) -> Result<ModuleUse, ModuleError>;
+    fn use_of(&self, module: Module, today: Date) -> Result<ModuleUse, ModuleError>;
 
     /// Applies `command` for the staff account `actor`. When it returns, the
     /// [`ModuleSwitches`] of the server already say the same. Blocking.

@@ -29,6 +29,9 @@ pub struct ItemGrid<'a> {
     pub columns: &'static [GridColumn],
     /// The stored Items, in creation order.
     pub rows: Vec<GridRow>,
+    /// What the courses change about them, one line each
+    /// (docs/specs/circulation/course-reserves.md, item 23).
+    pub courses: Vec<String>,
     /// The codes the cells with a list choose from.
     pub lists: Vec<GridList>,
     /// The call number a new Item starts with, from the library's author table

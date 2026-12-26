@@ -5,6 +5,7 @@
 
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId, SublocationId};
 use elzevir_domain::shelf_order::{Placement, ShelfMark, ShelfScheme};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 /// Titles shown on each side of the Item (item 4).
@@ -143,7 +144,7 @@ pub struct ShelfReadError(#[source] pub Box<dyn std::error::Error + Send + Sync>
 /// Reads the shelves the public walks along.
 pub trait PublicShelves: Send + Sync {
     /// The shelf around `item`, as far as `extent` goes, in the order [`shelf_scheme`]
-    /// gives, without the Items the public does not see, the lost and the withdrawn. `None`
+    /// gives, as the Items stand on `today` (course-reserves.md, item 23), without the Items the public does not see, the lost and the withdrawn. `None`
     /// when the public does not see `item`, or it has no call number.
     ///
     /// # Errors
@@ -154,6 +155,7 @@ pub trait PublicShelves: Send + Sync {
         item: ItemId,
         extent: NextShelf,
         library: ShelfScheme,
+        today: Date,
     ) -> Result<Option<ShelfAround>, ShelfReadError>;
 }
 

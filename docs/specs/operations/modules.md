@@ -146,7 +146,8 @@
     when it switches, so a line that arrives after the preview counts too. The
     [cash register](../circulation/cash-register.md) is the second: a session
     that takes money, or that was counted and waits for the reason of a
-    difference, keeps it on.
+    difference, keeps it on. The [courses](../circulation/course-reserves.md)
+    are the third: an Item under the rule of a course today would change rule.
 
 ## 9. The portal and the harvesters
 

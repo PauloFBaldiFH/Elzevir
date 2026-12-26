@@ -175,6 +175,7 @@ impl Library {
     ) -> (bool, Value, Option<Shown>) {
         let files = files_desk(&self.store);
         let tools = Toolbox {
+            today: jiff::civil::date(2026, 12, 1),
             index: &self.index,
             catalog: &*self.store,
             listing: &*self.store,

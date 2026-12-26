@@ -1872,6 +1872,7 @@ mod tests {
             acquired_on: None,
             source: None,
             opac_hidden: false,
+            courses: Vec::new(),
         };
         let on_loan = ItemView {
             due: jiff::civil::Date::new(2026, 12, 20).ok(),

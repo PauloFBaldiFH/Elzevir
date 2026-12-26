@@ -37,23 +37,23 @@ INSERT INTO `cash_register_actions` VALUES (1,'CASHUP',1,1,-12.500000,'2026-10-0
 ";
 
 /// Who uses the pages, with the session.
-struct Person {
-    address: SocketAddr,
-    session: String,
+pub(super) struct Person {
+    pub(super) address: SocketAddr,
+    pub(super) session: String,
 }
 
 /// An answer, without the marks around the values in its texts.
-fn plain(answer: &str) -> String {
+pub(super) fn plain(answer: &str) -> String {
     answer.replace(['\u{2068}', '\u{2069}'], "")
 }
 
 impl Person {
-    fn get(&self, path: &str) -> String {
+    pub(super) fn get(&self, path: &str) -> String {
         plain(&super::send(self.address, "GET", path, &self.session, ""))
     }
 
     /// Sends the form and gives the first answer, before the page it sends the browser to.
-    fn post(&self, path: &str, body: &str) -> String {
+    pub(super) fn post(&self, path: &str, body: &str) -> String {
         let form = "Content-Type: application/x-www-form-urlencoded\r\n";
         let headers = format!("{}{form}", self.session);
         plain(&super::send(self.address, "POST", path, &headers, body))
@@ -61,20 +61,24 @@ impl Person {
 
     /// Sends the form, which is done, and gives the page the browser goes to.
     #[track_caller]
-    fn done(&self, path: &str, body: &str) -> String {
+    pub(super) fn done(&self, path: &str, body: &str) -> String {
         let answer = self.post(path, body);
         assert_status(&answer, 303);
         self.get(&location(&answer))
     }
 
-    fn token(&self) -> String {
+    pub(super) fn token(&self) -> String {
         csrf(&self.get(DESK_TOKEN)).to_owned()
     }
 
     fn switch(&self, on: bool) -> String {
-        let page = self.get(&format!("{MODULES}?modulo=cash"));
+        self.switch_module("cash", on)
+    }
+
+    pub(super) fn switch_module(&self, module: &str, on: bool) -> String {
+        let page = self.get(&format!("{MODULES}?modulo={module}"));
         let body = format!(
-            "csrf={}&modulo=cash&ligar={}&row_version={}",
+            "csrf={}&modulo={module}&ligar={}&row_version={}",
             csrf(&page),
             if on { "sim" } else { "nao" },
             value_of(&page, "row_version")
@@ -86,20 +90,20 @@ impl Person {
 /// Any page with the token of the session that every account of the desk opens.
 const DESK_TOKEN: &str = "/equipe/circulacao/devolucao";
 
-fn location(answer: &str) -> String {
+pub(super) fn location(answer: &str) -> String {
     let line = |line: &str| line.strip_prefix("location: ").map(str::to_owned);
     answer.lines().find_map(line).unwrap()
 }
 
 #[track_caller]
-fn says(page: &str, texts: &[&str]) {
+pub(super) fn says(page: &str, texts: &[&str]) {
     for text in texts {
         assert!(page.contains(text), "{text} is not in {page}");
     }
 }
 
 #[track_caller]
-fn never(page: &str, texts: &[&str]) {
+pub(super) fn never(page: &str, texts: &[&str]) {
     for text in texts {
         assert!(!page.contains(text), "{text} is in {page}");
     }

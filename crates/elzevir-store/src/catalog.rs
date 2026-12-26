@@ -1611,7 +1611,7 @@ impl CatalogReader for ElzevirStore {
                               LEFT JOIN item_sources ON item_sources.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
-                statement
+                let mut views = statement
                     .query_map(params![instance.0], |row| {
                         Ok(ItemView {
                             id: ItemId(row.get(0)?),
@@ -1628,9 +1628,12 @@ impl CatalogReader for ElzevirStore {
                             acquired_on: row.get(15)?,
                             source: crate::gifts::source_at(row, 17)?,
                             opac_hidden: row.get(16)?,
+                            courses: Vec::new(),
                         })
                     })?
-                    .collect::<Result<Vec<_>, _>>()
+                    .collect::<Result<Vec<_>, _>>()?;
+                crate::course_rules::fill(c, &mut views)?;
+                Ok(views)
             })
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
     }

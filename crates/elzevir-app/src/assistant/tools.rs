@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The closed list of tools, and the one place that runs them.
 
+use jiff::civil::Date;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -244,6 +245,8 @@ pub(super) type Outcome = Result<(Value, Option<Shown>), Stopped>;
 /// The readers the tools use, all of the same institution.
 #[derive(Clone, Copy)]
 pub struct Toolbox<'a> {
+    /// The library's day, for where each Item stands.
+    pub today: Date,
     /// The search index.
     pub index: &'a dyn SearchIndex,
     /// The catalog.

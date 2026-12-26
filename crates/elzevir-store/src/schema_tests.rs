@@ -2071,6 +2071,48 @@ fn migration_398_gives_the_cash_register_to_who_took_the_money_and_runs_again() 
 }
 
 #[test]
+fn the_migration_of_the_courses_gives_them_to_the_back_office_and_runs_again() {
+    let before = COURSES_VERSION - 1;
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'retaguarda', ''), (2, 'balcao', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'circulation_back_office'), (2, 'operate_desk');
+             DELETE FROM staff_profiles;
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Retaguarda'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'circulation_back_office'), (2, 'operate_desk');
+             INSERT INTO courses (id, name) VALUES (1, 'Curso');
+             INSERT INTO course_offerings (id, course_id, first_day) VALUES (1, 1, '2026-03-01');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, COURSES_VERSION, false).unwrap();
+        for table in [
+            "SELECT group_concat(staff_id) FROM staff_permissions",
+            "SELECT group_concat(profile_id) FROM staff_profile_permissions",
+        ] {
+            for permission in ["course_reserves", "course_items_add", "course_items_remove"] {
+                let sql = format!("{table} WHERE permission = '{permission}'");
+                let holders: String = connection.query_row(&sql, [], |row| row.get(0)).unwrap();
+                assert_eq!(holders, "1", "{permission}");
+            }
+        }
+        // A period from before is on, and says nothing else yet.
+        let kept: (bool, String) = connection
+            .query_row("SELECT is_on, term FROM course_offerings", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(kept, (true, String::new()));
+    }
+}
+
+#[test]
 fn the_migration_of_the_other_catalogs_keeps_what_was_chosen_when_it_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     let (before, version) = (ELSEWHERE_VERSION - 1, ELSEWHERE_VERSION);

@@ -1542,6 +1542,7 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
                 price: (id == 3).then_some(elzevir_domain::catalog::Money(4590)),
             },
             status: ItemStatus::default(),
+            courses: Vec::new(),
         };
         Ok(vec![item(3, "000123"), item(4, "000124")])
     }

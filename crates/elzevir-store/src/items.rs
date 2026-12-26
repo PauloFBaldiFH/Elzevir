@@ -236,6 +236,11 @@ fn refusals(
         {
             refuse(column, problem);
         }
+        if let Some(id) = row.id
+            && crate::course_rules::keep_home(connection, id, row.fields.home_branch)?
+        {
+            refuse(ItemColumn::HomeBranch, RowProblem::InCourse);
+        }
         if let Some(barcode) = &row.fields.barcode {
             let holder = lookup(
                 connection,
@@ -353,6 +358,13 @@ pub(crate) fn check_retained_places(
     if invalid {
         return Err(refused(CatalogRefusal::ImportConflict(
             "retained Item location or collection belongs to a different home library".into(),
+        )));
+    }
+    if crate::course_rules::keep_home(connection, id, BranchId(places.home))
+        .map_err(StoreError::from)?
+    {
+        return Err(refused(CatalogRefusal::ImportConflict(
+            "a course keeps the Item in a location or a collection of its home library".into(),
         )));
     }
     Ok(())
@@ -553,6 +565,7 @@ impl ItemGridSource for ElzevirStore {
                                 price: row.get::<_, Option<i64>>(10)?.map(Money),
                             },
                             status: status_at(row, 11)?,
+                            courses: crate::course_rules::named_of(c, ItemId(row.get(0)?))?,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()

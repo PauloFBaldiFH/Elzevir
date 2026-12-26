@@ -109,6 +109,10 @@ pub enum AuditEntity {
     CashRegister,
     /// One use of a cash register, from its opening to its count.
     CashSession,
+    /// A course (docs/specs/circulation/course-reserves.md, item 22).
+    Course,
+    /// A course in one period.
+    CourseOffering,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -136,7 +140,7 @@ pub const SIP_TERMINALS: i64 = 10;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 33] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -168,6 +172,8 @@ impl AuditEntity {
         Self::ReportDestination,
         Self::CashRegister,
         Self::CashSession,
+        Self::Course,
+        Self::CourseOffering,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -206,6 +212,8 @@ impl AuditEntity {
             Self::ReportDestination => 29,
             Self::CashRegister => 30,
             Self::CashSession => 31,
+            Self::Course => 32,
+            Self::CourseOffering => 33,
         }
     }
 
@@ -509,6 +517,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),
+        WriteCommand::Courses(_) => course(output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -906,6 +915,26 @@ fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched 
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
         .or(Untouched::Run)
+}
+
+/// The course, the offering, and the Item of it that was changed.
+fn course(output: &WriteOutput) -> Touched {
+    use crate::courses::CourseOutput;
+    let (course, offering, item) = match as_variant!(output, WriteOutput::Courses) {
+        None => (None, None, None),
+        Some(CourseOutput::Course(course)) => (Some(course), None, None),
+        Some(CourseOutput::Offering(course, offering)) => (Some(course), Some(offering), None),
+        // The course is not said to have changed for each book of a pile.
+        Some(CourseOutput::Item(_, offering, item)) => (None, Some(offering), Some(item)),
+    };
+    Touches::default()
+        .maybe(AuditEntity::Course, course.map(|course| course.0))
+        .maybe(
+            AuditEntity::CourseOffering,
+            offering.map(|offering| offering.0),
+        )
+        .maybe(AuditEntity::Item, item.map(|item| item.0))
+        .or(Untouched::Internal)
 }
 
 /// The register, and the session of it that was opened, counted or closed.

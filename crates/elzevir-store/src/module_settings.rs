@@ -6,11 +6,12 @@ use std::sync::PoisonError;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::{
-    CashUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
+    CashUse, CourseUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
     ModuleSwitches, ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_data::module::{MODULES, Module};
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -81,6 +82,13 @@ pub(crate) fn apply(
             });
         }
     }
+    if module == Module::CourseReserves && !on {
+        let in_force = crate::courses::in_force(connection, tx.at()?.date());
+        let in_force = in_force.map_err(StoreError::from)?;
+        if in_force > 0 {
+            return refused(ModuleRefusal::CourseRules(in_force));
+        }
+    }
     let write = || {
         connection.execute(
             "INSERT INTO module_settings (module, is_on, row_version) VALUES (?1, ?2, 1)
@@ -90,7 +98,7 @@ pub(crate) fn apply(
         )
     };
     match module {
-        Module::Offline | Module::Cash => write(),
+        Module::Offline | Module::Cash | Module::CourseReserves => write(),
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).
@@ -180,6 +188,14 @@ fn cash(connection: &Connection) -> rusqlite::Result<CashUse> {
     )
 }
 
+/// What the library keeps of its courses.
+fn courses(connection: &Connection, today: Date) -> rusqlite::Result<CourseUse> {
+    Ok(CourseUse {
+        courses: connection.query_row("SELECT count(*) FROM courses", [], |row| counted(row, 0))?,
+        in_force: crate::courses::in_force(connection, today)?,
+    })
+}
+
 fn unavailable(error: &rusqlite::Error) -> ModuleError {
     ModuleError::Unavailable(error.to_string())
 }
@@ -189,12 +205,13 @@ impl ModuleSettings for ElzevirStore {
         self.readers().read(read).map_err(|e| unavailable(&e))
     }
 
-    fn use_of(&self, module: Module) -> Result<ModuleUse, ModuleError> {
+    fn use_of(&self, module: Module, today: Date) -> Result<ModuleUse, ModuleError> {
         self.readers()
             .read(|connection| match module {
                 Module::Repository => repository(connection).map(ModuleUse::Repository),
                 Module::Offline => offline(connection).map(ModuleUse::Offline),
                 Module::Cash => cash(connection).map(ModuleUse::Cash),
+                Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
             })
             .map_err(|e| unavailable(&e))
     }

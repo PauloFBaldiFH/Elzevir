@@ -11,6 +11,7 @@ use elzevir_domain::catalog::{
     AgentId, AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, SubjectId,
     SubjectKind, SublocationId, WorkId, isbn13,
 };
+use elzevir_domain::course_rule::{CourseRule, place_on};
 use elzevir_domain::initial_articles;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -712,6 +713,17 @@ pub struct ItemPill {
     pub barcode: Option<String>,
     /// The day it is due, while it is on loan.
     pub due: Option<jiff::civil::Date>,
+    /// What the courses change about it, each on its days
+    /// (docs/specs/circulation/course-reserves.md, item 23).
+    pub courses: Vec<CourseRule>,
+}
+
+impl ItemPill {
+    /// The location where it stands on `today`: its own, or the one of a course.
+    #[must_use]
+    pub fn location_on(&self, today: jiff::civil::Date) -> Option<SublocationId> {
+        place_on((self.location, None), &self.courses, today).0
+    }
 }
 
 /// One page of the listing, after `after` (from the first when `None`).
@@ -963,6 +975,7 @@ impl From<ItemView> for ItemPill {
             location: item.location,
             call_number: item.call_number,
             inventory_number: item.inventory_number,
+            courses: item.courses,
         }
     }
 }
@@ -1155,6 +1168,7 @@ mod tests {
             acquired_on: None,
             source: None,
             opac_hidden: false,
+            courses: Vec::new(),
         }
     }
 

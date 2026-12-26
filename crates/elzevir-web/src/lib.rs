@@ -96,6 +96,7 @@ mod contents_shown;
 mod contextual_help;
 mod copy_ports;
 mod cords;
+mod courses;
 mod cover_choices;
 mod covers;
 mod creating;
@@ -2757,6 +2758,7 @@ fn block_routes() -> Router<AppState> {
         .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(cash::routes())
+        .merge(courses::routes())
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
