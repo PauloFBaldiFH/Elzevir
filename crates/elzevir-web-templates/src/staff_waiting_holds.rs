@@ -38,6 +38,10 @@ pub struct StaffWaitingHolds<'a> {
     pub passed_on_heading: String,
     /// The holds that took the Item of an expired one by themselves, on every page.
     pub passed_on: Vec<PassedOnView>,
+    /// The heading of the requests below, with how many they are.
+    pub queued_heading: String,
+    /// The holds still in the queue whose patrons asked to cancel, on every page.
+    pub queued: Vec<QueuedRequestView>,
     /// The groups with rows on this page, in the page's order.
     pub groups: Vec<WaitingGroupView>,
     /// The previous page, when there is one.
@@ -65,6 +69,25 @@ pub struct PassedOnView {
     pub since: String,
     /// The slip to print, when the Item waits here.
     pub slip_url: Option<String>,
+}
+
+/// A hold still in the queue whose patron asked the staff to cancel it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedRequestView {
+    /// The hold, ticked to cancel it.
+    pub hold: i64,
+    /// The patron, surname first.
+    pub patron: String,
+    /// The holds part of the patron's record; none for a patron out of sight.
+    pub patron_url: Option<String>,
+    /// The title.
+    pub title: String,
+    /// The pickup branch.
+    pub pickup: String,
+    /// Its place in the queue.
+    pub priority: u32,
+    /// The day the patron asked, as shown.
+    pub asked_on: String,
 }
 
 /// The rows of one group on the page.

@@ -40,6 +40,35 @@
   </tbody>
 </table>
 </section>{% endif %}
+{% if !queued.is_empty() %}<section aria-labelledby="waiting-queued">
+<h2 id="waiting-queued">{{ queued_heading }}</h2>
+<p class="form-hint">{{ t.get("waiting-queued-hint") }}</p>
+<form method="post" action="/equipe/circulacao/aguardando" class="waiting-actions">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if let Some(branch) = branch %}<input type="hidden" name="biblioteca" value="{{ branch }}">{% endif %}
+<input type="hidden" name="pagina" value="{{ page }}">
+<fieldset class="pull-filter">
+  <legend>{{ t.get("waiting-ticked") }}</legend>
+  {% if !reasons.is_empty() %}<label>{{ t.get("waiting-reason") }} <select name="motivo"><option value="">{{ t.get("waiting-no-reason") }}</option>{% for (id, name) in reasons %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>{% endif %}
+  <button type="submit" name="acao" value="cancelar" class="danger">{{ t.get("waiting-cancel") }}</button>
+</fieldset>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col"><span class="visually-hidden">{{ t.get("waiting-tick") }}</span></th>
+    <th scope="col">{{ t.get("waiting-queued-asked") }}</th>
+    <th scope="col">{{ t.get("waiting-patron") }}</th>
+    <th scope="col">{{ t.get("waiting-hold-title") }}</th>
+    <th scope="col">{{ t.get("waiting-pickup") }}</th>
+    <th scope="col">{{ t.get("waiting-queued-place") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in queued %}
+    <tr><td><input type="checkbox" name="reserva" value="{{ row.hold }}" id="hold-{{ row.hold }}" aria-label="{{ t.get_with("waiting-tick-row", "title", row.title) }}"></td><td><label for="hold-{{ row.hold }}">{{ row.asked_on }}</label></td><td>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %}</td><td>{{ row.title }}</td><td>{{ row.pickup }}</td><td>{{ row.priority }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</form>
+</section>{% endif %}
 <p class="muted" role="status">{{ counts }}</p>
 {% if groups.is_empty() %}<p class="form-hint">{{ t.get("waiting-empty") }}</p>{% else %}
 {% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}

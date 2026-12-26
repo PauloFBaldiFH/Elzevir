@@ -421,6 +421,7 @@ mod tests {
             expires_on: None,
             suspended: None,
             giving_up: GivingUp::Cancel,
+            asked_to_cancel: false,
             pickup_may_change: false,
             starts_on: None,
             note: None,

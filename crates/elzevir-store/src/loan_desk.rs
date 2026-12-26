@@ -442,6 +442,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn queued_requests(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<elzevir_app::waiting_holds::QueuedRequest>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::waiting_holds::queued_requests(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn queued_titles(&self) -> Result<elzevir_app::hold_queue::QueuedTitles, CirculationDeskError> {
         self.readers()
             .read(|c| {
