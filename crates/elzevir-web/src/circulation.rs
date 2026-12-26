@@ -23,6 +23,7 @@ use elzevir_app::loans::{
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::checkin::Destination;
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::{HoldMatch, HoldPickup};
@@ -33,7 +34,7 @@ use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
     AsideForm, AutomaticRenewalBox, CodeList, DeskOption, ExceptionFields, HoldExceptionForm, I18n,
     MessagesPanel, Notice, NoticeRow, PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine,
-    ReturnWhen, StaffCheckin, StaffPatron,
+    ReturnWhen, SendForm, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -2089,6 +2090,17 @@ pub(crate) async fn checked_in(
                     desk: desk.0,
                     carried: returns.carried(),
                 });
+            // A return that waits for the desk to send the Item, by who may send it.
+            line.send = match back.destination {
+                Destination::Needs { to, .. } if sets_aside && back.hold.is_none() => {
+                    Some(SendForm {
+                        barcode: code.to_owned(),
+                        desk: desk.0,
+                        to: to.0,
+                    })
+                }
+                _ => None,
+            };
             // One the check-in set aside by itself may have its slip printed, like any other.
             line.slip = back
                 .hold

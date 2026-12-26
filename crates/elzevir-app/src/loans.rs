@@ -265,6 +265,11 @@ pub enum CheckinRefusal {
     /// The Item is withdrawn (Koha: `withdrawn` with `BlockReturnOfWithdrawnItems`).
     #[error("the item is withdrawn")]
     Withdrawn,
+    /// The network takes the Item back at the branch given, and not at the desk's (Koha:
+    /// `Wrongbranch` under `AllowReturnToBranch`; docs/specs/circulation/branch-rules.md,
+    /// item 7).
+    #[error("the item is not returned at this branch")]
+    ReturnElsewhere(BranchId),
     /// A branch transfer limit forbids the Item to go back from the desk's branch to the
     /// branch it returns to (Koha: `Wrongbranch`; docs/specs/circulation/transfers.md,
     /// item 12).
@@ -287,6 +292,7 @@ impl CheckinRefusal {
         match self {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::Withdrawn => "checkin-error-withdrawn",
+            Self::ReturnElsewhere(_) => "checkin-error-return-elsewhere",
             Self::TransferLimit(_) => "checkin-error-transfer-limit",
             Self::ReturnedInFuture(_) => "checkin-error-returned-in-future",
             Self::ReturnedBeforeCheckout(_) => "checkin-error-returned-before-checkout",

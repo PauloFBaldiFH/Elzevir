@@ -17,6 +17,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+    OptionName,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -826,6 +827,28 @@ fn a_return_counts_from_its_own_moment() {
     assert_eq!(library.returned_at(), "2026-12-18 12:00");
     // Due on the 15th: 3 days, not the 7 until the file was sent.
     assert_eq!(library.owed(), 300);
+}
+
+/// Item 20: the Item is back, though the network takes it only at the branch it belongs to
+/// (branch-rules.md, item 7), and the line says so.
+#[test]
+fn a_return_at_another_branch_already_happened() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.items(&["0001"]);
+    library.lend(library.ana, "0001", "2026-12-01 10:00:00");
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (name) VALUES ('Anexo');
+             UPDATE items SET home_branch = (SELECT id FROM branches WHERE name = 'Anexo');",
+        )
+        .unwrap();
+    let home = ChoiceValue::Option(OptionName("homebranch"));
+    library.choose(ChoiceKey::ReturnAt, home);
+    library.send(vec![returns("2026-12-10 12:00:00", "0001")]);
+    assert_eq!(library.count("loans"), 0);
+    assert_eq!(library.only().passed, [PassedRule::ReturnElsewhere]);
 }
 
 /// Item 24: the Item nobody had is seen, and the one somebody waits for is set aside now when

@@ -158,6 +158,8 @@ stored! {
         Withdrawn = "withdrawn",
         /// The Item was restricted.
         Restricted = "restricted",
+        /// The network takes the Item back only at other branches.
+        ReturnElsewhere = "return_elsewhere",
         /// The Item was lost.
         Lost = "lost",
         /// Somebody was in the queue for the Item.

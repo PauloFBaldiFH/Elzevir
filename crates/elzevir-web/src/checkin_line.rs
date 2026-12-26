@@ -208,11 +208,13 @@ pub(crate) fn refused_next_step(
     match refusal {
         CheckinRefusal::UnknownBarcode => Some(t.get("checkin-next-unknown-barcode")),
         CheckinRefusal::Withdrawn => Some(t.get("checkin-next-withdrawn")),
-        CheckinRefusal::TransferLimit(branch) => Some(t.get_with(
-            "checkin-next-return-at",
-            "branch",
-            &branch_name(branches, *branch),
-        )),
+        CheckinRefusal::ReturnElsewhere(branch) | CheckinRefusal::TransferLimit(branch) => {
+            Some(t.get_with(
+                "checkin-next-return-at",
+                "branch",
+                &branch_name(branches, *branch),
+            ))
+        }
         CheckinRefusal::ReturnedInFuture(_) | CheckinRefusal::ReturnedBeforeCheckout(_) => None,
     }
 }

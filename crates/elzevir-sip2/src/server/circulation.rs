@@ -626,6 +626,14 @@ pub(crate) fn checkin(
             response.alert_type = Some("99".to_owned());
             response.screen_message = Some("Invalid Item".to_owned());
         }
+        // Koha: `Wrongbranch`, which says where the Item goes and that the checkin failed.
+        Err(CirculationRefusal::Checkin(
+            CheckinRefusal::ReturnElsewhere(to) | CheckinRefusal::TransferLimit(to),
+        )) => {
+            response.alert_type = Some("04".to_owned());
+            response.screen_message = Some("Checkin failed".to_owned());
+            returned.destination = Some(branch_name(session, to)?);
+        }
         Ok(_) | Err(_) => response.screen_message = Some("Checkin failed".to_owned()),
     }
     response.alert = !response.ok || response.alert_type.is_some();

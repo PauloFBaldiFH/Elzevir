@@ -41,7 +41,7 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules};
+use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules, ReturnAt, ReturnRules};
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -292,7 +292,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_lends_lent_items,
                     terminal_asks_to_cancel,
                     terminal_tells_messages,
-                    terminal_tells_location
+                    terminal_tells_location,
+                    return_rules_of, return_at, send_back_at_once
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -467,6 +468,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_asks_to_cancel: named(row, 150, TerminalCancellation::from_name)?,
                     terminal_tells_messages: flag(row, 151)?,
                     terminal_tells_location: flag(row, 152)?,
+                    return_rules_of: named(row, 153, ReturnRules::from_koha)?,
+                    return_at: named(row, 154, ReturnAt::from_koha)?,
+                    send_back_at_once: flag(row, 155)?,
                 })
             },
         )

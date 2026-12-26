@@ -1254,6 +1254,18 @@
     `OPACShowSavings`, nowhere), the pages that tell patrons what their loans
     would have cost ([patron account](../opac/patron-account.md), item 72a).
 
+99. **Where an Item is returned and where it goes then, in the same group**
+    (evolution roadmap item `R-03`, fourth part). Migration 414 adds three
+    columns to `circulation_settings`, empty at first:
+    `circulation.branches.return_at` (Koha: `AllowReturnToBranch`, any
+    branch), `circulation.branches.return_rules_of` (Koha:
+    `CircControlReturnsBranch`, the branch the Item belongs to) and
+    `circulation.branches.send_back_at_once` (Koha: `AutomaticItemReturn`,
+    yes). They have no key in the file, and are saved by the switch from Koha.
+    Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), items 7
+    and 8.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

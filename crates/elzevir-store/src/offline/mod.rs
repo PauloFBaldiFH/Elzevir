@@ -455,6 +455,7 @@ fn take_back(
         at_desk: false,
         fill_hold: true,
     };
+    let elsewhere = policy.return_at().value.refused(item.places(), asked.desk);
     // The Item is back whatever the library blocks at the desk.
     let settings = policy.checkin().of_the_past();
     let back = crate::returns::checkin_with(connection, &request, (policy, settings))?;
@@ -462,11 +463,13 @@ fn take_back(
         return Ok(Verdict::Waits(vec![WaitReason::Refused]));
     };
     Ok(Verdict::Applied(LineResult {
-        passed: if back.withdrawn && policy.checkin().block_withdrawn {
-            vec![PassedRule::Withdrawn]
-        } else {
-            Vec::new()
-        },
+        passed: [
+            (back.withdrawn && policy.checkin().block_withdrawn).then_some(PassedRule::Withdrawn),
+            elsewhere.map(|_| PassedRule::ReturnElsewhere),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         patron: back.patron,
         loan: loan.map(|loan| loan.id),
         hold: back.hold.map(|hold| hold.found.hold()),

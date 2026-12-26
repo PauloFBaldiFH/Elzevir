@@ -174,7 +174,7 @@ impl Network {
 
     /// The first Item on loan since a month ago, made at the branch `loan` and due at `due`,
     /// while the Item stays at `holding`.
-    fn lent(&self, due: &str) {
+    pub(super) fn lent(&self, due: &str) {
         self.write(&format!(
             "DELETE FROM loans;
              UPDATE items SET holding_branch = {} WHERE barcode = '0001';
