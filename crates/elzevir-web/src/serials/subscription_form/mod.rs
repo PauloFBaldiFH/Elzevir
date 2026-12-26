@@ -434,7 +434,7 @@ const fn terms_field(refusal: TermsRefusal) -> &'static str {
 /// Where a refusal of the store shows.
 const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
     match refusal {
-        SubscriptionRefusal::UnknownBranch => "branch",
+        SubscriptionRefusal::UnknownBranch | SubscriptionRefusal::OtherBranch => "branch",
         SubscriptionRefusal::SublocationOfAnotherBranch => "sublocation",
         SubscriptionRefusal::CollectionOfAnotherBranch => "collection",
         SubscriptionRefusal::UnknownPolicy => "item_policy",

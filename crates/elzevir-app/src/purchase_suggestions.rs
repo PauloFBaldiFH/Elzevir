@@ -651,6 +651,10 @@ pub enum SuggestionRefusal {
     /// The total passes the largest amount kept (budgets item 21).
     #[error("the total of this price is too large")]
     TotalTooLarge,
+    /// It is of a branch where the account does not work, and the library keeps each branch
+    /// apart (staff-profiles.md, item 42e).
+    #[error("the suggestion belongs to a branch where this account does not work")]
+    OtherBranch,
     /// The price is not a number with at most six decimal places, or is too large
     /// (budgets item 21).
     #[error("the price is not a valid amount")]
@@ -684,6 +688,7 @@ impl SuggestionRefusal {
             Self::FundNotYours => "suggestion-error-fund-not-yours",
             Self::UnknownCurrency => "suggestion-error-currency",
             Self::TotalTooLarge => "suggestion-error-total",
+            Self::OtherBranch => "suggestion-error-other-branch",
             Self::BadPrice => "suggestion-error-price",
         }
     }

@@ -21,14 +21,19 @@ use crate::{StoreError, WriteTx};
 ///
 /// Koha: `IndependentBranches`, which a superlibrarian passes.
 pub(crate) fn kept_to(tx: &WriteTx<'_>) -> Result<Reach, StoreError> {
-    let Some(actor) = tx.actor() else {
-        return Ok(Reach::Everywhere);
-    };
-    let reach = read_reach(tx.connection(), actor)?;
+    match tx.actor() {
+        Some(actor) => kept_to_actor(tx.connection(), actor),
+        None => Ok(Reach::Everywhere),
+    }
+}
+
+/// The same for the account `actor`, on a list.
+pub(crate) fn kept_to_actor(connection: &Connection, actor: i64) -> Result<Reach, StoreError> {
+    let reach = read_reach(connection, actor)?;
     if reach == Reach::Everywhere {
         return Ok(reach);
     }
-    let row = crate::policy::staff_row(tx.connection())?;
+    let row = crate::policy::staff_row(connection)?;
     Ok(if StaffPolicy::resolve(&row).branches_kept_apart().value {
         reach
     } else {
