@@ -407,6 +407,13 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         plan.repeated_cancellation_requests,
         plan.holds_with_end
     ));
+    if !plan.hold_groups.is_empty() {
+        lines.push(format!(
+            "hold groups: {} of {} came as requests that any of their titles meets",
+            done.groups,
+            plan.hold_groups.len()
+        ));
+    }
     for (number, why) in &holds_left {
         lines.push(format!(
             "  reserve_id {number}: {}",

@@ -43,6 +43,9 @@ pub(super) struct Body {
     /// What the patron wrote for the library (holds.md, item 7a).
     #[serde(default)]
     note: Option<String>,
+    /// The editions the patron does not want.
+    #[serde(default)]
+    without: Vec<i64>,
 }
 
 #[derive(Serialize)]
@@ -150,6 +153,7 @@ pub(super) async fn place(
             note: body.note,
             at,
             by_patron: true,
+            without: body.without.into_iter().map(InstanceId).collect(),
         });
         Ok::<_, ()>(Some(match desk.patron_hold(command) {
             Ok(CirculationOutput::AnyEditionHeld(held)) => Ok(held),

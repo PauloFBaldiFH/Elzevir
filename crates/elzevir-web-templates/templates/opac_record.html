@@ -18,6 +18,12 @@
   <script type="module" src="/static/elzevir-cords.js"></script>{% endblock %}
 {% block content %}
 <article class="record opac-canvas opac-cards">
+  {# search-and-record.md, item 21a: the script knows the results the visitor came from. #}
+  <nav class="results-walk" data-results-walk="{{ id }}" aria-label="{{ t.get("opac-walk") }}" hidden>
+    <a data-walk="previous" rel="prev">{{ t.get("opac-walk-previous") }}</a>
+    <a data-walk="back">{{ t.get("opac-walk-back") }}</a>
+    <a data-walk="next" rel="next">{{ t.get("opac-walk-next") }}</a>
+  </nav>
   <span class="Z3988" title="{{ told.coins }}"></span>
   <div class="record-toolbar" role="toolbar" aria-label="{{ t.get("record-toolbar") }}">
     <h1 class="record-crumb">{{ title }}</h1>

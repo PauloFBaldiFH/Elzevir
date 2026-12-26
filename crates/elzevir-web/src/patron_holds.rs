@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/holds.md); and lifting a restriction
 //! (docs/specs/circulation/suspension.md).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::Form;
@@ -15,18 +16,21 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::hold_reasons::CancellationReasonId;
+use elzevir_app::hold_requests::{AnyEditionHold, EditionRemoval};
 use elzevir_app::holds::{
     GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldPlaced,
     HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
 };
+use elzevir_app::loans::LoanDesk;
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, WorkId};
 use elzevir_domain::hold::{Found, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
     HoldExceptionForm, HoldRow, HoldSuspensionAction, I18n, Notice, PatronSection, ReadingLine,
 };
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -55,6 +59,28 @@ pub(crate) fn days(t: &I18n, hold: &PatronHold) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" · "))
 }
 
+/// How many holds the patron has: those of a request for any edition count as one
+/// (docs/specs/circulation/any-edition.md, item 6).
+pub(crate) fn counted(holds: &[PatronHold]) -> u64 {
+    let requests: BTreeSet<_> = holds.iter().filter_map(|hold| hold.request).collect();
+    let alone = holds.iter().filter(|hold| hold.request.is_none()).count();
+    u64::try_from(alone + requests.len()).unwrap_or(u64::MAX)
+}
+
+/// What a hold of a request says of it: that another edition came, or how many editions the
+/// patron waits for.
+fn request_text(t: &I18n, holds: &[PatronHold], hold: &PatronHold) -> Option<String> {
+    let request = hold.request?;
+    let others = || holds.iter().filter(|other| other.request == Some(request));
+    let came = others().any(|other| other.id != hold.id && other.found.is_some());
+    Some(if came {
+        t.get("holds-request-came")
+    } else {
+        let editions = u64::try_from(others().count()).unwrap_or(u64::MAX);
+        t.get_numbers("holds-request", &[("count", editions)])
+    })
+}
+
 /// The patron's holds as shown.
 pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
     holds
@@ -77,6 +103,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
                 .note
                 .as_deref()
                 .map(|note| t.get_with("holds-note-of", "note", note)),
+            request: request_text(t, holds, hold),
             slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
             queue: hold
                 .found
@@ -294,16 +321,26 @@ impl Pickup {
     }
 }
 
+/// What a hold is asked on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum On {
+    /// The Item with the barcode, or its record.
+    One(HoldLevel),
+    /// Any edition of the Work of that Item (any-edition.md, item 22).
+    AnyEdition,
+}
+
 /// What the hold form asked for.
 enum Asked {
     Place {
         barcode: String,
-        level: HoldLevel,
+        on: On,
         pickup: Pickup,
         days: (Option<Date>, Option<Date>),
         note: String,
         exception: Option<PostedException>,
     },
+    TakeOut(HoldId),
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
 }
@@ -340,8 +377,9 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "csrf" => csrf = value,
             "desk" => desk = value.parse().ok().map(BranchId),
             "barcode" => barcode = value,
-            "level" if value == "item" => level = Some(HoldLevel::Item),
-            "level" if value == "record" => level = Some(HoldLevel::Record),
+            "level" if value == "item" => level = Some(On::One(HoldLevel::Item)),
+            "level" if value == "record" => level = Some(On::One(HoldLevel::Record)),
+            "level" if value == "any" => level = Some(On::AnyEdition),
             "pickup" => pickup = Pickup::read(&value),
             // The browser sends an empty date when none was chosen.
             "first-day" | "last-day" if value.trim().is_empty() => {}
@@ -362,7 +400,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
     let asked = match op?.as_str() {
         op @ ("place" | "place-except") => Asked::Place {
             barcode,
-            level: level?,
+            on: level?,
             pickup: pickup?,
             days: (first_day, last_day),
             note,
@@ -370,6 +408,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
         },
         other => match other.split_once(':')? {
             ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
+            ("take_out", hold) => Asked::TakeOut(HoldId(hold.parse().ok()?)),
             ("resume", hold) => {
                 Asked::Suspension(HoldId(hold.parse().ok()?), SuspensionChange::Resume)
             }
@@ -402,6 +441,79 @@ fn placed_notices(t: &I18n, placed: &HoldPlaced) -> Vec<Notice> {
     std::iter::once(ok(t.get_numbers("hold-placed", &position)))
         .chain(fee)
         .collect()
+}
+
+/// The command for what the form asked, with the pickup branch and the Work read from the Item
+/// where they come from it; an Item nobody has is a refusal like the store's.
+async fn command_of(
+    state: &AppState,
+    loans: &Arc<dyn LoanDesk>,
+    (asked, exception): (Asked, Option<DeskException>),
+    (patron, desk, at): (PatronId, Option<BranchId>, Zoned),
+) -> Result<CirculationCommand, CirculationDeskError> {
+    Ok(match asked {
+        Asked::Place {
+            barcode,
+            on,
+            pickup,
+            days: (from, until),
+            note,
+            ..
+        } => {
+            let pickup = pickup.branch(state, &barcode, desk).await?;
+            match on {
+                On::One(level) => CirculationCommand::PlaceHold(HoldRequest {
+                    exception,
+                    patron,
+                    barcode,
+                    level,
+                    pickup,
+                    from,
+                    until,
+                    note: Some(note),
+                    at,
+                    by_patron: false,
+                }),
+                // No exception opens it: an edition the rules refuse is left out of it.
+                On::AnyEdition => CirculationCommand::HoldAnyEdition(AnyEditionHold {
+                    patron,
+                    work: work_of(loans, &barcode).await?,
+                    pickup,
+                    from,
+                    until,
+                    note: Some(note),
+                    at,
+                    by_patron: false,
+                    without: Vec::new(),
+                }),
+            }
+        }
+        Asked::TakeOut(hold) => CirculationCommand::TakeEditionOut(EditionRemoval { patron, hold }),
+        Asked::Cancel(hold, reason) => CirculationCommand::CancelHold(HoldCancellation {
+            patron,
+            hold,
+            at,
+            by_patron: false,
+            reason,
+        }),
+        Asked::Suspension(hold, change) => CirculationCommand::SuspendHold(HoldSuspensionRequest {
+            patron,
+            hold,
+            change,
+        }),
+    })
+}
+
+/// The Work of the Item with `barcode`.
+async fn work_of(loans: &Arc<dyn LoanDesk>, barcode: &str) -> Result<WorkId, CirculationDeskError> {
+    let loans = Arc::clone(loans);
+    let barcode = barcode.trim().to_owned();
+    tokio::task::spawn_blocking(move || loans.work_of(&barcode))
+        .await
+        .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))??
+        .ok_or(CirculationDeskError::Refused(CirculationRefusal::Hold(
+            HoldRefused::UnknownBarcode,
+        )))
 }
 
 /// `POST /equipe/leitores/{id}/reservas`: places or cancels a hold, and shows the record
@@ -444,47 +556,10 @@ pub(crate) async fn change(
             return answer(&state, &session, headers, desks, patron, outcome).await;
         }
     };
-    let command = match asked {
-        Asked::Place {
-            barcode,
-            level,
-            pickup,
-            days: (from, until),
-            note,
-            ..
-        } => {
-            let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
-                return StatusCode::SERVICE_UNAVAILABLE.into_response();
-            };
-            CirculationCommand::PlaceHold(HoldRequest {
-                exception,
-                patron,
-                barcode,
-                level,
-                pickup,
-                from,
-                until,
-                note: Some(note),
-                at,
-                by_patron: false,
-            })
-        }
-        Asked::Cancel(hold, reason) => CirculationCommand::CancelHold(HoldCancellation {
-            patron,
-            hold,
-            at,
-            by_patron: false,
-            reason,
-        }),
-        Asked::Suspension(hold, change) => CirculationCommand::SuspendHold(HoldSuspensionRequest {
-            patron,
-            hold,
-            change,
-        }),
-    };
+    let made = command_of(&state, &loans, (asked, exception), (patron, desk, at)).await;
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
-    match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
+    match tokio::task::spawn_blocking(move || writer.circulate(actor, made?)).await {
         Ok(Ok(output)) => told(t, &mut outcome, &output),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             outcome.notices = refusal_notices(t, &refusal);
@@ -513,6 +588,18 @@ fn told(t: &I18n, outcome: &mut Outcome, output: &CirculationOutput) {
         CirculationOutput::HoldPlaced(placed) => {
             outcome.hold_note.clear();
             outcome.notices.extend(placed_notices(t, placed));
+        }
+        CirculationOutput::AnyEditionHeld(held) => {
+            outcome.hold_note.clear();
+            let editions = u64::try_from(held.holds.len()).unwrap_or(u64::MAX);
+            let placed = t.get_numbers("hold-any-edition-placed", &[("count", editions)]);
+            let fee = held.fee.map(|fee| crate::hold_fee_texts::placed(t, fee));
+            outcome
+                .notices
+                .extend([Some(placed), fee].into_iter().flatten().map(ok));
+        }
+        CirculationOutput::EditionTakenOut => {
+            outcome.notices.push(ok(t.get("hold-edition-taken-out")));
         }
         CirculationOutput::HoldCancelled => outcome.notices.push(ok(t.get("hold-cancelled"))),
         CirculationOutput::HoldSuspensionChanged => {
@@ -706,7 +793,7 @@ mod tests {
 
     #[test]
     fn the_form_places_or_cancels() {
-        let Some((_, desk, Asked::Place { level, pickup, .. })) = read_form(fields(&[
+        let Some((_, desk, Asked::Place { on, pickup, .. })) = read_form(fields(&[
             ("csrf", "x"),
             ("desk", "2"),
             ("barcode", "0001"),
@@ -717,10 +804,10 @@ mod tests {
             panic!("not a hold");
         };
         assert_eq!(
-            (desk, level, pickup),
+            (desk, on, pickup),
             (
                 Some(BranchId(2)),
-                HoldLevel::Record,
+                On::One(HoldLevel::Record),
                 Pickup::Branch(BranchId(1))
             )
         );

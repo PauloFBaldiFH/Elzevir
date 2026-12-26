@@ -464,3 +464,74 @@ function bindCopy() {
 }
 bindCopy();
 document.addEventListener("elzevir:navigate", bindCopy);
+
+// Walking through the results (search-and-record.md, item 21a). The list stays in this tab
+// (`sessionStorage`), never on the server: what a visitor searched for is theirs.
+const WALK = "elzevir-results";
+
+function readWalk() {
+  try { return JSON.parse(sessionStorage.getItem(WALK)); } catch { return null; }
+}
+
+function keepWalk(walk) {
+  try { sessionStorage.setItem(WALK, JSON.stringify(walk)); } catch { /* The links stay out. */ }
+}
+
+// The results of a page, in order, with the pages before and after it.
+function walkOf(results, address) {
+  const page = (rel) => {
+    const link = results.querySelector(`.pages a[rel="${rel}"]`);
+    return link ? new URL(link.getAttribute("href"), address).href : null;
+  };
+  const records = [...results.querySelectorAll("a.result-title")]
+    .map((link) => new URL(link.getAttribute("href"), address).pathname);
+  return { address, records, previous: page("prev"), next: page("next") };
+}
+
+// In the capture phase, so that the list is kept before the page changes.
+document.addEventListener("click", (event) => {
+  const link = event.target instanceof Element ? event.target.closest("#results a.result-title, #results .opac-hit a") : null;
+  const results = link?.closest("#results");
+  if (results) keepWalk(walkOf(results, location.href));
+}, true);
+
+function bindResultsWalk() {
+  "use strict";
+  const nav = document.querySelector("[data-results-walk]");
+  const walk = readWalk();
+  const at = walk?.records?.indexOf(`/record/${nav?.dataset.resultsWalk}`) ?? -1;
+  if (!nav || at < 0 || nav.dataset.bound) return;
+  nav.dataset.bound = "1";
+  nav.querySelector('[data-walk="back"]').href = walk.address;
+  const bind = (name, step, page) => {
+    const link = nav.querySelector(`[data-walk="${name}"]`);
+    const record = walk.records[at + step];
+    link.hidden = !record && !page;
+    if (record) link.href = record;
+    if (record || !page) return;
+    // Past the end of the page: the next record is on another page of the results, and that
+    // page itself opens when it cannot be read.
+    link.href = page;
+    link.dataset.noPrefetch = "";
+    link.addEventListener("click", async (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      let target = page;
+      try {
+        const answer = await fetch(page, { headers: { Accept: "text/html" } });
+        const results = new DOMParser().parseFromString(await answer.text(), "text/html").getElementById("results");
+        const other = results && walkOf(results, page);
+        if (answer.ok && other?.records.length) {
+          keepWalk(other);
+          target = step > 0 ? other.records[0] : other.records[other.records.length - 1];
+        }
+      } catch { /* The page of results opens instead. */ }
+      location.assign(target);
+    });
+  };
+  bind("previous", -1, walk.previous);
+  bind("next", 1, walk.next);
+  nav.hidden = false;
+}
+bindResultsWalk();
+document.addEventListener("elzevir:navigate", bindResultsWalk);
