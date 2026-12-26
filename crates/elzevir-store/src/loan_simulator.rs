@@ -13,6 +13,7 @@ use elzevir_domain::checkout::{LimitQuery, loan_rule, too_many};
 use elzevir_domain::circulation::checkout_due;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::{ItemPlaces, Places};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::Connection;
@@ -35,11 +36,30 @@ pub(crate) fn read(
             None => return Ok(Err(NothingToSimulate::UnknownPatron)),
         },
     };
-    // The rules are those of the branch that holds the Item (checkout.md, item 13).
+    // The rules are those a checkout would follow (branch-rules.md, item 3). Without a patron,
+    // it is one of the desk's branch; without an Item, one on the shelf there.
+    let patron_branch = match loan.borrower {
+        Borrower::Category(_) => loan.desk,
+        Borrower::Patron(patron) => crate::loan_branch::of_patron(connection, patron)?,
+    };
+    let branches = choices.loan_branches();
     let (branch, policy) = match &loan.lent {
-        Lent::Policy(policy) => (loan.desk, *policy),
+        Lent::Policy(policy) => {
+            let there = Places {
+                item: ItemPlaces {
+                    home: loan.desk,
+                    holding: loan.desk,
+                },
+                patron: patron_branch,
+                desk: Some(loan.desk),
+            };
+            (branches.now(&there), *policy)
+        }
         Lent::Item(barcode) => match find_item(connection, barcode.trim(), loan.at.date())? {
-            Some(item) => (item.holding_branch, item.policy),
+            Some(item) => {
+                let rules = item.rules_branch(branches, patron_branch, loan.desk);
+                (rules, item.policy)
+            }
             None => return Ok(Err(NothingToSimulate::UnknownBarcode)),
         },
     };

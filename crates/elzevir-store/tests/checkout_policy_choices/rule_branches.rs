@@ -6,6 +6,9 @@
 //! The Item belongs to one branch and is at a second, the patron is of a third, the desk is a
 //! fourth and the loan was made at a fifth. Each has a value of its own for each rule.
 
+use elzevir_app::circulation_rules::RuleBook as _;
+use elzevir_app::loan_simulator::{Answer, Borrower, Lent, Simulated, SimulatedLoan};
+
 use super::hold_end::choose;
 use super::*;
 
@@ -156,6 +159,19 @@ impl Network {
         }
     }
 
+    /// What the simulator says of lending the first Item at the desk.
+    fn simulated(&self, borrower: Borrower) -> Simulated {
+        (self.library.store)
+            .simulate(&SimulatedLoan {
+                borrower,
+                lent: Lent::Item("0001".to_owned()),
+                desk: self.at("desk"),
+                at: moment(DAY),
+            })
+            .unwrap()
+            .unwrap()
+    }
+
     /// The first Item on loan since a month ago, made at the branch `loan` and due at `due`,
     /// while the Item stays at `holding`.
     fn lent(&self, due: &str) {
@@ -294,7 +310,24 @@ fn a_loan_follows_the_branch_the_network_chose_as_in_koha() {
                 ));
             }
             network.rule("every", "maxissueqty", Some("50".to_owned()));
-            let due = network.lend("0001").unwrap().due.date();
+            let told = network.simulated(Borrower::Patron(network.library.patron));
+            let of_category = network.simulated(Borrower::Category(told.scope.category.unwrap()));
+            let due = network.lend("0001").unwrap().due;
+            // The simulator said the same before the loan (loan-simulator.md, item 4).
+            assert_eq!(told.answer, Answer::Lends, "{control}");
+            assert_eq!(told.due.as_ref(), Some(&due), "{control}");
+            // Any patron of a category is taken as one of the desk's branch.
+            let expected = match rules {
+                "ItemHomeLibrary" if item == "homebranch" => "home",
+                "ItemHomeLibrary" => "holding",
+                _ => "desk",
+            };
+            assert_eq!(
+                of_category.scope.branch,
+                Some(network.at(expected)),
+                "{control}"
+            );
+            let due = due.date();
             let days = (due - moment(DAY).date()).get_days();
             let period = recorded("loan_period", &control);
             assert_eq!([("desk", whose(days.into(), LOAN_DAYS))], period[..]);
