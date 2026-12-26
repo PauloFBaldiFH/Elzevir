@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use askama::Template;
 use axum::extract::{Path, Query, Request, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CodeLists;
@@ -36,7 +36,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 
 use crate::content_showcase::{self, ShowcaseKey, ShownTitles};
-use crate::patron_login::{current_patron, no_store};
+use crate::patron_login::{current_patron, no_store, sign_in_then};
 use crate::patrons::{shown, today};
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -311,7 +311,7 @@ impl PageAddresses {
     /// OPAC's without a signed-in patron for a content shown there, else the staff's.
     pub(crate) async fn for_preview(state: &AppState, audience: ContentAudience) -> Self {
         let (reader, side) = if audience.on_opac() {
-            (ContentReader::Opac { patron: None }, Side::Opac)
+            (ContentReader::ANYONE, Side::Opac)
         } else {
             (ContentReader::Staff, Side::Staff)
         };
@@ -635,12 +635,7 @@ fn site_blocks(t: &I18n, library: &dyn ContentLibrary, today: Date) -> SiteBlock
     // footer may show and its buttons may lead to (page-builder.md, items 5 and 32). The
     // error is the store's to log; the footer goes without links.
     let language = t.language();
-    let shown = seen(
-        library,
-        ContentReader::Opac { patron: None },
-        today,
-        language,
-    );
+    let shown = seen(library, ContentReader::ANYONE, today, language);
     let pages = PageAddresses::of(&shown, Side::Opac);
     let place = |place| html(t, &blocks_of(library, place, None, language), &pages);
     SiteBlocks {
@@ -690,17 +685,38 @@ pub(crate) async fn keep_site_day(
 
 /// The OPAC reader of this request: a signed-in patron sees their branch's contents.
 fn opac_reader(state: &AppState, headers: &HeaderMap) -> ContentReader {
+    ContentReader::opac(current_patron(state, headers).map(|session| session.identity.id))
+}
+
+/// Whether this request reads the pages only for who signed in: a patron's session, or the
+/// staff's (docs/specs/opac/restricted-pages.md, item 2).
+pub(crate) fn reads_restricted(state: &AppState, headers: &HeaderMap) -> bool {
+    current_patron(state, headers).is_some() || current_session(state, headers).is_some()
+}
+
+/// [`opac_reader`] of one page by its address. The library's own privacy policy is read by
+/// anyone, whatever the page says: people read it before they have an account
+/// (docs/specs/opac/restricted-pages.md, item 3).
+fn page_reader(state: &AppState, headers: &HeaderMap, path: &str) -> ContentReader {
     ContentReader::Opac {
         patron: current_patron(state, headers).map(|session| session.identity.id),
+        restricted: reads_restricted(state, headers) || crate::opac_closed::is_policy(state, path),
     }
 }
+
+/// What the same visitor would read signed in, whatever their branch: what a page only for
+/// who signed in is looked for in, before anyone is sent to sign in.
+const SIGNED_IN: ContentReader = ContentReader::Opac {
+    patron: None,
+    restricted: true,
+};
 
 /// What the OPAC home shows of the news and pages (spec, items 11 and 14).
 pub(crate) async fn opac_home(state: &AppState, headers: &HeaderMap) -> HomeContents {
     let reader = opac_reader(state, headers);
     let contents = visible(state, reader).await;
     let patron = match reader {
-        ContentReader::Opac { patron } => patron,
+        ContentReader::Opac { patron, .. } => patron,
         ContentReader::Staff => None,
     };
     let blocks = blocks(state, BlockPlace::OpacHome, patron).await;
@@ -861,9 +877,10 @@ fn find(contents: &[Content], kind: ContentKind, id: i64) -> Option<&Content> {
         .find(|content| content.id.0 == id && content.draft.dates.kind() == kind)
 }
 
-/// A page with a signed-in patron's branch in it is never stored by a cache.
+/// A page with a signed-in patron's branch in it, or a staff member's reading of a page only
+/// for who signed in, is never stored by a cache.
 fn opac_answer(state: &AppState, headers: &HeaderMap, page: Response) -> Response {
-    if current_patron(state, headers).is_some() {
+    if reads_restricted(state, headers) {
         no_store(page)
     } else {
         page
@@ -966,9 +983,11 @@ async fn addressed<'a>(
 pub(crate) async fn opac_page(
     State(state): State<AppState>,
     headers: HeaderMap,
+    uri: Uri,
     Path(address): Path<String>,
 ) -> Response {
-    let contents = visible(&state, opac_reader(&state, &headers)).await;
+    let reader = page_reader(&state, &headers, uri.path());
+    let contents = visible(&state, reader).await;
     let t = &state.inner.i18n;
     match addressed(&state, &contents, Side::Opac, &address).await {
         Addressed::Page(page) => {
@@ -981,6 +1000,14 @@ pub(crate) async fn opac_page(
             opac_answer(&state, &headers, render(&OpacContentPage { t, content }))
         }
         Addressed::Moved(url) => opac_answer(&state, &headers, moved(&url)),
+        Addressed::Missing if !reader.restricted() => {
+            let signed_in = visible(&state, SIGNED_IN).await;
+            match addressed(&state, &signed_in, Side::Opac, &address).await {
+                // The address asked, not the page's name, which only its readers are told.
+                Addressed::Page(_) | Addressed::Moved(_) => sign_in_then(uri.path()),
+                Addressed::Missing => StatusCode::NOT_FOUND.into_response(),
+            }
+        }
         Addressed::Missing => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -1013,12 +1040,10 @@ async fn from_koha(
     state: &AppState,
     headers: &HeaderMap,
     kind: ContentKind,
-    typed: Option<&str>,
+    koha_id: Option<i64>,
+    asked: &Uri,
 ) -> Response {
-    let (Some(library), Some(koha_id)) = (
-        state.contents.clone(),
-        typed.and_then(|typed| typed.trim().parse::<i64>().ok()),
-    ) else {
+    let (Some(library), Some(koha_id)) = (state.contents.clone(), koha_id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     // The error is the store's to log; an unreadable id is no content.
@@ -1026,11 +1051,19 @@ async fn from_koha(
     else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let contents = visible(state, opac_reader(state, headers)).await;
-    match find(&contents, kind, id.0) {
-        Some(content) => opac_answer(state, headers, moved(&Side::Opac.url(content))),
-        None => StatusCode::NOT_FOUND.into_response(),
+    let reader = page_reader(state, headers, asked.path());
+    if let Some(content) = find(&visible(state, reader).await, kind, id.0) {
+        return opac_answer(state, headers, moved(&Side::Opac.url(content)));
     }
+    if !reader.restricted() && find(&visible(state, SIGNED_IN).await, kind, id.0).is_some() {
+        return sign_in_then(&asked.to_string());
+    }
+    StatusCode::NOT_FOUND.into_response()
+}
+
+/// Koha's number typed in an old address.
+fn koha_number(typed: Option<&str>) -> Option<i64> {
+    typed.and_then(|typed| typed.trim().parse().ok())
 }
 
 /// `GET /cgi-bin/koha/opac-page.pl?page_id={n}`: Koha's address of a page that came with
@@ -1038,15 +1071,11 @@ async fn from_koha(
 pub(crate) async fn koha_page(
     State(state): State<AppState>,
     headers: HeaderMap,
+    uri: Uri,
     Query(params): Query<KohaParams>,
 ) -> Response {
-    from_koha(
-        &state,
-        &headers,
-        ContentKind::Page,
-        params.page_id.as_deref(),
-    )
-    .await
+    let koha_id = koha_number(params.page_id.as_deref());
+    from_koha(&state, &headers, ContentKind::Page, koha_id, &uri).await
 }
 
 /// `GET /cgi-bin/koha/opac-main.pl?news_id={n}`: Koha's address of a news item that came
@@ -1054,15 +1083,23 @@ pub(crate) async fn koha_page(
 pub(crate) async fn koha_news(
     State(state): State<AppState>,
     headers: HeaderMap,
+    uri: Uri,
     Query(params): Query<KohaParams>,
 ) -> Response {
-    from_koha(
-        &state,
-        &headers,
-        ContentKind::News,
-        params.news_id.as_deref(),
-    )
-    .await
+    let koha_id = koha_number(params.news_id.as_deref());
+    from_koha(&state, &headers, ContentKind::News, koha_id, &uri).await
+}
+
+/// `GET /cgi-bin/koha/opac-restrictedpage.pl`: Koha's address of its one page for who signed
+/// in or is in the library, which came with the switch
+/// (docs/specs/opac/restricted-pages.md, item 8).
+pub(crate) async fn koha_restricted_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    uri: Uri,
+) -> Response {
+    let koha_id = i64::try_from(elzevir_app::koha_migration::RESTRICTED_PAGE).ok();
+    from_koha(&state, &headers, ContentKind::Page, koha_id, &uri).await
 }
 
 /// `GET /equipe/noticia/{id}`: one news item for the staff (spec, item 15).

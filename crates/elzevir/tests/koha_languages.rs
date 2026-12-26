@@ -147,3 +147,31 @@ fn the_switch_brings_the_languages_the_forms_and_what_was_written_in_each_langua
         ],
     );
 }
+
+#[test]
+fn the_switch_brings_koha_s_page_for_who_signed_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let (sql, data) = (dir.path().join("koha.sql"), dir.path().join("data"));
+    let page = "('RestrictedPageTitle',''),('RestrictedPageContent',
+      '<h2>Bases</h2><p>Usuário: <b>ficticio</b></p>'),";
+    let dump = DUMP.replacen("('OPACLanguages'", &format!("{page}('OPACLanguages'"), 1);
+    std::fs::write(&sql, dump).unwrap();
+    let (sql, folder) = (sql.to_str().unwrap(), data.to_str().unwrap());
+    let args = [
+        "switch-from-koha",
+        "--rehearsal",
+        "--lang",
+        "pt-BR",
+        "--data-dir",
+    ];
+    let switch = elzevir(&[&args[..], &[folder, sql]].concat());
+    says(&switch, &[]);
+    assert_eq!(
+        rows(
+            &data,
+            "SELECT title || '|' || slug || '|' || state || '|' || on_home || '|' || restricted
+                 || '|' || body FROM contents WHERE restricted = 1"
+        ),
+        ["Página restrita|pagina-restrita|published|0|1|## Bases\n\nUsuário: **ficticio**"]
+    );
+}

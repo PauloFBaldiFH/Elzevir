@@ -120,7 +120,7 @@ fn translate(
 
 /// The titles of the published pages, as whoever reads `language` sees them in the OPAC.
 fn titles(store: &ElzevirStore, language: Language) -> Vec<String> {
-    let reader = ContentReader::Opac { patron: None };
+    let reader = ContentReader::ANYONE;
     let seen = store.visible(reader, date(2026, 12, 24)).unwrap();
     store
         .said_in(language, seen)

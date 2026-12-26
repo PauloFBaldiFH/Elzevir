@@ -104,6 +104,37 @@ pub(crate) fn forget(
     Ok(ContentOutput::Forgotten(forgotten))
 }
 
+/// Whether pages only for who signed in show the image, or showed it in an earlier version,
+/// and nothing else does (docs/specs/opac/restricted-pages.md, item 5).
+pub(crate) fn restricted(connection: &Connection, id: ImageId) -> rusqlite::Result<bool> {
+    let shown = |sql: &str| -> rusqlite::Result<bool> {
+        let mut statement = connection.prepare_cached(sql)?;
+        let mut rows = statement.query([])?;
+        while let Some(row) = rows.next()? {
+            if mentioned_images(row.get_ref(0)?.as_str()?).contains(&id) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    // Few pages are restricted, so most images are answered by this first reading.
+    if !shown(
+        "SELECT body FROM contents WHERE restricted = 1
+         UNION ALL SELECT t.body FROM content_translations t
+                     JOIN contents c ON c.id = t.content_id WHERE c.restricted = 1
+         UNION ALL SELECT v.body FROM content_versions v
+                     JOIN contents c ON c.id = v.page_id WHERE c.restricted = 1",
+    )? {
+        return Ok(false);
+    }
+    Ok(!crate::appearance::images(connection)?.contains(&id)
+        && !shown(
+            "SELECT body FROM contents WHERE restricted = 0
+             UNION ALL SELECT t.body FROM content_translations t
+                         JOIN contents c ON c.id = t.content_id WHERE c.restricted = 0",
+        )?)
+}
+
 /// One image, to serve (item 18).
 pub(crate) fn read(connection: &Connection, id: ImageId) -> rusqlite::Result<Option<ContentImage>> {
     connection

@@ -13,7 +13,7 @@ use super::dump::{Row, Table};
 use super::{HtmlDropped, KohaHtml, KohaPlan, date, html_to_markdown, text};
 use crate::contents::{
     BlockPlace, ContentAudience, ContentDates, ContentText, ContentTitle, MAX_POSITION,
-    MAX_TITLE_CHARS, Position, SEARCHED_WORDS,
+    MAX_TITLE_CHARS, PageLinks, PageReaders, PageState, Position, SEARCHED_WORDS,
 };
 use crate::koha_languages::language_of;
 
@@ -307,6 +307,67 @@ pub fn no_results_block(html: &str, read: &mut ContentsRead) -> Option<KohaConte
             None
         }
     }
+}
+
+/// The Koha id of the one page Koha keeps for who signed in or is in the library, which has
+/// no row in `additional_contents`: past the largest number of that column.
+pub const RESTRICTED_PAGE: u64 = 1 << 32;
+
+/// Koha's restricted page, from `RestrictedPageTitle` and `RestrictedPageContent`, as a page
+/// only for who signed in (docs/specs/opac/restricted-pages.md, item 7); `None` when it has no
+/// text or cannot be kept, which `read` then counts. No list shows it, since Koha links it
+/// nowhere, and without a title it takes `untitled`.
+///
+/// Koha: `opac/opac-restrictedpage.pl`
+#[must_use]
+pub fn restricted_page(
+    page: &KohaRestrictedPage,
+    untitled: &str,
+    read: &mut ContentsRead,
+) -> Option<KohaContent> {
+    if page.html.trim().is_empty() {
+        return None;
+    }
+    let title = Some(page.title.trim()).filter(|title| !title.is_empty());
+    let text = KohaContentText {
+        lang: "default".to_owned(),
+        title: title.unwrap_or(untitled).to_owned(),
+        html: page.html.clone(),
+    };
+    match said(&text, read) {
+        Ok((title, text)) => Some(KohaContent {
+            koha_id: RESTRICTED_PAGE,
+            dates: ContentDates::Page {
+                state: PageState::Published,
+                first: None,
+                last: None,
+                links: PageLinks::default(),
+                readers: PageReaders::SignedIn,
+            },
+            title,
+            text,
+            translations: Vec::new(),
+            audience: ContentAudience::Opac,
+            branch: None,
+            position: None,
+            author: None,
+        }),
+        Err(why) => {
+            let name = "RestrictedPageContent".to_owned();
+            let key = ("systempreferences".to_owned(), name, why);
+            *read.left.entry(key).or_default() += 1;
+            None
+        }
+    }
+}
+
+/// What Koha's preferences say of its restricted page.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KohaRestrictedPage {
+    /// `RestrictedPageTitle`.
+    pub title: String,
+    /// `RestrictedPageContent`, in HTML.
+    pub html: String,
 }
 
 /// Gives each block without a position the next position of its place, in Koha's order

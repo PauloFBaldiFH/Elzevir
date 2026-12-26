@@ -16,8 +16,8 @@ use elzevir_app::content_translations::WrittenLanguage;
 use elzevir_app::contents::{
     BlockPlace, Content, ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft,
     ContentError, ContentFieldError, ContentFormat, ContentId, ContentKind, ContentLibrary,
-    ContentOutput, ContentRefusal, ContentStatus, ContentText, ContentTitle, PageLinks, PageState,
-    Position, listed,
+    ContentOutput, ContentRefusal, ContentStatus, ContentText, ContentTitle, PageLinks,
+    PageReaders, PageState, Position, listed,
 };
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::page_document::{
@@ -234,7 +234,7 @@ fn row(drawn: &RowContext<'_>, content: &Content) -> ContentRow {
     let id = content.id.0;
     let (links, view, duplicate) = match content.draft.dates {
         ContentDates::Page { links, .. } => (
-            link_keys(links),
+            page_keys(links, content.draft.dates.restricted()),
             Some(view_url(content, on)),
             Some(format!("/equipe/conteudo/{id}/duplicar")),
         ),
@@ -261,9 +261,9 @@ fn row(drawn: &RowContext<'_>, content: &Content) -> ContentRow {
     }
 }
 
-/// Fluent keys of where a page is linked; a page linked nowhere is standalone
-/// (page-builder.md, item 8).
-fn link_keys(links: PageLinks) -> Vec<&'static str> {
+/// Fluent keys of where a page is linked and of who reads it; a page linked nowhere is
+/// standalone (page-builder.md, item 8; docs/specs/opac/restricted-pages.md, item 6).
+fn page_keys(links: PageLinks, restricted: bool) -> Vec<&'static str> {
     let mut keys = Vec::new();
     if links.home {
         keys.push("contents-link-home");
@@ -273,6 +273,9 @@ fn link_keys(links: PageLinks) -> Vec<&'static str> {
     }
     if keys.is_empty() {
         keys.push("contents-link-standalone");
+    }
+    if restricted {
+        keys.push("contents-restricted");
     }
     keys
 }
@@ -451,6 +454,9 @@ pub(crate) struct ContentFields {
     /// `1` when the page is ticked for the footer links.
     #[serde(default)]
     in_footer: String,
+    /// `1` when only who signed in reads the page on the OPAC.
+    #[serde(default)]
+    restricted: String,
     /// `markdown` or `blocks` (page-builder.md, item 10).
     #[serde(default)]
     format: String,
@@ -630,9 +636,14 @@ fn draft(
     if let ContentDates::Block(place) = dates {
         place.takes(branch.is_some()).map_err(Typed::Field)?;
     }
+    // A page the OPAC does not show has no readers there to choose.
+    let dates = if audience.on_opac() && !fields.restricted.is_empty() {
+        dates.read_by(PageReaders::SignedIn)
+    } else {
+        dates
+    };
     dates
-        .links()
-        .takes(audience, branch)
+        .linked_as_shown(audience, branch)
         .map_err(Typed::Field)?;
     let position = match fields.position.trim() {
         "" => None,
@@ -759,6 +770,9 @@ fn reach(t: &I18n, subject: Subject, fields: &ContentFields, prefix: &str) -> Ve
     if !home && !footer {
         sentences.push(t.get("contents-reach-standalone"));
     }
+    if !fields.restricted.is_empty() {
+        sentences.push(t.get("contents-reach-restricted"));
+    }
     sentences
 }
 
@@ -872,6 +886,7 @@ async fn form_with_branches(
         page_state: subject.page_state(),
         on_home: !fields.on_home.is_empty(),
         in_footer: !fields.in_footer.is_empty(),
+        restricted: !fields.restricted.is_empty(),
         reach: reach(t, subject, &fields, address_prefix),
         title: fields.title,
         text: fields.text,
@@ -1145,6 +1160,7 @@ pub(crate) fn fields_of(content: &Content) -> ContentFields {
         action: String::new(),
         on_home: ticked(links.home),
         in_footer: ticked(links.footer),
+        restricted: ticked(content.draft.dates.restricted()),
         format: content.draft.body.format().as_str().to_owned(),
         op: String::new(),
         blocks: body_blocks(&content.draft.body),
