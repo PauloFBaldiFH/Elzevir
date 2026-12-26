@@ -1,3 +1,4 @@
+-- Undo migration 401 (the other catalogs, whose column goes with `appearance` below).
 -- Undo migration 400 (the question of a title the patron had before).
 ALTER TABLE circulation_settings DROP COLUMN previous_loan_days;
 ALTER TABLE circulation_settings DROP COLUMN ask_previous_loan;

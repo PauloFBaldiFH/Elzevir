@@ -109,7 +109,8 @@ impl LoanDesk for ElzevirStore {
                     "SELECT coalesce(i.barcode, ''), n.title, l.due, l.renewals, l.on_site,
                             l.issued_at, l.renewed_at, i.holding_branch, p.category_id,
                             i.policy_id, i.id, i.call_number, b.name,
-                            l.auto_renew = 1 AND p.auto_renew = 1, l.auto_renew_result
+                            l.auto_renew = 1 AND p.auto_renew = 1, l.auto_renew_result,
+                            i.instance_id
                      FROM loans l
                      JOIN items i ON i.id = l.item_id
                      JOIN branches b ON b.id = i.holding_branch
@@ -139,6 +140,7 @@ impl LoanDesk for ElzevirStore {
                     let due = moment(2, row.get(2)?)?;
                     Ok(PatronLoan {
                         item: ItemId(row.get(10)?),
+                        instance: InstanceId(row.get(15)?),
                         barcode: row.get(0)?,
                         call_number: row.get(11)?,
                         branch_name: row.get(12)?,
