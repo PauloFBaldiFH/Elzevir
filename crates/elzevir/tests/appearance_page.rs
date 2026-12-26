@@ -642,6 +642,54 @@ fn the_full_text_opens_by_the_institutions_subscription() {
     assert!(read().contains(DIRECT));
 }
 
+/// docs/specs/opac/title-elsewhere.md, items 1, 4 and 5.
+#[test]
+fn the_record_links_to_the_places_the_library_ticks() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    title_online(data.path());
+    let (_server, address) = start(data.path());
+    let read = || request(address, "GET", "/record/1", "", "");
+    let record = read();
+    assert!(
+        record.contains("Search elsewhere")
+            && record.contains("href=\"https://search.worldcat.org/search?q=")
+            && !record.contains("https://archive.org/search"),
+        "{record}"
+    );
+    let admin = sign_in(address, "admin");
+    let form = request(address, "GET", PAGE, &admin, "");
+    assert!(
+        form.contains("name=\"place\" value=\"open-library\" checked")
+            && form.contains("name=\"place\" value=\"internet-archive\">"),
+        "{form}"
+    );
+    let token = csrf(&form);
+    let send = |token: &str, version: &str, places: &[(&str, &str)]| {
+        let fields = [&[("csrf", token), ("row_version", version)], places].concat();
+        post(
+            address,
+            &admin,
+            &format!("{PAGE}/outros-catalogos"),
+            &fields,
+        )
+    };
+    let archive = [("place", "internet-archive"), ("place", "nowhere")];
+    assert_status(&send("forged", "1", &archive), 403);
+    assert_status(&send(&token, "1", &archive), 303);
+    let record = read();
+    assert!(
+        record.contains("href=\"https://archive.org/search?query=Revista")
+            && record.contains("rel=\"noopener noreferrer\">Internet Archive</a>")
+            && !record.contains("worldcat.org"),
+        "{record}"
+    );
+    // The page was read before the last change.
+    assert_status(&send(&token, "1", &[]), 422);
+    assert_status(&send(&token, "2", &[]), 303);
+    assert!(!read().contains("Search elsewhere"));
+}
+
 /// Posts the carousel's form.
 fn carousel(
     address: SocketAddr,

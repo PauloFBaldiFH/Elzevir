@@ -1581,6 +1581,9 @@ const MIGRATIONS: &[&str] = &[
     // 400: the question of a title the patron had before (policy-choices.md, items 89 and
     // 90), columns added by `circulation_settings::add_previous_loan_columns`.
     "",
+    // 401: the other catalogs a record leads to (title-elsewhere.md, item 5), a column that
+    // `elsewhere::add_column` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1885,6 +1888,8 @@ const CASH_CHOICES_VERSION: i64 = 398;
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
 /// The migration of the question of a title the patron had before (W2-29).
 const PREVIOUS_LOAN_VERSION: i64 = 400;
+/// The migration of the other catalogs (W4-11).
+const ELSEWHERE_VERSION: i64 = 401;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2344,6 +2349,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         POPULAR_VERSION => crate::popular::add_choice(connection)?,
         NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
         FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
+        ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {

@@ -115,12 +115,13 @@ fn section(t: &I18n, heading_key: &'static str, loans: &[&PatronLoan]) -> SlipSe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_domain::catalog::ItemId;
+    use elzevir_domain::catalog::{InstanceId, ItemId};
 
     fn loan(barcode: &str, issued: &str, renewed: Option<&str>, due: &str) -> PatronLoan {
         let at = |text: &str| -> Zoned { format!("{text}[America/Sao_Paulo]").parse().unwrap() };
         PatronLoan {
             item: ItemId(1),
+            instance: InstanceId(1),
             barcode: barcode.to_owned(),
             call_number: None,
             branch_name: "Central".to_owned(),

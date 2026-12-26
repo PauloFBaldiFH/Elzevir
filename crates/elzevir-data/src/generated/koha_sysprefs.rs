@@ -3148,7 +3148,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "OPACDisableSendList",
@@ -3260,7 +3260,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "OPACNoResultsFound",
@@ -3358,7 +3358,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "<a href=\"https://worldcat.org/search?q={TITLE}\" target=\"_blank\">Other Libraries (WorldCat)</a>\n<a href=\"https://scholar.google.com/scholar?q={TITLE}\" target=\"_blank\">Other Databases (Google Scholar)</a>\n<a href=\"https://www.bookfinder.com/search/?author={AUTHOR}&amp;title={TITLE}&amp;st=xl&amp;ac=qr\" target=\"_blank\">Online Stores (Bookfinder.com)</a>\n<a href=\"https://openlibrary.org/search?author=({AUTHOR})&title=({TITLE})\" target=\"_blank\">Open Library (openlibrary.org)</a>",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "OPACSerialIssueDisplayCount",

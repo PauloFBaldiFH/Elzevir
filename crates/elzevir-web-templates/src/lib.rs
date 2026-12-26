@@ -253,7 +253,7 @@ pub use contents::{
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
-pub use full_text::{FullTextGroup, FullTextKind, ResolverLink};
+pub use full_text::{ElsewhereLink, FullTextGroup, FullTextKind, ResolverLink};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
@@ -265,7 +265,7 @@ pub use opac_account::{
     OpacRegistration, OpacRelative, OpacSeveralHolds, OwnPasswordStep, PatronPanel, PickupChoice,
     PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
-pub use opac_cite::{CitedReference, OpacCite};
+pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
@@ -1751,6 +1751,8 @@ pub struct OpacRecord<'a> {
     pub told: RecordTold,
     /// The link to the institution's resolver (docs/specs/opac/full-text.md, item 6).
     pub resolver: Option<ResolverLink>,
+    /// The same title in other catalogs (docs/specs/opac/title-elsewhere.md, item 1).
+    pub elsewhere: Vec<ElsewhereLink>,
     /// The Instance, for the links that save the record.
     pub id: i64,
     /// The stable page of the Instance's published digital deposit, when it has one.

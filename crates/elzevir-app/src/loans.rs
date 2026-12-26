@@ -514,6 +514,8 @@ impl RenewRefusal {
 pub struct PatronLoan {
     /// The Item.
     pub item: ItemId,
+    /// The Item's Instance.
+    pub instance: InstanceId,
     /// The Item's barcode.
     pub barcode: String,
     /// The Item's call number, when it has one.
@@ -1063,6 +1065,7 @@ mod tests {
         let at: Zoned = format!("{text}[America/Sao_Paulo]").parse().unwrap();
         PatronLoan {
             item: ItemId(1),
+            instance: InstanceId(1),
             barcode: "0001".to_owned(),
             call_number: None,
             branch_name: "Central".to_owned(),

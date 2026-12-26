@@ -180,6 +180,22 @@
     </div>
   </form>
 </section>
+<section class="appearance-languages" aria-labelledby="appearance-elsewhere-title">
+  <h2 id="appearance-elsewhere-title">{{ t.get("opac-elsewhere") }}</h2>
+  <p class="muted" id="appearance-elsewhere-intro">{{ t.get("appearance-elsewhere-intro") }}</p>
+  <form method="post" action="/equipe/admin/aparencia/outros-catalogos" id="appearance-elsewhere-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <fieldset aria-describedby="appearance-elsewhere-intro">
+      <legend>{{ t.get("appearance-elsewhere-places") }}</legend>
+      {% for place in elsewhere %}<label class="check-line"><input type="checkbox" name="place" value="{{ place.value }}"{% if place.selected %} checked{% endif %}> {{ place.label }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-elsewhere-save") }}</button>
+    </div>
+  </form>
+</section>
 <section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>

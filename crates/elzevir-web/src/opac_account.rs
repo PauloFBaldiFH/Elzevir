@@ -461,6 +461,7 @@ fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
 
 fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
     OpacLoan {
+        record: format!("/record/{}", loan.instance.0),
         barcode: loan.barcode.clone(),
         title: loan.title.clone(),
         due: due_text(t, &loan.due),

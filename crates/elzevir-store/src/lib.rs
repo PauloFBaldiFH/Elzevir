@@ -108,6 +108,7 @@ mod due_preview;
 mod editing;
 mod editor;
 mod effects;
+mod elsewhere;
 mod elzevir;
 mod enrolment_fees;
 mod enrolments_ending;

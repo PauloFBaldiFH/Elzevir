@@ -3,6 +3,7 @@
 //! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
 
 use elzevir_domain::discovery::Discovery;
+use elzevir_domain::elsewhere::Place;
 use elzevir_domain::language::{LanguageSelector, OpacLanguages};
 use elzevir_domain::written_forms::WrittenForms;
 use serde::{Deserialize, Serialize};
@@ -258,6 +259,8 @@ pub struct Appearance {
     /// The ways to the full text by the institution's subscriptions
     /// (docs/specs/opac/full-text.md).
     pub full_text: FullText,
+    /// The other catalogs a record leads to (docs/specs/opac/title-elsewhere.md).
+    pub elsewhere: Vec<Place>,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -356,6 +359,14 @@ pub enum AppearanceCommand {
         /// The version the person edited.
         row_version: i64,
     },
+    /// The other catalogs a record leads to, with the version the person read
+    /// (docs/specs/opac/title-elsewhere.md, item 5).
+    Elsewhere {
+        /// The places, none to have no links.
+        places: Vec<Place>,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
@@ -379,6 +390,7 @@ impl AppearanceCommand {
             Self::Forms { .. } => "appearance.forms",
             Self::Discovery { .. } => "appearance.discovery",
             Self::FullText { .. } => "appearance.full_text",
+            Self::Elsewhere { .. } => "appearance.elsewhere",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -400,6 +412,7 @@ impl AppearanceCommand {
             | Self::Forms { .. }
             | Self::Discovery { .. }
             | Self::FullText { .. }
+            | Self::Elsewhere { .. }
             | Self::MigrateKohaName(_) => None,
         }
     }

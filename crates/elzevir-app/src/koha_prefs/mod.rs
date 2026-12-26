@@ -947,7 +947,10 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
         languages: crate::koha_languages::KohaLanguages::read(|name| values.get(name)),
-        public_pages: crate::koha_public_pages::KohaPublicPages::read(|name| values.get(name)),
+        public_pages: crate::koha_public_pages::KohaPublicPages::read(|name| values.get(name))
+            .with_elsewhere(
+                (values.has("OPACSearchForTitleIn")).then(|| values.get("OPACSearchForTitleIn")),
+            ),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,

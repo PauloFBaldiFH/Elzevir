@@ -29,6 +29,7 @@ pub mod discharge;
 pub mod discovery;
 pub mod due_date;
 pub mod due_notice;
+pub mod elsewhere;
 pub mod enrolment_fee;
 pub mod expired_patron;
 pub mod expiry_notice;
