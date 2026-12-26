@@ -73,7 +73,11 @@ pub(crate) fn give(connection: &Connection, line: i64) -> rusqlite::Result<()> {
 
 fn prefix_of(connection: &Connection, branch: BranchId) -> rusqlite::Result<String> {
     let own = crate::registries::barcode_prefix(connection, branch)?;
-    Ok(branch_prefix(own.as_ref().map(|own| own.as_str()), branch))
+    Ok(branch_prefix(
+        own.as_ref()
+            .map(elzevir_domain::barcode_format::BarcodePrefix::as_str),
+        branch,
+    ))
 }
 
 /// How far `series` went. The one of the whole library, when it starts, goes on from the
