@@ -477,6 +477,10 @@
     OPAC shows what stands beside an Item, and how far a shelf goes
     ([next shelf](../opac/next-shelf.md), item 1), from Koha's
     `OPACShelfBrowser` and the three `ShelfBrowserUses…`, all on by default.
+    Its ninth is `catalog.portal.page_problems` (item `W4-11`): who may
+    report a problem in a page of the OPAC
+    ([page problems](../opac/page-problems.md), item 1), from Koha's
+    `OPACReportProblem`, nobody by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is

@@ -118,6 +118,11 @@ impl Guide<'_> {
                 "record-reports-option-patrons",
                 "record-reports-option-anyone",
             ],
+            CatalogChoiceKey::PageProblems => &[
+                "record-reports-option-nobody",
+                "record-reports-option-patrons",
+                "page-problems-option-anyone",
+            ],
             CatalogChoiceKey::PopularTitles => &["popular-choice-no", "popular-choice-yes"],
             CatalogChoiceKey::NextShelf => &[
                 "next-shelf-part-shown",
@@ -139,6 +144,7 @@ impl Guide<'_> {
                     CatalogChoiceKey::OpacOnOrder
                     | CatalogChoiceKey::MissedSearchDays
                     | CatalogChoiceKey::RecordReports
+                    | CatalogChoiceKey::PageProblems
                     | CatalogChoiceKey::PopularTitles
                     | CatalogChoiceKey::NextShelf => crate::opac_rules::PAGE,
                     CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
@@ -165,6 +171,9 @@ impl Guide<'_> {
                 }
                 CatalogChoiceKey::RecordReports => {
                     CatalogChoice::RecordReports(settings.record_reports)
+                }
+                CatalogChoiceKey::PageProblems => {
+                    CatalogChoice::PageProblems(settings.page_problems)
                 }
                 CatalogChoiceKey::PopularTitles => {
                     CatalogChoice::PopularTitles(settings.popular_titles)

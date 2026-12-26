@@ -107,7 +107,7 @@ pub struct OpacRulesPage<'a> {
     /// The period of the searches without a result, when they are counted.
     pub missed_days: Option<MissedDaysView>,
     /// Who may report a mistake in a record, when reports are kept.
-    pub who_reports: Option<crate::WhoReportsView>,
+    pub who_reports: Vec<crate::WhoReportsView>,
     /// The page of the most used titles, when they are counted.
     pub popular: Option<OnOrderView>,
     /// The next shelf, when the shelves are connected.

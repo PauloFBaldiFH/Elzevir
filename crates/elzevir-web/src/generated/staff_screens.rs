@@ -2782,6 +2782,18 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::missed_searches::names_missed,
     },
     Screen {
+        route: "/equipe/portal/problemas",
+        name_key: "page-problems-title",
+        hub: "portal",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "error", "problem", "public", "report", "page", "broken", "erro", "problema",
+            "público", "página", "defeito",
+        ],
+        allowed: crate::page_problems::sees_problems,
+    },
+    Screen {
         route: "/equipe/admin/aparencia",
         name_key: "tool-appearance",
         hub: "portal",
@@ -4334,6 +4346,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "catalog",
         count: Count::PastBin,
         allowed: crate::bin_pages::opens_bin,
+    },
+    PendingEntry {
+        route: "/equipe/portal/problemas",
+        text_key: "hub-pending-page-problems",
+        hub: "portal",
+        count: Count::PageProblems,
+        allowed: crate::page_problems::sees_problems,
     },
     PendingEntry {
         route: "/equipe/admin/tarefas",

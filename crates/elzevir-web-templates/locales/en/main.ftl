@@ -7553,6 +7553,7 @@ opac-privacy-kept-batches = What the library changed in your record together wit
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
+opac-privacy-kept-page-problems = Problems you reported in the pages of the site
 opac-privacy-kept-lists = Lists you keep or that are shared with you
 opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
 opac-privacy-kept-routing-lists = Routing lists that name you
@@ -13819,6 +13820,49 @@ record-reports-value-anyone = anyone
 hub-pending-record-reports = { $count ->
         [one] 1 mistake reported by the public
        *[other] { $count } mistakes reported by the public
+    }
+## A problem in a page of the OPAC (docs/specs/opac/page-problems.md).
+page-problem-link = Report a problem with this page
+page-problem-title = Report a problem with a page
+page-problem-page = Page:
+page-problem-intro = Did something not work, or was something hard to read or to use? Tell the library, and whoever looks after the site will check it.
+page-problem-hint = Up to { $most } characters. Say what you were doing and what happened. Do not write personal data, such as phone numbers, documents or passwords. For your loans, holds or fines, talk to the desk.
+page-problem-sent = Thank you. The library received your message and will check the page.
+page-problem-back = Back to the page
+page-problems-title = Problems reported in the pages
+page-problems-intro = What visitors and patrons said is not working in the pages of the OPAC, the oldest first. Open the page, see what happens, and mark the line as solved. A solved line is deleted after 180 days.
+page-problems-off = Nobody can report a problem now: the choice is off.
+page-problems-total = { $count ->
+        [0] No problem waiting
+        [one] 1 problem waiting
+       *[other] { $count } problems waiting
+    }
+page-problems-total-all = { $count ->
+        [0] No problem reported
+        [one] 1 problem reported
+       *[other] { $count } problems reported
+    }
+page-problems-page = Page
+page-problems-unknown = page not known
+page-problems-pages = Pages of the problems reported
+page-problems-solve-of = Solved: { $page }
+page-problems-reopen-of = Reopen: { $page }
+page-problems-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you.
+page-problems-option-anyone = Anyone, without signing in. A hidden field and limits keep programs out
+page-problems-mail-subject = { $count ->
+    [one] 1 problem reported in the pages of the OPAC
+   *[other] { $count } problems reported in the pages of the OPAC
+}
+page-problems-mail-body = { $count ->
+    [one] 1 problem was reported since the last message.
+   *[other] { $count } problems were reported since the last message.
+}
+page-problems-mail-where = The page and what each person wrote are in Elzevir, under Portal > Problems reported in the pages.
+choice-page-problems = Who can report a problem in a page of the OPAC?
+choice-page-problems-search = opac, portal, page, problem, error, broken, report, webmaster, OPACReportProblem
+hub-pending-page-problems = { $count ->
+        [one] 1 problem reported by the public
+       *[other] { $count } problems reported by the public
     }
 to-catalog-title = Titles received to catalog
 to-catalog-intro = The first copy of each of these titles came on an order, as a gift or in an exchange, and its record may still be as short as it was written then. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.

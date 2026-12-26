@@ -136,9 +136,18 @@ pub struct StaffReportPage<'a> {
     pub error: Option<String>,
 }
 
-/// Who may report a mistake, a form on the page of what the public sees (item 1).
+/// Who may report a mistake in a record or a problem in a page, a form on the page of what
+/// the public sees (item 1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WhoReportsView {
+    /// The address of the form.
+    pub path: &'static str,
+    /// Where it is on the page.
+    pub anchor: &'static str,
+    /// The Fluent key of its title.
+    pub title: &'static str,
+    /// The Fluent key of the question.
+    pub question: &'static str,
     /// The version of the catalog settings the form edits.
     pub row_version: i64,
     /// The value, the text and whether it is the one in force, of each option.

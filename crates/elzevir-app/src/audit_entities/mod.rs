@@ -474,6 +474,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             }),
         WriteCommand::Board(_)
         | WriteCommand::Content(_)
+        // A page of the OPAC has no history (page-problems.md, item 16).
+        | WriteCommand::PageProblems(_)
         | WriteCommand::Serials(_)
         | WriteCommand::PurchaseSuggestions(_)
         | WriteCommand::Currencies(_)

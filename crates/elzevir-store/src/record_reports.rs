@@ -18,9 +18,9 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params};
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 
-type Failed = CommandFailed<WriteRefusal>;
+pub(crate) type Failed = CommandFailed<WriteRefusal>;
 
-fn refused(refusal: ReportRefusal) -> Failed {
+pub(crate) fn refused(refusal: ReportRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::RecordReport(refusal))
 }
 
@@ -64,7 +64,11 @@ pub(crate) fn apply(
     Ok(WriteOutput::RecordReported(instance))
 }
 
-fn count(connection: &Connection, sql: &str, params: impl Params) -> Result<usize, StoreError> {
+pub(crate) fn count(
+    connection: &Connection,
+    sql: &str,
+    params: impl Params,
+) -> Result<usize, StoreError> {
     let found: i64 = connection
         .prepare_cached(sql)?
         .query_row(params, |row| row.get(0))?;
@@ -330,7 +334,7 @@ fn waiting(connection: &Connection) -> rusqlite::Result<u64> {
     Ok(u64::try_from(found).unwrap_or(0))
 }
 
-fn moment(at: i64) -> Timestamp {
+pub(crate) fn moment(at: i64) -> Timestamp {
     Timestamp::from_millisecond(at).unwrap_or(Timestamp::UNIX_EPOCH)
 }
 
@@ -380,11 +384,11 @@ fn page(connection: &Connection, all: bool, page: usize) -> rusqlite::Result<Rep
     })
 }
 
-fn unavailable(error: &dyn std::fmt::Display) -> RecordReportError {
+pub(crate) fn unavailable(error: &dyn std::fmt::Display) -> RecordReportError {
     RecordReportError::Unavailable(error.to_string())
 }
 
-fn wait(
+pub(crate) fn wait(
     pending: Result<crate::Pending<crate::ElzevirHandler>, SubmitError>,
 ) -> Result<(), RecordReportError> {
     let pending = pending.map_err(|error| match error {

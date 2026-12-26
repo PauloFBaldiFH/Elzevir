@@ -148,6 +148,7 @@ mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod opac_discharges;
+mod page_problems;
 mod patron_sections;
 mod record_reports;
 mod relation_map;
@@ -284,6 +285,7 @@ pub use opac_serial_alerts::{
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
+pub use page_problems::{OpacPageProblem, PageProblemRow, StaffPageProblems};
 pub use patron_batches::{
     PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
     PatronBatchSent, StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
@@ -765,6 +767,9 @@ struct Site {
     popular_page: AtomicBool,
     // Who enters the OPAC and what they do there (docs/specs/opac/closed-catalog.md).
     portal: RwLock<PortalOffers>,
+    // Whether the foot of the pages leads to the form of a problem in them
+    // (docs/specs/opac/page-problems.md, item 2).
+    page_problems: AtomicBool,
 }
 
 impl Site {
@@ -783,6 +788,7 @@ impl Site {
             public_lists: AtomicBool::default(),
             popular_page: AtomicBool::default(),
             portal: RwLock::default(),
+            page_problems: AtomicBool::default(),
         }
     }
 }
@@ -1075,6 +1081,17 @@ impl I18n {
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = offers;
         }
+    }
+
+    /// Whether the foot of the OPAC leads to the form of a problem in the page.
+    #[must_use]
+    pub fn page_problems(&self) -> bool {
+        self.site.page_problems.load(Ordering::Relaxed)
+    }
+
+    /// Leads the foot of the OPAC to that form from now on, or not.
+    pub fn set_page_problems(&self, offered: bool) {
+        self.site.page_problems.store(offered, Ordering::Relaxed);
     }
 
     /// The languages the OPAC offers now.

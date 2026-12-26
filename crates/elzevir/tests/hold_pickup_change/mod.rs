@@ -12,9 +12,12 @@ use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
 use super::*;
 
 mod loan_notes;
+mod next_shelf;
+mod page_problems;
 mod policy_consent;
 mod popular_titles;
 mod record_reports;
+mod search_feed;
 
 const ACCOUNT: &str = "/conta";
 const HOLDS: &str = "/api/v1/patron/holds";

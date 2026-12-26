@@ -235,6 +235,7 @@ fn dispatch(
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
         WriteCommand::MissedSearches(command) => crate::missed_searches::apply(tx, command),
         WriteCommand::RecordReports(command) => crate::record_reports::apply(tx, command),
+        WriteCommand::PageProblems(command) => crate::page_problems::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),

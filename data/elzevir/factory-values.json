@@ -7,6 +7,7 @@
     "catalog.portal.missed_search_days": "180",
     "catalog.portal.next_shelf": "shown,branch,location,collection",
     "catalog.portal.opac_on_order": false,
+    "catalog.portal.page_problems": "nobody",
     "catalog.portal.popular_titles": false,
     "catalog.portal.record_reports": "nobody",
     "circulation.account_messages.password_change_email": true,
