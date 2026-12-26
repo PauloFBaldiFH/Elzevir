@@ -13,8 +13,9 @@ mod response;
 mod server;
 mod text;
 
-pub use channel::{Channel, Encoding, Received, Terminator, Version};
+pub use channel::{Channel, Received, Version};
 pub use checksum::{checksum, verify_checksum};
+pub use elzevir_app::sip_terminals::{Encoding, Terminator};
 pub use frame::{FrameTooLong, Framer, MAX_MESSAGE_BYTES, clean};
 pub use request::{
     BlockPatron, Checkin, Checkout, EndPatronSession, FeePaid, Hold, ItemInformation,
@@ -29,4 +30,4 @@ pub use response::{
     PatronStatusResponse, RenewAllResponse, RenewRefused, RenewResponse, Renewed, RenewedAll,
     Response, SUPPORTED_MESSAGES, Summary,
 };
-pub use server::{Desk, SipEvent, Terminal, serve};
+pub use server::{Desk, SipEvent, serve};

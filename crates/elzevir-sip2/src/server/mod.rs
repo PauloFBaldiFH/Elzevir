@@ -14,11 +14,12 @@ use elzevir_app::patron_account::PatronAccounts;
 use elzevir_app::patrons::PatronDesk;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_app::self_check::SelfCheck;
-use elzevir_app::staff::{Permission, StaffDirectory, StaffIdentity};
+use elzevir_app::sip_terminals::{SipTerminal, SipTerminals, TerminalId, TerminalWays, Terminator};
+use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffIdentity};
 use elzevir_domain::catalog::BranchId;
 use jiff::Zoned;
 
-use crate::channel::{Channel, Encoding, Received, Terminator};
+use crate::channel::{Channel, Received};
 use crate::frame::Framer;
 use crate::request::{Login, Request};
 use crate::response::{AcsStatus, EndSessionResponse, Response};
@@ -28,23 +29,34 @@ mod hold;
 mod patron;
 mod payment;
 
-/// A terminal allowed to sign in.
+/// The terminal of a connection, as the register had it when it signed in.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Terminal {
+pub(crate) struct Terminal {
+    /// Which terminal it is.
+    id: TerminalId,
+    /// The version it was at.
+    row_version: i64,
     /// The staff login it signs in with.
-    pub login: String,
+    pub(crate) login: String,
     /// The branch of its desk.
-    pub unit: BranchId,
+    pub(crate) unit: BranchId,
     /// The branch's name: the institution of its responses.
-    pub institution: String,
-    /// How its responses end.
-    pub terminator: Terminator,
-    /// How its responses become bytes.
-    pub encoding: Encoding,
-    /// Whether it takes more than the patron owes, which stays as their credit.
-    pub keeps_excess: bool,
-    /// The way of paying that forgives the debt in place of paying it, if any.
-    pub writeoff_type: Option<String>,
+    pub(crate) institution: String,
+    /// How its responses end and become bytes, and how it takes payments.
+    pub(crate) ways: TerminalWays,
+}
+
+impl From<SipTerminal> for Terminal {
+    fn from(terminal: SipTerminal) -> Self {
+        Self {
+            id: terminal.id,
+            row_version: terminal.row_version,
+            login: terminal.login,
+            unit: terminal.entry.branch,
+            institution: terminal.branch_name,
+            ways: terminal.entry.ways,
+        }
+    }
 }
 
 /// One message a terminal sent, for the log: no passwords, cards or barcodes.
@@ -75,8 +87,8 @@ pub struct Desk {
     pub policy: Arc<dyn CirculationPolicies>,
     /// The currency of `BH`.
     pub currency: Option<String>,
-    /// The terminals allowed to sign in.
-    pub terminals: Vec<Terminal>,
+    /// The register of the terminals allowed to sign in.
+    pub terminals: Arc<dyn SipTerminals>,
     /// Now, in the library's time zone.
     pub clock: Arc<dyn Fn() -> Zoned + Send + Sync>,
     /// Where each message goes in the log.
@@ -93,8 +105,10 @@ impl Desk {
 /// The staff identity and terminal of a connection that signed in.
 pub(crate) struct Session<'desk> {
     pub(crate) desk: &'desk Desk,
-    pub(crate) terminal: &'desk Terminal,
+    pub(crate) terminal: Terminal,
     pub(crate) staff: StaffIdentity,
+    /// The hash of the password it signed in with: another one ends the session.
+    password_hash: String,
 }
 
 /// Storage failed: the server answers `96`.
@@ -141,10 +155,30 @@ fn answer<'desk>(
     desk: &'desk Desk,
 ) -> Option<Vec<u8>> {
     let code = String::from_utf8_lossy(message.get(..2).unwrap_or(message)).into_owned();
-    let Some(signed_in) = session.as_ref() else {
+    let Some(before) = session.as_ref() else {
         return sign_in(message, channel, session, desk, code);
     };
-    let terminal = Some(signed_in.terminal.login.clone());
+    let terminal = Some(before.terminal.login.clone());
+    let signed_in = match still_in(before) {
+        Ok(Some(now)) => &*session.insert(now),
+        // What the terminal signed in with no longer stands: it signs in again.
+        Ok(None) => {
+            (desk.log)(SipEvent {
+                terminal,
+                message: code,
+                outcome: "closed",
+            });
+            return None;
+        }
+        Err(Unavailable) => {
+            (desk.log)(SipEvent {
+                terminal,
+                message: code,
+                outcome: "unavailable",
+            });
+            return Some(channel.ask_again());
+        }
+    };
     let request = match channel.receive(message) {
         Received::Reply(bytes) => return Some(bytes),
         Received::Request(request) => *request,
@@ -192,9 +226,9 @@ fn sign_in<'desk>(
     };
     let signed = check_login(&login, desk);
     let ok = signed.is_some();
-    if let Some(terminal) = signed.as_ref().map(|session| session.terminal) {
-        channel.set_terminator(terminal.terminator);
-        channel.set_encoding(terminal.encoding);
+    if let Some(terminal) = signed.as_ref().map(|session| &session.terminal) {
+        channel.set_terminator(terminal.ways.terminator);
+        channel.set_encoding(terminal.ways.encoding);
     }
     (desk.log)(SipEvent {
         terminal: signed
@@ -219,21 +253,48 @@ fn check_login<'desk>(login: &Login, desk: &'desk Desk) -> Option<Session<'desk>
         return None;
     }
     let user = login.user.as_deref()?;
-    let terminal = desk
-        .terminals
-        .iter()
-        .find(|terminal| terminal.login == user)?;
-    let staff = desk
-        .identities()
+    let terminal = desk.terminals.terminal_of(user).ok().flatten()?;
+    // Read before the password is checked: one changed in between ends the session.
+    let account = desk.staff.by_login(user).ok().flatten()?;
+    desk.identities()
         .staff(Proof::Password {
             name: user,
             password: login.password.as_deref().unwrap_or_default(),
         })
         .ok()?;
-    staff.can(Permission::OperateDesk).then_some(Session {
+    admitted(desk, account, terminal)
+}
+
+/// The session of a terminal turned on whose account may operate the desk.
+fn admitted(desk: &Desk, account: StaffAccount, terminal: SipTerminal) -> Option<Session<'_>> {
+    let password_hash = account.password_hash.clone();
+    let staff = account.admitted().ok()?;
+    (terminal.entry.active && staff.can(Permission::OperateDesk)).then(|| Session {
         desk,
-        terminal,
+        terminal: terminal.into(),
         staff,
+        password_hash,
+    })
+}
+
+/// `session` as the register and the accounts are now; `None` when the terminal must sign in
+/// again: its password changed, its account was disabled or may not operate the desk any
+/// more, or somebody changed the terminal, turned it off or took it away (spec, item 39).
+fn still_in<'desk>(session: &Session<'desk>) -> Result<Option<Session<'desk>>, Unavailable> {
+    let (desk, was) = (session.desk, &session.terminal);
+    let account = desk.staff.by_login(&was.login).map_err(|_| Unavailable)?;
+    let terminal = desk
+        .terminals
+        .terminal_of(&was.login)
+        .map_err(|_| Unavailable)?;
+    Ok(match (account, terminal) {
+        (Some(account), Some(terminal))
+            if account.password_hash == session.password_hash
+                && (terminal.id, terminal.row_version) == (was.id, was.row_version) =>
+        {
+            admitted(desk, account, terminal)
+        }
+        _ => None,
     })
 }
 

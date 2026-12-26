@@ -1677,7 +1677,7 @@ pub(crate) fn add_account_services_columns(connection: &Connection) -> rusqlite:
     )
 }
 
-/// The choices about receipts (migration 402; policy-choices.md, items 91 to 93), empty at
+/// The choices about receipts (migration 403; policy-choices.md, items 91 to 93), empty at
 /// first.
 const RECEIPT_COLUMNS: [(&str, &str); 3] = [
     (
@@ -1697,7 +1697,7 @@ const RECEIPT_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 402: adds the columns of the choices above.
+/// Migration 403: adds the columns of the choices above.
 pub(crate) fn add_receipt_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RECEIPT_COLUMNS)
 }

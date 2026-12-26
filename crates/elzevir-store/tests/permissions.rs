@@ -36,6 +36,7 @@ use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
 use elzevir_app::record_bin::{Restore, RestoredItems};
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
+use elzevir_app::sip_terminals::{TerminalCommand, TerminalId};
 use elzevir_app::source_servers::{ServerCommand, ServerId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
@@ -294,6 +295,15 @@ fn servers_command() -> WriteCommand {
     })
 }
 
+fn terminals_command() -> WriteCommand {
+    WriteCommand::SipTerminals(TerminalCommand::Remove {
+        id: TerminalId(1),
+        row_version: 1,
+        name: "Entrada".to_owned(),
+        staff: StaffId(1),
+    })
+}
+
 /// The first choice of the privacy policy, back to its default.
 fn privacy_choice() -> WriteCommand {
     WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
@@ -368,6 +378,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             row_version: 1,
         }),
         Permission::CatalogServers => servers_command(),
+        Permission::SelfCheckTerminals => terminals_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::Tasks => task_command(&at),
         Permission::CirculationPolicy => rules(&["issuelength"]),
@@ -704,6 +715,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
         Permission::CatalogServers,
+        Permission::SelfCheckTerminals,
         Permission::OpacAppearance,
         Permission::StaffAccounts,
         Permission::Cataloguing,

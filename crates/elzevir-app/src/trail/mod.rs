@@ -15,6 +15,7 @@ use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
 use crate::reports::delivery::Outcome;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
+use crate::sip_terminals::{TerminalCommand, TerminalEntry};
 
 mod records;
 mod servers;
@@ -585,6 +586,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
         WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
+        WriteCommand::SipTerminals(command) => {
+            terminal_line(&entry.kind, command).unwrap_or_else(|| done(None))
+        }
         WriteCommand::Catalog(crate::catalog::CatalogCommand::KeepNumbers(marks)) => What::Turned {
             kind: entry.kind.clone(),
             on: marks.keep,
@@ -666,6 +670,24 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
         }
         _ => None,
     }
+}
+
+/// The line of a change of a self-check terminal, with its name; `None` for those the file
+/// brought.
+fn terminal_line(kind: &str, command: &TerminalCommand) -> Option<What> {
+    let (TerminalCommand::Add(TerminalEntry { name, .. })
+    | TerminalCommand::Change {
+        entry: TerminalEntry { name, .. },
+        ..
+    }
+    | TerminalCommand::Remove { name, .. }) = command
+    else {
+        return None;
+    };
+    Some(What::Named {
+        kind: kind.to_owned(),
+        name: name.trim().to_owned(),
+    })
 }
 
 /// The line of a change of the sets offered for harvest; `None` for what the server reads.

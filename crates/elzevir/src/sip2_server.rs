@@ -10,8 +10,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use elzevir_app::catalog::CatalogReader;
-use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
+use elzevir_app::sip_terminals::{
+    Encoding, FileEntered, FiledTerminal, LeftOut, SipTerminals, TerminalCommand, TerminalOutput,
+    TerminalWays, Terminator, is_payment_type,
+};
+use elzevir_sip2::{Desk, SipEvent, serve};
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
@@ -55,18 +58,8 @@ pub(crate) struct Sip2Settings {
     pub(crate) listen: SocketAddr,
     pub(crate) timeout: Duration,
     pub(crate) currency: Option<String>,
-    pub(crate) terminals: Vec<TerminalSettings>,
-}
-
-/// A terminal, with its branch still by name.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct TerminalSettings {
-    pub(crate) login: String,
-    pub(crate) unit: String,
-    pub(crate) terminator: Terminator,
-    pub(crate) encoding: Encoding,
-    pub(crate) keeps_excess: bool,
-    pub(crate) writeoff_type: Option<String>,
+    /// The terminals the file still names, which enter the register once (spec, item 36).
+    pub(crate) terminals: Vec<FiledTerminal>,
 }
 
 impl Sip2Section {
@@ -86,52 +79,15 @@ impl Sip2Section {
         {
             return Err("currency has one to three letters".to_owned());
         }
-        let mut terminals: Vec<TerminalSettings> = Vec::with_capacity(self.terminals.len());
+        let mut terminals: Vec<FiledTerminal> = Vec::with_capacity(self.terminals.len());
         for (index, terminal) in self.terminals.iter().enumerate() {
-            let terminator = match terminal.terminator.as_deref() {
-                None | Some("crlf") => Terminator::CrLf,
-                Some("cr") => Terminator::Cr,
-                Some(other) => {
-                    return Err(format!(
-                        "terminals[{index}]: terminator {other:?} is cr or crlf"
-                    ));
-                }
-            };
-            // Koha writes Latin-1 when the account sets no `encoding` (spec, item 16).
-            let encoding = match terminal.encoding.as_deref() {
-                None | Some("latin-1") => Encoding::Latin1,
-                Some("utf-8") => Encoding::Utf8,
-                Some(other) => {
-                    return Err(format!(
-                        "terminals[{index}]: encoding {other:?} is latin-1 or utf-8"
-                    ));
-                }
-            };
-            if terminal.login.trim().is_empty() || terminal.unit.trim().is_empty() {
-                return Err(format!("terminals[{index}]: login and unit are required"));
-            }
+            let terminal = terminal
+                .filed()
+                .map_err(|error| format!("terminals[{index}]: {error}"))?;
             if terminals.iter().any(|seen| seen.login == terminal.login) {
-                return Err(format!(
-                    "terminals[{index}]: the login {} is repeated",
-                    terminal.login
-                ));
+                return Err(format!("terminals[{index}]: login is repeated"));
             }
-            if let Some(code) = &terminal.writeoff_type
-                && (code.len() != 2 || !code.bytes().all(|byte| byte.is_ascii_digit()))
-            {
-                return Err(format!(
-                    "terminals[{index}]: writeoff_type {code:?} has two digits"
-                ));
-            }
-            terminals.push(TerminalSettings {
-                login: terminal.login.clone(),
-                unit: terminal.unit.trim().to_owned(),
-                terminator,
-                encoding,
-                // Koha takes the excess unless the account has `disallow_overpayment`.
-                keeps_excess: terminal.overpayment.unwrap_or(true),
-                writeoff_type: terminal.writeoff_type.clone(),
-            });
+            terminals.push(terminal);
         }
         Ok(Sip2Settings {
             listen,
@@ -140,6 +96,76 @@ impl Sip2Section {
             terminals,
         })
     }
+}
+
+impl TerminalSection {
+    /// The terminal the section names, or what is wrong with it.
+    fn filed(&self) -> Result<FiledTerminal, String> {
+        let known = TerminalWays::default();
+        let terminator = match self.terminator.as_deref() {
+            None => known.terminator,
+            Some(name) => Terminator::from_name(name)
+                .ok_or_else(|| format!("terminator {name:?} is cr or crlf"))?,
+        };
+        // Koha writes Latin-1 when the account sets no `encoding` (spec, item 16a).
+        let encoding = match self.encoding.as_deref() {
+            None => known.encoding,
+            Some(name) => Encoding::from_name(name)
+                .ok_or_else(|| format!("encoding {name:?} is latin-1 or utf-8"))?,
+        };
+        if self.login.trim().is_empty() || self.unit.trim().is_empty() {
+            return Err("login and unit are required".to_owned());
+        }
+        if let Some(code) = &self.writeoff_type
+            && !is_payment_type(code)
+        {
+            return Err(format!("writeoff_type {code:?} has two digits"));
+        }
+        Ok(FiledTerminal {
+            login: self.login.clone(),
+            branch: self.unit.trim().to_owned(),
+            ways: TerminalWays {
+                terminator,
+                encoding,
+                keeps_excess: self.overpayment.unwrap_or(known.keeps_excess),
+                writeoff_type: self.writeoff_type.clone(),
+            },
+        })
+    }
+}
+
+/// Brings the terminals of the file into the register, once, and says what came of them.
+fn enter(terminals: &[FiledTerminal], store: &dyn SipTerminals) -> Result<(), String> {
+    if terminals.is_empty() {
+        return Ok(());
+    }
+    let command = TerminalCommand::EnterFromFile(terminals.to_vec());
+    let done = store
+        .change_terminals(None, command)
+        .map_err(|error| format!("sip2: the terminals of the file: {error}"))?;
+    if let TerminalOutput::Entered(Some(entered)) = done {
+        println!("{}", summary(&entered));
+    }
+    Ok(())
+}
+
+/// What came of the terminals of the file, for who starts the server.
+fn summary(entered: &FileEntered) -> String {
+    let mut lines = vec![format!(
+        "SIP2: {} terminals of elzevir.toml are in the register now; the file is not read for \
+         them again",
+        entered.entered.len()
+    )];
+    for (login, why) in &entered.left_out {
+        let why = match why {
+            LeftOut::UnknownAccount => "no staff account has this login",
+            LeftOut::AccountTaken => "its account is of another terminal",
+            LeftOut::UnknownBranch => "no branch has the name in its unit",
+            LeftOut::Refused => "it cannot be kept as it is written",
+        };
+        lines.push(format!("SIP2: terminal {login} was left out: {why}"));
+    }
+    lines.join("\n")
 }
 
 /// A running listener; [`Listener::stop`] ends it and its connections.
@@ -187,23 +213,7 @@ pub(crate) fn start(
     time_zone: TimeZone,
     instance: &str,
 ) -> Result<(Listener, SocketAddr), String> {
-    let branches = store.codes().map_err(|e| e.to_string())?.branches;
-    let mut terminals = Vec::with_capacity(settings.terminals.len());
-    for terminal in &settings.terminals {
-        let branch = branches
-            .iter()
-            .find(|branch| branch.name == terminal.unit)
-            .ok_or_else(|| format!("sip2: no unit is named {}", terminal.unit))?;
-        terminals.push(Terminal {
-            login: terminal.login.clone(),
-            unit: branch.id,
-            institution: branch.name.clone(),
-            terminator: terminal.terminator,
-            encoding: terminal.encoding,
-            keeps_excess: terminal.keeps_excess,
-            writeoff_type: terminal.writeoff_type.clone(),
-        });
-    }
+    enter(&settings.terminals, store.as_ref())?;
     let instance = instance.to_owned();
     let desk = Desk {
         staff: Arc::clone(store) as _,
@@ -213,7 +223,7 @@ pub(crate) fn start(
         self_check: Arc::clone(store) as _,
         policy: Arc::clone(store) as _,
         currency: settings.currency.clone(),
-        terminals,
+        terminals: Arc::clone(store) as _,
         clock: Arc::new(move || jiff::Timestamp::now().to_zoned(time_zone.clone())),
         log: Arc::new(move |event: SipEvent| {
             logging::sip2_message(
@@ -362,23 +372,40 @@ mod tests {
         assert_eq!(
             read.terminals,
             [
-                TerminalSettings {
+                FiledTerminal {
                     login: "term1".to_owned(),
-                    unit: "Central".to_owned(),
-                    terminator: Terminator::CrLf,
-                    encoding: Encoding::Latin1,
-                    keeps_excess: true,
-                    writeoff_type: None,
+                    branch: "Central".to_owned(),
+                    ways: TerminalWays {
+                        terminator: Terminator::CrLf,
+                        encoding: Encoding::Latin1,
+                        keeps_excess: true,
+                        writeoff_type: None
+                    }
                 },
-                TerminalSettings {
+                FiledTerminal {
                     login: "term2".to_owned(),
-                    unit: "Anexo".to_owned(),
-                    terminator: Terminator::Cr,
-                    encoding: Encoding::Utf8,
-                    keeps_excess: false,
-                    writeoff_type: Some("06".to_owned()),
+                    branch: "Anexo".to_owned(),
+                    ways: TerminalWays {
+                        terminator: Terminator::Cr,
+                        encoding: Encoding::Utf8,
+                        keeps_excess: false,
+                        writeoff_type: Some("06".to_owned())
+                    }
                 },
             ]
+        );
+    }
+
+    #[test]
+    fn who_starts_the_server_is_told_which_terminals_of_the_file_were_left_out() {
+        let entered = FileEntered {
+            entered: vec![elzevir_app::sip_terminals::TerminalId(1)],
+            left_out: vec![("old".to_owned(), LeftOut::UnknownAccount)],
+        };
+        assert_eq!(
+            summary(&entered),
+            "SIP2: 1 terminals of elzevir.toml are in the register now; the file is not read for \
+             them again\nSIP2: terminal old was left out: no staff account has this login"
         );
     }
 
