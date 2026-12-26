@@ -788,6 +788,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
         ChoiceKey::PublicCatalog => boolean(policies.opac.public_catalog()),
+        ChoiceKey::PublicReadingLists => boolean(policies.opac.public_reading_lists()),
+        ChoiceKey::ReadingListInstructors => boolean(policies.opac.reading_list_instructors()),
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),

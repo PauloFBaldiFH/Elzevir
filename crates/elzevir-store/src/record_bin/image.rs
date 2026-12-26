@@ -26,6 +26,7 @@ use super::entity;
 use crate::StoreError;
 use crate::cached::CachedStatements;
 use crate::catalog::{ReadFailure, name_parts_of_column, subdivisions_of_column, work_relations};
+use crate::courses::lists::{Of, pointing};
 use crate::statements::read_description;
 
 /// The rows of `sql` for `id`, each read by `read`.
@@ -109,6 +110,7 @@ pub(super) fn work(connection: &Connection, id: WorkId) -> Result<WorkImage, Rea
                 relations: Vec::new(),
                 description: elzevir_domain::statement::Description::default(),
                 saved_lists: Vec::new(),
+                reading_entries: Vec::new(),
             })
         },
     )?;
@@ -127,6 +129,7 @@ pub(super) fn work(connection: &Connection, id: WorkId) -> Result<WorkImage, Rea
         .collect();
     image.description = read_description(connection, entity(EntityKind::Work, id.0))?;
     image.saved_lists = saved_lists(connection, &format!("w{}", id.0))?;
+    image.reading_entries = pointing(connection, &Of::Work(id.0))?;
     Ok(image)
 }
 
@@ -291,6 +294,7 @@ pub(super) fn described_instance(
                 cover_search: None,
                 lists: Vec::new(),
                 suggestions: Vec::new(),
+                reading_entries: Vec::new(),
             })
         },
     )?;
@@ -331,6 +335,7 @@ pub(super) fn instance(
             })
         },
     )?;
+    image.reading_entries = pointing(connection, &Of::Instance(id.0))?;
     Ok(image)
 }
 

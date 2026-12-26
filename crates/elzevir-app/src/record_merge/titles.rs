@@ -282,6 +282,9 @@ pub struct WorkManifest {
     pub named: Vec<NamedBy>,
     /// The places in saved lists.
     pub lists: ListPlaces,
+    /// The entries of reading lists. A merge made before they existed moved none.
+    #[serde(default)]
+    pub reading_entries: Vec<i64>,
 }
 
 /// What the merge of two Hubs changed, kept to undo it.

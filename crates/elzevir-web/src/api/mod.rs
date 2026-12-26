@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::catalog::{CodeLists, ItemNotes, ItemView, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
-use elzevir_app::opac::{self, Missing, RecordPage, ResultsPage};
+use elzevir_app::opac::{self, Missing, RecordPage, ResultRow, ResultsPage};
 use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, ItemId, NoteKind, SubjectKind, WorkRelationKind,
@@ -27,6 +27,7 @@ use crate::AppState;
 mod any_edition;
 mod hosts;
 mod patron;
+mod reading_lists;
 pub(crate) use patron::{bearer, bearer_text, unauthorized};
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
@@ -73,7 +74,9 @@ const MAX_BODY: usize = 4 * 1024;
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 19] = [
+const OPERATIONS: [(&str, &str); 21] = [
+    (reading_lists::LISTS, "get"),
+    (reading_lists::LIST, "get"),
     (REPORT_PATH, "get"),
     (NOTE_PATH, "put"),
     (OPENAPI_PATH, "get"),
@@ -101,6 +104,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(OPENAPI_PATH, get(openapi))
         .route(SEARCH_PATH, get(search))
         .route(INSTANCE_PATH, get(instance))
+        .merge(reading_lists::routes())
         .route(REPORT_PATH, get(crate::report_studio::by_address))
         .route(TOKENS_PATH, post(patron::issue))
         .route(CURRENT_TOKEN_PATH, delete(patron::revoke))
@@ -127,8 +131,12 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/v1/{*rest}", axum::routing::any(unknown))
 }
 
-async fn unknown() -> Response {
-    error(StatusCode::NOT_FOUND, "not_found")
+/// The answer to an address the API does not have, which the ones of a module that is off
+/// give too (docs/specs/operations/modules.md, item 9). It is not kept: the module may come
+/// back.
+pub(crate) async fn unknown() -> Response {
+    let absent = error(StatusCode::NOT_FOUND, "not_found");
+    ([(header::CACHE_CONTROL, "no-store")], absent).into_response()
 }
 
 /// An error as the API tells it: `{"error": code}`.
@@ -179,28 +187,28 @@ struct ResultJson {
     available: u32,
 }
 
+impl From<ResultRow> for ResultJson {
+    fn from(row: ResultRow) -> Self {
+        let (content, carrier) = material(row.hit.material);
+        Self {
+            instance: row.hit.instance.0,
+            work: row.hit.work.0,
+            hub: row.hit.hub.map(|hub| hub.0),
+            title: row.hit.title,
+            contributor: row.hit.main_contributor,
+            date: row.hit.date,
+            call_number: row.hit.call_number,
+            content,
+            carrier,
+            items: row.items,
+            available: row.available,
+        }
+    }
+}
+
 impl From<ResultsPage> for SearchJson {
     fn from(page: ResultsPage) -> Self {
-        let results = page
-            .rows
-            .into_iter()
-            .map(|row| {
-                let (content, carrier) = material(row.hit.material);
-                ResultJson {
-                    instance: row.hit.instance.0,
-                    work: row.hit.work.0,
-                    hub: row.hit.hub.map(|hub| hub.0),
-                    title: row.hit.title,
-                    contributor: row.hit.main_contributor,
-                    date: row.hit.date,
-                    call_number: row.hit.call_number,
-                    content,
-                    carrier,
-                    items: row.items,
-                    available: row.available,
-                }
-            })
-            .collect();
+        let results = page.rows.into_iter().map(ResultJson::from).collect();
         Self {
             query: page.query,
             total: page.total,

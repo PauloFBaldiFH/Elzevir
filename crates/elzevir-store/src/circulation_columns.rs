@@ -1912,3 +1912,23 @@ pub(crate) fn add_missing_to(
     }
     Ok(())
 }
+
+/// Who sees the reading lists and whether they say who teaches (migration 419;
+/// docs/specs/circulation/course-reserves.md, item 26c), empty at first.
+const READING_LIST_COLUMNS: [(&str, &str); 2] = [
+    (
+        "public_reading_lists",
+        "ALTER TABLE opac_account_settings ADD COLUMN public_reading_lists INTEGER
+         CHECK (public_reading_lists IN (0, 1))",
+    ),
+    (
+        "reading_list_instructors",
+        "ALTER TABLE opac_account_settings ADD COLUMN reading_list_instructors INTEGER
+         CHECK (reading_list_instructors IN (0, 1))",
+    ),
+];
+
+/// Migration 419: adds the columns of the choices above.
+pub(crate) fn add_reading_list_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "opac_account_settings", &READING_LIST_COLUMNS)
+}

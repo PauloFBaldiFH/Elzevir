@@ -476,6 +476,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
         ChoiceKey::Maintenance => rows.opac.maintenance.is_some(),
         ChoiceKey::PublicCatalog => rows.opac.public_catalog.is_some(),
+        ChoiceKey::PublicReadingLists => rows.opac.public_reading_lists.is_some(),
+        ChoiceKey::ReadingListInstructors => rows.opac.reading_list_instructors.is_some(),
         ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
         ChoiceKey::Renewals => rows.opac.renewals.is_some(),
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),

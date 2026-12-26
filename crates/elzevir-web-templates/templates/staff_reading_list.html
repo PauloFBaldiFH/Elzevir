@@ -1,0 +1,49 @@
+{# The reading list of a period (docs/specs/circulation/course-reserves.md, items 25 to 25e). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("reading-list-title") }} · {{ title }}{% endblock %}
+{% block content %}
+<div class="registries courses reading-list">
+<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a> · <a href="{{ items_url }}">{{ t.get("reading-list-go-items") }}</a></p>
+<h1 tabindex="-1"{% if !keeps %} autofocus{% endif %}>{{ t.get("reading-list-title") }}: {{ title }}</h1>
+<p class="muted">{{ state }}. {{ t.get("reading-list-hint") }}</p>
+{% if let Some(changing) = changing %}
+<section aria-labelledby="entry-changing"><h2 id="entry-changing">{{ t.get_with("reading-list-changing", "title", changing.title) }}</h2>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<form method="post" action="{{ url }}" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="titulo" value="{{ changing.id }}">
+  {% let typed = changing.typed %}{% include "reading_list_choices.html" %}
+  <label>{{ t.get("courses-public-note") }} <textarea name="nota_publica" rows="2" maxlength="1000" autofocus>{{ typed.public_note }}</textarea></label>
+  <label>{{ t.get("courses-staff-note") }} <textarea name="nota_equipe" rows="2" maxlength="1000">{{ typed.staff_note }}</textarea></label>
+  <label>{{ t.get("reading-list-another") }} <input type="text" name="codigo" maxlength="64" autocomplete="off" value="{{ typed.code }}"></label>
+  <p class="form-hint">{{ t.get("reading-list-another-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="mudar">{{ t.get("courses-save") }}</button> <a href="{{ url }}">{{ t.get("courses-cancel") }}</a></div>
+</form></section>
+{% else %}
+{% if keeps %}<form method="post" action="{{ url }}" class="course-aside">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="pull-filter">{% include "reading_list_choices.html" %}</div>
+  <div class="checkout-box">
+  <label for="entry-code">{{ t.get("reading-list-code") }}</label>
+  <input type="text" id="entry-code" name="codigo" maxlength="64" autocomplete="off" autofocus data-scan>
+  <button type="submit" name="acao" value="adicionar">{{ t.get("reading-list-add") }}</button>
+  </div>
+  <details{% if !typed.text.is_empty() %} open{% endif %}><summary>{{ t.get("reading-list-add-text") }}</summary>
+  <label for="entry-text">{{ t.get("reading-list-text") }}</label>
+  <textarea id="entry-text" name="texto" rows="2" maxlength="1000">{{ typed.text }}</textarea>
+  <p class="form-hint">{{ t.get("reading-list-text-hint") }}</p>
+  <button type="submit" name="acao" value="escrever">{{ t.get("reading-list-add") }}</button></details>
+</form>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% endif %}
+<p class="muted">{{ total }}</p>
+{% for (kind, rows) in kinds %}
+<h2>{{ kind }}</h2>
+{% if rows.is_empty() %}<p class="muted">{{ t.get("reading-list-none") }}</p>{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("courses-item-title") }}</th><th scope="col">{{ t.get("reading-list-asks") }}</th>{% if keeps %}<th scope="col">{{ t.get("courses-item-actions") }}</th>{% endif %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row">{% if let Some(href) = row.href %}<a href="{{ href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}{% if row.repeated %} <strong>{{ t.get("reading-list-repeated") }}</strong>{% endif %}{% if !row.public_note.is_empty() %}<div class="muted">{{ t.get("courses-public-note") }}: {{ row.public_note }}</div>{% endif %}{% if !row.staff_note.is_empty() %}<div class="muted">{{ t.get("courses-staff-note") }}: {{ row.staff_note }}</div>{% endif %}</th><td>{{ row.asks }}{% if let Some(items) = row.items %}<div class="muted">{{ items }}</div>{% endif %}</td>{% if keeps %}<td><form method="post" action="{{ url }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="titulo" value="{{ row.id }}">{% if row.up %}<button type="submit" name="acao" value="subir" class="quiet" aria-label="{{ t.get("reading-list-up") }}: {{ row.title }}">{{ t.get("reading-list-up") }}</button>{% endif %}{% if row.down %}<button type="submit" name="acao" value="descer" class="quiet" aria-label="{{ t.get("reading-list-down") }}: {{ row.title }}">{{ t.get("reading-list-down") }}</button>{% endif %} <a href="{{ row.edit }}" aria-label="{{ t.get("reading-list-change") }}: {{ row.title }}">{{ t.get("reading-list-change") }}</a> <button type="submit" name="acao" value="remover" class="quiet" aria-label="{{ t.get("reading-list-remove") }}: {{ row.title }}">{{ t.get("reading-list-remove") }}</button></form></td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% endfor %}
+</div>
+{% endblock %}

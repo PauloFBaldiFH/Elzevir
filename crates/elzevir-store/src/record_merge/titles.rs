@@ -20,6 +20,7 @@ use super::{
     Checked, as_read, each, keep_manifest, name_kept, naming, open_batch, register, stopped,
 };
 use crate::cached::CachedStatements;
+use crate::courses::lists::{Of, repoint};
 use crate::editing::apply_work_change;
 use crate::instance_deletion::named_by;
 use crate::instance_move::{relating, take_hub, take_works};
@@ -72,6 +73,8 @@ pub(crate) fn merge_works(tx: &WriteTx<'_>, merge: &WorkMerge) -> Checked<Catalo
             params![absorbed.0, kept.0],
         )
         .map_err(StoreError::from)?;
+    let reading_entries =
+        repoint(connection, &Of::Work(absorbed.0), kept.0).map_err(StoreError::from)?;
     let related = relate_to_kept(tx, kept, absorbed)?;
     let named = name_kept(tx, work(kept), work(absorbed))?;
     let emptied = left_empty(
@@ -103,6 +106,7 @@ pub(crate) fn merge_works(tx: &WriteTx<'_>, merge: &WorkMerge) -> Checked<Catalo
         related,
         named,
         lists,
+        reading_entries,
     };
     keep_manifest(connection, batch, &manifest)?;
     let related = manifest.related.iter().map(|by| work(by.work));

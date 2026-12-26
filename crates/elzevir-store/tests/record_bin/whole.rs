@@ -170,6 +170,13 @@ const FATES: &[(&str, Fate)] = &[
         Image("SELECT * FROM record_list_entries WHERE instance_id = {instance}"),
     ),
     (
+        "course_entries",
+        Image(
+            "SELECT * FROM course_entries WHERE instance_id = {instance} OR work_id = {work}
+             ORDER BY id",
+        ),
+    ),
+    (
         "item_issues",
         Image("SELECT * FROM item_issues WHERE item_id IN {items} ORDER BY item_id"),
     ),

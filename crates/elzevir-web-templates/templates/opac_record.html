@@ -50,6 +50,10 @@
   </div>
   {% if let Some(family) = family %}{% include "opac_canvas.html" %}{% else %}{% include "opac_canvas_alone.html" %}{% endif %}
 </article>
+{% if !reading_lists.is_empty() %}<section class="record-items record-reading-lists" aria-labelledby="record-reading-lists-title">
+  <div class="record-items-head"><h2 id="record-reading-lists-title">{{ t.get("opac-record-reading-lists") }}</h2></div>
+  <ul>{% for (url, course) in reading_lists %}<li><a href="{{ url }}">{{ course }}</a></li>{% endfor %}</ul>
+</section>{% endif %}
 {% if !subscriptions.is_empty() %}<section class="record-items record-subscriptions" aria-labelledby="record-subscriptions-title">
   <div class="record-items-head">
   <h2 id="record-subscriptions-title">{{ t.get("opac-subscriptions") }}</h2>

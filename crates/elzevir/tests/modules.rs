@@ -187,7 +187,8 @@ fn built() -> Site {
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
-    .with_course_desk(Arc::clone(&store) as _);
+    .with_course_desk(Arc::clone(&store) as _)
+    .with_reading_lists(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
         app: router(state),
@@ -342,8 +343,15 @@ impl Site {
         if route.starts_with("/equipe/circulacao/caixa") {
             return route.replace("{register}", "1").replace("{session}", "1");
         }
-        if route.starts_with("/equipe/circulacao/cursos") {
-            return route.replace("{course}", "1").replace("{offering}", "1");
+        let of_courses = [
+            "/equipe/circulacao/cursos",
+            "/bibliografias",
+            "/api/v1/reading-lists",
+        ];
+        if of_courses.iter().any(|area| route.starts_with(area)) {
+            return ["{course}", "{offering}", "{instance}", "{id}"]
+                .iter()
+                .fold(route.to_owned(), |route, name| route.replace(name, "1"));
         }
         let hex = |id: u128| format!("{id:032x}");
         let address = route
@@ -373,6 +381,8 @@ fn never(address: &str) -> &'static str {
         "/equipe/modulo/never-existed"
     } else if address.starts_with("/equipe/") {
         "/equipe/never-existed"
+    } else if address.starts_with("/api/") {
+        "/api/v1/never-existed"
     } else {
         "/never-existed"
     }

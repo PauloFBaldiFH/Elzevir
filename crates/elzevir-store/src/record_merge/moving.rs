@@ -10,6 +10,7 @@ use rusqlite::{Connection, Params, params};
 
 use crate::StoreError;
 use crate::cached::CachedStatements;
+use crate::courses::lists::{Of, repoint};
 
 /// The numbers `sql` returns, in order.
 pub(super) fn numbers(
@@ -77,6 +78,7 @@ pub(super) fn to_kept(
                AND list_id NOT IN (SELECT list_id FROM record_list_entries WHERE instance_id = ?2)
              RETURNING id",
         )?,
+        reading_entries: repoint(connection, &Of::Instance(absorbed.0), kept.0)?,
         covers: moved(
             "UPDATE covers SET instance_id = ?2, position = position
                  + (SELECT coalesce(max(position), 0) FROM covers WHERE instance_id = ?2)
@@ -265,6 +267,10 @@ pub(super) fn to_absorbed(
             "UPDATE OR IGNORE record_list_entries SET instance_id = ?2
              WHERE id = ?3 AND instance_id = ?1",
             &moved.list_entries,
+        ),
+        (
+            "UPDATE course_entries SET instance_id = ?2 WHERE id = ?3 AND instance_id = ?1",
+            &moved.reading_entries,
         ),
     ] {
         for row in rows {

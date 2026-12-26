@@ -480,6 +480,17 @@ fn lists(connection: &Connection, contents: &Contents) -> Result<usize, StoreErr
                 .query_row(params![block.at.id], |row| row.get(0))?,
         };
         total += usize::try_from(count).unwrap_or_default();
+        // The titles that reading lists of courses ask for by this record
+        // (docs/specs/circulation/course-reserves.md, item 25e).
+        let asked = match block.at.entity {
+            EntityKind::Work => "SELECT count(*) FROM course_entries WHERE work_id = ?1",
+            EntityKind::Instance => "SELECT count(*) FROM course_entries WHERE instance_id = ?1",
+            EntityKind::Hub | EntityKind::Item => continue,
+        };
+        let asked: i64 = connection
+            .prepare_cached(asked)?
+            .query_row(params![block.at.id], |row| row.get(0))?;
+        total += usize::try_from(asked).unwrap_or_default();
     }
     Ok(total)
 }

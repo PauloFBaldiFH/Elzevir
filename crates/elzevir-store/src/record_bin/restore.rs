@@ -30,6 +30,7 @@ use crate::catalog::{
     exists, insert_identifiers, insert_links, insert_notes, link_languages, link_relations,
     optional_term, record_changed, refused, reindex,
 };
+use crate::courses::lists::{Of, point_back};
 use crate::shelf_rules::note_passing;
 use crate::statements::store_description;
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -473,6 +474,7 @@ fn restore_work(
         &work.saved_lists,
         &mut progress.unfits,
     )?;
+    point_back(connection, &Of::Work(id), &work.reading_entries).map_err(StoreError::from)?;
     leave_bin(connection, subject)?;
     progress.restored.works.push(work.id);
     Ok(())
@@ -817,6 +819,7 @@ fn rejoin(
             unfits.link(MissingLink::Suggestion);
         }
     }
+    point_back(connection, &Of::Instance(id), &instance.reading_entries)?;
     rejoin_order_lines(connection, instance.id)
 }
 
