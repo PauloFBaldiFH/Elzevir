@@ -7,8 +7,9 @@ use elzevir_app::sip_terminals::{
     TerminalCommand, TerminalEntry, TerminalError, TerminalId, TerminalOutput, TerminalRefusal,
     TerminalWays, Terminator,
 };
+use elzevir_app::sort_bins::KeptSortRule;
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, ItemId};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -59,6 +60,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &TerminalCommand) -> Result<Write
                 .map_err(storage)?;
             TerminalOutput::Removed
         }
+        TerminalCommand::SortRule(command) => crate::sort_bins::apply(db, command)?,
         TerminalCommand::EnterFromFile(terminals) => TerminalOutput::Entered(enter(db, terminals)?),
     };
     Ok(WriteOutput::SipTerminals(output))
@@ -287,6 +289,23 @@ impl SipTerminals for ElzevirStore {
                     .optional()
             })
             .map_err(|error: rusqlite::Error| unavailable(error))
+    }
+
+    fn sort_rules(&self) -> Result<Vec<KeptSortRule>, TerminalError> {
+        self.readers()
+            .read(crate::sort_bins::rules)
+            .map_err(unavailable)
+    }
+
+    fn sort_bin(
+        &self,
+        terminal: TerminalId,
+        branch: BranchId,
+        item: ItemId,
+    ) -> Result<Option<String>, TerminalError> {
+        self.readers()
+            .read(|c| crate::sort_bins::bin(c, (terminal, branch), item))
+            .map_err(unavailable)
     }
 
     fn change_terminals(

@@ -857,6 +857,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "SkipHoldTrapOnNotForLoanValue",
     "UpdateItemLocationOnCheckin",
     "UpdateItemLocationOnCheckout",
+    "SIP2SortBinMapping",
     "AllowHoldPolicyOverride",
     "ItemsDeniedRenewal",
     "IndependentBranches",

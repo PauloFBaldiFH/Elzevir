@@ -498,6 +498,92 @@ fn the_connection_is_secure_when_the_library_has_a_certificate() {
     assert!(!heard.starts_with(b"94"), "{heard:?}");
 }
 
+/// The bins of a sorter: a rule is written, refused, raised and deleted, each time saying so.
+#[test]
+fn the_bins_of_a_sorter_are_kept_on_the_screen() {
+    const BINS: &str = "/equipe/admin/autoatendimento/separacao";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::at(address, "chefe");
+    let new = format!("{BINS}/nova");
+    assert!(desk.get(LIST).contains(&format!("href=\"{BINS}\"")));
+    let page = desk.get(BINS);
+    assert!(page.contains("No rules yet"), "{page}");
+    let page = desk.get(&new);
+    assert!(page.contains(">Terminals of Central<"), "{page}");
+
+    let rule = |bin: &str, from: &str, to: &str| {
+        format!(
+            "alvo=f1&caixa={bin}&politica-e=sim&politica=&colecao-e=sim&colecao=&local-e=sim\
+             &local=&filial-e=nao&filial=&de={from}&de-inclui=sim&ate={to}&acao=salvar"
+        )
+    };
+    for (typed, why) in [
+        (rule("1", "", ""), "the rule asks for nothing of the Item"),
+        (rule("1", "R 8", ""), "R 8 is not a class number"),
+        (rule("1", "400", "300"), "no class number is in this range"),
+        (rule("1%7C2", "300", ""), "without the | sign"),
+        (
+            rule("1", "300", "").replace("alvo=f1", "alvo="),
+            "choose the terminals",
+        ),
+    ] {
+        let page = desk.post(&new, &typed);
+        assert!(has_status(&page, 422), "{page}");
+        assert!(page.contains(why), "{why}: {page}");
+    }
+    let page = desk.post(&new, &rule("7", "R 8", ""));
+    for kept in [
+        "value=\"7\"",
+        "value=\"R 8\"",
+        "aria-invalid=\"true\" autofocus",
+    ] {
+        assert!(page.contains(kept), "{kept}: {page}");
+    }
+    assert!(has_status(&desk.post(&new, &rule("1", "300", "400")), 303));
+    let of_branch = rule("2", "", "").replace("&filial=&", "&filial=1&");
+    assert!(has_status(&desk.post(&new, &of_branch), 303));
+    let page = desk.get(&format!("{BINS}?feito=salvo"));
+    for part in [
+        "Rule saved.",
+        "2 rules",
+        "Class number from 300",
+        "Class number before 400",
+        "Branch the Item belongs to: any other than Central",
+        "Move up the rule 2, of bin 2",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    let second = format!("{BINS}/2");
+    let raised = desk.post(&second, "row_version=1&acao=subir");
+    assert!(raised.contains("?feito=subiu"), "{raised}");
+    assert!(desk.get(BINS).contains("Move up the rule 2, of bin 1"));
+    // The page of before the move no longer changes anything, and what was typed stays.
+    let stale = desk.post(&second, "row_version=1&acao=subir");
+    assert!(stale.contains("?feito=mudou"), "{stale}");
+    let changed = format!("{}&row_version=1", rule("5", "100", ""));
+    let conflict = desk.post(&second, &changed);
+    assert!(has_status(&conflict, 422), "{conflict}");
+    assert!(
+        conflict.contains("someone changed this rule meanwhile"),
+        "{conflict}"
+    );
+    assert!(conflict.contains("value=\"100\""), "{conflict}");
+    let removed = desk.post(&second, "row_version=2&acao=retirar");
+    assert!(removed.contains("?feito=retirado"), "{removed}");
+    assert!(
+        desk.post(&second, "row_version=2&acao=retirar")
+            .contains("?feito=sumiu")
+    );
+    let history = desk.get("/equipe/admin/autoatendimento/historico");
+    for part in ["“2” moved up", "“2” deleted", "“1” added"] {
+        assert!(history.contains(part), "{part}: {history}");
+    }
+    let other = Desk::at(address, "semfuncao");
+    assert!(has_status(&other.get(BINS), 403));
+}
+
 /// Files that cannot be used stop the server at the start, which says why and not the key.
 #[test]
 fn the_server_does_not_start_with_a_certificate_it_cannot_read() {

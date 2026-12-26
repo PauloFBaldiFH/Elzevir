@@ -3361,9 +3361,8 @@
       "nota": "`circulation.terminals.terminal_tells_messages` of data/elzevir/policy-choices.json, in the group \"Self-service terminals\" (docs/specs/circulation/sip2.md, item 47), set under Administration."
     },
     "SIP2SortBinMapping": {
-      "destino": "planejada",
-      "item": "W4-16",
-      "nota": "The answer to a check-in has no sorting bin (sip2.md, item 27). Libraries with a sorter need it, so it comes with the terminals as registered accounts."
+      "destino": "regra",
+      "nota": "The library writes, under the self-check terminals, the ordered rules that say which bin of the sorter a returned Item falls in, for a branch or for one terminal (sip2.md, items 49 to 52). The switch brings the lines that ask for the item type, the collection, the location, the home branch or the class number."
     },
     "SkipHoldTrapOnNotForLoanValue": {
       "destino": "regra",

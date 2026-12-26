@@ -291,6 +291,7 @@ mod serial_settings;
 mod server_discovery;
 mod shelf_inventory;
 mod sip_terminals;
+mod sort_bins;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;

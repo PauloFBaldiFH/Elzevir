@@ -32,6 +32,7 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+mod bins;
 mod import;
 
 /// The address of the list.
@@ -58,6 +59,15 @@ pub(crate) fn routes() -> Router<AppState> {
             get(import::form)
                 .post(import::send)
                 .layer(DefaultBodyLimit::max(import::MAX_BODY)),
+        )
+        .route("/equipe/admin/autoatendimento/separacao", get(bins::list))
+        .route(
+            "/equipe/admin/autoatendimento/separacao/nova",
+            get(bins::new).post(bins::add),
+        )
+        .route(
+            "/equipe/admin/autoatendimento/separacao/{id}",
+            get(bins::show).post(bins::change),
         )
         .route("/equipe/admin/autoatendimento/{id}", get(show).post(change))
 }
@@ -572,6 +582,8 @@ fn refused_text(t: &I18n, refusal: &TerminalRefusal) -> Refused {
         TerminalRefusal::UnknownBranch => {
             (t.get("terminals-error-branch"), Some(TerminalField::Branch))
         }
+        // The bins have a page of their own, which says why.
+        TerminalRefusal::SortRule(_) => (t.get("terminal-bins-error-nothing"), None),
         TerminalRefusal::TooMany => (limited("terminals-error-many", MAX_TERMINALS), None),
         TerminalRefusal::Gone => (t.get("terminals-error-gone"), None),
         TerminalRefusal::Stale => (t.get("terminals-error-stale"), None),

@@ -632,3 +632,16 @@ date: 2026-12-23
 ```
 
 Koha has hold groups, which the staff make by hand from any titles. When one hold of a group is cancelled, or not picked up, the others go on, and nothing enters the group by itself. In Elzevir the request is for any edition of a Work ([ADR 0034](adr/0034-holding-any-edition-of-a-work.md)): cancelling it, or not coming for the edition set aside, ends the whole request, because bringing the next edition to somebody who did not come would occupy a second copy; the patron may take one edition out instead. An edition cataloged later joins it, and one moved to another Work leaves it. Where the library charges for holds, Koha charges each hold of a group and Elzevir charges the request once, by its editions as if they were one title, unless the library chooses to charge each edition (Paulo, 2026-12-25). What the two share, how it counts in the limits, passing over the others while one is set aside and ending them when it is met, is the same, as recorded on the oracle (`tools/koha-parity/hold_groups.pl`; [any edition](specs/circulation/any-edition.md), sections 3 and 8).
+
+## DEV-0047: A call number that starts with a letter is in no range of class numbers of a sorter
+
+```deviation
+id: DEV-0047
+area: sip2
+koha: C4::SIP::ILS::Transaction::Checkin::_get_sort_bin
+scenarios: crates/elzevir/tests/sip2_server.rs, crates/elzevir/tests/data/koha-sip2-choices-oracle.tsv
+decided_by: Paulo
+date: 2026-12-26
+```
+
+Koha compares the call number as a Perl number, and one that starts with a letter counts as zero, so a novel labelled by its author falls in the bin of the lowest class numbers. In Elzevir it has no class number and meets no rule that asks for a range; it falls in the bin of another rule or in none, and then the machine is told no bin. This is 1 of the 20 recorded returns; the others fall in the same bin as in Koha ([SIP2](specs/circulation/sip2.md), items 50 and 51).

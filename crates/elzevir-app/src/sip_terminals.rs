@@ -4,9 +4,10 @@
 //!
 //! Koha: `Koha::SIP2::Account`.
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, ItemId};
 use serde::{Deserialize, Serialize};
 
+use crate::sort_bins::{KeptSortRule, SortRuleCommand, SortRuleRefusal};
 use crate::staff::StaffId;
 
 /// The most terminals a library keeps.
@@ -170,6 +171,8 @@ pub enum TerminalCommand {
         /// Its account, for the History.
         staff: StaffId,
     },
+    /// Changes the rules of the sorters.
+    SortRule(SortRuleCommand),
     /// Brings those of `elzevir.toml`, once; only the server sends it.
     EnterFromFile(Vec<FiledTerminal>),
 }
@@ -182,6 +185,7 @@ impl TerminalCommand {
             Self::Add(_) => "sip_terminals.add",
             Self::Change { .. } => "sip_terminals.change",
             Self::Remove { .. } => "sip_terminals.remove",
+            Self::SortRule(command) => command.kind(),
             Self::EnterFromFile(_) => "sip_terminals.enter",
         }
     }
@@ -212,6 +216,8 @@ pub enum TerminalOutput {
     },
     /// One is gone.
     Removed,
+    /// The rules of the sorters changed.
+    SortRulesChanged,
     /// Those of the file entered; `None` when they had entered before.
     Entered(Option<FileEntered>),
 }
@@ -246,6 +252,9 @@ pub enum TerminalRefusal {
     /// There is no such branch.
     #[error("there is no such branch")]
     UnknownBranch,
+    /// A rule of a sorter cannot be kept as it was said.
+    #[error(transparent)]
+    SortRule(#[from] SortRuleRefusal),
     /// The library keeps as many terminals as it may.
     #[error("there are {MAX_TERMINALS} terminals already")]
     TooMany,
@@ -319,6 +328,25 @@ pub trait SipTerminals: Send + Sync {
     ///
     /// Storage failures.
     fn terminal_of(&self, login: &str) -> Result<Option<SipTerminal>, TerminalError>;
+
+    /// The rules of the sorters, in the order they are followed.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn sort_rules(&self) -> Result<Vec<KeptSortRule>, TerminalError>;
+
+    /// The bin of the sorter of `terminal`, at `branch`, that `item` falls in.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn sort_bin(
+        &self,
+        terminal: TerminalId,
+        branch: BranchId,
+        item: ItemId,
+    ) -> Result<Option<String>, TerminalError>;
 
     /// Changes the terminals, in the name of `actor`; the server has none.
     ///

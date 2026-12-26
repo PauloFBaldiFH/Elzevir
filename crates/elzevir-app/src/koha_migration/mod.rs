@@ -76,6 +76,7 @@ mod search_filters;
 mod serials;
 mod shelf_pickup;
 mod shelf_rules;
+mod sort_rules;
 mod source_servers;
 mod staff;
 mod suggestions;
@@ -208,6 +209,7 @@ pub use serials::{
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
 pub use shelf_rules::{KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
+pub use sort_rules::{KohaSortRule, KohaTest};
 pub use source_servers::{
     KohaServer, ServerLeftOut, ServerNote, SourceServersRead, koha_server, koha_servers,
 };
@@ -732,6 +734,10 @@ pub struct KohaPlan {
     pub shelf_rules: Vec<KohaShelfRule>,
     /// Lines of those rules that could not be read or that move nothing.
     pub shelf_rules_left: usize,
+    /// The bins of the sorters (sip2.md, item 52).
+    pub sort_rules: Vec<KohaSortRule>,
+    /// Lines of those rules that could not be read or ask for what is not known here.
+    pub sort_rules_left: usize,
     /// The items in a location they only pass through.
     pub items_in_passing: Vec<KohaItemPassing>,
     /// The statuses below zero whose items fill no hold (holds.md, item 13).
@@ -1059,6 +1065,7 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     rental_fees::read(rows, plan);
     desk_statuses::read(rows, plan);
     shelf_rules::read(rows, plan);
+    sort_rules::read(rows, plan);
     no_renewal::read(rows, plan);
 }
 

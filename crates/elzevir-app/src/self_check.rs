@@ -35,6 +35,8 @@ pub struct SelfCheckItem {
     pub location: Option<String>,
     /// The name of the branch holding it.
     pub holding_branch: String,
+    /// The name of its collection.
+    pub collection: Option<String>,
     /// Its call number.
     pub call_number: Option<String>,
     /// When it is due, while on loan.

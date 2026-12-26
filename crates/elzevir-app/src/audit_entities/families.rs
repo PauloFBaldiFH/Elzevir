@@ -173,6 +173,7 @@ pub(super) fn sip_terminal(command: &TerminalCommand, output: &WriteOutput) -> T
     let staff = match command {
         TerminalCommand::Add(entry) | TerminalCommand::Change { entry, .. } => Some(entry.staff.0),
         TerminalCommand::Remove { staff, .. } => Some(staff.0),
+        TerminalCommand::SortRule(_) => None,
         TerminalCommand::EnterFromFile(_) => {
             let done = as_variant!(output, WriteOutput::SipTerminals);
             if !matches!(done, Some(TerminalOutput::Entered(Some(_)))) {

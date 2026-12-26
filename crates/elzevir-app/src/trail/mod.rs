@@ -676,9 +676,15 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
     }
 }
 
-/// The line of a change of a self-check terminal, with its name; `None` for those the file
+/// The line of a change of a self-check terminal, or of a bin, with its name; `None` for those the file
 /// brought.
 fn terminal_line(kind: &str, command: &TerminalCommand) -> Option<What> {
+    if let TerminalCommand::SortRule(command) = command {
+        return Some(What::Named {
+            kind: kind.to_owned(),
+            name: command.bin().trim().to_owned(),
+        });
+    }
     let (TerminalCommand::Add(TerminalEntry { name, .. })
     | TerminalCommand::Change {
         entry: TerminalEntry { name, .. },

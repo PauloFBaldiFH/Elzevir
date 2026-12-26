@@ -49,6 +49,8 @@ const BRANCHES: Table = Table {
                     WHERE json_extract(profile, '$.scope') = CAST(?1 AS TEXT))
                  + (SELECT count(*) FROM patrons WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sip_terminals WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM sip_sort_rules
+                    WHERE branch_id = ?1 OR home_branch = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE branch_id = ?1)
                  + (SELECT count(*) FROM overdue_notice_rules WHERE branch_id = ?1)",
     delete: "DELETE FROM branches WHERE id = ?1",
@@ -68,6 +70,7 @@ const SUBLOCATIONS: Table = Table {
                     WHERE from_sublocation = ?1 OR to_sublocation = ?1)
                  + (SELECT count(*) FROM items_without_renewal WHERE sublocation_id = ?1)
                  + (SELECT count(*) FROM course_item_rules WHERE sublocation_id = ?1)
+                 + (SELECT count(*) FROM sip_sort_rules WHERE sublocation_id = ?1)
                  + (SELECT count(*) FROM branch_new_item_places WHERE sublocation_id = ?1)",
     delete: "DELETE FROM sublocations WHERE id = ?1",
 };
@@ -81,6 +84,7 @@ const COLLECTIONS: Table = Table {
     users: "SELECT (SELECT count(*) FROM items WHERE collection_id = ?1)
                  + (SELECT count(*) FROM items_without_renewal WHERE collection_id = ?1)
                  + (SELECT count(*) FROM course_item_rules WHERE collection_id = ?1)
+                 + (SELECT count(*) FROM sip_sort_rules WHERE collection_id = ?1)
                  + (SELECT count(*) FROM call_number_profiles
                     WHERE json_extract(profile, '$.scope') = (SELECT branch_id || '/' || id
                         FROM collections WHERE id = ?1))",
@@ -96,6 +100,7 @@ const POLICIES: Table = Table {
     users: "SELECT (SELECT count(*) FROM items WHERE policy_id = ?1)
                  + (SELECT count(*) FROM items_without_renewal WHERE policy_id = ?1)
                  + (SELECT count(*) FROM course_item_rules WHERE policy_id = ?1)
+                 + (SELECT count(*) FROM sip_sort_rules WHERE policy_id = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE policy_id = ?1)
                  + (SELECT count(*) FROM subscription_policies
                     WHERE new_items = ?1 OR previous_issues = ?1)",

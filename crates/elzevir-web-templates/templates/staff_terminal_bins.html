@@ -1,0 +1,47 @@
+{# The bins of the sorters (docs/specs/circulation/sip2.md, item 51). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("terminal-bins-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/admin/autoatendimento">{{ t.get("terminals-back") }}</a></p>
+<div class="vendors-head">
+  <h1>{{ t.get("terminal-bins-title") }}</h1>
+  <a class="vendors-add" href="/equipe/admin/autoatendimento/separacao/nova">{{ t.get("terminal-bins-new") }}</a>
+</div>
+<p class="form-hint">{{ t.get("terminal-bins-hint") }}</p>
+<p class="vendor-history"><a href="/equipe/admin/autoatendimento/historico">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert{% if refused %} codes-refused{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+<p class="vendors-count">{{ total }}</p>
+{% for group in groups %}
+<section>
+<h2>{{ group.heading }}</h2>
+{% if group.own %}<p class="form-hint">{{ t.get("terminal-bins-own-hint") }}</p>{% endif %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("terminal-bins-order") }}</th>
+    <th scope="col">{{ t.get("terminal-bins-bin") }}</th>
+    <th scope="col">{{ t.get("terminal-bins-items") }}</th>
+    <th scope="col">{{ t.get("terminal-bins-raise") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in group.rows %}
+  <tr>
+    <td>{{ row.place }}</td>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.bin }}</a></th>
+    <td>{% for test in row.tests %}{% if !loop.first %}<br>{% endif %}{{ test }}{% endfor %}</td>
+    <td>{% if let Some(raise) = &row.raise %}<form method="post" action="{{ row.url }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="row_version" value="{{ row.row_version }}">
+      <button type="submit" name="acao" value="subir" aria-label="{{ raise }}">{{ t.get("terminal-bins-raise") }}</button>
+    </form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</section>
+{% endfor %}
+</div>
+{% endblock %}

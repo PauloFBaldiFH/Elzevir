@@ -39,6 +39,13 @@ pub(crate) fn apply(
             written => done.no_renewals += written,
         }
     }
+    for rule in &batch.sort_rules {
+        if crate::sort_bins::write_koha(connection, rule)? {
+            done.sort_rules += 1;
+        } else {
+            done.sort_rules_unknown += 1;
+        }
+    }
     for passing in &batch.in_passing {
         match crate::koha_circulation::item(connection, &passing.item)? {
             Ok(item) => {
