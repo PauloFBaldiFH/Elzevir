@@ -194,7 +194,7 @@ fn read(
             .requests(patron)
             .map_err(unavailable)?
             .waiting,
-        loans: desk.loans.loans(patron, today).map_err(unavailable)?,
+        loans: desk.loans.loans(patron, None, today).map_err(unavailable)?,
         owed: desk.loans.owed(patron).map_err(unavailable)?,
         warned,
     }))

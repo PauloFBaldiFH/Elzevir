@@ -101,7 +101,7 @@ fn a_loan_keeps_its_due_time_and_a_renewal_uses_the_rule_of_its_day() {
     let kept = || {
         library
             .store
-            .loans(library.patron, date(2026, 11, 26))
+            .loans(library.patron, None, date(2026, 11, 26))
             .unwrap()
             .remove(0)
             .due
@@ -191,7 +191,7 @@ fn the_portal_and_the_pull_list_read_the_rule_of_the_day_they_are_asked_about() 
     ]);
     library.two_hours(&[("renewalsallowed", "0"), ("holdallowed", "not_allowed")]);
     library.lend("0001", LAST, false).unwrap();
-    let left = |day| library.store.loans(library.patron, day).unwrap()[0].renewals_left;
+    let left = |day| library.store.loans(library.patron, None, day).unwrap()[0].renewals_left;
     assert_eq!((left(date(2026, 11, 25)), left(date(2026, 11, 26))), (0, 2));
     library
         .give_back("0001", library.central, "2026-11-25T10:00:00-03:00")

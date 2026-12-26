@@ -41,6 +41,9 @@ pub enum CatalogChoice {
     ///
     /// Koha: `OpacCatalogConcerns`.
     RecordReports(WhoReports),
+    /// Who may report a problem in a page of the OPAC (docs/specs/opac/page-problems.md,
+    /// item 1).
+    PageProblems(WhoReports),
     /// Whether the OPAC has the page of the most borrowed and most held titles
     /// (docs/specs/opac/showcases-of-use.md, item 5).
     ///
@@ -64,6 +67,7 @@ impl CatalogChoice {
             Self::MissedSearchDays(_) => CatalogChoiceKey::MissedSearchDays,
             Self::HarvestItems(_) => CatalogChoiceKey::HarvestItems,
             Self::RecordReports(_) => CatalogChoiceKey::RecordReports,
+            Self::PageProblems(_) => CatalogChoiceKey::PageProblems,
             Self::PopularTitles(_) => CatalogChoiceKey::PopularTitles,
             Self::NextShelf(_) => CatalogChoiceKey::NextShelf,
         }
@@ -79,6 +83,7 @@ impl CatalogChoice {
             CatalogChoiceKey::MissedSearchDays => Self::MissedSearchDays(None),
             CatalogChoiceKey::HarvestItems => Self::HarvestItems(false),
             CatalogChoiceKey::RecordReports => Self::RecordReports(WhoReports::Nobody),
+            CatalogChoiceKey::PageProblems => Self::PageProblems(WhoReports::Nobody),
             CatalogChoiceKey::PopularTitles => Self::PopularTitles(false),
             CatalogChoiceKey::NextShelf => Self::NextShelf(NextShelf::ALL),
         }
@@ -145,6 +150,8 @@ pub struct CatalogSettings {
     pub harvest_items: bool,
     /// Who may report a mistake in a record.
     pub record_reports: WhoReports,
+    /// Who may report a problem in a page of the OPAC.
+    pub page_problems: WhoReports,
     /// Whether the OPAC has the page of the most borrowed and most held titles.
     pub popular_titles: bool,
     /// Whether the OPAC offers the next shelf, and how far a shelf goes.

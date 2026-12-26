@@ -47,7 +47,7 @@ Evolution roadmap item `W2-32`. A suspended patron, at the desk and in their own
 
 ## 2. Origin in Koha
 
-- `C4::Circulation::AddReturn`, `_debar_user_on_return`, `_calculate_new_debar_dt`, `_GetCircControlBranch` (`CircControl` = `ItemHomeLibrary`, `HomeOrHoldingBranch` = `holdingbranch`).
+- `C4::Circulation::AddReturn`, `_debar_user_on_return`, `_calculate_new_debar_dt`, `_GetCircControlBranch` (`CircControl` and `HomeOrHoldingBranch`: [which branch supplies the rule](branch-rules.md), item 3; the item is at the desk by then).
 - `Koha::Patron::Debarments::AddUniqueDebarment`, `Koha::Patron::is_debarred`.
 - `Koha::Patron::Debarments::AddDebarment`, `DelDebarment` and `UpdateBorrowerDebarmentFlags`, `members/mod_debarment.pl`, and the `restriction_types` table (items 14 to 18). Koha asks for `edit_borrowers` to place and lift; here it is the permission to manage restrictions, Koha's `manage_restrictions`.
 - `C4::Circulation::CanBookBeIssued` (`DEBARRED`, `USERBLOCKEDWITHENDDATE`, `USERBLOCKEDNOENDDATE`).

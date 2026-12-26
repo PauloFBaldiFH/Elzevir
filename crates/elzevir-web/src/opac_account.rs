@@ -75,7 +75,7 @@ fn relatives(
             Ok(Relative {
                 name: guarantee.name.clone(),
                 loans: if guarantee.view.checkouts {
-                    Some(desk.loans(patron, today)?)
+                    Some(desk.loans(patron, None, today)?)
                 } else {
                     None
                 },
@@ -633,6 +633,7 @@ pub(crate) async fn renew(
         at: now(&state),
         by_patron: Some(patron),
         as_shown: None,
+        self_check: false,
     };
     let done = tokio::task::spawn_blocking(move || desk.renew_own(patron, request)).await;
     match done {

@@ -34,7 +34,10 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/record/{id}/report", get(form).post(send))
         .route(LIST, get(list).post(solve))
-        .route(report_choice::PATH, post(report_choice::change))
+        .route(
+            report_choice::RECORD_REPORTS.path,
+            post(report_choice::change),
+        )
 }
 
 impl AppState {
@@ -70,7 +73,7 @@ fn address(id: InstanceId) -> String {
     format!("/record/{}/report", id.0)
 }
 
-fn unavailable() -> Response {
+pub(crate) fn unavailable() -> Response {
     StatusCode::SERVICE_UNAVAILABLE.into_response()
 }
 

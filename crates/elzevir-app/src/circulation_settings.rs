@@ -27,6 +27,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
@@ -37,6 +38,7 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
+use elzevir_domain::rule_branch::{ItemBranch, LoanRules};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlock;
@@ -601,6 +603,15 @@ pub enum Impact {
         /// How many have none.
         others: u64,
     },
+    /// Taking the e-mail or the ID number at the sign-in: the patrons it would serve
+    /// (docs/specs/opac/patron-account.md, item 5a).
+    MoreWaysToSignIn {
+        /// With e-mail: how many patrons have an address nobody else has, and how many only
+        /// addresses that others have too.
+        emails: Option<(u64, u64)>,
+        /// With ID number: how many patrons have one.
+        id_numbers: Option<u64>,
+    },
     /// Ending the accounts of the OPAC, or the renewals or the holds in them: the patrons who
     /// can sign in now and would lose it (docs/specs/opac/closed-catalog.md, item 11).
     PatronsWithPassword {
@@ -761,6 +772,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
+        ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
@@ -856,6 +868,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::SwitchOnSite => boolean(policy.switch_on_site()),
         ChoiceKey::OnSiteWhenBlocked => boolean(policy.on_site_when_blocked()),
         ChoiceKey::KeepOnSite => boolean(policy.keep_on_site()),
+        ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
+        ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),

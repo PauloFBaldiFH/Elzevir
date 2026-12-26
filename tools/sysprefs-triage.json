@@ -718,9 +718,8 @@
       "nota": "An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at."
     },
     "CircControl": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
+      "destino": "escolha",
+      "nota": "`circulation.branches.loan_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "CircControlReturnsBranch": {
       "destino": "planejada",
@@ -1482,9 +1481,8 @@
       "nota": "The list starts two days back, Koha's default, and staff change both days on the page (holds-to-pull.md, item 1)."
     },
     "HomeOrHoldingBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide."
+      "destino": "escolha",
+      "nota": "`circulation.branches.item_branch` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "HouseboundModule": {
       "destino": "planejada",
@@ -2359,9 +2357,8 @@
       "nota": "A copy shows its home branch. Showing where it is now matters to a network that moves its collection."
     },
     "OPACLoginLabelTextContent": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The patron signs in with the card number (patron-account.md, item 5). Accepting the e-mail or the ID number, with the label that matches, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.sign_in_with` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 5a), set under Administration > Policy choices. Patrons have no user name here, so a Koha that names it in the field is listed in the switch report."
     },
     "OpacMaintenance": {
       "destino": "escolha",
@@ -2465,9 +2462,8 @@
       "nota": "A renewal by the patron records no branch, and one at the desk records where it was made (renewal.md, item 15). Which branch counts it is one of the questions of a network."
     },
     "OPACReportProblem": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The library may put its contact in any page (page-builder.md). Pointing out an error from the page where it is comes with this card."
+      "destino": "escolha",
+      "nota": "`catalog.portal.page_problems` of data/elzevir/policy-choices.json (docs/specs/opac/page-problems.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on."
     },
     "OpacResetPassword": {
       "destino": "config",

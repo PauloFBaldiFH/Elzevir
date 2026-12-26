@@ -10,6 +10,7 @@ use elzevir_domain::circulation::checkout_due;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::{ItemPlaces, Places};
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -49,11 +50,26 @@ pub(crate) fn read(
     let Some((category, expires)) = find_patron(connection, patron)? else {
         return Ok(None);
     };
-    // The rules are those of the branch that holds the Item (checkout.md, item 13).
+    // The rules are those a checkout would follow (branch-rules.md, item 3).
+    let patron_branch = crate::loan_branch::of_patron(connection, patron)?;
+    let branches = choices.loan_branches();
     let lent = match barcode {
-        Some(barcode) => find_item(connection, barcode.trim(), now.date())?
-            .map(|item| (item.holding_branch, item.policy)),
-        None => usual_policy(connection)?.map(|policy| (desk, policy)),
+        Some(barcode) => find_item(connection, barcode.trim(), now.date())?.map(|item| {
+            let rules = item.rules_branch(branches, patron_branch, desk);
+            (rules, item.policy)
+        }),
+        None => usual_policy(connection)?.map(|policy| {
+            // No Item yet: one of the desk's branch, on its shelf.
+            let there = Places {
+                item: ItemPlaces {
+                    home: desk,
+                    holding: desk,
+                },
+                patron: patron_branch,
+                desk: Some(desk),
+            };
+            (branches.now(&there), policy)
+        }),
     };
     let Some((branch, policy)) = lent else {
         return Ok(None);

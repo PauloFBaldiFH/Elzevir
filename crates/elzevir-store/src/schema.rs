@@ -1593,6 +1593,15 @@ const MIGRATIONS: &[&str] = &[
     // (record-reports.md, items 22 and 25), columns that
     // `record_reports::add_staff_columns` adds when missing.
     "SELECT 1;",
+    // 405: whose rules decide a loan (policy-choices.md, item 94), columns added by
+    // `circulation_settings::add_loan_branch_columns`.
+    "",
+    // 406: what patrons type to sign in on the OPAC (docs/specs/opac/patron-account.md, item
+    // 5a), a column added by `circulation_settings::add_sign_in_with_column`.
+    "",
+    // 407: the problems the public reports in the pages (page-problems.md); who may report is
+    // a column that `page_problems::add_choice` adds when missing.
+    include_str!("page_problems.sql"),
     // 408: the courses, their periods and what each changes about an Item
     // (circulation/course-reserves.md, section 1).
     include_str!("course_rules.sql"),
@@ -1740,6 +1749,8 @@ const OPENING_BRANCH_VERSION: i64 = 384;
 const OWN_BRANCH_VERSION: i64 = 391;
 /// The migration of the Items kept to their branch (R-02).
 const KEPT_ITEMS_VERSION: i64 = 396;
+/// The migration of whose rules decide a loan (R-03).
+const LOAN_BRANCH_VERSION: i64 = 405;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1906,6 +1917,11 @@ const ELSEWHERE_VERSION: i64 = 401;
 const RECEIPT_NUMBERS_VERSION: i64 = 403;
 /// The migration of the mistakes the staff reports (W4-11).
 const STAFF_REPORTS_VERSION: i64 = 404;
+
+/// The migration that adds what patrons type to sign in on the OPAC.
+const SIGN_IN_WITH_VERSION: i64 = 406;
+/// The migration of the problems the public reports in the pages (W4-11).
+const PAGE_PROBLEMS_VERSION: i64 = 407;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2353,6 +2369,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
         OWN_BRANCH_VERSION => crate::circulation_settings::add_own_branch_columns(connection)?,
         KEPT_ITEMS_VERSION => crate::circulation_settings::add_kept_items_column(connection)?,
+        LOAN_BRANCH_VERSION => {
+            crate::circulation_settings::add_loan_branch_columns(connection)?;
+        }
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2367,6 +2386,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
         ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
         STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
+        PAGE_PROBLEMS_VERSION => crate::page_problems::add_choice(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {
@@ -2374,6 +2394,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == ACCOUNT_SERVICES_VERSION {
         crate::circulation_settings::add_account_services_columns(connection)?;
+    }
+    if version == SIGN_IN_WITH_VERSION {
+        crate::circulation_settings::add_sign_in_with_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

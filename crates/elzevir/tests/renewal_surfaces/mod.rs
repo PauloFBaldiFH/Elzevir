@@ -166,6 +166,7 @@ fn four_reasons(data: &Path) -> i64 {
             at: at.clone(),
             by_patron: None,
             as_shown: None,
+            self_check: false,
         }),
     );
     circulate(
@@ -322,7 +323,7 @@ impl Surfaces {
 fn renewals(data: &Path, patron: i64) -> Vec<(String, u32)> {
     let store = store(data);
     let mut loans: Vec<(String, u32)> = store
-        .loans(PatronId(patron), date(2026, 11, 20))
+        .loans(PatronId(patron), None, date(2026, 11, 20))
         .unwrap()
         .into_iter()
         .map(|loan| (loan.barcode, loan.renewals))

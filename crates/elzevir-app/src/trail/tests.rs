@@ -105,6 +105,7 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
         at: "2026-03-05T10:00:00[America/Sao_Paulo]".parse().unwrap(),
         by_patron: None,
         as_shown: None,
+        self_check: false,
     }));
     let logged = entry(3, &renew);
     assert_eq!(
@@ -215,6 +216,7 @@ fn the_desk_is_the_one_the_command_holds() {
             at: at.clone(),
             by_patron: None,
             as_shown: None,
+            self_check: false,
         })
     };
     assert_eq!(desk(renewed(Some(BranchId(3)))), Some(BranchId(3)));

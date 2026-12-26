@@ -89,7 +89,7 @@ struct Own {
 
 fn read(ports: &Ports, patron: PatronId, today: Date) -> Result<Own, CirculationDeskError> {
     Ok(Own {
-        loans: ports.loans.loans(patron, today)?,
+        loans: ports.loans.loans(patron, None, today)?,
         owed: ports.loans.owed(patron)?,
         issued: ports.discharges.discharges(patron)?,
         requests: ports.discharges.requests(patron)?,

@@ -68,7 +68,7 @@ pub(crate) async fn slip(
         let Some(patron) = patrons.patron(id)? else {
             return Ok(None);
         };
-        let current = loans.loans(id, today).map_err(unavailable)?;
+        let current = loans.loans(id, None, today).map_err(unavailable)?;
         Ok(Some((patron, current)))
     })
     .await;

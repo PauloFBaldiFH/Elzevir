@@ -770,6 +770,9 @@ opac-no-accounts-title = Aqui não há contas
 opac-no-accounts-text = Esta biblioteca não oferece contas de leitores pela internet. Para ver seus empréstimos, renovar ou reservar, fale com a biblioteca.
 opac-no-accounts-closed = O catálogo desta biblioteca não está aberto ao público, e ela não oferece contas de leitores pela internet. Fale com a biblioteca.
 opac-login-card = Número do cartão
+opac-login-card-or-email = Número do cartão ou e-mail
+opac-login-card-or-id-number = Número do cartão ou CPF
+opac-login-any = Número do cartão, e-mail ou CPF
 opac-login-password = Digite sua senha
 opac-login-submit = Entrar
 opac-login-soon = O acesso do leitor chega em breve.
@@ -1637,6 +1640,12 @@ choice-approve-details = As mudanças que o leitor faz nos próprios dados valem
 choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+choice-sign-in-with = O que o leitor digita para entrar no OPAC?
+choice-sign-in-with-search = opac, portal, conta, entrar, login, e-mail, CPF, número do cartão, OPACLoginLabelTextContent
+choice-sign-in-with-cardnumber = O número do cartão
+choice-sign-in-with-cardnumber_or_email = O número do cartão ou o e-mail
+choice-sign-in-with-cardnumber_or_id_number = O número do cartão ou o CPF
+choice-sign-in-with-any = O número do cartão, o e-mail ou o CPF
 choice-opac-renewals = Os leitores renovam os empréstimos pelo OPAC?
 choice-opac-renewals-search = opac, portal, conta, renovar, renovação, empréstimo, pela internet, balcão, OpacRenewalAllowed
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
@@ -2004,6 +2013,16 @@ choice-holds-per-item = Quantas reservas por exemplar em circulação uma fila p
 choice-holds-per-item-search = reserva, fila, longa, exemplares, comprar, compra, sugestão, proporção, HoldRatioDefault
 choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
 choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
+choice-group-branches = Regras entre unidades
+choice-loan-rules-of = Quando o exemplar, o leitor e o balcão são de unidades diferentes, as regras de circulação de qual unidade decidem o empréstimo? Elas dão o vencimento, os limites, as renovações, a multa e a suspensão.
+choice-loan-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, vencimento, limite, multa, CircControl
+choice-loan-rules-of-ItemHomeLibrary = As da unidade do exemplar
+choice-loan-rules-of-PatronLibrary = As da unidade do leitor
+choice-loan-rules-of-PickupLibrary = As da unidade do balcão
+choice-item-branch = Qual é a unidade do exemplar, quando as regras dela decidem?
+choice-item-branch-search = rede, unidade, filial, biblioteca, de origem, atual, onde está, HomeOrHoldingBranch
+choice-item-branch-homebranch = A unidade a que ele pertence
+choice-item-branch-holdingbranch = A unidade onde ele está
 choice-group-offline = Operações sem conexão
 choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
 choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
@@ -2061,6 +2080,18 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] Um leitor tem senha e passaria a reservar só no balcão.
    *[other] { $patrons } leitores têm senha e passariam a reservar só no balcão.
 } As reservas já feitas ficam, e os leitores continuam a vê-las e a cancelá-las.
+choice-preview-sign-in-email = { $own ->
+    [one] Um leitor tem um e-mail só dele e poderia entrar com ele.
+   *[other] { $own } leitores têm um e-mail só deles e poderiam entrar com ele.
+} { $shared ->
+    [0] Nenhum leitor divide o e-mail com outro.
+    [one] Um leitor só tem um e-mail que outros também têm, e continua com o número do cartão.
+   *[other] { $shared } leitores só têm um e-mail que outros também têm, e continuam com o número do cartão.
+}
+choice-preview-sign-in-id-number = { $patrons ->
+    [one] Um leitor tem CPF no cadastro e poderia entrar com ele.
+   *[other] { $patrons } leitores têm CPF no cadastro e poderiam entrar com ele.
+}
 choice-preview-catalog-closes = { $patrons ->
     [one] Um leitor tem senha e continuaria a ver o catálogo depois de entrar.
    *[other] { $patrons } leitores têm senha e continuariam a ver o catálogo depois de entrar.
@@ -5642,6 +5673,9 @@ opac-signed-in-hint = Você entrou na sua conta de leitor.
 opac-my-account = Minha conta
 opac-sign-out = Sair
 opac-login-invalid = Número do cartão ou senha incorretos.
+opac-login-invalid-email = Número do cartão, e-mail ou senha incorretos. Depois de várias tentativas, espere 15 minutos.
+opac-login-invalid-id-number = Número do cartão, CPF ou senha incorretos. Depois de várias tentativas, espere 15 minutos.
+opac-login-invalid-any = Número do cartão, e-mail, CPF ou senha incorretos. Depois de várias tentativas, espere 15 minutos.
 opac-login-locked = Muitas tentativas; tente de novo mais tarde.
 opac-login-unavailable = A entrada está indisponível agora; tente de novo em instantes.
 opac-password-forgot = Esqueceu a senha?
@@ -5718,6 +5752,7 @@ opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
+opac-privacy-kept-page-problems = Problemas que você avisou nas páginas do site
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
@@ -13787,6 +13822,49 @@ record-reports-value-anyone = qualquer pessoa
 hub-pending-record-reports = { $count ->
         [one] 1 erro apontado pelo público
        *[other] { $count } erros apontados pelo público
+    }
+## Um problema em uma página do OPAC (docs/specs/opac/page-problems.md).
+page-problem-link = Avisar um problema nesta página
+page-problem-title = Avisar um problema em uma página
+page-problem-page = Página:
+page-problem-intro = Alguma coisa não funcionou, ou foi difícil de ler ou de usar? Conte para a biblioteca, e quem cuida do site vai conferir.
+page-problem-hint = Até { $most } caracteres. Diga o que você estava fazendo e o que aconteceu. Não escreva dados pessoais, como telefone, documento ou senha. Sobre empréstimos, reservas ou multas, fale no balcão.
+page-problem-sent = Obrigado. A biblioteca recebeu a sua mensagem e vai conferir a página.
+page-problem-back = Voltar à página
+page-problems-title = Problemas avisados nas páginas
+page-problems-intro = O que visitantes e leitores disseram que não funciona nas páginas do OPAC, do mais antigo ao mais novo. Abra a página, veja o que acontece e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
+page-problems-off = Ninguém pode avisar um problema agora: a escolha está desligada.
+page-problems-total = { $count ->
+        [0] Nenhum problema esperando
+        [one] 1 problema esperando
+       *[other] { $count } problemas esperando
+    }
+page-problems-total-all = { $count ->
+        [0] Nenhum problema avisado
+        [one] 1 problema avisado
+       *[other] { $count } problemas avisados
+    }
+page-problems-page = Página
+page-problems-unknown = página não informada
+page-problems-pages = Páginas dos problemas avisados
+page-problems-solve-of = Resolvido: { $page }
+page-problems-reopen-of = Reabrir: { $page }
+page-problems-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes.
+page-problems-option-anyone = Qualquer pessoa, sem entrar na conta. Um campo escondido e limites barram os programas
+page-problems-mail-subject = { $count ->
+    [one] 1 problema avisado nas páginas do OPAC
+   *[other] { $count } problemas avisados nas páginas do OPAC
+}
+page-problems-mail-body = { $count ->
+    [one] 1 problema foi avisado desde a última mensagem.
+   *[other] { $count } problemas foram avisados desde a última mensagem.
+}
+page-problems-mail-where = A página e o que cada pessoa escreveu estão no Elzevir, em Portal > Problemas avisados nas páginas.
+choice-page-problems = Quem pode avisar um problema em uma página do OPAC?
+choice-page-problems-search = opac, portal, página, problema, erro, defeito, avisar, site, OPACReportProblem
+hub-pending-page-problems = { $count ->
+        [one] 1 problema avisado pelo público
+       *[other] { $count } problemas avisados pelo público
     }
 to-catalog-title = Títulos recebidos a catalogar
 to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.

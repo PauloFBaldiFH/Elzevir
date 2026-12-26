@@ -172,6 +172,7 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
         accounts: policy.patron_accounts().value,
         renewals: policy.renewals().value,
         holds: policy.hold_requests().value,
+        sign_in_with: policy.sign_in_with().value,
     };
     state.inner.i18n.set_portal(offers);
     if !offers.accounts && within(path, &ACCOUNTS) {

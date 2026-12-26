@@ -423,7 +423,7 @@ fn a_loan_ends_first_and_a_hold_holds_the_item_back_unless_ignored() {
     assert!(
         library
             .store
-            .loans(reader, date(2026, 11, 20))
+            .loans(reader, None, date(2026, 11, 20))
             .unwrap()
             .is_empty()
     );

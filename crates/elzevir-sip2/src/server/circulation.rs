@@ -387,7 +387,13 @@ fn renewal(
     now: &Zoned,
 ) -> Result<Result<Option<RenewedLoan>, CirculationRefusal>, Unavailable> {
     if stops {
-        return answered(session.desk.loans.would_renew(item, now).map(|()| None));
+        return answered(
+            session
+                .desk
+                .loans
+                .would_renew(item, session.terminal.unit, now)
+                .map(|()| None),
+        );
     }
     let command = CirculationCommand::Renew(RenewRequest {
         barcode: barcode.to_owned(),
@@ -397,6 +403,7 @@ fn renewal(
         at: now.clone(),
         by_patron: None,
         as_shown: None,
+        self_check: true,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::Renewed(renewed)) => Ok(Ok(Some(renewed))),

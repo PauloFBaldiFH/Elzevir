@@ -101,19 +101,20 @@ impl LoanDesk for ElzevirStore {
     fn loans(
         &self,
         patron: PatronId,
+        desk: Option<BranchId>,
         today: Date,
     ) -> Result<Vec<PatronLoan>, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let rules = read_rules(c)?;
-                let precision = crate::policy::circulation_policy(c, &self.circulation)?
-                    .renewal()
-                    .precision;
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                let precision = policy.renewal().precision;
                 let mut statement = c.prepare_cached(
                     "SELECT coalesce(i.barcode, ''), n.title, l.due, l.renewals, l.on_site,
-                            l.issued_at, l.renewed_at, i.holding_branch, p.category_id,
+                            l.issued_at, l.renewed_at, p.category_id,
                             i.policy_id, i.id, i.call_number, b.name,
                             l.auto_renew = 1 AND p.auto_renew = 1, l.auto_renew_result,
+                            i.home_branch, i.holding_branch, p.branch_id, l.branch_id,
                             i.instance_id
                      FROM loans l
                      JOIN items i ON i.id = l.item_id
@@ -133,26 +134,27 @@ impl LoanDesk for ElzevirStore {
                         })
                     };
                     let renewals: u32 = row.get(3)?;
-                    // The same rules as the renewal: the branch holding the Item, the
-                    // patron's category and the Item's policy (Koha: `GetRenewCount`).
+                    // The same rules as the renewal (Koha: `GetRenewCount`).
+                    let places = crate::loan_branch::places(row, 14)?;
+                    let there = places.at(Some(desk.unwrap_or(places.patron)));
                     let at = RuleScopeKey {
-                        branch: Some(BranchId(row.get(7)?)),
-                        category: Some(PatronCategoryId(row.get(8)?)),
+                        branch: Some(policy.loan_branches().now(&there)),
+                        category: Some(PatronCategoryId(row.get(7)?)),
                         policy: Some(crate::course_rules::current_policy(
                             c,
-                            ItemId(row.get(10)?),
-                            PolicyId(row.get(9)?),
+                            ItemId(row.get(9)?),
+                            PolicyId(row.get(8)?),
                             today,
                         )?),
                     };
                     let allowed = renewals_allowed(&rules, &at);
                     let due = moment(2, row.get(2)?)?;
                     Ok(PatronLoan {
-                        item: ItemId(row.get(10)?),
-                        instance: InstanceId(row.get(15)?),
+                        item: ItemId(row.get(9)?),
+                        instance: InstanceId(row.get(18)?),
                         barcode: row.get(0)?,
-                        call_number: row.get(11)?,
-                        branch_name: row.get(12)?,
+                        call_number: row.get(10)?,
+                        branch_name: row.get(11)?,
                         title: row.get(1)?,
                         renewable_from: renewable_from(&rules, &at, &due, precision),
                         due,
@@ -166,7 +168,7 @@ impl LoanDesk for ElzevirStore {
                             .unwrap_or(u32::MAX),
                         renewal_fee: None,
                         on_site: row.get(4)?,
-                        auto_renewal: scheduled(row.get(13)?, row.get(14)?)?,
+                        auto_renewal: scheduled(row.get(12)?, row.get(13)?)?,
                     })
                 })?;
                 let mut loans = rows.collect::<rusqlite::Result<Vec<_>>>()?;
@@ -520,12 +522,22 @@ impl LoanDesk for ElzevirStore {
         checked.map_err(failed)
     }
 
-    fn would_renew(&self, item: ItemId, now: &Zoned) -> Result<(), CirculationDeskError> {
+    fn would_renew(
+        &self,
+        item: ItemId,
+        desk: BranchId,
+        now: &Zoned,
+    ) -> Result<(), CirculationDeskError> {
         let checked = self
             .readers()
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
-                crate::renewals::staff_renewal(c, &read_rules(c)?, item.0, (now, &policy))
+                crate::renewals::staff_renewal(
+                    c,
+                    &read_rules(c)?,
+                    (item.0, Some(desk)),
+                    (now, &policy),
+                )
             })
             .map_err(|error| unavailable(&error))?;
         let refusal = match checked {

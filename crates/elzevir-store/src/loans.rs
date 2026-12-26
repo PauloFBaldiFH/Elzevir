@@ -28,6 +28,7 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::previous_loan::{AskPreviousLoan, PreviousLoan, returned_after};
 use elzevir_domain::rental_fee::RentalFees;
 use elzevir_domain::repeated_reading::repeats;
+use elzevir_domain::rule_branch::{ItemPlaces, LoanBranches, Places};
 use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -72,10 +73,10 @@ pub(crate) struct Item {
 }
 
 impl Item {
-    /// Whose rules lend the Item to a patron of `category`.
-    const fn rules_for(&self, category: PatronCategoryId) -> RuleScopeKey {
+    /// The rules of `branch` that lend the Item to a patron of `category`.
+    const fn rules_at(&self, branch: BranchId, category: PatronCategoryId) -> RuleScopeKey {
         RuleScopeKey {
-            branch: Some(self.holding_branch),
+            branch: Some(branch),
             category: Some(category),
             policy: Some(self.policy),
         }
@@ -84,18 +85,36 @@ impl Item {
     /// Which limits the loan asked for has to fit in, by a patron of `category`.
     fn limits(
         &self,
-        category: PatronCategoryId,
+        (branch, category): (BranchId, PatronCategoryId),
         request: &CheckoutRequest,
         policy: &CirculationPolicy,
     ) -> LimitQuery {
         LimitQuery {
-            branch: self.holding_branch,
+            branch,
             category,
             policy: self.policy,
             on_site: request.on_site,
             switching_on_site: self.facts.on_loan == Some(LoanHolder::ThisPatronOnSite),
             on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
         }
+    }
+
+    /// The branch whose rules lend the Item at `desk` to a patron of the branch `patron`
+    /// (docs/specs/circulation/branch-rules.md, item 3).
+    pub(crate) const fn rules_branch(
+        &self,
+        branches: LoanBranches,
+        patron: BranchId,
+        desk: BranchId,
+    ) -> BranchId {
+        branches.now(&Places {
+            item: ItemPlaces {
+                home: self.home_branch,
+                holding: self.holding_branch,
+            },
+            patron,
+            desk: Some(desk),
+        })
     }
 }
 
@@ -188,28 +207,40 @@ pub(crate) fn lent_moments_ago(
     Ok(loan.filter(|loan| repeats(&loan.issued, now)))
 }
 
-/// The patron's loans as the limits count them: each at its Item's holding branch (Koha's
-/// default `CircControl` and `HomeOrHoldingBranch`), by the policy of its Item on `today`.
+/// The branch whose rules decide the checkout that `request` asks for.
+fn lending_branch(
+    connection: &Connection,
+    item: &Item,
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<BranchId> {
+    let patron = crate::loan_branch::of_patron(connection, request.patron)?;
+    Ok(item.rules_branch(policy.loan_branches(), patron, request.desk))
+}
+
+/// The patron's loans as the limits count them, each at the branch it belongs to
+/// (docs/specs/circulation/branch-rules.md, item 5), by the policy of its Item on `today`.
 pub(crate) fn current_loans(
     connection: &Connection,
     patron: PatronId,
-    today: Date,
+    (branches, today): (LoanBranches, Date),
 ) -> rusqlite::Result<Vec<CurrentLoan>> {
     let mut statement = connection.prepare_cached(
-        "SELECT i.holding_branch, i.policy_id, l.on_site, l.item_id
-         FROM loans l JOIN items i ON i.id = l.item_id
+        "SELECT i.policy_id, l.on_site, i.home_branch, i.holding_branch, p.branch_id, l.branch_id,
+                l.item_id
+         FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE l.patron_id = ?1",
     )?;
     let rows = statement.query_map([patron.0], |row| {
         Ok(CurrentLoan {
-            branch: BranchId(row.get(0)?),
+            branch: branches.of_loan(&crate::loan_branch::places(row, 2)?),
             policy: current_policy(
                 connection,
-                ItemId(row.get(3)?),
-                PolicyId(row.get(1)?),
+                ItemId(row.get(6)?),
+                PolicyId(row.get(0)?),
                 today,
             )?,
-            on_site: row.get(2)?,
+            on_site: row.get(1)?,
         })
     })?;
     rows.collect()
@@ -873,7 +904,7 @@ fn past_the_rules(
 
 /// The check of a checkout, which only reads. `past` is the one of [`lend`].
 ///
-/// The rules that apply are those of the Item's holding branch before the loan, the
+/// The rules that apply are those of the branch the network chose (`lending_branch`), the
 /// patron's category and the Item's policy; the calendar is that branch's.
 ///
 /// Koha: `C4::Circulation::CanBookBeIssued`.
@@ -894,7 +925,9 @@ fn checked(
     known_branch(connection, request.desk)?;
     item.facts.on_loan = holder(connection, item.id, request, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
-    let loans = current_loans(connection, request.patron, request.at.date()).map_err(storage)?;
+    let rules_branch = lending_branch(connection, &item, request, policy).map_err(storage)?;
+    let of = (policy.loan_branches(), request.at.date());
+    let loans = current_loans(connection, request.patron, of).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
@@ -907,7 +940,11 @@ fn checked(
             owed,
             family,
             item: item.facts,
-            too_many: too_many(&rules, &item.limits(category, request, policy), &loans),
+            too_many: too_many(
+                &rules,
+                &item.limits((rules_branch, category), request, policy),
+                &loans,
+            ),
             held_for_another: held_for_another(answered, request.patron),
             title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
             younger_than: younger_than(
@@ -924,8 +961,8 @@ fn checked(
         check = check.on_site_anyway();
     }
     past_the_rules(&mut check, past)?;
-    let scope = item.rules_for(category);
-    let calendar = read_calendar(connection, item.holding_branch.0).map_err(storage)?;
+    let scope = item.rules_at(rules_branch, category);
+    let calendar = read_calendar(connection, rules_branch.0).map_err(storage)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
     // The loan as the rules give it, on-site or not: what a shorter loan is measured
     // against (Koha: `checkHighHolds` calls `CalcDateDue` without the on-site flag).

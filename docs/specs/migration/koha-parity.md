@@ -26,7 +26,7 @@ The verifier (6.2) shows that the data arrived. This step shows that the Elzevir
 
 6. `elzevir parity-koha --data-dir DIR ANSWERS.json` reads the recorder's file and the database of the folder after `switch-from-koha`. The folder is locked during the read, as with every command that opens it. It writes nothing.
 7. Each answer is found by its `itemnumber`, through `item_origins`, and the loan of that Item in the Elzevir. Using the Item's own loan, the Elzevir computes:
-   - **Due date:** its due date from the same start (`loans.issued_at`), by the rules of the holding branch, the patron's category and the Item's policy, and by the calendar of that branch. This is the computation of `circ.checkout`.
+   - **Due date:** its due date from the same start (`loans.issued_at`), by the rules of the branch that supplies them with nobody at a desk ([which branch supplies the rule](../circulation/branch-rules.md)), the patron's category and the Item's policy, and by the calendar of that branch. This is the computation of `circ.checkout`.
    - **Fine:** at `now`, from the migrated due date, as the daily run computes it (`calc_fine`, without `MaxFine`).
    - **Renewal:** at `renewals_at`, the check of `circ.renew` from the staff desk, without writing. Its refusals are named with Koha's reasons: on-site loan `onsite_checkout`, no renewals left `too_many`, overdue loans `overdue`, balance over the limit `too_much_owing`, someone waiting `on_reserve`, too soon `too_soon`.
    - **Hold of the returned Item:** the hold `circ.checkin` would give the Item at its holding branch, read before anything changes, with Koha's status names: waiting `Waiting`, in transit `Transferred`, in the queue `Reserved`. The patron is named by the `borrowernumber` the switch kept.

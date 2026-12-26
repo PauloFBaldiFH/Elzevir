@@ -2117,6 +2117,73 @@ fn migration_403_keeps_the_receipts_as_they_are_and_runs_again() {
     }
 }
 
+/// Migrates to the one before `version`, then runs `version` twice, with `change` between.
+fn run_twice(version: i64, change: &str) -> Connection {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let before = version - 1;
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    connection
+        .execute_batch("PRAGMA foreign_keys = OFF;")
+        .unwrap();
+    connection.execute_batch(change).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    connection
+}
+
+#[test]
+fn the_choices_of_the_showcases_and_of_the_next_shelf_stay_when_their_migrations_run_again() {
+    let popular = run_twice(
+        POPULAR_VERSION,
+        "UPDATE catalog_settings SET popular_titles = 1;",
+    );
+    let kept: bool = popular
+        .query_row("SELECT popular_titles FROM catalog_settings", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert!(kept);
+    let shelf = run_twice(
+        NEXT_SHELF_VERSION,
+        "UPDATE catalog_settings SET next_shelf = 'shown,branch';",
+    );
+    let kept: String = shelf
+        .query_row("SELECT next_shelf FROM catalog_settings", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(kept, "shown,branch");
+}
+
+#[test]
+fn what_the_staff_and_the_public_reported_stays_when_the_migrations_run_again() {
+    let staff = run_twice(
+        STAFF_REPORTS_VERSION,
+        "INSERT INTO record_reports (instance_id, note, staff_id, reported_at, told)
+         VALUES (1, 'Errado.', 7, 1, 1);",
+    );
+    let kept: (i64, bool) = staff
+        .query_row("SELECT staff_id, told FROM record_reports", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(kept, (7, true));
+    let pages = run_twice(
+        PAGE_PROBLEMS_VERSION,
+        "UPDATE catalog_settings SET page_problems = 'patrons';
+         INSERT INTO page_problems (note, reported_at) VALUES ('Errado.', 1);",
+    );
+    let kept: (String, i64) = pages
+        .query_row(
+            "SELECT page_problems, (SELECT count(*) FROM page_problems) FROM catalog_settings",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(kept, ("patrons".to_owned(), 1));
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.

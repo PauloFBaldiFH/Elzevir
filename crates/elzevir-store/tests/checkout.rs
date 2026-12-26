@@ -318,6 +318,7 @@ impl Library {
                 at,
                 by_patron: None,
                 as_shown: None,
+                self_check: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -2191,7 +2192,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     }
     let loans = library
         .store
-        .loans(library.patron, date(2026, 11, 20))
+        .loans(library.patron, None, date(2026, 11, 20))
         .unwrap();
     assert_eq!(
         loans
@@ -2217,7 +2218,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     assert_eq!(
         library
             .store
-            .loans(library.patron, date(2026, 11, 20))
+            .loans(library.patron, None, date(2026, 11, 20))
             .unwrap()[0]
             .renewals_left,
         2
@@ -2234,6 +2235,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
                 as_shown: None,
+                self_check: false,
             },
         )
     };
@@ -2262,7 +2264,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     );
     let loans = library
         .store
-        .loans(library.patron, date(2026, 11, 20))
+        .loans(library.patron, None, date(2026, 11, 20))
         .unwrap();
     assert_eq!(held(), [loans[0].item]);
     // The patron is not logged as a staff member.

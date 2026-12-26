@@ -132,7 +132,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'notice_text_translations', 'notice_short_text_translations',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers',
-                            'board_notes', 'contents', 'content_images', 'content_versions', 'content_translations', 'missed_searches', 'missed_search_noise', 'record_reports', 'appearance', 'page_former_slugs',
+                            'board_notes', 'contents', 'content_images', 'content_versions', 'content_translations', 'missed_searches', 'missed_search_noise', 'record_reports', 'page_problems', 'appearance', 'page_former_slugs',
                             'item_status_names', 'return_claims', 'patron_discharges', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'sip_terminals', 'sip_terminal_entry', 'oai_sets', 'module_settings', 'oai_set_records', 'oai_sets_read', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',

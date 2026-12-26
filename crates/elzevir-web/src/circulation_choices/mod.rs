@@ -285,6 +285,17 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("patrons", patrons), ("others", others)];
             return t.get_numbers("choice-preview-catalog-closes", &numbers);
         }
+        Impact::MoreWaysToSignIn { emails, id_numbers } => {
+            let emails = emails.map(|(own, shared)| {
+                let numbers = [("own", own), ("shared", shared)];
+                t.get_numbers("choice-preview-sign-in-email", &numbers)
+            });
+            let id_numbers = id_numbers.map(|patrons| {
+                t.get_numbers("choice-preview-sign-in-id-number", &[("patrons", patrons)])
+            });
+            let texts: Vec<_> = emails.into_iter().chain(id_numbers).collect();
+            return texts.join(" ");
+        }
         Impact::PatronsWithPassword { patrons } => {
             let key = match choice {
                 ChoiceKey::Renewals => "choice-preview-renewals-at-desk",
@@ -460,6 +471,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
         ChoiceKey::Renewals => rows.opac.renewals.is_some(),
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
+        ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -526,6 +538,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::SwitchOnSite => row.switch_on_site.is_some(),
         ChoiceKey::OnSiteWhenBlocked => row.on_site_when_blocked.is_some(),
         ChoiceKey::KeepOnSite => row.keep_on_site.is_some(),
+        ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
+        ChoiceKey::ItemBranch => row.item_branch.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),

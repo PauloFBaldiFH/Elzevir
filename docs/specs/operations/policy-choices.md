@@ -477,6 +477,10 @@
     OPAC shows what stands beside an Item, and how far a shelf goes
     ([next shelf](../opac/next-shelf.md), item 1), from Koha's
     `OPACShelfBrowser` and the three `ShelfBrowserUses…`, all on by default.
+    Its ninth is `catalog.portal.page_problems` (item `W4-11`): who may
+    report a problem in a page of the OPAC
+    ([page problems](../opac/page-problems.md), item 1), from Koha's
+    `OPACReportProblem`, nobody by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -1150,6 +1154,14 @@
     `OPACHoldRequests`, yes). Turning one off shows in the preview how many
     patrons have a password. Their effect is in
     [patron account](../opac/patron-account.md), items 20a and 23d.
+95. **What patrons type to sign in, in the group "Patron account"** (evolution
+    roadmap item `W4-18`, group 1). Migration 406
+    adds the column `sign_in_with` to `opac_account_settings`, empty at first:
+    `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`, the card
+    number), with the permission `system`. The preview counts the patrons who
+    could sign in with an e-mail of their own, those whose only e-mail others
+    have too, and those with an ID number. Its effect is in
+    [patron account](../opac/patron-account.md), item 5a.
 
 84. **The Items of each branch, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 396 adds the column
@@ -1205,6 +1217,15 @@
 93. **The receipt printed by itself after a payment.** Migration 403 also adds
     `circulation.debt.open_receipt_after_payment` (Koha:
     `FinePaymentAutoPopup`, off). Its effect is in receipts, item 13.
+94. **Whose rules decide a loan, in the group "Rules between branches"**
+    (evolution roadmap item `R-03`, second part). Migration 405 adds two
+    columns to `circulation_settings`, empty at first:
+    `circulation.branches.loan_rules_of` (Koha: `CircControl`, the Item's
+    branch) and `circulation.branches.item_branch` (Koha:
+    `HomeOrHoldingBranch`, where the Item is). They have no key in the file,
+    and are saved by the switch from Koha. Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), items 2
+    to 5.
 
 ## 2. Koha origins
 

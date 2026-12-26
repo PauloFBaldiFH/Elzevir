@@ -7,6 +7,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkout::{LimitQuery, patron_limit};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::{ItemPlaces, Places};
 use elzevir_domain::situation::{SituationFacts, SituationLine, SituationSettings, situation};
 use jiff::Zoned;
 use rusqlite::Connection;
@@ -40,7 +41,7 @@ pub(crate) fn overdue_loans(
 /// unknown patron.
 ///
 /// The loan limit is the one a checkout at `branch` passes whatever the Item's policy, as
-/// the checkout counts it for an Item held there.
+/// the checkout counts it for an Item of that branch, held there.
 pub(crate) fn read(
     connection: &Connection,
     patron: PatronId,
@@ -55,9 +56,17 @@ pub(crate) fn read(
         return Ok(None);
     };
     let rules = read_rules(connection)?;
-    let loans = current_loans(connection, patron, today)?;
+    let loans = current_loans(connection, patron, (policy.loan_branches(), today))?;
+    let there = Places {
+        item: ItemPlaces {
+            home: branch,
+            holding: branch,
+        },
+        patron: crate::loan_branch::of_patron(connection, patron)?,
+        desk: Some(branch),
+    };
     let query = LimitQuery {
-        branch,
+        branch: policy.loan_branches().now(&there),
         category,
         // Not read by the patron's limit.
         policy: elzevir_domain::catalog::PolicyId(0),

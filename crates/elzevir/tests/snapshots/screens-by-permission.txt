@@ -175,6 +175,7 @@
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
 /equipe/portal/buscas-sem-resultado: news_and_pages
+/equipe/portal/problemas: news_and_pages
 /equipe/preferencias: everyone
 /equipe/relatorios: everyone
 /equipe/relatorios/destinos: system

@@ -21,6 +21,7 @@ use elzevir_domain::enrolment_fee::enrolment_fee;
 use elzevir_domain::language::Language;
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -648,6 +649,16 @@ impl PatronAccounts for ElzevirStore {
                 )
                 .optional()
             })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn card_behind(
+        &self,
+        typed: &str,
+        with: SignInWith,
+    ) -> Result<Option<String>, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_sign_in::card_behind(c, typed, with))
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 

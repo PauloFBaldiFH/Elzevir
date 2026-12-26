@@ -30,7 +30,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::OpacRow;
+use elzevir_domain::opac_policy::{OpacRow, SignInWith};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -40,6 +40,7 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
+use elzevir_domain::rule_branch::{ItemBranch, LoanRules};
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -128,7 +129,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
-                    public_catalog, patron_accounts, renewals, hold_requests
+                    public_catalog, patron_accounts, renewals, hold_requests,
+                    sign_in_with
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -142,6 +144,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     patron_accounts: flag(row, 6)?,
                     renewals: flag(row, 7)?,
                     hold_requests: flag(row, 8)?,
+                    sign_in_with: named(row, 9, SignInWith::from_name)?,
                 })
             },
         )
@@ -278,7 +281,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     younger_than_audience,
                     difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days,
-                    receipt_numbering, numbered_credits, open_receipt_after_payment
+                    receipt_numbering, numbered_credits, open_receipt_after_payment,
+                    loan_rules_of, item_branch
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -445,6 +449,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .map(NumberedCredits::from_text),
                     open_receipt_after_payment: flag(row, 144)?,
+                    loan_rules_of: named(row, 145, LoanRules::from_koha)?,
+                    item_branch: named(row, 146, ItemBranch::from_koha)?,
                 })
             },
         )

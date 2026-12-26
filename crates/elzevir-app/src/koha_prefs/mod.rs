@@ -261,6 +261,9 @@ pub struct PrefsReport {
     /// Who may report a mistake in a record, from Koha's `OpacCatalogConcerns`, when the dump
     /// has it (docs/specs/opac/record-reports.md, item 18).
     pub record_reports: Option<crate::record_reports::WhoReports>,
+    /// Who may report a problem in a page, from Koha's `OPACReportProblem`, when the dump has
+    /// it (docs/specs/opac/page-problems.md, item 17).
+    pub page_problems: Option<crate::record_reports::WhoReports>,
     /// Whether the OPAC has the page of the most used titles, from Koha's `OpacTopissue`,
     /// when the dump has it (docs/specs/opac/showcases-of-use.md, item 11).
     pub popular_titles: Option<bool>,
@@ -905,6 +908,11 @@ fn notices(values: &mut Values) -> Option<Section> {
         values.place("CatalogerEmails");
         settings.push(("mistakes_to", Setting::Text(list)));
     }
+    // Koha writes to its administrator of each problem (page-problems.md, item 17).
+    let keeper = values.get("KohaAdminEmailAddress").trim();
+    if koha_yes(values.get("OPACReportProblem")) && readable(keeper) {
+        settings.push(("problems_to", Setting::Text(keeper.to_owned())));
+    }
     (!settings.is_empty()).then(|| Section::new("notices", settings))
 }
 
@@ -975,7 +983,8 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
-        record_reports: record_reports(&values),
+        record_reports: who_reports(&values, "OpacCatalogConcerns"),
+        page_problems: page_problems(&values),
         popular_titles: popular_titles(&values),
         next_shelf: next_shelf(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
@@ -1081,16 +1090,29 @@ fn popular_titles(values: &Values) -> Option<bool> {
     values.has(name).then(|| koha_yes(values.get(name)))
 }
 
-/// Who could report a mistake in Koha's OPAC: patrons signed in, or nobody.
-fn record_reports(values: &Values) -> Option<crate::record_reports::WhoReports> {
+/// Who could report what is wrong in Koha's OPAC, by its preference `name`: patrons signed
+/// in, or nobody.
+fn who_reports(values: &Values, name: &str) -> Option<crate::record_reports::WhoReports> {
     use crate::record_reports::WhoReports;
-    let name = "OpacCatalogConcerns";
     values.has(name).then(|| {
         if koha_yes(values.get(name)) {
             WhoReports::Patrons
         } else {
             WhoReports::Nobody
         }
+    })
+}
+
+/// Who could report a problem in a page of Koha's OPAC, which also asks for someone to write
+/// to.
+///
+/// Koha: `opac-reportproblem.pl`
+fn page_problems(values: &Values) -> Option<crate::record_reports::WhoReports> {
+    let who = who_reports(values, "OPACReportProblem")?;
+    Some(if values.get("KohaAdminEmailAddress").trim().is_empty() {
+        crate::record_reports::WhoReports::Nobody
+    } else {
+        who
     })
 }
 

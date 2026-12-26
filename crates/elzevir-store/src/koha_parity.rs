@@ -12,6 +12,7 @@ use elzevir_domain::circulation::checkout_due;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::rule_branch::LoanBranches;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -74,6 +75,8 @@ struct Moments<'a> {
 /// A loan of the Elzevir and where it started.
 struct StoredLoan {
     late: LateLoan,
+    /// The branch whose rules lend the Item, asked with nobody at a desk.
+    lends: BranchId,
     issued_at: Zoned,
 }
 
@@ -94,18 +97,19 @@ fn answer(
     let Some(item) = item else {
         return Ok(Err(ParityGap::ItemMissing));
     };
-    let Some(loan) = stored_loan(connection, item, asked.now.date())? else {
+    let of = (asked.policy.loan_branches(), asked.now.date());
+    let Some(loan) = stored_loan(connection, item, of)? else {
         return Ok(Err(ParityGap::NotOnLoan));
     };
     let Some((category, expires)) = find_patron(connection, loan.late.patron)? else {
         return Ok(Err(ParityGap::NotOnLoan));
     };
     let scope = RuleScopeKey {
-        branch: Some(loan.late.holding),
+        branch: Some(loan.lends),
         category: Some(category),
         policy: Some(loan.late.policy),
     };
-    let calendar = read_calendar(connection, loan.late.holding.0)?;
+    let calendar = read_calendar(connection, loan.lends.0)?;
     let rule = loan_rule(rules, &scope, USE_DAYS_MODE);
     // The same computation as `circ.checkout`, from the loan's own start.
     let due = checkout_due(
@@ -116,7 +120,12 @@ fn answer(
     .map_err(|_| ParityGap::NoDueDate);
     let fine = overdue_fine(connection, rules, &loan.late, (asked.now, asked.policy))?
         .map_or(0, |fine| fine.0);
-    let Some(renewal) = staff_renewal(connection, rules, item, (asked.renewals_at, asked.policy))?
+    let Some(renewal) = staff_renewal(
+        connection,
+        rules,
+        (item, None),
+        (asked.renewals_at, asked.policy),
+    )?
     else {
         return Ok(Err(ParityGap::NotOnLoan));
     };
@@ -186,7 +195,7 @@ fn hold_on_return(
 fn stored_loan(
     connection: &Connection,
     item: i64,
-    today: Date,
+    (branches, today): (LoanBranches, Date),
 ) -> rusqlite::Result<Option<StoredLoan>> {
     let zoned = |text: String, column: usize| -> rusqlite::Result<Zoned> {
         text.parse().map_err(|error: jiff::Error| {
@@ -195,28 +204,30 @@ fn stored_loan(
     };
     connection
         .query_row(
-            "SELECT l.id, l.patron_id, i.holding_branch, i.policy_id, i.replacement_price_cents,
-                    l.issued_at, l.due
-             FROM loans l JOIN items i ON i.id = l.item_id
+            "SELECT l.id, l.patron_id, i.policy_id, i.replacement_price_cents, l.issued_at, l.due,
+                    i.home_branch, i.holding_branch, p.branch_id, l.branch_id
+             FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
              WHERE l.item_id = ?1",
             params![item],
             |row| {
+                let places = crate::loan_branch::places(row, 6)?;
                 Ok(StoredLoan {
+                    lends: branches.now(&places.at(None)),
                     late: LateLoan {
                         loan: row.get(0)?,
                         patron: PatronId(row.get(1)?),
                         item,
-                        holding: BranchId(row.get(2)?),
+                        branch: branches.of_loan(&places),
                         policy: current_policy(
                             connection,
                             ItemId(item),
-                            PolicyId(row.get(3)?),
+                            PolicyId(row.get(2)?),
                             today,
                         )?,
-                        replacement_price: row.get(4)?,
-                        due: zoned(row.get(6)?, 6)?,
+                        replacement_price: row.get(3)?,
+                        due: zoned(row.get(5)?, 5)?,
                     },
-                    issued_at: zoned(row.get(5)?, 5)?,
+                    issued_at: zoned(row.get(4)?, 4)?,
                 })
             },
         )

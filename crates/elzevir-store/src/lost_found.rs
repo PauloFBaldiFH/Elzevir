@@ -10,6 +10,7 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective
 use elzevir_domain::lost_item::{LostReturn, LostSettings, refund};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::{ItemPlaces, LoanPlaces};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -451,15 +452,15 @@ fn charge_last_loan(
     (patron, loan): (PatronId, i64),
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
-    let last: Option<(Option<i64>, String)> = connection
+    let last: Option<(Option<i64>, String, BranchId)> = connection
         .query_row(
-            "SELECT loan_id, due FROM returned_loans WHERE item_id = ?1
+            "SELECT loan_id, due, branch_id FROM returned_loans WHERE item_id = ?1
              ORDER BY returned_at DESC, id DESC LIMIT 1",
             [item],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2).map(BranchId)?)),
         )
         .optional()?;
-    let Some((Some(last_loan), due)) = last else {
+    let Some((Some(last_loan), due, lent_at)) = last else {
         return Ok(None);
     };
     if last_loan != loan {
@@ -468,11 +469,19 @@ fn charge_last_loan(
     let due: Zoned = due.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(1, Type::Text, error.into())
     })?;
+    let places = LoanPlaces {
+        item: ItemPlaces {
+            home: found_item.home,
+            holding: found_item.holding,
+        },
+        patron: crate::loan_branch::of_patron(connection, patron)?,
+        lent_at,
+    };
     let late = LateLoan {
         loan,
         patron,
         item,
-        holding: found_item.holding,
+        branch: policy.loan_branches().of_loan(&places),
         policy: found_item.policy,
         replacement_price: found_item.replacement_price,
         due,

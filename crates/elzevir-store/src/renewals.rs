@@ -17,10 +17,11 @@ use elzevir_domain::circulation::{RenewalBase, renewal_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::hold::HoldItem;
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
 use elzevir_domain::rental_fee::RentalFees;
+use elzevir_domain::rule_branch::LoanPlaces;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -69,11 +70,32 @@ struct Loan {
     due: Zoned,
     renewals: u32,
     on_site: bool,
-    branch: BranchId,
     policy: PolicyId,
     item: ItemId,
-    home: BranchId,
     instance: i64,
+    places: LoanPlaces,
+}
+
+impl Loan {
+    /// The branch whose rules and calendar renew the loan at `desk`; `None` is a job of the
+    /// server (docs/specs/circulation/branch-rules.md, item 3).
+    const fn rules_branch(&self, desk: Option<BranchId>, policy: &CirculationPolicy) -> BranchId {
+        policy.loan_branches().now(&self.places.at(desk))
+    }
+
+    /// The rules that renew the loan of a patron of `category` at `desk`.
+    const fn rules_at(
+        &self,
+        category: PatronCategoryId,
+        desk: Option<BranchId>,
+        policy: &CirculationPolicy,
+    ) -> RuleScopeKey {
+        RuleScopeKey {
+            branch: Some(self.rules_branch(desk, policy)),
+            category: Some(category),
+            policy: Some(self.policy),
+        }
+    }
 }
 
 /// The loan of the Item with `barcode`, or why there is none.
@@ -99,10 +121,10 @@ fn find_loan(
 fn loan_of_item(connection: &Connection, item: i64, today: Date) -> rusqlite::Result<Option<Loan>> {
     connection
         .query_row(
-            "SELECT l.id, l.patron_id, l.due, l.renewals, l.on_site, i.holding_branch, i.policy_id,
-                    i.id, i.home_branch, i.instance_id, l.issued_at,
-                    l.auto_renew = 1 AND p.auto_renew = 1,
-                    i.replacement_price_cents
+            "SELECT l.id, l.patron_id, l.due, l.renewals, l.on_site, i.policy_id, i.id,
+                    i.instance_id, l.issued_at, l.auto_renew = 1 AND p.auto_renew = 1,
+                    i.replacement_price_cents,
+                    i.home_branch, i.holding_branch, p.branch_id, l.branch_id
              FROM loans l JOIN items i ON i.id = l.item_id
                           JOIN patrons p ON p.id = l.patron_id WHERE l.item_id = ?1",
             [item],
@@ -113,14 +135,13 @@ fn loan_of_item(connection: &Connection, item: i64, today: Date) -> rusqlite::Re
                     due: zoned(&row.get::<_, String>(2)?, 2)?,
                     renewals: row.get(3)?,
                     on_site: row.get(4)?,
-                    branch: BranchId(row.get(5)?),
-                    policy: current_policy(connection, ItemId(item), PolicyId(row.get(6)?), today)?,
-                    item: ItemId(row.get(7)?),
-                    home: BranchId(row.get(8)?),
-                    instance: row.get(9)?,
-                    issued_at: zoned(&row.get::<_, String>(10)?, 10)?,
-                    automatic: row.get(11)?,
-                    replacement_price: row.get(12)?,
+                    policy: current_policy(connection, ItemId(item), PolicyId(row.get(5)?), today)?,
+                    item: ItemId(row.get(6)?),
+                    instance: row.get(7)?,
+                    issued_at: zoned(&row.get::<_, String>(8)?, 8)?,
+                    automatic: row.get(9)?,
+                    replacement_price: row.get(10)?,
+                    places: crate::loan_branch::places(row, 11)?,
                 })
             },
         )
@@ -194,8 +215,8 @@ fn on_hold(
     }
     let item = HoldItem {
         id: loan.item,
-        home: loan.home,
-        holding: loan.branch,
+        home: loan.places.item.home,
+        holding: loan.places.item.holding,
         policy: loan.policy,
     };
     if hold_for_checkout(
@@ -309,14 +330,14 @@ fn check_exception(
 }
 
 /// Whether the loan of the Item may be renewed at `now`, as the staff desk asks it
-/// (without overriding the limit), writing nothing; `None` when the Item is not on loan
+/// `desk` (without overriding the limit), writing nothing; `None` when the Item is not on loan
 /// or its patron is gone (koha-parity.md, item 7).
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed`.
 pub(crate) fn staff_renewal(
     connection: &Connection,
     rules: &[CirculationRule],
-    item: i64,
+    (item, desk): (i64, Option<BranchId>),
     (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Result<(), RenewalRefusal>>> {
     let Some(loan) = loan_of_item(connection, item, now.date())? else {
@@ -325,16 +346,12 @@ pub(crate) fn staff_renewal(
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
         return Ok(None);
     };
-    let at = RuleScopeKey {
-        branch: Some(loan.branch),
-        category: Some(category),
-        policy: Some(loan.policy),
-    };
+    let at = loan.rules_at(category, desk, policy);
     check(connection, rules, &loan, at, now, (false, policy)).map(Some)
 }
 
 /// Applies `circ.renew` inside the writer's transaction. The rules and the calendar are
-/// those of the branch that holds the Item, the patron's category and the Item's policy;
+/// those of the branch that supplies them, the patron's category and the Item's policy;
 /// the new period starts at the due date or at the renewal, as the policy says
 /// (`ManualRenewalPeriodBase`).
 ///
@@ -375,11 +392,12 @@ pub(crate) fn renew(
         return Err(refused(RenewRefusal::Expired { on: expires }));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let at = RuleScopeKey {
-        branch: Some(loan.branch),
-        category: Some(category),
-        policy: Some(loan.policy),
+    // In the OPAC the session of a patron is at the patron's own branch.
+    let desk = match request.by_patron {
+        Some(_) => Some(loan.places.patron),
+        None => request.desk,
     };
+    let at = loan.rules_at(category, desk, policy);
     let mut decided = check(
         connection,
         &rules,
@@ -399,10 +417,6 @@ pub(crate) fn renew(
         );
     }
     decided.map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
-    let desk = match request.by_patron {
-        Some(patron) => patron_branch(connection, patron).map_err(storage)?,
-        None => request.desk,
-    };
     let applied = apply(
         connection,
         &rules,
@@ -417,7 +431,7 @@ pub(crate) fn renew(
     if shown.is_some_and(|shown| shown.after != applied.due.date() || shown.fine != applied.fine) {
         return Err(refused(RenewRefusal::Changed));
     }
-    let from = request.desk.unwrap_or(loan.branch);
+    let from = request.desk.unwrap_or(loan.places.item.holding);
     let who = crate::loan_renewals::channel(request);
     note(connection, (&loan, from), &request.at, who).map_err(storage)?;
     let (used, when) = (
@@ -523,11 +537,7 @@ pub(crate) fn renew_paid(
         return Ok(None);
     };
     let rules = read_rules(connection)?;
-    let at = RuleScopeKey {
-        branch: Some(loan.branch),
-        category: Some(category),
-        policy: Some(loan.policy),
-    };
+    let at = loan.rules_at(category, desk, policy);
     let checked = check(connection, &rules, &loan, at, now, (false, policy))?;
     let outcome = if let Err(refusal) = checked {
         Err(RenewRefusal::Refused(refusal))
@@ -575,17 +585,6 @@ impl NewPeriod {
     }
 }
 
-/// The branch of the patron, whose discount applies in the portal.
-fn patron_branch(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<BranchId>> {
-    connection
-        .query_row(
-            "SELECT branch_id FROM patrons WHERE id = ?1",
-            [patron.0],
-            |row| row.get(0).map(BranchId),
-        )
-        .optional()
-}
-
 /// What renewing each loan of the patron would cost at `now`, for the ones that cost
 /// something and still have a renewal by the rules: at the desk's branch, or the patron's
 /// own in the portal (docs/specs/circulation/rental-fees.md, item 10).
@@ -602,9 +601,10 @@ pub(crate) fn fees(
         return Ok(Vec::new());
     };
     let desk = match desk {
-        Some(desk) => Some(desk),
-        None => patron_branch(connection, patron)?,
+        Some(desk) => desk,
+        None => crate::loan_branch::of_patron(connection, patron)?,
     };
+    let desk = Some(desk);
     let items = connection
         .prepare_cached("SELECT item_id FROM loans WHERE patron_id = ?1 AND on_site = 0")?
         .query_map([patron.0], |row| row.get::<_, i64>(0))?
@@ -614,12 +614,8 @@ pub(crate) fn fees(
         let Some(loan) = loan_of_item(connection, item, now.date())? else {
             continue;
         };
-        let at = RuleScopeKey {
-            branch: Some(loan.branch),
-            category: Some(category),
-            policy: Some(loan.policy),
-        };
-        let calendar = read_calendar(connection, loan.branch.0)?;
+        let at = loan.rules_at(category, desk, policy);
+        let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
         let rule = loan_rule(rules, &at, USE_DAYS_MODE);
         let dates = policy.due_date(&rule, &calendar, Some(expires));
         let Ok(due) = renewal_due(&loan.due, now, policy.renewal_base().value, &dates) else {
@@ -650,7 +646,7 @@ fn apply(
     now: &Zoned,
     (base, policy): (RenewalBase, &CirculationPolicy),
 ) -> rusqlite::Result<Option<NewPeriod>> {
-    let calendar = read_calendar(connection, loan.branch.0)?;
+    let calendar = read_calendar(connection, loan.rules_branch(desk, policy).0)?;
     let rule = loan_rule(rules, &at, USE_DAYS_MODE);
     let Ok(due) = renewal_due(
         &loan.due,
@@ -702,7 +698,7 @@ fn settle_fine(
             loan: loan.id,
             patron: loan.patron,
             item: loan.item.0,
-            holding: loan.branch,
+            branch: policy.loan_branches().of_loan(&loan.places),
             policy: loan.policy,
             replacement_price: loan.replacement_price,
             due: loan.due.clone(),
@@ -823,11 +819,7 @@ fn auto_renew_loan(
     let Some((category, expires)) = find_patron(connection, loan.patron)? else {
         return Ok(None);
     };
-    let at = RuleScopeKey {
-        branch: Some(loan.branch),
-        category: Some(category),
-        policy: Some(loan.policy),
-    };
+    let at = loan.rules_at(category, None, policy);
     let facts = facts(connection, rules, &loan, at, (now, policy))?;
     let decided = auto_renewal(&facts, &policy.renewal(), &loan.issued_at);
     // Rules that give no due date leave the loan as it is, as the desk refuses it.
@@ -845,11 +837,17 @@ fn auto_renew_loan(
         };
         note(
             connection,
-            (&loan, loan.branch),
+            (&loan, loan.places.item.holding),
             now,
             RenewalChannel::Automatic,
         )?;
-        tell(connection, (&loan, loan.branch), &applied.due, now, policy)?;
+        tell(
+            connection,
+            (&loan, loan.places.item.holding),
+            &applied.due,
+            now,
+            policy,
+        )?;
     }
     let previous: Option<String> = connection.query_row(
         "SELECT auto_renew_result FROM loans WHERE id = ?1",

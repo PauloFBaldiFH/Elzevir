@@ -146,6 +146,29 @@ const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `catalog.portal.page_problems`.
+const PAGE_PROBLEMS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.page_problems",
+    domain: ChoiceDomain::Catalog,
+    column: "page_problems",
+    value: ChoiceType::Options {
+        values: &["nobody", "patrons", "anyone"],
+        koha_default: "nobody",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACReportProblem"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-page-problems",
+    search_words: "choice-page-problems-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.popular_titles`.
 const POPULAR_TITLES: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.popular_titles",
@@ -253,6 +276,64 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.branches.item_branch`.
+const ITEM_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.item_branch",
+    domain: ChoiceDomain::Circulation,
+    column: "item_branch",
+    value: ChoiceType::Options {
+        values: &["holdingbranch", "homebranch"],
+        koha_default: "holdingbranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HomeOrHoldingBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-item-branch",
+    search_words: "choice-item-branch-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.branches.loan_rules_of`.
+const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.loan_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "loan_rules_of",
+    value: ChoiceType::Options {
+        values: &["ItemHomeLibrary", "PatronLibrary", "PickupLibrary"],
+        koha_default: "ItemHomeLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CircControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-loan-rules-of",
+    search_words: "choice-loan-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
 };
 
 /// `circulation.cash.difference_closed_alone`.
@@ -3526,6 +3607,34 @@ const RENEWALS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.account.sign_in_with`.
+const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.sign_in_with",
+    domain: ChoiceDomain::Opac,
+    column: "sign_in_with",
+    value: ChoiceType::Options {
+        values: &[
+            "cardnumber",
+            "cardnumber_or_email",
+            "cardnumber_or_id_number",
+            "any",
+        ],
+        koha_default: "cardnumber",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACLoginLabelTextContent"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-sign-in-with",
+    search_words: "choice-sign-in-with-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `opac.portal.maintenance`.
 const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.maintenance",
@@ -3985,6 +4094,10 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.branches.item_branch`.
+    ItemBranch,
+    /// `circulation.branches.loan_rules_of`.
+    LoanRulesOf,
     /// `circulation.cash.difference_closed_alone`.
     DifferenceClosedAlone,
     /// `circulation.cash.require_cash_session`.
@@ -4277,6 +4390,8 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.account.renewals`.
     Renewals,
+    /// `opac.account.sign_in_with`.
+    SignInWith,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4321,10 +4436,12 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 169] = [
+    pub const ALL: [Self; 172] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::ItemBranch,
+        Self::LoanRulesOf,
         Self::DifferenceClosedAlone,
         Self::RequireCashSession,
         Self::ChargeFinesOnClosedDays,
@@ -4471,6 +4588,7 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Renewals,
+        Self::SignInWith,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -4501,6 +4619,8 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::ItemBranch => &ITEM_BRANCH,
+            Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
             Self::RequireCashSession => &REQUIRE_CASH_SESSION,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
@@ -4649,6 +4769,7 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Renewals => &RENEWALS,
+            Self::SignInWith => &SIGN_IN_WITH,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,
@@ -4694,6 +4815,8 @@ pub enum CatalogChoiceKey {
     NextShelf,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
+    /// `catalog.portal.page_problems`.
+    PageProblems,
     /// `catalog.portal.popular_titles`.
     PopularTitles,
     /// `catalog.portal.record_reports`.
@@ -4702,13 +4825,14 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
         Self::NextShelf,
         Self::OpacOnOrder,
+        Self::PageProblems,
         Self::PopularTitles,
         Self::RecordReports,
     ];
@@ -4723,6 +4847,7 @@ impl CatalogChoiceKey {
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::NextShelf => &NEXT_SHELF,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
+            Self::PageProblems => &PAGE_PROBLEMS,
             Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,
         }

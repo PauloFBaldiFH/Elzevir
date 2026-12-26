@@ -14,10 +14,13 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::notices::{
     MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
 };
+use elzevir_app::page_problems::PageProblemCommand;
 use elzevir_app::record_reports::RecordReportCommand;
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
-use elzevir_web::{mistakes_text, notice_text, overdue_report_text, passed_on_report_text};
+use elzevir_web::{
+    mistakes_text, notice_text, overdue_report_text, passed_on_report_text, problems_text,
+};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
@@ -77,6 +80,8 @@ pub(crate) struct MailSettings {
     /// Who is told of the mistakes reported in the records; nobody when absent
     /// (docs/specs/opac/record-reports.md, item 25).
     pub(crate) mistakes_to: Option<Mailboxes>,
+    /// Who is told of the problems reported in the pages (page-problems.md, item 14).
+    pub(crate) problems_to: Option<Mailboxes>,
 }
 
 impl std::fmt::Debug for MailSettings {
@@ -94,6 +99,7 @@ impl std::fmt::Debug for MailSettings {
             .field("notice_copy_to", &self.notice_copy_to)
             .field("passed_on_report_to", &self.passed_on_report_to)
             .field("mistakes_to", &self.mistakes_to)
+            .field("problems_to", &self.problems_to)
             .finish_non_exhaustive()
     }
 }
@@ -538,18 +544,41 @@ fn send_mistakes(store: &ElzevirStore, settings: &MailSettings, t: &I18n) -> Opt
     let Some(untold) = store.untold_reports().ok()? else {
         return Some((0, 0));
     };
+    let told = WriteCommand::RecordReports(RecordReportCommand::Told(untold.last));
+    tell(store, settings, mistakes_text(t, &untold), to, told)
+}
+
+/// Tells whoever keeps the portal of the problems reported in the pages since the last
+/// message (page-problems.md, items 14 and 15), as [`send_mistakes`] does.
+///
+/// Koha: `opac-reportproblem.pl` (`KohaAdminEmailAddress`), one message for each problem.
+fn send_problems(store: &ElzevirStore, settings: &MailSettings, t: &I18n) -> Option<(u64, u64)> {
+    let Some(to) = settings.problems_to.clone() else {
+        return Some((0, 0));
+    };
+    let Some(untold) = store.untold_problems().ok()? else {
+        return Some((0, 0));
+    };
+    let told = WriteCommand::PageProblems(PageProblemCommand::Told(untold.last));
+    tell(store, settings, problems_text(t, untold.count), to, told)
+}
+
+/// Sends `text` to `to` and records with `told` that it went.
+fn tell(
+    store: &ElzevirStore,
+    settings: &MailSettings,
+    text: (String, String),
+    to: Mailboxes,
+    told: WriteCommand,
+) -> Option<(u64, u64)> {
     let transport = settings.transport().ok()?;
-    let text = mistakes_text(t, &untold);
     let done = match deliver_to(&transport, settings, text, (to, None)) {
         Delivery::Done(NoticeOutcome::Sent) => (1, 0),
         Delivery::Done(_) => (0, 1),
         Delivery::Later => return None,
     };
-    // Refused for good, it is not tried again: the list still has the reports.
-    let told = RecordReportCommand::Told(untold.last);
-    let marked = store
-        .submit(WriteCommand::RecordReports(told))
-        .map(elzevir_store::Pending::wait);
+    // Refused for good, it is not tried again: the list still has everything.
+    let marked = store.submit(told).map(elzevir_store::Pending::wait);
     matches!(marked, Ok(Ok(_))).then_some(done)
 }
 
@@ -627,8 +656,10 @@ pub(crate) async fn run(
             let today = jiff::Timestamp::now().to_zoned(zone_now).date();
             let reports = send_reports(&store_now, &settings_now, t_now.own(), today)?;
             let mistakes = send_mistakes(&store_now, &settings_now, t_now.own())?;
-            let sent = notices.0 + reports.0 + mistakes.0;
-            Some(((sent, notices.1 + reports.1 + mistakes.1), notices.2))
+            let problems = send_problems(&store_now, &settings_now, t_now.own())?;
+            let sent = notices.0 + reports.0 + mistakes.0 + problems.0;
+            let failed = notices.1 + reports.1 + mistakes.1 + problems.1;
+            Some(((sent, failed), notices.2))
         })
         .await;
         if let Ok(Some((_, copies @ 1..))) = done {
@@ -907,6 +938,7 @@ pub(crate) mod tests {
             notice_copy_to: None,
             passed_on_report_to: None,
             mistakes_to: None,
+            problems_to: None,
         }
     }
 
