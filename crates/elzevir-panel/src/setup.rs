@@ -28,19 +28,43 @@ pub enum SetupProfile {
     School,
     /// Start with a university's basic registries.
     University,
+    /// Start with the basic registries of a specialized library, such as a company's.
+    Specialized,
+}
+
+impl SetupProfile {
+    /// Every profile, in the order the screen lists them, which is that of the enumeration.
+    pub const ALL: [Self; 5] = [
+        Self::Empty,
+        Self::Public,
+        Self::School,
+        Self::University,
+        Self::Specialized,
+    ];
+
+    /// The message with its name.
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Empty => "setup-empty",
+            Self::Public => "setup-public",
+            Self::School => "setup-school",
+            Self::University => "setup-university",
+            Self::Specialized => "setup-specialized",
+        }
+    }
 }
 
 /// The loan rule a profile starts with, supplied by the initializer that writes it.
 #[derive(Clone, Copy, Debug)]
 pub struct SetupLoanRule {
     /// Items a patron may have on loan at once.
-    pub loans: u8,
+    pub loans: u32,
     /// Days of a loan and of a renewal.
-    pub days: u8,
+    pub days: u32,
     /// Times a loan may be renewed.
-    pub renewals: u8,
+    pub renewals: u32,
     /// Holds a patron may have at once.
-    pub holds: u8,
+    pub holds: u32,
 }
 
 impl SetupLoanRule {
@@ -71,8 +95,8 @@ pub struct SetupDestination {
     pub available: Option<u64>,
     /// Initial registries explicitly selected on the command line.
     pub fixed_profile: Option<SetupProfile>,
-    /// The loan rule of each profile, in the order of [`SetupProfile`].
-    pub loan_rules: [SetupLoanRule; 4],
+    /// The loan rule of each profile, in the order of [`SetupProfile::ALL`].
+    pub loan_rules: [SetupLoanRule; SetupProfile::ALL.len()],
 }
 
 /// Input for the first administrator and institution.
@@ -224,20 +248,13 @@ fn dialog<'a>(
             let size = terminal.size()?;
             if size.width == drawn.width && size.height == drawn.height && wizard.handle(key, size)
             {
+                let profile = wizard.chosen();
                 return Ok(Some(Setup {
                     language: wizard.language,
                     name: wizard.name,
                     login: wizard.login,
                     password: wizard.password,
-                    profile: [
-                        SetupProfile::Empty,
-                        SetupProfile::Public,
-                        SetupProfile::School,
-                        SetupProfile::University,
-                    ]
-                    .get(wizard.profile)
-                    .copied()
-                    .unwrap_or_default(),
+                    profile,
                 }));
             }
         }
@@ -423,9 +440,14 @@ impl Wizard {
                 return false;
             }
             match key.code {
-                KeyCode::Left | KeyCode::Up => self.profile = (self.profile + 3) % 4,
-                KeyCode::Right | KeyCode::Down => self.profile = (self.profile + 1) % 4,
-                KeyCode::Char(c @ '0'..='3') => {
+                KeyCode::Left | KeyCode::Up => {
+                    let last = SetupProfile::ALL.len() - 1;
+                    self.profile = self.profile.checked_sub(1).unwrap_or(last);
+                }
+                KeyCode::Right | KeyCode::Down => {
+                    self.profile = (self.profile + 1) % SetupProfile::ALL.len();
+                }
+                KeyCode::Char(c @ '0'..='4') => {
                     self.profile = c.to_digit(10).unwrap_or_default() as usize;
                 }
                 _ => {}
@@ -452,6 +474,14 @@ impl Wizard {
             _ => {}
         }
         false
+    }
+
+    /// The profile marked in the list.
+    fn chosen(&self) -> SetupProfile {
+        SetupProfile::ALL
+            .get(self.profile)
+            .copied()
+            .unwrap_or_default()
     }
 
     fn field(&mut self) -> Option<&mut String> {
@@ -662,11 +692,7 @@ impl Wizard {
                 Some(crate::dashboard::text(&self.name)),
             ),
             row(m, "setup-login-value", Some(self.login.clone())),
-            row(
-                m,
-                "setup-profile-value",
-                Some(m.get(PROFILES.get(self.profile).unwrap_or(&"setup-empty"))),
-            ),
+            row(m, "setup-profile-value", Some(m.get(self.chosen().label()))),
         ];
         if let Some(d) = &self.destination {
             if let Some(rule) = d.loan_rules.get(self.profile) {
@@ -720,15 +746,15 @@ impl Wizard {
             return;
         }
         let fixed = self.destination.as_ref().and_then(|d| d.fixed_profile);
-        let choices: Vec<_> = PROFILES
+        let choices: Vec<_> = SetupProfile::ALL
             .into_iter()
-            .zip('0'..='3')
+            .zip('0'..='4')
             .enumerate()
             .filter(|(index, _)| fixed.is_none() || self.profile == *index)
-            .map(|(index, (label, key))| {
+            .map(|(index, (profile, key))| {
                 let chosen = self.profile == index;
                 (
-                    marked(chosen, &messages.get(label)),
+                    marked(chosen, &messages.get(profile.label())),
                     Action::Key(KeyCode::Char(key)),
                     chosen,
                 )
@@ -762,13 +788,6 @@ impl Wizard {
 fn marked(chosen: bool, label: &str) -> String {
     format!("{} {label}", if chosen { "(*)" } else { "( )" })
 }
-
-const PROFILES: [&str; 4] = [
-    "setup-empty",
-    "setup-public",
-    "setup-school",
-    "setup-university",
-];
 
 fn fits(size: Size) -> bool {
     size.width >= 38 && size.height >= 10
@@ -820,7 +839,7 @@ mod tests {
                     listen: "127.0.0.1:8080".parse().unwrap(),
                     available: None,
                     fixed_profile: None,
-                    loan_rules: [rule(5), rule(5), rule(3), rule(5)],
+                    loan_rules: [rule(5), rule(5), rule(3), rule(5), rule(5)],
                 }),
                 ..Wizard::default()
             };
@@ -844,14 +863,14 @@ mod tests {
     #[test]
     fn the_profiles_are_listed_whole_and_the_chosen_one_is_marked() {
         for (language, last) in [
-            ("en", "University library"),
-            ("pt-BR", "Biblioteca universitária"),
+            ("en", "Specialized library"),
+            ("pt-BR", "Biblioteca especializada"),
         ] {
             let messages = Messages::new(language).unwrap();
             for (width, height) in [(80, 18), (80, 24), (160, 50)] {
                 let mut wizard = Wizard {
                     step: Step::Profile,
-                    profile: 3,
+                    profile: 4,
                     ..Wizard::default()
                 };
                 let backend = ratatui::backend::TestBackend::new(width, height);
@@ -869,7 +888,7 @@ mod tests {
                     .map(ratatui::buffer::Cell::symbol)
                     .collect();
                 assert!(shown.contains(&format!("(*) {last}")), "{width}x{height}");
-                assert_eq!(shown.matches("( )").count(), 3);
+                assert_eq!(shown.matches("( )").count(), 4);
             }
         }
     }

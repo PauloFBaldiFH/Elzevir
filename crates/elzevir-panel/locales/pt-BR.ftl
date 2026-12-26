@@ -140,6 +140,7 @@ setup-no-admin = A pasta { $dir } contém um banco sem server.toml. Abra o paine
 setup-public = Biblioteca pública
 setup-school = Biblioteca escolar
 setup-university = Biblioteca universitária
+setup-specialized = Biblioteca especializada
 setup-policy = Circulação padrão
 
 ui-update-available = Atualização disponível

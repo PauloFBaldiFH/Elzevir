@@ -121,9 +121,26 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
             source: crate::currencies::generate(&currencies, &header(crate::currencies::JSON))?,
         },
     ];
-    files.extend([personal_data(root)?, glossary(root)?, modules(root)?]);
+    files.extend([
+        personal_data(root)?,
+        glossary(root)?,
+        modules(root)?,
+        library_profiles(root, &rule_kind_rows(&rule_kinds, &own_rule_kinds)?)?,
+    ]);
+    files.extend(reference_files(series, &vocabularies, &marc8, &framework)?);
+    Ok(files)
+}
+
+/// The files that come many from one source: vocabularies, MARC-8 and the MARC 21 framework.
+fn reference_files(
+    series: &str,
+    vocabularies: &Value,
+    marc8: &Value,
+    framework: &Value,
+) -> Result<Vec<Generated>, String> {
+    let mut files = Vec::new();
     files.extend(
-        crate::vocabularies::files(&vocabularies, VOCABULARIES_JSON, &header)?
+        crate::vocabularies::files(vocabularies, VOCABULARIES_JSON, &header)?
             .into_iter()
             .map(|file| Generated {
                 name: file.name,
@@ -131,13 +148,13 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
             }),
     );
     files.extend(
-        crate::charsets::marc8(&marc8, MARC8_JSON, &header(MARC8_JSON))?
+        crate::charsets::marc8(marc8, MARC8_JSON, &header(MARC8_JSON))?
             .into_iter()
             .map(|(name, source)| Generated { name, source }),
     );
     files.extend(
         crate::marc_framework::files(
-            &framework,
+            framework,
             &data_path(series, "marc21_framework.json"),
             &header,
         )?
@@ -170,6 +187,24 @@ fn glossary(root: &Path) -> Result<Generated, String> {
     Ok(Generated {
         name: "glossary.rs".to_owned(),
         source: crate::glossary::generate(&terms, &header(crate::glossary::JSON))?,
+    })
+}
+
+/// The profiles a library can start from, validated against the rule kinds.
+fn library_profiles(root: &Path, kinds: &[RuleKindRow]) -> Result<Generated, String> {
+    let kind = |name: &str| {
+        let row = kinds.iter().find(|row| row.name == name);
+        row.map(|row| row.variant.clone())
+    };
+    let json = read_json(&root.join(crate::library_profiles::JSON))?;
+    let profiles = crate::library_profiles::read(&json, &kind)?;
+    Ok(Generated {
+        name: "library_profiles.rs".to_owned(),
+        source: crate::library_profiles::generate(
+            &profiles,
+            &kind,
+            &header(crate::library_profiles::JSON),
+        )?,
     })
 }
 
@@ -317,6 +352,7 @@ fn module_index() -> String {
          pub(crate) mod marc21_framework_9xx;\n\
          pub(crate) mod marc8;\n\
          pub(crate) mod marc8_eacc;\n\
+         pub(crate) mod library_profiles;\n\
          pub(crate) mod modules;\n\
          pub(crate) mod personal_data;\n\
          pub(crate) mod policy_choices;\n\
