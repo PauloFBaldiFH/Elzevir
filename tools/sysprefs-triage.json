@@ -768,14 +768,12 @@
       "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "ComponentSortField": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Parts are listed by title, Koha's default (parts-and-host.md, item 20). The parts of a journal issue or of a set read better by page or number, so the order becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`staff.catalog.part_order` of data/elzevir/policy-choices.json (docs/specs/catalog/parts-and-host.md, item 20a), set under Administration > Policy > Catalog and search. Field and direction are one choice, and the place in the host is an order of its own."
     },
     "ComponentSortOrder": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Parts are listed by title, Koha's default (parts-and-host.md, item 20). The parts of a journal issue or of a set read better by page or number, so the order becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`staff.catalog.part_order` of data/elzevir/policy-choices.json (docs/specs/catalog/parts-and-host.md, item 20a), set under Administration > Policy > Catalog and search. Field and direction are one choice, and the place in the host is an order of its own."
     },
     "ConfirmFutureHolds": {
       "destino": "escolha",

@@ -1705,6 +1705,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 442: what leaves a branch for another together (transfers.md, items 18 to 24).
     include_str!("shipments.sql"),
+    // 443: the order of a host's parts (docs/specs/catalog/parts-and-host.md, item 20a), a
+    // column added by `circulation_columns::add_part_order_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2092,6 +2095,9 @@ const PATRON_ACTIVITY_VERSION: i64 = 439;
 
 /// The migration that adds the order a search starts in.
 const SEARCH_ORDER_VERSION: i64 = 441;
+
+/// The migration that adds the order of a host's parts.
+const PART_ORDER_VERSION: i64 = 443;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2618,6 +2624,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SEARCH_ORDER_VERSION {
         crate::circulation_columns::add_search_order_columns(connection)?;
+    }
+    if version == PART_ORDER_VERSION {
+        crate::circulation_columns::add_part_order_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

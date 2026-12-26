@@ -4,6 +4,7 @@
 //! items 51 to 53). One pure translation serves the OPAC's and the staff's redirects and the
 //! switch of saved searches.
 
+use elzevir_domain::part_order::PartOrder;
 use std::collections::BTreeMap;
 
 use crate::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField, Rows};
@@ -248,6 +249,28 @@ pub fn koha_starting_order(field: &str, direction: &str, staff: bool) -> Option<
         Sort::AcquiredDesc if !staff => Some(Sort::Newest),
         order => Some(order).filter(|order| staff || !order.is_staff_only()),
     }
+}
+
+/// The order of a host's parts, by Koha's two preferences
+/// (docs/specs/catalog/parts-and-host.md, item 20a). Koha's search has no order for
+/// `biblionumber`, so there the records follow their numbers.
+#[must_use]
+pub fn koha_part_order(field: &str, direction: &str) -> Option<PartOrder> {
+    let descends = match direction.trim() {
+        "asc" | "az" => false,
+        "dsc" | "za" => true,
+        _ => return None,
+    };
+    let (up, down) = match field.trim() {
+        "title" => (PartOrder::Title, PartOrder::TitleDesc),
+        "author" => (PartOrder::Author, PartOrder::AuthorDesc),
+        "pubdate" => (PartOrder::DateAsc, PartOrder::Date),
+        "call_number" => (PartOrder::CallNumber, PartOrder::CallNumberDesc),
+        "acqdate" => (PartOrder::Acquired, PartOrder::AcquiredDesc),
+        "biblionumber" => (PartOrder::Oldest, PartOrder::Newest),
+        _ => return None,
+    };
+    Some(if descends { down } else { up })
 }
 
 /// The order of a Koha `sort_by` value; `None` for one Elzevir does not have (popularity).

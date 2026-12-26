@@ -2193,6 +2193,26 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "staff.catalog.part_order",
+      "type": "options",
+      "options": ["title", "title-desc", "place", "place-desc", "author", "author-desc", "date", "date-asc", "call-number", "call-number-desc", "acquired", "acquired-desc", "newest", "oldest"],
+      "koha_default": "title",
+      "exceptions": [],
+      "koha_origin": ["ComponentSortField", "ComponentSortOrder"],
+      "koha_defaults": {
+        "ComponentSortField": "title",
+        "ComponentSortOrder": "asc"
+      },
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-catalog",
+      "question": "choice-part-order",
+      "search_words": "choice-part-order-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog", "opac"]
+    },
+    {
       "key": "staff.catalog.staff_search_order",
       "type": "options",
       "options": ["relevance", "title", "title-desc", "author", "author-desc", "date", "date-asc", "newest", "call-number", "call-number-desc", "acquired", "acquired-desc"],

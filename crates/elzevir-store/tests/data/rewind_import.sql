@@ -1,3 +1,5 @@
+-- Undo migration 443 (the order of a host's parts).
+-- What is not dropped here goes with its table, below.
 -- Undo migration 442 (the shipments).
 DROP TABLE shipment_items;
 DROP TABLE shipments;

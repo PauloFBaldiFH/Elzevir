@@ -33,6 +33,7 @@ use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
+use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::patron::{AgeLimit, CardLength};
@@ -196,6 +197,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     requests_of_own_branches,
                     transfers_need_every_branch,
                     hide_patron_contacts, staff_see_history, staff_search_order,
+                    part_order,
                     branches_kept_apart
                FROM staff_settings WHERE id = 1",
             [],
@@ -220,10 +222,11 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions: flag(row, 14)?,
                     requests_of_own_branches: flag(row, 15)?,
                     transfers_need_every_branch: flag(row, 16)?,
-                    branches_kept_apart: flag(row, 20)?,
+                    branches_kept_apart: flag(row, 21)?,
                     hide_patron_contacts: flag(row, 17)?,
                     staff_see_history: flag(row, 18)?,
                     staff_search_order: named(row, 19, Sort::from_name)?,
+                    part_order: named(row, 20, PartOrder::from_name)?,
                 })
             },
         )

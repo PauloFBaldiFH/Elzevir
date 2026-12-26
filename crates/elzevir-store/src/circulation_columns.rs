@@ -608,6 +608,20 @@ const LAST_ACTIVE_COLUMN: [(&str, &str); 1] = [(
     "ALTER TABLE patrons ADD COLUMN last_active_on TEXT",
 )];
 
+/// Migration 443: the order a host's parts are listed in (policy-choices.md, item 120),
+/// empty at first.
+pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "staff_settings",
+        &[(
+            "part_order",
+            "ALTER TABLE staff_settings ADD COLUMN part_order TEXT
+             CHECK (length(part_order) <= 32)",
+        )],
+    )
+}
+
 /// The order a search starts in, for the staff and on the OPAC (migration 441;
 /// policy-choices.md, item 119), empty at first.
 pub(crate) fn add_search_order_columns(connection: &Connection) -> rusqlite::Result<()> {

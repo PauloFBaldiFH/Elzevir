@@ -9,6 +9,7 @@ use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use serde::{Deserialize, Serialize};
 
 use crate::item_fields::ItemFields;
+use crate::part_order::PartOrder;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
 use crate::search_order::Sort;
 
@@ -148,6 +149,8 @@ pub struct StaffRow {
     pub staff_see_history: Option<bool>,
     /// `staff.catalog.staff_search_order` (Koha: `defaultSortField`, `defaultSortOrder`).
     pub staff_search_order: Option<Sort>,
+    /// `staff.catalog.part_order` (Koha: `ComponentSortField`, `ComponentSortOrder`).
+    pub part_order: Option<PartOrder>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -175,6 +178,7 @@ impl StaffRow {
         hide_patron_contacts: None,
         staff_see_history: None,
         staff_search_order: None,
+        part_order: None,
         row_version: 0,
     };
 
@@ -223,6 +227,7 @@ pub struct StaffPolicy {
     hide_patron_contacts: Resolved<bool>,
     staff_see_history: Resolved<bool>,
     staff_search_order: Resolved<Sort>,
+    part_order: Resolved<PartOrder>,
 }
 
 impl StaffPolicy {
@@ -293,6 +298,7 @@ impl StaffPolicy {
                 koha_boolean(ChoiceKey::StaffSeeHistory),
             ),
             staff_search_order: row.saved_or(row.staff_search_order, Sort::Relevance),
+            part_order: row.saved_or(row.part_order, PartOrder::Title),
         }
     }
 
@@ -442,6 +448,14 @@ impl StaffPolicy {
     #[must_use]
     pub const fn staff_search_order(&self) -> Resolved<Sort> {
         self.staff_search_order
+    }
+
+    /// The order a host's parts are listed in, for the staff and on the OPAC
+    /// (docs/specs/catalog/parts-and-host.md, item 20a; Koha: `ComponentSortField` and
+    /// `ComponentSortOrder`, title).
+    #[must_use]
+    pub const fn part_order(&self) -> Resolved<PartOrder> {
+        self.part_order
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual

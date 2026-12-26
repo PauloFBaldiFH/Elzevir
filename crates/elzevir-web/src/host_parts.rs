@@ -10,7 +10,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::host_view::{HostEntry, InstanceHosts, LinkedInstance, ShownHost};
 use elzevir_app::listing::FamilyHead;
+use elzevir_app::search::Sort;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::part_order::PartOrder;
 use elzevir_web_templates::{FamilyLine, HostLine, HostPartView, HostPartsDialog};
 
 use crate::editing::family_page;
@@ -122,18 +124,34 @@ pub(crate) async fn dialog(
                 place: part.place,
             })
             .collect(),
-        search: parts_search(InstanceId(id)),
+        search: parts_search(InstanceId(id), read.order),
     })
 }
 
-/// The staff search for every part of `host`, by title (item 25).
-fn parts_search(host: InstanceId) -> String {
+/// The staff search for every part of `host`, in the search's own order nearest to `order`
+/// (items 20a and 25). A search does not know the place of a part in its host.
+fn parts_search(host: InstanceId, order: PartOrder) -> String {
+    let sort = match order {
+        PartOrder::Title | PartOrder::Place | PartOrder::PlaceDesc | PartOrder::Oldest => {
+            Sort::Title
+        }
+        PartOrder::TitleDesc => Sort::TitleDesc,
+        PartOrder::Author => Sort::Author,
+        PartOrder::AuthorDesc => Sort::AuthorDesc,
+        PartOrder::Date => Sort::Date,
+        PartOrder::DateAsc => Sort::DateAsc,
+        PartOrder::CallNumber => Sort::CallNumber,
+        PartOrder::CallNumberDesc => Sort::CallNumberDesc,
+        PartOrder::Acquired => Sort::Acquired,
+        PartOrder::AcquiredDesc => Sort::AcquiredDesc,
+        PartOrder::Newest => Sort::Newest,
+    };
     format!(
         "{}?q={}&in={}&{}={}",
         crate::facets::STAFF_LISTING,
         host.0,
         elzevir_app::advanced_search::RowField::Host.name(),
         crate::facets::SORT_PARAM,
-        elzevir_app::search::Sort::Title.name()
+        sort.name()
     )
 }

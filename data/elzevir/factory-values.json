@@ -215,6 +215,7 @@
     "staff.accounts.session_minutes": "1d",
     "staff.accounts.transfers_need_every_branch": false,
     "staff.accounts.wrong_passwords_before_wait": "",
+    "staff.catalog.part_order": "title",
     "staff.catalog.staff_search_order": "relevance",
     "staff.interface.desk_sounds": false,
     "staff.interface.first_weekday": "0",

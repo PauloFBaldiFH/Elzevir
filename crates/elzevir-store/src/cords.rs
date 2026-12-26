@@ -294,7 +294,7 @@ fn instance_edges(c: &Connection, instance: InstanceId) -> Result<Vec<Edge>, Rea
         |id| Block::Item(ItemId(id)),
     ));
     edges.extend(
-        crate::host_view::parts_by_title(c, instance)?
+        crate::host_view::parts_in_order(c, instance)?
             .into_iter()
             .map(|part| Edge::To(Relation::HasPart, Block::Instance(part))),
     );

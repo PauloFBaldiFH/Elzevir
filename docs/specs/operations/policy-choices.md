@@ -1488,6 +1488,12 @@
     They need the permission of the catalog policy and have no key in the
     file. Their effect is in [advanced
     search](../catalog/advanced-search.md), item 10a.
+120. **The order of a host's parts, in the group "Catalog and search"** (evolution roadmap
+    item `W4-18`, second part). Migration 443 adds `part_order` to `staff_settings`,
+    empty at first: `staff.catalog.part_order` (Koha: `ComponentSortField`
+    with `ComponentSortOrder`, title ascending). It needs the permission of
+    the catalog policy and has no key in the file. Its effect is in [parts and
+    host](../catalog/parts-and-host.md), item 20a.
 
 ## 2. Koha origins
 

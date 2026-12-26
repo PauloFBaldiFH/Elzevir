@@ -565,6 +565,26 @@ fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
             ("Artigo um", Some("v. 1, p. 1-9")),
         ]
     );
+    // The library may list them by place, where page 9 comes before page 10 (item 20a).
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let listed_in = |order: &str| {
+        database
+            .execute("UPDATE staff_settings SET part_order = ?1", [order])
+            .unwrap();
+        let parts = store.parts_of(InstanceId(1)).unwrap().unwrap().parts;
+        parts
+            .into_iter()
+            .map(|part| part.part.title)
+            .collect::<Vec<_>>()
+    };
+    let (one, two, three) = ("Artigo um", "Artigo dois", "Artigo três");
+    assert_eq!(listed_in("place"), [one, two, three]);
+    assert_eq!(listed_in("place-desc"), [three, two, one]);
+    assert_eq!(listed_in("title-desc"), [one, three, two]);
+    // Nobody is their author, no year and no copy tells them apart: by title.
+    for order in ["title", "author", "call-number", "acquired-desc"] {
+        assert_eq!(listed_in(order), [two, three, one], "{order}");
+    }
     assert!(store.parts_of(InstanceId(99)).unwrap().is_none());
     // Each linked Instance says whether the OPAC hides it (item 24).
     assert!(parts.parts.iter().all(|part| !part.part.opac_hidden));

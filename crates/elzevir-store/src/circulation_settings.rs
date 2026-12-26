@@ -192,6 +192,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HidePatronContacts => "hide_patron_contacts",
         ChoiceKey::StaffSeeHistory => "staff_see_history",
         ChoiceKey::StaffSearchOrder => "staff_search_order",
+        ChoiceKey::PartOrder => "part_order",
         ChoiceKey::OpacSearchOrder => "opac_search_order",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::AskPreviousLoan => "ask_previous_loan",
