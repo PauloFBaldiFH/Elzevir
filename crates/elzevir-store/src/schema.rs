@@ -1672,6 +1672,8 @@ const MIGRATIONS: &[&str] = &[
     // choose (docs/specs/opac/patron-account.md, item 35), columns added by
     // `self_registration::add_mark_columns`.
     "",
+    // 432: the searches patrons keep on their accounts (own-searches.md, section 1a).
+    include_str!("kept_searches.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -33,7 +33,7 @@ use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
     OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, RecentCard, ResultLine, ResultsPanel,
-    url_encode, with_words,
+    SearchKeeping, url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -552,6 +552,7 @@ pub(crate) async fn search(
     page.suggestion = suggestion;
     page.library_pages = library_pages;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
+    page.keeping = crate::opac_rules::own_searches::keeping(&state, &headers).await;
     results_answer(&page, list_only, sight)
 }
 
@@ -566,6 +567,10 @@ fn results_answer(page: &OpacResults<'_>, list_only: bool, sight: OpacSight) -> 
     } else {
         render(page)
     };
+    // A page with the token of a session is that patron's alone.
+    if matches!(page.keeping, SearchKeeping::OnTheAccount(_)) {
+        return crate::patron_login::no_store(answer);
+    }
     kept_by_no_cache(answer, sight)
 }
 
@@ -830,6 +835,7 @@ fn results_page<'a>(
         },
         see: Vec::new(),
         picked,
+        keeping: SearchKeeping::InTheTab,
     }
 }
 

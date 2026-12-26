@@ -263,8 +263,8 @@ pub enum Untouched {
     /// and card batches, library lists, content, the noticeboard, covers' lookups,
     /// serial frequencies, currencies, purchase suggestions, reasons and status names.
     NoHistory,
-    /// A patron's own lists: what a patron keeps there is reading interest, which staff
-    /// histories do not show (docs/specs/circulation/lgpd.md).
+    /// A patron's own lists and kept searches: what a patron keeps there is reading
+    /// interest, which staff histories do not show (docs/specs/circulation/lgpd.md).
     PatronPrivate,
     /// A setting of the institution's assistant or repository, or the removal of a
     /// restore's previous copy, audited only by kind.
@@ -811,6 +811,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
         PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
         PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
+        PatronCommand::KeptSearches(_) => Touched::Nothing(Untouched::PatronPrivate),
         PatronCommand::CloseAccount(close) => Touches::default()
             .id(E::Patron, close.patron.0)
             .ids(

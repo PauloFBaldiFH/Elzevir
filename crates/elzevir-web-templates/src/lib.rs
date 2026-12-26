@@ -288,7 +288,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
     RemovableTitle, SharedWith,
 };
-pub use opac_own_searches::OpacOwnSearches;
+pub use opac_own_searches::{AccountSearch, OnAccount, OpacOwnSearches, SearchKeeping};
 pub use opac_popular::OpacPopular;
 pub use opac_reading_lists::{
     OpacEntry, OpacEntryGroup, OpacReadingList, OpacReadingLists, ReadingListLink,
@@ -1686,6 +1686,8 @@ pub struct OpacResults<'a> {
     pub library_pages: Vec<FoundPage>,
     /// What the page does with the rows selected.
     pub picked: PickedTitles,
+    /// Where this search is kept (docs/specs/opac/own-searches.md, items 2 and 10).
+    pub keeping: SearchKeeping,
 }
 
 /// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).

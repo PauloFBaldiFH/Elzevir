@@ -148,6 +148,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         PatronCommand::Message(command) => Named::patron(command.patron()),
         PatronCommand::Erasure(command) => Named::patron(command.patron()),
         PatronCommand::AnswerPolicy(answer) => Named::patron(answer.patron),
+        PatronCommand::KeptSearches(command) => Named::patron(command.patron()),
         PatronCommand::CloseAccount(close) => Named::patron(close.patron),
         // These record whom a list of the branch's work named: only patrons the account sees.
         PatronCommand::ViewWaitingHolds { patrons, .. }

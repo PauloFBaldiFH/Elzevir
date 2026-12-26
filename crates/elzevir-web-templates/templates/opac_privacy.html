@@ -21,6 +21,7 @@
     {% for period in periods %}<li>{{ period }}</li>{% endfor %}
   </ul>
   <p><a href="/conta#history-title">{{ t.get("opac-privacy-history-choose") }}</a></p>
+  {% if t.own_searches() %}<p><a href="/my-searches">{{ t.get("opac-privacy-searches-choose") }}</a></p>{% endif %}
 </section>
 <section class="panel" aria-labelledby="privacy-openings-title">
   <h2 id="privacy-openings-title">{{ t.get("opac-privacy-openings-title") }}</h2>

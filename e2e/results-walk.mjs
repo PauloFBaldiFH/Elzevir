@@ -3,7 +3,8 @@
 // 21a; evolution roadmap item W4-13): forward and back, over the end of a page of results,
 // back to the results, and no links for a record opened any other way or without scripts.
 // Then the visitor finds their searches again, forgets them, and leaves none to whoever
-// signs in next (docs/specs/opac/own-searches.md, evolution roadmap item W4-12).
+// signs in next (docs/specs/opac/own-searches.md, evolution roadmap item W4-12). Last, a
+// patron asks the account to keep theirs (items 9 to 13).
 //
 // Usage: node results-walk.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -12,6 +13,7 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import * as playwright from "playwright";
 
 const [binary, ...names] = process.argv.slice(2);
@@ -19,6 +21,7 @@ assert.ok(binary, "usage: node results-walk.mjs <elzevir binary> [browser ...]")
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 /** One more than a page of results holds. */
 const RECORDS = 21;
+const password = "fictional password of a patron";
 
 /** One MARC21 record (ISO 2709) with a fictional title. */
 function marcRecord(number) {
@@ -164,18 +167,87 @@ async function ownSearches(browser, base) {
   await context.close();
 }
 
+/** A fictional patron with a password, whose hash is the one of the account made with it. */
+function addPatron(dir) {
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "balcao", "--circulation"], {
+    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
+  });
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec(`
+    INSERT INTO branches (id, name) VALUES (901, 'Central');
+    INSERT INTO patron_categories (id, name, enrolment_months) VALUES (901, 'Leitor', 12);
+    INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires, password_hash)
+      SELECT 900, '900900', 'Fictícia', 'Leitora', 901, 901, '2026-01-31', '2099-01-31', password_hash
+        FROM staff_accounts WHERE login = 'balcao';
+  `);
+  db.close();
+}
+
+async function keptOnTheAccount(browser, base) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const sent = [];
+  page.on("request", (request) => request.url().endsWith("/my-searches/keep") && sent.push(request.postData()));
+  await page.goto(`${base}/conta/entrar`);
+  await page.locator('.patron-login-form [name="card"]').fill("900900");
+  await page.locator('.patron-login-form [name="password"]').fill(password);
+  await page.locator('.patron-login-form [type="submit"]').click();
+  await page.waitForURL(`${base}/conta`);
+
+  await page.goto(`${base}/search?q=livro`);
+  await page.goto(`${base}/my-searches`);
+  assert.equal(sent.length, 0, "nothing is sent before the patron asks");
+  await page.getByRole("button", { name: "Keep my searches" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByText("From now on your account keeps").waitFor();
+
+  const keep = () => page.waitForResponse((response) => response.url().endsWith("/my-searches/keep"));
+  let kept = keep();
+  await page.goto(`${base}/search?q=teste`);
+  assert.equal((await kept).status(), 204);
+  kept = keep();
+  await page.locator("#q").fill("livro 7");
+  await page.locator("#q").press("Enter");
+  assert.equal((await kept).status(), 204);
+  assert.equal(sent.length, 2);
+  await page.getByRole("link", { name: "My searches" }).click();
+  const account = page.locator('[aria-labelledby="kept-searches-title"]');
+  await account.waitFor();
+  const lines = account.locator("li a");
+  assert.deepEqual(await lines.allTextContents(), ["livro 7", "teste"]);
+  // The one made before asking is still only in the tab.
+  assert.deepEqual(await page.locator("[data-own-searches-list] li a").allTextContents(), ["livro"]);
+  await page.locator("[data-own-searches-list]").getByRole("button", { name: "Forget all" }).click();
+  assert.ok(!(await page.locator("[data-own-searches-list]").isVisible()));
+
+  // Another day, another computer, and no scripts.
+  const other = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState() });
+  const plain = await other.newPage();
+  await plain.goto(`${base}/my-searches`);
+  await plain.getByRole("button", { name: "Forget the search teste", exact: true }).click();
+  assert.deepEqual(await plain.locator('[aria-labelledby="kept-searches-title"] li a').allTextContents(), ["livro 7"]);
+  await plain.getByRole("button", { name: "Stop keeping my searches" }).click();
+  await plain.getByText("those it had are deleted").waitFor();
+  await other.close();
+  await page.goto(`${base}/search?q=livro`);
+  assert.equal(sent.length, 2, "nothing is sent after they stop");
+  await context.close();
+}
+
 for (const name of browsers) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-results-walk-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
   const records = Array.from({ length: RECORDS }, (_, number) => marcRecord(number + 1));
   writeFileSync(join(dir, "records.mrc"), Buffer.concat(records));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
+  addPatron(dir);
   const { server, base } = await serve(dir);
   const browser = await playwright[name].launch();
   try {
     await walks(browser, base);
     await withoutResults(browser, base);
     await ownSearches(browser, base);
+    await keptOnTheAccount(browser, base);
     console.log(`${name}: the results are walked through, and the searches of the visit stay in it`);
   } finally {
     await browser.close();

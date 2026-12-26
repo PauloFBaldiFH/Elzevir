@@ -534,6 +534,13 @@ enum AuditPayload<'a> {
         patron: PatronId,
         accepted: bool,
     },
+    /// Who chose to keep their searches on the account, and which way.
+    KeepsSearches {
+        patron: PatronId,
+        keeps: bool,
+    },
+    /// Nothing of a search kept or forgotten, not even whose it was (own-searches.md, item 14).
+    KeptSearches {},
     /// Whose note and of which Item, never its text (loan-notes.md, item 12).
     LoanNote {
         patron: PatronId,
@@ -1071,6 +1078,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Erasure(command) => command.kind(),
         PatronCommand::AnswerPolicy(_) => "patrons.answer_policy",
+        PatronCommand::KeptSearches(command) => command.kind(),
         PatronCommand::CloseAccount(_) => "patrons.close_account",
         PatronCommand::Message(command) => command.kind(),
         PatronCommand::Batch(command) => command.kind(),
@@ -1908,6 +1916,11 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
             patron: answer.patron,
             accepted: answer.accepted,
         },
+        PatronCommand::KeptSearches(command) => command
+            .audited()
+            .map_or(AuditPayload::KeptSearches {}, |(patron, keeps)| {
+                AuditPayload::KeepsSearches { patron, keeps }
+            }),
         // Without names: an outside guarantor is personal data (guarantors.md, item 8).
         PatronCommand::SetGuarantors { patron, guarantors } => AuditPayload::Guarantors {
             guarantee: *patron,

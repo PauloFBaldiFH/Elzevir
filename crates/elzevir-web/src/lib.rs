@@ -717,7 +717,7 @@ pub struct AppState {
     /// What patrons say about their loans.
     loan_words: loan_ports::LoanPorts,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
-    policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
+    consents: policy_consent::ConsentPorts,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     batches: Batches,
@@ -998,7 +998,7 @@ impl AppState {
             messages: None,
             erasures: None,
             loan_words: loan_ports::LoanPorts::default(),
-            policy_answers: None,
+            consents: policy_consent::ConsentPorts::default(),
             own_enrolments: None,
             batches: Batches::default(),
             own_passwords: None,
@@ -1748,7 +1748,7 @@ impl AppState {
         mut self,
         answers: Arc<dyn elzevir_app::policy_answers::PolicyAnswers>,
     ) -> Self {
-        self.policy_answers = Some(answers);
+        self.consents.policy = Some(answers);
         self
     }
 
