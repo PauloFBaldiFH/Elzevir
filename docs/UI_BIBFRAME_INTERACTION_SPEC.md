@@ -858,7 +858,7 @@ Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron re
    - card and item row in the grid have the same transition name, `item-{id do exemplar}`, so the card slides into the row;
    - the rest of the screen slides right because the catalog is on the left side of the boundary (§18).
 
-   The transition name uses the item ID already in the catalog HTML. A browser without this feature navigates normally.
+   The transition name uses the item ID already in the catalog HTML. A browser without this feature navigates normally. Only the staff pages opt in, through a stylesheet of their own, and only the crossing animates: the OPAC changes pages without animation.
 4. **Return.** Use browser Back or the → arrow from the item on loan (§18.2 item 5). The arrow reopens the patron record through the server and records the access in `audit_log`. The animation runs in reverse.
 5. **Service in progress (roadmap item `W2-05`).** An operator who leaves the patron record to look at the catalog returns to the same patron with one gesture, without depending on the browser's Back, which a second search in between defeats.
    - **One pointer per session, kept on the server.** Opening a patron record makes that patron the session's service in progress; opening another patron's record replaces it. The pointer belongs to the staff session, not to the account: two browsers of the same account do not share it.
