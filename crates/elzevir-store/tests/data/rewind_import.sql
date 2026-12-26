@@ -1,3 +1,7 @@
+-- Undo migration 433 (the partner libraries).
+DELETE FROM staff_permissions WHERE permission = 'interlibrary_partners';
+DELETE FROM staff_profile_permissions WHERE permission = 'interlibrary_partners';
+DROP TABLE partner_libraries;
 -- Undo migration 432 (the searches patrons keep on their accounts).
 DROP TABLE patron_searches;
 DROP TABLE patron_search_keepers;

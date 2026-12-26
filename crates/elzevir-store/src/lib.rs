@@ -174,6 +174,7 @@ mod hub_series;
 mod import;
 mod instance_deletion;
 mod instance_move;
+mod interlibrary;
 mod inventory;
 mod invoice_adjustments;
 mod invoice_costs;

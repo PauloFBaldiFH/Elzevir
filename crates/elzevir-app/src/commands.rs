@@ -237,6 +237,8 @@ pub enum WriteCommand {
     /// Changes the courses, their offerings, or what is set aside for them
     /// (docs/specs/circulation/course-reserves.md, section 2).
     Courses(crate::courses::CourseCommand),
+    /// Changes the interlibrary loans (docs/specs/circulation/interlibrary-loan.md).
+    Interlibrary(crate::interlibrary::InterlibraryCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -715,6 +717,8 @@ pub enum WriteOutput {
     Cash(crate::cash::CashOutput),
     /// A course, an offering, or an Item set aside for one was changed.
     Courses(crate::courses::CourseOutput),
+    /// The interlibrary loans were changed.
+    Interlibrary(crate::interlibrary::InterlibraryOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -908,6 +912,9 @@ pub enum WriteRefusal {
     /// A course, an offering, or what is set aside for one was not changed.
     #[error(transparent)]
     Courses(#[from] crate::courses::CourseRefusal),
+    /// The interlibrary loans were not changed.
+    #[error(transparent)]
+    Interlibrary(#[from] crate::interlibrary::InterlibraryRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1473,6 +1480,7 @@ impl WriteCommand {
             Self::Offline(command) => command.kind(),
             Self::Cash(command) => command.kind(),
             Self::Courses(command) => command.kind(),
+            Self::Interlibrary(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1621,6 +1629,7 @@ impl WriteCommand {
             Self::Offline(_) => Permission::OfflineOperations,
             Self::Cash(command) => command.permission(),
             Self::Courses(command) => command.permission(),
+            Self::Interlibrary(command) => command.permission(),
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,

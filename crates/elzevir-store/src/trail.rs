@@ -190,6 +190,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::ReportDestination => "SELECT name FROM report_destinations WHERE id = ?1",
             AuditEntity::CashRegister => "SELECT name FROM cash_registers WHERE id = ?1",
             AuditEntity::Course => "SELECT name FROM courses WHERE id = ?1",
+            AuditEntity::PartnerLibrary => "SELECT name FROM partner_libraries WHERE id = ?1",
             AuditEntity::CourseOffering => {
                 "SELECT c.name || CASE o.term WHEN '' THEN '' ELSE ' · ' || o.term END
                  FROM course_offerings o JOIN courses c ON c.id = o.course_id WHERE o.id = ?1"

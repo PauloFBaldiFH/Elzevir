@@ -1674,6 +1674,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 432: the searches patrons keep on their accounts (own-searches.md, section 1a).
     include_str!("kept_searches.sql"),
+    // 433: the partner libraries (circulation/interlibrary-loan.md, section 2).
+    include_str!("interlibrary.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2033,6 +2035,9 @@ const OWN_SEARCHES_VERSION: i64 = 424;
 const PASSWORD_RESET_VERSION: i64 = 425;
 /// The migration of the end of a period (W6-01).
 const COURSE_END_VERSION: i64 = 426;
+/// The migration of the partner libraries (W6-03).
+#[cfg(test)]
+const PARTNERS_VERSION: i64 = 433;
 
 /// The migration that adds the choices of accounts people create themselves.
 const SELF_REGISTRATION_VERSION: i64 = 428;

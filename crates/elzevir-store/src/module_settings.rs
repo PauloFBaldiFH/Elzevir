@@ -6,8 +6,8 @@ use std::sync::PoisonError;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::{
-    CashUse, CourseUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
-    ModuleSwitches, ModuleUse, OfflineUse, RepositoryUse,
+    CashUse, CourseUse, InterlibraryUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings,
+    ModuleState, ModuleSwitches, ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_data::module::{MODULES, Module};
@@ -98,7 +98,9 @@ pub(crate) fn apply(
         )
     };
     match module {
-        Module::Offline | Module::Cash | Module::CourseReserves => write(),
+        Module::Offline | Module::Cash | Module::CourseReserves | Module::InterlibraryLoan => {
+            write()
+        }
         Module::Repository => {
             crate::opac_rules::with_records_turned(connection, write)?;
             // The harvesters read again the records whose deposit comes or goes (item 28).
@@ -212,6 +214,8 @@ impl ModuleSettings for ElzevirStore {
                 Module::Offline => offline(connection).map(ModuleUse::Offline),
                 Module::Cash => cash(connection).map(ModuleUse::Cash),
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
+                Module::InterlibraryLoan => crate::interlibrary::partner_count(connection)
+                    .map(|partners| ModuleUse::Interlibrary(InterlibraryUse { partners })),
             })
             .map_err(|e| unavailable(&e))
     }

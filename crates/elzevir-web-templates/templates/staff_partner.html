@@ -1,0 +1,39 @@
+{# A partner library (docs/specs/circulation/interlibrary-loan.md, items 6 to 10). #}
+{% extends "staff_base.html" %}
+{% block title %}{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("partners-new") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="registries partners">
+<p class="back-link"><a href="/equipe/circulacao/parceiras">{{ t.get("partners-title") }}</a>{% if title.is_some() %} · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1"{% if title.is_some() && !warns %} autofocus{% endif %}>{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("partners-new") }}{% endif %}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if no_email %}<p>{{ t.get("partners-no-email") }}</p>{% endif %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("partners-name") }} <input type="text" name="nome" value="{{ typed.name }}" maxlength="200" required{% if title.is_none() || warns %} autofocus{% endif %}></label>
+  <label>{{ t.get("partners-code") }} <input type="text" name="codigo" value="{{ typed.code }}" maxlength="50" aria-describedby="partners-code-hint"></label>
+  <p class="form-hint" id="partners-code-hint">{{ t.get("partners-code-hint") }}</p>
+  <label>{{ t.get("partners-contact") }} <input type="text" name="contato" value="{{ typed.contact }}" maxlength="200"></label>
+  <label>{{ t.get("partners-email") }} <input type="email" name="email" value="{{ typed.email }}" maxlength="254"></label>
+  <label>{{ t.get("partners-phone") }} <input type="tel" name="telefone" value="{{ typed.phone }}" maxlength="50"></label>
+  <label>{{ t.get("partners-address") }} <textarea name="endereco" rows="4" maxlength="1000" aria-describedby="partners-address-hint">{{ typed.address }}</textarea></label>
+  <p class="form-hint" id="partners-address-hint">{{ t.get("partners-address-hint") }}</p>
+  <fieldset><legend>{{ t.get("partners-supplies") }}</legend>
+    <label><input type="checkbox" name="empresta" value="sim"{% if typed.lends_books %} checked{% endif %}> {{ t.get("partners-lends-books") }}</label>
+    <label><input type="checkbox" name="copias" value="sim"{% if typed.sends_copies %} checked{% endif %}> {{ t.get("partners-sends-copies") }}</label>
+  </fieldset>
+  <label>{{ t.get("partners-loan-days") }} <input type="number" name="dias" value="{{ typed.loan_days }}" min="1" max="{{ most_days }}" aria-describedby="partners-loan-days-hint"></label>
+  <p class="form-hint" id="partners-loan-days-hint">{{ t.get("partners-loan-days-hint") }}</p>
+  <label>{{ t.get("partners-note") }} <textarea name="nota" rows="3" maxlength="1000">{{ typed.note }}</textarea></label>
+  <label><input type="checkbox" name="em_uso" value="sim"{% if typed.in_use %} checked{% endif %} aria-describedby="partners-in-use-hint"> {{ t.get("partners-in-use") }}</label>
+  <p class="form-hint" id="partners-in-use-hint">{{ t.get("partners-in-use-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("partners-save") }}</button></div>
+</form>
+{% if title.is_some() %}<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <p class="form-hint" id="partners-delete-hint">{{ t.get("partners-delete-hint") }}</p>
+  <button type="submit" name="acao" value="apagar" class="quiet" aria-describedby="partners-delete-hint">{{ t.get("partners-delete") }}</button>
+</form>{% endif %}
+</div>
+{% endblock %}

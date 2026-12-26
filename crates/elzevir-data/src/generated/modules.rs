@@ -16,6 +16,8 @@ pub enum Module {
     Cash,
     /// `course_reserves`.
     CourseReserves,
+    /// `interlibrary_loan`.
+    InterlibraryLoan,
 }
 
 impl Module {
@@ -106,6 +108,21 @@ impl Module {
                 choices: &["circulation.courses.", "opac.reading_lists."],
                 permissions: &["course_items_add", "course_items_remove", "course_reserves"],
             },
+            Self::InterlibraryLoan => &ModuleInfo {
+                module: Self::InterlibraryLoan,
+                key: "interlibrary_loan",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/parceiras",
+                    "/equipe/circulacao/parceiras/nova",
+                    "/equipe/circulacao/parceiras/{partner}",
+                    "/equipe/circulacao/parceiras/{partner}/historico",
+                ],
+                commands: &["interlibrary."],
+                choices: &[],
+                permissions: &["interlibrary_partners"],
+            },
         }
     }
 }
@@ -116,4 +133,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Offline.info(),
     *Module::Cash.info(),
     *Module::CourseReserves.info(),
+    *Module::InterlibraryLoan.info(),
 ];

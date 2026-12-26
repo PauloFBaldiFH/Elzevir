@@ -98,6 +98,7 @@ const COURSE_RESERVES: u32 = 18;
 const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
+const INTERLIBRARY: u32 = 22;
 const CASH_MANAGEMENT: u32 = 25;
 const SIP2: u32 = 31;
 
@@ -220,6 +221,8 @@ pub fn koha_permissions(
             Permission::CourseReserves => sub(COURSE_RESERVES, "manage_courses"),
             Permission::CourseItemsAdd => sub(COURSE_RESERVES, "add_reserves"),
             Permission::CourseItemsRemove => sub(COURSE_RESERVES, "delete_reserves"),
+            // Koha: `ill/ill-requests.pl`; the partners are patrons there.
+            Permission::InterlibraryPartners => module(INTERLIBRARY),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),

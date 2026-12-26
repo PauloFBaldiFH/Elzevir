@@ -23,6 +23,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::courses::{
     CourseCommand, CourseDesk as _, CourseDetails, CourseId, OfferingDetails,
 };
+use elzevir_app::interlibrary::partners::{PartnerCommand, PartnerDetails, Partners as _};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::offline::{OfflineDesk as _, SentFile, file_digest};
@@ -152,6 +153,8 @@ fn built() -> Site {
     open_register(&store, account.id);
     modules.set(Module::CourseReserves, true);
     keep_course(&store, account.id);
+    modules.set(Module::InterlibraryLoan, true);
+    keep_partner(&store, account.id);
     let state = AppState::new(
         Arc::clone(&store) as _,
         Arc::new(NoCounters),
@@ -188,6 +191,7 @@ fn built() -> Site {
     .with_offline_desk(Arc::clone(&store) as _)
     .with_cash_desk(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
+    .with_partners(Arc::clone(&store) as _)
     .with_reading_lists(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
@@ -243,6 +247,17 @@ fn keep_course(store: &ElzevirStore, actor: StaffId) {
     let course = CourseId(1);
     let added = store.change_course(actor, CourseCommand::AddOffering { course, details });
     added.unwrap();
+}
+
+/// Keeps a partner library, so that it has an address.
+fn keep_partner(store: &ElzevirStore, actor: StaffId) {
+    let details = PartnerDetails {
+        name: "Fictional partner".to_owned(),
+        ..PartnerDetails::default()
+    };
+    store
+        .change_partner(actor, PartnerCommand::Add(details))
+        .unwrap();
 }
 
 /// Receives a file of an offline desk with one line, so that both have an address.
@@ -342,6 +357,9 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/caixa") {
             return route.replace("{register}", "1").replace("{session}", "1");
+        }
+        if route.starts_with("/equipe/circulacao/parceiras") {
+            return route.replace("{partner}", "1");
         }
         let of_courses = [
             "/equipe/circulacao/cursos",

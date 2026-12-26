@@ -1072,6 +1072,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_module_settings(Arc::clone(store) as _)
         .with_cash_desk(Arc::clone(store) as _)
         .with_course_desk(Arc::clone(store) as _)
+        .with_partners(Arc::clone(store) as _)
         .with_reading_lists(Arc::clone(store) as _)
         .with_offline_desk(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
