@@ -423,14 +423,15 @@ pub(crate) fn posted_manager(text: &str) -> Result<Option<StaffId>, ()> {
     text.parse().map(|id| Some(StaffId(id))).map_err(|_| ())
 }
 
-/// The worklist's count as it opens, on the pending tab with no filter: the tab's own
+/// The worklist's count as it opens for `actor`, on the pending tab with no filter: the tab's own
 /// count, for the Acquisitions hub page (interface §22 item 19). `None` when it cannot be
 /// read.
-pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
+pub(crate) async fn opening_count(state: &AppState, actor: StaffId) -> Option<u64> {
     let port = state.suggestions.clone()?;
     let filters = Filters::read(None, None, None);
     let status = filters.status;
-    let read = tokio::task::spawn_blocking(move || port.worklist(filters.query(None, Vec::new())));
+    let read =
+        tokio::task::spawn_blocking(move || port.worklist(filters.query(Some(actor), Vec::new())));
     let worklist = read.await.ok()?.ok()?;
     worklist
         .counts

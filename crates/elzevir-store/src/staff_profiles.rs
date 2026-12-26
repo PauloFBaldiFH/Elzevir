@@ -51,6 +51,7 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
             _ => {
                 crate::patron_sight::check(tx, actor, &granted, command)?;
                 crate::items_apart::check(tx, command)?;
+                crate::branch_work::check(tx, command)?;
                 check_transfer(tx.connection(), actor, command)
             }
         },

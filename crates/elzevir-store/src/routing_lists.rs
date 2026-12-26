@@ -19,7 +19,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
-fn refused(refusal: RoutingListRefusal) -> Failed {
+pub(crate) fn refused(refusal: RoutingListRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::RoutingLists(refusal))
 }
 

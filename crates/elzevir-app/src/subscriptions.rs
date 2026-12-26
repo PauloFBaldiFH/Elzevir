@@ -409,6 +409,10 @@ pub enum SubscriptionRefusal {
     /// No such branch.
     #[error("no such branch")]
     UnknownBranch,
+    /// It is of a branch where the account does not work, and the library keeps each branch
+    /// apart (staff-profiles.md, item 42e).
+    #[error("the subscription belongs to a branch where this account does not work")]
+    OtherBranch,
     /// The shelving place is not one of the branch's.
     #[error("the shelving place is not one of the branch's")]
     SublocationOfAnotherBranch,
@@ -496,6 +500,7 @@ impl SubscriptionRefusal {
             Self::Stale => "subscription-stale",
             Self::UnknownInstance => "subscription-unknown-instance",
             Self::UnknownBranch => "subscription-unknown-branch",
+            Self::OtherBranch => "subscription-other-branch",
             Self::SublocationOfAnotherBranch => "subscription-sublocation-of-another-branch",
             Self::CollectionOfAnotherBranch => "subscription-collection-of-another-branch",
             Self::UnknownPolicy | Self::UnknownPreviousPolicy => "subscription-unknown-policy",
