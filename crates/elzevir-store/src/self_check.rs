@@ -34,7 +34,7 @@ const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, ho
             AND (h.found IS NOT NULL OR h.starts_on IS NULL OR h.starts_on <= ?2)),
         EXISTS (SELECT 1 FROM holds h WHERE h.item_id = i.id AND h.found IS NOT NULL),
         (SELECT h.expires_on FROM holds h WHERE h.item_id = i.id AND h.found = 'W'),
-        i.instance_id, place.name
+        i.instance_id, place.name, collection.name
      FROM items i
      JOIN instances n ON n.id = i.instance_id
      JOIN branches home ON home.id = i.home_branch
@@ -43,6 +43,7 @@ const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, ho
         AND passing.at_sublocation = i.sublocation_id
      LEFT JOIN sublocations place ON place.id = CASE WHEN passing.item_id IS NULL
         THEN i.sublocation_id ELSE passing.own_sublocation END
+     LEFT JOIN collections collection ON collection.id = i.collection_id
      LEFT JOIN loans l ON l.item_id = i.id
      WHERE i.barcode = ?1";
 
@@ -72,6 +73,7 @@ fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
         title: row.get(2)?,
         home_branch: row.get(3)?,
         location: row.get(15)?,
+        collection: row.get(16)?,
         holding_branch: row.get(4)?,
         call_number: row.get(5)?,
         due,

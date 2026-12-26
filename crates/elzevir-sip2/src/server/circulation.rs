@@ -115,7 +115,7 @@ pub(crate) fn item_information(
         permanent_location: kept_at,
         current_location: Some(item.holding_branch.clone()),
         properties: None,
-        collection: None,
+        collection: item.collection.clone(),
         fee: None,
         owner: Some(item.home_branch.clone()),
         hold_queue_length: item.holds,
@@ -602,7 +602,7 @@ pub(crate) fn checkin(
         hold_patron_id: None,
         destination: None,
         hold_patron_name: None,
-        collection: None,
+        collection: item.collection.clone(),
     };
     response.alert_type = None;
     response.screen_message = None;
@@ -637,6 +637,11 @@ pub(crate) fn checkin(
         Ok(_) | Err(_) => response.screen_message = Some("Checkin failed".to_owned()),
     }
     response.alert = !response.ok || response.alert_type.is_some();
+    // As in Koha, the bin comes whatever became of the return: the sorter has the Item.
+    let terminal = &session.terminal;
+    response.sort_bin = (session.desk.terminals)
+        .sort_bin(terminal.id, terminal.unit, item.id)
+        .map_err(|_| Unavailable)?;
     response.item = Some(returned);
     Ok(Response::Checkin(response))
 }

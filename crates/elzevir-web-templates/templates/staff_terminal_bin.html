@@ -1,0 +1,67 @@
+{# One rule of the sorters (docs/specs/circulation/sip2.md, item 51). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p class="vendors-back"><a class="currency-link" href="/equipe/admin/autoatendimento/separacao">{{ t.get("terminal-bins-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some((text, _)) = refused %}<p class="codes-alert codes-refused" role="alert" id="terminal-refused" tabindex="-1"{% if self.refusal_focused() %} autofocus{% endif %}>{{ text }}{% if conflict %} <a href="{{ action }}">{{ t.get("sources-conflict-theirs") }}</a>{% endif %}</p>{% endif %}
+<form class="vendor-form" method="post" action="{{ action }}" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form">
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("terminal-bins-scope") }}</span><select name="alvo" required aria-describedby="bin-scope-hint{% if self.wrong_scope() %} terminal-refused{% endif %}"{% if self.wrong_scope() %} aria-invalid="true"{% endif %}{% if self.starts_at_scope() %} autofocus{% endif %}>
+        <option value="">{{ t.get("terminals-choose") }}</option>
+        {% for one in scopes %}<option value="{{ one.value }}"{% if one.chosen %} selected{% endif %}>{{ one.label }}</option>{% endfor %}
+      </select></label>
+      <label class="currency-field"><span>{{ t.get("terminal-bins-bin") }}</span><input type="text" name="caixa" value="{{ bin }}" maxlength="20" required autocomplete="off" aria-describedby="bin-name-hint{% if self.wrong_bin() %} terminal-refused{% endif %}"{% if self.wrong_bin() %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="bin-scope-hint">{{ t.get("terminal-bins-scope-hint") }}</p>
+    <p class="form-hint" id="bin-name-hint">{{ t.get("terminal-bins-bin-hint") }}</p>
+  </section>
+  <section class="currency-form">
+    <h2>{{ t.get("terminal-bins-items") }}</h2>
+    <p class="form-hint">{{ t.get("terminal-bins-items-hint") }}</p>
+    {% for test in tests %}
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ test.how_label }}</span><select name="{{ test.field }}-e">
+        <option value="sim"{% if test.is %} selected{% endif %}>{{ t.get("terminal-bins-is") }}</option>
+        <option value="nao"{% if !test.is %} selected{% endif %}>{{ t.get("terminal-bins-is-not") }}</option>
+      </select></label>
+      <label class="currency-field"><span>{{ test.label }}</span><select name="{{ test.field }}">
+        <option value="">{{ t.get("terminal-bins-any") }}</option>
+        {% for one in test.values %}<option value="{{ one.value }}"{% if one.chosen %} selected{% endif %}>{{ one.label }}</option>{% endfor %}
+      </select></label>
+    </div>
+    {% endfor %}
+  </section>
+  <section class="currency-form">
+    <h2>{{ t.get("terminal-bins-class") }}</h2>
+    <p class="form-hint" id="bin-class-hint">{{ t.get("terminal-bins-class-hint") }}</p>
+    <div class="currency-fields">
+      <label class="currency-field"><span>{{ t.get("terminal-bins-from") }}</span><input type="text" name="de" value="{{ from.number }}" maxlength="40" inputmode="decimal" autocomplete="off" aria-describedby="bin-class-hint{% if self.wrong_from() %} terminal-refused{% endif %}"{% if self.wrong_from() %} aria-invalid="true" autofocus{% endif %}></label>
+      <label><input type="checkbox" name="de-inclui" value="sim"{% if from.included %} checked{% endif %}> {{ t.get("terminal-bins-from-included") }}</label>
+      <label class="currency-field"><span>{{ t.get("terminal-bins-to") }}</span><input type="text" name="ate" value="{{ to.number }}" maxlength="40" inputmode="decimal" autocomplete="off" aria-describedby="bin-class-hint{% if self.wrong_to() %} terminal-refused{% endif %}"{% if self.wrong_to() %} aria-invalid="true" autofocus{% endif %}></label>
+      <label><input type="checkbox" name="ate-inclui" value="sim"{% if to.included %} checked{% endif %}> {{ t.get("terminal-bins-to-included") }}</label>
+    </div>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit" name="acao" value="salvar">{{ t.get("registries-save") }}</button>
+    <a class="currency-link" href="/equipe/admin/autoatendimento/separacao">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(row_version) = row_version %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("terminal-bins-remove") }}</summary>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("terminal-bins-remove-warning") }}</p>
+    <button type="submit" class="danger" name="acao" value="retirar">{{ t.get("terminal-bins-remove-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

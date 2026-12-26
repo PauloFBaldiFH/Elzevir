@@ -13248,6 +13248,10 @@ trail-sources-remove-server = Servidor apagado
 trail-sip-terminals-add = Terminal de autoatendimento “{ $name }” incluído
 trail-sip-terminals-change = Terminal de autoatendimento “{ $name }” salvo
 trail-sip-terminals-remove = Terminal de autoatendimento “{ $name }” apagado
+trail-sip-terminals-add-bin = Regra da caixa de separação “{ $name }” incluída
+trail-sip-terminals-change-bin = Regra da caixa de separação “{ $name }” salva
+trail-sip-terminals-raise-bin = Regra da caixa de separação “{ $name }” subiu na ordem
+trail-sip-terminals-remove-bin = Regra da caixa de separação “{ $name }” apagada
 trail-sip-terminals-enter = Terminais de autoatendimento lidos do arquivo elzevir.toml
 
 
@@ -13911,6 +13915,66 @@ harvest-items-records = { $count ->
 }
 harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
 harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+
+# The bins of the sorters (docs/specs/circulation/sip2.md, items 49 to 52).
+terminal-bins-title = Caixas de separação
+terminal-bins-hint = Uma máquina de devolução com separador deixa cada exemplar numa caixa. As regras daqui dizem qual: vale a primeira regra, de cima para baixo, que o exemplar cumpre. O que não cumpre nenhuma é devolvido sem caixa, e a máquina o deixa onde estiver ajustada para deixar.
+terminal-bins-new = Nova regra
+terminal-bins-one = Regra da caixa { $bin }
+terminal-bins-back = Voltar às caixas
+terminal-bins-total = { $count ->
+    [0] Ainda não há regras: nenhum exemplar recebe uma caixa.
+    [one] 1 regra
+   *[other] { $count } regras
+}
+terminal-bins-of-branch = Terminais de { $name }
+terminal-bins-of-terminal = Terminal { $name }
+terminal-bins-own-hint = Este terminal segue só estas regras, e não as da biblioteca dele.
+terminal-bins-order = Ordem
+terminal-bins-bin = Caixa
+terminal-bins-items = Exemplares que caem nela
+terminal-bins-raise = Subir
+terminal-bins-raise-one = Subir a regra { $place }, da caixa { $bin }
+terminal-bins-scope = Terminais
+terminal-bins-scope-hint = As regras de uma biblioteca valem para todos os terminais dela. Um terminal que tem regras próprias segue só as dele.
+terminal-bins-bin-hint = Escreva a caixa como a máquina a conhece, em geral o número dela.
+terminal-bins-items-hint = O exemplar precisa cumprir tudo o que for escolhido aqui. O que está em “Qualquer” não pede nada. Um exemplar que não tem a informação, como um sem coleção, não cumpre uma regra que a pede.
+terminal-bins-any = Qualquer
+terminal-bins-is = é
+terminal-bins-is-not = não é
+terminal-bins-how = { $field }: comparar
+terminal-bins-policy = Política de circulação
+terminal-bins-collection = Coleção
+terminal-bins-location = Localização
+terminal-bins-home = Biblioteca a que o exemplar pertence
+terminal-bins-class = Número de classificação
+terminal-bins-class-hint = Compara o número com que o número de chamada começa: 339.6 A1 conta como 339.6. Um número de chamada que começa com letra, como R 869, não entra em nenhum intervalo. Deixe os dois vazios para não pedir nada.
+terminal-bins-from = De
+terminal-bins-from-included = Inclui este número
+terminal-bins-to = Até
+terminal-bins-to-included = Inclui este número
+terminal-bins-text-is = { $field }: { $value }
+terminal-bins-text-is-not = { $field }: qualquer outra que não { $value }
+terminal-bins-text-from = Classificação a partir de { $number }
+terminal-bins-text-after = Classificação depois de { $number }
+terminal-bins-text-to = Classificação até { $number }
+terminal-bins-text-before = Classificação antes de { $number }
+terminal-bins-saved = Regra salva. Já vale na próxima devolução.
+terminal-bins-raised = Ordem alterada. Já vale na próxima devolução.
+terminal-bins-removed = Regra apagada.
+terminal-bins-remove = Apagar esta regra
+terminal-bins-remove-warning = Os exemplares que cumpriam esta regra vão para a caixa da próxima que cumprirem, se houver.
+terminal-bins-remove-confirm = Apagar a regra
+terminal-bins-error-scope = Nada foi salvo: escolha para quais terminais é a regra.
+terminal-bins-error-bin = Nada foi salvo: a caixa tem de 1 a { $limit } caracteres, sem o sinal |, que as máquinas usam para separar os campos.
+terminal-bins-error-nothing = Nada foi salvo: a regra não pede nada do exemplar. Escolha pelo menos uma coisa.
+terminal-bins-error-number = Nada foi salvo: { $typed } não é um número de classificação. Escreva só algarismos, com ponto para os decimais, como 339.6.
+terminal-bins-error-range = Nada foi salvo: nenhum número de classificação cabe neste intervalo. O primeiro precisa ser menor que o segundo.
+terminal-bins-error-names = Nada foi salvo: algo que esta regra cita foi apagado nesse meio-tempo. Escolha de novo.
+terminal-bins-error-many = Nada foi salvo: a biblioteca já tem { $limit } regras, o máximo que guarda. Apague uma antes.
+terminal-bins-error-gone = Nada foi salvo: alguém apagou esta regra nesse meio-tempo.
+terminal-bins-error-stale = Nada foi salvo: alguém mudou esta regra nesse meio-tempo. O que você digitou continua aqui; salve de novo para ficar com o seu.
+terminal-bins-error-moved = Nada mudou de lugar: alguém alterou esta regra nesse meio-tempo. A ordem abaixo é a que está guardada.
 
 # The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 to 42).
 terminals-title = Terminais de autoatendimento

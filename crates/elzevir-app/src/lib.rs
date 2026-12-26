@@ -254,6 +254,7 @@ pub mod shelf_rules;
 pub mod sip_config;
 pub mod sip_terminals;
 pub mod site_map;
+pub mod sort_bins;
 pub mod source_health;
 pub mod source_search;
 pub mod source_servers;

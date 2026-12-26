@@ -10,6 +10,7 @@
 )]
 
 mod oracle;
+mod sip2_bins;
 mod sip2_choices;
 mod sip2_holds;
 mod sip2_payments;

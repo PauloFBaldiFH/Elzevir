@@ -81,12 +81,16 @@ mod loan_notes;
 mod markdown;
 mod next_shelf;
 mod opac_account;
+mod self_check_bins;
 mod self_check_terminals;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
     HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+pub use self_check_bins::{
+    BinChoice, BinEnd, BinField, BinGroup, BinRow, BinTest, TerminalBinPage, TerminalBinsPage,
+};
 pub use self_check_terminals::{
     BroughtTerminal, TerminalChoice, TerminalField, TerminalImportPage, TerminalLeftOut,
     TerminalPage, TerminalPreview, TerminalRow, TerminalsPage,

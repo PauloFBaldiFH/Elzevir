@@ -13248,6 +13248,10 @@ trail-sources-remove-server = Server deleted
 trail-sip-terminals-add = Self-check terminal “{ $name }” added
 trail-sip-terminals-change = Self-check terminal “{ $name }” saved
 trail-sip-terminals-remove = Self-check terminal “{ $name }” deleted
+trail-sip-terminals-add-bin = Rule of the sorter bin “{ $name }” added
+trail-sip-terminals-change-bin = Rule of the sorter bin “{ $name }” saved
+trail-sip-terminals-raise-bin = Rule of the sorter bin “{ $name }” moved up
+trail-sip-terminals-remove-bin = Rule of the sorter bin “{ $name }” deleted
 trail-sip-terminals-enter = Self-check terminals read from the elzevir.toml file
 
 
@@ -13910,6 +13914,66 @@ harvest-items-records = { $count ->
 }
 harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
 harvest-items-saved = Saved. The next harvest already follows it.
+
+# The bins of the sorters (docs/specs/circulation/sip2.md, items 49 to 52).
+terminal-bins-title = Bins of the sorter
+terminal-bins-hint = A return machine with a sorter drops each Item in a bin. The rules here say which one: the first rule the Item meets, from the top, gives the bin. An Item that meets none is returned without a bin, and the machine drops it where it was set up to.
+terminal-bins-new = New rule
+terminal-bins-one = Rule of bin { $bin }
+terminal-bins-back = Back to the bins
+terminal-bins-total = { $count ->
+    [0] No rules yet: no Item is given a bin.
+    [one] 1 rule
+   *[other] { $count } rules
+}
+terminal-bins-of-branch = Terminals of { $name }
+terminal-bins-of-terminal = Terminal { $name }
+terminal-bins-own-hint = This terminal follows only these rules, and not those of its branch.
+terminal-bins-order = Order
+terminal-bins-bin = Bin
+terminal-bins-items = Items that fall in it
+terminal-bins-raise = Move up
+terminal-bins-raise-one = Move up the rule { $place }, of bin { $bin }
+terminal-bins-scope = Terminals
+terminal-bins-scope-hint = The rules of a branch are for all its terminals. A terminal that has rules of its own follows only its own.
+terminal-bins-bin-hint = Write the bin as the machine knows it, usually its number.
+terminal-bins-items-hint = The Item must meet everything chosen here. What says “Any” asks for nothing. An Item that does not have the information, such as one without a collection, does not meet a rule that asks for it.
+terminal-bins-any = Any
+terminal-bins-is = is
+terminal-bins-is-not = is not
+terminal-bins-how = { $field }: compare
+terminal-bins-policy = Circulation policy
+terminal-bins-collection = Collection
+terminal-bins-location = Location
+terminal-bins-home = Branch the Item belongs to
+terminal-bins-class = Class number
+terminal-bins-class-hint = Compares the number the call number starts with: 339.6 A1 counts as 339.6. A call number that starts with a letter, such as R 869, is in no range. Leave both empty to ask for nothing.
+terminal-bins-from = From
+terminal-bins-from-included = Includes this number
+terminal-bins-to = To
+terminal-bins-to-included = Includes this number
+terminal-bins-text-is = { $field }: { $value }
+terminal-bins-text-is-not = { $field }: any other than { $value }
+terminal-bins-text-from = Class number from { $number }
+terminal-bins-text-after = Class number after { $number }
+terminal-bins-text-to = Class number to { $number }
+terminal-bins-text-before = Class number before { $number }
+terminal-bins-saved = Rule saved. It already holds at the next return.
+terminal-bins-raised = Order changed. It already holds at the next return.
+terminal-bins-removed = Rule deleted.
+terminal-bins-remove = Delete this rule
+terminal-bins-remove-warning = Items that met this rule go to the bin of the next one they meet, if any.
+terminal-bins-remove-confirm = Delete the rule
+terminal-bins-error-scope = Nothing was saved: choose the terminals the rule is for.
+terminal-bins-error-bin = Nothing was saved: the bin has 1 to { $limit } characters, without the | sign, which the machines use to separate the fields.
+terminal-bins-error-nothing = Nothing was saved: the rule asks for nothing of the Item. Choose at least one thing.
+terminal-bins-error-number = Nothing was saved: { $typed } is not a class number. Write only digits, with a point for the decimals, such as 339.6.
+terminal-bins-error-range = Nothing was saved: no class number is in this range. The first must be lower than the second.
+terminal-bins-error-names = Nothing was saved: something this rule names was deleted meanwhile. Choose again.
+terminal-bins-error-many = Nothing was saved: the library already has { $limit } rules, the most it keeps. Delete one first.
+terminal-bins-error-gone = Nothing was saved: someone deleted this rule meanwhile.
+terminal-bins-error-stale = Nothing was saved: someone changed this rule meanwhile. What you typed is still here; save again to keep yours.
+terminal-bins-error-moved = Nothing was moved: someone changed this rule meanwhile. The order below is the one kept.
 
 # The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 to 42).
 terminals-title = Self-check terminals
