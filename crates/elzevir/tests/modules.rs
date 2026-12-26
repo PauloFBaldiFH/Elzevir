@@ -20,6 +20,9 @@ use axum::http::{Request, StatusCode, header};
 use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, CashRegisterId, RegisterDetails};
 use elzevir_app::catalog::CatalogReader as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
+use elzevir_app::courses::{
+    CourseCommand, CourseDesk as _, CourseDetails, CourseId, OfferingDetails,
+};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::offline::{OfflineDesk as _, SentFile, file_digest};
@@ -147,6 +150,8 @@ fn built() -> Site {
     receive_offline(&store, account.id);
     modules.set(Module::Cash, true);
     open_register(&store, account.id);
+    modules.set(Module::CourseReserves, true);
+    keep_course(&store, account.id);
     let state = AppState::new(
         Arc::clone(&store) as _,
         Arc::new(NoCounters),
@@ -181,7 +186,8 @@ fn built() -> Site {
     .with_module_settings(Arc::clone(&store) as _)
     .with_circulation_settings(Arc::clone(&store) as _)
     .with_offline_desk(Arc::clone(&store) as _)
-    .with_cash_desk(Arc::clone(&store) as _);
+    .with_cash_desk(Arc::clone(&store) as _)
+    .with_course_desk(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
         app: router(state),
@@ -211,6 +217,31 @@ fn open_register(store: &ElzevirStore, actor: StaffId) {
         float,
     };
     store.change_cash(actor, open).unwrap();
+}
+
+/// Keeps a course with one period, so that both have an address.
+fn keep_course(store: &ElzevirStore, actor: StaffId) {
+    let details = CourseDetails {
+        name: "Fictional course".to_owned(),
+        ..CourseDetails::default()
+    };
+    store
+        .change_course(actor, CourseCommand::AddCourse(details))
+        .unwrap();
+    let details = OfferingDetails {
+        term: String::new(),
+        class: String::new(),
+        first: jiff::civil::date(2026, 11, 1),
+        last: None,
+        places: None,
+        instructors: vec!["Fictional teacher".to_owned()],
+        staff_note: String::new(),
+        public_note: String::new(),
+        is_on: true,
+    };
+    let course = CourseId(1);
+    let added = store.change_course(actor, CourseCommand::AddOffering { course, details });
+    added.unwrap();
 }
 
 /// Receives a file of an offline desk with one line, so that both have an address.
@@ -310,6 +341,9 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/caixa") {
             return route.replace("{register}", "1").replace("{session}", "1");
+        }
+        if route.starts_with("/equipe/circulacao/cursos") {
+            return route.replace("{course}", "1").replace("{offering}", "1");
         }
         let hex = |id: u128| format!("{id:032x}");
         let address = route

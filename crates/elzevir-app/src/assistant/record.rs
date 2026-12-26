@@ -77,7 +77,10 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
     let Some(view) = tools.catalog.instance(instance).map_err(unavailable)? else {
         return Err(Refused::because("this record is no longer in the catalog").into());
     };
-    let items = tools.catalog.items(instance).map_err(unavailable)?;
+    let mut items = tools.catalog.items(instance).map_err(unavailable)?;
+    for item in &mut items {
+        item.stand_on(tools.today);
+    }
     let codes = tools.catalog.codes().map_err(unavailable)?;
     let head = view
         .hub

@@ -470,6 +470,32 @@ const CASH_SESSION: Kept = Kept {
     back: "trail-cash-session-back",
 };
 
+/// A course.
+const COURSE: Kept = Kept {
+    entity: AuditEntity::Course,
+    access: crate::courses::opens,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::courses::PATH),
+    address: |id| format!("{}/{id}/historico", crate::courses::PATH),
+    about: "trail-course-about",
+    gone: "trail-course-gone",
+    list: crate::courses::PATH,
+    back: "courses-go-course",
+};
+
+/// A period of a course.
+const COURSE_OFFERING: Kept = Kept {
+    entity: AuditEntity::CourseOffering,
+    access: crate::courses::opens,
+    scope: "",
+    page: |id| format!("{}/ofertas/{id}", crate::courses::PATH),
+    address: |id| format!("{}/ofertas/{id}/historico", crate::courses::PATH),
+    about: "trail-course-period-about",
+    gone: "trail-course-period-gone",
+    list: crate::courses::PATH,
+    back: "trail-course-period-back",
+};
+
 /// The registries of branches, shelving places, collections and policies.
 const REGISTRIES: &str = "/equipe/admin/cadastros";
 
@@ -897,8 +923,25 @@ pub(crate) async fn of_cash(
     history(state, headers, id, query.page(), &kept).await
 }
 
+/// The History of a course, or of one of its periods
+/// (docs/specs/circulation/course-reserves.md, item 22).
+pub(crate) async fn of_courses(
+    state: &AppState,
+    headers: &HeaderMap,
+    of: crate::courses::Logged,
+    query: &TrailQuery,
+) -> Response {
+    let (id, kept) = match of {
+        crate::courses::Logged::Course(course) => (course.0, COURSE),
+        crate::courses::Logged::Offering(offering) => (offering.0, COURSE_OFFERING),
+    };
+    history(state, headers, id, query.page(), &kept).await
+}
+
 /// What the page read.
 struct Read {
+    /// The periods of courses the lines name.
+    courses: BTreeMap<i64, String>,
     name: Option<String>,
     page: TrailPage,
     /// What each entry on the page did.
@@ -942,6 +985,7 @@ async fn history(
         let branches = branches_named(trail.as_ref(), &read.entries, &whats)?;
         Ok::<_, CatalogReadError>(Read {
             name: trail.name(entity, id)?,
+            courses: crate::trail_lines::courses(trail.as_ref(), &whats)?,
             whats,
             branches,
             // Of these entities, only an authority's name goes back (undo.md, item 17).
@@ -958,7 +1002,9 @@ async fn history(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let words = Words::plain(t).naming_branches(read.branches);
+    let words = Words::plain(t)
+        .naming_branches(read.branches)
+        .naming_courses(read.courses);
     let pages = read.page.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     let lines = read
         .page

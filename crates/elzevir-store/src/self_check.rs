@@ -14,6 +14,7 @@ use rusqlite::OptionalExtension;
 use rusqlite::types::Type;
 
 use crate::ElzevirStore;
+use crate::course_rules::current_place;
 
 fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
     CirculationDeskError::Unavailable(error.to_string())
@@ -116,10 +117,22 @@ impl SelfCheck for ElzevirStore {
                 let barcode = crate::policy::scanned_barcode(c, barcode)?;
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 let until = policy.holds_counted_until(today).to_string();
-                c.query_row(ITEM, rusqlite::params![barcode, until], item_of)
-                    .optional()
+                let found = c
+                    .query_row(ITEM, rusqlite::params![barcode, until], item_of)
+                    .optional()?;
+                let Some(mut item) = found else {
+                    return Ok(None);
+                };
+                // The place a course gives it today, which is where it goes back to.
+                if let (Some(place), _) = current_place(c, item.id, (None, None), today)? {
+                    item.location = c
+                        .prepare_cached("SELECT name FROM sublocations WHERE id = ?1")?
+                        .query_row([place.0], |row| row.get(0))
+                        .optional()?;
+                }
+                Ok(Some(item))
             })
-            .map_err(|error| unavailable(&error))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
     fn hold_patron(&self, hold: HoldId) -> Result<Option<HoldPatron>, CirculationDeskError> {

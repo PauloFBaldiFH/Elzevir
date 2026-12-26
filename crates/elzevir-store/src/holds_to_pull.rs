@@ -22,7 +22,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
-use crate::course_rules::current_policy;
+use crate::course_rules::{current_policy, places_today};
 use crate::hold_requests::other_set_aside;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
@@ -124,7 +124,10 @@ fn items_of_held_instances(
 
 /// What the person at the shelf reads of each Item of the Instances with holds in the queue,
 /// read at once: the order of the list needs the Items of every row.
-fn shelf_items(connection: &Connection) -> rusqlite::Result<HashMap<ItemId, PullListItem>> {
+fn shelf_items(
+    connection: &Connection,
+    today: Date,
+) -> rusqlite::Result<HashMap<ItemId, PullListItem>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.id, coalesce(i.barcode, ''), b.name, l.name, c.name, i.call_number,
                 i.copy_number
@@ -134,7 +137,7 @@ fn shelf_items(connection: &Connection) -> rusqlite::Result<HashMap<ItemId, Pull
          LEFT JOIN collections c ON c.id = i.collection_id
          WHERE i.instance_id IN (SELECT instance_id FROM holds WHERE found IS NULL)",
     )?;
-    statement
+    let mut items = statement
         .query_map([], |row| {
             let item = ItemId(row.get(0)?);
             Ok((
@@ -150,7 +153,27 @@ fn shelf_items(connection: &Connection) -> rusqlite::Result<HashMap<ItemId, Pull
                 },
             ))
         })?
-        .collect()
+        .collect::<rusqlite::Result<HashMap<_, _>>>()?;
+    // One aside for a course is where the course has it (course-reserves.md, item 23).
+    for (item, (location, collection)) in places_today(connection, today)? {
+        if let Some(listed) = items.get_mut(&item) {
+            let name = |sql: &str, id: Option<i64>| {
+                connection
+                    .prepare_cached(sql)?
+                    .query_row([id], |row| row.get(0))
+                    .optional()
+            };
+            listed.location = name(
+                "SELECT name FROM sublocations WHERE id = ?1",
+                location.map(|location| location.0),
+            )?;
+            listed.collection = name(
+                "SELECT name FROM collections WHERE id = ?1",
+                collection.map(|collection| collection.0),
+            )?;
+        }
+    }
+    Ok(items)
 }
 
 /// The titles of the Instances with holds in the queue, in lower case, for the order.
@@ -258,7 +281,7 @@ pub(crate) fn pull_list(
     let holds = queued_holds(connection)?;
     let items = items_of_held_instances(connection, (today, policy))?;
     let entries = holds_to_pull(&holds, &items, &rules, filter);
-    let mut on_shelf = shelf_items(connection)?;
+    let mut on_shelf = shelf_items(connection, today)?;
     let titles = sorting_titles(connection)?;
     let mut rows: Vec<(PullEntry, Vec<PullListItem>)> = entries
         .into_iter()

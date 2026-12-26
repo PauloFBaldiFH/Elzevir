@@ -1,3 +1,13 @@
+-- Undo migration 413 (what a course says of each period, and who works with it).
+DELETE FROM staff_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
+DELETE FROM staff_profile_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
+DROP TABLE course_instructors;
+ALTER TABLE course_offerings DROP COLUMN is_on;
+ALTER TABLE course_offerings DROP COLUMN public_note;
+ALTER TABLE course_offerings DROP COLUMN staff_note;
+ALTER TABLE course_offerings DROP COLUMN places;
+ALTER TABLE course_offerings DROP COLUMN class;
+ALTER TABLE course_offerings DROP COLUMN term;
 -- Undo migration 412 (the virtual card and the savings: the columns go with
 -- `opac_account_settings`, below).
 -- Undo migration 411 (the choices about the self-service terminals).

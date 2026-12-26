@@ -14,7 +14,7 @@ use elzevir_app::undo::{
     InstancePart, ItemPart, Left, LeftWhy, Parts, UndoRefusal, UndoSave, Undone, WorkPart, parts,
     renamed_authority, saved_blocks, to_undo,
 };
-use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
+use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -606,7 +606,21 @@ fn fitting_items(
         // What would be lost on the way is said only of an Item that goes back.
         let mut lost = Unfits::default();
         match places(connection, &item.target, save, &mut lost)? {
-            Ok(places) => ready.push((item, places, lost)),
+            Ok(places) => {
+                let stays = crate::course_rules::keep_home(
+                    connection,
+                    item.target.id,
+                    BranchId(places.home),
+                )?;
+                if stays {
+                    left.push(Left {
+                        block: entity(EntityKind::Item, item.target.id.0),
+                        why: LeftWhy::InCourse,
+                    });
+                } else {
+                    ready.push((item, places, lost));
+                }
+            }
             Err(missing) => left.push(Left {
                 block: entity(EntityKind::Item, item.target.id.0),
                 why: LeftWhy::PlaceMissing(missing),

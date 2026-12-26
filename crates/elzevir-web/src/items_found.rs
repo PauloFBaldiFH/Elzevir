@@ -149,7 +149,11 @@ async fn list(
         let params = params.narrowed(&reading).ok()?;
         let query = params.asked();
         let order = (view.order, view.descending);
-        let found = items_of(index, &*items, &query, order, part).ok()?;
+        let mut found = items_of(index, &*items, &query, order, part).ok()?;
+        let today = crate::patrons::today(&reading);
+        for item in &mut found.items {
+            item.view.stand_on(today);
+        }
         let counts = index.facets(&query, SearchScope::Staff).ok()?;
         let codes = reading.inner.opac.catalog.codes().ok()?;
         let rules = crate::incomplete::in_force(&reading);

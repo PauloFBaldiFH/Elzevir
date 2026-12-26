@@ -141,7 +141,7 @@ pub(crate) async fn lend(
     let (Some((icon, pill)), Some(codes)) = (view, codes) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let mut line = pill_line(&pill, &codes, t);
+    let mut line = pill_line(&pill, &codes, t, crate::patrons::today(&state));
     line.refused = match lent {
         // Lent to the patron being served, it is part of that service (checkout.md, item 44).
         Lent::Done(patron, kept) => {

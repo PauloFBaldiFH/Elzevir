@@ -36,7 +36,9 @@ fn with_course(dir: &tempfile::TempDir) -> Library {
     write(
         dir,
         &format!(
-            "INSERT INTO circulation_policies (id, name) VALUES (2, 'Two hours');
+            "INSERT INTO module_settings (module, is_on, row_version)
+                 VALUES ('course_reserves', 1, 1);
+             INSERT INTO circulation_policies (id, name) VALUES (2, 'Two hours');
              INSERT INTO sublocations (id, branch_id, name) VALUES (1, {}, 'Reserve shelf');
              INSERT INTO courses (id, name) VALUES (1, 'Fictional course');
              INSERT INTO course_offerings (id, course_id, first_day, last_day)

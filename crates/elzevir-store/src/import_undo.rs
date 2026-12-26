@@ -382,6 +382,7 @@ fn written_over(
     Ok(why.map(|why| match why {
         LeftWhy::BarcodeTaken(_) => ImportObstacle::BarcodeTaken,
         LeftWhy::PlaceMissing(_) => ImportObstacle::PlaceMissing,
+        LeftWhy::InCourse => ImportObstacle::InCourse,
         LeftWhy::Changed(_) | LeftWhy::Gone | LeftWhy::HeadingTaken { .. } => {
             ImportObstacle::Changed
         }

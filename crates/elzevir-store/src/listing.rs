@@ -679,7 +679,9 @@ fn items_by(
             acquired_on: row.get(16)?,
             source: crate::gifts::source_at(row, 18)?,
             opac_hidden: row.get(17)?,
+            courses: Vec::new(),
         });
     }
+    crate::course_rules::fill(c, grouped.values_mut().flatten())?;
     Ok(grouped)
 }

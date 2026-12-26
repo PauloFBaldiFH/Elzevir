@@ -1612,6 +1612,9 @@ const MIGRATIONS: &[&str] = &[
     // cost (patron-account.md, item 72a), columns added by
     // `circulation_columns::add_card_and_savings_columns`.
     "",
+    // 413: what a course says of each period, and who works with it (same file, section 2); the
+    // columns of the periods are added by `courses::add_columns` when missing.
+    include_str!("course_module.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1939,6 +1942,8 @@ const HOLD_REQUESTS_VERSION: i64 = 410;
 
 /// The migration that adds the virtual card and what the loans would have cost.
 const CARD_AND_SAVINGS_VERSION: i64 = 412;
+/// The migration of the module of the courses (W6-01).
+const COURSES_VERSION: i64 = 413;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2461,6 +2466,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     if version == RECEIPT_NUMBERS_VERSION {
         crate::receipt_numbers::add_column(connection)?;
         crate::circulation_columns::add_receipt_columns(connection)?;
+    }
+    if version == COURSES_VERSION {
+        crate::courses::add_columns(connection)?;
     }
     Ok(())
 }

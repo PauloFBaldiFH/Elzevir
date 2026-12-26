@@ -542,6 +542,7 @@ past-import-why-other-items = Tem exemplares que não vieram na importação
 past-import-why-on-hold = Há leitores esperando por ele
 past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que era dele
 past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
+past-import-why-in-course = Um curso deixou um exemplar na unidade onde ele está agora
 past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
 past-import-why-item-on-loan = Um exemplar está emprestado
 past-import-why-item-other-branch = Um exemplar é de uma unidade em que esta conta não trabalha
@@ -4601,6 +4602,134 @@ cash-refused-not-open = O caixa já foi contado e não recebe mais dinheiro. Abr
 cash-refused-closed = Este uso do caixa está fechado e não muda.
 cash-refused-not-counted = Conte o dinheiro primeiro. Só depois há uma diferença a explicar.
 cash-refused-counted-meanwhile = Alguém contou enquanto isso. Nada foi registrado. Veja a última contagem e continue a partir dela.
+courses-title = Reserva de curso
+courses-hint = Separe livros para um curso ou disciplina. Enquanto o período durar, eles seguem a política de empréstimo e ficam no lugar que o curso diz; depois voltam sozinhos ao que eram.
+courses-search = Buscar nos cursos
+courses-search-hint = Por nome, número, departamento ou professor.
+courses-search-button = Buscar
+courses-new = Novo curso
+courses-total = { $count ->
+    [one] { $count } curso
+   *[other] { $count } cursos
+}
+courses-none-found = Nenhum curso tem estas palavras. Confira a escrita ou busque com menos palavras.
+courses-none-keep = Ainda não há cursos. Cadastre o primeiro.
+courses-none-ask = Ainda não há cursos. Quem tem a permissão "Reserva de curso: cuidar dos cursos e períodos" cadastra um.
+courses-pages = Páginas dos cursos
+courses-course = Curso
+courses-department = Departamento
+courses-period = Período
+courses-instructors = Professores
+courses-no-period = Ainda sem período
+courses-period-line = { $period }: { $state }
+courses-name = Nome
+courses-number = Número
+courses-save = Salvar
+courses-cancel = Cancelar
+courses-edit = Mudar o curso
+courses-delete = Apagar o curso
+courses-delete-hint = Um curso com períodos não é apagado: apague antes os períodos.
+courses-go-course = Ver o curso
+courses-added = Curso cadastrado. Agora cadastre o primeiro período.
+courses-saved = Curso salvo.
+courses-deleted = Curso apagado.
+courses-periods = Períodos
+courses-periods-total = { $count ->
+    [one] { $count } período
+   *[other] { $count } períodos
+}
+courses-days = Dias
+courses-days-until = { $first } a { $last }
+courses-days-open = Desde { $first }, sem último dia
+courses-state = Situação
+courses-state-off = Desligado à mão
+courses-state-next = Começa em { $date }
+courses-state-ended = Terminou em { $date }
+courses-state-until = Vale até { $date }
+courses-state-on = Em vigor
+courses-items = Exemplares
+courses-period-new = Novo período
+courses-period-edit = Mudar o período
+courses-period-delete = Apagar o período
+courses-period-delete-confirm = Sim, apagar
+courses-period-delete-hint = { $count ->
+    [one] { $count } exemplar sai deste período e volta à própria política e ao próprio lugar.
+   *[other] { $count } exemplares saem deste período e voltam à própria política e ao próprio lugar.
+}
+courses-period-added = Período cadastrado. Agora separe os exemplares.
+courses-period-saved = Período salvo.
+courses-period-deleted = Período apagado. Os exemplares voltaram à própria política e ao próprio lugar.
+courses-term = Semestre ou ano
+courses-class = Turma
+courses-first-day = Primeiro dia
+courses-last-day = Último dia
+courses-last-day-hint = As regras valem até o fim deste dia. Deixe vazio para um curso sem fim marcado.
+courses-teachers = Professores
+courses-teachers-hint = Um em cada linha, pelo menos um.
+courses-places = Alunos
+courses-public-note = Nota para o público
+courses-staff-note = Nota para a equipe
+courses-off = Desligado
+courses-off-hint = Enquanto estiver marcado, os exemplares seguem a própria política e ficam no próprio lugar, mesmo dentro dos dias acima.
+courses-policy = Política de circulação
+courses-location = Localização
+courses-collection = Coleção
+courses-own-value = Não mudar
+courses-aside-hint = Escolha o que muda enquanto o período durar e depois leia os exemplares, um atrás do outro.
+courses-set-aside = Separar
+courses-item-aside = { $barcode } separado para este período.
+courses-item-saved = Mudado para este exemplar.
+courses-item-taken-out = Exemplar tirado. Ele voltou à própria política e ao próprio lugar.
+courses-items-total = { $count ->
+    [one] { $count } exemplar separado
+   *[other] { $count } exemplares separados
+}
+courses-item-title = Título
+courses-item-branch = Unidade
+courses-item-changes = O que muda
+courses-item-actions = Ações
+courses-item-own = o próprio: { $value }
+courses-item-no-value = nenhuma
+courses-item-change = Mudar
+courses-item-changing = Mudar { $item }
+courses-item-take-out = Tirar
+courses-item-pages = Páginas dos exemplares
+courses-refused-unknown-course = Este curso não existe mais. Escolha um da lista.
+courses-refused-unknown-period = Este período não existe mais. Escolha um curso da lista para ver os que ele tem.
+courses-refused-name = { $count ->
+    [one] O nome do curso está vazio ou passa de { $count } caractere. Escreva um menor e salve de novo.
+   *[other] O nome do curso está vazio ou passa de { $count } caracteres. Escreva um dentro disso e salve de novo.
+}
+courses-refused-label = { $count ->
+    [one] Departamento, número, semestre, turma e nome de professor têm até { $count } caractere. Encurte o maior e salve de novo.
+   *[other] Departamento, número, semestre, turma e nome de professor têm até { $count } caracteres. Encurte o maior e salve de novo.
+}
+courses-refused-note = { $count ->
+    [one] Uma nota tem até { $count } caractere. Encurte e salve de novo.
+   *[other] Uma nota tem até { $count } caracteres. Encurte e salve de novo.
+}
+courses-refused-teachers = Um período tem de 1 a { $count } professores, cada um numa linha de até 200 caracteres. Corrija a lista e salve de novo.
+courses-refused-places = { $count ->
+    [one] O número de alunos vai até { $count }. Corrija e salve de novo.
+   *[other] O número de alunos vai até { $count }. Corrija e salve de novo.
+}
+courses-refused-places-number = O número de alunos não é um número. Corrija ou deixe vazio.
+courses-refused-first-day = O primeiro dia está vazio ou não é uma data. Escreva e salve de novo.
+courses-refused-last-day = O último dia não é uma data. Corrija ou deixe vazio para um curso sem fim marcado.
+courses-refused-days = O último dia vem antes do primeiro. Corrija os dias e salve de novo.
+courses-refused-stale = Alguém mudou isto nesse meio-tempo, e nada foi salvo. O que você digitou continua no formulário: compare com o que há agora e salve de novo se ainda valer.
+courses-refused-has-periods = { $count ->
+    [one] Este curso ainda tem { $count } período, por isso não foi apagado. Apague antes o período.
+   *[other] Este curso ainda tem { $count } períodos, por isso não foi apagado. Apague antes os períodos.
+}
+courses-refused-barcode = Nenhum exemplar do catálogo tem o código de barras { $barcode }. Nada foi separado. Confira e leia de novo.
+courses-refused-not-aside = Este exemplar não está mais separado para este período. Nada foi mudado.
+courses-refused-changes-nothing = Nada foi escolhido para mudar, e o exemplar ficaria como está. Escolha uma política de circulação, uma localização ou uma coleção e leia de novo.
+courses-refused-already = { $item } já está separado para este período. Para dar outra regra, use Mudar na linha dele.
+courses-refused-unknown-value = { $value }: a opção escolhida não está mais na lista da biblioteca. Escolha outra.
+courses-refused-other-branch = { $item } é da unidade { $home }, e a opção escolhida em "{ $value }" é de outra unidade. Escolha uma da unidade { $home }.
+courses-refused-kept-apart = { $item } é de outra unidade, e nesta biblioteca cada um cuida só dos exemplares da própria unidade (Administração, Política de circulação). Peça a alguém daquela unidade que o separe.
+courses-refused-disagrees = { $item } já está separado para { $course } ({ $days }), que põe "{ $value }" em { $says }. Nos dias em comum, dois cursos não podem dizer coisas diferentes. Escolha o mesmo ou mude os dias de um deles (Circulação, Cursos).
 cash-refused-amount = Escreva um valor, como 20,00.
 cash-refused-below-zero = O valor não pode ser menor que zero.
 cash-refused-not-positive = Escreva um valor maior que zero.
@@ -4947,6 +5076,22 @@ trail-cash-moved-in = { $amount } postos na gaveta: { $reason }
 trail-cash-moved-out = { $amount } retirados da gaveta: { $reason }
 trail-cash-counted = Contados { $amount }
 trail-cash-explained = Fechado com a diferença: { $reason }
+trail-course-about = Curso { $name }
+trail-course-gone = Curso de número { $number }, que não existe mais
+trail-course-period-about = Período { $name }
+trail-course-period-gone = Período de curso de número { $number }, que não existe mais
+trail-course-period-back = Voltar ao período
+trail-courses-unknown = um curso que não existe mais
+trail-courses-added = Cadastrado como { $name }
+trail-courses-changed = Agora se chama { $name }
+trail-courses-deleted = Apagado
+trail-courses-period-added = Período cadastrado: { $name } ({ $days })
+trail-courses-period-changed = Período salvo: { $name } ({ $days })
+trail-courses-period-off = Período desligado à mão: { $name } ({ $days })
+trail-courses-period-deleted = Período apagado; os exemplares voltaram à própria política e ao próprio lugar
+trail-courses-aside = { $barcode } separado para { $course }. Muda: { $values }
+trail-courses-rule = Outra regra para o exemplar de número { $item } em { $course }. Muda: { $values }
+trail-courses-taken-out = Exemplar de número { $item } tirado de { $course }
 trail-vendor-about = Fornecedor { $name }
 trail-vendor-gone = Fornecedor número { $number }, apagado
 trail-vendor-back = Voltar ao fornecedor
@@ -10804,6 +10949,10 @@ items-error-unknown-item = Este exemplar não pertence a esta edição.
 items-error-no-barcode-prefix = A unidade desta linha não tem prefixo de código de barras, que os códigos automáticos usam. Digite um código ou dê um prefixo à unidade em Unidades e políticas.
 items-error-no-automatic-barcode = Não sobra código de barras automático para esta linha. Digite um código.
 items-error-other-branch = Esta conta não trabalha nessa unidade, e a biblioteca deixa os exemplares de cada unidade só para quem trabalha nela (Escolhas da política, Equipe e acesso). Peça a alguém dessa unidade.
+items-courses = Separados para um curso
+items-course-line = { $item }: { $course } ({ $days }). { $changes }
+items-course-change = { $what }: { $value }
+items-error-in-course = Um curso deixou este exemplar em uma localização ou coleção da unidade de origem dele, então ele não muda de unidade. O próximo passo é tirar o exemplar do curso (Circulação, Cursos) e depois mudar a unidade.
 new-family = Nova família
 new-family-hint = N
 pile = Processar uma pilha
@@ -11372,6 +11521,9 @@ staff-permission-refund = Reembolso: devolver o que foi pago de uma cobrança, c
 staff-permission-cash_sessions = Caixa: abrir, pôr e retirar dinheiro e contar
 staff-permission-close_cash_of_others = Fechar o caixa de outra pessoa: contar o que outra pessoa abriu e dar o motivo de uma diferença grande
 staff-permission-cash_registers = Cuidar da lista de caixas
+staff-permission-course_reserves = Reserva de curso: cuidar dos cursos e períodos
+staff-permission-course_items_add = Reserva de curso: separar exemplares
+staff-permission-course_items_remove = Reserva de curso: tirar exemplares
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos
@@ -11449,6 +11601,9 @@ staff-permission-about-refund = No cadastro do leitor, devolve o que foi pago, n
 staff-permission-about-cash_sessions = Abre Caixa, na Circulação. Receber pagamentos é outra permissão.
 staff-permission-about-close_cash_of_others = Anda junto com o caixa. Para quem responde pelo dinheiro do balcão.
 staff-permission-about-cash_registers = Abre Caixas, na Administração: nomes, troco de costume, o padrão de cada unidade e o arquivamento.
+staff-permission-about-course_reserves = Abre Cursos, na Circulação: nomes, dias, professores e desligar um período.
+staff-permission-about-course_items_add = Separa exemplares para um curso e escolhe que política e que lugar eles têm nesse tempo.
+staff-permission-about-course_items_remove = Tira exemplares de um curso antes do último dia.
 staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
 staff-permission-about-news_and_pages = Abre Notícias e páginas: escreve, publica e apaga o que o portal e a interface da equipe mostram.
 staff-permission-about-serial_settings = Abre Frequências de periódicos e Padrões de numeração de periódicos, que todas as assinaturas usam.
@@ -11984,6 +12139,7 @@ undo-left-gone = { $block } não está mais no catálogo. Se foi apagado, procur
 undo-left-barcode = { $block } fica como está: outro exemplar tem agora o código de barras { $barcode }.
 undo-left-branch = { $block } fica como está: a unidade anterior, “{ $name }”, não existe mais.
 undo-left-policy = { $block } fica como está: a política de circulação anterior, “{ $name }”, não existe mais.
+undo-left-in-course = { $block } fica como está: um curso deixou este exemplar em uma localização ou coleção da unidade onde ele está agora. Tire o exemplar do curso (Circulação, Cursos) e depois desfaça.
 undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
 undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
 undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
@@ -13604,6 +13760,18 @@ module-cash-off = { $registers ->
     }
 module-cash-open = Ainda não dá para desligar. Caixas abertos: { $open }. Contagens que esperam um motivo: { $waiting }. Feche cada um antes.
 module-cash-way = Ver os caixas
+module-course-reserves = Reserva de curso
+module-course-reserves-about = Separa livros para um curso ou disciplina: enquanto o período durar, eles seguem outra política de circulação ou ficam em outro lugar, e depois voltam sozinhos.
+module-course-reserves-on = A Circulação ganha a página dos cursos, com três permissões. Nada muda em nenhum livro até alguém separá-lo para um curso.
+module-course-reserves-off = { $courses ->
+    [one] A página dos cursos sai da Circulação. { $courses } curso continua guardado e volta se o módulo for ligado de novo.
+   *[other] A página dos cursos sai da Circulação. { $courses } cursos continuam guardados e voltam se o módulo for ligado de novo.
+}
+module-course-reserves-open = { $items ->
+    [one] Ainda não dá para desligar: { $items } exemplar está sob a regra de um curso hoje. Tire-o ou desligue o período.
+   *[other] Ainda não dá para desligar: { $items } exemplares estão sob a regra de um curso hoje. Tire-os ou desligue os períodos.
+}
+module-course-reserves-way = Ver os cursos
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos

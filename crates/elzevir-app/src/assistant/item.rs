@@ -72,7 +72,10 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
         .instance(owner.instance)
         .map_err(unavailable)?
         .ok_or_else(unknown)?;
-    let items = tools.catalog.items(owner.instance).map_err(unavailable)?;
+    let mut items = tools.catalog.items(owner.instance).map_err(unavailable)?;
+    for item in &mut items {
+        item.stand_on(tools.today);
+    }
     let item: &ItemView = items
         .iter()
         .find(|item| Some(item.id) == owner.item)

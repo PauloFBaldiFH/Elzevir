@@ -913,6 +913,7 @@ mod tests {
             acquired_on: None,
             source: None,
             opac_hidden: false,
+            courses: Vec::new(),
         }
     }
 

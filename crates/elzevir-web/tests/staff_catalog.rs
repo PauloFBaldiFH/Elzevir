@@ -133,6 +133,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     acquired_on: None,
                     source: None,
                     opac_hidden: false,
+                    courses: Vec::new(),
                 }],
             }],
         }],

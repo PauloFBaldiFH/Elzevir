@@ -232,6 +232,9 @@ pub enum WriteCommand {
     /// Changes the cash registers or their sessions
     /// (docs/specs/circulation/cash-register.md).
     Cash(crate::cash::CashCommand),
+    /// Changes the courses, their offerings, or what is set aside for them
+    /// (docs/specs/circulation/course-reserves.md, section 2).
+    Courses(crate::courses::CourseCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -694,6 +697,8 @@ pub enum WriteOutput {
     Offline(crate::offline::OfflineOutput),
     /// A cash register or a session of one was changed.
     Cash(crate::cash::CashOutput),
+    /// A course, an offering, or an Item set aside for one was changed.
+    Courses(crate::courses::CourseOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -884,6 +889,9 @@ pub enum WriteRefusal {
     /// A cash register or a session of one was not changed.
     #[error(transparent)]
     Cash(#[from] crate::cash::CashRefusal),
+    /// A course, an offering, or what is set aside for one was not changed.
+    #[error(transparent)]
+    Courses(#[from] crate::courses::CourseRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1439,6 +1447,7 @@ impl WriteCommand {
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
             Self::Cash(command) => command.kind(),
+            Self::Courses(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1586,6 +1595,7 @@ impl WriteCommand {
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
             Self::Offline(_) => Permission::OfflineOperations,
             Self::Cash(command) => command.permission(),
+            Self::Courses(command) => command.permission(),
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,

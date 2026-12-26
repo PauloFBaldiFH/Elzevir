@@ -226,6 +226,19 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_cash_registers` permission.
     CashRegisters,
+    /// May keep the courses and the periods they are given in
+    /// (docs/specs/circulation/course-reserves.md, item 20).
+    ///
+    /// Koha: the `coursereserves.manage_courses` permission.
+    CourseReserves,
+    /// May set an Item aside for a course, and change what the course says about it.
+    ///
+    /// Koha: the `coursereserves.add_reserves` permission.
+    CourseItemsAdd,
+    /// May take an Item out of a course.
+    ///
+    /// Koha: the `coursereserves.delete_reserves` permission.
+    CourseItemsRemove,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -397,7 +410,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 77] = [
+    pub const ALL: [Self; 80] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -456,6 +469,9 @@ impl Permission {
         Self::CashSessions,
         Self::CloseCashOfOthers,
         Self::CashRegisters,
+        Self::CourseReserves,
+        Self::CourseItemsAdd,
+        Self::CourseItemsRemove,
         Self::SeePatrons,
         Self::SeeOtherBranchPatrons,
         Self::EditPatrons,
@@ -533,6 +549,9 @@ impl Permission {
             Self::CashSessions => "cash_sessions",
             Self::CloseCashOfOthers => "close_cash_of_others",
             Self::CashRegisters => "cash_registers",
+            Self::CourseReserves => "course_reserves",
+            Self::CourseItemsAdd => "course_items_add",
+            Self::CourseItemsRemove => "course_items_remove",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -617,6 +636,9 @@ impl Permission {
             "cash_sessions" => Some(Self::CashSessions),
             "close_cash_of_others" => Some(Self::CloseCashOfOthers),
             "cash_registers" => Some(Self::CashRegisters),
+            "course_reserves" => Some(Self::CourseReserves),
+            "course_items_add" => Some(Self::CourseItemsAdd),
+            "course_items_remove" => Some(Self::CourseItemsRemove),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -685,6 +707,9 @@ impl Permission {
                 Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
+                Self::CourseReserves,
+                Self::CourseItemsAdd,
+                Self::CourseItemsRemove,
             ],
             Self::EditPatrons => &[
                 Self::SeePatrons,

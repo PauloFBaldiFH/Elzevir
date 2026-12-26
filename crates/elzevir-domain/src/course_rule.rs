@@ -8,7 +8,9 @@ use jiff::civil::Date;
 use crate::catalog::{CollectionId, PolicyId, SublocationId};
 
 /// An offering of a course: the course in one period.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct OfferingId(pub i64);
 
 /// The values of an Item that a course may change.
@@ -23,7 +25,9 @@ pub struct ItemValues {
 }
 
 /// What a course changes about an Item. What it leaves out stays the Item's own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
 pub struct CourseChange {
     /// The policy it is lent by.
     pub policy: Option<PolicyId>,
@@ -186,6 +190,25 @@ pub fn in_force(own: ItemValues, rules: &[CourseRule], today: Date) -> ItemValue
             location: rule.change.location.or(values.location),
             collection: rule.change.collection.or(values.collection),
         })
+}
+
+/// Where an Item stands on `today`, given its `own` location and collection: the same as
+/// [`in_force`], for who does not read the policy.
+#[must_use]
+pub fn place_on(
+    own: (Option<SublocationId>, Option<CollectionId>),
+    rules: &[CourseRule],
+    today: Date,
+) -> (Option<SublocationId>, Option<CollectionId>) {
+    rules.iter().filter(|rule| rule.days.hold_on(today)).fold(
+        own,
+        |(location, collection), rule| {
+            (
+                rule.change.location.or(location),
+                rule.change.collection.or(collection),
+            )
+        },
+    )
 }
 
 #[cfg(test)]

@@ -75,6 +75,16 @@ pub(crate) fn change_items(
                 problem: RowProblem::OtherBranch,
             });
         }
+        if crate::course_rules::keep_home(connection, item.id, item.fields.home_branch)
+            .map_err(StoreError::from)?
+        {
+            refusals.push(ItemRefusal {
+                item: item.id,
+                label: item.label.clone(),
+                column: ItemColumn::HomeBranch,
+                problem: RowProblem::InCourse,
+            });
+        }
         check_places(connection, &item.fields, |column, problem| {
             refusals.push(ItemRefusal {
                 item: item.id,

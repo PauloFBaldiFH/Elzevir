@@ -78,6 +78,33 @@
         "cash_sessions",
         "close_cash_of_others"
       ]
+    },
+    {
+      "key": "course_reserves",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "courses/"
+      ],
+      "routes": [
+        "/equipe/circulacao/cursos",
+        "/equipe/circulacao/cursos/novo",
+        "/equipe/circulacao/cursos/{course}",
+        "/equipe/circulacao/cursos/{course}/historico",
+        "/equipe/circulacao/cursos/{course}/ofertas/nova",
+        "/equipe/circulacao/cursos/ofertas/{offering}",
+        "/equipe/circulacao/cursos/ofertas/{offering}/editar",
+        "/equipe/circulacao/cursos/ofertas/{offering}/historico"
+      ],
+      "commands": [
+        "courses."
+      ],
+      "choices": [],
+      "permissions": [
+        "course_items_add",
+        "course_items_remove",
+        "course_reserves"
+      ]
     }
   ]
 }

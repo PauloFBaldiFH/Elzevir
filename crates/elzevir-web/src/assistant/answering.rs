@@ -155,6 +155,7 @@ impl RunTools for Tools {
                 });
                 let mut references = lock(&references);
                 Toolbox {
+                    today: now.date(),
                     index: &*state.inner.opac.index,
                     catalog: &*state.inner.opac.catalog,
                     listing: &*state.inner.staff_ports.listing,

@@ -580,3 +580,42 @@ date: 2026-12-25
 ```
 
 With `AutoCreditNumber` by year or by branch, Koha finds the greatest number by comparing text, so after `9999` it gives `10000` to every credit until the year or the month ends. Its continuous count also starts at 1 although the receipts printed until then showed the numbers of their lines. In Elzevir each series keeps how far it went: after `10000` comes `10001`, and the continuous one starts after the numbers already shown ([receipts](specs/circulation/receipts.md), item 9).
+
+## DEV-0043: An edit to an Item during a course is kept
+
+```deviation
+id: DEV-0043
+area: circulacao
+koha: C4::CourseReserves::_RevertFields
+scenarios: crates/elzevir-domain/tests/data/koha-course-reserves-oracle.tsv
+decided_by: Paulo
+date: 2026-12-24
+```
+
+Koha writes the values of the course in the Item and keeps the ones it had beside it. When the course is switched off it writes those back, so an edit made meanwhile in one of these fields is lost. In Elzevir the Item is never rewritten: the edit is its own value at once, and shows when the course no longer says otherwise ([course reserves](specs/circulation/course-reserves.md), item 3).
+
+## DEV-0044: Two courses that disagree about an Item are refused
+
+```deviation
+id: DEV-0044
+area: circulacao
+koha: C4::CourseReserves::ModCourseItem
+scenarios: crates/elzevir-domain/tests/data/koha-course-reserves-oracle.tsv
+decided_by: Paulo
+date: 2026-12-24
+```
+
+In Koha an Item in two courses has one rule, and the last course to be saved changes it for the other one too, without a word. In Elzevir each course keeps what it says, and one that would say something else about the same value on the same day is refused, with the other course, its days and the value ([course reserves](specs/circulation/course-reserves.md), item 8).
+
+## DEV-0045: A course does not change the branch of an Item
+
+```deviation
+id: DEV-0045
+area: circulacao
+koha: C4::CourseReserves::_SwapAllFields
+scenarios: crates/elzevir-domain/tests/data/koha-course-reserves-oracle.tsv
+decided_by: Paulo
+date: 2026-12-24
+```
+
+In Koha a course may give the Item another home and holding branch while it lasts, which moves its ownership in every count and leaves it out of place when the course ends. In Elzevir a course changes the circulation policy, the location and the collection, and a book goes to another branch by a transfer ([course reserves](specs/circulation/course-reserves.md), item 9).
