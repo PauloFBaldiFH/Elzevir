@@ -3275,6 +3275,22 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::self_check_terminals::offered,
     },
     Screen {
+        route: "/equipe/admin/autoatendimento/importar",
+        name_key: "terminals-import-title",
+        hub: "administration",
+        kind: "operation",
+        from: None,
+        words: &[
+            "import",
+            "koha",
+            "sipconfig",
+            "sip2",
+            "importar",
+            "terminais",
+        ],
+        allowed: crate::self_check_terminals::offered,
+    },
+    Screen {
         route: "/equipe/admin/autoatendimento/{id}",
         name_key: "terminals-title",
         hub: "administration",
