@@ -183,7 +183,7 @@ fn news_and_pages_arrive_with_their_images_kept_once() {
     );
     // The branch's news is for its patrons; the page shows to every reader.
     let shown = store
-        .visible(ContentReader::Opac { patron: None }, date(2026, 12, 6))
+        .visible(ContentReader::ANYONE, date(2026, 12, 6))
         .unwrap();
     let titles: Vec<&str> = shown.iter().map(|c| c.draft.title.as_str()).collect();
     assert_eq!(titles, ["Regras"]);
@@ -285,14 +285,9 @@ fn the_news_show_in_the_order_koha_shows_them_on_the_same_day() {
             .map(|content| koha_id(content.id.0))
             .collect()
     };
+    assert_eq!(shown(ContentReader::ANYONE), recorded(fixture, "opac"));
     assert_eq!(
-        shown(ContentReader::Opac { patron: None }),
-        recorded(fixture, "opac")
-    );
-    assert_eq!(
-        shown(ContentReader::Opac {
-            patron: Some(PatronId(patron))
-        }),
+        shown(ContentReader::opac(Some(PatronId(patron)))),
         recorded(fixture, "opac MAIN")
     );
     assert_eq!(shown(ContentReader::Staff), recorded(fixture, "staff"));
@@ -423,7 +418,7 @@ fn the_blocks_show_where_and_in_the_order_koha_shows_them_on_the_same_day() {
     // Blocks are never news or pages.
     assert!(
         store
-            .visible(ContentReader::Opac { patron: None }, day)
+            .visible(ContentReader::ANYONE, day)
             .unwrap()
             .is_empty()
     );

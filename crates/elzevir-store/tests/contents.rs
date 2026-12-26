@@ -257,22 +257,18 @@ fn each_reader_sees_its_audience_its_branch_and_what_is_published() {
     let ended = ContentDates::news(date(2026, 11, 1), Some(date(2026, 11, 30))).unwrap();
     create(&store, draft("Novembro", ended)).unwrap();
 
-    let anyone = ContentReader::Opac { patron: None };
+    let anyone = ContentReader::ANYONE;
     assert_eq!(titles(&store, anyone, 5), ["Recesso", "Regras"]);
     // Scheduled until the 5th, expired after the 31st (spec, edge case 2).
     assert_eq!(titles(&store, anyone, 4), ["Regras"]);
     assert_eq!(titles(&store, anyone, 31), ["Recesso", "Regras"]);
-    let district_reader = ContentReader::Opac {
-        patron: Some(patron(&db, district)),
-    };
+    let district_reader = ContentReader::opac(Some(patron(&db, district)));
     assert_eq!(
         titles(&store, district_reader, 5),
         ["Recesso", "Feira no Bairro", "Regras"]
     );
     // A patron of another branch does not see the district's news (edge case 6).
-    let central_reader = ContentReader::Opac {
-        patron: Some(patron(&db, central)),
-    };
+    let central_reader = ContentReader::opac(Some(patron(&db, central)));
     assert_eq!(titles(&store, central_reader, 5), ["Recesso", "Regras"]);
     // The staff see their contents of every branch, and none for the OPAC only.
     assert_eq!(
@@ -280,9 +276,7 @@ fn each_reader_sees_its_audience_its_branch_and_what_is_published() {
         ["Recesso", "Inventário"]
     );
     // A patron who is gone sees only the contents for every branch.
-    let gone = ContentReader::Opac {
-        patron: Some(PatronId(999)),
-    };
+    let gone = ContentReader::opac(Some(PatronId(999)));
     assert_eq!(titles(&store, gone, 5), ["Recesso", "Regras"]);
 }
 
@@ -346,7 +340,7 @@ fn a_block_shows_only_in_its_place_with_its_place_s_branches() {
         ContentDates::Block(BlockPlace::OpacFooter)
     );
     // Blocks are never news or pages, on either side.
-    assert!(titles(&store, ContentReader::Opac { patron: None }, 5).is_empty());
+    assert!(titles(&store, ContentReader::ANYONE, 5).is_empty());
     assert!(titles(&store, ContentReader::Staff, 5).is_empty());
 }
 

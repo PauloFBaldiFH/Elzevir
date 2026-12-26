@@ -307,9 +307,23 @@ pub enum ContentDates {
         last: Option<Date>,
         /// Where it is linked.
         links: PageLinks,
+        /// Who reads it on the OPAC.
+        #[serde(default)]
+        readers: PageReaders,
     },
     /// A home page block, shown in its place while it exists.
     Block(BlockPlace),
+}
+
+/// Who reads a page of the OPAC (docs/specs/opac/restricted-pages.md, item 1); the staff
+/// interface shows its pages to the staff whatever this says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum PageReaders {
+    /// Anyone.
+    #[default]
+    Everyone,
+    /// Who signed in, on the OPAC or on the staff interface.
+    SignedIn,
 }
 
 /// Whether readers may see a page at all (page-builder.md, item 3).
@@ -444,7 +458,58 @@ impl ContentDates {
             first,
             last,
             links,
+            readers: PageReaders::Everyone,
         })
+    }
+
+    /// The same page, read by `readers`; news and blocks stay as they are.
+    #[must_use]
+    pub const fn read_by(self, readers: PageReaders) -> Self {
+        match self {
+            Self::Page {
+                state,
+                first,
+                last,
+                links,
+                ..
+            } => Self::Page {
+                state,
+                first,
+                last,
+                links,
+                readers,
+            },
+            Self::News { .. } | Self::Block(_) => self,
+        }
+    }
+
+    /// Whether only who signed in reads it on the OPAC.
+    #[must_use]
+    pub const fn restricted(self) -> bool {
+        matches!(
+            self,
+            Self::Page {
+                readers: PageReaders::SignedIn,
+                ..
+            }
+        )
+    }
+
+    /// Checks that its links take it, shown on `audience`, for `branch`: the footer is drawn
+    /// the same for every OPAC reader, so a page only for who signed in stays out of it too
+    /// (docs/specs/opac/restricted-pages.md, item 4).
+    ///
+    /// # Errors
+    /// [`ContentFieldError::FooterPage`] otherwise.
+    pub fn linked_as_shown(
+        self,
+        audience: ContentAudience,
+        branch: Option<BranchId>,
+    ) -> Result<(), ContentFieldError> {
+        if self.restricted() && self.links().footer {
+            return Err(ContentFieldError::FooterPage);
+        }
+        self.links().takes(audience, branch)
     }
 
     /// A page as every page written before drafts were (page-builder.md, items 6 and
@@ -459,6 +524,7 @@ impl ContentDates {
                 home: true,
                 footer: false,
             },
+            readers: PageReaders::Everyone,
         }
     }
 
@@ -814,7 +880,11 @@ impl ContentDraft {
     #[must_use]
     pub fn duplicated(&self, title: ContentTitle) -> Option<Self> {
         let ContentDates::Page {
-            first, last, links, ..
+            first,
+            last,
+            links,
+            readers,
+            ..
         } = self.dates
         else {
             return None;
@@ -825,6 +895,7 @@ impl ContentDraft {
                 first,
                 last,
                 links,
+                readers,
             },
             title,
             ..self.clone()
@@ -1113,10 +1184,37 @@ pub enum ContentReader {
     Opac {
         /// The signed-in patron, if any.
         patron: Option<PatronId>,
+        /// Whether the pages only for who signed in are seen
+        /// (docs/specs/opac/restricted-pages.md, item 2).
+        restricted: bool,
     },
 }
 
 impl ContentReader {
+    /// The OPAC for anyone, signed in nowhere.
+    pub const ANYONE: Self = Self::Opac {
+        patron: None,
+        restricted: false,
+    };
+
+    /// The OPAC for `patron`, signed in or not.
+    #[must_use]
+    pub const fn opac(patron: Option<PatronId>) -> Self {
+        Self::Opac {
+            patron,
+            restricted: patron.is_some(),
+        }
+    }
+
+    /// Whether the pages only for who signed in are seen.
+    #[must_use]
+    pub const fn restricted(self) -> bool {
+        match self {
+            Self::Staff => true,
+            Self::Opac { restricted, .. } => restricted,
+        }
+    }
+
     /// The audiences this reader sees: a content for both is seen by both.
     #[must_use]
     pub const fn audiences(self) -> [ContentAudience; 2] {
@@ -1196,6 +1294,13 @@ pub trait ContentLibrary: Send + Sync {
     /// # Errors
     /// [`ContentError::Unavailable`] when storage fails.
     fn koha_content(&self, koha_id: i64) -> Result<Option<ContentId>, ContentError>;
+
+    /// Whether only the pages for who signed in show the image, so that nobody else is given
+    /// it (docs/specs/opac/restricted-pages.md, item 5).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn image_restricted(&self, id: ImageId) -> Result<bool, ContentError>;
 
     /// One image, to serve (spec, item 18).
     ///
@@ -1465,6 +1570,43 @@ mod tests {
     }
 
     #[test]
+    fn a_page_only_for_who_signed_in_stays_out_of_the_footer_and_stays_so_when_copied() {
+        let linked = |footer| {
+            let links = PageLinks { home: true, footer };
+            ContentDates::page(PageState::Published, None, None, links)
+                .unwrap()
+                .read_by(PageReaders::SignedIn)
+        };
+        assert!(linked(false).restricted());
+        assert!(
+            linked(false)
+                .linked_as_shown(ContentAudience::Opac, None)
+                .is_ok()
+        );
+        assert_eq!(
+            linked(true).linked_as_shown(ContentAudience::Opac, None),
+            Err(ContentFieldError::FooterPage)
+        );
+        let news = ContentDates::news(date(2026, 12, 1), None).unwrap();
+        assert!(!news.read_by(PageReaders::SignedIn).restricted());
+        let page = ContentDraft {
+            dates: linked(false),
+            title: ContentTitle::new("Bases").unwrap(),
+            body: ContentBody::Markdown(ContentText::new("x").unwrap()),
+            audience: ContentAudience::Opac,
+            branch: None,
+            position: None,
+        };
+        let copy = page.duplicated(ContentTitle::new("Bases (copy)").unwrap());
+        assert!(copy.unwrap().dates.restricted());
+        // What was stored before the mark existed is read by everyone.
+        let mut stored = serde_json::to_value(ContentDates::listed_page()).unwrap();
+        stored["Page"].as_object_mut().unwrap().remove("readers");
+        let read: ContentDates = serde_json::from_value(stored).unwrap();
+        assert_eq!(read, ContentDates::listed_page());
+    }
+
+    #[test]
     fn only_an_opac_page_for_every_branch_goes_in_the_footer() {
         let footer = PageLinks {
             home: false,
@@ -1650,7 +1792,7 @@ mod tests {
             ContentReader::Staff.audiences(),
             [ContentAudience::Staff, ContentAudience::Both]
         );
-        let opac = ContentReader::Opac { patron: None }.audiences();
+        let opac = ContentReader::ANYONE.audiences();
         assert!(opac.iter().all(|audience| audience.on_opac()));
         let day = date(2026, 12, 5);
         let last_day = content(1, ContentDates::news(day, Some(day)).unwrap(), "x", None);

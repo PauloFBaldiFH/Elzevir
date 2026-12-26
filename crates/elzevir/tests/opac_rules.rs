@@ -11,6 +11,7 @@
 )]
 
 mod closed_catalog;
+mod restricted_pages;
 mod running_server;
 
 use std::collections::{BTreeMap, BTreeSet};
