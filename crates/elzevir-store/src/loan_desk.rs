@@ -515,7 +515,7 @@ impl LoanDesk for ElzevirStore {
                 Ok::<_, rusqlite::Error>(crate::loans::would_lend(
                     c,
                     (request, Some(actor.0)),
-                    &policy,
+                    &policy.at_terminal(),
                 ))
             })
             .map_err(|error| unavailable(&error))?;

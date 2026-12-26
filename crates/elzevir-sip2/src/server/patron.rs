@@ -8,6 +8,7 @@
 use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::PatronLoan;
 use elzevir_app::patron_account;
+use elzevir_app::patron_messages::{Audience, PatronMessage};
 use elzevir_app::patrons::Patron;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_app::self_check::{OpenCharge, OverLimit, Standing, perl_number, two_decimals};
@@ -41,6 +42,9 @@ pub(crate) struct FoundPatron {
     pub(crate) standing: Standing,
     /// What the staff wrote for the patron with each restriction that holds today.
     pub(crate) restriction_texts: Vec<String>,
+    /// The open messages of the library, the first written first, where the terminal shows
+    /// them.
+    pub(crate) messages: Vec<String>,
     /// The debt settings the standing was decided with.
     pub(crate) debt: DebtSettings,
     /// Whether the terminal says that the enrolment is about to end.
@@ -136,6 +140,11 @@ pub(crate) fn find(
     let family = desk.loans.family_debt(id).map_err(|_| Unavailable)?;
     let policy = desk.policy.circulation_policy().map_err(|_| Unavailable)?;
     let debt = policy.debt();
+    let messages = if policy.terminal_tells_messages().value {
+        messages_for(session, id, now)?
+    } else {
+        Vec::new()
+    };
     let ends_soon =
         terminal_tells_enrolment_end(expires, today, policy.notify_borrower_departure().value);
     let standing = Standing::of(
@@ -154,9 +163,32 @@ pub(crate) fn find(
         charges,
         standing,
         restriction_texts: texts_for_patron(restrictions),
+        messages,
         debt,
         ends_soon,
     }))
+}
+
+/// The open messages for `patron` in the order they were written, each with its day and on
+/// one line. A message shown here stays open: a screen says nothing of who read it.
+///
+/// Koha: `C4::SIP::ILS::Patron::new` (`SIP2AddOpacMessagesToScreenMessage`) and
+/// `Koha::Patron::Message::message_without_newlines`.
+fn messages_for(
+    session: &Session<'_>,
+    patron: PatronId,
+    now: &Zoned,
+) -> Result<Vec<String>, Unavailable> {
+    let mut open = (session.desk.messages)
+        .open_messages(patron)
+        .map_err(|_| Unavailable)?;
+    open.retain(|message| message.audience == Audience::Patron);
+    open.reverse();
+    let told = |message: PatronMessage| {
+        let day = message.written_at.to_zoned(now.time_zone().clone()).date();
+        format!("{}: {}", shown(day), message.text.replace('\n', " "))
+    };
+    Ok(open.into_iter().map(told).collect())
 }
 
 /// What the staff wrote for the patron with each of `restrictions`, never the staff's own
@@ -230,6 +262,10 @@ fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) 
     } else if found.balance.0 < 0 {
         message.push_str(" -- Patron has credit of ");
         message.push_str(&two_decimals(Money(-found.balance.0)));
+    }
+    if !found.messages.is_empty() {
+        message.push_str(" Messages for you: ");
+        message.push_str(&found.messages.join(" / "));
     }
     KnownPatron {
         flags,

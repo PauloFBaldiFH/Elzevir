@@ -1054,7 +1054,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
-        CirculationCommand::Checkout(request) => lent(request.patron, &request.barcode, output),
+        CirculationCommand::Checkout(request) | CirculationCommand::CheckoutAtTerminal(request) => {
+            lent(request.patron, &request.barcode, output)
+        }
         CirculationCommand::UndoCheckout(request) => lent(request.patron, &request.barcode, output),
         CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {

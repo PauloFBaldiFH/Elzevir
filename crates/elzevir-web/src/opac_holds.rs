@@ -664,6 +664,7 @@ async fn ask_to_cancel(
     let at = now(&state);
     let command = |patron| {
         CirculationCommand::RequestHoldCancellation(HoldCancellationRequest {
+            at_terminal: false,
             patron,
             hold: HoldId(hold),
             at,

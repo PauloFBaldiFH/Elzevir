@@ -203,6 +203,11 @@ pub struct HoldCancellation {
 /// to 43).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldCancellationRequest {
+    /// A self-service terminal asks, where the library makes every cancellation of a hold
+    /// set aside wait for the staff: no rule is read (docs/specs/circulation/sip2.md, item
+    /// 46).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_terminal: bool,
     /// Whose hold: a hold of another patron is refused.
     pub patron: PatronId,
     /// Which hold.

@@ -20,6 +20,7 @@ use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Confirm, HeldFor, Impossible};
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::previous_loan::PreviousLoan;
 use elzevir_domain::renewal::RenewalRefusal;
 use jiff::Zoned;
@@ -59,6 +60,18 @@ pub(crate) fn item_by(
         .map_err(|_| Unavailable)
 }
 
+/// Where the Item belongs (`AQ`): its home branch, or its location in it where the library's
+/// terminals ask for that, and nothing then for an Item without one.
+///
+/// Koha: `C4::SIP::ILS::Item::new` (`UseLocationAsAQInSIP`).
+fn kept_at(session: &Session<'_>, item: &SelfCheckItem) -> Result<Option<String>, Unavailable> {
+    Ok(if session.policy()?.terminal_tells_location().value {
+        item.location.clone()
+    } else {
+        Some(item.home_branch.clone())
+    })
+}
+
 /// The circulation status of an Item, ranked as Koha ranks it.
 ///
 /// Koha: `C4::SIP::ILS::Item::sip_circulation_status`.
@@ -86,14 +99,20 @@ pub(crate) fn item_information(
     asked: &ItemInformation,
     now: &Zoned,
 ) -> Result<Response, Unavailable> {
-    let item = item_by(session, asked.item.as_deref())?.map(|item| KnownItem {
+    let item = item_by(session, asked.item.as_deref())?;
+    let kept_at = item
+        .as_ref()
+        .map(|item| kept_at(session, item))
+        .transpose()?
+        .flatten();
+    let item = item.map(|item| KnownItem {
         status: circulation_status(&item),
         security_marker: "02".to_owned(),
         fee_type: "01".to_owned(),
         id: item.barcode.clone(),
         title: item.title.clone(),
         media_type: None,
-        permanent_location: Some(item.home_branch.clone()),
+        permanent_location: kept_at,
         current_location: Some(item.holding_branch.clone()),
         properties: None,
         collection: None,
@@ -265,7 +284,10 @@ fn lend(
         .loans
         .borrower(item.id)
         .map_err(|_| Unavailable)?;
-    if borrower.is_some_and(|borrower| borrower != found.patron.id) {
+    let policy = session.policy()?;
+    let renews = borrower == Some(found.patron.id);
+    let lent_to_other = borrower.is_some() && !renews;
+    if lent_to_other && !policy.terminal_lends_lent_items().value {
         let message = "Item checked out to another patron";
         return Ok((Err(refused(true, title, message)), None));
     }
@@ -296,22 +318,22 @@ fn lend(
                 .map(|()| None);
             return answered(checked);
         }
-        Ok(circulate(session, CirculationCommand::Checkout(request))?.map(Some))
+        Ok(circulate(session, CirculationCommand::CheckoutAtTerminal(request))?.map(Some))
     };
     let mut screen_message = None;
     let mut done = ask(false)?;
     if let Err(CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))) = &done {
-        match confirmation_refusal(confirms, answer) {
+        match confirmation_refusal(confirms, answer, &policy) {
             // A renewal that could not be made is said before what waits for an answer, as
             // Koha says what is impossible before what needs a confirmation.
-            Err(message) if borrower.is_some() => {
+            Err(message) if renews => {
                 let refused = renew_as_checkout(session, (item, true), title, message, now)?;
                 return Ok((refused, fee));
             }
             Err(message) => return Ok((Err(not_accepted(true, title, message)), fee)),
             Ok(message) => {
                 screen_message = message;
-                if borrower.is_some() {
+                if renews {
                     // Koha's AddIssue renews a loan the patron already has.
                     let renewed =
                         renew_as_checkout(session, (item, stops), title, screen_message, now)?;
@@ -323,7 +345,7 @@ fn lend(
     }
     let outcome = match done {
         Ok(Some(CirculationOutput::CheckedOut(loan))) => Ok(CheckedOut {
-            renewal: borrower.is_some(),
+            renewal: renews,
             magnetic_media: false,
             desensitize: true,
             title: title.to_owned(),
@@ -335,7 +357,7 @@ fn lend(
         }),
         Ok(None) => Err(not_accepted(true, title, screen_message)),
         Ok(_) => Err(refused(true, title, "Checkout failed")),
-        Err(refusal) => Err(refused(true, title, &checkout_message(&refusal))),
+        Err(refusal) => Err(refused(true, title, &checkout_message(&refusal, &policy))),
     };
     Ok((outcome, fee))
 }
@@ -439,16 +461,20 @@ fn answered<T>(
 fn confirmation_refusal(
     confirms: &[Confirm],
     answer: FeeAnswer,
+    policy: &CirculationPolicy,
 ) -> Result<Option<String>, Option<String>> {
     let mut message = None;
     let mut blocked = None;
-    let mut fee = false;
+    let mut unaccepted = false;
     for confirm in confirms {
         match confirm {
             Confirm::Renew => {
                 message = Some("Item already checked out to you: renewing item.".to_owned());
             }
+            Confirm::Held(held) if policy.terminal_lends_held_items().value.lends(*held) => {}
             Confirm::Held(held) => blocked = Some(held_message(*held).to_owned()),
+            // The checkout returns the Item from the other patron first.
+            Confirm::IssuedToAnother if policy.terminal_lends_lent_items().value => {}
             Confirm::IssuedToAnother => {
                 return Err(Some(
                     "Item already checked out to another patron.  Please return item for check-in."
@@ -456,7 +482,7 @@ fn confirmation_refusal(
                 ));
             }
             Confirm::Debt(_) => return Err(Some("Outstanding Fines block issue".to_owned())),
-            Confirm::RentalFee { .. } => fee = answer != FeeAnswer::Accepted,
+            Confirm::RentalFee { .. } => unaccepted = answer != FeeAnswer::Accepted,
             // The resubmitted checkout takes the shorter due date (high-holds.md, item 14).
             Confirm::HighHolds { .. } => {
                 message = Some("Loan period reduced for high-demand item".to_owned());
@@ -476,16 +502,14 @@ fn confirmation_refusal(
             }
         }
     }
-    match (blocked, fee) {
+    match (blocked, unaccepted) {
         (Some(blocked), _) => Err(Some(blocked)),
         (None, true) => Err(message),
         (None, false) => Ok(message),
     }
 }
 
-/// What a terminal says of an Item held for another patron, which it never lends, whatever
-/// the library chose for the desk (Koha: `AllowHoldCheckoutOverride` is read by the desk's
-/// page alone).
+/// What a terminal says of an Item held for another patron that it does not lend.
 const fn held_message(held: HeldFor) -> &'static str {
     match held {
         HeldFor::Reserved => "Item is reserved for another patron upon return.",
@@ -494,7 +518,7 @@ const fn held_message(held: HeldFor) -> &'static str {
 }
 
 /// The screen message of a checkout the desk refused.
-fn checkout_message(refusal: &CirculationRefusal) -> String {
+fn checkout_message(refusal: &CirculationRefusal, policy: &CirculationPolicy) -> String {
     match refusal {
         CirculationRefusal::Checkout(CheckoutRefusal::UnknownBarcode) => "Invalid Item".to_owned(),
         CirculationRefusal::Checkout(CheckoutRefusal::UnknownPatron) => "Invalid Patron".to_owned(),
@@ -511,7 +535,7 @@ fn checkout_message(refusal: &CirculationRefusal) -> String {
             }
         }
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
-            confirmation_refusal(confirms, FeeAnswer::Accepted)
+            confirmation_refusal(confirms, FeeAnswer::Accepted, policy)
                 .err()
                 .flatten()
                 .unwrap_or_else(|| "Checkout failed".to_owned())
@@ -570,7 +594,7 @@ pub(crate) fn checkin(
     response.resensitize = true;
     let mut returned = CheckinItem {
         magnetic_media: false,
-        permanent_location: item.home_branch.clone(),
+        permanent_location: kept_at(session, &item)?.unwrap_or_default(),
         title: Some(item.title.clone()),
         media_type: None,
         properties: None,
@@ -906,7 +930,11 @@ mod tests {
                 passed,
             });
             assert_eq!(
-                confirmation_refusal(&[debt], FeeAnswer::Accepted),
+                confirmation_refusal(
+                    &[debt],
+                    FeeAnswer::Accepted,
+                    &CirculationPolicy::koha_defaults()
+                ),
                 Err(Some("Outstanding Fines block issue".to_owned()))
             );
         }
@@ -929,7 +957,11 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                confirmation_refusal(&[before(loan)], FeeAnswer::Refused),
+                confirmation_refusal(
+                    &[before(loan)],
+                    FeeAnswer::Refused,
+                    &CirculationPolicy::koha_defaults()
+                ),
                 Ok(Some(message.to_owned()))
             );
         }
@@ -940,7 +972,8 @@ mod tests {
                     before(PreviousLoan::Returned),
                     Confirm::Held(HeldFor::Waiting)
                 ],
-                FeeAnswer::Refused
+                FeeAnswer::Refused,
+                &CirculationPolicy::koha_defaults()
             )
             .is_err()
         );
@@ -968,7 +1001,11 @@ mod tests {
             origin: Source::KohaDefault,
         };
         assert_eq!(
-            confirmation_refusal(&[shortened], FeeAnswer::Refused),
+            confirmation_refusal(
+                &[shortened],
+                FeeAnswer::Refused,
+                &CirculationPolicy::koha_defaults()
+            ),
             Ok(Some(koha.to_owned()))
         );
     }

@@ -59,6 +59,10 @@ pub enum CirculationCommand {
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
+    /// The same checkout asked by a self-service terminal, whose own choices say what happens
+    /// with an Item held for or lent to someone else (docs/specs/circulation/sip2.md, items
+    /// 44 and 45).
+    CheckoutAtTerminal(CheckoutRequest),
     /// Undoes a checkout made by mistake (docs/specs/circulation/checkout.md, items 38 to
     /// 43).
     UndoCheckout(Box<UndoCheckout>),
@@ -326,7 +330,7 @@ impl CirculationCommand {
     #[must_use]
     pub const fn desk(&self) -> Option<BranchId> {
         match self {
-            Self::Checkout(request) => Some(request.desk),
+            Self::Checkout(request) | Self::CheckoutAtTerminal(request) => Some(request.desk),
             Self::UndoCheckout(undo) => Some(undo.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
@@ -364,7 +368,7 @@ impl CirculationCommand {
             Self::SetRules(_) => "circ.set_rules",
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
-            Self::Checkout(_) => "circ.checkout",
+            Self::Checkout(_) | Self::CheckoutAtTerminal(_) => "circ.checkout",
             Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",

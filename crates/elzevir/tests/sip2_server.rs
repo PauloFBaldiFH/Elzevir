@@ -10,6 +10,7 @@
 )]
 
 mod oracle;
+mod sip2_choices;
 mod sip2_holds;
 mod sip2_payments;
 mod sip2_renew_all;
@@ -251,6 +252,7 @@ fn desk(setup: &Setup, now: &str, log: &Arc<Mutex<Vec<SipEvent>>>) -> Desk {
     Desk {
         staff: Arc::clone(store) as _,
         patrons: Arc::clone(store) as _,
+        messages: Arc::clone(store) as _,
         accounts: Arc::clone(store) as _,
         loans: Arc::clone(store) as _,
         self_check: Arc::clone(store) as _,

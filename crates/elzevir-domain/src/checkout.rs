@@ -6,6 +6,7 @@
 //! impossible, one the staff may confirm, or an alert that does not stop it.
 
 use elzevir_data::RuleKind;
+use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
 
 use crate::account::{DebtCheck, DebtSettings, check_debt};
@@ -391,6 +392,77 @@ impl LostItemCheckout {
             b"alert" => Some(Self::Alert),
             b"nothing" => Some(Self::Nothing),
             _ => None,
+        }
+    }
+}
+
+/// Which Items held for someone else a self-service terminal lends, whatever the desk does.
+///
+/// Koha: `AllowItemsOnHoldCheckoutSIP`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalHeldItems {
+    /// None (`0`).
+    None,
+    /// Those that answer a hold still in the queue (`1`).
+    Queue,
+    /// Those too that wait on the hold shelf or travel to it (`2`).
+    All,
+}
+
+impl TerminalHeldItems {
+    /// The name of the value in the registry and the institution row.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Queue => "queue",
+            Self::All => "all",
+        }
+    }
+
+    /// The value of that name, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_name(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"none" => Some(Self::None),
+            b"queue" => Some(Self::Queue),
+            b"all" => Some(Self::All),
+            _ => None,
+        }
+    }
+
+    /// The value of Koha's number, `None` for a text its form does not offer.
+    #[must_use]
+    pub fn from_koha(text: &str) -> Option<Self> {
+        match text.trim() {
+            "" | "0" => Some(Self::None),
+            "1" => Some(Self::Queue),
+            "2" => Some(Self::All),
+            _ => None,
+        }
+    }
+
+    /// Koha's default, as the registry declares it.
+    #[must_use]
+    pub const fn koha_default() -> Self {
+        if let ChoiceType::Options { koha_default, .. } =
+            ChoiceKey::TerminalLendsHeldItems.info().value
+            && let Some(value) = Self::from_name(koha_default)
+        {
+            return value;
+        }
+        Self::None
+    }
+
+    /// Whether an Item held so for someone else is lent.
+    ///
+    /// Koha: `C4::SIP::ILS::Transaction::Checkout::do_checkout`.
+    #[must_use]
+    pub const fn lends(self, held: HeldFor) -> bool {
+        match held {
+            HeldFor::Reserved => matches!(self, Self::Queue | Self::All),
+            HeldFor::Waiting | HeldFor::InTransit => matches!(self, Self::All),
         }
     }
 }

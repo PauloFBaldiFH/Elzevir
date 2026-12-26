@@ -1234,6 +1234,18 @@
     patron's branch; the other value is the branch the Item belongs to). It
     has no key in the file, and is saved by the switch from Koha. Its effect is
     in [which branch supplies the rule](../circulation/branch-rules.md), item 6.
+97. **The group "Self-service terminals"** (evolution roadmap item `W4-16`).
+    Migration 411 adds five columns to `circulation_settings`, empty at first,
+    read only over SIP2: `circulation.terminals.terminal_lends_held_items`
+    (Koha: `AllowItemsOnHoldCheckoutSIP`, whose 0, 1 and 2 are `none`, `queue`
+    and `all`), `terminal_lends_lent_items` (Koha:
+    `AllowItemsOnLoanCheckoutSIP`, off), `terminal_asks_to_cancel` (Koha:
+    `HoldCancellationRequestSIP`, whose 0 and 1 are `no` and `set_aside`),
+    `terminal_tells_messages` (Koha:
+    `SIP2AddOpacMessagesToScreenMessage`, on) and `terminal_tells_location`
+    (Koha: `UseLocationAsAQInSIP`, off). None has a key in the file, and the
+    switch from Koha saves them. Their effect is in
+    [SIP2](../circulation/sip2.md), items 44 to 48.
 
 ## 2. Koha origins
 
