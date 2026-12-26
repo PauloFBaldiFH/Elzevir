@@ -254,7 +254,7 @@ async fn send(
     }
 }
 
-fn busy() -> Response {
+pub(crate) fn busy() -> Response {
     (
         StatusCode::SERVICE_UNAVAILABLE,
         [(header::RETRY_AFTER, "1")],
@@ -390,6 +390,7 @@ async fn list_page(
         text: report.text.clone(),
         sent: day(report.at),
         named: report.patron.is_some(),
+        staff: report.staff.clone(),
         patron_url: report
             .patron
             .filter(|_| sees_patrons)

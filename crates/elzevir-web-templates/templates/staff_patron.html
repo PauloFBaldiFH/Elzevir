@@ -80,6 +80,7 @@
   <input type="text" id="checkout-barcode" name="barcode" maxlength="64" autocomplete="off"{% if self.starts_at_barcode() %} autofocus{% endif %} data-scan placeholder="{% if takes_words %}{{ t.get("checkout-placeholder-words") }}{% else %}{{ t.get("checkout-placeholder") }}{% endif %}"{% if due_preview.is_some() %} aria-describedby="checkout-due"{% endif %}>
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><span class="desk-branch">{{ t.get("circulation-desk") }} {{ desk.name }}</span>{% endif %}{% endfor %}
   {% if let Some(due) = due_preview %}<span id="checkout-due" class="due-preview">{{ due }}</span>{% endif %}
+  <a class="form-hint" href="/equipe/leitores/{{ id }}/simular">{{ t.get("simulator-link") }}</a>
   {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   {% match automatic_renewal %}{% when AutomaticRenewalBox::Hidden %}{% when AutomaticRenewalBox::TurnedOff %}<label class="checkout-on-site muted"><input type="checkbox" disabled> {{ t.get("checkout-automatic-renewal-off") }}</label>{% when AutomaticRenewalBox::Offered(ticked) %}<label class="checkout-on-site"><input type="checkbox" name="automatic_renewal" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-automatic-renewal") }}</label>{% endmatch %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>

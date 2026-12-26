@@ -1,7 +1,9 @@
--- Undo migration 404 (the courses and what they change about an Item).
+-- Undo migration 408 (the courses and what they change about an Item).
 DROP TABLE course_item_rules;
 DROP TABLE course_offerings;
 DROP TABLE courses;
+-- Undo migration 404 (the mistakes the staff reports, whose columns go with
+-- `record_reports` below).
 -- Undo migration 403 (the numbers of the receipts).
 ALTER TABLE circulation_settings DROP COLUMN open_receipt_after_payment;
 ALTER TABLE circulation_settings DROP COLUMN numbered_credits;

@@ -23,9 +23,12 @@
 /equipe/acervo/registros/lote: cataloguing
 /equipe/acervo/registros/lotes: cataloguing
 /equipe/acervo/registros/modelos: cataloguing
-/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers edit_patrons serial_settings
+/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers self_check_terminals staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
+/equipe/admin/autoatendimento: self_check_terminals
+/equipe/admin/autoatendimento/historico: self_check_terminals
+/equipe/admin/autoatendimento/novo: self_check_terminals
 /equipe/admin/avisos: notices_policy
 /equipe/admin/cadastros: cataloguing
 /equipe/admin/caixas: cash_registers
@@ -51,6 +54,7 @@
 /equipe/admin/qualidade/historico: catalog_policy
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
+/equipe/admin/regras/simular: circulation_policy money_policy
 /equipe/admin/saude: tasks
 /equipe/admin/servidores: catalog_servers
 /equipe/admin/servidores/descobrir: catalog_servers

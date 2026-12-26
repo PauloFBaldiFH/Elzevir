@@ -226,6 +226,7 @@ mod loan_counts;
 mod loan_desk;
 mod loan_notes;
 mod loan_renewals;
+mod loan_simulator;
 mod loans;
 mod local_subjects;
 mod lone_works;

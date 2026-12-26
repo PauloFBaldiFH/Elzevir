@@ -1658,8 +1658,9 @@ history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-mistake-reported = The public reported a mistake
-history-report-solved = A mistake reported by the public was marked as solved
-history-report-reopened = A mistake reported by the public was reopened
+history-mistake-reported-by-staff = The staff reported a mistake
+history-report-solved = A mistake reported was marked as solved
+history-report-reopened = A mistake reported was reopened
 history-cataloging-finished = Cataloging said to be done
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
@@ -3449,6 +3450,34 @@ choice-opac-renewals = Do patrons renew their loans in the OPAC?
 choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
 choice-opac-holds = Do patrons place holds in the OPAC?
 choice-opac-holds-search = opac, account, hold, queue, online, desk, OPACHoldRequests
+
+# The loan simulator (docs/specs/circulation/loan-simulator.md).
+simulator-title = Simulate a loan
+simulator-link = Can this patron borrow? Simulate
+simulator-intro = Shows what a loan would give, with the source of each value. Nothing is recorded and nobody is charged.
+simulator-back-to-patron = Back to the patron
+simulator-patron = Patron
+simulator-choose = Choose
+simulator-barcode = Barcode of the item
+simulator-barcode-hint = With a barcode the item's own policy and branch count. Without one, choose a policy.
+simulator-desk = Branch of the desk
+simulator-day = Day of the loan
+simulator-submit = Simulate
+simulator-answer = What the loan would give
+simulator-case = Rules of { $branch }, for { $category } and { $policy }.
+simulator-lends = Can it be lent?
+simulator-yes = Yes
+simulator-no = No
+simulator-asks = Yes, after the desk confirms
+simulator-no-loans = No: the rule allows no loan in this case
+simulator-by-the-rules = Yes, by the rules. The rest depends on the patron and the item
+simulator-due = Due
+simulator-no-due = The rules and the calendar give no date
+simulator-closed-days = Without the days the branch is closed it would be { $date }.
+simulator-rules = Rules that apply, and why
+simulator-bad-day = Type the day of the loan as a date.
+simulator-unknown-patron = This patron does not exist.
+simulator-unknown-barcode = No item has this barcode. Check the number and type it again.
 
 choice-group-portal = OPAC
 choice-opac-maintenance = Is the OPAC closed for maintenance?
@@ -13537,6 +13566,84 @@ harvest-items-records = { $count ->
 }
 harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
 harvest-items-saved = Saved. The next harvest already follows it.
+
+# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 and 41).
+terminals-title = Self-check terminals
+terminals-hint = A self-check terminal is a machine where the patron borrows, returns and renews without going to the desk. Each one signs in with a staff account made for it and works for one branch.
+terminals-address = The machines connect to:
+terminals-closed = No machine can connect now: the self-check server is off in the server's configuration (the [sip2] section of elzevir.toml). The terminals are kept and work when it is turned on.
+terminals-total = { $count ->
+    [0] No terminals yet.
+    [one] 1 terminal
+   *[other] { $count } terminals
+}
+terminals-new = New terminal
+terminals-one = Terminal { $name }
+terminals-back = Back to the terminals
+terminals-name = Name
+terminals-account = Staff account
+terminals-branch = Branch
+terminals-choose = Choose…
+terminals-account-hint = The machine is set up with the login and the password of this account, which needs the staff interface and the circulation desk. Each account is of one terminal, so the history says which machine did what.
+terminals-account-lacks = { $login } (may not operate the desk)
+terminals-active = Turned on: the machine may connect
+terminals-payments = Payments
+terminals-excess = When the patron pays more than they owe
+terminals-excess-credit = Keep the rest as credit
+terminals-excess-refuse = Refuse the payment
+terminals-writeoff = Payment code that forgives the debt (optional)
+terminals-writeoff-hint = Two digits, such as 06. Leave it empty unless the machine has a payment type that forgives the debt instead of receiving money.
+terminals-machine = How the machine reads the answers
+terminals-machine-hint = Keep what is here unless the machine's manual asks for something else, or it does not understand the answers, or shows accents wrong.
+terminals-ending = End of each message
+terminals-encoding = Accented letters
+terminals-now = Now
+terminals-last = Last message
+terminals-last-hint = What the machines did since the server started. It says neither which patron nor which item.
+terminals-none-yet = None since the server started
+terminals-connected = { $count ->
+    [one] Connected
+   *[other] Connected, { $count } times
+}
+terminals-not-connected = Not connected
+terminals-off = Turned off
+terminals-account-disabled = Cannot connect: its staff account is disabled. Enable the account, or choose another.
+terminals-account-no-desk = Cannot connect: its staff account may not operate the desk. Give it the permission, or choose another.
+terminals-last-message = { $message }, { $outcome }, { $when }
+terminals-outcome-answered = answered
+terminals-outcome-refused = refused: check the login and the password in the machine
+terminals-outcome-unavailable = not answered: the database did not respond, and the machine was asked to try again
+terminals-outcome-closed = connection closed, to sign in again
+terminals-message-block = Block of a card
+terminals-message-checkin = Return
+terminals-message-checkout = Checkout
+terminals-message-hold = Hold
+terminals-message-item = Question about an item
+terminals-message-item-update = Update of an item
+terminals-message-patron = Question about a patron
+terminals-message-enable = Unblock of a card
+terminals-message-renew = Renewal
+terminals-message-end = End of a patron's visit
+terminals-message-payment = Payment
+terminals-message-renew-all = Renewal of every loan
+terminals-message-login = Sign-in of the machine
+terminals-message-resend = Request to repeat the answer
+terminals-message-status = Check of the connection
+terminals-message-unknown = Message that Elzevir does not know
+terminals-saved = Terminal saved. It holds now; a machine already connected signs in again by itself.
+terminals-removed = Terminal deleted. Its staff account stays.
+terminals-remove = Delete this terminal
+terminals-remove-warning = The machine can no longer connect. The staff account stays, and so does the history. To stop it for a while, turn it off instead.
+terminals-remove-confirm = Delete the terminal
+terminals-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+terminals-error-name-taken = Nothing was saved: another terminal is already named { $name }. Choose another name.
+terminals-error-writeoff = Nothing was saved: the payment code that forgives has two digits, such as 06, and what was typed is { $typed }.
+terminals-error-account = Nothing was saved: this staff account no longer exists. Choose another.
+terminals-error-account-taken = Nothing was saved: this account is already of the terminal { $name }. Choose another, or create an account for this machine.
+terminals-error-branch = Nothing was saved: this branch no longer exists. Choose another.
+terminals-error-many = Nothing was saved: the library already has { $limit } terminals, the most it keeps. Delete one first.
+terminals-error-gone = Nothing was saved: someone deleted this terminal meanwhile.
+terminals-error-stale = Nothing was saved: someone changed this terminal meanwhile. What you typed is still here; save again to keep yours.
 harvest-items-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
@@ -13624,7 +13731,7 @@ opac-report-error-short = Nothing was sent: write at least { $least } characters
 opac-report-error-long = Nothing was sent: the text is longer than { $most } characters. Shorten it and send again.
 opac-report-error-record-full = Nothing was sent: several people already reported mistakes in this record, and the library has yet to check them. Thank you for telling us.
 opac-report-error-too-many = Nothing was sent: too many messages are waiting for the library. Try again in a few days, or tell someone at the desk.
-record-reports-title = Mistakes reported by the public
+record-reports-title = Mistakes reported in records
 record-reports-intro = What visitors and patrons said is wrong in a record, the oldest first. Open the record, correct what has to be corrected, and mark the line as solved. A solved line is deleted after 180 days.
 record-reports-off = Nobody can report a mistake now: the choice is off.
 record-reports-choice = Change who can report
@@ -13655,6 +13762,19 @@ record-reports-solved-done = Marked as solved.
 record-reports-reopened-done = It waits on the list again.
 record-reports-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you, or the record was deleted.
 record-reports-pages = Pages of the mistakes reported
+record-reports-by-staff = Reported by { $name }, of the staff.
+record-report-title = Report a mistake
+record-report-intro = Say what is wrong. Whoever catalogs finds it on the list of mistakes, with your name.
+record-report-sent = Sent to whoever catalogs.
+record-reports-mail-subject = { $count ->
+    [one] 1 mistake reported in the catalog
+   *[other] { $count } mistakes reported in the catalog
+}
+record-reports-mail-body = { $count ->
+    [one] 1 mistake was reported since the last message, in this title:
+   *[other] { $count } mistakes were reported since the last message, in these titles:
+}
+record-reports-mail-where = What each person wrote is in Elzevir, under Catalog > Mistakes reported in records.
 choice-record-reports = Who can report a mistake in a record of the OPAC?
 choice-record-reports-search = opac, portal, mistake, error, wrong, report, correction, record, concern, OpacCatalogConcerns
 record-reports-option-nobody = Nobody: the OPAC does not offer it

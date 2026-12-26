@@ -305,6 +305,19 @@ const HARVEST_SETS: Kept = Kept {
     back: "harvest-sets-back",
 };
 
+/// The self-check terminals (docs/specs/circulation/sip2.md, item 40), one entity.
+const SELF_CHECK: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::self_check_terminals::offered,
+    scope: "",
+    page: |_| crate::self_check_terminals::LIST.to_owned(),
+    address: |_| format!("{}/historico", crate::self_check_terminals::LIST),
+    about: "terminals-title",
+    gone: "terminals-title",
+    list: crate::self_check_terminals::LIST,
+    back: "terminals-back",
+};
+
 /// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
 const SOURCE_SERVER: Kept = Kept {
     entity: AuditEntity::SourceServer,
@@ -543,6 +556,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &SELF_CHECK,
+        Some(elzevir_app::audit_entities::SIP_TERMINALS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
     ),
@@ -642,6 +660,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/admin/modulos/historico", get(modules))
         .route("/equipe/admin/coleta/historico", get(harvest_sets))
+        .route("/equipe/admin/autoatendimento/historico", get(self_check))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
         .route("/equipe/admin/ia/historico", get(ai_center))
@@ -822,6 +841,12 @@ one!(
     harvest_sets,
     HARVEST_SETS,
     elzevir_app::audit_entities::OAI_SETS
+);
+one!(
+    /// `GET /equipe/admin/autoatendimento/historico`: the self-check terminals' History.
+    self_check,
+    SELF_CHECK,
+    elzevir_app::audit_entities::SIP_TERMINALS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.

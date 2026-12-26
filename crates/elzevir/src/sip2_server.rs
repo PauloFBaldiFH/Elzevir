@@ -14,6 +14,7 @@ use elzevir_app::sip_terminals::{
     Encoding, FileEntered, FiledTerminal, LeftOut, SipTerminals, TerminalCommand, TerminalOutput,
     TerminalWays, Terminator, is_payment_type,
 };
+use elzevir_app::terminal_board::TerminalBoard;
 use elzevir_sip2::{Desk, SipEvent, serve};
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
@@ -193,7 +194,7 @@ impl Drop for Listener {
 
 /// Opens the listener when `[sip2]` is set, and says where.
 pub(crate) fn open(
-    settings: Option<&Sip2Settings>,
+    settings: Option<(&Sip2Settings, &Arc<TerminalBoard>)>,
     store: &Arc<ElzevirStore>,
     time_zone: &TimeZone,
     instance: &str,
@@ -206,9 +207,9 @@ pub(crate) fn open(
     Ok(Some(listener))
 }
 
-/// Opens the listener of `settings` on `store`.
+/// Opens the listener of `settings` on `store`; what the terminals do goes to `board`.
 pub(crate) fn start(
-    settings: &Sip2Settings,
+    (settings, board): (&Sip2Settings, &Arc<TerminalBoard>),
     store: &Arc<ElzevirStore>,
     time_zone: TimeZone,
     instance: &str,
@@ -225,12 +226,13 @@ pub(crate) fn start(
         currency: settings.currency.clone(),
         terminals: Arc::clone(store) as _,
         clock: Arc::new(move || jiff::Timestamp::now().to_zoned(time_zone.clone())),
+        board: Arc::clone(board),
         log: Arc::new(move |event: SipEvent| {
             logging::sip2_message(
                 &instance,
                 event.terminal.as_deref().unwrap_or_default(),
                 &event.message,
-                event.outcome,
+                event.outcome.as_str(),
             );
         }),
     };

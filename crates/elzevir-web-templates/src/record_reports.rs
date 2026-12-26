@@ -56,6 +56,8 @@ pub struct RecordReportRow {
     pub sent: String,
     /// Whether a patron wanted the library to know who they are.
     pub named: bool,
+    /// The staff member who saw it, when it was not the public.
+    pub staff: Option<String>,
     /// Their record, for whoever may open it.
     pub patron_url: Option<String>,
     /// The day it was solved.
@@ -106,6 +108,32 @@ impl StaffRecordReports<'_> {
         };
         self.t.get_with(key, "title", &row.title)
     }
+}
+
+/// `GET /equipe/acervo/instancia/{id}/apontar-erro`: a mistake a staff member saw.
+#[derive(Template)]
+#[template(path = "staff_report.html")]
+pub struct StaffReportPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub path: String,
+    /// The title of the record.
+    pub title: &'a str,
+    /// The address of the record in the catalog.
+    pub back: &'a str,
+    /// What was typed.
+    pub text: &'a str,
+    /// Fewest characters.
+    pub least: usize,
+    /// Most characters.
+    pub most: usize,
+    /// Whether the report was just sent.
+    pub sent: bool,
+    /// Why it was not sent.
+    pub error: Option<String>,
 }
 
 /// Who may report a mistake, a form on the page of what the public sees (item 1).

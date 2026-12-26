@@ -1642,6 +1642,34 @@ choice-opac-renewals-search = opac, portal, conta, renovar, renovação, emprés
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
 choice-opac-holds-search = opac, portal, conta, reserva, reservar, fila, pela internet, balcão, OPACHoldRequests
 
+# O simulador de empréstimo (docs/specs/circulation/loan-simulator.md).
+simulator-title = Simular um empréstimo
+simulator-link = Este leitor pode emprestar? Simular
+simulator-intro = Mostra o que um empréstimo daria, com a origem de cada valor. Nada é gravado e ninguém é cobrado.
+simulator-back-to-patron = Voltar ao leitor
+simulator-patron = Leitor
+simulator-choose = Escolha
+simulator-barcode = Código de barras do exemplar
+simulator-barcode-hint = Com o código de barras, valem a política e a unidade do próprio exemplar. Sem ele, escolha uma política.
+simulator-desk = Unidade do balcão
+simulator-day = Dia do empréstimo
+simulator-submit = Simular
+simulator-answer = O que o empréstimo daria
+simulator-case = Regras de { $branch }, para { $category } e { $policy }.
+simulator-lends = Pode emprestar?
+simulator-yes = Sim
+simulator-no = Não
+simulator-asks = Sim, depois que o balcão confirmar
+simulator-no-loans = Não: a regra não permite nenhum empréstimo neste caso
+simulator-by-the-rules = Sim, pelas regras. O resto depende do leitor e do exemplar
+simulator-due = Vencimento
+simulator-no-due = As regras e o calendário não dão uma data
+simulator-closed-days = Sem os dias em que a unidade fecha, seria { $date }.
+simulator-rules = Regras que valem, e por quê
+simulator-bad-day = Digite o dia do empréstimo como uma data.
+simulator-unknown-patron = Este leitor não existe.
+simulator-unknown-barcode = Nenhum exemplar tem este código de barras. Confira o número e digite de novo.
+
 choice-group-portal = OPAC
 choice-opac-maintenance = O OPAC está fechado para manutenção?
 choice-opac-maintenance-search = opac, portal, fechado, fechar, manutenção, atualização, fora do ar, OpacMaintenance
@@ -10252,8 +10280,9 @@ history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-mistake-reported = O público apontou um erro
-history-report-solved = Um erro apontado pelo público foi marcado como resolvido
-history-report-reopened = Um erro apontado pelo público foi reaberto
+history-mistake-reported-by-staff = A equipe apontou um erro
+history-report-solved = Um erro apontado foi marcado como resolvido
+history-report-reopened = Um erro apontado foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
@@ -13538,6 +13567,84 @@ harvest-items-records = { $count ->
 }
 harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
 harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+
+# The self-check terminals under Administration (docs/specs/circulation/sip2.md, items 40 and 41).
+terminals-title = Terminais de autoatendimento
+terminals-hint = Um terminal de autoatendimento é uma máquina em que o leitor empresta, devolve e renova sem ir ao balcão. Cada um entra com uma conta da equipe feita para ele e trabalha para uma filial.
+terminals-address = As máquinas se conectam em:
+terminals-closed = Nenhuma máquina consegue se conectar agora: o servidor de autoatendimento está desligado na configuração do servidor (a seção [sip2] do elzevir.toml). Os terminais ficam guardados e funcionam quando ele for ligado.
+terminals-total = { $count ->
+    [0] Nenhum terminal ainda.
+    [one] 1 terminal
+   *[other] { $count } terminais
+}
+terminals-new = Novo terminal
+terminals-one = Terminal { $name }
+terminals-back = Voltar aos terminais
+terminals-name = Nome
+terminals-account = Conta da equipe
+terminals-branch = Filial
+terminals-choose = Escolha…
+terminals-account-hint = A máquina é configurada com o login e a senha desta conta, que precisa da interface da equipe e do balcão de circulação. Cada conta é de um terminal só, para o histórico dizer qual máquina fez o quê.
+terminals-account-lacks = { $login } (não pode operar o balcão)
+terminals-active = Ligado: a máquina pode se conectar
+terminals-payments = Pagamentos
+terminals-excess = Quando o leitor paga mais do que deve
+terminals-excess-credit = Guardar o resto como crédito
+terminals-excess-refuse = Recusar o pagamento
+terminals-writeoff = Código de pagamento que perdoa a dívida (opcional)
+terminals-writeoff-hint = Dois algarismos, como 06. Deixe vazio, a não ser que a máquina tenha um tipo de pagamento que perdoa a dívida em vez de receber dinheiro.
+terminals-machine = Como a máquina lê as respostas
+terminals-machine-hint = Deixe como está, a não ser que o manual da máquina peça outra coisa, ou que ela não entenda as respostas ou mostre os acentos errados.
+terminals-ending = Fim de cada mensagem
+terminals-encoding = Letras com acento
+terminals-now = Agora
+terminals-last = Última mensagem
+terminals-last-hint = O que as máquinas fizeram desde que o servidor foi ligado. Não diz qual leitor nem qual exemplar.
+terminals-none-yet = Nenhuma desde que o servidor foi ligado
+terminals-connected = { $count ->
+    [one] Conectado
+   *[other] Conectado, { $count } vezes
+}
+terminals-not-connected = Não conectado
+terminals-off = Desligado
+terminals-account-disabled = Não consegue se conectar: a conta da equipe está desativada. Reative a conta ou escolha outra.
+terminals-account-no-desk = Não consegue se conectar: a conta da equipe não pode operar o balcão. Dê a permissão a ela ou escolha outra.
+terminals-last-message = { $message }, { $outcome }, { $when }
+terminals-outcome-answered = respondida
+terminals-outcome-refused = recusada: confira o login e a senha na máquina
+terminals-outcome-unavailable = sem resposta: o banco de dados não respondeu, e a máquina foi avisada para tentar de novo
+terminals-outcome-closed = conexão encerrada, para entrar de novo
+terminals-message-block = Bloqueio de cartão
+terminals-message-checkin = Devolução
+terminals-message-checkout = Empréstimo
+terminals-message-hold = Reserva
+terminals-message-item = Pergunta sobre um exemplar
+terminals-message-item-update = Atualização de um exemplar
+terminals-message-patron = Pergunta sobre um leitor
+terminals-message-enable = Desbloqueio de cartão
+terminals-message-renew = Renovação
+terminals-message-end = Fim do atendimento de um leitor
+terminals-message-payment = Pagamento
+terminals-message-renew-all = Renovação de todos os empréstimos
+terminals-message-login = Entrada da máquina
+terminals-message-resend = Pedido para repetir a resposta
+terminals-message-status = Teste da conexão
+terminals-message-unknown = Mensagem que o Elzevir não conhece
+terminals-saved = Terminal salvo. Já está valendo; uma máquina conectada entra de novo sozinha.
+terminals-removed = Terminal apagado. A conta da equipe continua.
+terminals-remove = Apagar este terminal
+terminals-remove-warning = A máquina não consegue mais se conectar. A conta da equipe continua, e o histórico também. Para parar por um tempo, desligue o terminal em vez de apagar.
+terminals-remove-confirm = Apagar o terminal
+terminals-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+terminals-error-name-taken = Nada foi salvo: outro terminal já se chama { $name }. Escolha outro nome.
+terminals-error-writeoff = Nada foi salvo: o código de pagamento que perdoa tem dois algarismos, como 06, e o que foi digitado é { $typed }.
+terminals-error-account = Nada foi salvo: esta conta da equipe não existe mais. Escolha outra.
+terminals-error-account-taken = Nada foi salvo: esta conta já é do terminal { $name }. Escolha outra ou crie uma conta para esta máquina.
+terminals-error-branch = Nada foi salvo: esta filial não existe mais. Escolha outra.
+terminals-error-many = Nada foi salvo: a biblioteca já tem { $limit } terminais, o máximo que ela guarda. Apague um primeiro.
+terminals-error-gone = Nada foi salvo: alguém apagou este terminal nesse meio-tempo.
+terminals-error-stale = Nada foi salvo: alguém mudou este terminal nesse meio-tempo. O que você digitou continua aqui; salve de novo para ficar com o seu.
 harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
@@ -13625,7 +13732,7 @@ opac-report-error-short = Nada foi enviado: escreva pelo menos { $least } caract
 opac-report-error-long = Nada foi enviado: o texto passa de { $most } caracteres. Encurte e envie de novo.
 opac-report-error-record-full = Nada foi enviado: várias pessoas já apontaram erros neste registro, e a biblioteca ainda vai conferir. Obrigado por avisar.
 opac-report-error-too-many = Nada foi enviado: há mensagens demais esperando a biblioteca. Tente de novo em alguns dias, ou avise no balcão.
-record-reports-title = Erros apontados pelo público
+record-reports-title = Erros apontados em registros
 record-reports-intro = O que visitantes e leitores disseram que está errado em um registro, do mais antigo ao mais novo. Abra o registro, corrija o que for preciso e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
 record-reports-off = Ninguém pode apontar um erro agora: a escolha está desligada.
 record-reports-choice = Mudar quem pode apontar
@@ -13656,6 +13763,19 @@ record-reports-solved-done = Marcado como resolvido.
 record-reports-reopened-done = Voltou a esperar na lista.
 record-reports-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes, ou o registro foi apagado.
 record-reports-pages = Páginas dos erros apontados
+record-reports-by-staff = Apontado por { $name }, da equipe.
+record-report-title = Apontar um erro
+record-report-intro = Diga o que está errado. Quem cataloga encontra na lista de erros apontados, com o seu nome.
+record-report-sent = Enviado para quem cataloga.
+record-reports-mail-subject = { $count ->
+    [one] 1 erro apontado no catálogo
+   *[other] { $count } erros apontados no catálogo
+}
+record-reports-mail-body = { $count ->
+    [one] 1 erro foi apontado desde a última mensagem, neste título:
+   *[other] { $count } erros foram apontados desde a última mensagem, nestes títulos:
+}
+record-reports-mail-where = O que cada pessoa escreveu está no Elzevir, em Catálogo > Erros apontados em registros.
 choice-record-reports = Quem pode apontar um erro em um registro do OPAC?
 choice-record-reports-search = opac, portal, erro, errado, apontar, correção, registro, mensagem, OpacCatalogConcerns
 record-reports-option-nobody = Ninguém: o OPAC não oferece

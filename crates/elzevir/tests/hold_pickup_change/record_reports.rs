@@ -230,6 +230,73 @@ fn a_library_that_takes_no_reports_does_not_offer_them() {
     assert!(list.contains("the choice is off"), "{list}");
 }
 
+/// Items 22 to 24: the desk reports whatever the choice of the public, the cataloger reads
+/// who it was, and the log never has the text.
+#[test]
+fn the_desk_reports_a_mistake_with_the_name_of_who_saw_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (store, instance, ana) = catalog(data.path(), WhoReports::Nobody);
+    store.shutdown().unwrap();
+    let (server, address) = start_with_password(data.path(), ana);
+    let path = format!("/equipe/acervo/instancia/{}/apontar-erro", instance.0);
+    let (cir, cat) = (sign_in(address, "cir"), sign_in(address, "cat"));
+    let page = request(address, "GET", &path, &cir, "");
+    assert_status(&page, 200);
+    let (_, back) = page.split_once("<p><a href=\"").unwrap();
+    let record = back.split('"').next().unwrap();
+    // Who catalogs corrects the record, and has no link.
+    let link = format!("href=\"{path}\">Report a mistake</a>");
+    let links = |who: &str| request(address, "GET", record, who, "").contains(&link);
+    assert!(links(&cir), "{record}");
+    assert!(!links(&cat), "{record}");
+
+    let token = csrf(&page).to_owned();
+    let send = |body: &str| request(address, "POST", &path, &format!("{cir}{FORM}"), body);
+    assert_status(&send("csrf=forged&erro=O+autor+outro"), 403);
+    let short = send(&format!("csrf={token}&erro=ruim"));
+    assert_status(&short, 422);
+    assert!(short.contains(">ruim</textarea>"), "{short}");
+    let body = format!("csrf={token}&erro=O+autor+%C3%A9+outro.");
+    for _ in 0..2 {
+        let answer = send(&body);
+        assert_status(&answer, 303);
+        assert!(answer.contains(&format!("{path}?enviado=1")), "{answer}");
+    }
+    let thanks = request(address, "GET", &format!("{path}?enviado=1"), &cir, "");
+    assert!(thanks.contains("Sent to whoever catalogs."), "{thanks}");
+    let nowhere = "/equipe/acervo/instancia/999999/apontar-erro";
+    assert_status(&request(address, "GET", nowhere, &cir, ""), 404);
+    assert_status(&request(address, "GET", &path, "", ""), 303);
+
+    let list = request(address, "GET", LIST, &cat, "");
+    assert!(
+        list.contains("O autor é outro.")
+            && list.contains("Reported by cir, of the staff.")
+            && list.contains("1 mistake waiting"),
+        "{list}"
+    );
+    let history = format!("/equipe/acervo/instancia/{}/historico", instance.0);
+    let history = request(address, "GET", &history, &cat, "");
+    assert!(
+        history.contains("The staff reported a mistake") && !history.contains("O autor é"),
+        "{history}"
+    );
+    drop(server);
+    let store = open(data.path());
+    let logged: (i64, i64) = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT count(*), count(*) FILTER (WHERE command LIKE '%O autor%')
+                 FROM audit_log WHERE kind = 'catalog.staff_report_record'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+        })
+        .unwrap();
+    assert_eq!(logged, (2, 0));
+}
+
 fn report(instance: InstanceId, patron: Option<i64>, text: &str) -> NewReport {
     NewReport {
         instance,

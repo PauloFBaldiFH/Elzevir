@@ -258,6 +258,7 @@ fn desk(setup: &Setup, now: &str, log: &Arc<Mutex<Vec<SipEvent>>>) -> Desk {
         currency: Some("BRL".to_owned()),
         terminals: Arc::clone(store) as _,
         clock: Arc::new(move || now.clone()),
+        board: Arc::default(),
         log: Arc::new(move |event| log.lock().unwrap().push(event)),
     }
 }
@@ -343,7 +344,11 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
             .iter()
             .all(|event| event.terminal.as_deref() == Some("term1"))
     );
-    assert!(events.iter().all(|event| event.outcome == "answered"));
+    assert!(
+        events
+            .iter()
+            .all(|event| event.outcome.as_str() == "answered")
+    );
 }
 
 /// What the library leaves out of renewals is not renewed at the terminal, with the text of
@@ -639,8 +644,8 @@ fn a_login_without_circulation_or_a_wrong_password_is_refused() {
         let (answers, events) = converse(&setup, &[login, "9900302.00"]);
         // Refused: `940`, and the next message closes the connection.
         assert_eq!(answers, ["940"], "{login}");
-        assert_eq!(events[0].outcome, "refused");
-        assert_eq!(events[1].outcome, "closed");
+        assert_eq!(events[0].outcome.as_str(), "refused");
+        assert_eq!(events[1].outcome.as_str(), "closed");
     }
 }
 

@@ -1,0 +1,42 @@
+{# The self-check terminals (docs/specs/circulation/sip2.md, items 40 and 41). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("terminals-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<div class="vendors-head">
+  <h1>{{ t.get("terminals-title") }}</h1>
+  <a class="vendors-add" href="/equipe/admin/autoatendimento/novo">{{ t.get("terminals-new") }}</a>
+</div>
+<p class="form-hint">{{ t.get("terminals-hint") }}</p>
+<p class="vendor-history"><a href="/equipe/admin/autoatendimento/historico">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert{% if refused %} codes-refused{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+{% if let Some(address) = address %}<p>{{ t.get("terminals-address") }} <code>{{ address }}</code></p>{% else %}<p class="codes-alert servers-warning">{{ t.get("terminals-closed") }}</p>{% endif %}
+<p class="vendors-count">{{ total }}</p>
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("terminals-name") }}</th>
+    <th scope="col">{{ t.get("terminals-account") }}</th>
+    <th scope="col">{{ t.get("terminals-branch") }}</th>
+    <th scope="col">{{ t.get("terminals-now") }}</th>
+    <th scope="col">{{ t.get("terminals-last") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
+    <td><code>{{ row.login }}</code></td>
+    <td>{{ row.branch }}</td>
+    <td>{% if row.hindered %}<span class="servers-left-out">{{ row.now }}</span>{% else %}{{ row.now }}{% endif %}</td>
+    <td>{% if let Some(last) = &row.last %}{{ last }}{% else %}{{ t.get("terminals-none-yet") }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="form-hint">{{ t.get("terminals-last-hint") }}</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -81,11 +81,15 @@ mod loan_notes;
 mod markdown;
 mod next_shelf;
 mod opac_account;
+mod self_check_terminals;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
     HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+pub use self_check_terminals::{
+    TerminalChoice, TerminalField, TerminalPage, TerminalRow, TerminalsPage,
+};
 mod found_by;
 mod opac_cite;
 mod opac_lists;
@@ -179,6 +183,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_loan_simulator;
 mod staff_missed_searches;
 mod staff_modules;
 mod staff_navigation;
@@ -299,7 +304,8 @@ pub use purchase_suggestions::{
     WorklistTab,
 };
 pub use record_reports::{
-    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, WhoReportsView,
+    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, StaffReportPage,
+    WhoReportsView,
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
@@ -483,6 +489,7 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
+pub use staff_loan_simulator::{SimulatorAnswer, StaffLoanSimulator};
 pub use staff_missed_searches::{
     MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
     MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,

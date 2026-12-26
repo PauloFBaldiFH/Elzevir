@@ -836,6 +836,11 @@ struct OpacExtras {
     orders: Option<notice_mail::VendorMailer>,
     /// The mail server of the results of reports, when the library has one.
     reports: Option<report_mail::ReportMailer>,
+    /// What the self-check terminals are doing, and where they connect.
+    terminals: (
+        Arc<elzevir_app::terminal_board::TerminalBoard>,
+        Option<SocketAddr>,
+    ),
 }
 
 impl OpacExtras {
@@ -860,12 +865,19 @@ impl OpacExtras {
             claims: notice_mail::VendorMailer::claims(loaded, instance),
             orders: notice_mail::VendorMailer::orders(loaded, instance),
             reports: report_mail::ReportMailer::of(loaded, instance),
+            terminals: (Arc::default(), loaded.sip2.as_ref().map(|sip2| sip2.listen)),
         }
     }
 
     /// Turns on what the library asked for; a self-registration name that is not a
     /// category or a branch stops the server (item 35).
     fn turn_on(self, state: AppState, store: &Arc<ElzevirStore>) -> Result<AppState, String> {
+        let (board, listen) = self.terminals;
+        let state = state.with_self_check(elzevir_web::SelfCheckTerminals {
+            terminals: Arc::clone(store) as _,
+            board,
+            listen,
+        });
         let state = match self.recovery {
             Some(recovery) => state.with_password_recovery(
                 Arc::clone(store) as _,
@@ -1323,10 +1335,11 @@ impl Listeners {
         loaded: &config::Loaded,
         (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn elzevir_app::oai::OaiCatalog>),
         index: &Arc<TantivyIndex>,
-        instance: &str,
+        (instance, extras): (&str, &OpacExtras),
     ) -> Result<Self, String> {
+        let sip2 = loaded.sip2.as_ref().map(|sip2| (sip2, &extras.terminals.0));
         Ok(Self {
-            _sip2: sip2_server::open(loaded.sip2.as_ref(), store, &loaded.time_zone, instance)?,
+            _sip2: sip2_server::open(sip2, store, &loaded.time_zone, instance)?,
             _z3950: z3950_server::open(
                 loaded.z3950.as_ref(),
                 catalog,
@@ -1568,7 +1581,9 @@ fn serve_controlled(
         let catalog = public_catalog(&store, settings);
         let (oai, sru) =
             public_services((settings, &loaded), (&store, &catalog), &index, &instance);
-        let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
+        let extras = OpacExtras::of(&loaded, &instance);
+        let served = (instance.as_str(), &extras);
+        let listeners = Listeners::open(&loaded, (&store, &catalog), &index, served)?;
         let kept = (
             loaded.retention.reading_history_days,
             loaded.import_retention,
@@ -1576,8 +1591,7 @@ fn serve_controlled(
         let runtime = server_runtime(settings.blocking_threads)?;
         let ran_by = (instance.as_str(), control);
         let works = background.works((data_dir, &store), &settings.lang, ran_by)?;
-        let worker = operations.client();
-        let copies = task_copies::Copies::of(data_dir, worker, &loaded.time_zone);
+        let copies = task_copies::Copies::of(data_dir, operations.client(), &loaded.time_zone);
         let tasks = task_ports((&works, &store), &runtime, copies, (&index, &probe));
         let app = web_app(
             Arc::clone(&lock),
@@ -1585,7 +1599,7 @@ fn serve_controlled(
             all_indexes,
             data_dir,
             (web_config(settings, &loaded), kept, &loaded.ai, &instance),
-            (&settings.lang, OpacExtras::of(&loaded, &instance), tasks),
+            (&settings.lang, extras, tasks),
             (
                 &sources,
                 oai,

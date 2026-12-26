@@ -894,6 +894,17 @@ fn notices(values: &mut Values) -> Option<Section> {
             settings.push((key, Setting::Text(address.to_owned())));
         }
     }
+    // The only one that Koha takes as a list (record-reports.md, item 27).
+    let catalogers: Vec<&str> = (values.get("CatalogerEmails").split([',', ';']))
+        .map(str::trim)
+        .filter(|address| !address.is_empty())
+        .collect();
+    let readable = elzevir_domain::acquisitions::vendor::Contact::accepts_email;
+    if !catalogers.is_empty() && catalogers.iter().all(|address| readable(address)) {
+        let list = catalogers.join(", ");
+        values.place("CatalogerEmails");
+        settings.push(("mistakes_to", Setting::Text(list)));
+    }
     (!settings.is_empty()).then(|| Section::new("notices", settings))
 }
 
@@ -1887,6 +1898,25 @@ mod tests {
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
         assert_eq!(config.report.placed.len(), 26);
         assert!(!toml.contains_key("koha_legacy"));
+    }
+
+    /// record-reports.md, item 27: the list moves when every address in it reads as one.
+    #[test]
+    fn the_catalogers_addresses_move_only_when_all_of_them_read() {
+        let config = |list: &str| prefs_config(&preferences(&[("CatalogerEmails", list)]));
+        let moved = config(" cat@example.org;acervo@example.org, ");
+        assert_eq!(
+            table(&moved.toml)["notices"]["mistakes_to"],
+            "cat@example.org, acervo@example.org".into()
+        );
+        assert!(!config("").toml.contains("CatalogerEmails"));
+        // One that does not read keeps the whole list for review.
+        let left = table(&config("cat@example.org, ninguém").toml);
+        assert!(!left.contains_key("notices"));
+        assert_eq!(
+            left["koha_legacy"]["CatalogerEmails"],
+            "cat@example.org, ninguém".into()
+        );
     }
 
     /// policy-choices.md, item 22: a policy choice is saved with the value Koha applied,
