@@ -926,6 +926,7 @@ fn course(output: &WriteOutput) -> Touched {
         Some(CourseOutput::Offering(course, offering)) => (Some(course), Some(offering), None),
         // The course is not said to have changed for each book of a pile.
         Some(CourseOutput::Item(_, offering, item)) => (None, Some(offering), Some(item)),
+        Some(CourseOutput::Entry(_, offering, _)) => (None, Some(offering), None),
     };
     Touches::default()
         .maybe(AuditEntity::Course, course.map(|course| course.0))

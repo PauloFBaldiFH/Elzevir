@@ -132,7 +132,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .query_row(
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
                     public_catalog, patron_accounts, renewals, hold_requests,
-                    sign_in_with, virtual_card, virtual_card_code, savings
+                    sign_in_with, virtual_card, virtual_card_code, savings,
+                    public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -150,6 +151,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
+                    public_reading_lists: flag(row, 13)?,
+                    reading_list_instructors: flag(row, 14)?,
                 })
             },
         )

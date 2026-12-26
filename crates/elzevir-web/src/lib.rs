@@ -2761,6 +2761,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(cash::routes())
         .merge(courses::routes())
+        .merge(courses::portal::routes())
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())

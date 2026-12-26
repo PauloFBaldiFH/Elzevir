@@ -16,7 +16,8 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 const OFFERING: &str = "SELECT o.id, o.course_id, o.first_day, o.last_day, o.term, o.class,
         o.places, o.staff_note, o.public_note, o.is_on, o.row_version,
-        (SELECT count(*) FROM course_item_rules r WHERE r.offering_id = o.id)
+        (SELECT count(*) FROM course_item_rules r WHERE r.offering_id = o.id),
+        (SELECT count(*) FROM course_entries e WHERE e.offering_id = o.id)
     FROM course_offerings o";
 
 const COURSE: &str = "SELECT id, coalesce(department, ''), coalesce(number, ''), name, row_version
@@ -40,6 +41,7 @@ fn offering_row(row: &Row<'_>) -> rusqlite::Result<Offering> {
         },
         row_version: row.get(10)?,
         items: u64::try_from(row.get::<_, i64>(11)?).unwrap_or(0),
+        titles: u64::try_from(row.get::<_, i64>(12)?).unwrap_or(0),
     })
 }
 

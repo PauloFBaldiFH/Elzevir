@@ -7,6 +7,9 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "courses_lists/mod.rs"]
+mod lists;
+
 use elzevir_app::batch::{ItemSet, ItemsChange};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::codes::{CodeTable, NamedCode};

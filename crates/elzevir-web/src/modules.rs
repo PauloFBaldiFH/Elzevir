@@ -2,18 +2,20 @@
 //! The modules of this server and the only way to their ports
 //! (docs/specs/operations/modules.md, items 7 to 10).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::extract::{MatchedPath, Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
+use elzevir_app::reading_lists::ReadingLists;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
 use elzevir_data::module::Module;
+use jiff::civil::Date;
 
 use crate::{AppState, repository, repository_staff};
 
@@ -26,6 +28,9 @@ pub(crate) struct Modules {
     offline: Option<crate::offline::Desks>,
     cash: Option<crate::cash::Drawers>,
     courses: Option<Arc<dyn CourseDesk>>,
+    reading_lists: Option<Arc<dyn ReadingLists>>,
+    /// The day the bar of the OPAC was last told whether a reading list is open.
+    bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
     pub(crate) settings: Option<Arc<dyn ModuleSettings>>,
 }
@@ -57,6 +62,24 @@ impl Modules {
     pub(crate) fn courses(&self) -> Option<&Arc<dyn CourseDesk>> {
         let on = self.switches.is_on(Module::CourseReserves);
         self.courses.as_ref().filter(|_| on)
+    }
+
+    /// The reading lists of the courses.
+    pub(crate) fn reading_lists(&self) -> Option<&Arc<dyn ReadingLists>> {
+        let on = self.switches.is_on(Module::CourseReserves);
+        self.reading_lists.as_ref().filter(|_| on)
+    }
+
+    /// Whether the bar still has to learn if a reading list is open on `today`, which it
+    /// is told once a day and after each change of the courses.
+    fn bar_waits(&self, today: Date) -> bool {
+        let mut told = self.bar_told.lock().unwrap_or_else(PoisonError::into_inner);
+        told.replace(today) != Some(today)
+    }
+
+    /// Has the bar learn again whether a reading list is open.
+    fn ask_again(&self) {
+        *self.bar_told.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     fn repository_is_on(&self) -> bool {
@@ -136,6 +159,14 @@ impl AppState {
         self
     }
 
+    /// Lets the staff keep the reading lists of the courses, and readers see them
+    /// (docs/specs/circulation/course-reserves.md, items 25 to 26e).
+    #[must_use]
+    pub fn with_reading_lists(mut self, port: Arc<dyn ReadingLists>) -> Self {
+        self.modules.reading_lists = Some(port);
+        self
+    }
+
     /// Connect public deposit pages and downloads for this institution.
     #[must_use]
     pub fn with_repository(mut self, port: Arc<dyn PublicRepository>) -> Self {
@@ -157,12 +188,14 @@ pub(crate) fn without_methods(mut response: Response) -> Response {
 /// Answers an address of a module that is off as one that never existed (item 9), and
 /// keeps the scopes of the OPAC bar in step with the repository.
 pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
-    let absent = request
+    let module = request
         .extensions()
         .get::<MatchedPath>()
-        .and_then(|route| Module::of_route(route.as_str()))
-        .is_some_and(|module| !state.modules.switches.is_on(module));
-    if absent {
+        .and_then(|route| Module::of_route(route.as_str()));
+    if module.is_some_and(|module| !state.modules.switches.is_on(module)) {
+        if request.uri().path().starts_with("/api/") {
+            return crate::api::unknown().await;
+        }
         // Not kept, as for any other address that is not there: the module may come back.
         return (StatusCode::NOT_FOUND, [(header::CACHE_CONTROL, "no-store")]).into_response();
     }
@@ -170,5 +203,30 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
         .inner
         .i18n
         .set_repository(state.modules.repository().is_some());
-    next.run(request).await
+    link_reading_lists(&state).await;
+    let changes = module == Some(Module::CourseReserves) && request.method() == Method::POST;
+    let response = next.run(request).await;
+    if changes {
+        state.modules.ask_again();
+    }
+    response
+}
+
+/// Links the bar of the OPAC to the reading lists while the library keeps courses and one
+/// of their lists is open (docs/specs/circulation/course-reserves.md, item 26a).
+async fn link_reading_lists(state: &AppState) {
+    let Some(lists) = state.modules.reading_lists().cloned() else {
+        state.inner.i18n.set_reading_lists(false);
+        state.modules.ask_again();
+        return;
+    };
+    let today = crate::patrons::today(state);
+    if !state.modules.bar_waits(today) {
+        return;
+    }
+    match tokio::task::spawn_blocking(move || lists.open_courses(today)).await {
+        Ok(Ok(open)) => state.inner.i18n.set_reading_lists(!open.is_empty()),
+        // The bar stays as it was, and the next page asks again.
+        Ok(Err(_)) | Err(_) => state.modules.ask_again(),
+    }
 }

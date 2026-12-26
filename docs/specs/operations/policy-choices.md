@@ -1274,6 +1274,15 @@
     placed, and how many of them are for a branch other than their own: these
     stay as they are. Its effect is in [holds](../circulation/holds.md), item
     5a.
+101. **The group "Reading lists"** (evolution roadmap item `W6-01`, third part).
+    Migration 418 adds two columns to `opac_account_settings`, empty at first:
+    `opac.reading_lists.public_reading_lists` (anyone sees them, as in Koha; the
+    other value is only who signs in) and
+    `opac.reading_lists.reading_list_instructors` (they say who teaches, as in
+    Koha). Koha has no preference for either: it always does both. Neither has
+    a key in the file, nothing of them comes in the switch from Koha, and they
+    have no preview, since no record or patron on file changes. Their effect is
+    in [course reserves](../circulation/course-reserves.md), item 26c.
 
 ## 2. Koha origins
 

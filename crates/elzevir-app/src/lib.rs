@@ -220,6 +220,7 @@ pub mod purchase_overview;
 pub mod purchase_suggestions;
 pub mod quality_rules;
 pub mod rdf;
+pub mod reading_lists;
 mod received_record;
 pub mod record_address;
 pub mod record_batches;

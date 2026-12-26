@@ -4052,6 +4052,46 @@ const PUBLIC_CATALOG: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.reading_lists.public_reading_lists`.
+const PUBLIC_READING_LISTS: ChoiceInfo = ChoiceInfo {
+    key: "opac.reading_lists.public_reading_lists",
+    domain: ChoiceDomain::Opac,
+    column: "public_reading_lists",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-public-reading-lists-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-reading-lists",
+    question: "choice-public-reading-lists",
+    search_words: "choice-public-reading-lists-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.reading_lists.reading_list_instructors`.
+const READING_LIST_INSTRUCTORS: ChoiceInfo = ChoiceInfo {
+    key: "opac.reading_lists.reading_list_instructors",
+    domain: ChoiceDomain::Opac,
+    column: "reading_list_instructors",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-reading-list-instructors-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-reading-lists",
+    question: "choice-reading-list-instructors",
+    search_words: "choice-reading-list-instructors-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `staff.accounts.ask_branch`.
 const ASK_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.ask_branch",
@@ -4783,6 +4823,10 @@ pub enum ChoiceKey {
     PatronAccounts,
     /// `opac.portal.public_catalog`.
     PublicCatalog,
+    /// `opac.reading_lists.public_reading_lists`.
+    PublicReadingLists,
+    /// `opac.reading_lists.reading_list_instructors`.
+    ReadingListInstructors,
     /// `staff.accounts.ask_branch`.
     AskBranch,
     /// `staff.accounts.branch_by_network`.
@@ -4821,7 +4865,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 187] = [
+    pub const ALL: [Self; 189] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4992,6 +5036,8 @@ impl ChoiceKey {
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
+        Self::PublicReadingLists,
+        Self::ReadingListInstructors,
         Self::AskBranch,
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
@@ -5188,6 +5234,8 @@ impl ChoiceKey {
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,
+            Self::PublicReadingLists => &PUBLIC_READING_LISTS,
+            Self::ReadingListInstructors => &READING_LIST_INSTRUCTORS,
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,

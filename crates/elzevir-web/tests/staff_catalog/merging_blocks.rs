@@ -56,6 +56,7 @@ fn instance(id: i64, publisher: Option<&str>, notes: &[&str]) -> InstanceImage {
         cover_search: None,
         lists: Vec::new(),
         suggestions: Vec::new(),
+        reading_entries: Vec::new(),
     }
 }
 
@@ -89,6 +90,7 @@ fn work(id: i64, hub: i64, said: &str) -> WorkImage {
         relations: Vec::new(),
         description: Description::default(),
         saved_lists: Vec::new(),
+        reading_entries: Vec::new(),
     }
 }
 

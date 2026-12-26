@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/course-reserves.md, section 2).
 
 mod aside;
+pub(crate) mod lists;
 mod read;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
@@ -86,6 +87,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CourseCommand) -> Result<WriteOu
             change,
         } => aside::change_rule(tx, (offering, item), change)?,
         CourseCommand::TakeOut { offering, item } => aside::take_out(tx, (offering, item))?,
+        CourseCommand::List { offering, change } => lists::apply(connection, offering, &change)?,
     };
     Ok(WriteOutput::Courses(output))
 }
@@ -312,6 +314,18 @@ impl CourseDesk for ElzevirStore {
         self.readers()
             .read(|connection| read::aside(connection, offering, offset))
             .map_err(unavailable)
+    }
+
+    fn current_offerings(&self, today: Date) -> Result<Vec<Course>, CourseError> {
+        let mut courses = self.readers().read(read::courses).map_err(unavailable)?;
+        for course in &mut courses {
+            course
+                .offerings
+                .retain(|one| one.details.last.is_none_or(|last| last >= today));
+        }
+        courses.retain(|course| !course.offerings.is_empty());
+        courses.sort_by_cached_key(|course| (course.details.name.to_lowercase(), course.id));
+        Ok(courses)
     }
 
     fn course_words(&self) -> Result<CourseWords, CourseError> {

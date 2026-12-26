@@ -135,6 +135,10 @@ pub struct OpacRow {
     pub virtual_card_code: Option<CardCode>,
     /// `opac.account.savings` (Koha: `OPACShowSavings`).
     pub savings: Option<SavingsPages>,
+    /// `opac.reading_lists.public_reading_lists`.
+    pub public_reading_lists: Option<bool>,
+    /// `opac.reading_lists.reading_list_instructors`.
+    pub reading_list_instructors: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -154,6 +158,8 @@ impl OpacRow {
         virtual_card: None,
         virtual_card_code: None,
         savings: None,
+        public_reading_lists: None,
+        reading_list_instructors: None,
         row_version: 0,
     };
 
@@ -215,6 +221,8 @@ pub struct OpacPolicy {
     virtual_card: Resolved<bool>,
     virtual_card_code: Resolved<CardCode>,
     savings: Resolved<SavingsPages>,
+    public_reading_lists: Resolved<bool>,
+    reading_list_instructors: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -245,6 +253,12 @@ impl OpacPolicy {
             patron_accounts: row.saved_or_koha(row.patron_accounts, ChoiceKey::PatronAccounts),
             renewals: row.saved_or_koha(row.renewals, ChoiceKey::Renewals),
             hold_requests: row.saved_or_koha(row.hold_requests, ChoiceKey::HoldRequests),
+            public_reading_lists: row
+                .saved_or_koha(row.public_reading_lists, ChoiceKey::PublicReadingLists),
+            reading_list_instructors: row.saved_or_koha(
+                row.reading_list_instructors,
+                ChoiceKey::ReadingListInstructors,
+            ),
             sign_in_with: match row.sign_in_with {
                 Some(value) => Resolved {
                     value,
@@ -370,6 +384,19 @@ impl OpacPolicy {
     #[must_use]
     pub const fn savings(&self) -> Resolved<SavingsPages> {
         self.savings
+    }
+
+    /// Whether anyone sees the reading lists of the courses, or only who signed in (as Koha,
+    /// anyone; docs/specs/circulation/course-reserves.md, item 26c).
+    #[must_use]
+    pub const fn public_reading_lists(&self) -> Resolved<bool> {
+        self.public_reading_lists
+    }
+
+    /// Whether those lists say who teaches (as Koha, they do; same item).
+    #[must_use]
+    pub const fn reading_list_instructors(&self) -> Resolved<bool> {
+        self.reading_list_instructors
     }
 }
 

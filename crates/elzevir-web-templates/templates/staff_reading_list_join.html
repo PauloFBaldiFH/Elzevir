@@ -1,0 +1,19 @@
+{# A record of the catalog goes to a reading list (docs/specs/circulation/course-reserves.md, item 25a). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("reading-list-choose") }}{% endblock %}
+{% block content %}
+<div class="registries courses">
+<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a></p>
+<h1 tabindex="-1"{% if periods.is_empty() %} autofocus{% endif %}>{{ t.get("reading-list-choose") }}</h1>
+<p><strong>{{ title }}</strong></p>
+{% if periods.is_empty() %}<p class="muted">{{ t.get("reading-list-choose-none") }}</p>{% else %}
+<form method="post" action="/equipe/circulacao/cursos/registro/{{ instance }}" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("reading-list-choose-period") }} <select name="periodo" autofocus>{% for (id, name) in periods %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+  <p class="form-hint">{{ t.get("reading-list-choose-hint") }}</p>
+  <label>{{ t.get("reading-list-edition") }} <select name="edicao"><option value="">{{ t.get("reading-list-any") }}</option><option value="esta">{{ t.get("reading-list-this") }}</option></select></label>
+  <label>{{ t.get("reading-list-kind") }} <select name="tipo"><option value="basic">{{ t.get("reading-list-basic") }}</option><option value="complementary">{{ t.get("reading-list-complementary") }}</option></select></label>
+  <div class="form-actions"><button type="submit">{{ t.get("reading-list-add") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

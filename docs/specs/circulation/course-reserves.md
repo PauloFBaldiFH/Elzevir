@@ -34,9 +34,34 @@ A teacher asks for ten books to stay on the short-loan shelf during the term. Wh
 23. **Where the book stands today.** The list of holds to pull, the Item grid, the list of Items, the record in the OPAC and the next shelf show the **current** location. In the grid the own values stay in the fields, and under the grid one line for each Item in a course says the course, its days, and what it changes; the rows stay one to an Item, for the keyboard and for pasting. The search and its filters go by the Item's **own** place: the index is written when the catalog changes, and a course begins and ends by the date alone, with nothing written.
 24. **The home branch of an Item** set aside with a location or a collection does not change while the Item is in the offering: both belong to the branch it would leave. The days are not asked, because a period that ended may be made longer. The grid, the list of Items, the batch, an import over the Item and the undoing of one refuse it and say why, and the Item is taken out first.
 
-## 3. What the next pull requests bring
+## 3. The reading list, the portal and the API (pull request 3)
 
-25. **The list, the OPAC and the API** (3): the entries of the list, of a Work ("any edition"), an Instance, or neither yet, each basic or complementary, in an order, with notes; the open lists by course and by instructor, each title with its availability and its online access.
+25. **An entry of the list** is one title the course asks for, in one of three ways:
+    - **this edition**: an Instance;
+    - **any edition**: a Work, whose Instances all serve;
+    - **not in the catalog yet**: only a text, as the syllabus writes it, of 1 to 1,000 characters.
+
+    Each entry is **basic** or **complementary**, may have a **note for the staff** and one **for the public** of at most 1,000 characters each, and has its place in the order of its kind. An offering has at most 500 entries. Koha has one kind, no order, and names a record or an Item.
+
+    a. **Adding** takes what the person has at hand in one field: the barcode of a copy, an ISBN, or the number of the record. "Any edition" or "this edition", and basic or complementary, stay chosen for the next one. What is found nowhere is refused and what was typed stays, with the way to add it as a text. The card of an Instance in the catalog has "Add to a reading list", with the offerings that did not end.
+    b. The same Instance, or the same Work, is not added twice to one offering: the refusal says where it is. An offering may ask for a Work and for one of its Instances.
+    c. **The entry keeps the title** it had when it was added. When the record is deleted, the entry stays as a text, since the course still asks for the book, and the page says that the library no longer has it. When the record comes back from the bin, the entry points at it again.
+    d. **A merge** of two Instances or of two Works takes the entries to the one that stays, and undoing it takes them back. If the offering had both, both entries stay, each with its note, and the page marks them as repeated. An Instance moved to another Work takes with it the "any edition" entries of a Work that ends with that move.
+    e. **Editing** an entry changes its kind, its edition, its notes and its place (up, down). An entry that was only a text is tied to a record later, by the same field.
+    f. The permission is the one of courses (`course_reserves`). Setting an Item aside for the course ([section 2](#2-courses-periods-and-the-items-set-aside-pull-request-2)) and asking for its title in the list are independent: a list may have titles with no copy aside, and the page of the Items offers to add to the list a title that is not there.
+
+26a. **In the portal**, `GET /bibliografias` shows the lists of the offerings that are on and did not end by today, by course name, 20 to a page, with a search by course, number, department, term and instructor. One that did not begin says its first day. The page of a list has 50 titles, and the course, the term, the class, the days, the instructors, and the note for the public; then the basic and the complementary entries, in their order. Each title has the row of a search result, with its availability and its online access; one of any edition has a row for each edition the public sees, up to 5, and a link to the others. A title hidden from the public, or not in the catalog yet, shows as its text, with nothing said of why. The bar of the portal has "Reading lists" while the module is on and one is open.
+
+26b. **On the record**, "In the reading list of" names the open lists that ask for that edition or for any edition of its Work.
+
+26c. **Two choices**, among those of the portal: **who sees the reading lists**, anyone (default) or only who signs in; and whether **the names of the instructors** show (default yes, as Koha). With the second off they are not in the page, in the search or in the API.
+
+26d. **The API** has `GET /api/v1/reading-lists` and `GET /api/v1/reading-lists/{id}`, with the same lists, search, order and choices as the portal. When only who signs in sees them, they ask for the token of a patron.
+
+26e. **With the module off**, none of these addresses answers, and the bar, the record and the card say nothing.
+
+## 3a. What the next pull requests bring
+
 26. **The end of a period** (4): the notice days before, the Items to put back on their shelf, the copy to the next period, and the copies and online access against the places.
 27. **From Koha, and the reports** (5): items 28 to 30.
 28. A course of Koha has no days. Each arrives with the day of the switch as its first and no last day, and the switch lists them, for the library to give one.

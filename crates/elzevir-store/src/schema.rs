@@ -1627,6 +1627,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 417: the bins of the sorters (circulation/sip2.md, items 49 to 52).
     include_str!("sort_bins.sql"),
+    // 418: the reading lists of the courses (same file, item 25); who sees them is two columns
+    // that `circulation_columns::add_reading_list_columns` adds when missing.
+    include_str!("reading_lists.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1963,6 +1966,8 @@ const ANY_EDITION_VERSION: i64 = 415;
 
 /// The migration that adds whether patrons say where they pick a hold up.
 const PICKUP_CHOICE_VERSION: i64 = 416;
+/// The migration of the reading lists (W6-01).
+const READING_LISTS_VERSION: i64 = 418;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2497,6 +2502,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == COURSES_VERSION {
         crate::courses::add_columns(connection)?;
+    }
+    if version == READING_LISTS_VERSION {
+        crate::circulation_columns::add_reading_list_columns(connection)?;
     }
     Ok(())
 }

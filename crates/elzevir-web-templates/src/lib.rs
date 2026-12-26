@@ -99,6 +99,7 @@ mod found_by;
 mod opac_cite;
 mod opac_lists;
 mod opac_popular;
+mod opac_reading_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
@@ -285,6 +286,9 @@ pub use opac_lists::{
     RemovableTitle, SharedWith,
 };
 pub use opac_popular::OpacPopular;
+pub use opac_reading_lists::{
+    OpacEntry, OpacEntryGroup, OpacReadingList, OpacReadingLists, ReadingListLink,
+};
 pub use opac_routing_lists::{OpacRoutingLists, OpacRoutingRow, PatronRoutingRow};
 pub use opac_serial_alerts::{
     AlertOffer, OpacSerialAlertAsk, OpacSerialAlertRow, OpacSerialAlerts,
@@ -420,8 +424,9 @@ pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
 pub use staff_courses::{
-    AsideRow, ChangingItem, CourseChoice, CourseChoices, CoursePage, CourseRow, CourseTyped,
-    CoursesPage, OfferingFormPage, OfferingPage, OfferingRow, OfferingTyped,
+    AsideRow, ChangingEntry, ChangingItem, CourseChoice, CourseChoices, CoursePage, CourseRow,
+    CourseTyped, CoursesPage, EntryRow, JoinListPage, ListTyped, OfferingFormPage, OfferingPage,
+    OfferingRow, OfferingTyped, ReadingListPage,
 };
 pub use staff_cover_receiving::{
     CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
@@ -721,6 +726,11 @@ pub struct PortalOffers {
     pub holds: bool,
     /// What they type to sign in (item 5a of the same).
     pub sign_in_with: SignInWith,
+    /// Whether anyone sees the reading lists, or only who signed in
+    /// (docs/specs/circulation/course-reserves.md, item 26c).
+    pub reading_lists: bool,
+    /// Whether those lists name who teaches.
+    pub reading_list_instructors: bool,
 }
 
 impl PortalOffers {
@@ -756,6 +766,8 @@ impl Default for PortalOffers {
             renewals: true,
             holds: true,
             sign_in_with: SignInWith::CardNumber,
+            reading_lists: true,
+            reading_list_instructors: true,
         }
     }
 }
@@ -776,6 +788,7 @@ struct Site {
     // Whether the library has published a list, which adds "Lists" to the OPAC bar on
     // every page (docs/specs/opac/lists.md, item 12).
     public_lists: AtomicBool,
+    reading_lists: AtomicBool,
     // Whether it has the page of the most used titles, which adds it to the bar
     // (docs/specs/opac/showcases-of-use.md, item 5).
     popular_page: AtomicBool,
@@ -800,6 +813,7 @@ impl Site {
             brand: RwLock::default(),
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
+            reading_lists: AtomicBool::default(),
             popular_page: AtomicBool::default(),
             portal: RwLock::default(),
             page_problems: AtomicBool::default(),
@@ -1062,6 +1076,17 @@ impl I18n {
     /// Links the OPAC bar to the library's lists from now on, or stops linking it.
     pub fn set_public_lists(&self, shown: bool) {
         self.site.public_lists.store(shown, Ordering::Relaxed);
+    }
+
+    /// Whether the OPAC bar links to the reading lists of the courses.
+    #[must_use]
+    pub fn reading_lists(&self) -> bool {
+        self.site.reading_lists.load(Ordering::Relaxed)
+    }
+
+    /// Links the OPAC bar to the reading lists from now on, or stops linking it.
+    pub fn set_reading_lists(&self, shown: bool) {
+        self.site.reading_lists.store(shown, Ordering::Relaxed);
     }
 
     /// Whether the OPAC has the page of the most used titles, and its bar links to it.
@@ -1845,6 +1870,9 @@ pub struct OpacRecord<'a> {
     /// Where a reader saves the record to one of their lists, while patron lists are kept
     /// (docs/specs/opac/lists.md, item 19).
     pub list_url: Option<String>,
+    /// The reading lists that ask for the record, as address and course
+    /// (docs/specs/circulation/course-reserves.md, item 26b).
+    pub reading_lists: Vec<(String, String)>,
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
@@ -2226,6 +2254,11 @@ mod tests {
             include_str!("../templates/staff_course_period.html"),
             include_str!("../templates/course_choices.html"),
             include_str!("../templates/staff_course_items.html"),
+            include_str!("../templates/staff_reading_list.html"),
+            include_str!("../templates/staff_reading_list_join.html"),
+            include_str!("../templates/reading_list_choices.html"),
+            include_str!("../templates/opac_reading_lists.html"),
+            include_str!("../templates/opac_reading_list.html"),
         ];
         let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");

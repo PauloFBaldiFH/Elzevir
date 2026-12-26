@@ -28,7 +28,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 
 ### Public catalog (4.7a)
 
-5a. While the library shows its catalog only to who signed in ([closed catalog](closed-catalog.md), item 5), items 6 and 7 answer `unauthorized` to a request without a patron token (item 8), and as usual with one.
+5a. While the library shows its catalog only to who signed in ([closed catalog](closed-catalog.md), item 5), items 6, 7, 19 and 20 answer `unauthorized` to a request without a patron token (item 8), and as usual with one.
 6. `GET /api/v1/search?q=&page=`: the OPAC [search and record](search-and-record.md) search with the same bounds: query truncated to 256 characters, 20 results per page, pages 1 to 500, a nonnumeric page read as 1, and an empty query giving an empty list unless an order or a refinement below is asked. Hidden Instances are omitted. It also reads the OPAC's [advanced search](../catalog/advanced-search.md) parameters (item 61): rows (`in`, `m`, and `q2`…`q8` with `in`, `m` and `op` of the same number), filters (`f`, repeatable), years (`year_from`, `year_to`) and order (`sort`), read as the OPAC's Catalog scope reads them; staff-only fields, filters and orders are ignored, and a browse row searches its words. The response:
    - `query`, `total`, `page`, `has_next`;
    - `results`: for each Instance, `instance` (number), `work`, `hub` (or `null`), `title`, `contributor`, `date`, `call_number` (or `null`), `content` and `carrier` (stable `ContentKind` and `CarrierKind` names such as `text` and `print`, or `null`), `items` and `available` (counts).
@@ -60,6 +60,12 @@ An app, a municipal website, or another library's dashboard reads the public cat
 ### Reports of the library
 
 18. `GET /api/v1/reports/{id}` gives the result of a report the library marked for it ([report studio](../operations/reports.md#reports-by-address)): `version`, `title`, `columns` (the headings), `rows` (each line as a list of texts, numbers, and `null`), `total`, and `totals` (what the columns come to, when the report has totals). The questions of the report are parameters, `q.` and the name of each. `Last-Modified` says when it ran, which is up to its validity ago. A report for the staff takes `Authorization: Bearer <key>` with a key made in Elzevir by an account that runs reports, and the answer carries `Cache-Control: no-store`; one marked public takes none. Besides the errors of item 3: `unauthorized` for a missing, unknown, or ended key, `forbidden` (403) when the account of the key may not read what the report reads, `bad_request` with `question`, the name of the parameter that is missing or wrong, `too_large` (422) for more than 10,000 lines or 4 MB, `too_slow` (422), and `busy` (429). With a key, a report that is not marked is `not_found`. Without one, every number that is not of a public report is `unauthorized`, so the answer never says what exists.
+
+### Reading lists (`W6-01`)
+
+19. `GET /api/v1/reading-lists?q=&page=`: the reading lists of the courses that are open ([course reserves](../circulation/course-reserves.md), items 26a to 26d), 20 to a page, by course, with the search of the page. The response has `query`, `total`, `page`, `has_next` and `lists`: for each, `id`, the course and its period, and how many titles it asks for.
+20. `GET /api/v1/reading-lists/{id}?page=`: one list, 50 titles to a page, with the note for the public and its `entries`: the title, whether it is basic or complementary, whether any edition serves, the note for the public, and up to 5 of the editions the public sees, each as a result of item 6, with how many more there are. A title hidden from the public or not in the catalog has no editions, and nothing says which of the two it is. A list that ended, is off, is empty or does not exist is `not_found`.
+    When the library shows the lists only to who signs in, both ask for the token of a patron and answer `unauthorized` without one. When it does not say who teaches, `instructors` is empty and the search does not find by it. With the module off, both answer as an address the API does not have.
 
 ## 2. Edge cases
 

@@ -321,6 +321,9 @@ pub struct Moved {
     pub gift_titles: Vec<i64>,
     /// Places in lists.
     pub list_entries: Vec<i64>,
+    /// Entries of reading lists. A merge made before they existed moved none.
+    #[serde(default)]
+    pub reading_entries: Vec<i64>,
     /// Covers.
     pub covers: Vec<i64>,
     /// Whether the link to a cover moved.
@@ -573,6 +576,7 @@ mod tests {
             cover_search: None,
             lists: Vec::new(),
             suggestions: Vec::new(),
+            reading_entries: Vec::new(),
         }
     }
 

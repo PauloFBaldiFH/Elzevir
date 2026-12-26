@@ -26,7 +26,9 @@ use crate::{AppState, render};
 
 mod course;
 mod items;
+mod list;
 mod period;
+pub(crate) mod portal;
 mod words;
 
 pub(crate) use words::{logged, of_item};
@@ -54,7 +56,7 @@ pub(crate) enum Logged {
 /// The addresses of the courses.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
-        .route(PATH, get(list))
+        .route(PATH, get(all))
         .route(
             "/equipe/circulacao/cursos/novo",
             get(course::new).post(course::add),
@@ -83,6 +85,14 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/circulacao/cursos/ofertas/{offering}/historico",
             get(of_offering),
         )
+        .route(
+            "/equipe/circulacao/cursos/ofertas/{offering}/lista",
+            get(list::show).post(list::act),
+        )
+        .route(
+            "/equipe/circulacao/cursos/registro/{instance}",
+            get(list::join).post(list::joined),
+        )
 }
 
 /// Whether the operator opens the pages of the courses.
@@ -103,6 +113,11 @@ fn course_address(course: CourseId) -> String {
 /// The page of a period.
 fn offering_address(offering: OfferingId) -> String {
     format!("{PATH}/ofertas/{}", offering.0)
+}
+
+/// The reading list of a period.
+fn list_address(offering: OfferingId) -> String {
+    format!("{}/lista", offering_address(offering))
 }
 
 /// The session and the courses, for who opens the pages or, with `needed`, has that
@@ -228,7 +243,7 @@ struct Asked {
 }
 
 /// `GET /equipe/circulacao/cursos`.
-async fn list(
+async fn all(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(asked): Query<Asked>,

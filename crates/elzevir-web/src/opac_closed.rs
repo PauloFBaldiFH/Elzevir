@@ -12,6 +12,9 @@ use crate::patron_login::{current_patron, no_store, sign_in_then};
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+/// The reading lists of the courses, in the pages and in the API.
+const READING_LISTS: [&str; 2] = ["/bibliografias", "/api/v1/reading-lists"];
+
 /// What answers without a sign-in while the catalog is closed (item 3). Any other address
 /// is closed, so that a new page is closed until somebody decides otherwise.
 const OPEN: [&str; 10] = [
@@ -173,6 +176,8 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
         renewals: policy.renewals().value,
         holds: policy.hold_requests().value,
         sign_in_with: policy.sign_in_with().value,
+        reading_lists: policy.public_reading_lists().value,
+        reading_list_instructors: policy.reading_list_instructors().value,
     };
     state.inner.i18n.set_portal(offers);
     if !offers.accounts && within(path, &ACCOUNTS) {
@@ -181,7 +186,11 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
     if !offers.holds && within(path, &["/conta/reservar"]) {
         return not_offered(&state, NotOffered::Holds);
     }
-    if offers.public_catalog || within(path, &OPEN) || is_policy(&state, path) {
+    // Reading lists the library shows only to who signed in
+    // (docs/specs/circulation/course-reserves.md, item 26c).
+    let list_kept = !offers.reading_lists && within(path, &READING_LISTS);
+    let open = offers.public_catalog && !list_kept;
+    if open || within(path, &OPEN) || is_policy(&state, path) {
         return next.run(request).await;
     }
     if signed_in(&state, request.headers(), path) {
