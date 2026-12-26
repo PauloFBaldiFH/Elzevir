@@ -1625,6 +1625,8 @@ const MIGRATIONS: &[&str] = &[
     // 416: whether patrons say where they pick a hold up (docs/specs/circulation/holds.md, item
     // 5a), a column added by `circulation_columns::add_pickup_choice_column`.
     "",
+    // 417: the bins of the sorters (circulation/sip2.md, items 49 to 52).
+    include_str!("sort_bins.sql"),
 ];
 
 /// The migration that creates `match_keys`.

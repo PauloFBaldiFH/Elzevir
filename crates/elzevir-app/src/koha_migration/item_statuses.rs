@@ -68,6 +68,9 @@ pub struct KohaStatusesBatch {
     /// catalog too.
     #[serde(default)]
     pub no_renewals: Vec<super::KohaNoRenewal>,
+    /// The bins of the sorters (sip2.md, item 52), after the catalog too.
+    #[serde(default)]
+    pub sort_rules: Vec<super::KohaSortRule>,
     /// The items in a location they only pass through (item 2b).
     #[serde(default)]
     pub in_passing: Vec<super::KohaItemPassing>,
@@ -94,6 +97,10 @@ pub struct KohaStatusesMigrated {
     pub no_renewals: usize,
     /// Conditions with a code the library does not have.
     pub no_renewals_unknown: usize,
+    /// Rules of the bins of a sorter.
+    pub sort_rules: usize,
+    /// Those that name a code the library does not have.
+    pub sort_rules_unknown: usize,
     /// Items in a location they only pass through.
     pub in_passing: usize,
 }
@@ -110,6 +117,8 @@ impl KohaStatusesMigrated {
         self.shelf_rules += other.shelf_rules;
         self.no_renewals += other.no_renewals;
         self.no_renewals_unknown += other.no_renewals_unknown;
+        self.sort_rules += other.sort_rules;
+        self.sort_rules_unknown += other.sort_rules_unknown;
         self.in_passing += other.in_passing;
     }
 }
@@ -190,6 +199,7 @@ impl KohaPlan {
             names: self.status_names.clone(),
             shelf_rules: self.shelf_rules.clone(),
             no_renewals: self.no_renewals.clone(),
+            sort_rules: self.sort_rules.clone(),
             ..KohaStatusesBatch::default()
         };
         let mut batches: Vec<KohaStatusesBatch> = self
@@ -216,6 +226,7 @@ impl KohaPlan {
                 batch.names = first.names;
                 batch.shelf_rules = first.shelf_rules;
                 batch.no_renewals = first.no_renewals;
+                batch.sort_rules = first.sort_rules;
             }
             None => batches.push(first),
         }

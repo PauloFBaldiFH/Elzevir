@@ -36,7 +36,7 @@ mod payment;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Terminal {
     /// Which terminal it is.
-    id: TerminalId,
+    pub(crate) id: TerminalId,
     /// The version it was at.
     row_version: i64,
     /// The staff login it signs in with.
