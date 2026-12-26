@@ -14,6 +14,7 @@ use std::path::Path;
 use std::process::{Child, Command, Output};
 use std::time::{Duration, Instant};
 
+use elzevir_app::circulation_settings::ChoiceKey;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::koha_switch_report::{Outcome, SwitchReportReader};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
@@ -403,6 +404,146 @@ fn the_report_names_the_overdue_notice_rules(report: &str) {
             "{line} not in\n{report}"
         );
     }
+}
+
+/// Koha's preferences about whose rules decide, each away from its default.
+const CHOSEN: [(&str, &str, ChoiceKey); 11] = [
+    ("CircControl", "PickupLibrary", ChoiceKey::LoanRulesOf),
+    ("HomeOrHoldingBranch", "homebranch", ChoiceKey::ItemBranch),
+    (
+        "ReservesControlBranch",
+        "ItemHomeLibrary",
+        ChoiceKey::HoldRulesOf,
+    ),
+    ("AllowReturnToBranch", "homebranch", ChoiceKey::ReturnAt),
+    (
+        "CircControlReturnsBranch",
+        "CheckInLibrary",
+        ChoiceKey::ReturnRulesOf,
+    ),
+    ("AutomaticItemReturn", "0", ChoiceKey::SendBackAtOnce),
+    (
+        "LostChargesControl",
+        "PatronLibrary",
+        ChoiceKey::LossRulesOf,
+    ),
+    (
+        "RefundLostOnReturnControl",
+        "ItemHomeBranch",
+        ChoiceKey::RefundRulesOf,
+    ),
+    (
+        "OpacRenewalBranch",
+        "patronhomebranch",
+        ChoiceKey::OpacRenewalsFor,
+    ),
+    (
+        "RESTAPIRenewalBranch",
+        "checkoutbranch",
+        ChoiceKey::ApiRenewalsFor,
+    ),
+    (
+        "canreservefromotherbranches",
+        "0",
+        ChoiceKey::HoldOtherBranches,
+    ),
+];
+
+/// The library of [`dump`] with those preferences and three patron categories: one with a
+/// debt limit, one with zero, which leaves the preference to decide, and one with none.
+fn network() -> String {
+    let mut changed: Vec<String> = CHOSEN
+        .iter()
+        .map(|(name, value, _)| format!("('{name}','{value}')"))
+        .collect();
+    changed.push("('noissuescharge','20')".to_owned());
+    dump()
+        .replace(
+            "`category_type` varchar(1)",
+            "`noissuescharge` int(11), `category_type` varchar(1)",
+        )
+        .replace("NULL,0.000000,1,'A'", "NULL,0.000000,1,50,'A'")
+        .replace("'2027-12-31',NULL,0,'C'", "'2027-12-31',NULL,0,0,'C'")
+        .replace(
+            "NULL,NULL,NULL,NULL,NULL,'I'",
+            "NULL,NULL,NULL,NULL,NULL,NULL,'I'",
+        )
+        .replace(
+            "('ReturnBeforeExpiry','1')",
+            &format!("('ReturnBeforeExpiry','1'),{}", changed.join(",")),
+        )
+}
+
+/// A network of branches keeps its choices in the switch: the eleven preferences about whose
+/// rules decide, and the debt limit that Koha keeps in the patron category, which becomes an
+/// exception (docs/specs/circulation/branch-rules.md, item 15; policy-choices.md, item 113).
+#[test]
+fn a_network_keeps_its_choices_and_the_limits_of_its_categories() {
+    use elzevir_app::circulation_settings::{
+        ChoiceValue, CirculationSettingsStore, MoneyLimit, PolicyLevel, in_force,
+    };
+    use elzevir_app::patrons::PatronDesk;
+
+    let dir = tempfile::tempdir().unwrap();
+    let sql = dir.path().join("library.sql");
+    std::fs::write(&sql, network()).unwrap();
+    let data = dir.path().join("data");
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--rehearsal",
+        "--data-dir",
+        data.to_str().unwrap(),
+        sql.to_str().unwrap(),
+    ]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let report = text(&switch.stdout);
+    for (name, _, choice) in CHOSEN {
+        let line = format!(
+            "  {name}: policy choice {}, saved by switch-from-koha",
+            choice.key()
+        );
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line}\n{report}"
+        );
+    }
+    assert!(
+        report.contains("patron categories with a debt limit of their own at the checkout: 1\n"),
+        "{report}"
+    );
+
+    let store = open_store(&data);
+    let policies = store.policies_in_force().unwrap();
+    for (name, value, choice) in CHOSEN {
+        let saved = match in_force(&policies, choice).value {
+            ChoiceValue::Boolean(on) => u8::from(on).to_string(),
+            ChoiceValue::Option(option) => option.0.to_owned(),
+            other => panic!("{name}: {other:?}"),
+        };
+        assert_eq!(saved, value, "{name}");
+    }
+    let adult = store
+        .categories()
+        .unwrap()
+        .into_iter()
+        .find(|category| category.name == "Adulto")
+        .unwrap()
+        .id;
+    let limits: Vec<_> = store
+        .exceptions()
+        .unwrap()
+        .into_iter()
+        .map(|one| (one.choice, one.level, one.value))
+        .collect();
+    assert_eq!(
+        limits,
+        [(
+            ChoiceKey::CheckoutDebtLimit,
+            PolicyLevel::Category(adult),
+            ChoiceValue::MoneyLimit(MoneyLimit::Above(elzevir_domain::catalog::Money(5_000))),
+        )]
+    );
+    store.shutdown().unwrap();
 }
 
 /// A library made by `elzevir init` starts with a loan rule, and after the switch only

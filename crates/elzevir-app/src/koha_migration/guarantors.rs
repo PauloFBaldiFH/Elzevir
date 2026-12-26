@@ -149,7 +149,7 @@ fn cut(text: &str, most: usize) -> String {
 /// A limit: the category's, or else the preference's; zero or less is none.
 ///
 /// Koha: `Koha::Patron::is_patron_inside_charge_limits`, with `||`.
-fn limit(row: &Row, column: &str, preference: Option<&str>) -> Option<Money> {
+pub(super) fn limit(row: &Row, column: &str, preference: Option<&str>) -> Option<Money> {
     let positive = |value: Option<&str>| cents(value).map(|(money, _)| money).filter(|m| m.0 > 0);
     positive(text(row, column).as_deref()).or_else(|| positive(preference))
 }

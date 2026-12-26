@@ -8,7 +8,7 @@ use elzevir_app::circulation_settings::{
     MoneyLimit, OptionName, PolicyLevel, level_value,
 };
 use elzevir_data::policy_choice::ChoiceType;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::{CirculationPolicy, LevelException};
 use elzevir_domain::rule_branch::{ItemPlaces, Places};
@@ -158,6 +158,39 @@ pub(crate) fn change(
     } else {
         Err(CirculationSettingsRefusal::ExceptionGone(choice))
     })
+}
+
+/// The switch: Koha's debt limit of `category` (item 113). The same limit again changes
+/// nothing, so a second run leaves the version as it is.
+pub(crate) fn from_koha(
+    connection: &Connection,
+    category: PatronCategoryId,
+    limit: Money,
+) -> Result<(), StoreError> {
+    let choice = ChoiceKey::CheckoutDebtLimit;
+    let kept: Option<i64> = connection
+        .prepare_cached(
+            "SELECT value FROM circulation_exceptions WHERE choice = ?1 AND category_id = ?2",
+        )?
+        .query_row(params![choice.key(), category.0], |row| row.get(0))
+        .optional()?;
+    if kept == Some(limit.0) {
+        return Ok(());
+    }
+    let version: i64 = connection.query_row(
+        "UPDATE circulation_settings SET row_version = row_version + 1 WHERE id = 1
+         RETURNING row_version",
+        [],
+        |row| row.get(0),
+    )?;
+    connection.execute(
+        "INSERT INTO circulation_exceptions (choice, category_id, value, row_version)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (choice, coalesce(branch_id, 0), coalesce(category_id, 0))
+         DO UPDATE SET value = excluded.value, row_version = excluded.row_version",
+        params![choice.key(), category.0, limit.0, version],
+    )?;
+    Ok(())
 }
 
 /// How many patrons owe more than the limit in force for `level` now, and more than `after`:
