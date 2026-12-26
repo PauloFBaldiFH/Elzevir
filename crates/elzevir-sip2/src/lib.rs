@@ -17,14 +17,16 @@ pub use channel::{Channel, Encoding, Received, Terminator, Version};
 pub use checksum::{checksum, verify_checksum};
 pub use frame::{FrameTooLong, Framer, MAX_MESSAGE_BYTES, clean};
 pub use request::{
-    Checkin, Checkout, EndPatronSession, FeePaid, ItemInformation, Login, PatronInformation,
-    PatronStatus, Renew, RenewAll, Request, ScStatus, SummaryKind,
+    BlockPatron, Checkin, Checkout, EndPatronSession, FeePaid, Hold, ItemInformation,
+    ItemStatusUpdate, Login, PatronEnable, PatronInformation, PatronStatus, Renew, RenewAll,
+    Request, ScStatus, SummaryKind,
 };
 pub use response::{
     AcsStatus, CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse,
-    CirculationStatus, EndSessionResponse, Fee, FeePaidResponse, ItemInformationResponse,
-    KnownItem, KnownPatron, PatronCounts, PatronDetails, PatronFlag, PatronFlags,
-    PatronInformationResponse, PatronStatusResponse, RenewAllResponse, RenewRefused, RenewResponse,
-    Renewed, RenewedAll, Response, SUPPORTED_MESSAGES, Summary,
+    CirculationStatus, EndSessionResponse, Fee, FeePaidResponse, HeldItem, HoldResponse,
+    ItemInformationResponse, ItemStatusUpdateResponse, KnownItem, KnownPatron, PatronCounts,
+    PatronDetails, PatronEnableResponse, PatronFlag, PatronFlags, PatronInformationResponse,
+    PatronStatusResponse, RenewAllResponse, RenewRefused, RenewResponse, Renewed, RenewedAll,
+    Response, SUPPORTED_MESSAGES, Summary,
 };
 pub use server::{Desk, SipEvent, Terminal, serve};

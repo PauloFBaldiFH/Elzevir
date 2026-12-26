@@ -21,6 +21,8 @@ pub const PRINT_LINE: &str = "AG";
 pub const DUE_DATE: &str = "AH";
 /// `AJ`: the title.
 pub const TITLE_ID: &str = "AJ";
+/// `AL`: why a card was blocked.
+pub const BLOCKED_CARD_MESSAGE: &str = "AL";
 /// `AO`: the institution.
 pub const INSTITUTION_ID: &str = "AO";
 /// `AP`: the current location.
@@ -61,12 +63,20 @@ pub const FEE_ACKNOWLEDGED: &str = "BO";
 pub const START_ITEM: &str = "BP";
 /// `BQ`: the last item of a summary.
 pub const END_ITEM: &str = "BQ";
+/// `BR`: the place in the hold queue.
+pub const QUEUE_POSITION: &str = "BR";
+/// `BS`: where a hold is picked up.
+pub const PICKUP_LOCATION: &str = "BS";
 /// `BT`: the kind of fee.
 pub const FEE_TYPE: &str = "BT";
 /// `BU`: a recalled item.
 pub const RECALL_ITEMS: &str = "BU";
 /// `BV`: the amount owed.
 pub const FEE_AMOUNT: &str = "BV";
+/// `BW`: the last day a hold is wanted.
+pub const EXPIRATION_DATE: &str = "BW";
+/// `BY`: what a hold is on.
+pub const HOLD_TYPE: &str = "BY";
 /// `BX`: the messages the server answers.
 pub const SUPPORTED_MESSAGES: &str = "BX";
 /// `CC`: the most a patron may owe.
