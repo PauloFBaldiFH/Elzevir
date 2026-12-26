@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A day at the cash register (docs/specs/circulation/cash-register.md, items 31 to 39;
+// A day at the cash register (docs/specs/circulation/cash-register.md, items 31 to 42;
 // evolution roadmap item W7-02): the module switched on, a register added and opened, a
 // payment received in cash, money taken out, and the count that does not agree closed with
 // its reason, by keyboard alone, with the focus where the work goes on.
@@ -168,6 +168,28 @@ async function walk(name, browser, base) {
   await page.keyboard.press("Enter");
   await said("The reason was recorded, and the register is closed.");
   assert.equal(await page.locator("[name=contado]").count(), 0, `${name}: closed, nothing asks`);
+
+  // The summary to print, reached and left with keys, says no name of a patron.
+  await page.getByRole("link", { name: "Summary to print" }).focus();
+  await enter(`${base}${PAGE}/sessoes/1/resumo`);
+  assert.equal((await focused(page)).text, "Use 1 of Counter");
+  await page.getByText("This is not a fiscal document").waitFor();
+  assert.equal(await page.getByText("Fictícia").count(), 0, `${name}: no patron`);
+  await page.emulateMedia({ media: "print" });
+  assert.equal(await page.getByRole("link", { name: "Back to the use" }).count(), 0, `${name}: paper`);
+  await page.emulateMedia({ media: null });
+  await page.getByRole("link", { name: "Back to the use" }).focus();
+  await enter(`${base}${PAGE}/sessoes/1`);
+
+  // The uses of the register start at the latest one; its History says what was done.
+  await page.goto(`${base}${PAGE}/1`);
+  await page.getByRole("link", { name: "Uses of this register" }).focus();
+  await enter(`${base}${PAGE}/1/usos`);
+  assert.equal((await focused(page)).text, "1", `${name}: the latest use`);
+  await enter(`${base}${PAGE}/sessoes/1`);
+  await page.getByRole("link", { name: "History", exact: true }).focus();
+  await enter(`${base}${PAGE}/sessoes/1/historico`);
+  await page.getByText("10.00 taken out: Bank").waitFor();
   await page.goto(base + PAGE);
   await page.getByText("Shut").waitFor();
   await page.close();

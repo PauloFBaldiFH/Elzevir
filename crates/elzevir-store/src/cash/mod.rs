@@ -7,8 +7,8 @@ mod read;
 
 use elzevir_app::cash::{
     ByAt, CashCommand, CashDesk, CashError, CashOutput, CashRefusal, CashRegister, CashRegisterId,
-    CashSession, CashSessionId, MovementWay, RegisterChange, RegisterDetails, SessionState,
-    closes_alone,
+    CashSession, CashSessionId, CashUses, MovementWay, RegisterChange, RegisterDetails,
+    SessionState, closes_alone,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
@@ -451,6 +451,12 @@ impl CashDesk for ElzevirStore {
     fn session(&self, session: CashSessionId) -> Result<Option<CashSession>, CashError> {
         self.readers()
             .read(|connection| read::session(connection, session))
+            .map_err(unavailable)
+    }
+
+    fn uses(&self, register: CashRegisterId, offset: usize) -> Result<CashUses, CashError> {
+        self.readers()
+            .read(|connection| read::uses(connection, register, offset))
             .map_err(unavailable)
     }
 

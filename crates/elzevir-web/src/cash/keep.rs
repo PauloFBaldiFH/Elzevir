@@ -15,7 +15,10 @@ use elzevir_web_templates::{CashKeptRow, CashRegistersPage, I18n, Notice};
 use serde::Deserialize;
 
 use super::words::said;
-use super::{Asked, Drawers, answered, at_branch, counted, failed, go, notice, opened, with};
+use super::{
+    Asked, Drawers, answered, at_branch, before, counted, failed, go, notice, opened, operates,
+    with,
+};
 use crate::AppState;
 use crate::circulation::{money, ok, refused};
 use crate::patron_account::typed_amount;
@@ -67,6 +70,7 @@ async fn page(
         Err(error) => return failed(&error, NEEDED),
     };
     let t = &state.inner.i18n;
+    let uses = operates(state, session);
     let refusal = notice.as_ref().is_some_and(|notice| notice.refused);
     let page = CashRegistersPage {
         t,
@@ -75,15 +79,16 @@ async fn page(
         branches: within,
         branch: at.map_or(0, |at| at.0),
         total: counted(t, "cash-total", registers.len()),
-        rows: registers.into_iter().map(|one| row(t, one)).collect(),
+        rows: registers.into_iter().map(|one| row(t, one, uses)).collect(),
         warns: typed.is_some(),
         typed: typed.unwrap_or_default(),
     };
     answered(&page, refusal)
 }
 
-fn row(t: &I18n, register: CashRegister) -> CashKeptRow {
+fn row(t: &I18n, register: CashRegister, uses: bool) -> CashKeptRow {
     CashKeptRow {
+        uses: uses.then(|| before::address(register.id)),
         id: register.id.0,
         row_version: register.row_version,
         name: register.details.name,
