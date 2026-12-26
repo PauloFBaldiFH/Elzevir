@@ -25,6 +25,7 @@ use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::previous_loan::{AskPreviousLoan, PreviousLoan, returned_after};
 use elzevir_domain::rental_fee::RentalFees;
 use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -40,6 +41,7 @@ use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::guarantors::family_debt;
 use crate::holds::{ItemHold, fill_at_checkout, high_holds_record, hold_for_checkout};
 use crate::patron_desk::optional_day;
+use crate::patron_reading_history::consents;
 use crate::rental_fees::LentBy;
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
@@ -233,6 +235,56 @@ fn title_on_loan(connection: &Connection, item: &Item, patron: PatronId) -> rusq
         params![patron.0, item.instance, item.id],
         |row| row.get(0),
     )
+}
+
+/// The loan of the same title the patron has or had, when the library asks about it and the
+/// patron keeps a reading history: without that agreement nothing is read
+/// (docs/specs/circulation/checkout.md, items 23g to 23i). A copy no longer in the
+/// collection is a loan of the title too. Of a title subscribed to, only the same Item
+/// counts: each issue is an Item of it.
+///
+/// Koha: `Koha::Patron::do_check_for_previous_checkout`.
+fn previous_loan(
+    connection: &Connection,
+    item: &Item,
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<PreviousLoan>> {
+    if policy.ask_previous_loan().value == AskPreviousLoan::Never
+        || !consents(connection, request.patron)?
+    {
+        return Ok(None);
+    }
+    if title_on_loan(connection, item, request.patron)? {
+        return Ok(Some(PreviousLoan::OnLoan));
+    }
+    let after = returned_after(&request.at, policy.previous_loan_days().value);
+    let returned = connection
+        .prepare_cached(
+            "SELECT EXISTS (
+                 SELECT 1 FROM returned_loans r
+                 LEFT JOIN items i ON i.id = r.item_id
+                 LEFT JOIN deleted_items d ON d.id = r.item_id
+                 WHERE r.patron_id = ?1
+                   AND (r.item_id = ?3
+                        OR coalesce(i.instance_id, d.instance_id) = ?2
+                           AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE instance_id = ?2))
+                   AND (?4 IS NULL OR substr(r.returned_at, 1, 19) > ?4))",
+        )?
+        .query_row(
+            params![
+                request.patron.0,
+                item.instance,
+                item.id,
+                after.map(|moment| moment.to_string())
+            ],
+            |row| row.get(0),
+        )?;
+    Ok(if returned {
+        Some(PreviousLoan::Returned)
+    } else {
+        None
+    })
 }
 
 /// The Item as the holds see it, and the hold it answers where it is now.
@@ -771,13 +823,14 @@ fn past_the_rules(
             Confirm::Held(_) => PassedRule::Queue,
             Confirm::TitleOnLoan { .. } => PassedRule::TitleOnLoan,
             Confirm::TooYoung(_) => PassedRule::TooYoung,
-            // Who had the Item is told apart before the line is applied, the fee of the loan
-            // is asked later and charged, and the rest is about dates that an offline line
-            // does not choose.
+            // Who had the Item is told apart before the line is applied, a title had before
+            // is no rule and nobody else's to read, the fee of the loan is asked later and
+            // charged, and the rest is about dates that an offline line does not choose.
             Confirm::Renew
             | Confirm::RentalFee { .. }
             | Confirm::IssuedToAnother
             | Confirm::HighHolds { .. }
+            | Confirm::PreviousLoan { .. }
             | Confirm::DuePast(_)
             | Confirm::DueBeyond { .. } => return None,
         })
@@ -830,6 +883,7 @@ fn checked(
                 (request.at.date(), policy),
             )
             .map_err(storage)?,
+            previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
         },
         &policy.checkout(),
     );

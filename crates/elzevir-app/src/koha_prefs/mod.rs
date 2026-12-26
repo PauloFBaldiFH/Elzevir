@@ -13,6 +13,7 @@ use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
 use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::serial::history::IssueCount;
 
 use crate::cover_lookup::OutsideSource;
@@ -1431,6 +1432,10 @@ fn koha_choice_value(
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
         ChoiceKey::LoanCountFields => return loan_count_fields(text),
+        ChoiceKey::AskPreviousLoan => {
+            return AskPreviousLoan::from_koha(text)
+                .map(|value| ChoiceValue::Option(OptionName(value.koha_name())));
+        }
         // A portal closed on the day of the switch says nothing about the new one: it is
         // listed, and the library closes the OPAC itself (maintenance.md, item 6).
         ChoiceKey::Maintenance if koha_yes(text) => return None,

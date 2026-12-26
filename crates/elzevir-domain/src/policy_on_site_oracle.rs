@@ -89,6 +89,7 @@ fn check(fields: &[&str]) -> CheckoutCheck {
         held_for_another: None,
         title_on_loan: false,
         younger_than: None,
+        previous_loan: None,
     };
     check_checkout(&facts, &policy.checkout())
 }

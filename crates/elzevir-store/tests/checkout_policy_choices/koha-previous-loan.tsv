@@ -1,0 +1,98 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/previous_loan.pl
+# preference	days	serial	the patron's loan	confirm
+hardno	0	0	none	none
+hardno	0	0	other on loan	none
+hardno	0	0	this returned 10	none
+hardno	0	0	other returned 10	none
+hardno	0	0	this returned 40	none
+hardno	0	0	other returned 40	none
+hardno	0	1	none	none
+hardno	0	1	other on loan	none
+hardno	0	1	this returned 10	none
+hardno	0	1	other returned 10	none
+hardno	0	1	this returned 40	none
+hardno	0	1	other returned 40	none
+hardno	30	0	none	none
+hardno	30	0	other on loan	none
+hardno	30	0	this returned 10	none
+hardno	30	0	other returned 10	none
+hardno	30	0	this returned 40	none
+hardno	30	0	other returned 40	none
+hardno	30	1	none	none
+hardno	30	1	other on loan	none
+hardno	30	1	this returned 10	none
+hardno	30	1	other returned 10	none
+hardno	30	1	this returned 40	none
+hardno	30	1	other returned 40	none
+softno	0	0	none	none
+softno	0	0	other on loan	none
+softno	0	0	this returned 10	none
+softno	0	0	other returned 10	none
+softno	0	0	this returned 40	none
+softno	0	0	other returned 40	none
+softno	0	1	none	none
+softno	0	1	other on loan	none
+softno	0	1	this returned 10	none
+softno	0	1	other returned 10	none
+softno	0	1	this returned 40	none
+softno	0	1	other returned 40	none
+softno	30	0	none	none
+softno	30	0	other on loan	none
+softno	30	0	this returned 10	none
+softno	30	0	other returned 10	none
+softno	30	0	this returned 40	none
+softno	30	0	other returned 40	none
+softno	30	1	none	none
+softno	30	1	other on loan	none
+softno	30	1	this returned 10	none
+softno	30	1	other returned 10	none
+softno	30	1	this returned 40	none
+softno	30	1	other returned 40	none
+softyes	0	0	none	none
+softyes	0	0	other on loan	CURRENTISSUE
+softyes	0	0	this returned 10	PREVISSUE
+softyes	0	0	other returned 10	PREVISSUE
+softyes	0	0	this returned 40	PREVISSUE
+softyes	0	0	other returned 40	PREVISSUE
+softyes	0	1	none	none
+softyes	0	1	other on loan	none
+softyes	0	1	this returned 10	PREVISSUE
+softyes	0	1	other returned 10	none
+softyes	0	1	this returned 40	PREVISSUE
+softyes	0	1	other returned 40	none
+softyes	30	0	none	none
+softyes	30	0	other on loan	CURRENTISSUE
+softyes	30	0	this returned 10	PREVISSUE
+softyes	30	0	other returned 10	PREVISSUE
+softyes	30	0	this returned 40	none
+softyes	30	0	other returned 40	none
+softyes	30	1	none	none
+softyes	30	1	other on loan	none
+softyes	30	1	this returned 10	PREVISSUE
+softyes	30	1	other returned 10	none
+softyes	30	1	this returned 40	none
+softyes	30	1	other returned 40	none
+hardyes	0	0	none	none
+hardyes	0	0	other on loan	CURRENTISSUE
+hardyes	0	0	this returned 10	PREVISSUE
+hardyes	0	0	other returned 10	PREVISSUE
+hardyes	0	0	this returned 40	PREVISSUE
+hardyes	0	0	other returned 40	PREVISSUE
+hardyes	0	1	none	none
+hardyes	0	1	other on loan	none
+hardyes	0	1	this returned 10	PREVISSUE
+hardyes	0	1	other returned 10	none
+hardyes	0	1	this returned 40	PREVISSUE
+hardyes	0	1	other returned 40	none
+hardyes	30	0	none	none
+hardyes	30	0	other on loan	CURRENTISSUE
+hardyes	30	0	this returned 10	PREVISSUE
+hardyes	30	0	other returned 10	PREVISSUE
+hardyes	30	0	this returned 40	none
+hardyes	30	0	other returned 40	none
+hardyes	30	1	none	none
+hardyes	30	1	other on loan	none
+hardyes	30	1	this returned 10	PREVISSUE
+hardyes	30	1	other returned 10	none
+hardyes	30	1	this returned 40	none
+hardyes	30	1	other returned 40	none

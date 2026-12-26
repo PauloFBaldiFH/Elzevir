@@ -16,6 +16,7 @@ use crate::due_date::{DaysMode, HardDueDate, HardDueDateCompare, LengthUnit, Loa
 use crate::high_holds::HighHolds;
 use crate::patron::PatronCategoryId;
 use crate::policy::{Resolved, Source};
+use crate::previous_loan::{AskPreviousLoan, PreviousLoan};
 use crate::repeated_reading::repeats;
 use crate::suspension::SuspensionEnd;
 
@@ -455,6 +456,8 @@ pub struct CheckoutSettings {
     /// What a Work for older people does (`AgeRestrictionMarker`,
     /// `AgeRestrictionOverride`).
     pub younger_than_audience: Resolved<YoungerThanAudience>,
+    /// Whether a title the patron had before asks to confirm (`CheckPrevCheckout`).
+    pub ask_previous_loan: Resolved<AskPreviousLoan>,
     /// `AllowMultipleIssuesOnABiblio` (Koha: on), with its source, which the confirmation
     /// carries.
     pub several_copies: Resolved<bool>,
@@ -592,6 +595,14 @@ pub enum Confirm {
     },
     /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
     TooYoung(TooYoung),
+    /// The patron, who keeps a reading history, has or had the title (`CURRENTISSUE`,
+    /// `PREVISSUE`).
+    PreviousLoan {
+        /// Which of the two.
+        loan: PreviousLoan,
+        /// Where `CheckPrevCheckout`, which asks, comes from.
+        origin: Source,
+    },
     /// The loan has a fee (`RENTALCHARGE`; docs/specs/circulation/rental-fees.md, item 11).
     RentalFee {
         /// How much it is in all.
@@ -624,6 +635,7 @@ impl Confirm {
             | Self::HighHolds { .. }
             | Self::TitleOnLoan { .. }
             | Self::TooYoung(_)
+            | Self::PreviousLoan { .. }
             | Self::RentalFee { .. } => false,
         }
     }
@@ -661,6 +673,10 @@ impl Confirm {
             Self::Lost { .. } => "ITEM_LOST",
             Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
             Self::TooYoung(_) => "AGE_RESTRICTION",
+            Self::PreviousLoan { loan, .. } => match loan {
+                PreviousLoan::OnLoan => "CURRENTISSUE",
+                PreviousLoan::Returned => "PREVISSUE",
+            },
             Self::RentalFee { .. } => "RENTALCHARGE",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
@@ -893,6 +909,9 @@ pub struct CheckoutFacts {
     /// The age the Work's audience starts at, when the patron is younger
     /// ([`crate::audience::younger_than`]).
     pub younger_than: Option<u8>,
+    /// The loan of the same title the patron has or had, when the library asks about it and
+    /// the patron keeps a reading history.
+    pub previous_loan: Option<PreviousLoan>,
 }
 
 /// The patron's overdue loans, which a suspended patron is not told of: like Koha, the
@@ -912,6 +931,26 @@ fn overdue_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut 
         OverduesBlockCheckout::Confirm => check.confirm.push(Confirm::Overdue(overdue)),
         OverduesBlockCheckout::Block => check.impossible.push(Impossible::Overdue(overdue)),
     }
+}
+
+/// A title the patron has or had. A copy still with the patron is asked about once, by the
+/// choice of several copies when it asks.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`CURRENTISSUE`, `PREVISSUE`).
+fn previous_loan_line(
+    facts: &CheckoutFacts,
+    settings: &CheckoutSettings,
+    check: &mut CheckoutCheck,
+) {
+    let asks = settings.ask_previous_loan;
+    let Some(loan) = facts.previous_loan.filter(|loan| {
+        asks.value == AskPreviousLoan::Always
+            && (*loan == PreviousLoan::Returned || settings.several_copies.value)
+    }) else {
+        return;
+    };
+    let origin = asks.source;
+    check.confirm.push(Confirm::PreviousLoan { loan, origin });
 }
 
 /// A Work whose audience starts at an age the patron does not have yet.
@@ -1020,6 +1059,9 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
         } else {
             check.impossible.push(Impossible::TooMany(too_many.clone()));
         }
+    }
+    if !renewing {
+        previous_loan_line(facts, settings, &mut check);
     }
     let item = &facts.item;
     if item.not_for_loan != 0 {
@@ -1380,6 +1422,7 @@ mod tests {
             held_for_another: Some(HeldFor::Reserved),
             title_on_loan: false,
             younger_than: None,
+            previous_loan: None,
         };
         let check = check_checkout(&facts, &CheckoutSettings::default());
         assert_eq!(
@@ -1411,6 +1454,7 @@ mod tests {
             held_item: Resolved::koha_default(true),
             overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
             younger_than_audience: Resolved::koha_default(YoungerThanAudience::Allow),
+            ask_previous_loan: Resolved::koha_default(AskPreviousLoan::Never),
             debt: DebtSettings::default(),
         };
         let check = check_checkout(&facts, &strict);
@@ -1460,6 +1504,7 @@ mod tests {
             held_for_another: None,
             title_on_loan: false,
             younger_than: None,
+            previous_loan: None,
         };
         assert_eq!(
             check_checkout(&renewing, &CheckoutSettings::default()).confirm,
@@ -1513,6 +1558,7 @@ mod tests {
             held_for_another: None,
             title_on_loan: false,
             younger_than: None,
+            previous_loan: None,
         };
         let over = Owed {
             owed: Money(501),
@@ -1557,6 +1603,7 @@ mod tests {
             held_for_another: None,
             title_on_loan: false,
             younger_than: None,
+            previous_loan: None,
         };
         let quiet = CheckoutSettings {
             debt: DebtSettings {

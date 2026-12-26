@@ -698,14 +698,12 @@
       "nota": "`circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CheckPrevCheckout": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.ask_previous_loan` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, items 23g to 23i), set under Administration. Asked only of patrons who keep a reading history, in place of the exceptions by Item type, category and patron."
     },
     "CheckPrevCheckoutDelay": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.previous_loan_days` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, items 23g to 23i), set under Administration."
     },
     "ChildNeedsGuarantor": {
       "destino": "regra",
