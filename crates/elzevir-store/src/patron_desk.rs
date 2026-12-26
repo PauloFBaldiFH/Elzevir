@@ -653,6 +653,12 @@ impl PatronAccounts for ElzevirStore {
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
     }
 
+    fn savings(&self, id: PatronId, kept_from: Option<Date>) -> Result<Money, PatronAccountError> {
+        self.readers()
+            .read(|c| crate::patron_reading_history::savings(c, id, kept_from))
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn card_behind(
         &self,
         typed: &str,

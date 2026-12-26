@@ -36,6 +36,9 @@ pub enum PatronPanel {
         greeting: String,
         /// Anti-forgery token of their session, for signing out.
         csrf: String,
+        /// What their loans would have cost, where the library tells it on the home
+        /// (docs/specs/opac/patron-account.md, item 72a).
+        savings: Option<String>,
     },
 }
 
@@ -349,6 +352,11 @@ pub struct OpacAccount<'a> {
     pub details: Option<&'static str>,
     /// The page where the patron changes their password, when they may (item 60).
     pub password: Option<&'static str>,
+    /// The page with the patron's card, where the library shows it
+    /// (docs/specs/opac/virtual-card.md).
+    pub card: Option<&'static str>,
+    /// What the patron's loans would have cost, where the library tells it (item 72a).
+    pub savings: Option<String>,
     /// The statement that the patron owes nothing, while the library issues it or they have
     /// one (docs/specs/circulation/discharge.md, item 21b).
     pub discharges: Option<&'static str>,
@@ -602,4 +610,38 @@ pub struct HoldDayField {
     pub required: bool,
     /// The day typed, kept when the hold was refused.
     pub typed: String,
+}
+
+/// The code of a virtual card as an image: a path over a white ground, in modules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardImage {
+    /// Width of the ground, in modules.
+    pub width: u32,
+    /// Its height.
+    pub height: u32,
+    /// The path of what is dark.
+    pub path: String,
+    /// Whether it is square, as a QR code.
+    pub square: bool,
+}
+
+/// `GET /conta/cartao`: the patron's card, to show on a telephone
+/// (docs/specs/opac/virtual-card.md).
+#[derive(Template)]
+#[template(path = "opac_virtual_card.html")]
+pub struct OpacVirtualCard<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Full name.
+    pub name: String,
+    /// Card number.
+    pub cardnumber: String,
+    /// Home branch.
+    pub branch_name: String,
+    /// Last day of the enrolment, as shown.
+    pub expires: String,
+    /// Whether the enrolment ended.
+    pub ended: bool,
+    /// The code; `None` when the kind the library chose cannot carry the number.
+    pub code: Option<CardImage>,
 }

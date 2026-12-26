@@ -12,6 +12,7 @@
     <dt>{{ t.get("opac-account-expires") }}</dt><dd>{{ expires }}</dd>
     {% for (name, value) in extra %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}
   </dl>
+  {% if let Some(href) = card %}<p><a class="button-link" href="{{ href }}">{{ t.get("opac-card-title") }}</a></p>{% endif %}
   {% if let Some(href) = details %}<p><a href="{{ href }}">{{ t.get("opac-details-title") }}</a></p>{% endif %}
   {% if let Some(href) = password %}<p><a href="{{ href }}">{{ t.get("opac-password-change") }}</a></p>{% endif %}
   {# The Privacy page is offered on every account (docs/specs/opac/patron-account.md, item 64). #}
@@ -26,6 +27,7 @@
 </section>
 <div class="account-main">
 {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(text) = savings %}<p class="codes-alert savings">{{ text }}</p>{% endif %}
 {% if let Some(text) = enrolment %}<p class="codes-alert codes-refused" role="status">{{ text }}</p>{% endif %}
 {% if let Some(offer) = own_renewal %}{% match offer %}{% when OwnRenewalOffer::Open with (href) %}<p><a class="button-link" href="{{ href }}">{{ t.get("opac-self-renewal-title") }}</a></p>{% when OwnRenewalOffer::Stopped with (text) %}<p class="codes-alert">{{ text }}</p>{% endmatch %}{% endif %}
 {% if let Some(answer) = policy_reminder %}<p class="codes-alert">{{ t.get("opac-policy-reminder") }} <a href="{{ answer }}">{{ t.get("opac-policy-answer") }}</a></p>{% endif %}

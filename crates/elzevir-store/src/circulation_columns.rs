@@ -1764,6 +1764,36 @@ pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Resu
     )
 }
 
+/// The virtual card, its code, and where patrons read what their loans would have cost
+/// (migration 412; docs/specs/opac/virtual-card.md and patron-account.md, item 72a), empty
+/// at first.
+const CARD_AND_SAVINGS_COLUMNS: [(&str, &str); 3] = [
+    (
+        "virtual_card",
+        "ALTER TABLE opac_account_settings ADD COLUMN virtual_card INTEGER
+         CHECK (virtual_card IN (0, 1))",
+    ),
+    (
+        "virtual_card_code",
+        "ALTER TABLE opac_account_settings ADD COLUMN virtual_card_code TEXT
+         CHECK (length(virtual_card_code) <= 32)",
+    ),
+    (
+        "savings",
+        "ALTER TABLE opac_account_settings ADD COLUMN savings TEXT
+         CHECK (length(savings) <= 64)",
+    ),
+];
+
+/// Migration 412: adds the columns of the choices above.
+pub(crate) fn add_card_and_savings_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &CARD_AND_SAVINGS_COLUMNS,
+    )
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(

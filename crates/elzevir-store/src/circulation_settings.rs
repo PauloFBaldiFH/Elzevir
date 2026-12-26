@@ -21,6 +21,7 @@ use elzevir_domain::opac_policy::{OpacPolicy, SignInWith};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::StaffPolicy;
+use elzevir_domain::symbology::CardCode;
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -145,6 +146,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::Renewals => "renewals",
         ChoiceKey::HoldRequests => "hold_requests",
         ChoiceKey::SignInWith => "sign_in_with",
+        ChoiceKey::VirtualCard => "virtual_card",
+        ChoiceKey::VirtualCardCode => "virtual_card_code",
+        ChoiceKey::Savings => "savings",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
@@ -486,6 +490,21 @@ fn sign_in_counts(connection: &Connection) -> rusqlite::Result<(u64, u64)> {
     )
 }
 
+/// How many card numbers `kind` cannot carry (docs/specs/opac/virtual-card.md, item 7).
+fn cards_without_code(connection: &Connection, kind: CardCode) -> rusqlite::Result<Impact> {
+    let mut statement =
+        connection.prepare("SELECT cardnumber FROM patrons WHERE anonymized_at IS NULL")?;
+    let mut rows = statement.query([])?;
+    let (mut patrons, mut all) = (0, 0);
+    while let Some(row) = rows.next()? {
+        all += 1;
+        if kind.draw(&row.get::<_, String>(0)?).is_none() {
+            patrons += 1;
+        }
+    }
+    Ok(Impact::CardsWithoutCode { patrons, all })
+}
+
 /// How many enrolments the desk marks as about to end, with the days in force and with `days`.
 fn departure_impact(
     connection: &Connection,
@@ -552,6 +571,14 @@ impl ElzevirStore {
             (ChoiceKey::PublicCatalog, ChoiceValue::Boolean(false)) => {
                 let (patrons, others) = sign_in_counts(connection)?;
                 Ok(Some(Impact::PatronsWhoSignIn { patrons, others }))
+            }
+            (ChoiceKey::VirtualCard, ChoiceValue::Boolean(true)) => {
+                let kind = crate::policy::opac_row(connection)?.virtual_card_code;
+                cards_without_code(connection, kind.unwrap_or_default()).map(Some)
+            }
+            (ChoiceKey::VirtualCardCode, ChoiceValue::Option(name)) => {
+                let kind = CardCode::from_koha(name.0).unwrap_or_default();
+                cards_without_code(connection, kind).map(Some)
             }
             (ChoiceKey::SignInWith, ChoiceValue::Option(name)) => {
                 let with = SignInWith::from_name(name.0).unwrap_or_default();

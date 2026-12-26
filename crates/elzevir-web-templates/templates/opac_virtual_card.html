@@ -1,0 +1,19 @@
+{# The patron's card on a telephone (docs/specs/opac/virtual-card.md). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-card-title") }}{% endblock %}
+{% block content %}
+<section class="panel virtual-card" aria-labelledby="card-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+  <h1 id="card-title">{{ t.get("opac-card-title") }}</h1>
+  {% if ended %}<p class="codes-alert codes-refused" role="status">{{ t.get_with("opac-card-ended", "date", expires) }}</p>{% endif %}
+  {% if let Some(image) = code %}<svg class="card-code{% if image.square %} card-code-square{% endif %}" viewBox="0 0 {{ image.width }} {{ image.height }}" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="{{ t.get_with("opac-card-code", "number", cardnumber) }}"><rect width="{{ image.width }}" height="{{ image.height }}" fill="#fff"/><path d="{{ image.path }}" fill="#000"/></svg>
+  {% else %}<p class="codes-alert" role="status">{{ t.get("opac-card-no-code") }}</p>{% endif %}
+  <p class="card-number">{{ cardnumber }}</p>
+  <dl class="account-facts">
+    <dt>{{ t.get("opac-card-name") }}</dt><dd>{{ name }}</dd>
+    <dt>{{ t.get("opac-account-branch") }}</dt><dd>{{ branch_name }}</dd>
+    <dt>{{ t.get("opac-account-expires") }}</dt><dd>{{ expires }}</dd>
+  </dl>
+  <p class="muted">{{ t.get("opac-card-hint") }}</p>
+</section>
+{% endblock %}

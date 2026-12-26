@@ -240,6 +240,7 @@ mod opac_search_suggestions;
 mod opac_self_renewal;
 mod opac_several_holds;
 mod opac_suggestions;
+mod opac_virtual_card;
 mod order_cancel_reasons;
 mod order_file_page;
 mod order_line_cancel;
@@ -1923,6 +1924,7 @@ fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
+        .merge(opac_virtual_card::routes())
         .merge(opac_discharges::routes())
         .route(discharge_check::PATH, get(discharge_check::page))
         .merge(policy_consent::routes())

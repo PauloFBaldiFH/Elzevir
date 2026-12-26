@@ -1608,6 +1608,10 @@ const MIGRATIONS: &[&str] = &[
     // 411: what the library chooses for its terminals (circulation/sip2.md, items 44 to 48),
     // columns added by `circulation_columns::add_terminal_columns`.
     "",
+    // 412: the virtual card (docs/specs/opac/virtual-card.md) and what the loans would have
+    // cost (patron-account.md, item 72a), columns added by
+    // `circulation_columns::add_card_and_savings_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1932,6 +1936,9 @@ const SIGN_IN_WITH_VERSION: i64 = 406;
 const PAGE_PROBLEMS_VERSION: i64 = 407;
 /// The migration of the requests for any edition of a Work (W4-13).
 const HOLD_REQUESTS_VERSION: i64 = 410;
+
+/// The migration that adds the virtual card and what the loans would have cost.
+const CARD_AND_SAVINGS_VERSION: i64 = 412;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2409,6 +2416,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SIGN_IN_WITH_VERSION {
         crate::circulation_columns::add_sign_in_with_column(connection)?;
+    }
+    if version == CARD_AND_SAVINGS_VERSION {
+        crate::circulation_columns::add_card_and_savings_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

@@ -285,6 +285,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("patrons", patrons), ("others", others)];
             return t.get_numbers("choice-preview-catalog-closes", &numbers);
         }
+        Impact::CardsWithoutCode { patrons, all } => {
+            let numbers = [("patrons", patrons), ("all", all)];
+            return t.get_numbers("choice-preview-cards-without-code", &numbers);
+        }
         Impact::MoreWaysToSignIn { emails, id_numbers } => {
             let emails = emails.map(|(own, shared)| {
                 let numbers = [("own", own), ("shared", shared)];
@@ -472,6 +476,9 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::Renewals => rows.opac.renewals.is_some(),
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
+        ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
+        ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
+        ChoiceKey::Savings => rows.opac.savings.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
