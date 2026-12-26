@@ -88,7 +88,8 @@ pub(crate) struct WorkSettings {
     pub long_overdue: Option<LongOverdueSettings>,
     /// The retention periods of patrons' data.
     pub retention: Retention,
-    /// The category new patrons from the OPAC wait in, when the library has one.
+    /// The category the file says new patrons from the OPAC wait in, while the library marks
+    /// none.
     pub waiting: Option<PatronCategoryId>,
     /// Whether the installation has the address of the library's privacy policy.
     pub policy_published: bool,

@@ -14,7 +14,7 @@ use elzevir_domain::catalog::{
     SublocationId, WorkId, WorkRelationKind,
 };
 use elzevir_domain::course_rule::{CourseRule, place_on};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -1915,6 +1915,9 @@ pub struct CodeLists {
     /// The network of each branch that has one
     /// (docs/specs/operations/staff-profiles.md, item 57).
     pub work_networks: BTreeMap<BranchId, WorkNetwork>,
+    /// The branches marked for who enrols on the OPAC to choose; none marked, any
+    /// (docs/specs/opac/patron-account.md, item 35).
+    pub registration_branches: BTreeSet<BranchId>,
     /// Where the new Items of each branch that chose a shelving place start
     /// (docs/specs/catalog/items.md, item 44).
     pub new_item_places: BTreeMap<BranchId, SublocationId>,

@@ -68,6 +68,7 @@ mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
 mod purchase_fields;
+mod registration;
 mod rental_fees;
 mod report_groups;
 mod restrictions;
@@ -258,9 +259,16 @@ pub struct KohaBranch {
     /// addresses.
     #[serde(default)]
     pub network: Option<String>,
+    /// Listed in `PatronSelfRegistrationLibraryList`, while Koha took registrations.
+    #[serde(default)]
+    pub registration_offered: bool,
 }
 
 /// A Koha patron category (`categories`), by its code.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one flag per Koha column, each read on its own"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaCategory {
     /// `categorycode`.
@@ -300,6 +308,9 @@ pub struct KohaCategory {
     /// record when Koha has none, or zero, which leaves the preference to decide.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checkout_debt_limit: Option<Money>,
+    /// `PatronSelfRegistrationDefaultCategory`, while Koha took registrations.
+    #[serde(default)]
+    pub registration_waits: bool,
 }
 
 /// What restricted a migrated patron.
@@ -1031,6 +1042,7 @@ pub fn plan_with(
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
     shelf_pickup::read(&tables.rows, &mut plan);
+    registration::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -1127,6 +1139,7 @@ fn branch(row: &Row) -> Option<KohaBranch> {
         network: text(row, "branchip")
             .and_then(|typed| WorkNetwork::parse(&typed).ok().flatten())
             .map(|network| network.to_string()),
+        registration_offered: false,
         code,
     })
 }
@@ -1222,6 +1235,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             long_overdue_spared: false,
             shelf_pickup_allowed: false,
             checkout_debt_limit: guarantors::limit(row, "noissuescharge", None),
+            registration_waits: false,
         },
         default,
     ))

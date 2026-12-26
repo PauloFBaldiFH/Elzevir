@@ -152,11 +152,6 @@ fn stored(ages: CategoryAges) -> CategoryAgesForm {
     }
 }
 
-/// The category registrations wait in, which never comes next (item 2).
-fn waiting(state: &AppState) -> Option<PatronCategoryId> {
-    Some(state.registration.as_ref()?.offer.category)
-}
-
 /// What the page says over the form.
 enum Said {
     Nothing,
@@ -184,7 +179,8 @@ async fn page(
         Said::Refused(refusal) => Some(refusal.message_key()),
         Said::Nothing | Said::Saved => None,
     };
-    let waits = waiting(state);
+    // Registrations wait there, so it never comes next (item 2).
+    let waits = crate::patron_registration::waiting_category(state).await;
     let (form, next) = match typed {
         Some(fields) => (fields.typed(), fields.depois.trim().parse().ok()),
         None => (stored(found.ages), found.ages.next.map(|next| next.0)),
@@ -251,8 +247,9 @@ async fn save(
     }
     let category = PatronCategoryId(id);
     let refused = |refusal| (Some(&fields), Said::Refused(refusal));
+    let waiting = crate::patron_registration::waiting_category(&state).await;
     let ages = match fields.ages() {
-        Ok(ages) if ages.next.is_some() && ages.next == waiting(&state) => {
+        Ok(ages) if ages.next.is_some() && ages.next == waiting => {
             let refusal = PatronRefusal::BadCategoryAges(BadCategoryAges::Next);
             return page(&state, &session, desk, category, refused(refusal)).await;
         }

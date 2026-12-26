@@ -744,6 +744,8 @@ pub struct PortalOffers {
     pub self_registration: bool,
     /// Whether a link sent to their e-mail is opened first (item 41 of the same).
     pub verify_registration: bool,
+    /// Whether the library marked the category they wait in (item 35 of the same).
+    pub registration_category: bool,
 }
 
 impl PortalOffers {
@@ -785,6 +787,7 @@ impl Default for PortalOffers {
             list_sharing: false,
             self_registration: false,
             verify_registration: false,
+            registration_category: false,
         }
     }
 }

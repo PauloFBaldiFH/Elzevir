@@ -826,11 +826,10 @@ struct OpacExtras {
     recovery: Option<notice_mail::RecoveryMail>,
     /// Purchase suggestions, when readers make them.
     suggestions: Option<suggestions_config::SuggestionNames>,
-    /// Self-registration's names and, to verify the e-mail first, the mail server.
-    registration: Option<(
-        opac_config::SelfRegistrationNames,
-        Option<notice_mail::MailAtOnce>,
-    )>,
+    /// Where the file says new patrons go, while the library marks no category.
+    registration: Option<opac_config::SelfRegistrationNames>,
+    /// What verifies the e-mail of who enrols: the mail server and the OPAC's address.
+    verify: Option<(notice_mail::MailAtOnce, String)>,
     /// The staff's "Look for covers", when Open Library or the Archive is a source.
     cover_finder: Option<cover_finder::NetworkFinder>,
     /// The mail server of claims of serial issues, when the library has one.
@@ -848,22 +847,17 @@ struct OpacExtras {
 
 impl OpacExtras {
     fn of(loaded: &config::Loaded, instance: &str) -> Self {
-        let registration = loaded.self_registration.clone().map(|names| {
-            let mail = names
-                .verify
-                .as_ref()
-                .and(loaded.mail.clone())
-                .map(|settings| notice_mail::MailAtOnce {
-                    settings,
-                    instance: instance.to_owned(),
-                    failed: logging::Event::RegistrationMailFailed,
-                });
-            (names, mail)
+        let mail = loaded.mail.clone().map(|settings| notice_mail::MailAtOnce {
+            settings,
+            instance: instance.to_owned(),
+            failed: logging::Event::RegistrationMailFailed,
         });
         Self {
             recovery: notice_mail::RecoveryMail::of(loaded, instance),
             suggestions: loaded.suggestions.clone(),
-            registration,
+            registration: loaded.self_registration.clone(),
+            // The links that change a password go to the same address.
+            verify: mail.zip(loaded.password_reset.clone()),
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
             claims: notice_mail::VendorMailer::claims(loaded, instance),
             orders: notice_mail::VendorMailer::orders(loaded, instance),
@@ -909,16 +903,14 @@ impl OpacExtras {
             Some(mail) => state.with_report_mail(Arc::new(mail)),
             None => state,
         };
-        let Some((names, mail)) = self.registration else {
-            return Ok(state);
+        let offer = match &self.registration {
+            Some(names) => registration_offer(store, names)?,
+            None => None,
         };
-        let Some(offer) = registration_offer(store, &names)? else {
-            return Ok(state);
-        };
-        let verify = mail.zip(names.verify.as_deref()).map(|(mail, address)| {
+        let verify = self.verify.as_ref().map(|(mail, address)| {
             (
-                Arc::new(mail) as Arc<dyn elzevir_app::notices::MailNow>,
-                address,
+                Arc::new(mail.clone()) as Arc<dyn elzevir_app::notices::MailNow>,
+                address.as_str(),
             )
         });
         Ok(state.with_self_registration(Arc::clone(store) as _, offer, verify))

@@ -16,6 +16,7 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, PatronRefusal, ReadingHistory,
     Retention, RetentionApplied, WaitingPatrons,
 };
+use elzevir_app::registries::RegistryChange;
 use elzevir_app::self_registration::{SelfRegistration, SelfRegistrations, WAITING_PAGE};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::{DueNotice, DueNotices, Transports};
@@ -234,6 +235,56 @@ fn the_offer_names_the_category_and_the_branches() {
             .registration_offer("Adulto", &["Norte".to_owned()])
             .is_err()
     );
+}
+
+/// The library's marks say where new patrons go: one category at most, and any branch while
+/// none is marked (item 35).
+#[test]
+fn the_marks_name_one_category_and_the_branches_or_all_of_them() {
+    let library = library();
+    let store = &library.store;
+    let mark = |category, waits| {
+        store
+            .submit(WriteCommand::Patrons(PatronCommand::ChangeCategory(
+                CategoryChange::SetWaiting { category, waits },
+            )))
+            .unwrap()
+            .wait()
+    };
+    assert_eq!(store.marked().unwrap(), None);
+    mark(library.waiting, true).unwrap();
+    let every = store.marked().unwrap().unwrap();
+    assert_eq!(every.category, library.waiting);
+    assert_eq!(every.branches.len(), 2);
+    let offer = |offered| {
+        submit(
+            store,
+            WriteCommand::Catalog(CatalogCommand::ChangeRegistry(
+                RegistryChange::Registration {
+                    branch: library.branch,
+                    offered,
+                },
+            )),
+        );
+    };
+    offer(true);
+    let one = store.marked().unwrap().unwrap();
+    assert_eq!(one.branches, vec![(library.branch, "Central".to_owned())]);
+    // Marking another takes the mark from the first.
+    let other = category(store, "Visitante");
+    mark(other, true).unwrap();
+    assert_eq!(store.waiting_category().unwrap(), Some(other));
+    let marks = "SELECT count(*) FROM patron_categories WHERE registration_waits = 1";
+    assert_eq!(count(&library, marks), 1);
+    mark(other, false).unwrap();
+    offer(false);
+    assert_eq!(store.marked().unwrap(), None);
+    assert!(matches!(
+        mark(PatronCategoryId(9_999), true),
+        Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+            PatronRefusal::UnknownCategory
+        )))
+    ));
 }
 
 fn count(library: &Library, sql: &str) -> i64 {

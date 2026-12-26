@@ -11,6 +11,7 @@ use elzevir_app::age_moves::{AgeMovesDone, move_by_age};
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronOutput};
+use elzevir_app::self_registration::SelfRegistrations as _;
 use elzevir_app::tasks::TaskEnd;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_store::ElzevirStore;
@@ -49,6 +50,10 @@ fn moved(
     if !policy.category_change_by_age().value {
         return Ok(AgeMovesDone::default());
     }
+    let waiting = store
+        .waiting_category()
+        .map_err(|error| failed(error.to_string()))?
+        .or(waiting);
     move_by_age(store, policy.category_move(), at, waiting, &mut |command| {
         let command = WriteCommand::Patrons(PatronCommand::Batch(command));
         let written = store

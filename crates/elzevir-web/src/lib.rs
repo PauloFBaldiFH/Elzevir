@@ -603,7 +603,7 @@ pub struct AppState {
     server: server_ports::ServerPorts,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
-    registration: Option<Arc<patron_registration::Registration>>,
+    registration: Option<Arc<patron_registration::RegistrationDoor>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
     suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
@@ -1122,7 +1122,8 @@ impl AppState {
     }
 
     /// What self-registration from the OPAC needs (docs/specs/opac/patron-account.md,
-    /// items 35 to 46): the writes, the category and branches new patrons go to, and,
+    /// items 35 to 46): the writes, the category and branches the file names while the
+    /// library marks no category, and,
     /// to verify the e-mail first, the mail server and the OPAC's public address. The
     /// library's choices say whether it is offered; without it, and without patron accounts, the sign-in panel has no link and
     /// `/conta/cadastro` answers 404.
@@ -1130,16 +1131,16 @@ impl AppState {
     pub fn with_self_registration(
         mut self,
         patrons: Arc<dyn elzevir_app::self_registration::SelfRegistrations>,
-        offer: elzevir_app::self_registration::RegistrationOffer,
+        file: Option<elzevir_app::self_registration::RegistrationOffer>,
         verify: Option<(Arc<dyn elzevir_app::notices::MailNow>, &str)>,
     ) -> Self {
         let verify = verify.map(|(mail, address)| patron_registration::Verify {
             mail,
             address: address.trim_end_matches('/').to_owned(),
         });
-        self.registration = Some(Arc::new(patron_registration::Registration {
+        self.registration = Some(Arc::new(patron_registration::RegistrationDoor {
             patrons,
-            offer,
+            file,
             verify,
         }));
         self

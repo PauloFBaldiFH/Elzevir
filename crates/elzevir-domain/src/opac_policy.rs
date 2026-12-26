@@ -182,6 +182,9 @@ pub struct OpacRow {
     /// `opac.account.self_registration_waiting_days` (Koha:
     /// `PatronSelfRegistrationExpireTemporaryAccountsDelay`).
     pub self_registration_waiting_days: Option<u32>,
+    /// Whether a patron category is marked for who enrols on the OPAC to wait in: a mark of
+    /// the register of categories, read here with the choices it completes.
+    pub registration_category_marked: bool,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -209,6 +212,7 @@ impl OpacRow {
         self_registration: None,
         self_registration_verify: None,
         self_registration_waiting_days: None,
+        registration_category_marked: false,
         row_version: 0,
     };
 
@@ -288,6 +292,7 @@ pub struct OpacPolicy {
     self_registration: Resolved<bool>,
     self_registration_verify: Resolved<bool>,
     self_registration_waiting_days: Resolved<u32>,
+    registration_category_marked: bool,
 }
 
 impl OpacPolicy {
@@ -347,6 +352,7 @@ impl OpacPolicy {
                 "[opac] self_registration_waiting_days",
                 koha_whole_number(ChoiceKey::SelfRegistrationWaitingDays),
             ),
+            registration_category_marked: row.registration_category_marked,
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
             patron_accounts: row.saved_or_koha(row.patron_accounts, ChoiceKey::PatronAccounts),
@@ -466,6 +472,13 @@ impl OpacPolicy {
     #[must_use]
     pub const fn self_registration_waiting_days(&self) -> Resolved<u32> {
         self.self_registration_waiting_days
+    }
+
+    /// Whether a patron category is marked for who enrols on the OPAC to wait in (Koha:
+    /// `PatronSelfRegistrationDefaultCategory`; item 35 of the same).
+    #[must_use]
+    pub const fn registration_category_marked(&self) -> bool {
+        self.registration_category_marked
     }
 
     /// Whether signed-in patrons change their own password (Koha: `OpacPasswordChange`, on).

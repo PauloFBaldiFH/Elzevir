@@ -40,15 +40,13 @@ async fn asked(state: &AppState, session: &ActiveSession) -> Option<Asked> {
         .await
         .into_iter()
         .find(|branch| branch.selected);
+    let waiting = crate::patron_registration::waiting_category(state).await;
     Some(Asked {
         reader,
         filter: AgesFilter {
             day: today(state),
             branch: branch.as_ref().map(|branch| BranchId(branch.id)),
-            waiting: state
-                .registration
-                .as_ref()
-                .map(|registration| registration.offer.category),
+            waiting,
         },
         branch: branch.map(|branch| branch.name),
     })

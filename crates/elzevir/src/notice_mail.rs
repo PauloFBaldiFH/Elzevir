@@ -144,6 +144,7 @@ impl MailSettings {
 
 /// The mail server for a message that cannot wait for the queue: the link of a password
 /// recovery (docs/specs/opac/patron-account.md, item 31).
+#[derive(Clone)]
 pub(crate) struct MailAtOnce {
     pub(crate) settings: MailSettings,
     /// The instance named in the log.

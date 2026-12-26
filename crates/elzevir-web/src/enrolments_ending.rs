@@ -64,13 +64,11 @@ async fn asked(state: &AppState, session: &ActiveSession) -> Option<Asked> {
         .await
         .into_iter()
         .find(|branch| branch.selected);
+    let waiting = crate::patron_registration::waiting_category(state).await;
     let filter = EndingFilter::warned(today(state), policy.notify_borrower_departure().value).map(
         |filter| EndingFilter {
             branch: branch.as_ref().map(|branch| BranchId(branch.id)),
-            waiting: state
-                .registration
-                .as_ref()
-                .map(|registration| registration.offer.category),
+            waiting,
             ..filter
         },
     );

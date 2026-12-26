@@ -19,6 +19,7 @@ use elzevir_app::self_registration::{
 };
 use elzevir_app::staff::hash_password;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_web_templates::{OpacRegistration, RegistrationStep, RegistrationValues};
 use jiff::Timestamp;
@@ -31,14 +32,21 @@ use crate::patron_password::refusal_key;
 use crate::security::random_token;
 use crate::{AppState, render};
 
-/// What self-registration needs: the writes and where new patrons go. The server knows it
-/// whether or not the library offers it now, which [`in_force`] says.
-#[derive(Clone)]
+/// What the server knows of self-registration, whether or not the library offers it now.
+pub(crate) struct RegistrationDoor {
+    pub(crate) patrons: Arc<dyn SelfRegistrations>,
+    /// Where `elzevir.toml` says new patrons go, while the library marks no category.
+    pub(crate) file: Option<RegistrationOffer>,
+    /// The mail server and the OPAC's public address, with which the e-mail is verified
+    /// first (item 41).
+    pub(crate) verify: Option<Verify>,
+}
+
+/// Self-registration as one request offers it: the writes and where new patrons go.
 pub(crate) struct Registration {
     pub(crate) patrons: Arc<dyn SelfRegistrations>,
     pub(crate) offer: RegistrationOffer,
-    /// The mail server and the OPAC's public address, with which the e-mail is verified
-    /// first (item 41).
+    /// How the e-mail is verified, when it is (item 41).
     pub(crate) verify: Option<Verify>,
 }
 
@@ -50,19 +58,53 @@ pub(crate) struct Verify {
     pub(crate) address: String,
 }
 
-/// Self-registration as the library offers it now, when patrons have accounts (item 35):
-/// with `verify` only while the e-mail is verified first. A library that verifies it and
-/// has no way to send the link offers nothing, so nobody enters unverified (item 41).
-pub(crate) fn in_force(state: &AppState) -> Option<Arc<Registration>> {
-    state.accounts.as_ref()?;
+/// Whether the library offers self-registration now and patrons have accounts (item 35). A
+/// library that verifies the e-mail and has no way to send the link offers nothing, so
+/// nobody enters unverified (item 41).
+pub(crate) fn offered(state: &AppState) -> bool {
     let chosen = state.inner.i18n.portal();
-    let known = state.registration.as_ref()?;
-    if !chosen.self_registration || (chosen.verify_registration && known.verify.is_none()) {
+    state.accounts.is_some()
+        && chosen.self_registration
+        && state.registration.as_ref().is_some_and(|door| {
+            (chosen.registration_category || door.file.is_some())
+                && (!chosen.verify_registration || door.verify.is_some())
+        })
+}
+
+/// Self-registration with where new patrons go now, when it is offered: the library's marks,
+/// or the file's names while no category is marked (item 35).
+async fn in_force(state: &AppState) -> Option<Arc<Registration>> {
+    if !offered(state) {
         return None;
     }
-    let mut offered = Registration::clone(known);
-    offered.verify = offered.verify.filter(|_| chosen.verify_registration);
-    Some(Arc::new(offered))
+    let door = state.registration.clone()?;
+    let verify = state.inner.i18n.portal().verify_registration;
+    let read = tokio::task::spawn_blocking(move || {
+        let offer = door.patrons.marked().ok()?.or_else(|| door.file.clone())?;
+        // A library with no branch has none to offer.
+        (!offer.branches.is_empty()).then(|| {
+            Arc::new(Registration {
+                patrons: Arc::clone(&door.patrons),
+                offer,
+                verify: door.verify.clone().filter(|_| verify),
+            })
+        })
+    });
+    // A failure to read closes the form, as a library that offers none does.
+    read.await.ok().flatten()
+}
+
+/// The category new patrons wait in, also after the library stops taking registrations, so
+/// that who waits is not forgotten; `None` when the library named none (item 40a).
+pub(crate) async fn waiting_category(state: &AppState) -> Option<PatronCategoryId> {
+    let door = state.registration.clone()?;
+    tokio::task::spawn_blocking(move || {
+        let marked = door.patrons.waiting_category().ok()?;
+        marked.or_else(|| door.file.as_ref().map(|offer| offer.category))
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 fn page(state: &AppState, step: RegistrationStep, status: StatusCode) -> Response {
@@ -114,7 +156,7 @@ async fn form_page(
 
 /// `GET /conta/cadastro`.
 pub(crate) async fn form(State(state): State<AppState>) -> Response {
-    let Some(registration) = in_force(&state) else {
+    let Some(registration) = in_force(&state).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let values = RegistrationValues {
@@ -249,7 +291,7 @@ pub(crate) async fn register(
     headers: HeaderMap,
     Form(fields): Form<RegistrationFields>,
 ) -> Response {
-    let Some(registration) = in_force(&state) else {
+    let Some(registration) = in_force(&state).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if !form_token_matches(&headers, &fields.csrf) {
@@ -420,7 +462,7 @@ pub(crate) async fn confirm_form(
     State(state): State<AppState>,
     Query(query): Query<KeyQuery>,
 ) -> Response {
-    let Some(registration) = in_force(&state) else {
+    let Some(registration) = in_force(&state).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let working = match key_of(&query.chave) {
@@ -459,7 +501,7 @@ pub(crate) async fn confirm(
     headers: HeaderMap,
     Form(fields): Form<ConfirmFields>,
 ) -> Response {
-    let Some(registration) = in_force(&state) else {
+    let Some(registration) = in_force(&state).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if !form_token_matches(&headers, &fields.csrf) {

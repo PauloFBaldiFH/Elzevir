@@ -1630,6 +1630,6 @@ fn a_choice_that_is_on_says_what_the_server_still_needs() {
     assert_status(&post(address, &admin, PAGE, &fields), 303);
     assert_says(
         &request(address, "GET", PAGE, &admin, ""),
-        &["([opac] self_registration_category)"],
+        &["Mark the category in which new patrons wait"],
     );
 }

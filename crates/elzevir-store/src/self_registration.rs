@@ -21,6 +21,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::cached::CachedStatements;
 use crate::patrons::refused;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -255,6 +256,95 @@ pub(crate) fn desk_duplicates(
     Ok(found)
 }
 
+/// Migration 431: the mark of the category new patrons wait in, on one at most, and of the
+/// branches they may choose; none at first.
+pub(crate) fn add_mark_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, column) in [
+        ("patron_categories", "registration_waits"),
+        ("branches", "registration_offered"),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+            [table, column],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(&format!(
+                "ALTER TABLE {table} ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0
+                     CHECK ({column} IN (0, 1));"
+            ))?;
+        }
+    }
+    connection.execute_batch(
+        "CREATE UNIQUE INDEX IF NOT EXISTS patron_categories_registration
+             ON patron_categories (registration_waits) WHERE registration_waits = 1;",
+    )
+}
+
+/// Applies [`elzevir_app::patrons::CategoryChange::SetWaiting`]: the mark is on one category
+/// at most, so marking one takes it from the other.
+pub(crate) fn mark_category(
+    connection: &Connection,
+    category: PatronCategoryId,
+    waits: bool,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    if waits {
+        connection
+            .execute(
+                "UPDATE patron_categories SET registration_waits = 0,
+                        row_version = row_version + 1
+                 WHERE registration_waits = 1 AND id <> ?1",
+                [category.0],
+            )
+            .map_err(StoreError::from)?;
+    }
+    let changed = connection
+        .execute(
+            "UPDATE patron_categories SET registration_waits = ?2, row_version = row_version + 1
+             WHERE id = ?1",
+            params![category.0, waits],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(PatronRefusal::UnknownCategory));
+    }
+    Ok(PatronOutput::CategoryChanged(Some(category)))
+}
+
+/// Marks or unmarks a branch who enrols on the OPAC may choose.
+pub(crate) fn offer_branch(
+    connection: &Connection,
+    branch: BranchId,
+    offered: bool,
+) -> Result<(), StoreError> {
+    connection.execute(
+        "UPDATE branches SET registration_offered = ?2 WHERE id = ?1",
+        params![branch.0, offered],
+    )?;
+    Ok(())
+}
+
+/// The branches marked; none marked, any may be chosen.
+pub(crate) fn branches_marked(
+    connection: &Connection,
+) -> rusqlite::Result<std::collections::BTreeSet<BranchId>> {
+    connection
+        .prepare_cached("SELECT id FROM branches WHERE registration_offered = 1")?
+        .query_map([], |row| Ok(BranchId(row.get(0)?)))?
+        .collect()
+}
+
+/// The category marked, if any.
+fn category_marked(connection: &Connection) -> rusqlite::Result<Option<PatronCategoryId>> {
+    connection
+        .query_row_cached(
+            "SELECT id FROM patron_categories WHERE registration_waits = 1",
+            [],
+            |row| Ok(PatronCategoryId(row.get(0)?)),
+        )
+        .optional()
+}
+
 impl ElzevirStore {
     /// The waiting category and the branches offered, by name (item 35); the error names
     /// what is not found.
@@ -304,6 +394,32 @@ impl ElzevirStore {
 }
 
 impl SelfRegistrations for ElzevirStore {
+    fn waiting_category(&self) -> Result<Option<PatronCategoryId>, PatronAccountError> {
+        self.readers()
+            .read(category_marked)
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
+    fn marked(&self) -> Result<Option<RegistrationOffer>, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                let Some(category) = category_marked(c)? else {
+                    return Ok(None);
+                };
+                let branches = c
+                    .prepare_cached(
+                        "SELECT id, name FROM branches
+                         WHERE registration_offered = 1
+                            OR NOT EXISTS (SELECT 1 FROM branches WHERE registration_offered = 1)
+                         ORDER BY name",
+                    )?
+                    .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(Some(RegistrationOffer { category, branches }))
+            })
+            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+    }
+
     fn register(
         &self,
         registration: SelfRegistration,

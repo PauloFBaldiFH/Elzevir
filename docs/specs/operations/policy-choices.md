@@ -726,8 +726,7 @@
     - **One History.** Both rows are changed by the same commands and show in
       the History of the choices page.
     - Password recovery and list sharing followed in item 89.
-      Self-registration followed in item 90, except the names of its category
-      and branches.
+      Self-registration followed in item 90.
 37. **The money of a lost Item, in the group "Debt and fines"** (evolution
     roadmap item `W2-28`, eighth group). Migration 304 adds four columns,
     empty at first: `circulation.debt.charge_lost_items` (Koha:
@@ -1359,9 +1358,11 @@
     keys in `[opac]` go on giving the value while nothing is saved. The first
     needs the category new patrons wait in, the second the address of the
     OPAC and the mail server, and the page says what is missing, as in item
-    89. The days hold from the next daily run, which reads the choice. The
-    switch from Koha saves the three, and writes the names of the category
-    and of the branches in the file ([patron
+    89. The days hold from the next daily run, which reads the choice.
+    Migration 431 adds the mark of that category to `patron_categories` and
+    the mark of the branches offered to `branches`: they are marks of those
+    registers, not choices, because each names a row of the register. The
+    switch from Koha saves the three choices and the marks ([patron
     account](../opac/patron-account.md), items 35, 41 and 45).
 109. **Exceptions for a branch or a patron category** (evolution roadmap item
     `R-03`, fifth part; ADR 0021, item 5). A choice whose registry entry

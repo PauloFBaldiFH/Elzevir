@@ -1002,6 +1002,8 @@ pub struct CategoryLine {
     pub long_overdue_spared: bool,
     /// Whether its patrons may pick a hold up where the title is on the shelf.
     pub shelf_pickup_allowed: bool,
+    /// Whether new patrons who enrol themselves on the OPAC wait here.
+    pub registration_waits: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.
