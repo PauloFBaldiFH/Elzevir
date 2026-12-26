@@ -4111,6 +4111,70 @@ const SAVINGS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.account.self_registration`.
+const SELF_REGISTRATION: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.self_registration",
+    domain: ChoiceDomain::Opac,
+    column: "self_registration",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistration"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-self-registration",
+    search_words: "choice-self-registration-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.self_registration_verify`.
+const SELF_REGISTRATION_VERIFY: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.self_registration_verify",
+    domain: ChoiceDomain::Opac,
+    column: "self_registration_verify",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistrationVerifyByEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-self-registration-verify",
+    search_words: "choice-self-registration-verify-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.self_registration_waiting_days`.
+const SELF_REGISTRATION_WAITING_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.self_registration_waiting_days",
+    domain: ChoiceDomain::Opac,
+    column: "self_registration_waiting_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistrationExpireTemporaryAccountsDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-self-registration-waiting-days",
+    search_words: "choice-self-registration-waiting-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.sign_in_with`.
 const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
     key: "opac.account.sign_in_with",
@@ -5057,6 +5121,12 @@ pub enum ChoiceKey {
     Renewals,
     /// `opac.account.savings`.
     Savings,
+    /// `opac.account.self_registration`.
+    SelfRegistration,
+    /// `opac.account.self_registration_verify`.
+    SelfRegistrationVerify,
+    /// `opac.account.self_registration_waiting_days`.
+    SelfRegistrationWaitingDays,
     /// `opac.account.sign_in_with`.
     SignInWith,
     /// `opac.account.virtual_card`.
@@ -5113,7 +5183,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 198] = [
+    pub const ALL: [Self; 201] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5286,6 +5356,9 @@ impl ChoiceKey {
         Self::PatronDetails,
         Self::Renewals,
         Self::Savings,
+        Self::SelfRegistration,
+        Self::SelfRegistrationVerify,
+        Self::SelfRegistrationWaitingDays,
         Self::SignInWith,
         Self::VirtualCard,
         Self::VirtualCardCode,
@@ -5493,6 +5566,9 @@ impl ChoiceKey {
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Renewals => &RENEWALS,
             Self::Savings => &SAVINGS,
+            Self::SelfRegistration => &SELF_REGISTRATION,
+            Self::SelfRegistrationVerify => &SELF_REGISTRATION_VERIFY,
+            Self::SelfRegistrationWaitingDays => &SELF_REGISTRATION_WAITING_DAYS,
             Self::SignInWith => &SIGN_IN_WITH,
             Self::VirtualCard => &VIRTUAL_CARD,
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,

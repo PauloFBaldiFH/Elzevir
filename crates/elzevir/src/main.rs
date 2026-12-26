@@ -912,9 +912,9 @@ impl OpacExtras {
         let Some((names, mail)) = self.registration else {
             return Ok(state);
         };
-        let offer = store
-            .registration_offer(&names.category, &names.branches)
-            .map_err(|e| format!("opac: {e}"))?;
+        let Some(offer) = registration_offer(store, &names)? else {
+            return Ok(state);
+        };
         let verify = mail.zip(names.verify.as_deref()).map(|(mail, address)| {
             (
                 Arc::new(mail) as Arc<dyn elzevir_app::notices::MailNow>,
@@ -922,6 +922,20 @@ impl OpacExtras {
             )
         });
         Ok(state.with_self_registration(Arc::clone(store) as _, offer, verify))
+    }
+}
+
+/// Where the file says new patrons go. A name that is not a category or a branch stops the
+/// server while the file turns self-registration on (docs/specs/opac/patron-account.md,
+/// item 35); otherwise it is as if the file had no name.
+fn registration_offer(
+    store: &ElzevirStore,
+    names: &opac_config::SelfRegistrationNames,
+) -> Result<Option<elzevir_app::self_registration::RegistrationOffer>, String> {
+    match store.registration_offer(&names.category, &names.branches) {
+        Ok(offer) => Ok(Some(offer)),
+        Err(reason) if names.on => Err(format!("opac: {reason}")),
+        Err(_) => Ok(None),
     }
 }
 
@@ -1381,9 +1395,9 @@ struct Background {
     phone: Vec<notice_phone::Channel>,
     /// The country and area code the numbers patrons share with the bot are read with.
     numbers: elzevir_domain::mobile_number::NumberDefaults,
-    /// The waiting category of self-registration, by name, and its days
-    /// (docs/specs/opac/patron-account.md, item 45).
-    waiting: Option<(String, u32)>,
+    /// Where self-registration puts new patrons, by name
+    /// (docs/specs/opac/patron-account.md, item 35).
+    registration: Option<opac_config::SelfRegistrationNames>,
     /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
     covers: covers_config::CoverSettings,
     /// Whether the late run's new expected issue takes the late one's note
@@ -1400,20 +1414,14 @@ impl From<&config::Loaded> for Background {
             long_overdue: loaded.long_overdue.clone(),
             policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
-                registration_requests: loaded
-                    .self_registration
-                    .as_ref()
-                    .is_some_and(|names| names.verify.is_some()),
+                // Requests past their time go even after the library stops taking them.
+                registration_requests: true,
                 ..loaded.retention
             },
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
             numbers: loaded.numbers.clone(),
-            waiting: loaded.self_registration.as_ref().and_then(|names| {
-                names
-                    .waiting_days
-                    .map(|days| (names.category.clone(), days))
-            }),
+            registration: loaded.self_registration.clone(),
             covers: loaded.covers.clone(),
             carry_notes: loaded.carry_notes,
             import_retention: loaded.import_retention,
@@ -1429,22 +1437,16 @@ impl Background {
         language: &str,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Arc<task_works::Works>, String> {
-        let mut retention = self.retention;
-        if let Some((category, days)) = &self.waiting {
-            let category = store
-                .registration_offer(category, &[])
-                .map_err(|e| format!("opac: {e}"))?
-                .category;
-            retention.waiting = Some(elzevir_app::patrons::WaitingPatrons {
-                category,
-                days: *days,
-            });
-        }
+        let waiting = match &self.registration {
+            Some(names) => registration_offer(store, names)?.map(|offer| offer.category),
+            None => None,
+        };
         let settings = task_works::WorkSettings {
             time_zone: self.time_zone.clone(),
             phone: !self.phone.is_empty(),
             long_overdue: self.long_overdue.clone(),
-            retention,
+            retention: self.retention,
+            waiting,
             policy_published: self.policy_published,
             numbering: elzevir_web::late_numbering(&language_bundle(language)?),
             carry_notes: self.carry_notes,

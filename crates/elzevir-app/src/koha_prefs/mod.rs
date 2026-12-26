@@ -626,31 +626,16 @@ fn self_registration(values: &mut Values, dump: &PrefsDump, opac: &mut Opac) {
         .filter(|code| !code.is_empty())
         .filter_map(|code| named(dump.branches.as_ref(), code, opac))
         .collect();
-    // Verifying needs the mail server, which Koha's preferences do not hold: the patron
-    // must not exist unverified meanwhile.
-    let verify = is_on(values.get("PatronSelfRegistrationVerifyByEmail"));
-    values.place("PatronSelfRegistration");
+    // The rest are choices the switch saves. Verifying needs the mail server, which Koha's
+    // preferences do not hold: until it is set, the OPAC offers no registration.
+    opac.mail |= is_on(values.get("PatronSelfRegistrationVerifyByEmail"));
     values.place("PatronSelfRegistrationDefaultCategory");
-    opac.settings
-        .push(("self_registration", Setting::Boolean(!verify)));
     opac.settings
         .push(("self_registration_category", Setting::Text(category)));
     if !branches.is_empty() {
         values.place("PatronSelfRegistrationLibraryList");
         opac.settings
             .push(("self_registration_branches", Setting::Texts(branches)));
-    }
-    if verify {
-        values.place("PatronSelfRegistrationVerifyByEmail");
-        opac.settings
-            .push(("self_registration_verify", Setting::Boolean(true)));
-        opac.mail = true;
-    }
-    let delay = values.get("PatronSelfRegistrationExpireTemporaryAccountsDelay");
-    if let Some(days) = delay.trim().parse::<u32>().ok().filter(|days| *days > 0) {
-        values.place("PatronSelfRegistrationExpireTemporaryAccountsDelay");
-        let days = Setting::Integer(i64::from(days));
-        opac.settings.push(("self_registration_waiting_days", days));
     }
 }
 
@@ -985,8 +970,8 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let opac = opac(&mut values, dump);
     if !opac.settings.is_empty() {
         let note = opac.mail.then_some(
-            "Koha sent e-mail for these. Set the mail server of [notices.email], then \
-             turn self_registration on if it is here.",
+            "Koha sent e-mail for these. They work once the mail server of [notices.email] \
+             is set.",
         );
         sections.push(Section {
             name: "opac",
@@ -2902,6 +2887,7 @@ mod tests {
 
     #[test]
     fn self_registration_names_koha_codes() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
         let mut dump = preferences(&[
             ("PatronSelfRegistration", "1"),
             ("PatronSelfRegistrationDefaultCategory", "temp"),
@@ -2913,13 +2899,24 @@ mod tests {
         dump.branches = Some(names(&[("cpl", "Centerville"), ("mpl", "Midway")]));
         let config = prefs_config(&dump);
         let expected = table(
-            "self_registration = true\nself_registration_category = \"Waiting\"\n\
-             self_registration_branches = [\"Centerville\", \"Midway\"]\n\
-             self_registration_waiting_days = 30",
+            "self_registration_category = \"Waiting\"\n\
+             self_registration_branches = [\"Centerville\", \"Midway\"]",
         );
         assert_eq!(table(&config.toml)["opac"], expected.into());
         assert!(!config.report.opac_to_review && !config.report.opac_codes);
-        assert_eq!(config.report.placed.len(), 4, "the address is not needed");
+        assert_eq!(config.report.placed.len(), 2, "the address is not needed");
+        for saved in [
+            (
+                Choice(ChoiceKey::SelfRegistration),
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                Choice(ChoiceKey::SelfRegistrationWaitingDays),
+                ChoiceValue::WholeNumber(30),
+            ),
+        ] {
+            assert!(config.report.policy_choices.contains(&saved), "{saved:?}");
+        }
         assert_eq!(
             table(&config.toml)["koha_legacy"]["OPACBaseURL"],
             "https://opac.example.org/".into()

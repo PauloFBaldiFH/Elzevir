@@ -1660,6 +1660,10 @@ const MIGRATIONS: &[&str] = &[
     // 427: whether holds go between branches kept apart (policy-choices.md, item 107), a column
     // added by `circulation_columns::add_other_branch_holds_column`.
     "",
+    // 428: whether people create their own accounts, with the e-mail verified first, and how
+    // long they may wait (item 90 of the same), columns added by
+    // `circulation_columns::add_self_registration_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2019,6 +2023,9 @@ const OWN_SEARCHES_VERSION: i64 = 424;
 const PASSWORD_RESET_VERSION: i64 = 425;
 /// The migration of the end of a period (W6-01).
 const COURSE_END_VERSION: i64 = 426;
+
+/// The migration that adds the choices of accounts people create themselves.
+const SELF_REGISTRATION_VERSION: i64 = 428;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2525,6 +2532,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PASSWORD_RESET_VERSION {
         crate::circulation_columns::add_password_reset_columns(connection)?;
+    }
+    if version == SELF_REGISTRATION_VERSION {
+        crate::circulation_columns::add_self_registration_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

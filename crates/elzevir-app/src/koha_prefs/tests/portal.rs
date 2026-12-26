@@ -5,7 +5,7 @@ use super::*;
 use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
 
 #[test]
-fn e_mail_options_are_written_turned_off() {
+fn what_needs_e_mail_is_saved_and_the_file_has_its_address() {
     let mut dump = preferences(&[
         ("OpacResetPassword", "1"),
         ("PatronSelfRegistration", "1"),
@@ -16,10 +16,8 @@ fn e_mail_options_are_written_turned_off() {
     ]);
     dump.categories = Some(names(&[("temp", "Waiting")]));
     let config = prefs_config(&dump);
-    let expected = table(
-        "address = \"https://opac.example.org\"\nself_registration = false\nself_registration_category = \"Waiting\"\n\
-         self_registration_verify = true",
-    );
+    let expected =
+        table("address = \"https://opac.example.org\"\nself_registration_category = \"Waiting\"");
     let toml = table(&config.toml);
     assert_eq!(toml["opac"], expected.into());
     assert_eq!(
@@ -28,8 +26,14 @@ fn e_mail_options_are_written_turned_off() {
     );
     assert!(config.toml.contains("# Koha sent e-mail for these."));
     assert!(config.report.opac_to_review);
-    let reset = (Choice(ChoiceKey::PasswordReset), ChoiceValue::Boolean(true));
-    assert!(config.report.policy_choices.contains(&reset));
+    for choice in [
+        ChoiceKey::PasswordReset,
+        ChoiceKey::SelfRegistration,
+        ChoiceKey::SelfRegistrationVerify,
+    ] {
+        let saved = (Choice(choice), ChoiceValue::Boolean(true));
+        assert!(config.report.policy_choices.contains(&saved), "{choice:?}");
+    }
     let opac_base_url = config
         .report
         .placed
@@ -109,7 +113,10 @@ fn self_registration_without_a_known_category_is_reviewed() {
     let config = prefs_config(&dump);
     let toml = table(&config.toml);
     assert!(!toml.contains_key("opac"));
-    assert_eq!(toml["koha_legacy"]["PatronSelfRegistration"], "1".into());
+    assert_eq!(
+        toml["koha_legacy"]["PatronSelfRegistrationDefaultCategory"],
+        "TEMP".into()
+    );
     // Without the tables, Koha's codes are written, for the library to rename.
     let config = prefs_config(&preferences(&on));
     let opac = &table(&config.toml)["opac"];

@@ -309,6 +309,124 @@ fn a_person_creates_an_account_and_signs_in_with_the_card_number() {
     assert_eq!(told(data.path()).as_deref(), Some("WELCOME"));
 }
 
+/// Saves the library's choices, as Administration does.
+fn choose(
+    data: &Path,
+    choices: &[(
+        elzevir_app::circulation_settings::ChoiceKey,
+        elzevir_app::circulation_settings::ChoiceValue,
+    )],
+) {
+    use elzevir_app::circulation_settings::{Choice, CirculationSettingsCommand};
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let values = choices
+        .iter()
+        .map(|(key, value)| (Choice(*key), value.clone()))
+        .collect();
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha { values }),
+    );
+    store.shutdown().unwrap();
+}
+
+/// The library's choices decide over the file, which only says where new patrons go; a
+/// library that verifies the e-mail and cannot send it offers nothing (items 35 and 41).
+#[test]
+fn the_choices_open_and_close_registration_over_the_file() {
+    use elzevir_app::circulation_settings::{ChoiceKey, ChoiceValue};
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let yes = ChoiceValue::Boolean(true);
+    let no = ChoiceValue::Boolean(false);
+    let named = "[opac]\nself_registration_category = \"Visitante\"\n";
+    let on = "[opac]\nself_registration = true\nself_registration_category = \"Visitante\"\n";
+    let offered = |file: &str| {
+        std::fs::write(data.path().join("elzevir.toml"), file).unwrap();
+        let (_server, address) = start(data.path());
+        let form = request(address, "GET", "/conta/cadastro", "", "");
+        let sign_in = request(address, "GET", "/conta/entrar", "", "");
+        let on = form.starts_with("HTTP/1.0 200 ");
+        assert_eq!(
+            sign_in.contains("href=\"/conta/cadastro\""),
+            on,
+            "{sign_in}"
+        );
+        on
+    };
+    assert!(!offered(named), "off until the library turns it on");
+    choose(data.path(), &[(ChoiceKey::SelfRegistration, yes.clone())]);
+    assert!(offered(named));
+    assert!(!offered(""), "no category to wait in");
+    assert!(
+        !offered("[opac]\nself_registration_category = \"Ninguem\"\n"),
+        "a name that is no category, not turned on in the file, stops nothing"
+    );
+    choose(data.path(), &[(ChoiceKey::SelfRegistrationVerify, yes)]);
+    assert!(!offered(named), "nobody enters unverified");
+    choose(
+        data.path(),
+        &[
+            (ChoiceKey::SelfRegistrationVerify, no.clone()),
+            (ChoiceKey::SelfRegistration, no),
+        ],
+    );
+    assert!(!offered(on), "the choice stands over the file");
+}
+
+/// The days a registration may wait are the library's choice, read by the daily run
+/// (item 45); zero keeps everyone.
+#[test]
+fn who_waits_past_the_days_chosen_is_anonymized_by_the_daily_run() {
+    use elzevir_app::circulation_settings::{ChoiceKey, ChoiceValue};
+    let anonymized = |days: u32| {
+        let data = tempfile::tempdir().unwrap();
+        library(data.path());
+        choose(
+            data.path(),
+            &[(
+                ChoiceKey::SelfRegistrationWaitingDays,
+                ChoiceValue::WholeNumber(days),
+            )],
+        );
+        std::fs::write(
+            data.path().join("elzevir.toml"),
+            "[opac]\nself_registration_category = \"Visitante\"\n",
+        )
+        .unwrap();
+        let connection = Connection::open(data.path().join("elzevir.db")).unwrap();
+        let moved = connection
+            .execute(
+                "UPDATE patrons SET enrolled = '2020-01-01', category_id =
+                   (SELECT id FROM patron_categories WHERE name = 'Visitante')",
+                [],
+            )
+            .unwrap();
+        assert_eq!(moved, 1);
+        let (_server, _address) = start(data.path());
+        for _ in 0..200 {
+            if logged(data.path(), "patrons.retention_applied") {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        connection
+            .query_row(
+                "SELECT count(*) FROM patrons WHERE anonymized_at IS NOT NULL",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(anonymized(0), 0);
+    assert_eq!(anonymized(30), 1);
+}
+
 #[test]
 fn a_category_that_does_not_exist_stops_the_server() {
     let data = tempfile::tempdir().unwrap();

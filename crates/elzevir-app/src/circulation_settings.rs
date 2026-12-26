@@ -816,6 +816,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::PasswordReset => boolean(policies.opac.password_reset()),
         ChoiceKey::ListSharing => boolean(policies.opac.list_sharing()),
+        ChoiceKey::SelfRegistration => boolean(policies.opac.self_registration()),
+        ChoiceKey::SelfRegistrationVerify => boolean(policies.opac.self_registration_verify()),
+        ChoiceKey::SelfRegistrationWaitingDays => {
+            whole(policies.opac.self_registration_waiting_days())
+        }
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),

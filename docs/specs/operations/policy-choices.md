@@ -726,8 +726,8 @@
     - **One History.** Both rows are changed by the same commands and show in
       the History of the choices page.
     - Password recovery and list sharing followed in item 89.
-      Self-registration stays in the file: it needs names of registries that
-      the server checks when it starts.
+      Self-registration followed in item 90, except the names of its category
+      and branches.
 37. **The money of a lost Item, in the group "Debt and fines"** (evolution
     roadmap item `W2-28`, eighth group). Migration 304 adds four columns,
     empty at first: `circulation.debt.charge_lost_items` (Koha:
@@ -1338,7 +1338,6 @@
     the file, nothing of it comes in the switch from Koha, and it has no
     preview: it changes what a list says, and no loan or Item. Its effect is in
     [course reserves](../circulation/course-reserves.md), item 26a.
-
 107. **Holds between branches kept apart, in the same group** (evolution
     roadmap item `R-03`, fourth part). Migration 427 adds a column to
     `circulation_settings`, empty at first:
@@ -1349,6 +1348,21 @@
     switch from Koha. Its effect is in
     [which branch supplies the rule](../circulation/branch-rules.md), item 11,
     where that other choice also keeps lending to each branch.
+108. **Accounts people create themselves, in the group "Patron account"**
+    (evolution roadmap item `W4-18`, group 1). Migration 428 adds three
+    columns to `opac_account_settings`, empty at first:
+    `opac.account.self_registration` (Koha: `PatronSelfRegistration`, no),
+    `opac.account.self_registration_verify` (Koha:
+    `PatronSelfRegistrationVerifyByEmail`, no) and
+    `opac.account.self_registration_waiting_days` (Koha:
+    `PatronSelfRegistrationExpireTemporaryAccountsDelay`, `0`, never). Their
+    keys in `[opac]` go on giving the value while nothing is saved. The first
+    needs the category new patrons wait in, the second the address of the
+    OPAC and the mail server, and the page says what is missing, as in item
+    89. The days hold from the next daily run, which reads the choice. The
+    switch from Koha saves the three, and writes the names of the category
+    and of the branches in the file ([patron
+    account](../opac/patron-account.md), items 35, 41 and 45).
 
 ## 2. Koha origins
 

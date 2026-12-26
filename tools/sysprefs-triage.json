@@ -2771,9 +2771,8 @@
       "nota": "One patron form serves the desk and the portal: a patron may not empty a field BorrowerMandatoryField gives. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfRegistration": {
-      "destino": "config",
-      "campo": "[opac] self_registration",
-      "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
+      "destino": "escolha",
+      "nota": "`opac.account.self_registration` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 35), set under Administration > Policy choices; the switch saves the value Koha had. It works only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha."
     },
     "PatronSelfRegistrationAgeRestriction": {
       "destino": "escolha",
@@ -2807,9 +2806,8 @@
       "nota": "A registration equal to another by name and birth is refused (patron-account.md, item 37). Families share an e-mail, so refusing a repeated one is a choice, and comes with the registration form of the library."
     },
     "PatronSelfRegistrationExpireTemporaryAccountsDelay": {
-      "destino": "config",
-      "campo": "[opac] self_registration_waiting_days",
-      "nota": "Waiting patrons are anonymized; Koha deletes them, and only when its cron passes --del-exp-selfreg. See docs/specs/opac/patron-account.md, item 45."
+      "destino": "escolha",
+      "nota": "`opac.account.self_registration_waiting_days` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 45), set under Administration > Policy choices; the switch saves the value Koha had. Waiting patrons are anonymized; Koha deletes them, and only when its cron passes --del-exp-selfreg."
     },
     "PatronSelfRegistrationLibraryList": {
       "destino": "config",
@@ -2821,9 +2819,8 @@
       "nota": "The answer shows the card number and the sign-in form, and the patron types the password (patron-account.md, item 39). Filling it in would leave the password in the page of a shared computer."
     },
     "PatronSelfRegistrationVerifyByEmail": {
-      "destino": "config",
-      "campo": "[opac] self_registration_verify",
-      "nota": "Needs the mail server of [notices.email], so self_registration is written turned off. See docs/specs/opac/patron-account.md, item 41."
+      "destino": "escolha",
+      "nota": "`opac.account.self_registration_verify` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 41), set under Administration > Policy choices; the switch saves the value Koha had. Until the mail server of [notices.email] is set, the OPAC offers no registration."
     },
     "PatronsPerPage": {
       "destino": "interface",

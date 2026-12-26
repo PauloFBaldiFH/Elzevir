@@ -1,3 +1,5 @@
+-- Undo migration 428 (accounts people create themselves: the columns go with
+-- `opac_account_settings`, below).
 -- Undo migration 427 (holds between branches kept apart).
 ALTER TABLE circulation_settings DROP COLUMN hold_other_branches;
 -- Undo migration 426 (the end of a period of a course).
