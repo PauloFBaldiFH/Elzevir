@@ -1,0 +1,16 @@
+{
+  "version": 2, "entity": "course_item",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {"summary": {
+    "groups": [{"field": "period.course"}, {"field": "period.term"}, {"field": "period.first_day"}],
+    "measures": [{"of": {"count": "item.id"}}, {"of": {"sum": "loan_count"}}],
+    "totals": true
+  }},
+  "filter": {"all": [
+    {"where": {"field": "period.first_day", "is": {"at_least": {"question": "from"}}}},
+    {"where": {"field": "period.first_day", "is": {"at_most": {"question": "to"}}}}
+  ]}
+}

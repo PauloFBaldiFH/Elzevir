@@ -479,6 +479,27 @@ async fn the_other_pages_say_nothing_of_offline_desks_that_are_off() {
     }
 }
 
+/// The Report Studio offers the kinds of row and the ready reports of the courses only while the
+/// module is on (docs/specs/operations/reports.md, "Courses in a report").
+#[tokio::test(flavor = "multi_thread")]
+async fn the_studio_says_nothing_of_courses_that_are_off() {
+    let site = site().await;
+    let pages = [
+        ("/equipe/relatorios/estudio/blocos", "course_"),
+        ("/equipe/relatorios/estudio/blocos", "\"courses\""),
+        ("/equipe/relatorios/estudio/modelos", "course-items"),
+        ("/equipe/relatorios/estudio/sql", "course_period"),
+    ];
+    for on in [false, true] {
+        site.modules.set(Module::CourseReserves, on);
+        for (page, mark) in pages {
+            let answer = site.get(page).await;
+            assert_eq!(answer.status, StatusCode::OK, "{page}");
+            assert_eq!(answer.body.contains(mark), on, "{mark} in {page}");
+        }
+    }
+}
+
 /// What only the repository puts in a page.
 const MARKS: [&str; 6] = [
     "/repository",

@@ -330,6 +330,32 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
     ),
+    ("course_offerings", "row_version", "edit control"),
+    (
+        "course_offerings",
+        "staff_note",
+        "what the staff wrote about the period, in free words",
+    ),
+    (
+        "course_offerings",
+        "public_note",
+        "what the public reads with the list, in free words",
+    ),
+    (
+        "course_entries",
+        "had_record",
+        "whether a record was deleted, which the page of the list says",
+    ),
+    (
+        "course_entries",
+        "staff_note",
+        "what the staff wrote about the title, in free words",
+    ),
+    (
+        "course_entries",
+        "public_note",
+        "what the public reads with the title, in free words",
+    ),
     ("patrons", "cpf", "shown one at a time, each time noted"),
     ("patrons", "password_hash", "a secret"),
     (
@@ -648,7 +674,7 @@ const KEPT_NUMBERS: [(&str, &str); 8] = [
 ];
 
 /// Links that are in another table, with its column.
-const OF_ANOTHER: [(&str, &str, &str); 5] = [
+const OF_ANOTHER: [(&str, &str, &str); 6] = [
     (
         "coalesce((SELECT l.patron_id FROM loans l WHERE l.id = loan_renewals.loan_id), \
          (SELECT r.patron_id FROM returned_loans r WHERE r.item_id = loan_renewals.item_id \
@@ -677,6 +703,12 @@ const OF_ANOTHER: [(&str, &str, &str); 5] = [
          WHERE o.suggestion_id = suggestions.id)",
         "order_line_suggestions",
         "line_id",
+    ),
+    (
+        "coalesce(work_id, (SELECT n.work_id FROM instances n \
+         WHERE n.id = course_entries.instance_id))",
+        "instances",
+        "work_id",
     ),
 ];
 

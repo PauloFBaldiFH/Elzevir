@@ -104,7 +104,7 @@ const SAMPLE: &str =
                 UNION SELECT 'cataloguing' UNION SELECT 'holds'
                 UNION SELECT 'circulation_back_office' UNION SELECT 'receive_issues'
                 UNION SELECT 'funds' UNION SELECT 'orders'
-                UNION SELECT 'purchase_suggestions');
+                UNION SELECT 'purchase_suggestions' UNION SELECT 'course_reserves');
          INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (9, 1), (9, 2);
          INSERT INTO patrons (id, cardnumber, surname, first_name, phone, branch_id, category_id,
                               enrolled, expires) VALUES

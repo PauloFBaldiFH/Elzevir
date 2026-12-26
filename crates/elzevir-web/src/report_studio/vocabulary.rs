@@ -211,7 +211,7 @@ fn write(
 ) -> Result<Value, ReportError> {
     let mut offered = Vec::new();
     let open: Vec<_> = (EntityId::ALL.into_iter())
-        .filter(|id| opens(*id, permissions))
+        .filter(|id| opens(*id, permissions, modules))
         .collect();
     let order: Vec<_> = open.iter().map(|id| id.entity().name).collect();
     let entities: Map<_, _> = (open.into_iter())
@@ -285,11 +285,16 @@ fn numbered(t: &I18n, key: &str, places: &[&str]) -> String {
     t.get_texts(key, &places)
 }
 
-/// Whether the account can read rows of this entity. One that is closed to it is not offered,
-/// nor what leads there.
-pub(super) fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
+/// Whether the account can read rows of this entity, and the library has the module it belongs
+/// to. One that is closed to it is not offered, nor what leads there.
+pub(super) fn opens(
+    id: EntityId,
+    permissions: &BTreeSet<Permission>,
+    modules: &ModuleSwitches,
+) -> bool {
     let needs = id.entity().needs;
-    needs.is_empty() || needs.iter().any(|needed| permissions.contains(needed))
+    id.module().is_none_or(|module| modules.is_on(module))
+        && (needs.is_empty() || needs.iter().any(|needed| permissions.contains(needed)))
 }
 
 /// Whether the account can read this field, and the library has the module it belongs to.
@@ -333,7 +338,7 @@ fn entity(
         })
         .collect();
     let relations: Vec<_> = (entity.relations.iter())
-        .filter(|relation| opens(relation.target, permissions))
+        .filter(|relation| opens(relation.target, permissions, modules))
         .map(|relation| {
             json!({
                 "name": relation.name,
@@ -344,7 +349,7 @@ fn entity(
         })
         .collect();
     let many: Vec<_> = (entity.many.iter())
-        .filter(|many| opens(many.target, permissions))
+        .filter(|many| opens(many.target, permissions, modules))
         .map(|many| json!({"name": many.name, "label": t.get(many.label), "target": many.target}))
         .collect();
     json!({

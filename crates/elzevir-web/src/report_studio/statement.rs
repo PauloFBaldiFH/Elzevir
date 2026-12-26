@@ -102,16 +102,20 @@ impl Shown {
     pub(super) fn answer(
         self,
         status: StatusCode,
-        t: &I18n,
+        state: &AppState,
         session: &ActiveSession,
         account: &StaffAccount,
     ) -> Response {
+        let t = &state.inner.i18n;
+        let modules = state.module_switches();
         let number = |key, n: i64| t.get_texts(key, &[("revision", &n.to_string())]);
-        let published = published(Access {
+        let mut published = published(Access {
             branches: &[],
             permissions: &account.permissions.iter().copied().collect(),
             funds: &[],
         });
+        // The page names nothing of a module that is off, and a statement that reads it runs.
+        published.retain(|one| (one.entity.module()).is_none_or(|module| modules.is_on(module)));
         let action = if self.id == 0 {
             format!("{STUDIO}/sql")
         } else {
@@ -202,7 +206,7 @@ async fn blank(State(state): State<AppState>, headers: HeaderMap) -> Response {
         query: Query::plain(FIRST),
         ..Shown::default()
     };
-    shown.answer(StatusCode::OK, &state.inner.i18n, &session, &account)
+    shown.answer(StatusCode::OK, &state, &session, &account)
 }
 
 #[derive(Deserialize)]
@@ -253,7 +257,7 @@ async fn open(
         saved: opening.saved && source.is_none(),
         ..Shown::default()
     };
-    shown.answer(StatusCode::OK, &state.inner.i18n, &session, &account)
+    shown.answer(StatusCode::OK, &state, &session, &account)
 }
 
 async fn new(state: State<AppState>, headers: HeaderMap, form: Form<Typed>) -> Response {
@@ -312,7 +316,7 @@ async fn act(
     if let Err(wrong) = shown.query.check() {
         let t = &state.inner.i18n;
         shown.refusal = Some(asks::mistake(t, &wrong));
-        return shown.answer(StatusCode::UNPROCESSABLE_ENTITY, t, &session, &account);
+        return shown.answer(StatusCode::UNPROCESSABLE_ENTITY, &state, &session, &account);
     }
     let format = field("format").filter(|format| !format.is_empty());
     if format == Some("save") || number("over").is_some() {
@@ -377,7 +381,7 @@ async fn save(
         Refusal::Newer(revision) => Some(revision),
         _ => None,
     };
-    shown.answer(refusal.status(), t, session, account)
+    shown.answer(refusal.status(), state, session, account)
 }
 
 async fn run(
@@ -402,13 +406,13 @@ async fn run(
     };
     if !questions.is_empty() && values(typed, "asked").next().is_none() {
         shown.answering = questions.shown(t, typed, &[], true);
-        return shown.answer(StatusCode::OK, t, session, account);
+        return shown.answer(StatusCode::OK, state, session, account);
     }
     let answers = match questions.read(t, typed) {
         Ok(answers) => answers,
         Err(mistakes) => {
             shown.answering = questions.shown(t, typed, &mistakes, true);
-            return shown.answer(StatusCode::UNPROCESSABLE_ENTITY, t, session, account);
+            return shown.answer(StatusCode::UNPROCESSABLE_ENTITY, state, session, account);
         }
     };
     shown.answering = questions.shown(t, typed, &[], false);
@@ -469,7 +473,7 @@ async fn run(
                 .collect();
                 let csv = running.can_export.then(|| csv_options(t, typed));
                 shown.result = Some(running.report.shown(t, view, page, again, csv));
-                return shown.answer(StatusCode::OK, t, session, account);
+                return shown.answer(StatusCode::OK, state, session, account);
             }
             Err(stopped) => {
                 let words = stopped.words(t);
@@ -485,7 +489,7 @@ async fn run(
         }
     }
     shown.refusal = Some(words);
-    shown.answer(status, t, session, account)
+    shown.answer(status, state, session, account)
 }
 
 /// The line and the column of a byte of the statement, from 1, and how many places the caret of

@@ -71,8 +71,9 @@ impl ReportShelf for Shelf<'_> {
         let received = received
             .into_iter()
             .map(|(id, name, revision)| self.entry(ReportId::Received { id, revision }, name));
-        let ready =
-            (READY.iter()).map(|one| self.entry(ReportId::Ready(one), self.t.get(one.title)));
+        let ready = (READY.iter())
+            .filter(|one| (one.group.module()).is_none_or(|module| self.modules.is_on(module)))
+            .map(|one| self.entry(ReportId::Ready(one), self.t.get(one.title)));
         Ok(own.chain(received).chain(ready).collect())
     }
 
@@ -90,6 +91,10 @@ impl ReportShelf for Shelf<'_> {
             }
         };
         draft.map(|draft| self.look_at(&draft)).transpose()
+    }
+
+    fn has(&self, id: EntityId) -> bool {
+        (id.module()).is_none_or(|module| self.modules.is_on(module))
     }
 
     fn rows(&self, id: EntityId) -> Result<ReportRows, ReportError> {
@@ -120,11 +125,11 @@ impl ReportShelf for Shelf<'_> {
             rows: t.get(entity.label),
             fields,
             leads_to: (entity.relations.iter())
-                .filter(|one| vocabulary::opens(one.target, may))
+                .filter(|one| vocabulary::opens(one.target, may, &self.modules))
                 .map(|one| link(one.name, one.label, one.target))
                 .collect(),
             lists: (entity.many.iter())
-                .filter(|one| vocabulary::opens(one.target, may))
+                .filter(|one| vocabulary::opens(one.target, may, &self.modules))
                 .map(|one| link(one.name, one.label, one.target))
                 .collect(),
         })
