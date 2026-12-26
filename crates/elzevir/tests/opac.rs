@@ -15,14 +15,15 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate, ItemData, ItemNotes, ItemStatus,
-    NewItem,
+    CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
+    ItemNotes, ItemStatus, NewIdentifier, NewInstance, NewItem, NewRecord, RecordItems,
 };
-use elzevir_app::commands::WriteCommand;
+use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{RecordFormat, export_record};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Limits, MarcReader};
 use elzevir_search::TantivyIndex;
 use elzevir_store::ElzevirStore;
@@ -172,6 +173,115 @@ fn search_then_record_then_a_new_item_shows_up() {
     );
     assert!(after.contains("310.62 P94 ex.9"));
     assert!(after.contains("Lost"));
+}
+
+/// docs/specs/opac/search-and-record.md, item 1a.
+#[test]
+fn an_isbn_alone_opens_the_only_record_that_has_it() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let mut records = Vec::new();
+    for title in [
+        "Livro inventado",
+        "Volume um",
+        "Volume dois",
+        "Livro escondido",
+    ] {
+        let isbn = match title {
+            "Livro inventado" => "0-8044-2957-X",
+            "Livro escondido" => "978-85-359-0277-8",
+            _ => "978-3-16-148410-0",
+        };
+        let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = store
+            .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+                numbered(title, isbn),
+            ))))
+            .unwrap()
+            .wait()
+            .unwrap()
+        else {
+            panic!("no record");
+        };
+        records.push(instance);
+    }
+    let hidden = store.instance(records[3]).unwrap().unwrap();
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::UpdateInstance(
+            Box::new(InstanceUpdate {
+                instance: hidden.id,
+                row_version: hidden.version,
+                changes: vec![InstanceChange::OpacHidden(true)],
+            }),
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let index = Arc::new(TantivyIndex::in_memory(Parallelism::Serial).unwrap());
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    let app = app(&store, &index);
+
+    // Either form, with or without hyphens and spaces.
+    for typed in [
+        "080442957x",
+        "0-8044-2957-X",
+        "9780804429573",
+        "+978+0804429573+",
+    ] {
+        assert_eq!(
+            get(&app, &format!("/search?q={typed}")).0,
+            StatusCode::SEE_OTHER,
+            "{typed}"
+        );
+    }
+    // Two volumes, a hidden record, a wrong digit, another page and the title: the list.
+    for listed in [
+        "q=9783161484100",
+        "q=9788535902778",
+        "q=9780804429574",
+        "q=9780804429573&page=2",
+        "q=9780804429573&sort=title",
+        "q=livro+inventado",
+    ] {
+        assert_eq!(
+            get(&app, &format!("/search?{listed}")).0,
+            StatusCode::OK,
+            "{listed}"
+        );
+    }
+    assert!(
+        get(&app, "/search?q=9783161484100")
+            .1
+            .contains("Volume dois")
+    );
+    assert!(!get(&app, "/search?q=9788535902778").1.contains("escondido"));
+}
+
+/// A record of one title and one ISBN.
+fn numbered(title: &str, isbn: &str) -> NewRecord {
+    NewRecord {
+        work_title: title.to_owned(),
+        work_description: elzevir_domain::statement::Description::default(),
+        hub: None,
+        relations: Vec::new(),
+        classification: None,
+        classification_scheme: None,
+        summary: None,
+        audience: None,
+        languages: Vec::new(),
+        contributions: Vec::new(),
+        subjects: Vec::new(),
+        items: RecordItems::default(),
+        source: None,
+        instance: NewInstance {
+            title: title.to_owned(),
+            identifiers: vec![NewIdentifier {
+                kind: IdentifierKind::Isbn,
+                value: isbn.to_owned(),
+                qualifier: None,
+            }],
+            ..NewInstance::default()
+        },
+    }
 }
 
 #[test]
@@ -482,10 +592,7 @@ fn link(
     store: &ElzevirStore,
     work: i64,
     role: elzevir_app::catalog::AuthorityRole,
-) -> Result<
-    elzevir_app::commands::WriteOutput,
-    elzevir_store::CommandFailed<elzevir_app::commands::WriteRefusal>,
-> {
+) -> Result<WriteOutput, elzevir_store::CommandFailed<elzevir_app::commands::WriteRefusal>> {
     store
         .submit(WriteCommand::Catalog(CatalogCommand::LinkAuthority(
             Box::new(elzevir_app::catalog::WorkAuthority {

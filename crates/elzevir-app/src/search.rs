@@ -560,6 +560,18 @@ pub fn normalized_identifier(kind: IdentifierKind, value: &str) -> String {
     }
 }
 
+/// The other form of the ISBN that `typed` is, ten digits for thirteen and thirteen for ten;
+/// `None` when it is no valid ISBN or has no other form.
+#[must_use]
+pub fn other_isbn(typed: &str) -> Option<String> {
+    let full = crate::listing::scanned_isbn(&typed.replace(' ', ""))?;
+    if normalized_identifier(IdentifierKind::Isbn, typed) == full {
+        elzevir_domain::catalog::isbn10(&full)
+    } else {
+        Some(full)
+    }
+}
+
 fn distinct<'a>(values: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut seen = BTreeSet::new();
     values

@@ -178,7 +178,8 @@ pub(crate) fn apply_batch(
 /// ids as a JSON array in `?1` (NULL without a search) and the card number in `?2`; the
 /// branch in `?3`, whether archived rows show in `?4`, whether only rows without a fund
 /// show in `?5` and the fund rows must have in `?6` (budgets.md, item 21); the branches whose
-/// patrons a card number may find in `?7` (staff-profiles.md, item 42c).
+/// patrons a card number may find in `?7` (staff-profiles.md, item 42c), and those whose
+/// suggestions the account finds in `?8` (item 42e), besides the ones of no branch.
 const FILTERED: &str = "(?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1))
          OR s.patron_id IN (SELECT id FROM patrons WHERE cardnumber = ?2
              AND (?7 IS NULL OR branch_id IN (SELECT value FROM json_each(?7)))))
@@ -186,7 +187,8 @@ const FILTERED: &str = "(?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1))
      AND (NOT ?5 OR NOT EXISTS (SELECT 1 FROM suggestion_costs c
          WHERE c.suggestion_id = s.id AND c.fund_id IS NOT NULL))
      AND (?6 IS NULL OR EXISTS (SELECT 1 FROM suggestion_costs c
-         WHERE c.suggestion_id = s.id AND c.fund_id = ?6))";
+         WHERE c.suggestion_id = s.id AND c.fund_id = ?6))
+     AND (?8 IS NULL OR s.branch_id IS NULL OR s.branch_id IN (SELECT value FROM json_each(?8)))";
 
 /// The rows of `query`'s tab, newest first, and every tab's count (items 16 and 25), with
 /// the funds for the fund filter and the currency of the totals (budgets.md, item 21).
@@ -196,6 +198,10 @@ pub(crate) fn worklist(
 ) -> Result<Worklist, StoreError> {
     let sight = (query.asked_by)
         .map(|actor| crate::patron_sight::seen_by(connection, actor))
+        .transpose()?
+        .flatten();
+    let apart = (query.asked_by)
+        .map(|actor| crate::branch_work::suggestions_seen_by(connection, actor.0))
         .transpose()?
         .flatten();
     let branch = query.branch.map(|branch| branch.0);
@@ -220,7 +226,8 @@ pub(crate) fn worklist(
         query.archived,
         without_fund,
         fund_id,
-        sight
+        sight,
+        apart
     ];
     let found: Vec<(SuggestionStatus, u32)> = counted
         .query_map(filters, |row| Ok((status_at(row, 0)?, row.get(1)?)))?
@@ -245,7 +252,7 @@ pub(crate) fn worklist(
          LEFT JOIN staff_accounts a ON a.id = s.manager_id
          LEFT JOIN suggestion_costs c ON c.suggestion_id = s.id
          LEFT JOIN funds f ON f.id = c.fund_id
-         WHERE {FILTERED} AND s.status = ?8
+         WHERE {FILTERED} AND s.status = ?9
          ORDER BY s.suggested_on DESC, s.id DESC"
     ))?;
     let rows = statement
@@ -258,6 +265,7 @@ pub(crate) fn worklist(
                 without_fund,
                 fund_id,
                 sight,
+                apart,
                 query.status.as_str()
             ],
             row_of,
