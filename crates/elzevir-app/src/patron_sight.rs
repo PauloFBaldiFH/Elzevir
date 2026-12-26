@@ -242,6 +242,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::NotOnShelf(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)
+        | CirculationCommand::Shipment(_)
         | CirculationCommand::SetHoldAside(_)
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_)

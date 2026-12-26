@@ -6457,6 +6457,62 @@ checkin-local-use = Recorded as in-house use.
 checkin-overdue = It was overdue.
 checkin-suspended = The patron is suspended until { $date }.
 checkin-fined = Overdue fine: { $amount }.
+shipment-title = Shipments between branches
+shipment-one = Shipment between branches
+shipment-hint = What goes to another branch in one bag, with its list on paper. The destination reads the barcodes at its return desk, and what is on the list and was not read stays marked.
+shipment-name = Shipment { $number }
+shipment-way = From { $from } to { $to }
+shipment-sent = { $when }
+shipment-sent-by = { $when }, by { $who }
+shipment-progress = { $arrived } of { $items } read
+shipment-missing = { $count ->
+    [one] 1 item did not arrive
+   *[other] { $count } items did not arrive
+}
+shipment-coming = On their way here
+shipment-coming-none = No shipment is on its way here.
+shipment-leaving = On their way from here
+shipment-leaving-none = No shipment from here is on its way.
+shipment-finished = Finished
+shipment-finished-hint = The 50 latest ones from or to this branch.
+shipment-to-ship = To send from here
+shipment-to-ship-total = { $count ->
+    [0] Nothing waits to be sent.
+    [one] 1 item
+   *[other] { $count } items
+}
+shipment-to = To { $branch }
+shipment-column-name = Shipment
+shipment-column-way = Way
+shipment-column-sent = Sent
+shipment-column-progress = Arrival
+shipment-column-goes = Goes
+shipment-column-state = Arrival
+shipment-form = Form the shipment
+shipment-formed = Shipment formed. Print this page and put it in the bag.
+shipment-undo = Undo the shipment
+shipment-undo-hint = If the bag did not leave, undo it: its items wait for another shipment.
+shipment-undone = Shipment undone. Its items wait to be sent again.
+shipment-receive = Return desk
+shipment-receive-hint = To receive it, read every barcode at the return desk of the destination. Each one is marked here.
+shipment-close = Finish receiving
+shipment-close-hint = When everything in the bag was read, finish. What was not read stays on its way, marked as not arrived.
+shipment-closed = { $missing ->
+    [0] Shipment received, with nothing missing.
+    [one] Shipment received. 1 item of the list was not read: look for it here and at the branch it left from.
+   *[other] Shipment received. { $missing } items of the list were not read: look for them here and at the branch they left from.
+}
+shipment-state-arrived = Read
+shipment-state-on-the-way = On its way
+shipment-state-missing = Did not arrive
+shipment-state-left = Left the shipment: its transfer was cancelled or the item was sent again
+shipment-unlisted = Read and not on the list
+shipment-unlisted-hint = These came from the same branch after this shipment left, with no shipment of their own.
+shipment-back = Every shipment
+shipment-error-size = Nothing changed: a shipment takes from 1 to 1,000 items. Source: the boxes ticked. Next: tick what goes in the bag.
+shipment-error-changed = Nothing changed: some of these items already left in another shipment, arrived, or had their transfer cancelled. Source: the transfers now. Next: look at the list again, below.
+shipment-error-not-open = Nothing changed: this shipment is closed or was undone. Source: the shipment now. Next: look at the list, below.
+shipment-error-received = Nothing changed: items of this shipment were already read at the destination, so it did leave. Source: the shipment now. Next: finish receiving it there.
 transfer-title = Transfers
 transfer-show = Show
 transfer-to = Send to
@@ -7694,6 +7750,7 @@ trail-catalog-change-registry-no-new-item-place = Location of new items removed
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
+trail-circ-shipment = A shipment between branches was formed, undone or received
 trail-circ-set-pull-order = Order of the branches that pull changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-loss-charge = Charge for lost Items changed

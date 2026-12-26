@@ -33,6 +33,20 @@ An Item travels between branches for three reasons: check-in sends it back to it
 
 17. **Open transfers** (Koha: `branchtransfers`, `Koha::Item::get_transfer`). The switch brings each Item's open transfer, neither arrived nor cancelled, that Koha follows: the most recently sent, then the oldest asked for. It comes with its branches, its moment of sending and its reason as stored (empty when Koha has none), and replaces the transfer a hold in transit opens ([Koha circulation](../migration/koha-circulation.md), item 5). The report counts, by `branchtransfer_id`, the rows left out: without an Item, a branch or a readable day sent; asked for but never sent (`datesent` empty), since the Elzevir has no queued transfers; behind the one that comes; naming an Item or a branch the Elzevir does not have. Arrived and cancelled transfers are not read. A second run keeps a transfer already there and counts it.
 
+### Shipments
+
+A network sends its Items in a bag, once a day or so, and Koha shows the transfers one by one, with nothing that says what went together. Evolution roadmap item R-04, exit class N2 ([ADR 0033](../../adr/0033-which-branch-pulls-a-hold.md) decides who pulls; this is how it travels).
+
+18. **What a shipment is.** Items that leave a branch for another together, with a number, who formed it and when (`shipments` and `shipment_items`). Each Item goes on travelling by its own transfer (item 5), with everything the desk does about it unchanged; a library that forms no shipment loses nothing.
+19. **Forming one.** The page `/equipe/circulacao/remessas` shows, for a branch, the open transfers from it that are in no shipment, whatever sent them, grouped by destination and ticked, up to 1,000 of each. The button takes the ticked ones, 1,000 at most, and opens the page of the shipment, which prints as the list that goes in the bag. When any of them already left in another shipment, arrived or was cancelled, nothing is formed and the list is shown again, so two desks never put one Item on two lists.
+20. **Undoing one.** While no Item of it was read at the destination, the shipment may be undone; its transfers wait for another.
+21. **Receiving** is reading the barcodes at the check-in desk of the destination, as today: the reading ends the transfer, sets the Item aside for its hold and prints the slip ([check-in](check-in.md), item 6). The shipment follows by itself: each Item read is marked, on any desk of that branch.
+22. **Finishing.** When every Item was read the shipment is finished. When the bag is empty and some were not, the destination finishes it with a button: the missing ones stay in transit, since nobody knows where they are, and show as not arrived at both branches. One read later is marked as read.
+23. **Read and not on the list.** The page of a shipment also shows the Items from the same branch read at the destination between its leaving and its end that were on no list.
+24. **An Item that leaves the list.** When its transfer is cancelled, or another takes its place because it was sent elsewhere, the line stays and says so: the paper in the bag has it. An Item deleted from the catalog later keeps its line too, read from the bin.
+
+The pages need the permission of the transfers page (item 9) and name no patron. An account limited to some branches ([staff profiles](../operations/staff-profiles.md), item 42a) forms and undoes shipments of its branches, and finishes those that come to them. The command is `circ.shipment`. What is done to a shipment shows in the History of each of its Items; finishing it, in that of the missing ones.
+
 ## 2. Edge cases
 
 1. An Item on its way back to its home branch, sent by hand from its home branch's desk: the return transfer is replaced, and the Item leaves from the desk (item 5). An Item in transit for a hold is replaced the same way, as in Koha; the hold stays in transit.

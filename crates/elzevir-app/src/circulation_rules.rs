@@ -167,6 +167,9 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Items leave for another branch together, or arrive
+    /// (docs/specs/circulation/transfers.md, items 18 to 24).
+    Shipment(crate::shipments::ShipmentCommand),
     /// An Item that was not found is on the shelf after all
     /// (docs/specs/circulation/holds-to-pull.md, item 26).
     ItemFoundAgain(elzevir_domain::catalog::ItemId),
@@ -438,6 +441,7 @@ impl CirculationCommand {
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
             Self::FollowRequests { .. } => "circ.follow_requests",
+            Self::Shipment(_) => "circ.shipment",
             Self::ItemFoundAgain(_) => "circ.item_found_again",
             Self::SetPullOrder(_) => "circ.set_pull_order",
             Self::DesignateHolds { .. } => "circ.designate_holds",
@@ -719,6 +723,13 @@ pub enum CirculationOutput {
         /// The Item of each note marked.
         items: Vec<elzevir_domain::catalog::ItemId>,
     },
+    /// A shipment was formed, undone or closed.
+    Shipment {
+        /// What was done.
+        done: crate::shipments::ShipmentDone,
+        /// The Items it touched: those of the shipment, or the missing ones when it closed.
+        items: Vec<elzevir_domain::catalog::ItemId>,
+    },
     /// The mark of an Item not found was taken off.
     ItemFoundAgain,
     /// The order of the branches that pull was stored.
@@ -939,6 +950,9 @@ pub enum CirculationRefusal {
     /// Saying that an Item is not on the shelf was refused.
     #[error(transparent)]
     NotOnShelf(#[from] crate::holds_to_pull::NotOnShelfRefusal),
+    /// A shipment was refused.
+    #[error(transparent)]
+    Shipment(#[from] crate::shipments::ShipmentRefusal),
     /// The order of the branches that pull was refused.
     #[error(transparent)]
     PullOrder(#[from] crate::holds_to_pull::PullOrderRefusal),
@@ -1020,6 +1034,7 @@ impl CirculationRefusal {
             Self::Discharge(refusal) => refusal.message_key(),
             Self::NotOnShelf(refusal) => refusal.message_key(),
             Self::PullOrder(refusal) => refusal.message_key(),
+            Self::Shipment(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),
         }

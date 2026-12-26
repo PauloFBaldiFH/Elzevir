@@ -895,6 +895,16 @@ fn designated(output: &CirculationOutput) -> Touched {
         .or(Untouched::Run)
 }
 
+/// The Items of a shipment, or those missing when it closed.
+fn shipped(output: &CirculationOutput) -> Touched {
+    let CirculationOutput::Shipment { items, .. } = output else {
+        return Touched::Nothing(Untouched::Run);
+    };
+    Touches::default()
+        .ids(AuditEntity::Item, items.iter().map(|item| item.0))
+        .or(Untouched::Run)
+}
+
 fn passed_on(output: &CirculationOutput) -> Touched {
     let CirculationOutput::HoldsExpired { passed_on, .. } = output else {
         return Touched::Nothing(Untouched::Run);
@@ -1226,6 +1236,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .ids(E::Branch, change.order.iter().map(|branch| branch.0))
             .or(Untouched::Run),
         CirculationCommand::DesignateHolds { .. } => designated(output),
+        CirculationCommand::Shipment(_) => shipped(output),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::FollowRequests { .. }

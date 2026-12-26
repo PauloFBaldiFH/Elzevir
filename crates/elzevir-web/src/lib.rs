@@ -58,6 +58,7 @@ mod calendar;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
+mod branch_shipments;
 mod call_batches;
 mod card_batch_entries;
 mod card_batch_ways;

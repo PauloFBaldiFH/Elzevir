@@ -503,6 +503,24 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn shipments(
+        &self,
+        branch: BranchId,
+    ) -> Result<elzevir_app::shipments::Shipments, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::shipments::of_branch(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn shipment(
+        &self,
+        shipment: elzevir_app::shipments::ShipmentId,
+    ) -> Result<Option<elzevir_app::shipments::Shipment>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::shipments::one(c, shipment))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn items_not_found(
         &self,
         branch: Option<BranchId>,

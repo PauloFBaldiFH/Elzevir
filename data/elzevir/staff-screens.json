@@ -207,6 +207,8 @@
     { "route": "/equipe/leitores/categorias", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "patron-categories-title" },
     { "route": "/equipe/circulacao/exemplar", "patron_data": true, "hub": "circulation", "kind": "operation", "access": "item_status::marks_items", "name": "item-status-title" },
     { "route": "/equipe/circulacao/exemplar/{id}/historico", "hub": "circulation", "kind": "record", "access": "item_trail::sees_item_history", "name": "history-heading" },
+    { "route": "/equipe/circulacao/remessas", "hub": "circulation", "kind": "worklist", "access": "staff_bar::backs_circulation", "name": "shipment-title", "words": ["shipment", "bag", "branch", "transfer", "remessa", "malote", "unidade", "transferência"] },
+    { "route": "/equipe/circulacao/remessas/{id}", "hub": "circulation", "kind": "record", "from": "/equipe/circulacao/remessas", "access": "staff_bar::backs_circulation", "name": "shipment-one" },
     { "route": "/equipe/circulacao/transferencias", "hub": "circulation", "kind": "worklist", "access": "staff_bar::backs_circulation", "name": "transfer-title", "words": ["transfer", "transferência"] },
     { "route": "/equipe/circulacao/ordem-de-separacao", "hub": "administration", "kind": "policy", "access": "transfer_limits::sets_limits", "name": "pull-order-title", "words": ["network", "branch", "order", "pull", "holds", "queue", "rede", "unidade", "ordem", "separar", "reservas", "fila"] },
     { "route": "/equipe/circulacao/limites", "hub": "administration", "kind": "register", "access": "transfer_limits::sets_limits", "name": "transfer-limits-title" },

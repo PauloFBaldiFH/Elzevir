@@ -2091,6 +2091,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::SetItemStatus(_)
         | CirculationCommand::NotOnShelf(_)
         | CirculationCommand::ItemFoundAgain(_)
+        | CirculationCommand::Shipment(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)

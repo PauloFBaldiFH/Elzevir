@@ -21,12 +21,17 @@ use elzevir_app::holds_to_pull::{
     NotFoundList, NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow,
     PullOrder, PullOrderChange, PullPart, Reason, StuckReason,
 };
+use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::CirculationPending;
 use elzevir_app::record_use::{RecordUse, RecordUseReader};
+use elzevir_app::shipments::{
+    ShipmentCommand, ShipmentDone, ShipmentId, ShipmentItemState, ShipmentRefusal,
+};
+use elzevir_app::transfers::{TransferId, TransferRequest};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -924,4 +929,181 @@ fn only_a_hold_with_nothing_to_wait_for_is_listed() {
     let lost = "UPDATE items SET lost = 1";
     network.db.execute(lost, []).unwrap();
     assert_eq!(holds()[0].reason, StuckReason::NoneLeft);
+}
+
+/// How many entries about shipments the History of the Item with `barcode` holds.
+fn shipments_in_history(db: &rusqlite::Connection, barcode: &str) -> i64 {
+    db.query_row(
+        "SELECT count(*) FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+         JOIN items i ON i.id = e.entity_id
+         WHERE e.entity_kind = ?2 AND l.kind = 'circ.shipment' AND i.barcode = ?1",
+        rusqlite::params![
+            barcode,
+            elzevir_app::audit_entities::AuditEntity::Item.number()
+        ],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+/// What two branches do with a bag: send, form, read and finish.
+struct Bag<'a> {
+    library: &'a Library,
+    from: BranchId,
+    to: BranchId,
+}
+
+impl Bag<'_> {
+    fn act(&self, command: ShipmentCommand) -> Result<ShipmentDone, ShipmentRefusal> {
+        let command = WriteCommand::Circulation(CirculationCommand::Shipment(command));
+        match submit(&self.library.store, command) {
+            Ok(WriteOutput::Circulation(CirculationOutput::Shipment { done, .. })) => Ok(done),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Shipment(refusal),
+            ))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn form(&self, transfers: &[TransferId]) -> Result<ShipmentDone, ShipmentRefusal> {
+        self.act(ShipmentCommand::Form {
+            from: self.from,
+            to: self.to,
+            transfers: transfers.to_vec(),
+            at: AT.parse().unwrap(),
+        })
+    }
+
+    fn close(&self, shipment: ShipmentId) -> Result<ShipmentDone, ShipmentRefusal> {
+        let at = "2026-11-21T10:00:00-03:00[America/Sao_Paulo]";
+        self.act(ShipmentCommand::Close {
+            shipment,
+            at: at.parse().unwrap(),
+        })
+    }
+
+    fn send(&self, barcode: &str) {
+        let sent = CirculationCommand::Transfer(TransferRequest {
+            barcode: barcode.to_owned(),
+            from: self.from,
+            to: self.to,
+            ignore_hold: true,
+            at: AT.parse().unwrap(),
+        });
+        submit(&self.library.store, WriteCommand::Circulation(sent)).unwrap();
+    }
+
+    fn read(&self, barcode: &str) {
+        let read = CirculationCommand::Checkin(CheckinRequest {
+            barcode: barcode.to_owned(),
+            desk: self.to,
+            at: "2026-11-20T15:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            returned: None,
+            at_desk: true,
+            fill_hold: true,
+        });
+        submit(&self.library.store, WriteCommand::Circulation(read)).unwrap();
+    }
+}
+
+/// The journey of a hold in a network, whole: asked for Central, pulled at Anexo alone, sent
+/// in a shipment with another Item, read on arrival, and lent.
+#[test]
+fn a_hold_travels_in_a_shipment() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    let (central, annex) = (library.central, library.annex);
+    for barcode in ["0002", "0004", "0005"] {
+        library.item(barcode, "B2", "869 A1", ItemStatus::default());
+    }
+    library.item("0003", "B3", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    let hold = library.hold(silva, "0002", HoldLevel::Record);
+    network.answer();
+    assert_eq!(network.at(annex).len(), 1);
+    assert!(network.at(network.third).is_empty());
+    network.set_aside(hold, "0002", annex);
+    let bag = Bag {
+        library,
+        from: annex,
+        to: central,
+    };
+    bag.send("0004");
+
+    let page = |branch| library.store.shipments(branch).unwrap();
+    let to_ship: Vec<_> = page(annex).to_ship.iter().map(|one| one.transfer).collect();
+    assert_eq!(to_ship.len(), 2);
+    assert!(page(central).to_ship.is_empty());
+    assert_eq!(bag.form(&[]), Err(ShipmentRefusal::Size));
+    let Ok(ShipmentDone::Formed(first)) = bag.form(&to_ship) else {
+        panic!("not formed");
+    };
+    // The other desk had the same page open: nothing goes twice, nor half of it.
+    assert_eq!(bag.form(&to_ship[..1]), Err(ShipmentRefusal::Changed));
+    assert_eq!(
+        bag.act(ShipmentCommand::Undo(first)),
+        Ok(ShipmentDone::Undone)
+    );
+    assert_eq!(bag.close(first), Err(ShipmentRefusal::NotOpen));
+    let Ok(ShipmentDone::Formed(shipment)) = bag.form(&to_ship) else {
+        panic!("not formed again");
+    };
+    assert!(page(annex).to_ship.is_empty());
+    assert_eq!(page(annex).leaving[0].id, shipment);
+    assert_eq!(page(central).coming[0].items, 2);
+
+    // Sent after it and in the same bag, on no list.
+    bag.send("0005");
+    bag.read("0002");
+    bag.read("0005");
+    // The desk confirms that it stays for the patron, as with any hold found.
+    network.set_aside(hold, "0002", central);
+    let state = "SELECT found FROM holds";
+    let state: String = network.db.query_row(state, [], |row| row.get(0)).unwrap();
+    assert_eq!(state, "W");
+    assert_eq!(
+        bag.act(ShipmentCommand::Undo(shipment)),
+        Err(ShipmentRefusal::Received)
+    );
+    let whole = || library.store.shipment(shipment).unwrap().unwrap();
+    let states = || -> Vec<_> {
+        let mut states: Vec<_> = whole()
+            .lines
+            .into_iter()
+            .map(|line| (line.item.barcode.unwrap(), line.state))
+            .collect();
+        states.sort_by(|a, b| a.0.cmp(&b.0));
+        states
+    };
+    let (arrived, on_the_way) = (ShipmentItemState::Arrived, ShipmentItemState::OnTheWay);
+    let of = |second| vec![("0002".to_owned(), arrived), ("0004".to_owned(), second)];
+    assert_eq!(states(), of(on_the_way));
+    let unlisted = whole().unlisted;
+    assert_eq!(unlisted.len(), 1);
+    assert_eq!(unlisted[0].barcode.as_deref(), Some("0005"));
+
+    // The bag is empty and 0004 was not in it.
+    assert_eq!(bag.close(shipment), Ok(ShipmentDone::Closed { missing: 1 }));
+    assert_eq!(bag.close(shipment), Err(ShipmentRefusal::NotOpen));
+    // Formed, undone and formed again; and only what was missing was closed.
+    assert_eq!(shipments_in_history(&network.db, "0002"), 3);
+    assert_eq!(shipments_in_history(&network.db, "0004"), 4);
+    assert_eq!(page(central).finished[0].on_the_way, 1);
+    assert!(page(central).coming.is_empty());
+    // It was at Anexo all along, and is sent again: the old list says so.
+    bag.send("0004");
+    assert_eq!(states(), of(ShipmentItemState::Left));
+    assert_eq!(page(annex).to_ship.len(), 1);
+    library.lend(silva, "0002");
+    // Deleted from the catalog, it stays on the list that left with it.
+    bag.read("0004");
+    let id = "SELECT id FROM items WHERE barcode = '0004'";
+    let id = network.db.query_row(id, [], |row| row.get(0)).unwrap();
+    let deletion = ItemDeletion::new(vec![ItemId(id)]).unwrap();
+    let deletion = WriteCommand::Catalog(CatalogCommand::DeleteItems(deletion));
+    submit(&library.store, deletion).unwrap();
+    assert_eq!(states(), of(ShipmentItemState::Left));
 }

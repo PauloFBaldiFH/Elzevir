@@ -365,6 +365,7 @@ mod serial_alerts;
 mod shelf;
 mod shelf_pickup;
 mod shelf_rules;
+mod shipments;
 mod situation;
 mod spine_labels;
 mod staff_accounts;

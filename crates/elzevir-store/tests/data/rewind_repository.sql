@@ -1,3 +1,6 @@
+-- Undo migration 442 (the shipments).
+DROP TABLE shipment_items;
+DROP TABLE shipments;
 -- Undo migration 441 (the order a search starts in).
 -- What is not dropped here goes with its table, below.
 -- Undo migration 440 (the Items not found).
