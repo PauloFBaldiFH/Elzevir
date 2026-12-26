@@ -10,11 +10,11 @@ use super::circulation::{KohaItem, row_item};
 use super::desk_statuses::{lines, pair};
 use super::dump::{Row, Table};
 use super::transfer_limits::preference;
-use super::{KohaPlan, circulation, text};
+use super::{KohaPlan, circulation, courses, text};
 use crate::desk_statuses::DeskMoment;
 
 /// The locations whose items keep their own one in Koha (`Koha::Item::store`).
-const IN_PASSING: [&str; 2] = ["CART", "PROC"];
+pub(super) const IN_PASSING: [&str; 2] = ["CART", "PROC"];
 
 /// The items a rule is about, by Koha's code of the location.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +83,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         }
     }
     let barcodes = circulation::barcodes(tables);
+    // Koha gives the location of a course to `permanent_location` too.
+    let mut own_locations = courses::own_locations(tables);
     for row in tables.get(&Table::Items).into_iter().flatten() {
         let (at, own) = (text(row, "location"), text(row, "permanent_location"));
         let passing = at.as_deref().is_some_and(|at| IN_PASSING.contains(&at));
@@ -90,6 +92,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             && own != at
             && let Some(item) = row_item(row, &barcodes)
         {
+            let own = own_locations.remove(&item.itemnumber).unwrap_or(own);
             plan.items_in_passing.push(KohaItemPassing {
                 item,
                 own: own.filter(|own| !own.is_empty()),

@@ -1,6 +1,6 @@
 # Course reserves and reading lists
 
-> Status: v0, evolution roadmap item `W6-01` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in five pull requests. Decision: [ADR 0039](../../adr/0039-course-rules-as-an-overlay.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 4. Based on Koha 26.05.06 `C4/CourseReserves.pm`.
+> Status: v0, evolution roadmap item `W6-01` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in six pull requests. Decision: [ADR 0039](../../adr/0039-course-rules-as-an-overlay.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 4. Based on Koha 26.05.06 `C4/CourseReserves.pm`.
 
 A teacher asks for ten books to stay on the short-loan shelf during the term. While the course runs, those Items follow another loan rule, and may stand in another location and belong to another collection. When the course ends, each Item is what it was, with nobody having to remember it.
 
@@ -60,7 +60,7 @@ A teacher asks for ten books to stay on the short-loan shelf during the term. Wh
 
 26e. **With the module off**, none of these addresses answers, and the bar, the record and the card say nothing.
 
-## 3a. The end of a period (pull request 4)
+## 3a. The end of a period (pull request 5)
 
 26. The date ends the rule by itself (item 3), and nothing is written on that night. What a date cannot do is say that it is near, carry the books back, and begin the next period. Koha has none of it: a course has no days there.
 
@@ -73,12 +73,26 @@ A teacher asks for ten books to stay on the short-loan shelf during the term. Wh
     g. **Copies against places.** `GET /equipe/circulacao/cursos/ofertas/{offering}/vagas` is a page to print, for the board that has to show that the list is enough for the places of the course: each title with its kind, how many copies may be lent, how many of those are aside for the offering, whether there is online access, and how many places there are for each copy, rounded up. Lost, withdrawn and damaged Items, and those whose status is not for loan, are said apart and count for none. A title of any edition adds up the copies of every edition. An online access whose number of readers the library does not know is said as "online", and never counted as copies. Titles with no copy and no online access come with a mark, and the page says how many there are of each kind. Without places it says the copies alone. How many places a copy may serve is for the course to decide, so the page judges nothing.
     h. **What is missing.** From a line of the reading list with no copy, who works with purchase suggestions goes to a new one with the title already there.
 
-## 3b. What the last pull request brings
+## 3b. What comes from Koha (pull request 4)
 
-27. **From Koha, and the reports** (5): items 28 to 30.
-28. A course of Koha has no days. Each arrives with the day of the switch as its first and no last day, and the switch lists them, for the library to give one.
-29. **The Item's own value is the stored one.** For an Item whose `course_items.enabled` is `yes`, the row of `items` holds the course's values in each field marked `_enabled`, and `_storage` holds the own ones. The switch reads the stored one as the own, and what the Item has now as the course rule.
-30. A course item with no Item (`itemnumber` empty) is an entry of its record.
+28. **The courses.** Each row of `courses` becomes a period of a course: two rows with the same department, number and name are two periods of one. The department and the term take their names from the lists `DEPARTMENT` and `TERM`, `section` is the class, and `students_count` the places, when it is a number. A course without a name goes by its number.
+    a. **Koha gives a course no days.** Each arrives with the day of the switch as its first and no last day, and the report lists the ones that are on, for the library to give one. One that is off in Koha is off here.
+    b. **The instructors** come by name (item 13). A course with none comes with none, and editing its period asks for one.
+    c. A text past its limit is cut, and the report says how many were.
+29. **The Item's own value is the stored one.** For an Item whose `course_items.enabled` is `yes`, the row of `items` holds the course's values in each field marked `_enabled`, and `_storage` holds the own ones. The catalog is read with the stored type, collection, location and home branch, and what the Item has now becomes the rule of the course, of any course that has it. So nothing changes for the book on the day of the switch, and it goes back by itself when the library ends the period.
+    a. When no course that is on has the Item, its row is its own, and the rule is what `course_items` asks for, held by a period that is off.
+    b. **The branch.** The home branch goes back to the Item's own and no rule keeps the course's (item 9). The holding branch stays, since it says where the book is today. The report says how many Items a course had sent to another branch.
+    c. An Item in `CART` or `PROC` keeps the location the course asks for as the rule, and the stored one as its own.
+    d. A course that empties a type, a location or a collection changes nothing here, and the report counts it.
+    e. A location or a collection only the course gives is made in the home branch of the Item, and an Item type only a course gives becomes a circulation policy as those of the rules do.
+30. **The reading list.** Every record of a course becomes a basic entry, for that edition, with the notes for the staff and for the public of its reserves: a course item with no Item (`itemnumber` empty), and the Items too, since the list is what readers see. Two copies of one title are one entry with both notes.
+    a. **The module** is on after the switch when `UseCourseReserves` is, and also when a course has Items under its rule: Koha goes on lending them by it with the preference off.
+    b. The three permissions come with the staff accounts (item 20).
+    c. A record or an Item that did not come leaves its course, and the report says how many.
+
+## 3c. What the last pull request brings
+
+27. **The reports of the courses.**
 
 ## 4. What Koha does, recorded
 

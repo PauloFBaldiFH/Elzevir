@@ -1654,7 +1654,7 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/operations/policy-choices.md, item 105), columns added by
     // `circulation_columns::add_password_reset_columns`.
     "",
-    // 426: the end of a period (same file, item 26), columns added by
+    // 426: the end of a period (circulation/course-reserves.md, item 26), columns added by
     // `circulation_columns::add_course_end_columns`.
     "",
 ];

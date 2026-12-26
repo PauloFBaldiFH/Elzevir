@@ -4,6 +4,7 @@
 
 mod aside;
 pub(crate) mod end;
+pub(crate) mod koha;
 pub(crate) mod lists;
 mod read;
 

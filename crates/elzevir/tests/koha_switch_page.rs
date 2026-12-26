@@ -122,7 +122,7 @@ fn dump() -> String {
              CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
              INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
              ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
-             ('virtualshelves','0'),('UseCourseReserves','1'),('MARCOrgCode','XX-Fic'),\
+             ('virtualshelves','0'),('ArticleRequests','1'),('MARCOrgCode','XX-Fic'),\
              ('maxoutstanding','5'),('useDaysMode','Days'),('ReservesMaxPickUpDelay','3'),('ReturnBeforeExpiry','1'),{locals};\n\
              CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
@@ -311,7 +311,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "policy choices: circulation.holds.expire_waiting_holds = yes from ExpireReservesMaxPickUpDelay",
         "  MARCOrgCode: read by the switch: authority records",
         "stored without effect, in [koha_legacy] (1):",
-        "  UseCourseReserves: Elzevir does not have the setting for it yet",
+        "  ArticleRequests: Elzevir does not have the setting for it yet",
         "not brought (58):",
         "  LocalPreference01: not a Koha 26.05 preference",
         "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
@@ -615,7 +615,7 @@ fn the_page_shows_the_lists(data: &Path) {
         "Applied (9)",
         "Stored without effect (2)",
         "Not brought (61)",
-        "<td>UseCourseReserves</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
+        "<td>ArticleRequests</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
         "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
     ] {
         assert!(stored.contains(text), "{text} not in\n{stored}");
