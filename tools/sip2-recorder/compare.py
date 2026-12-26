@@ -9,7 +9,7 @@ part b).
 
 Both files come from `record.py`, which masks the patron's personal fields. The time of
 day and the checksum are left out of the comparison, and the known deviations are applied
-to Koha's side: the greeting and the `BX` (DEV-0003, DEV-0004), and the unit and category
+to Koha's side: the greeting (DEV-0004), and the unit and category
 written by name on the Elzevir's side (DEV-0004, with `--unit` and `--category`).
 
 Prints, for each exchange, whether it is the same, then each difference with both
@@ -56,8 +56,7 @@ def as_recorded_latin_1(text):
 
 def with_deviations(response):
     """Koha's response as the Elzevir answers it by an approved deviation."""
-    return (response.replace("Greetings from Koha.", "Greetings from Elzevir.")
-            .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYYYNNNYY|"))
+    return (response.replace("Greetings from Koha.", "Greetings from Elzevir."))
 
 
 def pairs(text):

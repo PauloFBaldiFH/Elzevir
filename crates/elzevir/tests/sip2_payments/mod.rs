@@ -17,18 +17,18 @@ const ASKED: &str = "2026-11-26T14:30:05";
 const LOGIN: &str = "9300CNterm1|COterminal-secret|CPCentral|";
 
 /// One message of the recording, with what it left on the patron's account.
-struct Exchange {
+pub(super) struct Exchange {
     /// The case, and the card number Koha's script gave its patron.
-    case: (&'static str, String),
-    steps: &'static str,
-    message: &'static str,
-    answer: String,
-    left: &'static str,
+    pub(super) case: (&'static str, String),
+    pub(super) steps: &'static str,
+    pub(super) message: &'static str,
+    pub(super) answer: String,
+    pub(super) left: &'static str,
 }
 
-/// The cases about money, with the names of this library where Koha writes its codes
+/// The cases whose names start with one of `kinds`, with the names of this library where Koha writes its codes
 /// (DEV-0004).
-fn recording() -> Vec<Exchange> {
+pub(super) fn recording(kinds: &[&str]) -> Vec<Exchange> {
     let mut cases: Vec<&str> = Vec::new();
     include_str!("../data/koha-sip2-money-and-holds-oracle.tsv")
         .lines()
@@ -52,13 +52,16 @@ fn recording() -> Vec<Exchange> {
                     .replace("NOT READ", "96"),
                 left: next(),
             };
-            (case.starts_with("owes_") || case.starts_with("pay_")).then_some(exchange)
+            kinds
+                .iter()
+                .any(|kind| case.starts_with(kind))
+                .then_some(exchange)
         })
         .collect()
 }
 
 /// What is left on the account, as the recorder writes it.
-fn left(setup: &Setup, patron: PatronId) -> String {
+pub(super) fn left(setup: &Setup, patron: PatronId) -> String {
     let mut lines: Vec<AccountLine> = setup.store.account(patron).unwrap();
     lines.sort_by_key(|line| line.id);
     let shown = |money: Money| elzevir_app::self_check::two_decimals(money);
@@ -105,18 +108,18 @@ fn post(setup: &Setup, patron: PatronId, kind: ManualKind, amount: &str, reason:
 
 /// How the terminal of a case is set.
 #[derive(Default)]
-struct Account {
+pub(super) struct Account {
     refuses_excess: bool,
-    writeoff: Option<&'static str>,
+    writeoff: Option<String>,
     first_version: bool,
 }
 
 /// Takes the steps of a case.
-fn prepare(
+pub(super) fn prepare(
     setup: &Setup,
     database: &rusqlite::Connection,
     patron: PatronId,
-    steps: &'static str,
+    steps: &str,
 ) -> Account {
     let mut account = Account::default();
     choose(
@@ -125,7 +128,7 @@ fn prepare(
         ChoiceValue::Boolean(steps.contains("pref RequirePaymentType 1")),
     );
     for step in steps.split("; ").filter(|step| !step.is_empty()) {
-        let words: Vec<&'static str> = step.splitn(3, ' ').collect();
+        let words: Vec<&str> = step.splitn(3, ' ').collect();
         match (words[0], words.get(1).copied().unwrap_or_default()) {
             ("owes", amount) => post(setup, patron, ManualKind::Charge, amount, words[2]),
             ("credit", amount) => post(setup, patron, ManualKind::Credit, amount, "Crédito"),
@@ -170,7 +173,7 @@ fn prepare(
             }
             ("pref", "RequirePaymentType") => {}
             ("account", "disallow_overpayment") => account.refuses_excess = true,
-            ("account", "payment_type_writeoff") => account.writeoff = Some(words[2]),
+            ("account", "payment_type_writeoff") => account.writeoff = Some(words[2].to_owned()),
             ("account", "protocol") => account.first_version = true,
             other => panic!("a step the replay does not know: {other:?}"),
         }
@@ -210,7 +213,7 @@ fn what_a_patron_owes_and_pays_at_a_terminal_is_answered_as_koha_answers_it() {
     let dir = tempfile::tempdir().unwrap();
     let setup = setup(&dir);
     let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
-    let recorded = recording();
+    let recorded = recording(&["owes_", "pay_"]);
     assert_eq!(recorded.len(), 55);
     post(
         &setup,
@@ -248,7 +251,7 @@ fn what_a_patron_owes_and_pays_at_a_terminal_is_answered_as_koha_answers_it() {
             let (answers, _) = converse_with(
                 &setup,
                 ASKED,
-                (!account.refuses_excess, account.writeoff),
+                (!account.refuses_excess, account.writeoff.as_deref()),
                 &[LOGIN, version, &message],
             );
             let koha = deviation(name, number, (exchange.answer.clone(), exchange.left));

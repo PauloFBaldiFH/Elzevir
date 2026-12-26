@@ -5,9 +5,10 @@
 
 use crate::channel::Version;
 use crate::codes::{
-    CANCEL, CURRENT_LOCATION, END_ITEM, FEE_ACKNOWLEDGED, FEE_AMOUNT, FEE_ID, INSTITUTION_ID,
-    ITEM_ID, ITEM_PROPERTIES, LOCATION_CODE, LOGIN_PASSWORD, LOGIN_USER, PATRON_ID,
-    PATRON_PASSWORD, START_ITEM, TERMINAL_PASSWORD, TITLE_ID, TRANSACTION_ID,
+    BLOCKED_CARD_MESSAGE, CANCEL, CURRENT_LOCATION, END_ITEM, EXPIRATION_DATE, FEE_ACKNOWLEDGED,
+    FEE_AMOUNT, FEE_ID, HOLD_TYPE, INSTITUTION_ID, ITEM_ID, ITEM_PROPERTIES, LOCATION_CODE,
+    LOGIN_PASSWORD, LOGIN_USER, PATRON_ID, PATRON_PASSWORD, PICKUP_LOCATION, START_ITEM,
+    TERMINAL_PASSWORD, TITLE_ID, TRANSACTION_ID,
 };
 
 /// A message a terminal sent, read.
@@ -35,6 +36,14 @@ pub enum Request {
     RenewAll(RenewAll),
     /// `37`.
     FeePaid(FeePaid),
+    /// `15`.
+    Hold(Hold),
+    /// `01`.
+    BlockPatron(BlockPatron),
+    /// `25`.
+    PatronEnable(PatronEnable),
+    /// `19`.
+    ItemStatusUpdate(ItemStatusUpdate),
     /// `35`.
     EndPatronSession(EndPatronSession),
 }
@@ -279,6 +288,82 @@ pub struct FeePaid {
     pub transaction: Option<String>,
 }
 
+/// `15`: place, cancel or change a hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hold {
+    /// `+` places, `-` cancels, `*` changes.
+    pub mode: String,
+    /// The terminal's date.
+    pub date: String,
+    /// `BW`: the last day the patron wants it.
+    pub expires: Option<String>,
+    /// `BS`: where it is picked up.
+    pub pickup: Option<String>,
+    /// `BY`: what it is on.
+    pub hold_type: Option<String>,
+    /// `AO`.
+    pub institution: Option<String>,
+    /// `AA`.
+    pub patron: Option<String>,
+    /// `AD`.
+    pub patron_password: Option<String>,
+    /// `AB`.
+    pub item: Option<String>,
+    /// `AJ`.
+    pub title: Option<String>,
+    /// `AC`.
+    pub terminal_password: Option<String>,
+    /// `BO`.
+    pub fee_acknowledged: Option<String>,
+}
+
+/// `01`: the terminal asks to block a card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockPatron {
+    /// Whether the terminal kept the card (`Y`/`N`).
+    pub card_retained: String,
+    /// The terminal's date.
+    pub date: String,
+    /// `AO`.
+    pub institution: Option<String>,
+    /// `AL`: why.
+    pub message: Option<String>,
+    /// `AA`.
+    pub patron: Option<String>,
+    /// `AC`.
+    pub terminal_password: Option<String>,
+}
+
+/// `25`: the terminal asks to let a blocked patron borrow again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronEnable {
+    /// The terminal's date.
+    pub date: String,
+    /// `AO`.
+    pub institution: Option<String>,
+    /// `AA`.
+    pub patron: Option<String>,
+    /// `AC`.
+    pub terminal_password: Option<String>,
+    /// `AD`.
+    pub patron_password: Option<String>,
+}
+
+/// `19`: the terminal sends the properties of an item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemStatusUpdate {
+    /// The terminal's date.
+    pub date: String,
+    /// `AO`.
+    pub institution: Option<String>,
+    /// `AB`.
+    pub item: Option<String>,
+    /// `AC`.
+    pub terminal_password: Option<String>,
+    /// `CH`.
+    pub item_properties: Option<String>,
+}
+
 /// `35`: the patron is done.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndPatronSession {
@@ -321,6 +406,10 @@ impl Request {
             b"29" if v2 => renew(body),
             b"65" if v2 => renew_all(body),
             b"37" if v2 => fee_paid(body),
+            b"15" if v2 => hold(body),
+            b"01" => block_patron(body),
+            b"25" if v2 => patron_enable(body),
+            b"19" if v2 => item_status_update(body),
             b"35" if v2 => end_patron_session(body),
             _ => return None,
         })
@@ -481,6 +570,77 @@ fn renew_all(body: &[u8]) -> Request {
         patron_password: parts.take(PATRON_PASSWORD),
         terminal_password: parts.take(TERMINAL_PASSWORD),
         fee_acknowledged: parts.take(FEE_ACKNOWLEDGED),
+    })
+}
+
+fn hold(body: &[u8]) -> Request {
+    let codes = [
+        EXPIRATION_DATE,
+        PICKUP_LOCATION,
+        HOLD_TYPE,
+        INSTITUTION_ID,
+        PATRON_ID,
+        PATRON_PASSWORD,
+        ITEM_ID,
+        TITLE_ID,
+        TERMINAL_PASSWORD,
+        FEE_ACKNOWLEDGED,
+    ];
+    let mut parts = Parts::of(body, &[1, 18], &codes);
+    Request::Hold(Hold {
+        mode: parts.fixed(),
+        date: parts.fixed(),
+        expires: parts.take(EXPIRATION_DATE),
+        pickup: parts.take(PICKUP_LOCATION),
+        hold_type: parts.take(HOLD_TYPE),
+        institution: parts.take(INSTITUTION_ID),
+        patron: parts.take(PATRON_ID),
+        patron_password: parts.take(PATRON_PASSWORD),
+        item: parts.take(ITEM_ID),
+        title: parts.take(TITLE_ID),
+        terminal_password: parts.take(TERMINAL_PASSWORD),
+        fee_acknowledged: parts.take(FEE_ACKNOWLEDGED),
+    })
+}
+
+fn block_patron(body: &[u8]) -> Request {
+    let codes = [
+        INSTITUTION_ID,
+        BLOCKED_CARD_MESSAGE,
+        PATRON_ID,
+        TERMINAL_PASSWORD,
+    ];
+    let mut parts = Parts::of(body, &[1, 18], &codes);
+    Request::BlockPatron(BlockPatron {
+        card_retained: parts.fixed(),
+        date: parts.fixed(),
+        institution: parts.take(INSTITUTION_ID),
+        message: parts.take(BLOCKED_CARD_MESSAGE),
+        patron: parts.take(PATRON_ID),
+        terminal_password: parts.take(TERMINAL_PASSWORD),
+    })
+}
+
+fn patron_enable(body: &[u8]) -> Request {
+    let mut parts = Parts::of(body, &[18], &PATRON_FIELDS);
+    Request::PatronEnable(PatronEnable {
+        date: parts.fixed(),
+        institution: parts.take(INSTITUTION_ID),
+        patron: parts.take(PATRON_ID),
+        terminal_password: parts.take(TERMINAL_PASSWORD),
+        patron_password: parts.take(PATRON_PASSWORD),
+    })
+}
+
+fn item_status_update(body: &[u8]) -> Request {
+    let codes = [INSTITUTION_ID, ITEM_ID, TERMINAL_PASSWORD, ITEM_PROPERTIES];
+    let mut parts = Parts::of(body, &[18], &codes);
+    Request::ItemStatusUpdate(ItemStatusUpdate {
+        date: parts.fixed(),
+        institution: parts.take(INSTITUTION_ID),
+        item: parts.take(ITEM_ID),
+        terminal_password: parts.take(TERMINAL_PASSWORD),
+        item_properties: parts.take(ITEM_PROPERTIES),
     })
 }
 
@@ -684,7 +844,18 @@ mod tests {
             (paid.fee.as_deref(), paid.transaction.as_deref()),
             (Some("7"), Some("T-1"))
         );
-        for code in ["01", "15", "19", "25", "xx"] {
+        let hold = b"15+20240903    134450BW20241231    235900|AOCPL|AA1|AB7|BSCentral|";
+        assert_eq!(Request::parse(hold, Version::V1), None);
+        let Some(Request::Hold(hold)) = Request::parse(hold, Version::V2) else {
+            panic!("not a hold");
+        };
+        assert_eq!((hold.mode.as_str(), hold.item.as_deref()), ("+", Some("7")));
+        assert_eq!(hold.pickup.as_deref(), Some("Central"));
+        assert_eq!(hold.expires.as_deref(), Some("20241231    235900"));
+        for code in ["15", "19", "25"] {
+            assert_eq!(Request::parse(code.as_bytes(), Version::V1), None);
+        }
+        for code in ["02", "xx"] {
             assert_eq!(Request::parse(code.as_bytes(), Version::V2), None);
         }
         assert_eq!(Request::parse(b"9", Version::V2), None);
