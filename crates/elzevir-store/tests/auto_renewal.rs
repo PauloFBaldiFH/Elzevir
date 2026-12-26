@@ -394,13 +394,17 @@ fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
         at: at(day),
         by_patron: None,
         as_shown: None,
+        self_check: false,
     };
-    let renew = |day: &str, desk| {
-        let command = CirculationCommand::Renew(request(day, desk));
+    let renew = |day: &str, self_check| {
+        let command = CirculationCommand::Renew(RenewRequest {
+            self_check,
+            ..request(day, Some(library.central))
+        });
         submit(&library.store, WriteCommand::Circulation(command)).unwrap();
     };
-    renew("2026-12-07", Some(library.central));
-    renew("2026-12-08", None);
+    renew("2026-12-07", false);
+    renew("2026-12-08", true);
     (library.store.renew_own(ana, request("2026-12-09", None))).unwrap();
     // One that is refused leaves nothing.
     library.rule("renewalsallowed", "1");
@@ -649,7 +653,7 @@ fn the_loans_show_the_automatic_renewal_while_the_patron_has_it_on() {
     library.lend("0002", ana, "2026-11-21");
     library.hold(bia, "0002");
     let shown = |library: &Library| {
-        LoanDesk::loans(&library.store, ana)
+        LoanDesk::loans(&library.store, ana, None)
             .unwrap()
             .into_iter()
             .map(|loan| loan.auto_renewal)

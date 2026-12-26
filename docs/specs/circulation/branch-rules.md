@@ -1,6 +1,6 @@
 # Which branch supplies the rule
 
-> Status: evolution roadmap item `R-03`, part 1 of 6: the behavior recorded on Koha 26.05.06 and the function that decides. The store asks the function from part 2 on, and the choices reach the screen in part 5.
+> Status: evolution roadmap item `R-03`, parts 1 and 2 of 6: the behavior recorded on Koha 26.05.06, the function that decides, and the loans that follow it (items 2 to 5), by two choices under Administration ([policy choices](../operations/policy-choices.md), item 94). Holds, returns, losses and the exceptions by level come in the next parts.
 
 ## 1. Behavior
 
@@ -23,7 +23,7 @@ In a network the Item, its patron and the desk may be of three branches, each wi
 12. **One branch.** Every choice gives the same answer, so a library of one branch sees no difference.
 13. **A change of choice** decides from then on. A loan already made keeps its due date.
 
-Until the later parts, the store follows Koha's defaults: the branch the Item is at for loans, fines and losses, the patron's for holds, the one the Item belongs to for where a return goes, the desk's for what is given back, and any branch takes a return.
+Until the later parts, the store follows Koha's defaults in items 6 to 11: the branch the Item is at for losses, the patron's for holds, the one the Item belongs to for where a return goes, the desk's for what is given back, and any branch takes a return.
 
 ## 2. Origin in Koha
 
@@ -33,13 +33,16 @@ Until the later parts, the store follows Koha's defaults: the branch the Item is
 
 ## 3. Parity
 
-`exigida`. `tools/koha-parity/which_branch_rules.pl` recorded 422 cases on the oracle (Koha 26.05.06, 2026-12-25) in `crates/elzevir-domain/tests/data/koha-which-branch-rules-oracle.tsv`: a fictional Item that belongs to one branch and is at a second, a patron of a third, a desk at a fourth, and a loan made at a fifth, with a value of its own for each rule in each branch, so the answer names the branch it came from. Every value of the eleven preferences is there. `crates/elzevir-domain/src/rule_branch_oracle.rs` replays them, except the 14 of `opacitemholds`, `onshelfholds` and branches kept apart, which wait for the part that gives them effect.
+`exigida`. `tools/koha-parity/which_branch_rules.pl` recorded 422 cases on the oracle (Koha 26.05.06, 2026-12-25) in `crates/elzevir-domain/tests/data/koha-which-branch-rules-oracle.tsv`: a fictional Item that belongs to one branch and is at a second, a patron of a third, a desk at a fourth, and a loan made at a fifth, with a value of its own for each rule in each branch, so the answer names the branch it came from. Every value of the eleven preferences is there. `crates/elzevir-domain/src/rule_branch_oracle.rs` replays them, except the 14 of `opacitemholds`, `onshelfholds` and branches kept apart, which wait for the part that gives them effect. `crates/elzevir-store/tests/checkout_policy_choices/rule_branches.rs` replays the ones of loans through the store, under the six values of the two choices: the limit, the due date, the renewal at the desk, in the OPAC and by a job, the renewals left, the fine of the daily run with its branch, and the suspension.
 
 ## 4. Edge cases
 
 1. A rule that exists only at a branch that does not decide is ignored, and the one for every branch applies ([rules](rules.md), item 3).
 2. The desk that takes a late return does not change the branch of the fine.
 3. A renewal by a job of the server with "the desk" chosen follows the Item's branch, while the charge of a loss in the same case has no branch.
+
+4. The recording of the suspension asked with the Item still away. In a return the Item is at the desk by then, so "where it is" is the desk's branch, in Koha as in Elzevir.
+5. The due date shown before an Item is read is the one of an Item of the desk's branch.
 
 ## 5. Deviations
 

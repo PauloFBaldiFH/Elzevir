@@ -268,6 +268,7 @@ impl Library {
                     .unwrap(),
                 by_patron: None,
                 as_shown: None,
+                self_check: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),

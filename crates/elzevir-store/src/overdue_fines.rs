@@ -10,6 +10,7 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::fine::{FineContext, calc_fine};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::LoanBranches;
 use jiff::Zoned;
 use rusqlite::Connection;
 use rusqlite::types::Type;
@@ -17,6 +18,7 @@ use rusqlite::types::Type;
 use crate::accounts::{OverdueLoan, charge_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::loan_branch::places;
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::{CommandFailed, StoreError};
 
@@ -28,8 +30,9 @@ pub(crate) struct LateLoan {
     pub(crate) patron: PatronId,
     /// The Item.
     pub(crate) item: i64,
-    /// Where the Item was held while out: the branch whose rules and calendar count.
-    pub(crate) holding: BranchId,
+    /// The branch whose rules and calendar count (docs/specs/circulation/branch-rules.md,
+    /// item 4).
+    pub(crate) branch: BranchId,
     /// The Item's circulation policy.
     pub(crate) policy: PolicyId,
     /// The Item's replacement price, in cents.
@@ -55,9 +58,7 @@ pub(crate) enum FineMoment {
 /// Works out the loan's fine at `at` and charges it, or brings its growing fine to it;
 /// returns the fine as it stands, or `None` when nothing was charged.
 ///
-/// The rules, the calendar and the branch of the fine are those of the branch the Item is
-/// held at (`CircControl` `ItemHomeLibrary` with `HomeOrHoldingBranch` `holdingbranch`,
-/// Koha's defaults).
+/// The rules, the calendar and the branch of the fine are those of `late.branch`.
 ///
 /// Koha: `C4::Circulation::_CalculateAndUpdateFine`, `misc/cronjobs/fines.pl`.
 pub(crate) fn update_overdue_fine(
@@ -70,7 +71,7 @@ pub(crate) fn update_overdue_fine(
     let settings = policy.fine();
     if moment == FineMoment::DailyRun
         && !settings
-            .daily_run_charges(read_calendar(connection, late.holding.0)?.is_closed(at.date()))
+            .daily_run_charges(read_calendar(connection, late.branch.0)?.is_closed(at.date()))
     {
         return Ok(None);
     }
@@ -84,7 +85,7 @@ pub(crate) fn update_overdue_fine(
         loan: late.loan,
         patron: late.patron,
         item: late.item,
-        branch: late.holding,
+        branch: late.branch,
     };
     charge_overdue(
         connection,
@@ -95,8 +96,8 @@ pub(crate) fn update_overdue_fine(
     )
 }
 
-/// The loan's fine at `at`, before `MaxFine`, by the rules and the calendar of the branch
-/// the Item is held at; `None` when the patron is gone.
+/// The loan's fine at `at`, before `MaxFine`, by the rules and the calendar of
+/// `late.branch`; `None` when the patron is gone.
 ///
 /// Koha: `C4::Overdues::CalcFine`
 pub(crate) fn overdue_fine(
@@ -110,11 +111,11 @@ pub(crate) fn overdue_fine(
         return Ok(None);
     };
     let scope = RuleScopeKey {
-        branch: Some(late.holding),
+        branch: Some(late.branch),
         category: Some(category),
         policy: Some(late.policy),
     };
-    let calendar = read_calendar(connection, late.holding.0)?;
+    let calendar = read_calendar(connection, late.branch.0)?;
     let rule = fine_rule(rules, &scope, loan_rule(rules, &scope, USE_DAYS_MODE).unit);
     // Only a fine that stops at the price of the Item asks what the policy says.
     let default_replacement_cost = if rule.cap_to_replacement_price {
@@ -139,27 +140,27 @@ pub(crate) fn overdue_fine(
 }
 
 /// The loans out whose Item is not lost, by patron and then in the order they were made.
-fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LateLoan>> {
+fn loans_out(connection: &Connection, branches: LoanBranches) -> rusqlite::Result<Vec<LateLoan>> {
     let mut statement = connection.prepare(
-        "SELECT l.id, l.patron_id, l.item_id, i.holding_branch, i.policy_id,
-                i.replacement_price_cents, l.due
-         FROM loans l JOIN items i ON i.id = l.item_id
+        "SELECT l.id, l.patron_id, l.item_id, i.policy_id, i.replacement_price_cents, l.due,
+                i.home_branch, i.holding_branch, p.branch_id, l.branch_id
+         FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE i.lost = 0
          ORDER BY l.patron_id, l.id",
     )?;
     statement
         .query_map([], |row| {
-            let due: String = row.get(6)?;
+            let due: String = row.get(5)?;
             let due = due.parse().map_err(|error: jiff::Error| {
-                rusqlite::Error::FromSqlConversionFailure(6, Type::Text, error.into())
+                rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
             })?;
             Ok(LateLoan {
                 loan: row.get(0)?,
                 patron: PatronId(row.get(1)?),
                 item: row.get(2)?,
-                holding: BranchId(row.get(3)?),
-                policy: PolicyId(row.get(4)?),
-                replacement_price: row.get(5)?,
+                branch: branches.of_loan(&places(row, 6)?),
+                policy: PolicyId(row.get(3)?),
+                replacement_price: row.get(4)?,
                 due,
             })
         })?
@@ -179,7 +180,7 @@ pub(crate) fn charge_overdues(
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let rules = read_rules(connection).map_err(storage)?;
     let mut charged = OverduesCharged::default();
-    for late in loans_out(connection).map_err(storage)? {
+    for late in loans_out(connection, policy.loan_branches()).map_err(storage)? {
         if late.due >= *at {
             continue;
         }

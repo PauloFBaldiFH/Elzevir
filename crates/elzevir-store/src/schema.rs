@@ -1593,6 +1593,9 @@ const MIGRATIONS: &[&str] = &[
     // (record-reports.md, items 22 and 25), columns that
     // `record_reports::add_staff_columns` adds when missing.
     "SELECT 1;",
+    // 405: whose rules decide a loan (policy-choices.md, item 94), columns added by
+    // `circulation_settings::add_loan_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1737,6 +1740,8 @@ const OPENING_BRANCH_VERSION: i64 = 384;
 const OWN_BRANCH_VERSION: i64 = 391;
 /// The migration of the Items kept to their branch (R-02).
 const KEPT_ITEMS_VERSION: i64 = 396;
+/// The migration of whose rules decide a loan (R-03).
+const LOAN_BRANCH_VERSION: i64 = 405;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2350,6 +2355,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
         OWN_BRANCH_VERSION => crate::circulation_settings::add_own_branch_columns(connection)?,
         KEPT_ITEMS_VERSION => crate::circulation_settings::add_kept_items_column(connection)?,
+        LOAN_BRANCH_VERSION => {
+            crate::circulation_settings::add_loan_branch_columns(connection)?;
+        }
         _ => {}
     }
     add_portal_columns(connection, version)

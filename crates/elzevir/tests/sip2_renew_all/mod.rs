@@ -170,6 +170,7 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str, step: &[&str]) {
                         at: lent.clone(),
                         by_patron: None,
                         as_shown: None,
+                        self_check: false,
                     }),
                 );
             }
