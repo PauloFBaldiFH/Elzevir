@@ -38,7 +38,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61ANU_INST",
       "encoding": "auto",
@@ -54,7 +54,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61BOND_INST",
       "encoding": "auto",
@@ -70,7 +70,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61CUR_INST",
       "encoding": "auto",
@@ -91,6 +91,9 @@
       "encoding": "auto",
       "host": "library.deakin.edu.au",
       "kind": "z3950",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "Deakin University (Australia)",
       "port": 210,
       "published": "https://www.z-brary.com/d",
@@ -101,7 +104,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "Gatton",
       "encoding": "auto",
@@ -116,7 +119,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61MACQUARIE_INST",
       "encoding": "auto",
@@ -132,7 +135,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61MACQUARIE_INST",
       "encoding": "auto",
@@ -166,7 +169,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61MONASH_MA",
       "encoding": "auto",
@@ -182,7 +185,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61MONASH_SA",
       "encoding": "auto",
@@ -197,7 +200,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61RMIT_INST",
       "encoding": "auto",
@@ -213,7 +216,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61rmit_inst",
       "encoding": "auto",
@@ -229,7 +232,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61SLQ_INST",
       "encoding": "auto",
@@ -244,7 +247,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
@@ -259,7 +262,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
@@ -275,7 +278,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61SUT_INST",
       "encoding": "auto",
@@ -290,7 +293,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61ADELAIDE_INST",
       "encoding": "auto",
@@ -323,7 +326,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61UNSW_INST",
       "encoding": "auto",
@@ -338,7 +341,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61UQ_INST",
       "encoding": "auto",
@@ -353,7 +356,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61UTS_INST",
       "encoding": "auto",
@@ -368,7 +371,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61UWA_INST",
       "encoding": "auto",
@@ -384,7 +387,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "61UNSW_INST",
       "encoding": "auto",
@@ -399,7 +402,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
@@ -421,6 +424,9 @@
       "encoding": "auto",
       "host": "catalog.kbr.be",
       "kind": "z3950",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "KBR - Royal Library of Belgium",
       "port": 9001,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -431,7 +437,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "BE",
       "database": "stcv",
       "encoding": "auto",
@@ -450,6 +456,9 @@
       "checked": "2026-12-25",
       "country": "BE",
       "kind": "sru",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "UCLouvain - SRU",
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
       "record_schema": "marcxml",
@@ -472,6 +481,22 @@
       "name": "Université libre de Bruxelles (ULB)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "BG",
+      "database": "clbas_t",
+      "encoding": "auto",
+      "host": "aleph.cl.bas.bg",
+      "kind": "z3950",
+      "name": "Bulgarian Academy of Sciences",
+      "port": 9991,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -520,6 +545,9 @@
       "encoding": "auto",
       "host": "biblioteca2.senado.gov.br",
       "kind": "z3950",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "Senado Federal: catálogo legado (Aleph SEN01)",
       "port": 9991,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -535,6 +563,9 @@
       "encoding": "auto",
       "host": "200.19.73.127",
       "kind": "z3950",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "Servidor RNP / Rio de Janeiro (Zebra)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -544,7 +575,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "BR",
       "database": "Default",
       "encoding": "auto",
@@ -559,7 +590,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "BR",
       "database": "55UNESP_INST",
       "encoding": "auto",
@@ -574,7 +605,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "BR",
       "database": "Default",
       "encoding": "auto",
@@ -590,7 +621,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "BR",
       "database": "usp01",
       "encoding": "auto",
@@ -678,7 +709,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CA",
       "database": "Iris",
       "encoding": "auto",
@@ -712,7 +743,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CA",
       "database": "biblios",
       "encoding": "auto",
@@ -728,7 +759,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CA",
       "database": "biblios",
       "encoding": "auto",
@@ -737,6 +768,38 @@
       "name": "Collège de Rosemont",
       "port": 9912,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "CA",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "catalogue.fvrl.bc.ca",
+      "kind": "z3950",
+      "name": "Fraser Valley Regional Library (B.C.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "CA",
+      "database": "HORIZON",
+      "encoding": "auto",
+      "host": "catalogue.halifaxpubliclibraries.ca",
+      "kind": "z3950",
+      "name": "Halifax Public Libraries",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -762,7 +825,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CA",
       "database": "innopac",
       "encoding": "auto",
@@ -777,7 +840,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CA",
       "database": "01OCUL_MU",
       "encoding": "auto",
@@ -828,6 +891,22 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "CA",
+      "database": "UNICORN",
+      "encoding": "auto",
+      "host": "207.34.102.21",
+      "kind": "z3950",
+      "name": "Red Deer Public Library",
+      "port": 2200,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "CA",
       "database": "01SFU_INST",
@@ -846,7 +925,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CA",
       "database": "01UBC_INST",
       "encoding": "auto",
@@ -898,7 +977,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CH",
       "database": "41SNL_54_INST",
       "encoding": "auto",
@@ -913,7 +992,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CH",
       "database": "41SLSP_ETH",
       "encoding": "auto",
@@ -929,7 +1008,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CH",
       "database": "41SNL_51_INST",
       "encoding": "auto",
@@ -945,7 +1024,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CH",
       "database": "41BCULAUSA_NETWORK",
       "encoding": "auto",
@@ -961,7 +1040,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CH",
       "database": "SGB_IDS",
       "encoding": "auto",
@@ -976,7 +1055,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CH",
       "database": "41SLSP_NETWORK",
       "encoding": "auto",
@@ -1046,7 +1125,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CL",
       "database": "56UDC_INST",
       "encoding": "auto",
@@ -1152,7 +1231,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "cpk_caslin",
       "encoding": "auto",
@@ -1168,7 +1247,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "cpk_cnb",
       "encoding": "auto",
@@ -1184,7 +1263,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "cpk_ces",
       "encoding": "auto",
@@ -1200,7 +1279,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "cpk_stare",
       "encoding": "auto",
@@ -1216,7 +1295,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "mub01z",
       "encoding": "auto",
@@ -1249,7 +1328,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "NKC01",
       "encoding": "auto",
@@ -1264,7 +1343,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "cnb-utf",
       "encoding": "auto",
@@ -1279,7 +1358,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "anl-utf",
       "encoding": "auto",
@@ -1294,7 +1373,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "skc-utf",
       "encoding": "auto",
@@ -1309,7 +1388,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "stt-utf",
       "encoding": "auto",
@@ -1324,7 +1403,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "AUT10",
       "encoding": "auto",
@@ -1340,7 +1419,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "CZ",
       "database": "SKC",
       "encoding": "auto",
@@ -1374,7 +1453,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "DE",
       "kind": "sru",
       "name": "Bibliotheksverbund Bayern (BVB) - SRU",
@@ -1478,7 +1557,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "DK",
       "database": "45KBDK_KGL",
       "encoding": "auto",
@@ -1512,7 +1591,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "EE",
       "database": "INNOPAC",
       "encoding": "auto",
@@ -1528,7 +1607,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "ES",
       "database": "ABSYSE",
       "encoding": "auto",
@@ -1544,7 +1623,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "ES",
       "database": "INNOPAC",
       "encoding": "auto",
@@ -1577,7 +1656,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "ES",
       "database": "34CSIC_INST",
       "encoding": "auto",
@@ -1611,7 +1690,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "ES",
       "database": "34CBUA_US",
       "encoding": "auto",
@@ -1626,7 +1705,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "ES",
       "database": "34UAM_INST",
       "encoding": "auto",
@@ -1696,15 +1775,12 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "FR",
       "database": "ABES-MAIN-PROD",
       "encoding": "auto",
       "host": "carmin.sudoc.abes.fr",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Catalogue SUDOC (UNIMARC)",
       "port": 10646,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -1714,15 +1790,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "FR",
       "database": "abes-z39-public",
       "encoding": "auto",
       "host": "carmin.sudoc.abes.fr",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "SUDOC (ABES, French union catalogue)",
       "port": 10646,
       "published": "https://www.z-brary.com/",
@@ -1733,7 +1806,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_ABW",
       "encoding": "auto",
@@ -1749,7 +1822,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_BANG",
       "encoding": "auto",
@@ -1765,7 +1838,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_CMU",
       "encoding": "auto",
@@ -1781,7 +1854,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_CAR",
       "encoding": "auto",
@@ -1796,7 +1869,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "innopac",
       "encoding": "auto",
@@ -1811,7 +1884,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44DUR_INST",
       "encoding": "auto",
@@ -1826,7 +1899,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44IMP_INST",
       "encoding": "auto",
@@ -1841,7 +1914,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "GB",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "206.187.52.22",
+      "kind": "z3950",
+      "name": "Institute of Education (U.K.)",
+      "port": 7819,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44LAN_INST",
       "encoding": "auto",
@@ -1856,7 +1945,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44NLS_INST",
       "encoding": "auto",
@@ -1872,7 +1961,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44NLS_INST",
       "encoding": "auto",
@@ -1888,7 +1977,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_NLW",
       "encoding": "auto",
@@ -1904,7 +1993,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44NOTTS_UNUK",
       "encoding": "auto",
@@ -1938,7 +2027,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44OPN_INST",
       "encoding": "auto",
@@ -1953,7 +2042,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44UCL_INST",
       "encoding": "auto",
@@ -1968,7 +2057,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44ABE_INST",
       "encoding": "auto",
@@ -1983,7 +2072,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "innopac",
       "encoding": "auto",
@@ -1999,7 +2088,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "PROD_TALIS",
       "encoding": "auto",
@@ -2014,7 +2103,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "prod_talis",
       "encoding": "auto",
@@ -2047,7 +2136,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44DUN_INST",
       "encoding": "auto",
@@ -2080,7 +2169,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44LEE_INST",
       "encoding": "auto",
@@ -2095,7 +2184,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44MAN_INST",
       "encoding": "auto",
@@ -2110,7 +2199,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44OXF_INST",
       "encoding": "auto",
@@ -2126,7 +2215,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "unicorn",
       "encoding": "auto",
@@ -2141,7 +2230,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44SFD_INST",
       "encoding": "auto",
@@ -2157,7 +2246,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_USW",
       "encoding": "auto",
@@ -2191,7 +2280,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44WHELF_UWTSD",
       "encoding": "auto",
@@ -2206,7 +2295,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "innopac",
       "encoding": "auto",
@@ -2221,7 +2310,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "GB",
       "database": "44YORK_INST",
       "encoding": "auto",
@@ -2261,6 +2350,9 @@
       "encoding": "auto",
       "host": "minos.lib.uoc.gr",
       "kind": "z3950",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "University of Crete",
       "port": 9991,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -2289,7 +2381,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "HU",
       "database": "MOKKA",
       "encoding": "auto",
@@ -2304,7 +2396,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "HU",
       "database": "any",
       "encoding": "auto",
@@ -2337,7 +2429,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IL",
       "database": "972HUJI_INST",
       "encoding": "auto",
@@ -2407,7 +2499,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39SBT_INST",
       "encoding": "auto",
@@ -2423,15 +2515,12 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "OG-BIB",
       "encoding": "auto",
       "host": "parsifal.urbe.it",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Catalogo Parsifal (URBE)",
       "port": 2200,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -2460,7 +2549,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39PIS_INST",
       "encoding": "auto",
@@ -2481,6 +2570,9 @@
       "encoding": "auto",
       "host": "opac.sbn.it",
       "kind": "z3950",
+      "missed": [
+        "2026-12-26"
+      ],
       "name": "Servizio Bibliotecario Nazionale (SBN)",
       "port": 3950,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2509,7 +2601,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39RM_CABTRE",
       "encoding": "auto",
@@ -2525,7 +2617,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39CAM_INST",
       "encoding": "auto",
@@ -2541,7 +2633,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39SBART_UFI",
       "encoding": "auto",
@@ -2557,7 +2649,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39GEN_INST",
       "encoding": "auto",
@@ -2572,7 +2664,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39UPD_INST",
       "encoding": "auto",
@@ -2588,7 +2680,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39SBART_UPI",
       "encoding": "auto",
@@ -2604,7 +2696,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39SBART_SBS_MAIN",
       "encoding": "auto",
@@ -2620,7 +2712,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "IT",
       "database": "39UDN_INST",
       "encoding": "auto",
@@ -2635,7 +2727,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "LU",
       "database": "352LUX_BIBNET_NETWORK",
       "encoding": "auto",
@@ -2650,7 +2742,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "MX",
       "database": "innopac",
       "encoding": "auto",
@@ -2684,7 +2776,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "NO",
       "database": "47BIBSYS_NETWORK",
       "encoding": "auto",
@@ -2699,7 +2791,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "NO",
       "database": "47BIBSYS_NETWORK",
       "encoding": "auto",
@@ -2715,7 +2807,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "NZ",
       "database": "64NLNZ_MAIN",
       "encoding": "auto",
@@ -2748,7 +2840,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "NZ",
       "database": "64OTAGO_INST",
       "encoding": "auto",
@@ -2799,7 +2891,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "PE",
       "database": "51UPC_INST",
       "encoding": "auto",
@@ -2814,7 +2906,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "PL",
       "database": "48OMNIS_NLOP",
       "encoding": "auto",
@@ -2830,7 +2922,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "PT",
       "database": "bn",
       "encoding": "auto",
@@ -2845,7 +2937,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "PT",
       "database": "porbase",
       "encoding": "auto",
@@ -2860,7 +2952,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "RU",
       "database": "books",
       "encoding": "auto",
@@ -2893,7 +2985,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "SE",
       "database": "libr",
       "encoding": "auto",
@@ -2909,7 +3001,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "SE",
       "database": "SHA",
       "encoding": "auto",
@@ -2924,7 +3016,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "SG",
       "database": "65NTU_INST",
       "encoding": "auto",
@@ -2939,7 +3031,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TH",
       "database": "innopac",
       "encoding": "auto",
@@ -2955,15 +3047,12 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TR",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "divit.library.itu.edu.tr",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Istanbul Teknik University",
       "port": 210,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -2974,7 +3063,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TR",
       "database": "90KOU_INST",
       "encoding": "auto",
@@ -2990,7 +3079,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TR",
       "database": "UNICORN",
       "encoding": "auto",
@@ -3006,7 +3095,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TR",
       "database": "UNICORN",
       "encoding": "auto",
@@ -3021,7 +3110,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TW",
       "database": "INNOPAC",
       "encoding": "auto",
@@ -3036,7 +3125,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TW",
       "database": "innopac",
       "encoding": "auto",
@@ -3052,7 +3141,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "TW",
       "database": "886NTU_INST",
       "encoding": "auto",
@@ -3067,7 +3156,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3082,7 +3171,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3097,15 +3186,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "csul.iii.com",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Alliant International University (Calif.)",
       "port": 210,
       "published": "https://www.z-brary.com/",
@@ -3116,7 +3202,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "voyager",
       "encoding": "auto",
@@ -3131,7 +3217,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3146,7 +3232,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "US",
+      "database": "VOYAGER",
+      "encoding": "auto",
+      "host": "pooh.lib.auburn.edu",
+      "kind": "z3950",
+      "name": "Auburn University",
+      "port": 7090,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-26",
       "country": "US",
       "database": "voyager",
       "encoding": "auto",
@@ -3161,7 +3263,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "auco",
       "encoding": "auto",
@@ -3195,7 +3297,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "INNOPAC",
       "encoding": "auto",
@@ -3210,7 +3312,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3225,7 +3327,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3240,7 +3342,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "unicorn",
       "encoding": "auto",
@@ -3255,15 +3357,28 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "US",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "cat.libraries.psu.edu",
+      "kind": "z3950",
+      "name": "cat.libraries.psu.edu",
+      "port": 2200,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "library.champlain.edu",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Champlain College (Vt.)",
       "port": 210,
       "published": "https://www.z-brary.com/c",
@@ -3273,7 +3388,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "unicorn",
       "encoding": "auto",
@@ -3289,7 +3404,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01MNPALS_NETWORK",
       "encoding": "auto",
@@ -3304,7 +3419,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3320,7 +3435,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01CASLS_GABRIEL",
       "encoding": "auto",
@@ -3335,7 +3450,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3350,7 +3465,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3366,7 +3481,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01TIMF_INST",
       "encoding": "auto",
@@ -3381,7 +3496,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "US",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "sable.jefferson.lib.co.us",
+      "kind": "z3950",
+      "name": "Jefferson County Public Library (Colorado)",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-26",
       "country": "US",
       "database": "unicorn",
       "encoding": "auto",
@@ -3396,7 +3527,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3412,15 +3543,12 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "LCDB",
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Library of Congress (United States Library of Congress (LOC))",
       "port": 210,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -3431,7 +3559,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "kind": "sru",
       "name": "Library of Congress SRU",
@@ -3516,7 +3644,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "NAF",
       "encoding": "auto",
@@ -3531,7 +3659,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "NLSBPH",
       "encoding": "auto",
@@ -3546,7 +3674,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "SAF",
       "encoding": "auto",
@@ -3561,7 +3689,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3576,7 +3704,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3591,7 +3719,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3606,7 +3734,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3621,15 +3749,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "pac",
       "encoding": "auto",
       "host": "mcpl.monroe.lib.in.us",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Monroe County Public Library (Ind.)",
       "port": 210,
       "published": "https://www.z-brary.com/m",
@@ -3639,7 +3764,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3654,7 +3779,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3669,7 +3794,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3684,7 +3809,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "biblios",
       "encoding": "auto",
@@ -3700,7 +3825,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01NWU_INST",
       "encoding": "auto",
@@ -3715,7 +3840,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3730,15 +3855,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "catalog.oaklandlibrary.org",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Oakland Public Library (Calif.)",
       "port": 210,
       "published": "https://www.z-brary.com/o",
@@ -3748,15 +3870,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "catalog.oceancitylibrary.org",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Ocean City Public Library (N.J.)",
       "port": 210,
       "published": "https://www.z-brary.com/o",
@@ -3766,7 +3885,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3781,7 +3900,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3796,7 +3915,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3812,7 +3931,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3827,15 +3946,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "www.saclibrarycatalog.org",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Sacramento Public Library (Calif.)",
       "port": 210,
       "published": "https://www.z-brary.com/s",
@@ -3845,7 +3961,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3860,7 +3976,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3875,7 +3991,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3890,7 +4006,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3906,7 +4022,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01CASLS_SKLEGIS",
       "encoding": "auto",
@@ -3921,7 +4037,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "biblios",
       "encoding": "auto",
@@ -3936,7 +4052,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3951,7 +4067,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -3966,8 +4082,24 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "US",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "alpha.stpaul.lib.mn.us",
+      "kind": "z3950",
+      "name": "St. Paul Public Library (Minn.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01GRI_INST",
       "encoding": "auto",
@@ -3983,7 +4115,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "UNICORN",
       "encoding": "auto",
@@ -3998,7 +4130,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4014,7 +4146,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01UHO_INST",
       "encoding": "auto",
@@ -4029,7 +4161,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01IOWA_INST",
       "encoding": "auto",
@@ -4063,7 +4195,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4079,7 +4211,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01UMN_INST",
       "encoding": "auto",
@@ -4095,7 +4227,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4110,7 +4242,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4125,7 +4257,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4141,7 +4273,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01CASLS_REGINA",
       "encoding": "auto",
@@ -4156,7 +4288,23 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "country": "US",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "ignacio.usfca.edu",
+      "kind": "z3950",
+      "name": "University of San Francisco (Calif.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-26",
       "country": "US",
       "database": "voyager",
       "encoding": "auto",
@@ -4171,7 +4319,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01alliance_uw",
       "encoding": "auto",
@@ -4187,7 +4335,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01UWI_MAD",
       "encoding": "auto",
@@ -4203,7 +4351,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4218,7 +4366,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "biblios",
       "encoding": "auto",
@@ -4252,7 +4400,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "01WRLC_NETWORK",
       "encoding": "auto",
@@ -4267,7 +4415,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4282,7 +4430,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4297,7 +4445,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
@@ -4313,7 +4461,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "VN",
       "database": "biblios",
       "encoding": "auto",
@@ -4328,7 +4476,7 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "country": "ZA",
       "database": "innopac",
       "encoding": "auto",
@@ -4344,7 +4492,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "ACU",
       "encoding": "auto",
       "host": "vmvm.alc.org",
@@ -4358,8 +4506,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "PUBLIC",
+      "encoding": "auto",
+      "host": "vmvm.alc.org",
+      "kind": "z3950",
+      "name": "Abilene Public Library",
+      "port": 2200,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "brcc.louislibraries.org",
@@ -4374,7 +4537,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "bcuc",
       "encoding": "auto",
       "host": "bcuc-z3950.auto-graphics.com",
@@ -4388,8 +4551,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "bpcc.louislibraries.org",
+      "kind": "z3950",
+      "name": "Bossier Parish Community College (La.)",
+      "port": 6205,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "PAC",
       "encoding": "auto",
       "host": "catalog.mbln.org",
@@ -4403,8 +4581,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "catalog.brooklynpubliclibrary.org",
+      "kind": "z3950",
+      "name": "Brooklyn Public Library (N.Y.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "innopac",
       "encoding": "auto",
       "host": "catalog.lioninc.org",
@@ -4419,7 +4612,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "cwmars",
       "encoding": "auto",
       "host": "util.cwmars.org",
@@ -4434,7 +4627,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "cornell",
       "encoding": "auto",
       "host": "z3950.folio.ebsco.com",
@@ -4448,8 +4641,38 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "delgado.louislibraries.org",
+      "kind": "z3950",
+      "name": "Delgado Community College (La.)",
+      "port": 7005,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "catalog.ecpl.org",
+      "kind": "z3950",
+      "name": "East Chicago Public Library",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "fletcher.louislibraries.org",
@@ -4463,8 +4686,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "grambling.louislibraries.org",
+      "kind": "z3950",
+      "name": "Grambling State University (La.)",
+      "port": 6305,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "delta.louislibraries.org",
@@ -4478,8 +4716,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "UNICORN",
+      "encoding": "auto",
+      "host": "lsuces.louislibraries.org",
+      "kind": "z3950",
+      "name": "Louisiana State University Center for Energy Studies",
+      "port": 5905,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "lsue.louislibraries.org",
@@ -4493,8 +4746,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "lsulaw.louislibraries.org",
+      "kind": "z3950",
+      "name": "Louisiana State University-Law Center",
+      "port": 5305,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "latech.louislibraries.org",
@@ -4508,8 +4776,38 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "lumcon.louislibraries.org",
+      "kind": "z3950",
+      "name": "Louisiana Universities Marine Consortium",
+      "port": 7205,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "z3950.marmot.org",
+      "kind": "z3950",
+      "name": "Marmot Consortium",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "biblios",
       "encoding": "auto",
       "host": "masscat.bywatersolutions.io",
@@ -4523,8 +4821,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "mcneese.louislibraries.org",
+      "kind": "z3950",
+      "name": "McNeese State University (La.)",
+      "port": 6105,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "mvlc.sirsi.net",
@@ -4539,7 +4852,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "Pac",
       "encoding": "auto",
       "host": "192.80.65.150",
@@ -4554,7 +4867,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "Unicorn",
       "encoding": "auto",
       "host": "nyst.sirsi.net",
@@ -4568,8 +4881,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "nicholls.louislibraries.org",
+      "kind": "z3950",
+      "name": "Nicholls State University (La.)",
+      "port": 7305,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "noble",
       "encoding": "auto",
       "host": "sip.noblenet.org",
@@ -4584,7 +4912,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "nsula.louislibraries.org",
@@ -4599,7 +4927,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "PAC",
       "encoding": "auto",
       "host": "polaris.odinlibrary.org",
@@ -4613,8 +4941,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "olol.louislibraries.org",
+      "kind": "z3950",
+      "name": "Our Lady of the Lake College (La.)",
+      "port": 7505,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "prospector.coalliance.org",
@@ -4628,8 +4971,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "rpcc.louislibraries.org",
+      "kind": "z3950",
+      "name": "River Parishes Community College (La.)",
+      "port": 5705,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "sails.sirsi.net",
@@ -4643,8 +5001,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "sflib1.sfpl.org",
+      "kind": "z3950",
+      "name": "San Francisco Public Library (Calif.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "scu",
       "encoding": "auto",
       "host": "scu-z3950.folio.indexdata.com",
@@ -4658,8 +5031,68 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "catalog.socialaw.com",
+      "kind": "z3950",
+      "name": "Social Law Library (Mass.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "slcc.louislibraries.org",
+      "kind": "z3950",
+      "name": "South Louisiana Community College",
+      "port": 7605,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "slu.louislibraries.org",
+      "kind": "z3950",
+      "name": "Southeastern Louisiana University",
+      "port": 5405,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "subr.louislibraries.org",
+      "kind": "z3950",
+      "name": "Southern University-Baton Rouge (La.)",
+      "port": 6005,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "suno.louislibraries.org",
@@ -4673,8 +5106,23 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "susla.louislibraries.org",
+      "kind": "z3950",
+      "name": "Southern University-Shreveport (La.)",
+      "port": 6705,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "sowela.louislibraries.org",
@@ -4689,7 +5137,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "Innopac",
       "encoding": "auto",
       "host": "sails.sirsi.net",
@@ -4704,7 +5152,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "library.metmuseum.org",
@@ -4719,7 +5167,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "willow.nybg.org",
@@ -4734,7 +5182,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "chicago",
       "encoding": "auto",
       "host": "uchicago-z3950.folio.indexdata.com",
@@ -4749,7 +5197,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "catalog.toledolibrary.org",
@@ -4764,7 +5212,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "innopac",
       "encoding": "auto",
       "host": "opac.tulsalibrary.org",
@@ -4779,7 +5227,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "fivecolleges",
       "encoding": "auto",
       "host": "z3950.folio.ebsco.com",
@@ -4793,8 +5241,38 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "ull.louislibraries.org",
+      "kind": "z3950",
+      "name": "University of Louisiana-Lafayette",
+      "port": 7805,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-26",
+      "checked": "2026-12-26",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "uno.louislibraries.org",
+      "kind": "z3950",
+      "name": "University of New Orleans (La.)",
+      "port": 5505,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "Unicorn",
       "encoding": "auto",
       "host": "umon.sirsidynix.net",
@@ -4809,7 +5287,7 @@
     },
     {
       "added": "2026-12-25",
-      "checked": "2026-12-25",
+      "checked": "2026-12-26",
       "database": "unicorn",
       "encoding": "auto",
       "host": "vmvm.alc.org",
