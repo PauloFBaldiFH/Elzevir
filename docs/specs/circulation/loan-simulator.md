@@ -13,7 +13,7 @@ which line applies, what the calendar does to the date, and what the patron's si
    It simulates any patron of a **category**.
 2. Its form asks the category, the Item's barcode or a **circulation policy**, the branch of the
    desk (the session's at first), and the day of the loan (today at first). With a barcode the
-   Item's own policy and the branch that holds it count, and the policy chosen is not read.
+   Item's own policy and branches count, and the policy chosen is not read.
    Without a category, or without both a barcode and a policy, it asks and simulates nothing.
 3. `GET /equipe/leitores/{id}/simular`, linked beside the checkout field of the patron's record,
    for whoever works the desk. It simulates **that patron**, with their loans, debts, restrictions
@@ -28,8 +28,9 @@ which line applies, what the calendar does to the date, and what the patron's si
    would have to confirm, each with its value and source as the desk tells it. For a category or
    a policy it is the rules alone: "no" when the limit of loans is zero, otherwise "yes, by the
    rules", and the page says that the rest depends on the patron and the Item.
-5. **The due date** is the one the checkout gives: the loan period, the calendar of the branch
-   that holds the Item, the end of the enrolment where the library's choice says so, and the
+5. **The due date** is the one the checkout gives: the loan period and the calendar of the branch
+   whose rules decide the loan ([branch-rules.md](branch-rules.md), item 3; any patron of a
+   category is taken as one of the desk's branch, and a policy as an Item on its shelf), the end of the enrolment where the library's choice says so, and the
    shorter loan of a title with many holds. When the desk has only to confirm, it is the date
    after the confirmation. When the checkout would refuse, it is the date the rules alone give.
 6. When the days the branch is closed move the date, the page also says which date it would be
