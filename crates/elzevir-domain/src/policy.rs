@@ -25,14 +25,16 @@ use crate::calendar::Calendar;
 use crate::catalog::Money;
 use crate::category_move::{CategoryMove, OnCategoryChange};
 use crate::checkin::CheckinSettings;
-use crate::checkout::{CheckoutSettings, LostItemCheckout, OverduesBlockCheckout};
+use crate::checkout::{
+    CheckoutSettings, LostItemCheckout, OverduesBlockCheckout, TerminalHeldItems,
+};
 use crate::circulation::RenewalBase;
 use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRule};
 use crate::expired_patron::{ExpiredPatronBlocks, OwnAction};
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
-use crate::hold::{HoldPickup, HoldSettings};
+use crate::hold::{HoldPickup, HoldSettings, TerminalCancellation};
 use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_fee::{HoldFeeMoment, TitleHoldFee};
@@ -338,6 +340,16 @@ pub struct CirculationRow {
     /// `circulation.desk_blocks.younger_than_audience` (Koha: `AgeRestrictionMarker` and
     /// `AgeRestrictionOverride`).
     pub younger_than_audience: Option<YoungerThanAudience>,
+    /// `circulation.terminals.terminal_lends_held_items` (Koha: `AllowItemsOnHoldCheckoutSIP`).
+    pub terminal_lends_held_items: Option<TerminalHeldItems>,
+    /// `circulation.terminals.terminal_lends_lent_items` (Koha: `AllowItemsOnLoanCheckoutSIP`).
+    pub terminal_lends_lent_items: Option<bool>,
+    /// `circulation.terminals.terminal_asks_to_cancel` (Koha: `HoldCancellationRequestSIP`).
+    pub terminal_asks_to_cancel: Option<TerminalCancellation>,
+    /// `circulation.terminals.terminal_tells_messages` (Koha: `SIP2AddOpacMessagesToScreenMessage`).
+    pub terminal_tells_messages: Option<bool>,
+    /// `circulation.terminals.terminal_tells_location` (Koha: `UseLocationAsAQInSIP`).
+    pub terminal_tells_location: Option<bool>,
     /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
     /// `RestrictionBlockRenewing`).
     pub restriction_blocks_renewing: Option<bool>,
@@ -606,6 +618,11 @@ impl CirculationRow {
         younger_than_audience: None,
         ask_previous_loan: None,
         previous_loan_days: None,
+        terminal_lends_held_items: None,
+        terminal_lends_lent_items: None,
+        terminal_asks_to_cancel: None,
+        terminal_tells_messages: None,
+        terminal_tells_location: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
         block_lost_returns: None,
@@ -807,6 +824,11 @@ pub struct CirculationPolicy {
     younger_than_audience: Resolved<YoungerThanAudience>,
     ask_previous_loan: Resolved<AskPreviousLoan>,
     previous_loan_days: Resolved<u32>,
+    terminal_lends_held_items: Resolved<TerminalHeldItems>,
+    terminal_lends_lent_items: Resolved<bool>,
+    terminal_asks_to_cancel: Resolved<TerminalCancellation>,
+    terminal_tells_messages: Resolved<bool>,
+    terminal_tells_location: Resolved<bool>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
     block_lost_returns: Resolved<bool>,
@@ -1026,6 +1048,26 @@ impl CirculationPolicy {
             previous_loan_days: saved_or_koha(
                 row.saved(row.previous_loan_days),
                 koha_whole_number(ChoiceKey::PreviousLoanDays),
+            ),
+            terminal_lends_held_items: saved_or_koha(
+                row.saved(row.terminal_lends_held_items),
+                TerminalHeldItems::koha_default(),
+            ),
+            terminal_lends_lent_items: saved_or_koha(
+                row.saved(row.terminal_lends_lent_items),
+                koha_boolean(ChoiceKey::TerminalLendsLentItems),
+            ),
+            terminal_asks_to_cancel: saved_or_koha(
+                row.saved(row.terminal_asks_to_cancel),
+                TerminalCancellation::koha_default(),
+            ),
+            terminal_tells_messages: saved_or_koha(
+                row.saved(row.terminal_tells_messages),
+                koha_boolean(ChoiceKey::TerminalTellsMessages),
+            ),
+            terminal_tells_location: saved_or_koha(
+                row.saved(row.terminal_tells_location),
+                koha_boolean(ChoiceKey::TerminalTellsLocation),
             ),
             restriction_blocks_renewing: saved_or_koha(
                 row.saved(row.restriction_blocks_renewing),
@@ -2583,6 +2625,51 @@ impl CirculationPolicy {
             all_need_override: self.all_fines_need_override,
             max_fine: self.overdue_fine_cap.value.amount(),
         }
+    }
+
+    /// Which Items held for someone else a self-service terminal lends
+    /// (Koha: `AllowItemsOnHoldCheckoutSIP`).
+    #[must_use]
+    pub const fn terminal_lends_held_items(&self) -> Resolved<TerminalHeldItems> {
+        self.terminal_lends_held_items
+    }
+
+    /// Whether a self-service terminal lends an Item still on loan to someone else, whose loan ends
+    /// (Koha: `AllowItemsOnLoanCheckoutSIP`).
+    #[must_use]
+    pub const fn terminal_lends_lent_items(&self) -> Resolved<bool> {
+        self.terminal_lends_lent_items
+    }
+
+    /// Which holds cancelled at a terminal wait for the staff to cancel them
+    /// (Koha: `HoldCancellationRequestSIP`).
+    #[must_use]
+    pub const fn terminal_asks_to_cancel(&self) -> Resolved<TerminalCancellation> {
+        self.terminal_asks_to_cancel
+    }
+
+    /// Whether a terminal shows the patron the open messages of the library
+    /// (Koha: `SIP2AddOpacMessagesToScreenMessage`).
+    #[must_use]
+    pub const fn terminal_tells_messages(&self) -> Resolved<bool> {
+        self.terminal_tells_messages
+    }
+
+    /// Whether a terminal says the Item's location in the place of its home branch
+    /// (Koha: `UseLocationAsAQInSIP`).
+    #[must_use]
+    pub const fn terminal_tells_location(&self) -> Resolved<bool> {
+        self.terminal_tells_location
+    }
+
+    /// The policy of a checkout at a self-service terminal: the terminal's own choices say what
+    /// happens with an Item held for or lent to someone else, so both ask to be confirmed,
+    /// whatever the desk does (docs/specs/circulation/sip2.md, items 44 and 45).
+    #[must_use]
+    pub const fn at_terminal(mut self) -> Self {
+        self.allow_held_item_checkout.value = true;
+        self.auto_return_checked_out.value = false;
+        self
     }
 
     /// What a checkout checks.

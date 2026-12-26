@@ -30,6 +30,9 @@ pub struct SelfCheckItem {
     pub title: String,
     /// The name of its home branch.
     pub home_branch: String,
+    /// The name of its location in that branch, the one it goes back to while it only passes
+    /// through another.
+    pub location: Option<String>,
     /// The name of the branch holding it.
     pub holding_branch: String,
     /// Its call number.

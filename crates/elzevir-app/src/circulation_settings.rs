@@ -12,12 +12,13 @@ use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::checkout::TerminalHeldItems;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
-use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
@@ -827,6 +828,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::YoungerThanAudience => {
             named_by(policy.younger_than_audience(), YoungerThanAudience::name)
         }
+        ChoiceKey::TerminalLendsHeldItems => {
+            named_by(policy.terminal_lends_held_items(), TerminalHeldItems::name)
+        }
+        ChoiceKey::TerminalLendsLentItems => boolean(policy.terminal_lends_lent_items()),
+        ChoiceKey::TerminalAsksToCancel => {
+            named_by(policy.terminal_asks_to_cancel(), TerminalCancellation::name)
+        }
+        ChoiceKey::TerminalTellsMessages => boolean(policy.terminal_tells_messages()),
+        ChoiceKey::TerminalTellsLocation => boolean(policy.terminal_tells_location()),
         ChoiceKey::OverduesBlockCheckout => named_by(
             policy.overdues_block_checkout(),
             OverduesBlockCheckout::koha_name,

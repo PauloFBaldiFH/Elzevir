@@ -3534,6 +3534,116 @@ const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.terminals.terminal_asks_to_cancel`.
+const TERMINAL_ASKS_TO_CANCEL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_asks_to_cancel",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_asks_to_cancel",
+    value: ChoiceType::Options {
+        values: &["no", "set_aside"],
+        koha_default: "no",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldCancellationRequestSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-asks-to-cancel",
+    search_words: "choice-terminal-asks-to-cancel-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_lends_held_items`.
+const TERMINAL_LENDS_HELD_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_lends_held_items",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_lends_held_items",
+    value: ChoiceType::Options {
+        values: &["none", "queue", "all"],
+        koha_default: "none",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowItemsOnHoldCheckoutSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-lends-held-items",
+    search_words: "choice-terminal-lends-held-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_lends_lent_items`.
+const TERMINAL_LENDS_LENT_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_lends_lent_items",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_lends_lent_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowItemsOnLoanCheckoutSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-lends-lent-items",
+    search_words: "choice-terminal-lends-lent-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_tells_location`.
+const TERMINAL_TELLS_LOCATION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_tells_location",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_tells_location",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UseLocationAsAQInSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-tells-location",
+    search_words: "choice-terminal-tells-location-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
+/// `circulation.terminals.terminal_tells_messages`.
+const TERMINAL_TELLS_MESSAGES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.terminals.terminal_tells_messages",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_tells_messages",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SIP2AddOpacMessagesToScreenMessage"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-terminals",
+    question: "choice-terminal-tells-messages",
+    search_words: "choice-terminal-tells-messages-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
 /// `opac.account.approve_details`.
 const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     key: "opac.account.approve_details",
@@ -4411,6 +4521,16 @@ pub enum ChoiceKey {
     CleanUpReturnClaimsDays,
     /// `circulation.service.service_idle`.
     ServiceIdle,
+    /// `circulation.terminals.terminal_asks_to_cancel`.
+    TerminalAsksToCancel,
+    /// `circulation.terminals.terminal_lends_held_items`.
+    TerminalLendsHeldItems,
+    /// `circulation.terminals.terminal_lends_lent_items`.
+    TerminalLendsLentItems,
+    /// `circulation.terminals.terminal_tells_location`.
+    TerminalTellsLocation,
+    /// `circulation.terminals.terminal_tells_messages`.
+    TerminalTellsMessages,
     /// `opac.account.approve_details`.
     ApproveDetails,
     /// `opac.account.hold_requests`.
@@ -4467,7 +4587,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 173] = [
+    pub const ALL: [Self; 178] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4615,6 +4735,11 @@ impl ChoiceKey {
         Self::ClaimReturnedWarningThreshold,
         Self::CleanUpReturnClaimsDays,
         Self::ServiceIdle,
+        Self::TerminalAsksToCancel,
+        Self::TerminalLendsHeldItems,
+        Self::TerminalLendsLentItems,
+        Self::TerminalTellsLocation,
+        Self::TerminalTellsMessages,
         Self::ApproveDetails,
         Self::HoldRequests,
         Self::PasswordChange,
@@ -4797,6 +4922,11 @@ impl ChoiceKey {
             Self::ClaimReturnedWarningThreshold => &CLAIM_RETURNED_WARNING_THRESHOLD,
             Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
             Self::ServiceIdle => &SERVICE_IDLE,
+            Self::TerminalAsksToCancel => &TERMINAL_ASKS_TO_CANCEL,
+            Self::TerminalLendsHeldItems => &TERMINAL_LENDS_HELD_ITEMS,
+            Self::TerminalLendsLentItems => &TERMINAL_LENDS_LENT_ITEMS,
+            Self::TerminalTellsLocation => &TERMINAL_TELLS_LOCATION,
+            Self::TerminalTellsMessages => &TERMINAL_TELLS_MESSAGES,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::HoldRequests => &HOLD_REQUESTS,
             Self::PasswordChange => &PASSWORD_CHANGE,

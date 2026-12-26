@@ -1,3 +1,9 @@
+-- Undo migration 411 (the choices about the self-service terminals).
+ALTER TABLE circulation_settings DROP COLUMN terminal_lends_held_items;
+ALTER TABLE circulation_settings DROP COLUMN terminal_lends_lent_items;
+ALTER TABLE circulation_settings DROP COLUMN terminal_asks_to_cancel;
+ALTER TABLE circulation_settings DROP COLUMN terminal_tells_messages;
+ALTER TABLE circulation_settings DROP COLUMN terminal_tells_location;
 -- Undo migration 410 (the requests for any edition of a Work: each hold becomes an ordinary
 -- one).
 DROP INDEX holds_by_request;

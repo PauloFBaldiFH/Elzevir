@@ -1556,6 +1556,41 @@ pub(crate) fn add_previous_loan_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &PREVIOUS_LOAN_COLUMNS)
 }
 
+/// What the library chooses for its self-service terminals (migration 411;
+/// docs/specs/circulation/sip2.md, items 44 to 48), empty at first.
+const TERMINAL_COLUMNS: [(&str, &str); 5] = [
+    (
+        "terminal_lends_held_items",
+        "ALTER TABLE circulation_settings ADD COLUMN terminal_lends_held_items TEXT
+             CHECK (terminal_lends_held_items IN ('none', 'queue', 'all'))",
+    ),
+    (
+        "terminal_lends_lent_items",
+        "ALTER TABLE circulation_settings ADD COLUMN terminal_lends_lent_items INTEGER
+             CHECK (terminal_lends_lent_items IN (0, 1))",
+    ),
+    (
+        "terminal_asks_to_cancel",
+        "ALTER TABLE circulation_settings ADD COLUMN terminal_asks_to_cancel TEXT
+             CHECK (terminal_asks_to_cancel IN ('no', 'set_aside', 'every'))",
+    ),
+    (
+        "terminal_tells_messages",
+        "ALTER TABLE circulation_settings ADD COLUMN terminal_tells_messages INTEGER
+             CHECK (terminal_tells_messages IN (0, 1))",
+    ),
+    (
+        "terminal_tells_location",
+        "ALTER TABLE circulation_settings ADD COLUMN terminal_tells_location INTEGER
+             CHECK (terminal_tells_location IN (0, 1))",
+    ),
+];
+
+/// Migration 411: adds the columns above.
+pub(crate) fn add_terminal_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &TERMINAL_COLUMNS)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1949,6 +1984,11 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AskPreviousLoan => "ask_previous_loan",
         ChoiceKey::PreviousLoanDays => "previous_loan_days",
         ChoiceKey::YoungerThanAudience => "younger_than_audience",
+        ChoiceKey::TerminalLendsHeldItems => "terminal_lends_held_items",
+        ChoiceKey::TerminalLendsLentItems => "terminal_lends_lent_items",
+        ChoiceKey::TerminalAsksToCancel => "terminal_asks_to_cancel",
+        ChoiceKey::TerminalTellsMessages => "terminal_tells_messages",
+        ChoiceKey::TerminalTellsLocation => "terminal_tells_location",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
         ChoiceKey::BlockLostReturns => "block_lost_returns",

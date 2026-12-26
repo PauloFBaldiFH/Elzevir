@@ -289,8 +289,8 @@ becomes data.
       was lent to someone else" and names nobody. That line leaves their
       History with their ended loans ([LGPD](lgpd.md), item 35), and the new
       borrower's line stays.
-    - A SIP2 terminal refuses the Item with either value, as Koha's does by
-      default; Koha's `AllowItemsOnLoanCheckoutSIP` is `W4-16`.
+    - A SIP2 terminal does not read this choice: it refuses the Item unless the
+      library chose otherwise for its terminals ([SIP2](sip2.md), item 45).
 32. **Proof against the oracle.** `tools/koha-parity/auto_return.pl` runs
     Koha's `CanBookBeIssued` and then `AddIssue` with the preference at each
     value, for an Item on loan to another patron and for one that is not, in

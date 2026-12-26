@@ -1605,6 +1605,9 @@ const MIGRATIONS: &[&str] = &[
     // 410: the request of several holds, any of which meets it (any-edition.md, item 3); the
     // request of each hold is a column that `hold_requests::add_column` adds when missing.
     include_str!("hold_requests.sql"),
+    // 411: what the library chooses for its terminals (circulation/sip2.md, items 44 to 48),
+    // columns added by `circulation_settings::add_terminal_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1909,6 +1912,9 @@ const CLOSED_CATALOG_VERSION: i64 = 395;
 const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 /// The migration of the choices about the cash register.
 const CASH_CHOICES_VERSION: i64 = 398;
+/// The migration of the choices about the self-service terminals (W4-16).
+const TERMINAL_CHOICES_VERSION: i64 = 411;
+
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
 /// The migration of the question of a title the patron had before (W2-29).
@@ -2430,6 +2436,7 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         PREVIOUS_LOAN_VERSION => {
             crate::circulation_settings::add_previous_loan_columns(connection)?;
         }
+        TERMINAL_CHOICES_VERSION => crate::circulation_settings::add_terminal_columns(connection)?,
         _ => {}
     }
     if version == RENTAL_FEES_VERSION {

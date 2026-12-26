@@ -11,6 +11,7 @@ use std::sync::Arc;
 use elzevir_app::identity::{IdentityProvider, LocalIdentities, Proof};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_account::PatronAccounts;
+use elzevir_app::patron_messages::PatronMessages;
 use elzevir_app::patrons::PatronDesk;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_app::self_check::SelfCheck;
@@ -18,6 +19,7 @@ use elzevir_app::sip_terminals::{SipTerminal, SipTerminals, TerminalId, Terminal
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffIdentity};
 use elzevir_app::terminal_board::{Connected, LastMessage, Outcome, TerminalBoard};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 
 use crate::channel::{Channel, Received};
@@ -78,6 +80,8 @@ pub struct Desk {
     pub staff: Arc<dyn StaffDirectory>,
     /// Patron records.
     pub patrons: Arc<dyn PatronDesk>,
+    /// The messages the library left for its patrons.
+    pub messages: Arc<dyn PatronMessages>,
     /// Patron cards and passwords.
     pub accounts: Arc<dyn PatronAccounts>,
     /// The circulation desk.
@@ -125,6 +129,13 @@ pub(crate) struct Session<'desk> {
     pub(crate) staff: StaffIdentity,
     /// The hash of the password it signed in with: another one ends the session.
     password_hash: String,
+}
+
+impl Session<'_> {
+    /// The circulation policy in force now.
+    pub(crate) fn policy(&self) -> Result<CirculationPolicy, Unavailable> {
+        (self.desk.policy.circulation_policy()).map_err(|_| Unavailable)
+    }
 }
 
 /// Storage failed: the server answers `96`.

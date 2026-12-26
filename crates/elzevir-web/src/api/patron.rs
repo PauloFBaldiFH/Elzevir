@@ -727,7 +727,12 @@ pub(crate) async fn cancel_hold(
             // patron ask (holds.md, items 41 to 43).
             Err(CirculationDeskError::Refused(CirculationRefusal::Hold(HoldRefused::SetAside))) => {
                 desk.patron_hold(CirculationCommand::RequestHoldCancellation(
-                    HoldCancellationRequest { patron, hold, at },
+                    HoldCancellationRequest {
+                        at_terminal: false,
+                        patron,
+                        hold,
+                        at,
+                    },
                 ))
             }
             done => done,

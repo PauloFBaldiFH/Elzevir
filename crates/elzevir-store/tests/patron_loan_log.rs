@@ -285,6 +285,7 @@ impl Library {
         }));
         self.circulate(CirculationCommand::RequestHoldCancellation(
             HoldCancellationRequest {
+                at_terminal: false,
                 patron,
                 hold,
                 at: day(on),

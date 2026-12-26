@@ -5,8 +5,8 @@
 //! 34). Each case is told by its steps, which the recorder explains.
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, NewInstance, NewRecord, RecordItems};
-use elzevir_app::circulation_settings::OptionSet;
-use elzevir_app::holds::PatronHold;
+use elzevir_app::circulation_settings::{OptionName, OptionSet};
+use elzevir_app::holds::{GivingUp, PatronHold};
 use elzevir_domain::catalog::InstanceId;
 
 use super::sip2_payments::{Exchange, left as money_left, prepare, recording};
@@ -17,8 +17,6 @@ use super::*;
 const ASKED: &str = "2026-11-26T14:30:05";
 const LOGIN: &str = "9300CNterm1|COterminal-secret|CPCentral|";
 
-/// The cases, without the ones about asking the staff to cancel, which is a choice Elzevir
-/// does not have yet (`HoldCancellationRequestSIP`).
 fn cases() -> Vec<Exchange> {
     let mut cases = recording(&[
         "hold_",
@@ -28,7 +26,6 @@ fn cases() -> Vec<Exchange> {
         "enable",
         "item_update",
     ]);
-    cases.retain(|exchange| !exchange.steps.contains("HoldCancellationRequestSIP"));
     for exchange in &mut cases {
         exchange.answer = exchange
             .answer
@@ -68,7 +65,7 @@ fn add_title(library: &Library) -> InstanceId {
 }
 
 /// The library with the titles of every case.
-fn setup(dir: &tempfile::TempDir, cases: &[Exchange]) -> Setup {
+pub(super) fn setup(dir: &tempfile::TempDir, cases: &[Exchange]) -> Setup {
     let codes: BTreeSet<(bool, String)> = [
         (true, "Central".to_owned()),
         (true, "Anexo".to_owned()),
@@ -141,7 +138,7 @@ fn holds_per_record(setup: &Setup, most: &str) {
 }
 
 /// `lend <item> me|other`.
-fn lend(setup: &Setup, patron: PatronId, barcode: &str) {
+pub(super) fn lend(setup: &Setup, patron: PatronId, barcode: &str) {
     circulate(
         setup,
         CirculationCommand::Checkout(CheckoutRequest {
@@ -160,8 +157,8 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str) {
     );
 }
 
-/// `hold <item> me|other [waiting|item]`.
-fn place(setup: &Setup, patron: PatronId, barcode: &str, how: &str) {
+/// `hold <item> me|other [waiting|item|transit]`.
+pub(super) fn place(setup: &Setup, patron: PatronId, barcode: &str, how: &str) {
     let Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed))) = submit(
         &setup.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
@@ -172,7 +169,11 @@ fn place(setup: &Setup, patron: PatronId, barcode: &str, how: &str) {
             } else {
                 HoldLevel::Record
             },
-            pickup: setup.unit,
+            pickup: if how == "transit" {
+                setup.annex
+            } else {
+                setup.unit
+            },
             at: zoned(ASKED),
             by_patron: false,
             from: None,
@@ -183,7 +184,7 @@ fn place(setup: &Setup, patron: PatronId, barcode: &str, how: &str) {
     ) else {
         panic!("no hold");
     };
-    if how == "waiting" {
+    if how == "waiting" || how == "transit" {
         circulate(
             setup,
             CirculationCommand::SetHoldAside(HoldAside {
@@ -210,7 +211,15 @@ fn left(setup: &Setup, patron: PatronId, case: &str) -> String {
         };
         let found = hold.found.map_or("-", Found::code);
         let until = (hold.expires_on).map_or_else(|| "-".to_owned(), |day| day.to_string());
-        format!("hold {} {place} {item} {found} {until}", hold.priority)
+        let asked = if hold.giving_up == GivingUp::Asked {
+            " asked"
+        } else {
+            ""
+        };
+        format!(
+            "hold {} {place} {item} {found} {until}{asked}",
+            hold.priority
+        )
     };
     let mut parts = vec![money_left(setup, patron)];
     parts.extend(
@@ -235,8 +244,14 @@ fn deviation(case: (&str, &str), message: usize, koha: &Exchange) -> (String, St
     };
     let own = |answer: String, left: &str| (answer, left.to_owned());
     match (name, message) {
-        ("cancel_mine", 0) => own(done("", "Hold Cancelled."), ""),
+        // A hold in the queue asks nobody.
+        ("cancel_mine", 0) | ("cancel_ask", _) => own(done("", "Hold Cancelled."), ""),
         ("cancel_mine", 1) => own(koha.answer.clone(), ""),
+        // The oracle counted the days of the shelf from the day it was recorded.
+        ("cancel_waiting_ask", _) => own(
+            koha.answer.clone(),
+            &koha.left.replace("2027-01-01", "2026-12-03"),
+        ),
         ("change_mine", _) => own(done("BSAnexo|", "Hold updated."), "hold 1 there item1 - -"),
         ("change_title", _) => own(done("BSAnexo|", "Hold updated."), "hold 1 there title - -"),
         ("hold_until", _) => own(
@@ -264,7 +279,7 @@ fn deviation(case: (&str, &str), message: usize, koha: &Exchange) -> (String, St
 fn a_terminals_holds_and_blocks_are_answered_as_koha_answers_them() {
     let dir = tempfile::tempdir().unwrap();
     let recorded = cases();
-    assert_eq!(recorded.len(), 45);
+    assert_eq!(recorded.len(), 48);
     let setup = setup(&dir, &recorded);
     let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     choose(
@@ -282,6 +297,11 @@ fn a_terminals_holds_and_blocks_are_answered_as_koha_answers_them() {
                 ["title", "lend", "hold", "notforloan", "lost", "withdrawn"]
                     .contains(&step.split(' ').next().unwrap())
             });
+        let (asks, others): (Vec<&str>, Vec<&str>) =
+            (others.into_iter()).partition(|step| step.contains("HoldCancellationRequestSIP"));
+        let asks = if asks.is_empty() { "no" } else { "set_aside" };
+        let asks = ChoiceValue::Option(OptionName::declared(asks).unwrap());
+        choose(&setup, ChoiceKey::TerminalAsksToCancel, asks);
         let _account = prepare(&setup, &database, patron, &others.join("; "));
         holds_per_record(&setup, "2");
         for step in titles {

@@ -13,12 +13,13 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::checkout::TerminalHeldItems;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::ExpiredPatronBlocks;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
-use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::HoldFeeMoment;
@@ -282,7 +283,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days,
                     receipt_numbering, numbered_credits, open_receipt_after_payment,
-                    loan_rules_of, item_branch, hold_rules_of
+                    loan_rules_of, item_branch, hold_rules_of,
+                    terminal_lends_held_items,
+                    terminal_lends_lent_items,
+                    terminal_asks_to_cancel,
+                    terminal_tells_messages,
+                    terminal_tells_location
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -452,6 +458,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     loan_rules_of: named(row, 145, LoanRules::from_koha)?,
                     item_branch: named(row, 146, ItemBranch::from_koha)?,
                     hold_rules_of: named(row, 147, HoldRules::from_koha)?,
+                    terminal_lends_held_items: named(row, 148, TerminalHeldItems::from_name)?,
+                    terminal_lends_lent_items: flag(row, 149)?,
+                    terminal_asks_to_cancel: named(row, 150, TerminalCancellation::from_name)?,
+                    terminal_tells_messages: flag(row, 151)?,
+                    terminal_tells_location: flag(row, 152)?,
                 })
             },
         )

@@ -35,7 +35,7 @@ A message is a short text about one patron, with its day, its author and its bra
 - **A message is ended, not deleted**, with who ended it (item 5). Koha deletes it and only its log knows.
 - **Any branch may resolve it** (Koha: only the branch that wrote it, unless `AllowAllMessageDeletion`), because the patron may come to any branch and who ended it is kept.
 - **By e-mail or to the phone.** Koha's same form can send a message by e-mail or SMS (types `E` and `SMS`), without keeping it on the record. Here a message for the patron may also go by the patron's address: a later part of this item, because it needs its own kind of notice.
-- **SIP2** (`SIP2AddOpacMessagesToScreenMessage`, off by default): not here; showing the message on the self-checkout terminal is the item `W4-16`.
+- **SIP2** (`SIP2AddOpacMessagesToScreenMessage`, on by default): the terminal shows the open messages for the patron ([SIP2](sip2.md), item 47).
 
 ## 5. Parity
 
