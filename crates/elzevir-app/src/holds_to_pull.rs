@@ -97,6 +97,67 @@ pub struct NotOnShelfDone {
     pub ended: Option<(HoldId, PatronId)>,
     /// Whether the patron is told.
     pub told: bool,
+    /// Whether the Item was marked as not found, and its holds go on to another copy: where
+    /// one branch pulls for each hold (item 24).
+    pub passed_on: bool,
+}
+
+/// An Item a branch looked for and did not find (item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemNotFound {
+    /// The Item.
+    pub item: ItemId,
+    /// Its barcode; empty when it has none.
+    pub barcode: String,
+    /// The title it is of.
+    pub title: String,
+    /// Its call number.
+    pub call_number: Option<String>,
+    /// The branch it should be at.
+    pub branch: String,
+    /// The location there.
+    pub location: Option<String>,
+    /// When it was not found, in UTC.
+    pub noted_at: String,
+    /// The login of who looked for it, when the account still exists.
+    pub noted_by: Option<String>,
+}
+
+/// Why no branch can send the copy of a hold (item 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StuckReason {
+    /// So many copies that were not found, and no other.
+    NotFound(u32),
+    /// No copy is left: each is lost, withdrawn or not for loan, or there is none.
+    NoneLeft,
+    /// There is a copy on a shelf, and the rules or a transfer limit keep it from the hold.
+    Refused,
+}
+
+/// A hold no branch can send (item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StuckHold {
+    /// The hold.
+    pub hold: HoldId,
+    /// The Instance.
+    pub instance: InstanceId,
+    /// Its title.
+    pub title: String,
+    /// The branch where the patron picks it up.
+    pub pickup: String,
+    /// The day since which it counts.
+    pub since: Date,
+    /// Why.
+    pub reason: StuckReason,
+}
+
+/// The Items not found and the holds nobody can send, of a branch or of all.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NotFoundList {
+    /// The Items, in the order of the shelves.
+    pub items: Vec<ItemNotFound>,
+    /// The holds, the oldest first.
+    pub holds: Vec<StuckHold>,
 }
 
 /// Why it was refused.

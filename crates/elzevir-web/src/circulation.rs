@@ -539,6 +539,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
+            crate::items_not_found::PATH,
+            get(crate::items_not_found::show).post(crate::items_not_found::found),
+        )
+        .route(
             "/equipe/circulacao/separar/{item}/nao-encontrado",
             post(crate::holds_to_pull::not_on_shelf),
         )

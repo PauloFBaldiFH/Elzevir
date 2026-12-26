@@ -22,6 +22,9 @@ pub struct StaffHoldsToPull<'a> {
     pub notices: Vec<Notice>,
     /// Whether an Item may be said not to be on the shelf (item 10).
     pub marks_lost: bool,
+    /// Where the Items not found are listed, where one branch pulls for each hold: there the
+    /// Item is only marked, and the hold goes on (item 24).
+    pub not_found_url: Option<&'static str>,
     /// Whether the patron whose hold ends with it is told.
     pub tells: bool,
     /// The branch the list is of; `None` for every branch.

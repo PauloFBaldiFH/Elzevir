@@ -532,6 +532,7 @@ pub(crate) fn checkin_with(
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
     seen_since_passed_on(connection, item.id).map_err(storage)?;
+    crate::items_not_found::read_again(connection, item.id).map_err(storage)?;
     let (place, status) = pass_the_desk(connection, item.id, request.at.date()).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let until = circulation.holds_counted_until(request.at.date());

@@ -87,6 +87,8 @@ fn items_of_held_instances(
         "SELECT i.id, i.instance_id, i.holding_branch, i.policy_id,
                 CASE
                     WHEN EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id) THEN 1
+                    WHEN ?2 AND EXISTS (SELECT 1 FROM items_not_found m WHERE m.item_id = i.id)
+                         THEN 2
                     WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan <> 0
                          OR (i.damaged <> 0 AND NOT ?1) THEN 2
                     WHEN EXISTS (SELECT 1 FROM transfers t
@@ -99,27 +101,33 @@ fn items_of_held_instances(
          WHERE i.instance_id IN (SELECT instance_id FROM holds WHERE found IS NULL)",
     )?;
     statement
-        .query_map([policy.holds_on_damaged_items().value], |row| {
-            let shelf = match row.get::<_, i64>(4)? {
-                0 => Shelf::OnShelf,
-                1 => Shelf::OnLoan,
-                2 => Shelf::OutOfCirculation,
-                3 => Shelf::InTransfer,
-                _ => Shelf::WaitingForHold,
-            };
-            Ok(PullItem {
-                id: ItemId(row.get(0)?),
-                instance: InstanceId(row.get(1)?),
-                branch: BranchId(row.get(2)?),
-                policy: current_policy(
-                    connection,
-                    ItemId(row.get(0)?),
-                    PolicyId(row.get(3)?),
-                    today,
-                )?,
-                shelf,
-            })
-        })?
+        .query_map(
+            params![
+                policy.holds_on_damaged_items().value,
+                policy.pull_by().value == PullBy::OneBranch
+            ],
+            |row| {
+                let shelf = match row.get::<_, i64>(4)? {
+                    0 => Shelf::OnShelf,
+                    1 => Shelf::OnLoan,
+                    2 => Shelf::OutOfCirculation,
+                    3 => Shelf::InTransfer,
+                    _ => Shelf::WaitingForHold,
+                };
+                Ok(PullItem {
+                    id: ItemId(row.get(0)?),
+                    instance: InstanceId(row.get(1)?),
+                    branch: BranchId(row.get(2)?),
+                    policy: current_policy(
+                        connection,
+                        ItemId(row.get(0)?),
+                        PolicyId(row.get(3)?),
+                        today,
+                    )?,
+                    shelf,
+                })
+            },
+        )?
         .collect()
 }
 
@@ -345,14 +353,24 @@ pub(crate) fn pull_list(
 
 /// Applies `circ.not_on_shelf`: the Item gets the lost status of the library's choice, and the
 /// hold, when it asked for this Item alone, ends (item 10). One that takes any Item goes on
-/// in the queue, for another.
+/// in the queue, for another. Where one branch pulls for each hold, the Item is only marked,
+/// and its holds go on to another copy (item 24).
 ///
 /// Koha: `circ/pendingreserves.pl`, `cud-mark_as_lost` and `cud-mark_as_lost_and_notify`.
 pub(crate) fn not_on_shelf(
     connection: &Connection,
-    asked: &NotOnShelf,
+    (asked, actor): (&NotOnShelf, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    if policy.pull_by().value == PullBy::OneBranch {
+        crate::items_not_found::mark(connection, asked, actor)?;
+        return Ok(WriteOutput::Circulation(CirculationOutput::NotOnShelf(
+            NotOnShelfDone {
+                passed_on: true,
+                ..NotOnShelfDone::default()
+            },
+        )));
+    }
     let refused = |refusal: NotOnShelfRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::NotOnShelf(
             refusal,

@@ -955,6 +955,17 @@ pub trait LoanDesk: Send + Sync {
         part: crate::holds_to_pull::PullPart,
     ) -> Result<crate::holds_to_pull::PullPage, CirculationDeskError>;
 
+    /// The Items not found and the holds no branch can send, of `branch` or of all
+    /// (docs/specs/circulation/holds-to-pull.md, items 24 to 28).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn items_not_found(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<crate::holds_to_pull::NotFoundList, CirculationDeskError>;
+
     /// Every branch, in the order in which they are asked for the copy of a hold (item 21).
     ///
     /// # Errors

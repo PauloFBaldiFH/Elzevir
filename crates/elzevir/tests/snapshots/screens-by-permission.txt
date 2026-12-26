@@ -110,6 +110,7 @@
 /equipe/circulacao/formas-de-pagamento: money_policy
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
+/equipe/circulacao/nao-encontrados: circulation_back_office
 /equipe/circulacao/notas: circulation_back_office
 /equipe/circulacao/offline: offline_operations
 /equipe/circulacao/ordem-de-separacao: circulation_policy

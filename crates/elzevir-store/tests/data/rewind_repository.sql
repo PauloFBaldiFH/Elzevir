@@ -1,3 +1,9 @@
+-- Undo migration 440 (the Items not found).
+DROP TRIGGER found_by_loan;
+DROP TRIGGER found_by_transfer;
+DROP TRIGGER found_by_inventory;
+DROP TRIGGER not_found_no_more;
+DROP TABLE items_not_found;
 -- Undo migration 439 (the day a patron was last active).
 ALTER TABLE patrons DROP COLUMN last_active_on;
 ALTER TABLE circulation_settings DROP COLUMN patron_activity;

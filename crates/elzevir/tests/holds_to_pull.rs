@@ -445,9 +445,47 @@ fn where_one_branch_pulls_the_others_do_not_list_the_hold() {
         elsewhere.contains("No Item on the shelves fills a hold"),
         "{elsewhere}"
     );
+    // Not on the shelf of Central: it goes on to Anexo, and the Item has a page of its own.
+    assert!(
+        page.contains("<button type=\"submit\">Not found</button>"),
+        "{page}"
+    );
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let to = after(&page, "action=\"/equipe/circulacao/separar/").to_owned();
+    let hold = after(&page, "name=\"hold\" value=\"").to_owned();
+    let said = request(
+        address,
+        "POST",
+        &format!("/equipe/circulacao/separar/{to}"),
+        &form,
+        &format!(
+            "csrf={}&hold={hold}&de=2026-11-18&ate=2026-11-20",
+            csrf(&page)
+        ),
+    );
+    assert_status(&said, 303);
+    let path = "/equipe/circulacao/nao-encontrados";
+    let missing = request(address, "GET", path, &cir, "");
+    assert_status(&missing, 200);
+    assert!(missing.contains(", by cir"), "{missing}");
+    let item = after(&missing, "name=\"item\" value=\"").to_owned();
+    let found = |token: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &form,
+            &format!("csrf={token}&item={item}"),
+        )
+    };
+    assert_status(&found("x"), 403);
+    assert_status(&found(csrf(&missing)), 303);
+    assert_status(&found(csrf(&missing)), 422);
     // Two more looks of the server, at least.
     std::thread::sleep(Duration::from_secs(7));
-    assert_eq!(designated(), 1);
+    let settled = designated();
+    std::thread::sleep(Duration::from_secs(7));
+    assert_eq!(designated(), settled);
 }
 
 #[test]
