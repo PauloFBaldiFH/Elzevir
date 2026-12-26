@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{AccountRow, HoldSuspensionAction, I18n, OwnRenewalOffer};
+use crate::{AccountRow, Badge, HoldSuspensionAction, I18n, OwnRenewalOffer};
 
 /// What the "Patron account" panel shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -678,6 +678,19 @@ pub struct OpacAnyEditionLink {
     pub editions: u64,
 }
 
+/// An edition that serves, on the page of the request.
+#[derive(Debug, Clone)]
+pub struct OpacEditionChoice {
+    /// The Instance.
+    pub id: i64,
+    /// Its title and date, and how many wait for it, as shown.
+    pub label: String,
+    /// Its content and carrier.
+    pub material: Vec<Badge>,
+    /// Whether the patron wants it.
+    pub wanted: bool,
+}
+
 /// `GET /conta/reservar/{id}/qualquer-edicao`: one request for any edition of a Work.
 #[derive(Template)]
 #[template(path = "opac_any_edition.html")]
@@ -692,8 +705,8 @@ pub struct OpacAnyEditionForm<'a> {
     pub back: String,
     /// The title of the record it was opened from.
     pub title: String,
-    /// The editions that serve, each with how many wait for it, as shown.
-    pub serving: Vec<String>,
+    /// The editions that serve.
+    pub serving: Vec<OpacEditionChoice>,
     /// Those left out, each with why, as shown.
     pub left_out: Vec<String>,
     /// What the request costs, as shown, when it has a fee.

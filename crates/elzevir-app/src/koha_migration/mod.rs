@@ -120,7 +120,7 @@ pub use cash::{
 };
 pub use circulation::{
     CIRCULATION_PER_COMMAND, CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated,
-    KohaHold, KohaHoldState, KohaItem, KohaLoan,
+    KohaHold, KohaHoldGroup, KohaHoldState, KohaItem, KohaLoan,
 };
 
 pub use card_batches::{
@@ -629,6 +629,8 @@ pub struct KohaPlan {
     pub loans: Vec<KohaLoan>,
     /// The current holds, each Instance's queue in Koha's order.
     pub holds: Vec<KohaHold>,
+    /// The groups of holds that any one of them meets.
+    pub hold_groups: Vec<KohaHoldGroup>,
     /// Loans the dump does not describe well enough, by `issue_id`.
     pub loans_left: Vec<(u64, CirculationLeftover)>,
     /// Holds the dump does not describe well enough, by `reserve_id`.

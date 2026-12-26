@@ -17,7 +17,7 @@ use elzevir_app::loans::{
 use elzevir_app::restrictions::{HeldRestriction, RestrictionType};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId, WorkId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_date::return_box_day;
@@ -356,6 +356,19 @@ impl LoanDesk for ElzevirStore {
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::holds::hold_choices(c, patron, instance, (today, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn work_of(&self, barcode: &str) -> Result<Option<WorkId>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                c.prepare_cached(
+                    "SELECT n.work_id FROM items i JOIN instances n ON n.id = i.instance_id
+                     WHERE i.barcode = ?1",
+                )?
+                .query_row([barcode], |row| row.get(0).map(WorkId))
+                .optional()
             })
             .map_err(|error| unavailable(&error))
     }
