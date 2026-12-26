@@ -4,19 +4,21 @@
 use elzevir_app::circulation_rules::{CirculationOutput, OverduesCharged};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::fine_rule;
-use elzevir_domain::catalog::{BranchId, Money, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::fine::{FineContext, calc_fine};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::Connection;
 use rusqlite::types::Type;
 
 use crate::accounts::{OverdueLoan, charge_overdue};
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::{CommandFailed, StoreError};
 
@@ -118,7 +120,7 @@ pub(crate) fn overdue_fine(
     let rule = fine_rule(rules, &scope, loan_rule(rules, &scope, USE_DAYS_MODE).unit);
     // Only a fine that stops at the price of the Item asks what the policy says.
     let default_replacement_cost = if rule.cap_to_replacement_price {
-        crate::loss_charges::read(connection, late.policy)?.default_price
+        crate::loss_charges::price_of_item(connection, late.item)?
     } else {
         None
     };
@@ -139,7 +141,7 @@ pub(crate) fn overdue_fine(
 }
 
 /// The loans out whose Item is not lost, by patron and then in the order they were made.
-fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LateLoan>> {
+fn loans_out(connection: &Connection, today: Date) -> rusqlite::Result<Vec<LateLoan>> {
     let mut statement = connection.prepare(
         "SELECT l.id, l.patron_id, l.item_id, i.holding_branch, i.policy_id,
                 i.replacement_price_cents, l.due
@@ -158,7 +160,12 @@ fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LateLoan>> {
                 patron: PatronId(row.get(1)?),
                 item: row.get(2)?,
                 holding: BranchId(row.get(3)?),
-                policy: PolicyId(row.get(4)?),
+                policy: current_policy(
+                    connection,
+                    ItemId(row.get(2)?),
+                    PolicyId(row.get(4)?),
+                    today,
+                )?,
                 replacement_price: row.get(5)?,
                 due,
             })
@@ -179,7 +186,7 @@ pub(crate) fn charge_overdues(
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let rules = read_rules(connection).map_err(storage)?;
     let mut charged = OverduesCharged::default();
-    for late in loans_out(connection).map_err(storage)? {
+    for late in loans_out(connection, at.date()).map_err(storage)? {
         if late.due >= *at {
             continue;
         }

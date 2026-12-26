@@ -55,7 +55,7 @@ pub(crate) fn read(
         return Ok(None);
     };
     let rules = read_rules(connection)?;
-    let loans = current_loans(connection, patron)?;
+    let loans = current_loans(connection, patron, today)?;
     let query = LimitQuery {
         branch,
         category,
@@ -74,7 +74,7 @@ pub(crate) fn read(
         overdue: overdue_loans(connection, patron, now)?,
         balance: balance(connection, patron)?,
         hold,
-        holds: current_holds(connection, patron)?.len(),
+        holds: current_holds(connection, patron, today)?.len(),
     };
     Ok(Some(situation(&facts, &SituationSettings::of(policy))))
 }

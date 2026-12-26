@@ -98,7 +98,11 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
-    fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError> {
+    fn loans(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<Vec<PatronLoan>, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let rules = read_rules(c)?;
@@ -134,7 +138,12 @@ impl LoanDesk for ElzevirStore {
                     let at = RuleScopeKey {
                         branch: Some(BranchId(row.get(7)?)),
                         category: Some(PatronCategoryId(row.get(8)?)),
-                        policy: Some(PolicyId(row.get(9)?)),
+                        policy: Some(crate::course_rules::current_policy(
+                            c,
+                            ItemId(row.get(10)?),
+                            PolicyId(row.get(9)?),
+                            today,
+                        )?),
                     };
                     let allowed = renewals_allowed(&rules, &at);
                     let due = moment(2, row.get(2)?)?;
@@ -290,11 +299,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
-    fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError> {
+    fn holds(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<Vec<PatronHold>, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
-                crate::holds::patron_holds(c, patron, &policy)
+                crate::holds::patron_holds(c, patron, (today, &policy))
             })
             .map_err(|error| unavailable(&error))
     }
@@ -369,13 +382,14 @@ impl LoanDesk for ElzevirStore {
     fn holds_to_pull(
         &self,
         filter: elzevir_app::holds_to_pull::PullFilter,
+        today: Date,
         order: elzevir_app::holds_to_pull::PullOrder,
         part: elzevir_app::holds_to_pull::PullPart,
     ) -> Result<elzevir_app::holds_to_pull::PullPage, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
-                crate::holds_to_pull::pull_list(c, filter, &policy, order, part)
+                crate::holds_to_pull::pull_list(c, filter, (today, &policy), order, part)
             })
             .map_err(|error| unavailable(&error))
     }

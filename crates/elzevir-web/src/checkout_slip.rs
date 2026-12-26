@@ -61,13 +61,14 @@ pub(crate) async fn slip(
     };
     let actor = session.identity.id;
     let id = PatronId(id);
+    let today = now(&state).date();
     let read = tokio::task::spawn_blocking(move || {
         // The opening is logged before the data leaves the server.
         patrons.apply(actor, PatronCommand::View(id))?;
         let Some(patron) = patrons.patron(id)? else {
             return Ok(None);
         };
-        let current = loans.loans(id).map_err(unavailable)?;
+        let current = loans.loans(id, today).map_err(unavailable)?;
         Ok(Some((patron, current)))
     })
     .await;

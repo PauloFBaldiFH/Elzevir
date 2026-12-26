@@ -13,12 +13,14 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::holds::{CheckinItem, hold_at_checkin};
 use crate::koha_migration::Keyed;
 use crate::loans::{USE_DAYS_MODE, find_patron};
@@ -92,7 +94,7 @@ fn answer(
     let Some(item) = item else {
         return Ok(Err(ParityGap::ItemMissing));
     };
-    let Some(loan) = stored_loan(connection, item)? else {
+    let Some(loan) = stored_loan(connection, item, asked.now.date())? else {
         return Ok(Err(ParityGap::NotOnLoan));
     };
     let Some((category, expires)) = find_patron(connection, loan.late.patron)? else {
@@ -144,7 +146,12 @@ fn hold_on_return(
                     id: ItemId(item),
                     home: BranchId(row.get(0)?),
                     holding: BranchId(row.get(1)?),
-                    policy: PolicyId(row.get(2)?),
+                    policy: current_policy(
+                        connection,
+                        ItemId(item),
+                        PolicyId(row.get(2)?),
+                        now.date(),
+                    )?,
                 },
                 instance: row.get(3)?,
             })
@@ -176,7 +183,11 @@ fn hold_on_return(
     Ok(hold_answer(Some((state, borrowernumber.as_deref()))))
 }
 
-fn stored_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<StoredLoan>> {
+fn stored_loan(
+    connection: &Connection,
+    item: i64,
+    today: Date,
+) -> rusqlite::Result<Option<StoredLoan>> {
     let zoned = |text: String, column: usize| -> rusqlite::Result<Zoned> {
         text.parse().map_err(|error: jiff::Error| {
             rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
@@ -196,7 +207,12 @@ fn stored_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<St
                         patron: PatronId(row.get(1)?),
                         item,
                         holding: BranchId(row.get(2)?),
-                        policy: PolicyId(row.get(3)?),
+                        policy: current_policy(
+                            connection,
+                            ItemId(item),
+                            PolicyId(row.get(3)?),
+                            today,
+                        )?,
                         replacement_price: row.get(4)?,
                         due: zoned(row.get(6)?, 6)?,
                     },

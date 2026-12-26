@@ -6,14 +6,16 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{CancelledOnRequest, GivingUp, HoldCancellationRequest, HoldRefused};
-use elzevir_domain::catalog::{BranchId, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{Found, HoldId, may_ask_to_cancel};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::holds::{end_hold, fix_priority};
 use crate::{CommandFailed, StoreError};
 
@@ -36,14 +38,15 @@ pub(crate) fn request(connection: &Connection, request: &HoldCancellationRequest
     let rules = read_rules(connection).map_err(storage)?;
     let giving_up = connection
         .query_row(
-            "SELECT h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id
+            "SELECT h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
+                    h.item_id
              FROM holds h
              JOIN patrons p ON p.id = h.patron_id
              LEFT JOIN items i ON i.id = h.item_id
              LEFT JOIN hold_cancellation_requests r ON r.hold_id = h.id
              WHERE h.id = ?1 AND h.patron_id = ?2",
             params![request.hold.0, request.patron.0],
-            |row| giving_up(row, &rules, 0),
+            |row| giving_up((connection, row), &rules, (0, 5), request.at.date()),
         )
         .optional()
         .map_err(storage)?
@@ -68,21 +71,28 @@ pub(crate) fn request(connection: &Connection, request: &HoldCancellationRequest
 
 /// What the patron may do to give the hold up, from five columns starting at `first`:
 /// `found`, whether they asked, the patron's branch and category, and the Item's policy,
-/// which a hold with no Item lacks.
+/// which a hold with no Item lacks. The column at `item` is the Item's number, for the policy
+/// it is lent by on `today`.
 pub(crate) fn giving_up(
-    row: &rusqlite::Row<'_>,
+    (connection, row): (&Connection, &rusqlite::Row<'_>),
     rules: &[CirculationRule],
-    first: usize,
+    (first, item): (usize, usize),
+    today: Date,
 ) -> rusqlite::Result<GivingUp> {
     let found: Option<String> = row.get(first)?;
     let branch = row.get(first + 2).map(BranchId)?;
     let category = row.get(first + 3).map(PatronCategoryId)?;
-    let policy: Option<i64> = row.get(first + 4)?;
+    let item = row.get::<_, Option<i64>>(item)?.map(ItemId);
+    let own = row.get::<_, Option<i64>>(first + 4)?.map(PolicyId);
+    let policy = item
+        .zip(own)
+        .map(|(item, own)| current_policy(connection, item, own, today))
+        .transpose()?;
     let may_ask = policy.is_some_and(|policy| {
         let at = RuleScopeKey {
             branch: Some(branch),
             category: Some(category),
-            policy: Some(PolicyId(policy)),
+            policy: Some(policy),
         };
         may_ask_to_cancel(rules, &at)
     });

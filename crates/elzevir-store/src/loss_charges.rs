@@ -26,6 +26,15 @@ pub(crate) fn read(connection: &Connection, policy: PolicyId) -> rusqlite::Resul
         .unwrap_or_default())
 }
 
+/// The price the Item's own policy gives. A course that lends the Item by another policy does
+/// not change what it is worth (docs/specs/circulation/course-reserves.md, item 6).
+pub(crate) fn price_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<Money>> {
+    let own = connection
+        .prepare_cached("SELECT policy_id FROM items WHERE id = ?1")?
+        .query_row([item], |row| row.get(0).map(PolicyId))?;
+    Ok(read(connection, own)?.default_price)
+}
+
 /// What replacing the Item costs: its `own` price, or the one its policy gives when it has none
 /// (docs/specs/circulation/lost-items.md, item 4a).
 pub(crate) fn price(

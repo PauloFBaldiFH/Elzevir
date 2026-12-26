@@ -11975,6 +11975,7 @@ bin-unfit-collection = Voltou sem a coleção “{ $name }”, que não existe m
 bin-unfit-item = O exemplar { $item } ficou na lixeira. { $why }
 bin-unfit-list = Não voltou a uma lista que não existe mais.
 bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
+bin-unfit-course = Deixou de estar separado para uma disciplina: ela não existe mais, ou o que ela mudava não cabe mais.
 bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.

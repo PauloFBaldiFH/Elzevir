@@ -6,20 +6,20 @@ A teacher asks for ten books to stay on the short-loan shelf during the term. Wh
 
 ## 1. What changes about an Item, and for how long (pull request 1)
 
-1. **A course rule is a row of its own**, never a change to the Item. It has the Item, the offering of the course it comes from, the first and the last day, and what changes: the circulation policy, the location, the collection. At least one of the three is said. What is not said stays the Item's own.
+1. **A course rule is a row of its own**, never a change to the Item. It has the Item, the offering of the course it comes from, and what changes: the circulation policy, the location, the collection. At least one of the three is said. What is not said stays the Item's own. The first and the last day are those of the offering, written once, so all its Items end together.
 2. **The date decides.** A course rule is in force on every day from the first to the last, both included, in the library's time zone. On the day after the last one the Item's own values answer. No task has to run for that, so a server that was off that night lends nothing by the wrong rule.
 3. **Own and current value.** The *own* value is what the Item's record keeps. The *current* one is the course's, when a rule in force says it, or else the own one. An edit to the Item changes the own value, at any time, and shows when the course no longer says otherwise.
 4. **One function answers** which values are current, from the own values, the Item's course rules, and today (`elzevir_domain::course_rule::in_force`). Nothing else compares these dates.
 5. **What reads the current policy:** all that the desk, the OPAC, the terminals and the tasks decide about a loan or a hold: whether the Item is lent, for how long and until when, the limits it counts in, renewals, fines, loan and hold fees, transfers between branches, and the status changes at the desk. The Items whose loans are not renewed by their location or collection ([renewal](renewal.md), item 9b) are read by the current ones.
-6. **What reads the own policy:** the Item's record and its editing, exports, the counts of the collection by policy, the default replacement price and the processing fee of a lost Item (what the book is worth does not change with a course), and the comparison with Koha.
+6. **What reads the own policy:** the Item's record and its editing, exports, the counts of the collection by policy, the default replacement price and the processing fee of a lost Item (what the book is worth does not change with a course), and the Items a check-in or a checkout moves to another location ([lost, damaged and withdrawn Items](lost-items.md), item 2b), since that move writes the Item itself. The comparison of loans, fines and holds with Koha uses the current one, which is what Koha has in the Item then.
 7. **Each act uses the rule of its own day.** A loan keeps the due date it was given, whatever happens to the course. A renewal, a fine and a limit are worked out with the policy that is current when they are worked out, as Koha does with the Item as it is then.
 8. **Two courses, one Item.** Rules of two offerings may cover the same day only when they say the same about each value that both change. A value that only one of them changes is no disagreement. Otherwise the second one is refused, and the refusal names the other offering, its days, and the value in question.
 9. **The home branch is not changed by a course**, and neither is the holding one ([section 5](#5-deviations)).
-10. **The module** `course_reserves` ([modules](../operations/modules.md)) starts off. While it is off no course rule is in force, and circulation reads nothing of this. Switching it off with a rule in force is refused, with how many Items would change rule; switching it on brings the rules back as their dates say.
+10. **The module** `course_reserves` ([modules](../operations/modules.md)) starts off. It enters with its first screen, in pull request 2: until then nothing can write a course rule. Switching it off with a rule in force is refused, with how many Items would change rule, and while it is off no course rule is in force. A loan, a renewal or a return costs one more read by the Item's number, which finds nothing in a library without courses.
 
 ## 2. What the next pull requests bring
 
-11. **Courses, offerings and lists** (2): a course (department, number, name), its offerings (a period with first and last day, class, places, instructors, staff and public note), and the entries of the list, of a Work ("any edition"), an Instance, or neither yet, each basic or complementary, in an order, with notes. An Item enters when it is set aside, by its barcode. Three permissions, as Koha: manage the courses, add entries, remove them.
+11. **Courses, offerings and lists** (2): a course (department, number, name), its offerings (a period with first and last day, class, places, instructors, staff and public note), and the entries of the list, of a Work ("any edition"), an Instance, or neither yet, each basic or complementary, in an order, with notes. An Item enters when it is set aside, by its barcode. Three permissions, as Koha: manage the courses, add entries, remove them. The list of holds to pull and the Item grid show the current location, so nobody looks for a book on the shelf it left.
 12. **OPAC and API** (3): the open lists by course and by instructor, each title with its availability and its online access.
 13. **The end of a period** (4): the notice days before, the Items to put back on their shelf, the copy to the next period, and the copies and online access against the places.
 14. **From Koha, and the reports** (5): items 15 to 17.
@@ -44,7 +44,7 @@ A teacher asks for ten books to stay on the short-loan shelf during the term. Wh
 1. The first and the last day are the same: the rule holds for that one day. A last day before the first is refused.
 2. No last day: the rule holds until somebody gives it one.
 3. A policy, a location or a collection that a course rule names is in use and is not deleted.
-4. An Item that is deleted takes its course rules with it, and they come back with it from the bin.
+4. An Item that is deleted takes its course rules with it, and they come back with it from the bin. One whose offering is gone, or that another course disagrees with by then, stays out, and the restoration says so.
 5. A loan by the hour made on the last day keeps its due time on the day after.
 6. The same Item twice in one offering: the second rule is refused, the first one is edited.
 

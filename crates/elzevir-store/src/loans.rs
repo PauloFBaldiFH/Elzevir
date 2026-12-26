@@ -37,6 +37,7 @@ use crate::accounts::owed;
 use crate::calendar::read_calendar;
 use crate::catalog::exists;
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::guarantors::family_debt;
 use crate::holds::{ItemHold, fill_at_checkout, high_holds_record, hold_for_checkout};
@@ -98,8 +99,13 @@ impl Item {
     }
 }
 
-pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
-    connection
+/// The Item with `barcode`, with the policy it is lent by on `today`.
+pub(crate) fn find_item(
+    connection: &Connection,
+    barcode: &str,
+    today: Date,
+) -> rusqlite::Result<Option<Item>> {
+    let found = connection
         .query_row(
             "SELECT id, holding_branch, policy_id, not_for_loan, withdrawn, restricted, lost,
                     home_branch, instance_id
@@ -122,7 +128,13 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
                 })
             },
         )
-        .optional()
+        .optional()?;
+    found
+        .map(|item: Item| {
+            let policy = current_policy(connection, ItemId(item.id), item.policy, today)?;
+            Ok(Item { policy, ..item })
+        })
+        .transpose()
 }
 
 pub(crate) fn find_patron(
@@ -158,7 +170,7 @@ pub(crate) fn lent_moments_ago(
     let Some(barcode) = checked_barcode(barcode) else {
         return Ok(None);
     };
-    let Some(item) = find_item(connection, barcode)? else {
+    let Some(item) = find_item(connection, barcode, now.date())? else {
         return Ok(None);
     };
     let loan = connection
@@ -177,20 +189,26 @@ pub(crate) fn lent_moments_ago(
 }
 
 /// The patron's loans as the limits count them: each at its Item's holding branch (Koha's
-/// default `CircControl` and `HomeOrHoldingBranch`).
+/// default `CircControl` and `HomeOrHoldingBranch`), by the policy of its Item on `today`.
 pub(crate) fn current_loans(
     connection: &Connection,
     patron: PatronId,
+    today: Date,
 ) -> rusqlite::Result<Vec<CurrentLoan>> {
     let mut statement = connection.prepare_cached(
-        "SELECT i.holding_branch, i.policy_id, l.on_site
+        "SELECT i.holding_branch, i.policy_id, l.on_site, l.item_id
          FROM loans l JOIN items i ON i.id = l.item_id
          WHERE l.patron_id = ?1",
     )?;
     let rows = statement.query_map([patron.0], |row| {
         Ok(CurrentLoan {
             branch: BranchId(row.get(0)?),
-            policy: PolicyId(row.get(1)?),
+            policy: current_policy(
+                connection,
+                ItemId(row.get(3)?),
+                PolicyId(row.get(1)?),
+                today,
+            )?,
             on_site: row.get(2)?,
         })
     })?;
@@ -378,7 +396,7 @@ fn record_loan(
             crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
         before.settled = crate::undo_checkout::settled(&found);
     }
-    crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
+    crate::desk_statuses::pass(connection, DeskMoment::CheckOut, (item, request.at.date()))?;
     crate::shelf_rules::pass(connection, DeskMoment::CheckOut, item)?;
     Ok((loan, before))
 }
@@ -852,7 +870,7 @@ fn checked(
 ) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
-    let mut item = find_item(connection, barcode)
+    let mut item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let (category, expires) = find_patron(connection, request.patron)
@@ -861,7 +879,7 @@ fn checked(
     known_branch(connection, request.desk)?;
     item.facts.on_loan = holder(connection, item.id, request, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
-    let loans = current_loans(connection, request.patron).map_err(storage)?;
+    let loans = current_loans(connection, request.patron, request.at.date()).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =

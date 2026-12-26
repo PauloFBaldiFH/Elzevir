@@ -113,7 +113,7 @@ fn on_loan(data: &Path, patron: i64) -> Vec<String> {
         ElzevirHandler,
     )
     .unwrap();
-    let loans = store.loans(PatronId(patron)).unwrap();
+    let loans = store.loans(PatronId(patron), date(2026, 11, 20)).unwrap();
     store.shutdown().unwrap();
     assert!(loans.iter().all(|loan| loan.renewals == 0), "{loans:?}");
     let mut barcodes: Vec<_> = loans.into_iter().map(|loan| loan.barcode).collect();

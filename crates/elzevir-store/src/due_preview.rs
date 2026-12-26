@@ -51,9 +51,8 @@ pub(crate) fn read(
     };
     // The rules are those of the branch that holds the Item (checkout.md, item 13).
     let lent = match barcode {
-        Some(barcode) => {
-            find_item(connection, barcode.trim())?.map(|item| (item.holding_branch, item.policy))
-        }
+        Some(barcode) => find_item(connection, barcode.trim(), now.date())?
+            .map(|item| (item.holding_branch, item.policy)),
         None => usual_policy(connection)?.map(|policy| (desk, policy)),
     };
     let Some((branch, policy)) = lent else {

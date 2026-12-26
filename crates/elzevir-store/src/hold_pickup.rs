@@ -94,7 +94,7 @@ fn serving(
     let Some(holder) = hold_patron(connection, patron, today)? else {
         return Ok(Vec::new());
     };
-    let items: Vec<HoldItem> = instance_items(connection, hold.instance, policy)?
+    let items: Vec<HoldItem> = instance_items(connection, hold.instance, (today, policy))?
         .into_iter()
         .map(|shelved| shelved.item)
         .filter(|item| hold.item.is_none_or(|asked| asked == item.id.0))

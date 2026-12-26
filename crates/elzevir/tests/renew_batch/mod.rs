@@ -124,7 +124,7 @@ fn batch(address: SocketAddr, patron: i64, account: &str) -> impl Fn(&str) -> St
 fn renewed(data: &Path, patron: i64) -> Vec<String> {
     let store = store(data);
     let mut renewed: Vec<String> = store
-        .loans(PatronId(patron))
+        .loans(PatronId(patron), date(2026, 11, 20))
         .unwrap()
         .into_iter()
         .filter(|loan| loan.renewals == 1)
@@ -364,7 +364,7 @@ fn paying_the_fines_says_which_loans_it_renewed() {
     let at = Zoned::now();
     circulate(&store, CirculationCommand::ChargeOverdues { at });
     // One loan has no renewal left.
-    let once = store.loans(PatronId(patron)).unwrap()[0].item;
+    let once = store.loans(PatronId(patron), date(2026, 11, 20)).unwrap()[0].item;
     store.shutdown().unwrap();
     let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     database

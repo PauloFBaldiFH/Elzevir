@@ -7,10 +7,10 @@ use elzevir_app::catalog::{
     AuthorityLink, ItemStatus, NewIdentifier, NewNote, NewWorkRelation, NoteVisibility,
 };
 use elzevir_app::entity_image::{
-    AgentImage, ContributionImage, CoverAsked, CoverImage, CoverLinkImage, ExternalIdentity,
-    HubImage, ImportActivity, InstanceImage, IssueRef, ItemImage, LabelPlace, ListPlace,
-    MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace, SourceImage,
-    SourceRowImage, SubjectImage, SuggestionRef, WorkImage,
+    AgentImage, ContributionImage, CourseRuleImage, CoverAsked, CoverImage, CoverLinkImage,
+    ExternalIdentity, HubImage, ImportActivity, InstanceImage, IssueRef, ItemImage, LabelPlace,
+    ListPlace, MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace,
+    SourceImage, SourceRowImage, SubjectImage, SuggestionRef, WorkImage,
 };
 use elzevir_app::gifts::GiftTitleId;
 use elzevir_domain::acquisitions::gift::ItemSource;
@@ -607,6 +607,7 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 issue: None,
                 order_line: None,
                 label_batches: Vec::new(),
+                course_rules: Vec::new(),
                 source: None,
             })
         },
@@ -627,6 +628,29 @@ fn named<Id>(
         id: id(found),
         name,
     }))
+}
+
+/// What the courses the Item is set aside for change about it.
+fn course_rules(connection: &Connection, id: i64) -> rusqlite::Result<Vec<CourseRuleImage>> {
+    rows(
+        connection,
+        "SELECT r.offering_id, r.policy_id, p.name, r.sublocation_id, s.name, r.collection_id,
+                c.name
+         FROM course_item_rules r
+         LEFT JOIN circulation_policies p ON p.id = r.policy_id
+         LEFT JOIN sublocations s ON s.id = r.sublocation_id
+         LEFT JOIN collections c ON c.id = r.collection_id
+         WHERE r.item_id = ?1 ORDER BY r.offering_id",
+        id,
+        |row| {
+            Ok(CourseRuleImage {
+                offering: row.get(0)?,
+                policy: named(row, 1, PolicyId)?,
+                sublocation: named(row, 3, SublocationId)?,
+                collection: named(row, 5, CollectionId)?,
+            })
+        },
+    )
 }
 
 /// What the Item is linked to in the other modules.
@@ -702,6 +726,7 @@ fn item_links(connection: &Connection, image: &mut ItemImage) -> rusqlite::Resul
             },
         )
         .optional()?;
+    image.course_rules = course_rules(connection, id)?;
     image.label_batches = rows(
         connection,
         "SELECT batch_id, position FROM label_batch_entries WHERE item_id = ?1 ORDER BY id",

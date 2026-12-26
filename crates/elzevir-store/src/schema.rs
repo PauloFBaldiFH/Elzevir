@@ -1589,6 +1589,9 @@ const MIGRATIONS: &[&str] = &[
     // 403: the numbers of the receipts (circulation/receipts.md, section 2); the column of the
     // number and the three choices are added when missing.
     include_str!("receipt_numbers.sql"),
+    // 404: the courses, their periods and what each changes about an Item
+    // (circulation/course-reserves.md, section 1).
+    include_str!("course_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

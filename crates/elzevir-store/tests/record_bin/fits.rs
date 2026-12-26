@@ -279,6 +279,30 @@ fn a_place_deleted_since_is_left_out_or_found_by_its_name() {
 }
 
 #[test]
+fn an_item_back_from_the_bin_takes_no_course_rule_that_disagrees_with_another() {
+    let library = Library::new();
+    let full = library.full;
+    library.write(
+        "INSERT INTO circulation_policies (id, name) VALUES (50, 'Duas horas');
+         INSERT INTO course_offerings (id, course_id, first_day) VALUES (2, 1, '2027-01-01');
+         INSERT INTO course_item_rules (item_id, offering_id, policy_id) VALUES ({item}, 2, 50);",
+    );
+    library.delete_full();
+    assert_eq!(
+        library.number_of("SELECT count(*) FROM course_item_rules"),
+        0
+    );
+    // The second offering begins with the first one now, and asks for another policy.
+    library.write("UPDATE course_offerings SET first_day = '2026-03-01' WHERE id = 2;");
+    let restored = library.restore(at(EntityKind::Instance, full.instance));
+    assert_eq!(restored.unfit, [Unfit::LinkMissing(MissingLink::Course)]);
+    assert_eq!(
+        library.number_of("SELECT offering_id FROM course_item_rules"),
+        1
+    );
+}
+
+#[test]
 fn an_item_of_a_branch_deleted_since_stays_in_the_bin_until_there_is_one() {
     let library = Library::new();
     let full = library.full;
@@ -329,6 +353,7 @@ fn a_link_that_is_gone_or_taken_is_left_out() {
          INSERT INTO record_lists (id, name, sort, created_at, changed_at)
              VALUES (1, 'Outra lista', 'title', 4102444800, 4102444800);
          DELETE FROM label_batches;
+         DELETE FROM course_offerings;
          UPDATE suggestions SET title = 'Outra sugestão';
          UPDATE serial_issues SET number = 'n. 2';
          INSERT INTO item_origins (origin, system, external_id, item_id)
@@ -344,6 +369,7 @@ fn a_link_that_is_gone_or_taken_is_left_out() {
         MissingLink::ExternalNumber,
         MissingLink::Issue,
         MissingLink::LabelBatch,
+        MissingLink::Course,
         MissingLink::OrderLine,
         MissingLink::GiftTitle,
     ];

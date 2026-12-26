@@ -248,6 +248,7 @@ impl Library {
                     last: date(2026, 11, 20),
                     branch,
                 },
+                date(2026, 11, 20),
                 PullOrder::Shelf,
                 PullPart::Whole,
             )
