@@ -11,6 +11,7 @@ use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
 use elzevir_app::interlibrary::partners::Partners;
+use elzevir_app::interlibrary::requests::Requests;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
 use elzevir_app::reading_lists::ReadingLists;
@@ -31,6 +32,7 @@ pub(crate) struct Modules {
     courses: Option<Arc<dyn CourseDesk>>,
     reading_lists: Option<Arc<dyn ReadingLists>>,
     partners: Option<Arc<dyn Partners>>,
+    requests: Option<Arc<dyn Requests>>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -76,6 +78,12 @@ impl Modules {
     pub(crate) fn partners(&self) -> Option<&Arc<dyn Partners>> {
         let on = self.switches.is_on(Module::InterlibraryLoan);
         self.partners.as_ref().filter(|_| on)
+    }
+
+    /// The requests between libraries.
+    pub(crate) fn requests(&self) -> Option<&Arc<dyn Requests>> {
+        let on = self.switches.is_on(Module::InterlibraryLoan);
+        self.requests.as_ref().filter(|_| on)
     }
 
     /// Whether the bar still has to learn if a reading list is open on `today`, which it
@@ -180,6 +188,14 @@ impl AppState {
     #[must_use]
     pub fn with_partners(mut self, port: Arc<dyn Partners>) -> Self {
         self.modules.partners = Some(port);
+        self
+    }
+
+    /// Lets the staff ask other libraries for books and copies, and answer theirs
+    /// (docs/specs/circulation/interlibrary-loan.md, section 3).
+    #[must_use]
+    pub fn with_interlibrary_requests(mut self, port: Arc<dyn Requests>) -> Self {
+        self.modules.requests = Some(port);
         self
     }
 

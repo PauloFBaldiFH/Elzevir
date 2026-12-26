@@ -49,14 +49,17 @@ fn partner_row(row: &Row<'_>) -> rusqlite::Result<Partner> {
     })
 }
 
-fn all(connection: &Connection) -> rusqlite::Result<Vec<Partner>> {
+pub(super) fn all(connection: &Connection) -> rusqlite::Result<Vec<Partner>> {
     connection
         .prepare_cached(PARTNER)?
         .query_map([], partner_row)?
         .collect()
 }
 
-fn one(connection: &Connection, partner: PartnerId) -> rusqlite::Result<Option<Partner>> {
+pub(super) fn one(
+    connection: &Connection,
+    partner: PartnerId,
+) -> rusqlite::Result<Option<Partner>> {
     connection
         .prepare_cached(&format!("{PARTNER} WHERE id = ?1"))?
         .query_row([partner.0], partner_row)
@@ -171,6 +174,19 @@ fn change(
 
 fn delete(connection: &Connection, read: (PartnerId, i64)) -> Result<PartnerId, Failed> {
     let partner = at(connection, read)?;
+    // Item 24: the requests it is in keep its name.
+    let requests: u64 = connection
+        .query_row_cached(
+            "SELECT count(*) FROM (
+                 SELECT id FROM interlibrary_requests WHERE partner_id = ?1
+                 UNION SELECT request_id FROM interlibrary_asks WHERE partner_id = ?1)",
+            [partner.0],
+            |row| super::count_at(row, 0),
+        )
+        .map_err(storage)?;
+    if requests > 0 {
+        return Err(refused(PartnerRefusal::HasRequests(requests)));
+    }
     connection
         .execute_cached("DELETE FROM partner_libraries WHERE id = ?1", [partner.0])
         .map_err(storage)?;

@@ -131,6 +131,19 @@ const LISTS: &[(&str, &str)] = &[
         "suggestions",
         "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
     ),
+    // The books and copies asked for them in other libraries
+    // (docs/specs/circulation/interlibrary-loan.md, item 28).
+    (
+        "interlibrary_requests",
+        "SELECT r.id, r.kind, r.state, r.title, r.author, r.publisher, r.year, r.edition,
+                r.number, r.container, r.volume, r.issue, r.pages, r.needed_by, r.note,
+                r.reason, r.asked_on, r.finished_on, b.name AS branch, l.name AS partner,
+                (SELECT group_concat(c.said_on || ': ' || c.text, char(10))
+                 FROM interlibrary_comments c WHERE c.request_id = r.id) AS comments
+         FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id
+         LEFT JOIN partner_libraries l ON l.id = r.partner_id
+         WHERE r.patron_id = ?1 ORDER BY r.id",
+    ),
     // The mistakes they reported and signed (docs/specs/opac/record-reports.md, item 17).
     (
         "record_reports",

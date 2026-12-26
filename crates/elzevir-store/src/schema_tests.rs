@@ -2112,10 +2112,11 @@ fn the_migration_of_the_courses_gives_them_to_the_back_office_and_runs_again() {
     }
 }
 
-#[test]
-fn the_migration_of_the_partner_libraries_gives_them_to_the_back_office_and_runs_again() {
+/// Runs the migration `version` twice over a library with one account and one profile of the
+/// back office of circulation, and checks who holds each of `permissions` after each time.
+fn the_back_office_alone_receives(version: i64, permissions: &[&str]) {
     let mut connection = Connection::open_in_memory().unwrap();
-    let before = PARTNERS_VERSION - 1;
+    let before = version - 1;
     migrate_range(&mut connection, 0, 60, true).unwrap();
     migrate_range(&mut connection, 60, before, false).unwrap();
     connection
@@ -2131,16 +2132,29 @@ fn the_migration_of_the_partner_libraries_gives_them_to_the_back_office_and_runs
         )
         .unwrap();
     for _ in 0..2 {
-        migrate_range(&mut connection, before, PARTNERS_VERSION, false).unwrap();
+        migrate_range(&mut connection, before, version, false).unwrap();
         for table in [
             "SELECT group_concat(staff_id) FROM staff_permissions",
             "SELECT group_concat(profile_id) FROM staff_profile_permissions",
         ] {
-            let sql = format!("{table} WHERE permission = 'interlibrary_partners'");
-            let holders: String = connection.query_row(&sql, [], |row| row.get(0)).unwrap();
-            assert_eq!(holders, "1");
+            for permission in permissions {
+                let sql = format!("{table} WHERE permission = '{permission}'");
+                let holders: String = connection.query_row(&sql, [], |row| row.get(0)).unwrap();
+                assert_eq!(holders, "1", "{permission}");
+            }
         }
     }
+}
+
+#[test]
+fn the_migration_of_the_partner_libraries_gives_them_to_the_back_office_and_runs_again() {
+    the_back_office_alone_receives(PARTNERS_VERSION, &["interlibrary_partners"]);
+}
+
+#[test]
+fn the_migration_of_the_requests_gives_them_to_the_back_office_and_runs_again() {
+    let both = ["interlibrary_view", "interlibrary_requests"];
+    the_back_office_alone_receives(REQUESTS_VERSION, &both);
 }
 
 #[test]

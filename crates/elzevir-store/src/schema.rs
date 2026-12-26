@@ -1682,6 +1682,8 @@ const MIGRATIONS: &[&str] = &[
     // 435: the branch that pulls for each hold (holds-to-pull.md, items 16 to 20); the choice
     // is a column that `circulation_columns::add_pull_by_column` adds when missing.
     include_str!("hold_designations.sql"),
+    // 436: the requests between libraries (circulation/interlibrary-loan.md, section 3).
+    include_str!("interlibrary_requests.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2046,6 +2048,9 @@ const COURSE_END_VERSION: i64 = 426;
 /// The migration of the partner libraries (W6-03).
 #[cfg(test)]
 const PARTNERS_VERSION: i64 = 433;
+/// The migration of the requests between libraries (W6-03).
+#[cfg(test)]
+const REQUESTS_VERSION: i64 = 436;
 
 /// The migration that adds the choices of accounts people create themselves.
 const SELF_REGISTRATION_VERSION: i64 = 428;

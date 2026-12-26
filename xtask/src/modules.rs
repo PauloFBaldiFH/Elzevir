@@ -186,6 +186,7 @@ pub(crate) fn generate(modules: &[Module], header: &str) -> Result<String, Strin
     }
     out.push_str(
         "}\n\nimpl Module {\n    /// What the registry declares of it.\n    #[must_use]\n    \
+         #[expect(clippy::too_many_lines, reason = \"a few lines for each module\")]\n    \
          pub const fn info(self) -> &'static ModuleInfo {\n        match self {\n",
     );
     for module in modules {

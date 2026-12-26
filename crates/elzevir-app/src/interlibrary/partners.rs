@@ -212,6 +212,9 @@ pub enum PartnerRefusal {
     /// Another partner has the name or the code.
     #[error("the partner {0:?} has this name or code")]
     Repeated(String),
+    /// It has requests, or was asked for some (item 24).
+    #[error("{0} requests name it")]
+    HasRequests(u64),
 }
 
 /// A partner as the pages show it.

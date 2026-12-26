@@ -23,6 +23,7 @@ pub enum Module {
 impl Module {
     /// What the registry declares of it.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "a few lines for each module")]
     pub const fn info(self) -> &'static ModuleInfo {
         match self {
             Self::Repository => &ModuleInfo {
@@ -114,6 +115,11 @@ impl Module {
                 starts_on: false,
                 hub: None,
                 routes: &[
+                    "/equipe/circulacao/emprestimo-entre-bibliotecas",
+                    "/equipe/circulacao/emprestimo-entre-bibliotecas/nova",
+                    "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}",
+                    "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar",
+                    "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
                     "/equipe/circulacao/parceiras",
                     "/equipe/circulacao/parceiras/nova",
                     "/equipe/circulacao/parceiras/{partner}",
@@ -121,7 +127,11 @@ impl Module {
                 ],
                 commands: &["interlibrary."],
                 choices: &[],
-                permissions: &["interlibrary_partners"],
+                permissions: &[
+                    "interlibrary_partners",
+                    "interlibrary_view",
+                    "interlibrary_requests",
+                ],
             },
         }
     }

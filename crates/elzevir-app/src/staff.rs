@@ -244,6 +244,11 @@ pub enum Permission {
     ///
     /// Koha: the `ill` permission, which covers the whole module.
     InterlibraryPartners,
+    /// Sees the requests made to and by other libraries
+    /// (docs/specs/circulation/interlibrary-loan.md, item 26).
+    InterlibraryView,
+    /// Handles those requests.
+    InterlibraryRequests,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -415,7 +420,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 81] = [
+    pub const ALL: [Self; 83] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -478,6 +483,8 @@ impl Permission {
         Self::CourseItemsAdd,
         Self::CourseItemsRemove,
         Self::InterlibraryPartners,
+        Self::InterlibraryView,
+        Self::InterlibraryRequests,
         Self::SeePatrons,
         Self::SeeOtherBranchPatrons,
         Self::EditPatrons,
@@ -559,6 +566,8 @@ impl Permission {
             Self::CourseItemsAdd => "course_items_add",
             Self::CourseItemsRemove => "course_items_remove",
             Self::InterlibraryPartners => "interlibrary_partners",
+            Self::InterlibraryView => "interlibrary_view",
+            Self::InterlibraryRequests => "interlibrary_requests",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -647,6 +656,8 @@ impl Permission {
             "course_items_add" => Some(Self::CourseItemsAdd),
             "course_items_remove" => Some(Self::CourseItemsRemove),
             "interlibrary_partners" => Some(Self::InterlibraryPartners),
+            "interlibrary_view" => Some(Self::InterlibraryView),
+            "interlibrary_requests" => Some(Self::InterlibraryRequests),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -719,6 +730,8 @@ impl Permission {
                 Self::CourseItemsAdd,
                 Self::CourseItemsRemove,
                 Self::InterlibraryPartners,
+                Self::InterlibraryView,
+                Self::InterlibraryRequests,
             ],
             Self::EditPatrons => &[
                 Self::SeePatrons,

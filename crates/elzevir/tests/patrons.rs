@@ -76,6 +76,7 @@ mod renewals_on_the_opac;
 mod rental_fees;
 mod report_favorites;
 mod report_questions;
+mod requests_pages;
 mod return_claims_page;
 mod several_items;
 mod several_titles;

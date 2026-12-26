@@ -222,7 +222,9 @@ pub fn koha_permissions(
             Permission::CourseItemsAdd => sub(COURSE_RESERVES, "add_reserves"),
             Permission::CourseItemsRemove => sub(COURSE_RESERVES, "delete_reserves"),
             // Koha: `ill/ill-requests.pl`; the partners are patrons there.
-            Permission::InterlibraryPartners => module(INTERLIBRARY),
+            Permission::InterlibraryPartners
+            | Permission::InterlibraryView
+            | Permission::InterlibraryRequests => module(INTERLIBRARY),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),

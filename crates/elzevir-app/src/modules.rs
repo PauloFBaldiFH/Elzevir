@@ -127,6 +127,10 @@ pub enum ModuleRefusal {
     /// (docs/specs/circulation/course-reserves.md, item 10).
     #[error("{0} Items follow the rule of a course today")]
     CourseRules(u64),
+    /// Requests between libraries wait for somebody, and nobody would see them
+    /// (docs/specs/circulation/interlibrary-loan.md, item 30).
+    #[error("{0} requests between libraries are open")]
+    OpenRequests(u64),
 }
 
 /// A module could not be read or switched.
@@ -177,6 +181,8 @@ pub enum ModuleUse {
 pub struct InterlibraryUse {
     /// Partner libraries.
     pub partners: u64,
+    /// Requests that did not end.
+    pub open: u64,
 }
 
 /// What the library keeps of its courses.

@@ -146,7 +146,7 @@ fn who_does_not_keep_them_is_told_which_permission_it_takes() {
         &all.get("/equipe/admin/modulos?modulo=interlibrary_loan"),
         &[
             "Interlibrary loan",
-            "Circulation gains the page of the partner libraries",
+            "Circulation gains the pages of the requests between libraries",
         ],
     );
     assert_status(&all.switch_module("interlibrary_loan", true), 303);

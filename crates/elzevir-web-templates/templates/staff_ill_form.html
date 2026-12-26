@@ -1,0 +1,40 @@
+{# A request between libraries, new or changed (docs/specs/circulation/interlibrary-loan.md, items 16 to 22). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p class="back-link"><a href="{{ back }}">{% if is_new %}{{ t.get("ill-title") }}{% else %}{{ t.get("ill-back") }}{% endif %}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if is_new && theirs && partners.is_empty() %}<p>{{ t.get("ill-no-partner") }}</p>{% else if branches.is_empty() %}<p>{{ t.get("ill-no-branch") }}</p>{% else %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if is_new %}{% if theirs %}<input type="hidden" name="de" value="parceira">
+  <label>{{ t.get("ill-asking-partner") }} <select name="parceira" required autofocus><option value="">{{ t.get("ill-choose") }}</option>{% for one in partners %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  {% else %}<label>{{ t.get("ill-card") }} <input type="text" name="cartao" value="{{ typed.card }}" maxlength="64" required autofocus></label>{% endif %}
+  <fieldset><legend>{{ t.get("ill-kind") }}</legend>
+    <label><input type="radio" name="tipo" value="livro"{% if !typed.copy %} checked{% endif %}> {{ t.get("ill-kind-loan") }}</label>
+    <label><input type="radio" name="tipo" value="copia"{% if typed.copy %} checked{% endif %}> {{ t.get("ill-kind-copy") }}</label>
+  </fieldset>{% endif %}
+  <label>{{ t.get("ill-work-title") }} <input type="text" name="titulo" value="{{ typed.title }}" maxlength="500" required{% if !is_new %} autofocus{% endif %}></label>
+  <label>{{ t.get("ill-author") }} <input type="text" name="autor" value="{{ typed.author }}" maxlength="200"></label>
+  <label>{{ t.get("ill-publisher") }} <input type="text" name="editora" value="{{ typed.publisher }}" maxlength="200"></label>
+  <label>{{ t.get("ill-year") }} <input type="text" name="ano" value="{{ typed.year }}" maxlength="50"></label>
+  <label>{{ t.get("ill-edition") }} <input type="text" name="edicao" value="{{ typed.edition }}" maxlength="100"></label>
+  <label>{{ t.get("ill-number") }} <input type="text" name="numero" value="{{ typed.number }}" maxlength="60"></label>
+  <label>{{ t.get("ill-volume") }} <input type="text" name="volume" value="{{ typed.volume }}" maxlength="50"></label>
+  {% if is_new || typed.copy %}<fieldset><legend>{{ t.get("ill-within") }}</legend>
+    <label>{{ t.get("ill-container") }} <input type="text" name="em" value="{{ typed.container }}" maxlength="500"></label>
+    <label>{{ t.get("ill-issue") }} <input type="text" name="fasciculo" value="{{ typed.issue }}" maxlength="50"></label>
+    <label>{{ t.get("ill-pages-asked") }} <input type="text" name="paginas" value="{{ typed.pages }}" maxlength="50"></label>
+  </fieldset>{% endif %}
+  <label>{% if theirs %}{{ t.get("ill-branch-answers") }}{% else %}{{ t.get("ill-branch-pickup") }}{% endif %} <select name="unidade" required>{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("ill-needed-by") }} <input type="date" name="ate" value="{{ typed.needed_by }}" aria-describedby="ill-needed-by-hint"></label>
+  <p class="form-hint" id="ill-needed-by-hint">{{ t.get("ill-needed-by-hint") }}</p>
+  <label>{{ t.get("ill-note") }} <textarea name="nota" rows="3" maxlength="1000" aria-describedby="ill-note-hint">{{ typed.note }}</textarea></label>
+  <p class="form-hint" id="ill-note-hint">{{ t.get("ill-note-hint") }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("ill-save") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

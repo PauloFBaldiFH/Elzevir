@@ -64,6 +64,9 @@ pub(crate) fn apply(
     // Items 35 to 38: the log, whether or not the library set a period.
     applied.log_lines = crate::patron_loan_log::apply(connection, kept_from.as_deref())?;
     crate::patron_loan_log::count_switched(connection)?;
+    // Requests between libraries follow the reading history (interlibrary-loan.md, item 28).
+    applied.history += crate::interlibrary::privacy::retain(connection, kept_from.as_deref())
+        .map_err(StoreError::from)?;
     crate::offline::forget_identities(connection, today).map_err(StoreError::from)?;
     applied.report_results = crate::reports::library::kept::purge(connection, policy, today)
         .map_err(StoreError::from)?;

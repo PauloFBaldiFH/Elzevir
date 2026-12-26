@@ -3,17 +3,21 @@
 //! (docs/specs/circulation/interlibrary-loan.md, ADR 0040).
 
 pub mod partners;
+pub mod requests;
 
 use serde::{Deserialize, Serialize};
 
 use crate::staff::Permission;
 use partners::{PartnerCommand, PartnerId, PartnerRefusal};
+use requests::{RequestCommand, RequestId, RequestRefusal};
 
 /// A change of the interlibrary loans.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum InterlibraryCommand {
     /// Of the registry of partners (section 2).
     Partner(PartnerCommand),
+    /// Of a request (section 3).
+    Request(RequestCommand),
 }
 
 impl InterlibraryCommand {
@@ -22,14 +26,28 @@ impl InterlibraryCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Partner(command) => command.kind(),
+            Self::Request(command) => command.kind(),
         }
     }
 
-    /// The permission it needs (item 11).
+    /// The partner it asks for a book or a copy.
+    #[must_use]
+    pub const fn asked(&self) -> Option<PartnerId> {
+        match self {
+            Self::Request(RequestCommand::Act {
+                act: requests::Act::Ask { partner, .. },
+                ..
+            }) => Some(*partner),
+            Self::Request(_) | Self::Partner(_) => None,
+        }
+    }
+
+    /// The permission it needs (items 11 and 26).
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Partner(_) => Permission::InterlibraryPartners,
+            Self::Request(_) => Permission::InterlibraryRequests,
         }
     }
 }
@@ -39,6 +57,8 @@ impl InterlibraryCommand {
 pub enum InterlibraryOutput {
     /// A partner was added, changed or deleted.
     Partner(PartnerId),
+    /// A request was made, changed, or commented on.
+    Request(RequestId),
 }
 
 /// Why a command did not happen. Nothing was written.
@@ -47,4 +67,7 @@ pub enum InterlibraryRefusal {
     /// A partner was not changed.
     #[error(transparent)]
     Partner(#[from] PartnerRefusal),
+    /// A request was not written.
+    #[error(transparent)]
+    Request(#[from] RequestRefusal),
 }

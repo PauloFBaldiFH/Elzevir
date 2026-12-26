@@ -42,8 +42,8 @@ pub(crate) fn desks(
     Ok(names)
 }
 
-/// The names of the periods of courses `whats` set Items aside for, by id. One that is gone
-/// has none.
+/// The names of the periods of courses `whats` set Items aside for, by id, or of the partner
+/// libraries they asked: no page has lines of both. One that is gone has none.
 pub(crate) fn courses(
     trail: &dyn TrailReader,
     whats: &[What],
@@ -55,6 +55,12 @@ pub(crate) fn courses(
             && let Some(name) = trail.name(AuditEntity::CourseOffering, offering.0)?
         {
             names.insert(offering.0, name);
+        }
+        if let What::Interlibrary(command) = what
+            && let Some(partner) = command.asked()
+            && let Some(name) = trail.name(AuditEntity::PartnerLibrary, partner.0)?
+        {
+            names.insert(partner.0, name);
         }
     }
     Ok(names)
@@ -279,7 +285,11 @@ impl<'a> Words<'a> {
                 self.of_batch(number, undone),
             ),
             What::Cash(command) => (crate::cash::logged(t, &command), Vec::new()),
-            What::Interlibrary(command) => (crate::interlibrary::logged(t, &command), Vec::new()),
+            What::Interlibrary(command) => {
+                let asked = command.asked().and_then(|id| self.courses.get(&id.0));
+                let said = crate::interlibrary::logged(t, &command, asked.map(String::as_str));
+                (said, Vec::new())
+            }
             What::Courses(command) => {
                 let of = command.offering().and_then(|id| self.courses.get(&id.0));
                 let said = crate::courses::logged(t, &command, of.map(String::as_str));

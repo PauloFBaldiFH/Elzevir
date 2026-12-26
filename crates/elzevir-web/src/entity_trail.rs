@@ -510,6 +510,19 @@ const PARTNER: Kept = Kept {
     back: "partners-go",
 };
 
+/// A request between libraries.
+const REQUEST: Kept = Kept {
+    entity: AuditEntity::InterlibraryRequest,
+    access: crate::interlibrary::sees_requests,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::interlibrary::REQUESTS),
+    address: |id| format!("{}/{id}/historico", crate::interlibrary::REQUESTS),
+    about: "trail-ill-about",
+    gone: "trail-ill-gone",
+    list: crate::interlibrary::REQUESTS,
+    back: "ill-back",
+};
+
 /// The registries of branches, shelving places, collections and policies.
 const REGISTRIES: &str = "/equipe/admin/cadastros";
 
@@ -950,6 +963,17 @@ pub(crate) async fn of_courses(
         crate::courses::Logged::Offering(offering) => (offering.0, COURSE_OFFERING),
     };
     history(state, headers, id, query.page(), &kept).await
+}
+
+/// The History of a request between libraries
+/// (docs/specs/circulation/interlibrary-loan.md, item 29).
+pub(crate) async fn of_request(
+    state: &AppState,
+    headers: &HeaderMap,
+    request: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, request, query.page(), &REQUEST).await
 }
 
 /// The History of a partner library (docs/specs/circulation/interlibrary-loan.md, item 13).
