@@ -6,7 +6,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::circulation_settings::{Impact, OptionSet};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{
-    HoldId, HoldPickupChange, HoldRefused, PickupChangeRefusal, PickupChoices,
+    HoldChannel, HoldId, HoldPickupChange, HoldRefused, PickupChangeRefusal, PickupChoices,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::{Found, HoldItem, HoldRefusal};
@@ -182,6 +182,24 @@ pub(crate) fn change(
     Ok(WriteOutput::Circulation(
         CirculationOutput::HoldPickupChanged,
     ))
+}
+
+/// How many holds the patrons placed themselves, and how many of them are for a branch other
+/// than their own: what the library choosing the branch would no longer let them do.
+pub(crate) fn elsewhere(connection: &Connection) -> rusqlite::Result<Impact> {
+    let count = |n: i64| u64::try_from(n).unwrap_or(0);
+    connection.query_row(
+        "SELECT count(*), count(*) FILTER (WHERE h.pickup_id <> p.branch_id)
+         FROM holds h JOIN patrons p ON p.id = h.patron_id
+         WHERE h.channel = ?1",
+        [HoldChannel::Patron.code()],
+        |row| {
+            Ok(Impact::HoldsPickedUpElsewhere {
+                holds: count(row.get(0)?),
+                elsewhere: count(row.get(1)?),
+            })
+        },
+    )
 }
 
 /// How many holds their patrons may move with the choice in force and with `value`.

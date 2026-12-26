@@ -5,12 +5,12 @@
 ## 1. Behavior
 
 1. The `circ.checkin` command requires circulation permission and receives the barcode, desk branch, and time in the library's time zone. Trim spaces from the barcode. At the staff desks the desk branch is the session's active branch ([staff profiles](../operations/staff-profiles.md), items 50 to 55), which the desk names and does not ask for (item `W2-02`); SIP2 sends its own.
-2. Rejections with no writes: unknown barcode (Koha: `BadBarcode`) and withdrawn item (`withdrawn` differs from 0 with `BlockReturnOfWithdrawnItems` enabled, the default). The library chooses it, and the lost Item of item 5, under Administration > Policy choices ([desk exceptions](desk-exceptions.md), items 25 and 26).
+2. Rejections with no writes: unknown barcode (Koha: `BadBarcode`), a branch where the network does not take the item back ([which branch supplies the rule](branch-rules.md), item 7), and withdrawn item (`withdrawn` differs from 0 with `BlockReturnOfWithdrawnItems` enabled, the default). The library chooses it, and the lost Item of item 5, under Administration > Policy choices ([desk exceptions](desk-exceptions.md), items 25 and 26).
 3. If there is a loan, it ends and moves to closed loans with the check-in date and desk branch. The patron remains recorded only when their reading history is retained ([patrons](patrons.md), §5). The response identifies who had the item and whether it was overdue (due date before check-in, Koha: `is_overdue`). Overdue check-in can suspend the patron ([suspension](suspension.md)).
 4. Check-in still happens without a loan (Koha: `NotIssued`). The item goes to the desk branch and follows the transfer rules.
 5. A lost item is found (lost returns to 0, Koha: `WasLost`). With `BlockReturnOfLostItems` enabled (off by default), it remains lost, the loan continues, and there is no transfer.
 6. The item is now at the desk branch.
-7. Its return destination comes from the `returnbranch` rule for the item's home branch and policy (Koha: `CircControlReturnsBranch` = `ItemHomeLibrary`, the default):
+7. Its return destination comes from the `returnbranch` rule for the item's policy at the branch the network chose: the one the item belongs to (the default), the one it is at, or the desk's (Koha: `CircControlReturnsBranch`; [which branch supplies the rule](branch-rules.md), item 8):
    - no rule, or `homebranch`: the home branch;
    - `holdingbranch`: the branch where it was before check-in;
    - `noreturn`: stays where it was checked in;
@@ -18,7 +18,7 @@
 8. Transfers:
    - an open transfer to the desk branch arrives (Koha: `TransferArrived`);
    - an open transfer to another branch continues, and the response says where the item should go (`WrongTransfer`);
-   - with no open transfer and a different return branch, send the item there (`AutomaticItemReturn` enabled, the default). If disabled, the response only reports the need (`NeedsTransfer`). The reason is `ReturnToHome` or `ReturnToHolding`.
+   - with no open transfer and a different return branch, send the item there (`AutomaticItemReturn` enabled, the default). If the library chose otherwise, the response reports the need (`NeedsTransfer`), and the desk sends the item with a button ([which branch supplies the rule](branch-rules.md), item 8). The reason is `ReturnToHome` or `ReturnToHolding`.
    - an item filling a hold is neither sent nor flagged (Koha: `ResFound`). The hold determines what to do with it. A waiting hold whose patron asked to cancel it is cancelled before the item looks for a hold ([holds](holds.md), item 44).
 9. Closed loans and transfers are excluded from the import summary.
 
@@ -60,13 +60,13 @@
     5. an Item sent to another branch, or that belongs at another: send it there;
     6. a withdrawn or damaged Item that stays: look at it before it goes back on the shelf, with the status;
     7. any other: back on the shelf, at the desk's branch.
-30. **A refusal has its step too:** an unknown barcode is read again, a withdrawn Item stays at the desk, a transfer limit names the branch that takes the Item back, and a refused return date says how to correct it (item 24). Setting an Item aside answers with a line as well: set aside, where it goes, and the link to its slip ([holds](holds.md), item 50).
+30. **A refusal has its step too:** an unknown barcode is read again, a withdrawn Item stays at the desk, a transfer limit and a branch that does not take the return name the one that does, and a refused return date says how to correct it (item 24). Setting an Item aside answers with a line as well: set aside, where it goes, and the link to its slip ([holds](holds.md), item 50).
 31. **No patron in the line.** It does not name who returned the Item or who placed the hold, on the desk as on the strip: their names are on the patron's record and on the hold slip. The title is the Item's, read after the check-in; when that reading fails, the line goes without a title and the check-in stands.
 32. The patron record's Return says the same facts, and the step when the Item does not simply go back on the shelf. A line counts as refused in the strip only when nothing was done: a fine or a hold asks for attention, and the return is done.
 
 ## 2. Origin in Koha
 
-- `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch` = `anywhere`, the default, accepts any branch).
+- `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch`; [which branch supplies the rule](branch-rules.md), item 7).
 - `C4::Circulation::AddReturn` with `RecordLocalUseOnReturn` (`LocalUse` message, `statistics` type `localuse`).
 - `C4::Circulation::AddReturn` with `$return_date`, `_CalculateAndUpdateFine`, `_debar_user_on_return`; `circ/returns.pl` (`SpecifyReturnDate`, `return_date_override`).
 - `Koha::Checkouts::calculate_dropbox_date`, `Koha::Calendar::addDuration` (`circ/returns.pl`: `dropboxmode`, `return_date_override_remember`).

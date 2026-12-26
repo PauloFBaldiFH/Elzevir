@@ -184,6 +184,8 @@ pub struct ReadingLine {
     pub next: Option<String>,
     /// The button that sets a returned Item aside for the hold it answers.
     pub aside: Option<crate::AsideForm>,
+    /// The button that sends a returned Item to its branch.
+    pub send: Option<crate::SendForm>,
     /// The slip to print, once the Item is set aside (docs/specs/circulation/holds.md,
     /// item 50).
     pub slip: Option<String>,

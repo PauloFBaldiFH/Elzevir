@@ -268,10 +268,11 @@ pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
     CardImage, HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
-    OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
-    OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
-    OpacRegistration, OpacRelative, OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep,
-    PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacAnyEditionForm, OpacAnyEditionLink, OpacGuarantorView, OpacHoldForm, OpacHoldPickup,
+    OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
+    OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative, OpacRequestEdition,
+    OpacSeveralHolds, OpacVirtualCard, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_cite::{AddressCode, CitedReference, OpacCite};
 pub use opac_lists::{
@@ -545,11 +546,12 @@ pub use staff_patrons::{
     HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection,
     PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
     PatronWarnings, PaymentMethodRow, ReductionTyped, RestrictionLift, RestrictionRow,
-    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
-    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
-    StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
-    StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions,
-    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    RestrictionTyped, SendForm, SheetChoices, SheetLineView, SheetResult, SituationAction,
+    SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories,
+    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
+    StatusChip,
 };
 pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};

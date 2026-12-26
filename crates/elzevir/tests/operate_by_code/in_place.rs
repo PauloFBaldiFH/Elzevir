@@ -107,6 +107,76 @@ fn the_first_reading_returns_the_item_at_the_active_branch() {
     assert_eq!(checkin_desks(data.path()), [2, 2, 1]);
 }
 
+/// The network has the desk send a returned Item by a button, or takes no return at all here
+/// (docs/specs/circulation/branch-rules.md, items 7 and 8).
+#[test]
+fn the_desk_sends_the_item_by_hand_or_says_where_it_is_returned() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    lend_first_item(&store, ana, "2026-03-02T10:00:00-03:00");
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let token = csrf(&request(address, "GET", "/equipe/barra?escopo=", &cir, "")).to_owned();
+    let post = |to: &str, body: &str| {
+        request(
+            address,
+            "POST",
+            to,
+            &format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n"),
+            &format!("csrf={token}&{body}"),
+        )
+    };
+    // At Ana's branch; the Item belongs to the annex.
+    assert_status(&post("/equipe/unidade", "unidade=1&volta=/equipe"), 303);
+    let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let choose = |set: &str| {
+        let sql = format!("UPDATE circulation_settings SET row_version = 1, {set}");
+        assert_eq!(database.execute(&sql, []).unwrap(), 1);
+    };
+    let count = |table: &str| -> i64 {
+        let sql = format!("SELECT count(*) FROM {table}");
+        database.query_row(&sql, [], |row| row.get(0)).unwrap()
+    };
+
+    choose("return_at = 'homebranch'");
+    let refused = bar(address, &cir, &token, "devolucao", "0001");
+    assert!(
+        refused.contains("Nothing was returned: the library chose at which branches")
+            && refused.contains("Return it at Anexo."),
+        "{refused}"
+    );
+    // The record of the patron and the page of transfers say it too, with the branch.
+    let record = post(
+        &format!("/equipe/leitores/{ana}/circulacao"),
+        "desk=1&op=return:0001",
+    );
+    assert!(record.contains("Return it at Anexo."), "{record}");
+    let moved = post(
+        "/equipe/circulacao/transferencias",
+        "desk=1&to=2&barcode=0001&op=send",
+    );
+    assert!(moved.contains("Return it at Anexo."), "{moved}");
+    assert_eq!((count("loans"), count("transfers")), (1, 0));
+
+    choose("return_at = 'anywhere', send_back_at_once = 0");
+    let asked = bar(address, &cir, &token, "devolucao", "0001");
+    assert!(
+        asked.contains("It belongs at Anexo: send it there.")
+            && asked.contains(r#"<input type="hidden" name="to" value="2">"#),
+        "{asked}"
+    );
+    assert_eq!((count("loans"), count("transfers")), (0, 0));
+    let sent = post(
+        "/equipe/circulacao/transferencias",
+        "desk=1&to=2&barcode=0001&op=send",
+    );
+    assert_status(&sent, 200);
+    assert_eq!(count("transfers"), 1);
+}
+
 #[test]
 fn the_first_reading_renews_and_a_refusal_stays_in_sight() {
     let data = tempfile::tempdir().unwrap();

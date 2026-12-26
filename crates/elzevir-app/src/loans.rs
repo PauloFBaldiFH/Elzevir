@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::accounts::AccountLine;
 use crate::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use crate::hold_requests::{AnyEditionOffer, AnyEditionRefusal};
 use crate::holds::CheckinHold;
 use crate::holds::PatronHold;
 use crate::staff::StaffId;
@@ -265,6 +266,11 @@ pub enum CheckinRefusal {
     /// The Item is withdrawn (Koha: `withdrawn` with `BlockReturnOfWithdrawnItems`).
     #[error("the item is withdrawn")]
     Withdrawn,
+    /// The network takes the Item back at the branch given, and not at the desk's (Koha:
+    /// `Wrongbranch` under `AllowReturnToBranch`; docs/specs/circulation/branch-rules.md,
+    /// item 7).
+    #[error("the item is not returned at this branch")]
+    ReturnElsewhere(BranchId),
     /// A branch transfer limit forbids the Item to go back from the desk's branch to the
     /// branch it returns to (Koha: `Wrongbranch`; docs/specs/circulation/transfers.md,
     /// item 12).
@@ -287,6 +293,7 @@ impl CheckinRefusal {
         match self {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::Withdrawn => "checkin-error-withdrawn",
+            Self::ReturnElsewhere(_) => "checkin-error-return-elsewhere",
             Self::TransferLimit(_) => "checkin-error-transfer-limit",
             Self::ReturnedInFuture(_) => "checkin-error-returned-in-future",
             Self::ReturnedBeforeCheckout(_) => "checkin-error-returned-before-checkout",
@@ -879,6 +886,19 @@ pub trait LoanDesk: Send + Sync {
         instance: InstanceId,
         today: Date,
     ) -> Result<Option<elzevir_domain::hold_fee::HoldFees>, CirculationDeskError>;
+
+    /// What the page of a request for any edition offers the patron, at `at`, for the Work of
+    /// `instance` (docs/specs/circulation/any-edition.md, item 2), or why it is not offered.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn any_edition_offer(
+        &self,
+        patron: PatronId,
+        instance: InstanceId,
+        at: &Zoned,
+    ) -> Result<Result<AnyEditionOffer, AnyEditionRefusal>, CirculationDeskError>;
 
     /// The patron's ended holds, the latest first (docs/specs/circulation/holds.md,
     /// item 25).

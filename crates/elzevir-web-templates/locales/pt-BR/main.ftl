@@ -1926,6 +1926,12 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-any-edition = O leitor pode pedir qualquer edição de um título, com uma reserva só, e receber o primeiro exemplar que ficar livre?
+choice-any-edition-search = qualquer edição, título, obra, reserva, pedido, fila, primeiro livre, edições
+choice-any-edition-no-origin = O Koha não tem preferência para isto: lá a equipe junta reservas num grupo, à mão.
+choice-any-edition-fee-each = Quando o leitor pede qualquer edição de um título, cobrar a tarifa de reserva uma vez para cada edição? Sem isto, o pedido tem uma tarifa só.
+choice-any-edition-fee-each-search = qualquer edição, título, reserva, pedido, tarifa, cobrar, cada edição, uma vez
+choice-any-edition-fee-each-no-origin = O Koha não tem preferência para isto: ele cobra a tarifa de cada reserva do grupo.
 choice-patron-loan-notes = O leitor pode escrever, na conta do OPAC, uma nota sobre o livro que está com ele, como uma página rasgada?
 choice-patron-loan-notes-search = nota, observação, empréstimo, página rasgada, dano, OPAC, leitor, conta, AllowCheckoutNotes
 choice-patron-changes-pickup = Em que situações o leitor pode mudar, pelo OPAC, a unidade de retirada da própria reserva? Nenhuma: só o balcão muda.
@@ -1933,6 +1939,18 @@ choice-patron-changes-pickup-search = reserva, retirada, unidade, biblioteca, mu
 choice-patron-changes-pickup-pending = Na fila
 choice-patron-changes-pickup-intransit = A caminho da unidade de retirada
 choice-patron-changes-pickup-suspended = Suspensa
+choice-preview-holds-elsewhere = { $holds ->
+    [0] Não há agora reserva feita por leitor.
+    [one] Há agora 1 reserva feita por leitor, { $elsewhere ->
+        [0] para retirada na biblioteca dele.
+       *[other] para retirada em outra biblioteca que não a dele. Ela fica como está.
+    }
+   *[other] Das { $holds } reservas feitas por leitores que há agora, { $elsewhere ->
+        [0] nenhuma é para retirada em outra biblioteca que não a do leitor.
+        [one] 1 é para retirada em outra biblioteca que não a do leitor. Ela fica como está.
+       *[other] { $elsewhere } são para retirada em outra biblioteca que não a do leitor. Elas ficam como estão.
+    }
+}
 choice-preview-holds-that-may-move = { $holds ->
     [0] Não há reserva agora.
     [one] Da única reserva que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
@@ -2031,6 +2049,8 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-patrons-choose-pickup = O leitor pode escolher onde retira a reserva que faz no OPAC e na API? Se não, ela vai para a biblioteca dele, ou para a do exemplar escolhido quando as regras de reserva só o entregam ali. A equipe sempre pode escolher.
+choice-patrons-choose-pickup-search = reserva, retirada, retirar, filial, biblioteca, escolher, leitor, OPAC, OPACAllowUserToChooseBranch
 choice-holds-per-item = Quantas reservas por exemplar em circulação uma fila pode ter antes de ser longa e pedir a compra de mais? Zero vale como um.
 choice-holds-per-item-search = reserva, fila, longa, exemplares, comprar, compra, sugestão, proporção, HoldRatioDefault
 choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
@@ -2049,6 +2069,19 @@ choice-hold-rules-of = Quando o leitor e o exemplar são de unidades diferentes,
 choice-hold-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, reserva, limite, tarifa, retirada, ReservesControlBranch
 choice-hold-rules-of-PatronLibrary = As da unidade do leitor
 choice-hold-rules-of-ItemHomeLibrary = As da unidade a que o exemplar pertence
+choice-return-at = Em quais unidades um exemplar pode ser devolvido? Nas outras, o balcão fica sabendo aonde levá-lo, e o empréstimo continua.
+choice-return-at-search = rede, unidade, filial, biblioteca, devolução, onde, recusar, unidade errada, AllowReturnToBranch
+choice-return-at-anywhere = Em qualquer unidade
+choice-return-at-homebranch = Só na unidade a que ele pertence
+choice-return-at-holdingbranch = Só na unidade onde ele está, que num empréstimo é a que o emprestou
+choice-return-at-homeorholdingbranch = Em qualquer uma dessas duas
+choice-return-rules-of = As regras de circulação de qual unidade dizem para onde vai um exemplar devolvido? Elas dizem se ele volta à unidade a que pertence, à unidade onde estava ou fica onde foi devolvido.
+choice-return-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, devolução, transferência, volta, fica, CircControlReturnsBranch
+choice-return-rules-of-ItemHomeLibrary = As da unidade a que o exemplar pertence
+choice-return-rules-of-ItemHoldingLibrary = As da unidade onde ele estava
+choice-return-rules-of-CheckInLibrary = As da unidade que recebe a devolução
+choice-send-back-at-once = A devolução que manda o exemplar para outra unidade abre a transferência na hora? Se não, o balcão fica sabendo aonde ele vai e o envia com um botão.
+choice-send-back-at-once-search = rede, unidade, filial, biblioteca, devolução, transferência, automática, em trânsito, AutomaticItemReturn
 choice-group-offline = Operações sem conexão
 choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
 choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
@@ -4112,6 +4145,7 @@ checkout-impossible-family-debt-over = A família do leitor deve { $amount }; o 
 checkout-impossible-too-many = O limite de empréstimos foi atingido: { $count } de { $max }.
 checkout-impossible-not-for-loan = O exemplar não é emprestável.
 checkout-impossible-withdrawn = O exemplar foi retirado do acervo.
+checkout-impossible-return-elsewhere = O exemplar está emprestado a outra pessoa e não é devolvido nesta unidade.
 checkout-impossible-restricted = O exemplar é restrito.
 checkout-confirm-renew = O leitor já está com este exemplar.
 checkout-confirm-issued-to-another = Outro leitor está com este exemplar.
@@ -4166,6 +4200,7 @@ loan-next-lift = Próximo passo: retirar a suspensão no cadastro do leitor.
 loan-next-renew-enrolment = Próximo passo: renovar a inscrição no cadastro do leitor.
 loan-next-pay = Próximo passo: receber um pagamento na conta do leitor.
 loan-next-return-loan = Próximo passo: devolver um empréstimo antes.
+loan-next-return-at = Próximo passo: devolvê-lo em { $branch } e depois emprestar.
 loan-next-open-exception-or-return = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar acima do limite, ou devolver um empréstimo antes.
 loan-next-ask-exception-or-return = Próximo passo: devolver um empréstimo antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-change-rule = A regra é alterada em Administração › Regras de circulação.
@@ -4431,6 +4466,7 @@ transfer-limits-from-to = De / para
 transfer-limits-saved = Limites de transferência salvos.
 transfer-limits-no-policy = Ainda não há política de circulação, e os limites são definidos para cada política.
 transfer-limits-link = Limites de transferência
+checkin-error-return-elsewhere = Nada foi devolvido: a biblioteca escolheu em quais unidades este exemplar é devolvido (Administração > Escolhas de política, “Regras entre unidades”), e esta não é uma delas.
 checkin-error-transfer-limit = Um limite de transferência impede que este exemplar volte a partir desta biblioteca; devolva-o onde ele deve ficar.
 checkin-error-returned-in-future = A data de devolução informada é posterior a agora. Informe o dia em que o exemplar voltou, ou deixe a data vazia para agora.
 checkin-error-returned-before-checkout = A data de devolução informada é anterior ao início deste empréstimo. Informe um dia a partir do empréstimo.
@@ -6129,8 +6165,10 @@ opac-cite-left-out = { $count ->
     [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
    *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
 }
-opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
-opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
+opac-hold-library-chooses = A retirada é em { $branch }.
+opac-hold-library-chooses-item = Se você escolher um exemplar, pode ser em outra biblioteca: a sua conta mostra qual depois da reserva.
+opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca de retirada; avisamos quando estiver à sua espera.
+opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca de retirada quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-fee-now = Esta reserva custa { $amount }, lançados na sua conta ao confirmar.
 opac-hold-fee-at-pickup = Esta reserva custa { $amount }, lançados na sua conta quando você pegar o exemplar emprestado.
 opac-hold-which = Qual exemplar
@@ -6321,6 +6359,7 @@ offline-passed-too_many = O leitor estava no limite de empréstimos
 offline-passed-cannot_borrow = A categoria do leitor não toma emprestado
 offline-passed-not_for_loan = O exemplar não era para empréstimo
 offline-passed-withdrawn = O exemplar tinha sido baixado do acervo
+offline-passed-return_elsewhere = O exemplar só é devolvido em outras unidades
 offline-passed-restricted = O exemplar tinha uso restrito
 offline-passed-lost = O exemplar estava marcado como perdido
 offline-passed-queue = Havia alguém na fila de reservas do exemplar
@@ -6444,6 +6483,32 @@ opac-hold-restricted = Enquanto houver uma suspensão, as reservas são feitas n
 opac-hold-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca para voltar a reservar por aqui.
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
+opac-any-edition-title = Reservar qualquer edição
+opac-any-edition-offer = { $count ->
+    [one] { $count } edição deste título serve.
+   *[other] { $count } edições deste título servem. Com um pedido só, você recebe o primeiro exemplar que ficar livre, de qualquer uma delas.
+}
+opac-any-edition-serve = { $count ->
+    [one] { $count } edição serve:
+   *[other] { $count } edições servem, e você espera na fila de cada uma:
+}
+opac-any-edition-edition = { $title } ({ $date })
+opac-any-edition-line = { $edition }: { $count ->
+    [0] ninguém na fila
+    [one] { $count } pessoa na fila
+   *[other] { $count } pessoas na fila
+}
+opac-any-edition-left-out = Estas você não pode reservar agora, e por isso ficam de fora:
+opac-any-edition-left = { $edition }: { $reason }
+opac-any-edition-hint = Conta como uma reserva só. O primeiro exemplar que ficar livre, de qualquer uma destas edições, é separado para você na biblioteca que você escolher, e as outras filas seguem sem você.
+opac-any-edition-back = Reservar só uma edição
+opac-any-edition-placed = Pedido feito. O primeiro exemplar que ficar livre, de qualquer uma das edições, é seu; avisamos quando ele estiver à espera.
+opac-request-waiting = Qualquer uma de { $count } edições, a primeira que ficar livre
+opac-request-suspended = Qualquer uma de { $count } edições, pedido suspenso
+opac-request-suspended-until = Qualquer uma de { $count } edições, pedido suspenso até { $date }
+opac-request-take-out = Tirar esta edição
+opac-request-take-out-label = Tirar do pedido: { $edition }
+opac-request-taken-out = Edição tirada. O pedido segue com as outras.
 opac-any-edition-off = A biblioteca não aceita reserva de qualquer edição.
 opac-any-edition-parts = Este título sai em volumes ou em fascículos, e qualquer um deles não serviria. Reserve o que você quer.
 opac-any-edition-few = Menos de duas edições deste título podem ser reservadas para você agora. Reserve a edição que você quer.
@@ -6458,7 +6523,7 @@ opac-hold-item-not-allowed = As regras da biblioteca aceitam reserva deste regis
 opac-hold-item-required = As regras da biblioteca pedem que você escolha o exemplar; escolha um da lista.
 opac-holds-selected = Reservar os selecionados
 opac-holds-several = Reservar vários títulos
-opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando ele estiver esperando.
+opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca de retirada; avisamos quando ele estiver esperando.
 opac-holds-confirm = Confirmar as reservas
 opac-holds-none-picked = Marque ao menos um título antes.
 opac-holds-all-placed = Reservas feitas. Avisamos quando cada exemplar estiver esperando.

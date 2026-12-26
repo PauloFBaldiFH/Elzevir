@@ -20,7 +20,7 @@ use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::repeated_reading::repeats;
-use elzevir_domain::rule_branch::LoanPlaces;
+use elzevir_domain::rule_branch::{ItemPlaces, LoanPlaces, ReturnRules};
 use elzevir_domain::suspension::{LateReturn, late_suspension};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -268,13 +268,21 @@ pub(crate) fn hold_answered_unread(
     }
 }
 
-/// The `returnbranch` rule of the Item's home branch and policy.
+/// The `returnbranch` rule for the Item's policy at the branch the network chose, for a
+/// return at `desk`.
 ///
-/// Koha: `Koha::CirculationRules::get_return_branch_policy`, with `CircControlReturnsBranch`
-/// `ItemHomeLibrary` (the default).
-fn return_policy(rules: &[CirculationRule], item: &Item) -> ReturnPolicy {
+/// Koha: `Koha::CirculationRules::get_return_branch_policy`.
+fn return_policy(
+    (rules, rules_of): (&[CirculationRule], ReturnRules),
+    item: &Item,
+    desk: BranchId,
+) -> ReturnPolicy {
+    let places = ItemPlaces {
+        home: item.home,
+        holding: item.holding,
+    };
     let at = RuleScopeKey {
-        branch: Some(item.home),
+        branch: Some(rules_of.branch(places, Some(desk))),
         category: None,
         policy: Some(item.policy),
     };
@@ -456,6 +464,7 @@ fn reason_name(reason: TransferReason) -> &'static str {
 fn domain_refused(refusal: DomainRefusal) -> CommandFailed<WriteRefusal> {
     refused(match refusal {
         DomainRefusal::Withdrawn => CheckinRefusal::Withdrawn,
+        DomainRefusal::ReturnElsewhere { return_to } => CheckinRefusal::ReturnElsewhere(return_to),
         DomainRefusal::TransferLimit { return_to } => CheckinRefusal::TransferLimit(return_to),
     })
 }
@@ -523,7 +532,8 @@ pub(crate) fn checkin_with(
     let until = circulation.holds_counted_until(request.at.date());
     let there = (request.desk, until, circulation);
     let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
-    let policy = return_policy(&rules, &item);
+    let rules_of = circulation.return_rules_of().value;
+    let policy = return_policy((&rules, rules_of), &item, request.desk);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
         crate::transfers::blocked(connection, item.policy, request.desk, return_to)

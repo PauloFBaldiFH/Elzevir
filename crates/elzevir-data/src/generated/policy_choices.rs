@@ -365,6 +365,77 @@ const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.branches.return_at`.
+const RETURN_AT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.return_at",
+    domain: ChoiceDomain::Circulation,
+    column: "return_at",
+    value: ChoiceType::Options {
+        values: &[
+            "anywhere",
+            "homebranch",
+            "holdingbranch",
+            "homeorholdingbranch",
+        ],
+        koha_default: "anywhere",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowReturnToBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-return-at",
+    search_words: "choice-return-at-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.branches.return_rules_of`.
+const RETURN_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.return_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "return_rules_of",
+    value: ChoiceType::Options {
+        values: &["ItemHomeLibrary", "ItemHoldingLibrary", "CheckInLibrary"],
+        koha_default: "ItemHomeLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CircControlReturnsBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-return-rules-of",
+    search_words: "choice-return-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.branches.send_back_at_once`.
+const SEND_BACK_AT_ONCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.send_back_at_once",
+    domain: ChoiceDomain::Circulation,
+    column: "send_back_at_once",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutomaticItemReturn"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-send-back-at-once",
+    search_words: "choice-send-back-at-once-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.cash.difference_closed_alone`.
 const DIFFERENCE_CLOSED_ALONE: ChoiceInfo = ChoiceInfo {
     key: "circulation.cash.difference_closed_alone",
@@ -2177,6 +2248,50 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.any_edition`.
+const ANY_EDITION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.any_edition",
+    domain: ChoiceDomain::Circulation,
+    column: "any_edition",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-any-edition-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-any-edition",
+    search_words: "choice-any-edition-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.any_edition_fee_each`.
+const ANY_EDITION_FEE_EACH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.any_edition_fee_each",
+    domain: ChoiceDomain::Circulation,
+    column: "any_edition_fee_each",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-any-edition-fee-each-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-any-edition-fee-each",
+    search_words: "choice-any-edition-fee-each-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
 const CAN_MARK_HOLDS_TO_PULL_AS_LOST: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.can_mark_holds_to_pull_as_lost",
@@ -2585,6 +2700,26 @@ const PATRONS_CHOOSE_LATER_DAY: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds",
     question: "choice-patrons-choose-later-day",
     search_words: "choice-patrons-choose-later-day-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.patrons_choose_pickup`.
+const PATRONS_CHOOSE_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patrons_choose_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "patrons_choose_pickup",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAllowUserToChooseBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patrons-choose-pickup",
+    search_words: "choice-patrons-choose-pickup-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
@@ -4320,6 +4455,12 @@ pub enum ChoiceKey {
     ItemBranch,
     /// `circulation.branches.loan_rules_of`.
     LoanRulesOf,
+    /// `circulation.branches.return_at`.
+    ReturnAt,
+    /// `circulation.branches.return_rules_of`.
+    ReturnRulesOf,
+    /// `circulation.branches.send_back_at_once`.
+    SendBackAtOnce,
     /// `circulation.cash.difference_closed_alone`.
     DifferenceClosedAlone,
     /// `circulation.cash.require_cash_session`.
@@ -4478,6 +4619,10 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.holds.any_edition`.
+    AnyEdition,
+    /// `circulation.holds.any_edition_fee_each`.
+    AnyEditionFeeEach,
     /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
     CanMarkHoldsToPullAsLost,
     /// `circulation.holds.count_days_ahead`.
@@ -4516,6 +4661,8 @@ pub enum ChoiceKey {
     PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
     PatronsChooseLaterDay,
+    /// `circulation.holds.patrons_choose_pickup`.
+    PatronsChoosePickup,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
     /// `circulation.holds.pickup_where_on_shelf`.
@@ -4674,13 +4821,16 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 181] = [
+    pub const ALL: [Self; 187] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
         Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
+        Self::ReturnAt,
+        Self::ReturnRulesOf,
+        Self::SendBackAtOnce,
         Self::DifferenceClosedAlone,
         Self::RequireCashSession,
         Self::ChargeFinesOnClosedDays,
@@ -4760,6 +4910,8 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::AnyEdition,
+        Self::AnyEditionFeeEach,
         Self::CanMarkHoldsToPullAsLost,
         Self::CountDaysAhead,
         Self::DefaultEnd,
@@ -4779,6 +4931,7 @@ impl ChoiceKey {
         Self::PatronChangesPickup,
         Self::PatronNotes,
         Self::PatronsChooseLaterDay,
+        Self::PatronsChoosePickup,
         Self::PatronsSuspendHolds,
         Self::PickupWhereOnShelf,
         Self::PrintSlipWhenSetAside,
@@ -4869,6 +5022,9 @@ impl ChoiceKey {
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
+            Self::ReturnAt => &RETURN_AT,
+            Self::ReturnRulesOf => &RETURN_RULES_OF,
+            Self::SendBackAtOnce => &SEND_BACK_AT_ONCE,
             Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
             Self::RequireCashSession => &REQUIRE_CASH_SESSION,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
@@ -4950,6 +5106,8 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::AnyEdition => &ANY_EDITION,
+            Self::AnyEditionFeeEach => &ANY_EDITION_FEE_EACH,
             Self::CanMarkHoldsToPullAsLost => &CAN_MARK_HOLDS_TO_PULL_AS_LOST,
             Self::CountDaysAhead => &COUNT_DAYS_AHEAD,
             Self::DefaultEnd => &DEFAULT_END,
@@ -4969,6 +5127,7 @@ impl ChoiceKey {
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
+            Self::PatronsChoosePickup => &PATRONS_CHOOSE_PICKUP,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,

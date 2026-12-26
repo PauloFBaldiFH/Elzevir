@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::hold_queue::MoveReasonRefusal;
 use crate::hold_requests::AnyEditionRefusal;
 
-pub use elzevir_domain::hold::HoldId;
+pub use elzevir_domain::hold::{HoldId, RequestId};
 
 /// What a hold asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,7 +142,8 @@ pub struct HoldRequest {
     pub barcode: String,
     /// This Item or any of its Instance.
     pub level: HoldLevel,
-    /// Where it is picked up.
+    /// Where it is picked up. A patron's hold goes where the library decides while patrons do
+    /// not choose (docs/specs/circulation/holds.md, item 5a).
     pub pickup: BranchId,
     /// The day it enters the queue, when one was given (holds.md, item 3b).
     #[serde(default)]
@@ -362,6 +363,8 @@ pub struct HoldPlaced {
     pub hold: HoldId,
     /// Its place in the queue.
     pub priority: u32,
+    /// Where it is picked up.
+    pub pickup: BranchId,
     /// What it costs, and when the patron pays (hold-fees.md, item 5).
     pub fee: Option<(HoldFeeDue, Money)>,
 }
@@ -621,6 +624,11 @@ pub struct PatronHold {
     pub asked_to_cancel: bool,
     /// Whether the patron may move it to another pickup branch.
     pub pickup_may_change: bool,
+    /// The date of the edition, as recorded.
+    pub date: Option<String>,
+    /// The request for any edition it is part of
+    /// (docs/specs/circulation/any-edition.md).
+    pub request: Option<RequestId>,
 }
 
 /// How a hold ended (holds.md, item 25).

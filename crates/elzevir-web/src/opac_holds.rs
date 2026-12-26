@@ -26,8 +26,8 @@ use elzevir_domain::hold_note::HoldNoteRefusal;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use elzevir_web_templates::{
-    HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm,
-    OpacHoldRow, PickupChoice,
+    HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacAnyEditionLink,
+    OpacHoldForm, OpacHoldRow, PickupChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -54,41 +54,34 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route("/conta/reservas/{hold}/retomar", post(resume_hold))
 }
 
-/// The patron's holds as their account page shows them, with the suspension buttons when
-/// the library lets patrons suspend (`suspend`) and the notes when it lets them write one
-/// (`notes`).
-pub(crate) fn hold_rows(
-    t: &I18n,
-    holds: &[PatronHold],
-    (suspend, notes): (bool, bool),
-) -> Vec<OpacHoldRow> {
-    holds
-        .iter()
-        .map(|hold| OpacHoldRow {
-            id: hold.id.0,
-            title: hold.title.clone(),
-            pickup: hold.pickup.clone(),
-            status: status(t, hold),
-            days: crate::patron_holds::days(t, hold),
-            note: hold
-                .note
-                .as_deref()
-                .filter(|_| notes)
-                .map(|note| t.get_with("holds-note-of", "note", note)),
-            giving_up: match hold.giving_up {
-                GivingUp::Cancel => HoldGivingUp::Cancel,
-                GivingUp::Ask => HoldGivingUp::Ask,
-                GivingUp::Asked => HoldGivingUp::Asked,
-                GivingUp::AtTheDesk => HoldGivingUp::Desk,
-            },
-            suspension: match (suspend, hold.found, hold.suspended) {
-                (false, _, _) | (true, Some(_), _) => HoldSuspensionAction::None,
-                (true, None, Some(_)) => HoldSuspensionAction::Resume,
-                (true, None, None) => HoldSuspensionAction::Suspend,
-            },
-            pickup_may_change: hold.pickup_may_change,
-        })
-        .collect()
+/// A hold as the patron's account page shows it, with the suspension buttons when the
+/// library lets patrons suspend (`suspend`) and the note when it lets them write one (`notes`).
+pub(crate) fn row(t: &I18n, hold: &PatronHold, (suspend, notes): (bool, bool)) -> OpacHoldRow {
+    OpacHoldRow {
+        id: hold.id.0,
+        title: hold.title.clone(),
+        pickup: hold.pickup.clone(),
+        status: status(t, hold),
+        days: crate::patron_holds::days(t, hold),
+        note: hold
+            .note
+            .as_deref()
+            .filter(|_| notes)
+            .map(|note| t.get_with("holds-note-of", "note", note)),
+        giving_up: match hold.giving_up {
+            GivingUp::Cancel => HoldGivingUp::Cancel,
+            GivingUp::Ask => HoldGivingUp::Ask,
+            GivingUp::Asked => HoldGivingUp::Asked,
+            GivingUp::AtTheDesk => HoldGivingUp::Desk,
+        },
+        suspension: match (suspend, hold.found, hold.suspended) {
+            (false, _, _) | (true, Some(_), _) => HoldSuspensionAction::None,
+            (true, None, Some(_)) => HoldSuspensionAction::Resume,
+            (true, None, None) => HoldSuspensionAction::Suspend,
+        },
+        pickup_may_change: hold.pickup_may_change,
+        editions: Vec::new(),
+    }
 }
 
 /// Where the hold stands, as the patron reads it.
@@ -197,9 +190,46 @@ struct Record {
     days: HoldDaysRules,
     /// Whether the library lets the patron write a note.
     notes: bool,
+    /// The request for any edition of its Work, when it is offered.
+    any_edition: Option<OpacAnyEditionLink>,
+    /// The patron's own branch, when the library chooses where the hold is picked up.
+    library_pickup: Option<LibraryPickup>,
+}
+
+/// The patron's own branch, where a hold goes when the library chooses the pickup branch
+/// (docs/specs/circulation/holds.md, item 5a). An Item held by itself may go elsewhere.
+#[derive(Clone)]
+pub(crate) struct LibraryPickup {
+    pub(crate) id: BranchId,
+    pub(crate) name: String,
+}
+
+/// The own branch of `patron`, by the name their account gives it.
+pub(crate) fn own_branch(state: &AppState, patron: PatronId) -> Result<LibraryPickup, ()> {
+    let accounts = state.accounts.as_ref().ok_or(())?;
+    let account = accounts.account(patron).map_err(drop)?.ok_or(())?;
+    let codes = state.inner.opac.catalog.codes().map_err(drop)?;
+    codes
+        .branches
+        .into_iter()
+        .find(|branch| branch.name == account.branch_name)
+        .map(|branch| LibraryPickup {
+            id: branch.id,
+            name: branch.name,
+        })
+        .ok_or(())
 }
 
 impl Record {
+    /// Where the hold is asked for: the branch the patron chose, or their own where the library
+    /// chooses, whatever a form left open says. The writer decides it again.
+    fn pickup(&self, asked: Option<BranchId>) -> Option<BranchId> {
+        match &self.library_pickup {
+            Some(own) => Some(own.id),
+            None => asked,
+        }
+    }
+
     /// The barcode an Item of the record is held by.
     fn barcode_of(&self, wanted: ItemId) -> Option<String> {
         self.barcodes
@@ -261,6 +291,7 @@ fn read_record(
             .then(|| of_title(t, Reader::Patron, fees.as_ref()))
             .flatten(),
         any_item,
+        any_edition: None,
         barcodes: page
             .items
             .into_iter()
@@ -279,6 +310,7 @@ fn read_record(
             .collect(),
         days,
         notes,
+        library_pickup: None,
     }))
 }
 
@@ -358,29 +390,36 @@ fn form_page(
     let t = &state.inner.i18n;
     let (error, typed) = refused.unzip();
     let typed = typed.unwrap_or_default();
+    let note = record.notes.then(|| typed.note.clone());
+    let (first_day, last_day) = typed.fields(record.days);
     no_store(render(&OpacHoldForm {
         t,
         csrf: &session.csrf,
         action: format!("/conta/reservar/{}", id.0),
         record_url: format!("/record/{}", id.0),
         title: record.title,
+        library_pickup: record.library_pickup.map(|branch| branch.name),
         pickups: record.pickups,
         any_item: record.any_item,
         items: record.items,
         several_items: record.several_items,
         fee: record.fee,
+        any_edition: record.any_edition,
         error,
         today: now(state).date().to_string(),
-        first_day: record.days.may_start_later.then_some(HoldDayField {
-            required: record.days.start_required,
-            typed: typed.first,
-        }),
-        last_day: HoldDayField {
-            required: record.days.end_required,
-            typed: typed.last,
-        },
-        note: record.notes.then_some(typed.note),
+        first_day,
+        last_day,
+        note,
     }))
+}
+
+/// What the library lets and makes a patron say about the days of a hold, and whether it lets
+/// them write a note.
+pub(crate) fn patron_takes(policy: &CirculationPolicy) -> (HoldDaysRules, bool) {
+    (
+        policy.hold_days(HoldPlacer::Patron),
+        policy.patron_hold_notes().value,
+    )
 }
 
 async fn opened(
@@ -391,15 +430,26 @@ async fn opened(
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
-    let takes = (
-        policy.hold_days(HoldPlacer::Patron),
-        policy.patron_hold_notes().value,
-    );
+    let takes = patron_takes(&policy);
     let worker = state.clone();
     let identity = session.identity.clone();
-    let read =
-        tokio::task::spawn_blocking(move || read_record(&worker, &identity, InstanceId(id), takes));
-    match read.await {
+    let chooses = policy.patrons_choose_pickup().value;
+    let read = move || {
+        let id = InstanceId(id);
+        let Some(record) = read_record(&worker, &identity, id, takes)? else {
+            return Ok::<_, ()>(None);
+        };
+        Ok(Some(Record {
+            any_edition: crate::opac_any_edition::link(&worker, &identity, id),
+            library_pickup: if chooses {
+                None
+            } else {
+                Some(own_branch(&worker, identity.id)?)
+            },
+            ..record
+        }))
+    };
+    match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some(mut record))) => {
             record.several_items = policy.several_items().value && record.items.len() > 1;
             Ok(record)
@@ -430,7 +480,8 @@ async fn hold_form(
 /// Fields of the hold form.
 struct HoldFields {
     csrf: String,
-    pickup: BranchId,
+    /// The branch asked for; none where the library chooses it.
+    pickup: Option<BranchId>,
     /// The Items chosen, once each and in order; none for the next Item available.
     items: Vec<ItemId>,
     /// The day the hold enters the queue (holds.md, item 3b), the last day the patron still
@@ -460,7 +511,7 @@ impl HoldFields {
         }
         Some(Self {
             csrf: field("csrf").to_owned(),
-            pickup: BranchId(field("pickup").parse().ok()?),
+            pickup: read_pickup(field("pickup")).ok()?,
             items,
             typed: Typed {
                 first: field("first_day").trim().to_owned(),
@@ -469,6 +520,15 @@ impl HoldFields {
             },
         })
     }
+}
+
+/// The pickup branch of a posted form, none where the page asks for none; an error for a
+/// value no page sends.
+pub(crate) fn read_pickup(typed: &str) -> Result<Option<BranchId>, std::num::ParseIntError> {
+    if typed.is_empty() {
+        return Ok(None);
+    }
+    typed.parse().map(|id| Some(BranchId(id)))
 }
 
 /// The days and the note as typed, kept when the hold was refused.
@@ -480,6 +540,28 @@ pub(crate) struct Typed {
 }
 
 impl Typed {
+    pub(crate) fn new(first: &str, last: &str, note: String) -> Self {
+        Self {
+            first: first.trim().to_owned(),
+            last: last.trim().to_owned(),
+            note,
+        }
+    }
+
+    /// The fields of a form for them, the first day only where the library lets the patron
+    /// choose it.
+    pub(crate) fn fields(self, rules: HoldDaysRules) -> (Option<HoldDayField>, HoldDayField) {
+        let first = rules.may_start_later.then_some(HoldDayField {
+            required: rules.start_required,
+            typed: self.first,
+        });
+        let last = HoldDayField {
+            required: rules.end_required,
+            typed: self.last,
+        };
+        (first, last)
+    }
+
     /// Both days, each empty for none; `None` when one is no date.
     pub(crate) fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
         let day = |typed: &str| match typed {
@@ -516,8 +598,12 @@ async fn place_hold(
     let Some((from, until)) = form.typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
+    let Some(pickup) = record.pickup(form.pickup) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
     if form.items.len() > 1 {
-        return place_on_items(&state, &session, (id, record), form, (from, until)).await;
+        let asked = (pickup, from, until);
+        return place_on_items(&state, &session, (id, record), form, asked).await;
     }
     let (chosen, typed) = (form.items.first(), form.typed);
     let t = &state.inner.i18n;
@@ -543,7 +629,7 @@ async fn place_hold(
         patron: session.identity.id,
         barcode,
         level,
-        pickup: form.pickup,
+        pickup,
         from,
         until,
         note: Some(typed.note.clone()),
@@ -570,7 +656,7 @@ async fn place_on_items(
     session: &Live<PatronIdentity>,
     (id, record): (i64, Record),
     form: HoldFields,
-    (from, until): (Option<Date>, Option<Date>),
+    (pickup, from, until): (BranchId, Option<Date>, Option<Date>),
 ) -> Response {
     if !record.several_items {
         return StatusCode::BAD_REQUEST.into_response();
@@ -583,7 +669,7 @@ async fn place_on_items(
             patron: session.identity.id,
             barcode,
             level: HoldLevel::Item,
-            pickup: form.pickup,
+            pickup,
             from,
             until,
             note: Some(form.typed.note.clone()),

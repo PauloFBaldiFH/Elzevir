@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Holding any edition of a Work (docs/specs/circulation/any-edition.md).
 
-use elzevir_app::circulation_settings::OptionName;
-use elzevir_app::circulation_settings::{ChoiceKey, ChoiceValue};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionName,
+};
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::hold_requests::{
     AnyEditionHeld, AnyEditionHold, AnyEditionRefusal, EditionRemoval,
@@ -26,8 +28,24 @@ struct Family {
     work: WorkId,
 }
 
+/// Whether the library takes requests for any edition.
+pub(super) fn take_requests(store: &ElzevirStore, on: bool) {
+    let row_version = store.circulation_row().unwrap().row_version;
+    submit(
+        store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::AnyEdition),
+            value: ChoiceValue::Boolean(on),
+            row_version,
+            reason: None,
+        }),
+    )
+    .unwrap();
+}
+
 fn family() -> Family {
     let mut library = library(Some("1"));
+    take_requests(&library.store, true);
     let editions = [
         library.instance,
         record(&library.store, "Dom Casmurro, 2005"),
@@ -186,6 +204,59 @@ fn a_request_waits_in_the_queue_of_each_edition_and_passes_nobody() {
     let others = family.ask(first, false).unwrap();
     assert_eq!(others.holds.len(), 2);
     assert_eq!(others.left_out, [(two, taken)]);
+}
+
+#[test]
+fn turned_off_no_request_is_taken_and_those_made_keep_their_course() {
+    let family = family();
+    let library = &family.library;
+    let (ana, bia) = (library.patron("1"), library.patron("2"));
+    family.ask(ana, true).unwrap();
+    take_requests(&library.store, false);
+    assert_eq!(family.refusal(bia), AnyEditionRefusal::Off);
+    let at = AT.parse().unwrap();
+    let [one, ..] = family.editions;
+    assert_eq!(
+        library.store.any_edition_offer(bia, one, &at).unwrap(),
+        Err(AnyEditionRefusal::Off)
+    );
+    assert_eq!(library.requests(), 1);
+    assert!(library.returned("E1").is_some());
+}
+
+#[test]
+fn the_offer_says_which_editions_serve_how_many_wait_and_where() {
+    let family = family();
+    let library = &family.library;
+    let (ana, bia) = (library.patron("1"), library.patron("2"));
+    let [one, two, three] = family.editions;
+    library.hold(ana, "E2", HoldLevel::Record, false).unwrap();
+    let at = AT.parse().unwrap();
+    let offer = library
+        .store
+        .any_edition_offer(bia, one, &at)
+        .unwrap()
+        .unwrap();
+    assert_eq!(offer.work, family.work);
+    assert!(offer.pickups.contains(&library.central));
+    let serving: Vec<_> = offer
+        .serving
+        .iter()
+        .map(|edition| (edition.instance, edition.waiting))
+        .collect();
+    assert_eq!(serving, [(one, 0), (two, 1), (three, 0)]);
+    // Who holds one of them is told which stays out, and why.
+    let offer = library
+        .store
+        .any_edition_offer(ana, three, &at)
+        .unwrap()
+        .unwrap();
+    assert_eq!(offer.serving.len(), 2);
+    let (left, why) = offer.left_out.first().unwrap();
+    assert_eq!(
+        (left.instance, *why),
+        (two, HoldRefusal::TooManyHoldsForThisRecord { limit: 1 })
+    );
 }
 
 #[test]
@@ -610,11 +681,11 @@ fn a_hidden_edition_is_left_alone() {
 /// A line of an account: whose it is and how much.
 type AccountLine = (i64, i64);
 
-/// What a request costs with a fee of 2.50 for each hold, charged at `moment`, and the lines
-/// it leaves in the account.
+/// What a request costs with a fee of 2.50 for each hold, charged at `moment` and for each
+/// edition or once, and the lines it leaves in the account.
 fn cost_of_a_request(
     moment: &'static str,
-    somebody_waits: bool,
+    (somebody_waits, each): (bool, bool),
 ) -> (Option<(HoldFeeDue, Money)>, Vec<AccountLine>) {
     let family = family();
     let library = &family.library;
@@ -633,8 +704,16 @@ fn cost_of_a_request(
         ChoiceKey::HoldFeeMode,
         ChoiceValue::Option(OptionName(moment)),
     );
+    library.choose(ChoiceKey::AnyEditionFeeEach, ChoiceValue::Boolean(each));
     let ana = library.patron("2");
+    let at = AT.parse().unwrap();
+    let offer = library
+        .store
+        .any_edition_offer(ana, family.editions[0], &at)
+        .unwrap()
+        .unwrap();
     let held = family.ask(ana, true).unwrap();
+    assert_eq!(offer.fee, held.fee, "what the patron was told");
     assert_eq!(held.holds.len(), 3);
     let lines = library
         .database()
@@ -654,18 +733,21 @@ fn cost_of_a_request(
 #[test]
 fn a_request_has_one_fee_whatever_its_editions() {
     let fee = Money(250);
-    let (told, lines) = cost_of_a_request("any_time_is_placed", false);
+    let (told, lines) = cost_of_a_request("any_time_is_placed", (false, false));
     assert_eq!(told, Some((HoldFeeDue::Now, fee)));
     assert_eq!(lines.iter().map(|line| line.1).collect::<Vec<_>>(), [250]);
-    let (told, lines) = cost_of_a_request("not_always", true);
+    let (told, lines) = cost_of_a_request("not_always", (true, false));
     assert_eq!(told, Some((HoldFeeDue::Now, fee)));
     assert_eq!(lines.len(), 1);
 }
 
 #[test]
 fn a_request_nobody_waits_before_or_paid_with_the_loan_charges_nothing_yet() {
-    assert_eq!(cost_of_a_request("not_always", false), (None, vec![]));
-    let (told, lines) = cost_of_a_request("any_time_is_collected", false);
+    assert_eq!(
+        cost_of_a_request("not_always", (false, false)),
+        (None, vec![])
+    );
+    let (told, lines) = cost_of_a_request("any_time_is_collected", (false, false));
     assert_eq!(told, Some((HoldFeeDue::AtPickup, Money(250))));
     assert!(lines.is_empty());
 }
@@ -870,4 +952,49 @@ fn two_requests_of_one_patron_for_one_work_become_one_with_the_older_day() {
         .query_row("SELECT placed_on FROM hold_requests", [], |row| row.get(0))
         .unwrap();
     assert_eq!(day, "2026-01-02");
+}
+
+#[test]
+fn the_library_may_charge_each_edition_as_koha_does() {
+    let amounts =
+        |lines: Vec<AccountLine>| lines.into_iter().map(|line| line.1).collect::<Vec<_>>();
+    let (told, lines) = cost_of_a_request("any_time_is_placed", (false, true));
+    assert_eq!(told, Some((HoldFeeDue::Now, Money(750))));
+    assert_eq!(amounts(lines), [250, 250, 250]);
+    // Only the edition somebody waits for already.
+    let (told, lines) = cost_of_a_request("not_always", (true, true));
+    assert_eq!(told, Some((HoldFeeDue::Now, Money(250))));
+    assert_eq!(amounts(lines), [250]);
+    // Paid with the loan: the edition lent.
+    let (told, lines) = cost_of_a_request("any_time_is_collected", (false, true));
+    assert_eq!(told, Some((HoldFeeDue::AtPickup, Money(250))));
+    assert!(lines.is_empty());
+}
+
+#[test]
+fn the_library_chooses_where_a_patron_picks_any_edition_up() {
+    let family = family();
+    let library = &family.library;
+    let (ana, bento) = (library.patron("1"), library.patron("2"));
+    let db = library.database();
+    db.execute("INSERT INTO branches (name) VALUES ('Annex')", [])
+        .unwrap();
+    let annex = BranchId(db.last_insert_rowid());
+    library.choose(ChoiceKey::PatronsChoosePickup, ChoiceValue::Boolean(false));
+    let kept = |patron: PatronId, by_patron| {
+        let mut asked = family.asked(patron, by_patron);
+        asked.pickup = annex;
+        family.place(asked).unwrap();
+        library
+            .database()
+            .query_row(
+                "SELECT min(pickup_id), max(pickup_id) FROM holds WHERE patron_id = ?1",
+                [patron.0],
+                |row| Ok((BranchId(row.get(0)?), BranchId(row.get(1)?))),
+            )
+            .unwrap()
+    };
+    // The patron's own branch, whatever was asked; the desk still chooses.
+    assert_eq!(kept(ana, true), (library.central, library.central));
+    assert_eq!(kept(bento, false), (annex, annex));
 }

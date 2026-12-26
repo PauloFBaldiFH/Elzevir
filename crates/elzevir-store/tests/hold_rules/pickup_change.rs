@@ -485,6 +485,7 @@ fn a_request_for_any_edition_moves_whole_to_a_branch_that_serves_every_edition()
         )
         .unwrap();
     library.allow("pending");
+    any_edition::take_requests(&library.library.store, true);
     submit(
         &library.library.store,
         WriteCommand::Circulation(CirculationCommand::HoldAnyEdition(

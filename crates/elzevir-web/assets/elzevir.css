@@ -2461,6 +2461,11 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .opac-loans li.overdue strong { color: var(--elzevir-color-error); }
 .opac-loans li { grid-template-columns: minmax(0, 1fr) auto; }
 .opac-loans li > span { grid-column: 1; }
+/* The editions of a request for any of them (any-edition.md, item 20), and those its page lists. */
+.opac-loans .request-editions { grid-column: 1 / -1; display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.opac-loans .request-editions li { align-items: center; padding: 6px 10px; border-left-width: 1px; font-size: 13.5px; }
+.opac-loans .request-editions .loan-renew { grid-row: 1; }
+.any-edition-list { display: grid; gap: 4px; margin: 0 0 14px; padding-left: 1.2rem; }
 /* Saving a record in a citation format (citacao-e-intercambio.md, item 2): a <details>,
    so it needs no script. */
 .record-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 1rem 0; }

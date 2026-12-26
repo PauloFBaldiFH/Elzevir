@@ -230,9 +230,8 @@
       "nota": "A hold always blocks the renewal today (renewal.md, item 3). The renewal by exception includes this case, as its own answer."
     },
     "AllowReturnToBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "Any branch takes a return, as in Koha by default (check-in.md, section 2). Restricting it matters only between branches with separate collections."
+      "destino": "escolha",
+      "nota": "`circulation.branches.return_at` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 7), set under Administration."
     },
     "AllowSetAutomaticRenewal": {
       "destino": "escolha",
@@ -460,9 +459,8 @@
       "nota": "`circulation.account_messages.payment_receipt_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutomaticItemReturn": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches."
+      "destino": "escolha",
+      "nota": "`circulation.branches.send_back_at_once` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 8), set under Administration."
     },
     "AutomaticRenewalPeriodBase": {
       "destino": "escolha",
@@ -720,9 +718,8 @@
       "nota": "`circulation.branches.loan_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, items 2 and 3), set under Administration."
     },
     "CircControlReturnsBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The return rule of the item's home branch applies today, as in Koha by default (check-in.md, item 7). In a network the institution chooses."
+      "destino": "escolha",
+      "nota": "`circulation.branches.return_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 8), set under Administration."
     },
     "CircSidebar": {
       "destino": "interface",
@@ -2163,9 +2160,8 @@
       "nota": "`circulation.holds.patron_changes_pickup` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/opac/patron-account.md, item 25b), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACAllowUserToChooseBranch": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The patron chooses the pickup branch, with their own first (patron-account.md, item 22). Fixing it at the patron's branch, where nothing travels between branches, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patrons_choose_pickup` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 5a). The patron chooses the pickup branch, with their own first; turned off, the library's rules say it."
     },
     "OPACAmazonCoverImages": {
       "destino": "config",

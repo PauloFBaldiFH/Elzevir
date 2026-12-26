@@ -3739,6 +3739,12 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-any-edition = May patrons ask for any edition of a title, with one hold, and get the first copy to come free?
+choice-any-edition-search = any edition, title, work, hold, request, queue, first available, editions
+choice-any-edition-no-origin = Koha has no preference for this: there the staff join holds in a group by hand.
+choice-any-edition-fee-each = When a patron asks for any edition of a title, charge the hold fee once for each edition? Without this, the request has one fee.
+choice-any-edition-fee-each-search = any edition, title, hold, request, fee, charge, each edition, once
+choice-any-edition-fee-each-no-origin = Koha has no preference for this: it charges the fee of each hold of a group.
 choice-patron-loan-notes = May patrons write a note about a book they have, such as a torn page, on their account in the OPAC?
 choice-patron-loan-notes-search = note, loan, torn page, damage, OPAC, patron, account, checkout note, AllowCheckoutNotes
 choice-patron-changes-pickup = In which states may a patron move their own hold to another pickup branch, in the OPAC? None: only the desk moves it.
@@ -3746,6 +3752,18 @@ choice-patron-changes-pickup-search = hold, pickup, branch, library, change, mov
 choice-patron-changes-pickup-pending = In the queue
 choice-patron-changes-pickup-intransit = On the way to the pickup branch
 choice-patron-changes-pickup-suspended = Suspended
+choice-preview-holds-elsewhere = { $holds ->
+    [0] There is no hold placed by a patron now.
+    [one] There is 1 hold placed by a patron now, and { $elsewhere ->
+        [0] it is for pickup at their own library.
+       *[other] it is for pickup at a library other than their own. It stays as it is.
+    }
+   *[other] Of the { $holds } holds placed by patrons that there are now, { $elsewhere ->
+        [0] none is for pickup at a library other than their own.
+        [one] 1 is for pickup at a library other than the patron's own. It stays as it is.
+       *[other] { $elsewhere } are for pickup at a library other than the patron's own. They stay as they are.
+    }
+}
 choice-preview-holds-that-may-move = { $holds ->
     [0] There is no hold now.
     [one] Of the 1 hold there is now, patrons may move { $now } now and { $after } with this value. An item already waiting for its patron never moves.
@@ -3842,6 +3860,8 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-patrons-choose-pickup = May patrons choose where they pick up a hold they place in the OPAC and the API? If not, it goes to their own library, or to the item's when the hold rules deliver a chosen item only there. Staff may always choose.
+choice-patrons-choose-pickup-search = hold, pickup, branch, library, choose, patron, OPAC, OPACAllowUserToChooseBranch
 choice-holds-per-item = How many holds for each item in circulation may a queue have before it is long and calls for buying more? Zero counts as one.
 choice-holds-per-item-search = hold, queue, long, items, copies, buy, purchase, suggestion, ratio, HoldRatioDefault
 choice-several-items = Can holds be placed on several items of a title in one step?
@@ -3860,6 +3880,19 @@ choice-hold-rules-of = When the patron and the item are of different branches, w
 choice-hold-rules-of-search = network, branch, library, whose rules, hold, reserve, limit, fee, pickup, ReservesControlBranch
 choice-hold-rules-of-PatronLibrary = Those of the patron's branch
 choice-hold-rules-of-ItemHomeLibrary = Those of the branch the item belongs to
+choice-return-at = At which branches may an item be returned? At the others the desk is told where to take it, and the loan goes on.
+choice-return-at-search = network, branch, library, return, where, refuse, wrong branch, AllowReturnToBranch
+choice-return-at-anywhere = At any branch
+choice-return-at-homebranch = Only at the one it belongs to
+choice-return-at-holdingbranch = Only at the one where it is, which for a loan is the one that lent it
+choice-return-at-homeorholdingbranch = At either of the two
+choice-return-rules-of = Whose circulation rules say where a returned item goes? They say if it goes back to the branch it belongs to, to the one where it was, or stays where it was returned.
+choice-return-rules-of-search = network, branch, library, whose rules, return, transfer, goes back, stays, CircControlReturnsBranch
+choice-return-rules-of-ItemHomeLibrary = Those of the branch the item belongs to
+choice-return-rules-of-ItemHoldingLibrary = Those of the branch where it was
+choice-return-rules-of-CheckInLibrary = Those of the branch that takes the return
+choice-send-back-at-once = Should a return that sends the item to another branch open the transfer at once? If not, the desk is told where the item goes and sends it with a button.
+choice-send-back-at-once-search = network, branch, library, return, transfer, automatic, in transit, AutomaticItemReturn
 choice-group-offline = Offline operations
 choice-offline-oldest-days = How many days old may a line of an offline desk's file be before it waits for a person? At most 365: a larger number counts as 365.
 choice-offline-oldest-days-search = offline, file, spreadsheet, koc, days, old, wait, no connection
@@ -5918,6 +5951,7 @@ checkout-impossible-family-debt-over = The patron's family owes { $amount }; the
 checkout-impossible-too-many = The loan limit is reached: { $count } of { $max }.
 checkout-impossible-not-for-loan = The item is not for loan.
 checkout-impossible-withdrawn = The item is withdrawn.
+checkout-impossible-return-elsewhere = The item is on loan to someone else, and it is not returned at this branch.
 checkout-impossible-restricted = The item is restricted.
 checkout-confirm-renew = The patron already has this item.
 checkout-confirm-issued-to-another = Another patron has this item.
@@ -5972,6 +6006,7 @@ loan-next-lift = Next: lift it on the patron's record.
 loan-next-renew-enrolment = Next: renew the enrolment on the patron's record.
 loan-next-pay = Next: receive a payment in the patron's account.
 loan-next-return-loan = Next: return a loan first.
+loan-next-return-at = Next: return it at { $branch }, then lend.
 loan-next-open-exception-or-return = Next: open a desk exception with its reason to lend past the limit, or return a loan first.
 loan-next-ask-exception-or-return = Next: return a loan first, or ask someone with the Desk exceptions permission to open an exception.
 loan-next-change-rule = The rule is changed under Administration › Circulation rules.
@@ -6237,6 +6272,7 @@ transfer-limits-from-to = From / to
 transfer-limits-saved = Transfer limits saved.
 transfer-limits-no-policy = There is no circulation policy yet, and limits are set for each policy.
 transfer-limits-link = Transfer limits
+checkin-error-return-elsewhere = Nothing was returned: the library chose at which branches this item is returned (Administration > Policy choices, “Rules between branches”), and this is not one of them.
 checkin-error-transfer-limit = A transfer limit keeps this item from going back from this branch; return it where it belongs.
 checkin-error-returned-in-future = The return date given is later than now. Give the day the item came back, or leave the date empty for now.
 checkin-error-returned-before-checkout = The return date given is before this loan began. Give a day on or after the checkout.
@@ -7934,8 +7970,10 @@ opac-cite-left-out = { $count ->
     [one] 1 title of the list has no reference, because its record is incomplete.
    *[other] { $count } titles of the list have no reference, because their records are incomplete.
 }
-opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
-opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
+opac-hold-library-chooses = You pick it up at { $branch }.
+opac-hold-library-chooses-item = If you choose an item, it may be another library: your account shows it after you place the hold.
+opac-hold-hint = The first copy to come free is set aside for you at the pickup library; we let you know when it is waiting.
+opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the pickup library when it comes free; we let you know when it is waiting.
 opac-hold-fee-now = This hold costs { $amount }, added to your account when you place it.
 opac-hold-fee-at-pickup = This hold costs { $amount }, added to your account when you borrow the item.
 opac-hold-which = Which item
@@ -8126,6 +8164,7 @@ offline-passed-too_many = The patron was at the limit of loans
 offline-passed-cannot_borrow = The patron’s category does not borrow
 offline-passed-not_for_loan = The item was not for loan
 offline-passed-withdrawn = The item was withdrawn
+offline-passed-return_elsewhere = The item is returned only at other branches
 offline-passed-restricted = The item was restricted
 offline-passed-lost = The item was marked as lost
 offline-passed-queue = Someone was in the hold queue for the item
@@ -8249,6 +8288,32 @@ opac-hold-restricted = While a restriction holds, holds are placed at the librar
 opac-hold-expired = Your enrolment has ended. Renew it at the library desk to place holds here again.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
+opac-any-edition-title = Hold any edition
+opac-any-edition-offer = { $count ->
+    [one] { $count } edition of this title serves.
+   *[other] { $count } editions of this title serve. With one request you get the first copy to come free, of any of them.
+}
+opac-any-edition-serve = { $count ->
+    [one] { $count } edition serves:
+   *[other] { $count } editions serve, and you wait in the queue of each:
+}
+opac-any-edition-edition = { $title } ({ $date })
+opac-any-edition-line = { $edition }: { $count ->
+    [0] nobody waiting
+    [one] { $count } person waiting
+   *[other] { $count } people waiting
+}
+opac-any-edition-left-out = These you cannot hold now, so they stay out:
+opac-any-edition-left = { $edition }: { $reason }
+opac-any-edition-hint = It counts as one hold. The first copy to come free, of any of these editions, is set aside for you at the library you choose, and the other queues go on without you.
+opac-any-edition-back = Hold only one edition
+opac-any-edition-placed = Request made. The first copy to come free, of any of the editions, is yours; you will be told when it is waiting.
+opac-request-waiting = Any of { $count } editions, the first to come free
+opac-request-suspended = Any of { $count } editions, suspended
+opac-request-suspended-until = Any of { $count } editions, suspended until { $date }
+opac-request-take-out = Take this edition out
+opac-request-take-out-label = Take out of the request: { $edition }
+opac-request-taken-out = Edition taken out. The request goes on with the others.
 opac-any-edition-off = The library does not take a hold on any edition.
 opac-any-edition-parts = This title comes in parts or in issues, so any of them would not do. Hold the one you want.
 opac-any-edition-few = Fewer than two editions of this title can be held for you now. Hold the edition you want.
@@ -8263,7 +8328,7 @@ opac-hold-item-not-allowed = The library’s rules take holds on this record for
 opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
 opac-holds-selected = Place holds on the selected
 opac-holds-several = Place holds on several titles
-opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-holds-hint = On each title, the first copy to come free is set aside for you at the pickup library; we let you know when it is waiting.
 opac-holds-confirm = Confirm holds
 opac-holds-none-picked = Select at least one title first.
 opac-holds-all-placed = Holds placed. You will be told when each item is waiting.

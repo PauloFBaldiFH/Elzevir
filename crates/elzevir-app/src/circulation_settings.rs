@@ -39,7 +39,7 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules};
+use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules, ReturnAt, ReturnRules};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
@@ -622,6 +622,15 @@ pub enum Impact {
         /// With ID number: how many patrons have one.
         id_numbers: Option<u64>,
     },
+    /// The library choosing the pickup branch of the holds patrons place: how many they have
+    /// placed that are not over yet, and how many of them for a branch other than their own
+    /// (docs/specs/circulation/holds.md, item 5a).
+    HoldsPickedUpElsewhere {
+        /// How many holds.
+        holds: u64,
+        /// How many are for another branch.
+        elsewhere: u64,
+    },
     /// Ending the accounts of the OPAC, or the renewals or the holds in them: the patrons who
     /// can sign in now and would lose it (docs/specs/opac/closed-catalog.md, item 11).
     PatronsWithPassword {
@@ -898,6 +907,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
+        ChoiceKey::ReturnRulesOf => named_by(policy.return_rules_of(), ReturnRules::koha_name),
+        ChoiceKey::ReturnAt => named_by(policy.return_at(), ReturnAt::koha_name),
+        ChoiceKey::SendBackAtOnce => boolean(policy.send_back_at_once()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
@@ -912,6 +924,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::OpenReceiptAfterPayment => boolean(policy.open_receipt_after_payment()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
+        ChoiceKey::PatronsChoosePickup => boolean(policy.patrons_choose_pickup()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),
@@ -1020,6 +1033,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::DependentPrefillFields => shared_fields(policy.dependent_prefill_fields()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::AnyEdition => boolean(policy.any_edition()),
+        ChoiceKey::AnyEditionFeeEach => boolean(policy.any_edition_fee_each()),
         ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
         ChoiceKey::KeptPatronReports => named_by(policy.kept_patron_reports(), KeptFor::name),
         ChoiceKey::KeptReports => named_by(policy.kept_reports(), KeptFor::name),

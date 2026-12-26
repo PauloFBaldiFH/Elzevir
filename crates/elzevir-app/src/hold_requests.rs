@@ -46,7 +46,7 @@ pub struct AnyEditionHeld {
     pub holds: Vec<EditionHeld>,
     /// The editions the patron sees and may not hold, each with why.
     pub left_out: Vec<(InstanceId, HoldRefusal)>,
-    /// The one fee of the request, and when the patron pays it (item 5a).
+    /// What the request costs, and when the patron pays it (items 5a and 5b).
     pub fee: Option<(HoldFeeDue, Money)>,
 }
 
@@ -68,4 +68,32 @@ pub struct EditionRemoval {
     pub patron: PatronId,
     /// The hold on that edition.
     pub hold: HoldId,
+}
+
+/// What the page of the request offers a patron before anything is written (item 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnyEditionOffer {
+    /// The Work.
+    pub work: WorkId,
+    /// The editions that serve, in the order the library cataloged them.
+    pub serving: Vec<EditionOffered>,
+    /// Those the patron sees and may not hold, each with why.
+    pub left_out: Vec<(EditionOffered, HoldRefusal)>,
+    /// The branches where every edition in `serving` may be picked up.
+    pub pickups: Vec<BranchId>,
+    /// What the request costs, and when the patron pays it (items 5a and 5b).
+    pub fee: Option<(HoldFeeDue, Money)>,
+}
+
+/// An edition on that page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditionOffered {
+    /// The edition.
+    pub instance: InstanceId,
+    /// Its title.
+    pub title: String,
+    /// Its date, as recorded.
+    pub date: Option<String>,
+    /// How many wait for it.
+    pub waiting: u32,
 }

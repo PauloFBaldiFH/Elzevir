@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the group "Rules between branches" decides (docs/specs/circulation/branch-rules.md).
+
+use super::{CirculationPolicy, Resolved};
+use crate::rule_branch::{HoldRules, LoanRules, ReturnAt, ReturnRules};
+
+impl CirculationPolicy {
+    /// Whose rules decide a loan (Koha: `CircControl`, the Item's branch).
+    #[must_use]
+    pub const fn loan_rules_of(&self) -> Resolved<LoanRules> {
+        self.loan_rules_of
+    }
+
+    /// Whose rules decide a hold (Koha: `ReservesControlBranch`, the patron's branch).
+    #[must_use]
+    pub const fn hold_rules_of(&self) -> Resolved<HoldRules> {
+        self.hold_rules_of
+    }
+
+    /// Whose rules say where a returned Item goes (Koha: `CircControlReturnsBranch`, the
+    /// branch the Item belongs to).
+    #[must_use]
+    pub const fn return_rules_of(&self) -> Resolved<ReturnRules> {
+        self.return_rules_of
+    }
+
+    /// At which branches a loan may be returned (Koha: `AllowReturnToBranch`, any).
+    #[must_use]
+    pub const fn return_at(&self) -> Resolved<ReturnAt> {
+        self.return_at
+    }
+
+    /// Whether a return sends the Item to its branch at once (Koha: `AutomaticItemReturn`,
+    /// yes), or the desk says when.
+    #[must_use]
+    pub const fn send_back_at_once(&self) -> Resolved<bool> {
+        self.send_back_at_once
+    }
+}

@@ -20,7 +20,7 @@ use elzevir_web_templates::{DeskOption, I18n, IncomingRow, Notice, StaffTransfer
 use jiff::civil::Date;
 use serde::Deserialize;
 
-use crate::circulation::{Opened, back_office, desks, now, ok, refusal_notices, refused};
+use crate::circulation::{Opened, back_office, desks, now, ok, refused};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -260,7 +260,7 @@ pub(crate) async fn change(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            view.notices = refusal_notices(t, &refusal);
+            view.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
         }
         Ok(Err(CirculationDeskError::Busy)) => {
             view.notices = vec![refused(t.get("circulation-busy"))];

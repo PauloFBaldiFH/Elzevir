@@ -376,7 +376,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "anywhere",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowSetAutomaticRenewal",
@@ -796,7 +796,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AutomaticRenewalPeriodBase",
@@ -1111,7 +1111,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "ItemHomeLibrary",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CircSidebar",
@@ -3106,7 +3106,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACAmazonCoverImages",

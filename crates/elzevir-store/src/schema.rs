@@ -1615,6 +1615,16 @@ const MIGRATIONS: &[&str] = &[
     // 413: what a course says of each period, and who works with it (same file, section 2); the
     // columns of the periods are added by `courses::add_columns` when missing.
     include_str!("course_module.sql"),
+    // 414: where an Item is returned and where it goes then (policy-choices.md, item 99),
+    // columns added by `circulation_columns::add_return_branch_columns`.
+    "",
+    // 415: whether a patron may hold any edition of a Work and whether each is charged
+    // (any-edition.md, items 1 and 5b), columns that
+    // `circulation_columns::add_any_edition_column` adds when missing.
+    "SELECT 1;",
+    // 416: whether patrons say where they pick a hold up (docs/specs/circulation/holds.md, item
+    // 5a), a column added by `circulation_columns::add_pickup_choice_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1763,6 +1773,8 @@ const KEPT_ITEMS_VERSION: i64 = 396;
 const LOAN_BRANCH_VERSION: i64 = 405;
 /// The migration of whose rules decide a hold (R-03).
 const HOLD_BRANCH_VERSION: i64 = 409;
+/// The migration of where an Item is returned and where it goes then (R-03).
+const RETURN_BRANCH_VERSION: i64 = 414;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1944,6 +1956,11 @@ const HOLD_REQUESTS_VERSION: i64 = 410;
 const CARD_AND_SAVINGS_VERSION: i64 = 412;
 /// The migration of the module of the courses (W6-01).
 const COURSES_VERSION: i64 = 413;
+/// The migration of the choice to hold any edition of a Work (W4-13).
+const ANY_EDITION_VERSION: i64 = 415;
+
+/// The migration that adds whether patrons say where they pick a hold up.
+const PICKUP_CHOICE_VERSION: i64 = 416;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2395,6 +2412,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
             crate::circulation_columns::add_loan_branch_columns(connection)?;
         }
         HOLD_BRANCH_VERSION => crate::circulation_columns::add_hold_branch_column(connection)?,
+        RETURN_BRANCH_VERSION => {
+            crate::circulation_columns::add_return_branch_columns(connection)?;
+        }
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2411,6 +2431,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
         PAGE_PROBLEMS_VERSION => crate::page_problems::add_choice(connection)?,
         HOLD_REQUESTS_VERSION => crate::hold_requests::add_column(connection)?,
+        ANY_EDITION_VERSION => {
+            crate::circulation_columns::add_any_edition_column(connection)?;
+        }
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {
@@ -2424,6 +2447,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == CARD_AND_SAVINGS_VERSION {
         crate::circulation_columns::add_card_and_savings_columns(connection)?;
+    }
+    if version == PICKUP_CHOICE_VERSION {
+        crate::circulation_columns::add_pickup_choice_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

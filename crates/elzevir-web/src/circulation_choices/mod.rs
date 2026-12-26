@@ -300,6 +300,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let texts: Vec<_> = emails.into_iter().chain(id_numbers).collect();
             return texts.join(" ");
         }
+        Impact::HoldsPickedUpElsewhere { holds, elsewhere } => {
+            let numbers = [("holds", holds), ("elsewhere", elsewhere)];
+            return t.get_numbers("choice-preview-holds-elsewhere", &numbers);
+        }
         Impact::PatronsWithPassword { patrons } => {
             let key = match choice {
                 ChoiceKey::Renewals => "choice-preview-renewals-at-desk",
@@ -548,6 +552,9 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
         ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
+        ChoiceKey::ReturnRulesOf => row.return_rules_of.is_some(),
+        ChoiceKey::ReturnAt => row.return_at.is_some(),
+        ChoiceKey::SendBackAtOnce => row.send_back_at_once.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
@@ -557,6 +564,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::NumberedCredits => row.numbered_credits.is_some(),
         ChoiceKey::OpenReceiptAfterPayment => row.open_receipt_after_payment.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
+        ChoiceKey::PatronsChoosePickup => row.patrons_choose_pickup.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
         ChoiceKey::CountDaysAhead => row.count_holds_days_ahead.is_some(),
@@ -643,6 +651,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
+        ChoiceKey::AnyEdition => row.any_edition.is_some(),
+        ChoiceKey::AnyEditionFeeEach => row.any_edition_fee_each.is_some(),
         ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
         ChoiceKey::KeptPatronReports => row.kept_patron_reports.is_some(),
         ChoiceKey::KeptReports => row.kept_reports.is_some(),

@@ -8,6 +8,7 @@
 use jiff::Zoned;
 
 use crate::catalog::BranchId;
+use crate::rule_branch::{ItemPlaces, ReturnAt};
 
 /// Where an Item goes back to after a checkin (the `returnbranch` rule).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +62,8 @@ pub struct CheckinSettings {
     pub block_withdrawn: bool,
     /// `BlockReturnOfLostItems` (Koha: off).
     pub block_lost: bool,
+    /// `AllowReturnToBranch` (Koha: any): at which branches the Item may be returned.
+    pub return_at: ReturnAt,
     /// `AutomaticItemReturn` (Koha: on): send the Item back at once instead of only saying
     /// it needs to go.
     pub automatic_return: bool,
@@ -69,11 +72,13 @@ pub struct CheckinSettings {
 impl CheckinSettings {
     /// The same settings for the return that a checkout to another patron makes: the Item
     /// stays at the desk, so nothing sends it away, and the loan that follows finds it, so
-    /// a lost status does not hold its return.
+    /// a lost status does not hold its return. Whether this branch takes the return was
+    /// asked by the checkout ([`crate::checkout::LoanHolder::AnotherPatronElsewhere`]).
     #[must_use]
     pub const fn at_checkout(self) -> Self {
         Self {
             block_lost: false,
+            return_at: ReturnAt::Anywhere,
             automatic_return: false,
             ..self
         }
@@ -86,6 +91,7 @@ impl CheckinSettings {
         Self {
             block_withdrawn: false,
             block_lost: false,
+            return_at: ReturnAt::Anywhere,
             ..self
         }
     }
@@ -201,6 +207,13 @@ pub enum CheckinRefusal {
     /// The Item is withdrawn and `BlockReturnOfWithdrawnItems` is on.
     #[error("the item is withdrawn")]
     Withdrawn,
+    /// The network does not take the Item back at the desk's branch (Koha: `Wrongbranch`
+    /// under `AllowReturnToBranch`).
+    #[error("the item is returned at {return_to:?}, not here")]
+    ReturnElsewhere {
+        /// Where it should be returned.
+        return_to: BranchId,
+    },
     /// A branch transfer limit forbids the Item to go back from here (Koha: `Wrongbranch`).
     #[error("the item may not travel from this branch to {return_to:?}")]
     TransferLimit {
@@ -231,11 +244,11 @@ pub const fn return_branch(
 /// # Errors
 ///
 /// [`CheckinRefusal::Withdrawn`] for a withdrawn Item when the settings block its return;
+/// [`CheckinRefusal::ReturnElsewhere`] when the network takes it back only at other branches;
 /// [`CheckinRefusal::TransferLimit`] when the Item may not go back from the desk's branch.
 ///
-/// Koha: `C4::Circulation::AddReturn`, with `AllowReturnToBranch` `anywhere`,
-/// `CircControlReturnsBranch` `ItemHomeLibrary` (the defaults), and branch transfer limits
-/// as `CanBookBeReturned` reads them; without recalls. Holds, fines and suspensions are decided elsewhere.
+/// Koha: `C4::Circulation::AddReturn`, with `AllowReturnToBranch` and branch transfer limits
+/// as `CanBookBeReturned` reads them (its last refusal is the one said); without recalls. Holds, fines and suspensions are decided elsewhere.
 pub fn checkin(
     facts: &CheckinFacts,
     settings: &CheckinSettings,
@@ -243,9 +256,17 @@ pub fn checkin(
     if facts.withdrawn != 0 && settings.block_withdrawn {
         return Err(CheckinRefusal::Withdrawn);
     }
+    let places = ItemPlaces {
+        home: facts.home,
+        holding: facts.holding,
+    };
+    let elsewhere = settings.return_at.refused(places, facts.desk);
     let return_to = return_branch(facts.policy, facts.desk, facts.home, facts.holding);
     if facts.return_blocked && return_to != facts.desk {
         return Err(CheckinRefusal::TransferLimit { return_to });
+    }
+    if let Some(return_to) = elsewhere {
+        return Err(CheckinRefusal::ReturnElsewhere { return_to });
     }
     let lost = match (facts.lost != 0, settings.block_lost) {
         (false, _) => LostOutcome::NotLost,

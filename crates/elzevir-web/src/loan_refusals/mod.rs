@@ -8,7 +8,7 @@
 //! in the refusal, so this module names them and resolves nothing again (ADR 0021, §3).
 
 use elzevir_app::circulation_rules::CirculationRefusal;
-use elzevir_app::loans::{CheckoutRefusal, RenewRefusal};
+use elzevir_app::loans::{CheckinRefusal, CheckoutRefusal, RenewRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_data::policy_choice::ChoiceKey;
@@ -77,6 +77,9 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
             | CheckoutRefusal::NeedsConfirmation(_)
             | CheckoutRefusal::NeedsException(_)
             | CheckoutRefusal::ExceptionNotPermitted(_),
+        )
+        | CirculationRefusal::Checkin(
+            CheckinRefusal::ReturnElsewhere(_) | CheckinRefusal::TransferLimit(_),
         ) => true,
         CirculationRefusal::Renew(RenewRefusal::Refused(reason)) => matches!(
             reason,
@@ -122,6 +125,13 @@ pub(crate) fn loan_refusal_notices(
         }
         CirculationRefusal::Renew(RenewRefusal::ExceptionNotPermitted) => {
             vec![t.get("renew-error-exception-not-permitted")]
+        }
+        CirculationRefusal::Checkin(
+            refusal @ (CheckinRefusal::ReturnElsewhere(to) | CheckinRefusal::TransferLimit(to)),
+        ) => {
+            let branch = sources.names.branch(t, Some(*to));
+            let next = t.get_with("checkin-next-return-at", "branch", &branch);
+            vec![format!("{} {next}", t.get(refusal.message_key()))]
         }
         other => return refusal_notices(t, other),
     };
@@ -211,6 +221,15 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::Withdrawn => item_line(t, "checkout-impossible-withdrawn"),
         Impossible::Restricted => item_line(t, "checkout-impossible-restricted"),
         Impossible::TooYoung(young) => too_young(t, *young, "loan-next-another-title", sources),
+        Impossible::ReturnElsewhere { return_to, origin } => line(
+            t.get("checkout-impossible-return-elsewhere"),
+            setting_source(t, Setting::Choice(ChoiceKey::ReturnAt), *origin),
+            t.get_with(
+                "loan-next-return-at",
+                "branch",
+                &sources.names.branch(t, Some(*return_to)),
+            ),
+        ),
         Impossible::Held { held, origin } => line(
             t.get(held_key(*held)),
             setting_source(

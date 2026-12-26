@@ -46,6 +46,7 @@ mod desk_without_search;
 mod discharges_page;
 mod entity_history;
 mod entries;
+mod fixed_pickup;
 mod hold_cancellation_requests;
 mod hold_default_pickup;
 mod hold_exceptions;

@@ -99,6 +99,14 @@ impl Item {
         }
     }
 
+    /// The branch it belongs to and the one it is at.
+    pub(crate) const fn places(&self) -> ItemPlaces {
+        ItemPlaces {
+            home: self.home_branch,
+            holding: self.holding_branch,
+        }
+    }
+
     /// The branch whose rules lend the Item at `desk` to a patron of the branch `patron`
     /// (docs/specs/circulation/branch-rules.md, item 3).
     pub(crate) const fn rules_branch(
@@ -108,10 +116,7 @@ impl Item {
         desk: BranchId,
     ) -> BranchId {
         branches.now(&Places {
-            item: ItemPlaces {
-                home: self.home_branch,
-                holding: self.holding_branch,
-            },
+            item: self.places(),
             patron,
             desk: Some(desk),
         })
@@ -248,17 +253,25 @@ pub(crate) fn current_loans(
 
 fn holder(
     connection: &Connection,
-    item: i64,
+    item: &Item,
     request: &CheckoutRequest,
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<LoanHolder>> {
+    let places = item.places();
+    let return_at = policy.return_at();
     connection
         .query_row(
             "SELECT patron_id, on_site, issued_at FROM loans WHERE item_id = ?1",
-            [item],
+            [item.id],
             |row| {
                 if row.get::<_, i64>(0)? != request.patron.0 {
-                    return Ok(LoanHolder::AnotherPatron);
+                    let elsewhere = return_at.value.refused(places, request.desk);
+                    return Ok(elsewhere.map_or(LoanHolder::AnotherPatron, |return_to| {
+                        LoanHolder::AnotherPatronElsewhere {
+                            return_to,
+                            origin: return_at.source,
+                        }
+                    }));
                 }
                 let issued = crate::returns::moment(row, 2)?;
                 Ok(LoanHolder::this_patron(
@@ -447,7 +460,11 @@ fn return_first(
     match holder {
         None => return Ok(None),
         Some(LoanHolder::ThisPatron) => return Err(refused(CheckoutRefusal::OnLoan)),
-        Some(LoanHolder::AnotherPatron | LoanHolder::ThisPatronOnSite) => {}
+        Some(
+            LoanHolder::AnotherPatron
+            | LoanHolder::AnotherPatronElsewhere { .. }
+            | LoanHolder::ThisPatronOnSite,
+        ) => {}
     }
     let checkin = CheckinRequest {
         barcode: request.barcode.clone(),
@@ -871,6 +888,7 @@ fn past_the_rules(
         Impossible::NotForLoan(_) => PassedRule::NotForLoan,
         Impossible::Withdrawn => PassedRule::Withdrawn,
         Impossible::Restricted => PassedRule::Restricted,
+        Impossible::ReturnElsewhere { .. } => PassedRule::ReturnElsewhere,
         Impossible::Held { .. } => PassedRule::Queue,
         Impossible::TooYoung(_) => PassedRule::TooYoung,
     }));
@@ -923,7 +941,7 @@ fn checked(
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
     known_branch(connection, request.desk)?;
-    item.facts.on_loan = holder(connection, item.id, request, policy).map_err(storage)?;
+    item.facts.on_loan = holder(connection, &item, request, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let rules_branch = lending_branch(connection, &item, request, policy).map_err(storage)?;
     let of = (policy.loan_branches(), request.at.date());
