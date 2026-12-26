@@ -1,0 +1,25 @@
+{
+  "version": 2, "entity": "course_item",
+  "questions": [{"name": "day", "title": "studio-ready-course-day"}],
+  "show": {"rows": {
+    "columns": [
+      {"field": "period.course"},
+      {"field": "period.term"},
+      {"field": "item.barcode"},
+      {"field": "item.instance.title"},
+      {"field": "policy"},
+      {"field": "location"},
+      {"field": "collection"},
+      {"field": "loan_count"}
+    ],
+    "order": [{"by": "period.course"}, {"by": "period.term"}, {"by": "item.instance.title"}]
+  }},
+  "filter": {"all": [
+    {"where": {"field": "period.switched_on", "is": "yes"}},
+    {"where": {"field": "period.first_day", "is": {"at_most": {"question": "day"}}}},
+    {"any": [
+      {"where": {"field": "period.last_day", "is": "missing"}},
+      {"where": {"field": "period.last_day", "is": {"at_least": {"question": "day"}}}}
+    ]}
+  ]}
+}

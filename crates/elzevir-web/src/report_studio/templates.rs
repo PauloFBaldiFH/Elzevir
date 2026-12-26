@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::catalog::{
     Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
@@ -133,7 +134,7 @@ async fn page(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         refused,
-        ready: offered(&account.permissions),
+        ready: offered(&account.permissions, &state.module_switches()),
         branches,
         operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
@@ -142,9 +143,11 @@ async fn page(
     (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
-/// The ready reports an account with these permissions can run, by what they are about.
-fn offered(permissions: &BTreeSet<Permission>) -> Vec<ReadyGroup> {
+/// The ready reports an account with these permissions can run, by what they are about, without
+/// those of a module that is off.
+fn offered(permissions: &BTreeSet<Permission>, modules: &ModuleSwitches) -> Vec<ReadyGroup> {
     (Group::ALL.into_iter())
+        .filter(|group| (group.module()).is_none_or(|module| modules.is_on(module)))
         .map(|group| {
             let reports = (READY.iter())
                 .filter(|ready| ready.group == group && may_run(permissions, ready))
@@ -189,6 +192,9 @@ pub(super) async fn take(
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    if (ready.group.module()).is_some_and(|module| !state.module_switches().is_on(module)) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     if !may_run(&who.1.permissions, ready) {
         return StatusCode::FORBIDDEN.into_response();
     }

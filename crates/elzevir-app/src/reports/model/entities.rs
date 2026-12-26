@@ -13,9 +13,9 @@ use super::{
 use crate::staff::Permission;
 
 const CATEGORIES: Kind = named_rows("patron_categories");
-const POLICIES: Kind = named_rows("circulation_policies");
-const LOCATIONS: Kind = named_rows("sublocations");
-const COLLECTIONS: Kind = named_rows("collections");
+pub(super) const POLICIES: Kind = named_rows("circulation_policies");
+pub(super) const LOCATIONS: Kind = named_rows("sublocations");
+pub(super) const COLLECTIONS: Kind = named_rows("collections");
 
 /// A term of one cataloging vocabulary, by its name.
 const fn terms(vocabulary: Vocabulary) -> Kind {
@@ -121,7 +121,7 @@ const fn lent(
     }
 }
 
-const POSITION: Field = Field::new("position", "contents-field-position", Kind::Number);
+pub(super) const POSITION: Field = Field::new("position", "contents-field-position", Kind::Number);
 
 const FIRST: Field = Field {
     source: Source::First,
@@ -251,12 +251,20 @@ pub(super) static ITEM: Entity = Entity {
             whole: false,
         },
     ],
-    many: &[Many {
-        name: "loans",
-        label: "studio-many-loans",
-        target: EntityId::Loan,
-        column: "item_id",
-    }],
+    many: &[
+        Many {
+            name: "loans",
+            label: "studio-many-loans",
+            target: EntityId::Loan,
+            column: "item_id",
+        },
+        Many {
+            name: "courses",
+            label: "studio-many-item-courses",
+            target: EntityId::CourseItem,
+            column: "item_id",
+        },
+    ],
 };
 
 pub(super) static INSTANCE: Entity = Entity {

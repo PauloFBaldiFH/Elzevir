@@ -7,6 +7,7 @@
 //! there.
 
 mod acquisitions;
+mod courses;
 mod entities;
 
 use std::collections::BTreeSet;
@@ -99,11 +100,17 @@ pub enum EntityId {
     Invoice,
     /// A title someone asked the library to buy.
     Suggestion,
+    /// A course in one period.
+    CoursePeriod,
+    /// One Item set aside for one period of a course.
+    CourseItem,
+    /// One title of the reading list of a period.
+    CourseEntry,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 35] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -136,6 +143,9 @@ impl EntityId {
         Self::OrderLine,
         Self::Invoice,
         Self::Suggestion,
+        Self::CoursePeriod,
+        Self::CourseItem,
+        Self::CourseEntry,
     ];
 
     /// The declaration of this entity.
@@ -174,6 +184,21 @@ impl EntityId {
             Self::OrderLine => &acquisitions::ORDER_LINE,
             Self::Invoice => &acquisitions::INVOICE,
             Self::Suggestion => &acquisitions::SUGGESTION,
+            Self::CoursePeriod => &courses::COURSE_PERIOD,
+            Self::CourseItem => &courses::COURSE_ITEM,
+            Self::CourseEntry => &courses::COURSE_ENTRY,
+        }
+    }
+
+    /// The module it belongs to: while that is off, the entity is not offered nor what leads to
+    /// it, and a report that already reads it goes on working, as for a field.
+    #[must_use]
+    pub const fn module(self) -> Option<Module> {
+        match self {
+            Self::CoursePeriod | Self::CourseItem | Self::CourseEntry => {
+                Some(Module::CourseReserves)
+            }
+            _ => None,
         }
     }
 }

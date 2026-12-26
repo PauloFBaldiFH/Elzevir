@@ -414,6 +414,27 @@ const DESK_EXCEPTION: &[&str] = &[
     "branch.name",
 ];
 
+/// What a loan is known by.
+const LOAN: &[&str] = &[
+    "patron.name",
+    "item.barcode",
+    "item.instance.title",
+    "issued_on",
+    "due_on",
+    "returned_on",
+    "branch.name",
+];
+
+/// What an Item set aside for a course is known by.
+const COURSE_ITEM: &[&str] = &[
+    "item.barcode",
+    "item.instance.title",
+    "period.course",
+    "period.term",
+    "policy",
+    "location",
+];
+
 /// What a person knows a row by, in the order it is shown.
 const fn known_by(entity: EntityId) -> &'static [&'static str] {
     match entity {
@@ -440,15 +461,7 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         EntityId::WorkRelation => &["work.title", "kind", "related_work.title"],
         EntityId::Identifier => &["instance.title", "kind", "value"],
         EntityId::Branch | EntityId::PatronCategory => &["name"],
-        EntityId::Loan => &[
-            "patron.name",
-            "item.barcode",
-            "item.instance.title",
-            "issued_on",
-            "due_on",
-            "returned_on",
-            "branch.name",
-        ],
+        EntityId::Loan => LOAN,
         EntityId::Patron => &["name", "card_number", "category", "branch.name"],
         EntityId::Hold => &[
             "patron.name",
@@ -510,6 +523,9 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         ],
         EntityId::Invoice => &["number", "vendor.name", "billed_on", "closed"],
         EntityId::Suggestion => &["title", "author", "status", "suggested_on", "branch.name"],
+        EntityId::CoursePeriod => &["course", "number", "term", "first_day", "last_day"],
+        EntityId::CourseItem => COURSE_ITEM,
+        EntityId::CourseEntry => &["title", "period.course", "period.term", "complementary"],
         EntityId::Movement => MOVEMENT,
         EntityId::DeskException => DESK_EXCEPTION,
         EntityId::OpacSignIns => &["day", "branch.name", "category", "sign_ins"],

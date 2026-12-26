@@ -64,6 +64,10 @@ impl ReportShelf for Shelf {
         )))
     }
 
+    fn has(&self, entity: EntityId) -> bool {
+        entity.module().is_none()
+    }
+
     fn rows(&self, entity: EntityId) -> Result<ReportRows, ReportError> {
         assert_eq!(entity, EntityId::Item);
         let field = |name, kind, optional, offered| ReportField {

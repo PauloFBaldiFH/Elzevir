@@ -39,10 +39,10 @@ fn library() -> tempfile::TempDir {
          INSERT INTO staff_permissions (staff_id, permission) VALUES
             (9, 'staff_interface'), (9, 'report_studio'), (9, 'report_sql'), (9, 'report_export'),
             (7, 'report_sql'), (7, 'cataloguing'), (7, 'holds'), (7, 'circulation_back_office'), (7, 'receive_issues'),
-            (7, 'vendors'), (7, 'all_funds'), (7, 'all_orders'), (7, 'purchase_suggestions'),
+            (7, 'vendors'), (7, 'all_funds'), (7, 'all_orders'), (7, 'purchase_suggestions'), (7, 'course_reserves'),
             (7, 'staff_accounts'),
             (8, 'report_sql'), (8, 'holds'), (8, 'circulation_back_office'), (8, 'receive_issues'),
-            (8, 'all_funds'), (8, 'all_orders'), (8, 'purchase_suggestions');
+            (8, 'all_funds'), (8, 'all_orders'), (8, 'purchase_suggestions'), (8, 'course_reserves');
          INSERT INTO works (id, title) VALUES (2, 'Álgebra'), (3, 'Zebras');
          INSERT INTO agents (id, kind, heading) VALUES (1, 1, 'Fictional, Author'), (2, 2, 'Some Press');
          INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES

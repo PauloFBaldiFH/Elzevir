@@ -260,6 +260,13 @@ proptest! {
         for Statement { sql, values } in every.into_iter().chain(across) {
             let granted = "of_branch IN (SELECT value FROM json_each(";
             for (table, alias) in tables(sql) {
+                // The compiler names every table it reads `t` and a number. Under another alias
+                // it is what the model declares of a row, as how many Items a title of a
+                // reading list has, which whoever reads the row may know.
+                let number = alias.strip_prefix('t').unwrap_or_default();
+                if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit()) {
+                    continue;
+                }
                 if SCOPED.iter().any(|id| matches!(id.entity().stored, Stored::Table(of) if of == table)) {
                     let within = format!("{alias}.{granted}");
                     prop_assert!(sql.contains(&within), "{table} {alias}: {sql}");
