@@ -140,6 +140,7 @@ setup-no-admin = The folder { $dir } contains a database without server.toml. Op
 setup-public = Public library
 setup-school = School library
 setup-university = University library
+setup-specialized = Specialized library
 setup-policy = Standard circulation
 
 ui-update-available = Update available

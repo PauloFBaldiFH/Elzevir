@@ -436,6 +436,7 @@ fn a_new_library_lends_its_first_item_for_two_weeks_without_a_confirmation() {
         (Some("public"), "5"),
         (Some("school"), "3"),
         (Some("university"), "5"),
+        (Some("specialized"), "5"),
     ] {
         let root = tempfile::tempdir().unwrap();
         let extra: Vec<&str> = profile

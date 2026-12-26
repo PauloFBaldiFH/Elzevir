@@ -37,6 +37,24 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
     4. Other holds on the same Item only are left as they are, as in Koha: they stay on the [queues](holds.md), where the staff cancel them or wait for the Item to turn up.
     5. It is refused when the Item was lent, lost or withdrawn, or the hold set aside or ended, since the page was read. It needs the permission of the list, and shows in the History of the Item and, when a hold ends, of the hold and of the patron.
 
+### One branch pulls for each hold
+
+In a network the copies of a title stand at several branches, and the list above shows a hold to each of them, so two people may fetch a copy for the same patron. [ADR 0033](../../adr/0033-which-branch-pulls-a-hold.md) decided that a network may have **one branch** pull for each hold (evolution roadmap item R-04, exit class N2). The items below are the calculation, in `elzevir-domain::hold_designation`. The list does not follow it yet: the next parts of R-04 keep the answer beside the hold and show the row only at the branch designated, for a library that chooses so.
+
+11. **A whole title at once.** The calculation reads the queue of an Instance in order, the Items of item 2 that the rules and the limits of transfer let each hold have, the order of the branches, those closed today and what was designated before. It answers, for each hold, one branch with the Item counted for it and what chose it, or why there is none. An Item counts for one hold only.
+12. **The order**, for a hold for any Item:
+    1. the branch designated before, while it still has a copy that serves: somebody may be at the shelf, and the row must not jump;
+    2. the pickup branch;
+    3. a branch where a copy that belongs to the pickup branch stands, so that the copy goes home;
+    4. the other branches, in the order of the network. A branch missing from that order is asked last.
+
+    Of the copies at the branch, it counts first one of the patron's branch, then one of the pickup branch. The row will list every copy that serves.
+13. **The queue comes before what was designated.** When keeping the branches designated before would leave without a copy a hold that would otherwise have one, the title is answered afresh, as if nothing had been designated.
+14. **A hold for one Item** takes it before the holds for any Item, when enough copies are left for the holds before it in the queue, as in Koha. Its branch is the one where the Item stands.
+15. **No branch.** The answer tells three cases apart: no copy on a shelf serves the hold; every branch with one is closed today, when the network leaves closed branches out; and the copies go to the holds before it.
+
+**Compared with Koha.** `tools/koha-parity/holds_queue_branches.pl` asked `C4::HoldsQueue::MapItemsToHoldRequests` of the oracle for 600 titles with one to five Items and one to four holds over four fictional branches, inside a transaction that was undone. With nothing designated before, 534 answers name the same Item for every hold. In the other 66, the first hold that differs takes a copy already at its pickup branch, where Koha takes one that belongs to that branch and stands elsewhere. That is steps 2 and 3 of item 12, in the order the ADR decided: the patron waits for no transport, and the copy that is away goes home by a transfer of its own, if the network wants it back. The deviation is registered with the part that brings the calculation to the list.
+
 ## 2. Edge cases
 
 1. A hold asking for one Item that is on loan, while another Item of the Instance stands on the shelf: no row for that hold alone, because only the asked Item fills it (Koha's test `get_items_that_can_fill`, "Item level hold can only be filled by the specific item").

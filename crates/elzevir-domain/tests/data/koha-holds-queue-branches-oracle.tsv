@@ -1,0 +1,602 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/holds_queue_branches.pl
+# order	items	holds	answer
+cadb	bd cb cc	db- cc-	0 2
+abdc	aa ad db cb db	ac3 bb-	3 2
+adbc	ba ab ad ab	bd- ba2 cb2 dc-	0 2 - 1
+bdca	bb ad	ac- aa- dd-	0 1 -
+abcd	bb	ad- ac0	0 -
+dbca	da da cc	ac1 cd2 db-	1 2 0
+bdac	da cc ab ca	aa- dd-	2 0
+cabd	ca bc ab ac dc	bc- cd-	1 4
+badc	da ca bb bb cc	ba- ab1 ab- cc-	0 1 2 4
+abcd	ba	ac0	0
+bdca	cb ac ba db ca	ac4 bb- ac-	4 2 1
+dacb	ba aa bb	ad-	0
+cbda	ad ad cd	da- bd- cd-	0 1 2
+bdac	bc ca	bd- da-	1 0
+cabd	dc ca	ab- ab0 bd- ac-	1 0 - -
+cdba	ac db ad cb bc	ab- cc- ac- dd-	4 3 0 1
+bcad	dc ca bc da	ac- bd- da- ba2	1 0 3 2
+abdc	bd cd ba	cb- bb-	2 0
+badc	db bb cc	ba-	0
+acbd	bb ba	cc0 ad- db-	0 1 -
+acbd	ad ab ca ba dd	ab4	4
+dbca	ac	cc-	0
+acbd	cb cb bd aa	ac1 bc- da- ba-	1 0 3 2
+cadb	ab bb dd dc bb	cc- cc- bb2 db1	3 0 2 1
+dcba	aa	ba- ca-	0 -
+badc	cc	bd0 ad-	0 -
+abdc	dc aa	da- bb- cc- cc1	1 0 - -
+bdca	ab da ac	bc0	0
+cbad	bd bd ca ac bd	ba- ca- ab4 da0	3 2 4 0
+cbad	dd aa	aa1 ba- bb-	1 0 -
+cbda	ca	dc0 cc-	0 -
+abdc	da	ad0 aa0 ba0	0 - -
+bdac	cb bb da cd	bb-	1
+cdba	bb	dd- cc- bd-	0 - -
+dacb	aa	aa- dd0 bd0	0 - -
+abcd	da ab	dd- cc-	0 1
+dcab	cb	dc- ac0	0 -
+dbac	bb ad ca ab	cd- cb2	1 2
+cabd	cb bc aa dd bc	bd0 bb-	0 1
+dcab	ad bb	ca1 ab- cb- aa-	1 0 - -
+abdc	cb bc	ca1 ad-	1 0
+abcd	dd	da- cb- bc0	0 - -
+dacb	ca cb ac cb cd	db- aa1 ca- ac-	3 1 0 2
+bacd	cb ac	db- ac- cc0 dc1	0 1 - -
+cabd	bb	bb-	0
+bcad	bb	cb- bc- cd- dc-	0 - - -
+acbd	bb cd	dd- dc- bc-	1 0 -
+abdc	cb dc ba bd	da- dd3 ac-	2 3 0
+bdca	cd ba cd cc	ab-	1
+acdb	bd ab	bd-	0
+dcab	ac ca db	cd1 db- dd- ac-	1 2 0 -
+dbca	cc ca	ad- ca- ac1	0 1 -
+cdba	ab bb ca	dd-	0
+bacd	ad bd db	dd- bd2 dd1	0 2 1
+bacd	ac ba cd	dc1 bb- ad-	1 0 2
+dbac	aa cc ba bb db	da- bc-	0 1
+adcb	bc ad	dd- ab- ab- ba-	1 0 - -
+cbad	cb dc bd	cc- ab0 cc2 db-	1 0 2 -
+cbda	ad	aa- aa- ba-	0 - -
+acdb	aa	ba0 bb-	0 -
+bacd	bd ad	ca1 dd-	1 0
+adcb	bb cb ad	cc2	2
+bdac	ca cd dd cd	bd1 dd-	1 2
+cbad	da da db da bb	cd1 dd- ac- aa-	1 2 4 0
+abdc	bc aa	cb-	0
+cdba	db dd bb	da- ba0 cd-	1 0 2
+cbda	cc dd bb ca	ba- cc-	3 0
+dacb	ca da db ac	da3 dc-	3 0
+cdab	aa	bc- bc- ab- ab-	0 - - -
+cdba	db aa	ca- ba-	1 0
+abcd	ca dc bd bc	ac-	0
+dacb	bc bc ba cc	ba- bd-	2 0
+acdb	aa cb	ba- db-	0 1
+dacb	cd	aa0 ba0	0 -
+abdc	ba ad bd bb	ad- ac-	1 0
+dcab	bb ad db ab db	ac- ac-	1 0
+bdac	ca dc	cc1	1
+acdb	ad cb bc	cc0 dd- ba- dc0	0 2 1 -
+dabc	cb	cb- dd0	0 -
+dacb	dc da	ac1 ab-	1 0
+cadb	aa bc ab ab	cb- ca- ac- ab-	1 0 2 3
+cbda	aa cd	ab- dd0	1 0
+cbad	dd cd dc cb ba	ac- cb3 bb- db-	1 3 4 2
+cadb	dd aa cc ca bc	da- ca-	1 3
+dbca	dd db bc ac ca	cd2 cb0 ab- bc4	2 0 1 4
+bacd	dc ad bd	ca- ab- db2 dc-	1 0 2 -
+dabc	bd ac ad bc ad	dd- bd-	0 2
+acbd	da db cc bd ac	ba- da- aa- cd-	4 0 2 1
+badc	bd dc	bb- bc0 ba- da-	1 0 - -
+cbda	bd	cc- aa0 dc-	0 - -
+adbc	cc ac cd bc ac	ab-	3
+cdab	dc dd aa da	bd0	0
+cdba	bc bc ad da	bd0 da- cc- bb3	0 2 1 3
+bdac	bc bd aa cd ab	dc3	3
+bacd	dc db cc bd cd	dc- ca2 ab-	0 2 3
+adbc	aa	bc- aa0	0 -
+dbac	ab	cd-	0
+acbd	bb ca ad	cc-	1
+bcda	cb dc cb ba dc	cd- ad-	1 4
+adcb	dd dd ad	aa- ca-	2 0
+dbca	dd	da-	0
+cdab	cb ab dc dd	bd-	2
+dcab	cd cb db	cc- da- ba-	0 1 2
+cadb	bb dd	bd1 dc- aa-	1 0 -
+cdab	bd	cd- aa-	0 -
+cbda	ca dc db	bc- cb- cc- ac2	0 2 1 -
+dabc	db da da aa	aa- ca- cc1 da-	3 2 1 0
+dcab	ab cb	ca0 ab-	0 1
+bcda	ba cc	ac- cc- ca- ad-	1 0 - -
+abcd	bd cd	ad- da1	0 1
+cbad	ca bb aa	cb-	1
+cdba	bd dc cb ad ca	ba- bb-	3 0
+abdc	dc bd ab	bd- aa-	1 2
+bcda	bc db ab ad da	db- da- dd1 dd0	2 4 1 0
+bdca	da dd ab ca	ac0	0
+cdab	bc ba ac db ad	cd2 bc0 dd-	2 0 3
+cbda	cc	cd0 ab- cb0 cb-	0 - - -
+bcad	ad ab bd	cd- bc- ab-	0 1 2
+dbac	dc	da0 cb-	0 -
+cdba	cb	ba- dd- db0 ac-	0 - - -
+adcb	dc dc ab bc bd	dc-	0
+bdac	ca cd	ab- ca-	1 0
+cbad	ca	aa-	0
+bdca	cb aa db ba cd	dd- ad- bb- ad-	2 4 3 0
+cdba	dc	db- cb-	0 -
+cbad	db dd	cc-	0
+cadb	ab ad cb cb	ab2 cd1 dc1	2 1 -
+cabd	cc ad ca bc	cb2 ab-	2 3
+acbd	ad da bd	db- ac- ba-	2 1 0
+cdab	ca ca	cc1	1
+bdac	bb	db0 aa-	0 -
+cdab	ab	aa0 cd-	0 -
+bcad	ab cd ad	ad1 dd- dd1	1 2 -
+bdca	ba db ca ba	ab2 ab1 bd- cd-	2 1 0 3
+cbad	cd cb ba ca	cd- da1 ab3 cb3	0 1 3 -
+adbc	dc cb	dc- cd1 dc-	0 1 -
+dbac	db	ca0 bd-	0 -
+bdca	cc bc	bd- ab- dc-	0 1 -
+bdac	aa ad cc ad bd	bb3 cb2 bb1 cc-	3 2 1 4
+badc	ac dd	cb- ac-	1 0
+badc	ba	dd- bb0 bc-	0 - -
+bdac	ba cd	ad-	1
+cdba	ca ca cb dc	dc- bc- ad2 cb-	3 0 2 1
+bcad	cc cb bb bd dc	dd- dd- bc1 da-	4 3 1 2
+adcb	dc	cc0 bb-	0 -
+acdb	db ba ab bc bd	bb3	3
+bcad	ad db bb cc	bb-	2
+bdac	ca	ac- ac- cd- cb0	0 - - -
+cbda	dd bd cb ab	ad- bc-	0 2
+cdba	bd	ba- cd- bb0 ab-	0 - - -
+badc	ac cd dc ca	da- bc1	0 1
+abdc	ad ba cb bc bc	bd- dc2 ba-	0 2 1
+abcd	ac bd	ca- ba- dc- ba1	0 1 - -
+dabc	bd	bd- da-	0 -
+dabc	ac bc bb ba cd	ba-	3
+dcba	ca ca ab ad	cd- cb- cc-	3 2 0
+dbca	da	db- bb- ca- da-	0 - - -
+dcba	dc aa cc bd	bd2 bb2 dc- ad2	2 - 0 -
+cbad	dd	bc- cd0 cd- bb0	0 - - -
+dcab	ba	ca-	0
+bcad	cd dd cd	db-	0
+dbac	da bb dd	ba- cc0	2 0
+cbad	bc ac aa	da1 bb-	1 0
+adcb	ca ba	ca-	0
+dacb	bb da dc aa	bd- bd- ab-	1 2 0
+cbad	cb ab cb bc	dd-	3
+bacd	ba dd cc	aa-	0
+cabd	cb aa bd	cb-	0
+dabc	bc cb	cc- cc- ca- bd-	1 0 - -
+bcda	dd	dd0	0
+badc	bd db cc bd bc	cd0 db0	0 -
+abdc	ab	ab-	0
+cbda	cb ad db bb	db- ad0 ba- dd-	2 0 1 3
+bcad	db bd ba	aa0	0
+cdab	bb dd bb	bb-	0
+abdc	da ba db dd da	dd- cd-	3 0
+cdab	cb ad da	cb- bc- dc- bb-	0 1 2 -
+bcda	dc	cc-	0
+bacd	aa aa ba aa	bc- bc- ad3	0 1 3
+bcad	bd ac ca bd db	ad- ad2	4 2
+dcba	ab dc	bd-	1
+acdb	bd ab bc ab cb	aa- cd-	1 0
+dcab	ab	ba0 ac-	0 -
+bdac	bd db ab bb ca	cc-	4
+adcb	cc cd cb bd	cc1 db- ab- ad-	1 3 2 0
+cadb	cb	dc- ad-	0 -
+adbc	cb ca cc da aa	cb-	0
+cdba	bd dc ad	ad1 ab- ba2 dd2	1 0 2 -
+cbda	cb	ba-	0
+dcba	cd	ad- da0 aa0	0 - -
+cbad	bc cc ab bc aa	cb- ac4	0 4
+abdc	cb	ca0 dc- bd0 da-	0 - - -
+dcba	ba ad cd	ba- ad-	0 1
+adcb	db aa ca	cd- aa-	0 1
+cdba	bc bb dd cd	cd0 cb3 cc- ac-	0 3 2 1
+dacb	db ba	cb0 da- da- ad-	0 1 - -
+cabd	bd dd ca db	bd0 bd1	0 1
+adbc	ab dd	bd- ac0 bc- cd-	1 0 - -
+bcda	da	cb- bb- cc-	0 - -
+bcda	dc dd da ca db	bc0	0
+badc	ad cd ca bc da	dc- dc0 ac-	2 0 1
+cbad	cc	bd- db-	0 -
+cbad	ba dc bd bb	cd- ad3 ba0	1 3 0
+bdca	cd bd	bc- dc0	1 0
+adbc	cd ba bd	cc- da1 ad1 ac-	0 1 - 2
+abdc	cd ac bb aa bd	dd0	0
+bcad	cb da da ba	dc3 bc1 cd-	3 1 2
+acbd	ac dc ab	cc0 da- cd- db-	0 2 1 -
+cdba	cb ba ac cd	ba- dd- bb-	1 3 0
+dcab	bc ad cd ac da	cd0 ca-	0 1
+cdab	ca	cd- ab- da- ad-	0 - - -
+acbd	dd	bb-	0
+bdac	dd bb dc bd	dd-	0
+adbc	db da dd ad ad	cd4 ab- dd- dc-	4 0 2 1
+cdab	db	bc0	0
+adbc	bc bc bb	ba- db2 ac- bb1	0 2 1 -
+bdca	ab aa ca bc	dd3 bb1 bb-	3 1 0
+cdab	cd	db- aa- db-	0 - -
+cbda	db bc cc	bc- bc- bd-	1 2 0
+adcb	aa ac bd bd aa	ac- da- ba-	1 0 4
+cabd	dc bd cb cd da	bd-	1
+dbca	ca ca da ca	aa2 bc-	2 0
+dcab	da	db- ac- ab0 da-	0 - - -
+adcb	dc ad dd ab	da-	1
+adbc	bd ca bd bc ba	dd-	0
+dacb	ad ab bd ac	ac0 cc- db-	0 3 2
+dabc	ac	db- bc0	0 -
+acdb	dd ac	dc- cd- dd- ac1	1 0 - -
+badc	dd da dd	ca- aa0	1 0
+dcab	bb ad	cc- aa- cd- cc-	1 0 - -
+bcad	aa dc dd cd bd	cc-	3
+bacd	bb bb ba	dd- bd-	0 1
+cabd	aa ac cc	ad1 db-	1 2
+abcd	db cb	aa0 ab-	0 1
+cabd	aa aa	ac- ac-	0 1
+cabd	cd dd db cc db	bb- cb- ca-	2 4 3
+cbad	dd bc dd dc cb	ab- bd- da- aa-	1 3 4 0
+abdc	aa bd	bb0 db- da-	0 1 -
+dbca	ad bb bc cc aa	bb- bc- da- da-	1 2 0 4
+dcba	bd cc	ac-	1
+cdba	db	ad-	0
+dbca	cc bb cd	ba- ca- bc-	2 1 0
+cbad	aa da	cd1	1
+cbda	bb cb ad cd dd	da1 aa- ab-	1 2 0
+acbd	bb db dc	ab0 ad- ab-	0 2 1
+adbc	aa ac	bc- dd-	1 0
+adbc	bd cd	bc- dc- cc1	1 0 -
+abcd	ac	ca- dc-	0 -
+acdb	ab bc	cd-	1
+cabd	ba bc bc ab da	bd- cc-	4 1
+dcba	ad	cc- ac- ad-	0 - -
+dcab	ca ba ad	bc- dc-	0 2
+abdc	ac ad aa aa ac	ac- ad4 cd- bc-	0 4 1 2
+cdab	da da ab dd db	cc3 ad- db-	3 0 4
+acbd	dd aa ac cb aa	cb- ca4	3 4
+bcad	dd ca dd	ca-	1
+cadb	ab cc	dc0 cb- ca-	0 1 -
+acbd	dd cc	bb-	1
+cabd	bc	ad0 ab- ca0 ab-	0 - - -
+bdac	bc bd da ac cb	cd-	2
+cabd	db	dd- bd- ba- aa0	0 - - -
+acdb	bd cd bb bc	bb-	2
+acbd	ba bc bd ba	ab- cc-	0 1
+bcda	bb ac dd dd	db1 dd1 dc1 da-	1 - - 0
+bdac	bd dc cd bb	aa- ba- cd-	3 0 2
+dcba	ba ba ab	cb- ca- dc- cc1	0 2 1 -
+cadb	ad bd ca aa ca	ca- cb- bd2 dc3	4 1 2 3
+dcab	ab ad aa ad bb	ab3 ad- ba3	3 1 -
+cbda	da cd ac dd	ac- bc1 dd3 da-	2 1 3 0
+dbca	aa	bb0 cb-	0 -
+cabd	aa db	ab- dc0 db0	1 0 -
+dbac	ad	ab0 aa- dd- cd-	0 - - -
+cadb	dc ad	ca0 bc- aa- dd0	0 1 - -
+cbad	ab	db-	0
+bcad	ac cd	cc0	0
+badc	ca cc dd bd	cc- ab-	1 3
+dbca	ad cc	cb0 cd- dd0 cc-	0 1 - -
+cdab	cc ca aa ba	dc2 dd- ca- bb-	2 0 1 3
+acbd	db cc bd	ad- cd-	0 2
+dcab	db bb	dd- db- ca-	0 1 -
+dabc	bb dd ac	cb- ba-	0 2
+bdca	bd aa	ad1 aa-	1 0
+abdc	da ad aa	dc-	0
+abcd	aa cb da	cd0 da- cc- dc-	0 2 1 -
+cbda	ad	ac- aa-	0 -
+adcb	ab	bd- ba- cb-	0 - -
+dbac	cd dc	aa- ad- cd- dc-	0 1 - -
+cbda	db cd db	ca- ac- ac- cc-	0 1 2 -
+cdba	dd cc	dd- dd0 cd-	1 0 -
+bcad	ac dc aa da bb	aa1 db-	1 4
+abcd	ab aa	cd- ab0 ac-	1 0 -
+bdac	ba	dc-	0
+cdba	ca ad	aa- dd1	0 1
+dacb	db ca ca	bb- ba- ac- ca-	0 1 2 -
+bdac	cc db cd dd	db- ad- ab- bb1	2 3 0 1
+cdba	cc bc ad ad	dd- ad- dc- dd-	2 3 0 1
+badc	ca	cb-	0
+acbd	cd ba bd cc dd	ac-	3
+bacd	dd cd bd	ad0	0
+bcad	dc	bd- cd- bd- da0	0 - - -
+dacb	bb cb bb ca	ab- ab3 ca-	0 3 1
+cbad	ad bb db dd da	dd4 bb- db-	4 1 2
+bdac	cd cd ca dd	bc-	0
+acbd	da cb	ca- db0 bc- db-	1 0 - -
+adbc	db	dd- ba- db0 da-	0 - - -
+bacd	aa	dc- bd0	0 -
+bcad	ab	db- cc- ad-	0 - -
+cdab	dd ca cd bc ac	ca- ba- dc- bb-	1 4 2 3
+dabc	da da	ad1 ab-	1 0
+cdab	ba ad ca	ad- bd2 bc1 db-	0 2 1 -
+acbd	db ca dc bc cc	dd- ca2	0 2
+bacd	ab dc cb aa	cc- ac- db-	2 1 0
+dcba	ac ac da bb	dd3 ca3	3 -
+abdc	ab bb cc ab ac	da-	0
+bcda	ad ba	cc- aa- cd1 ac0	0 1 - -
+cdba	ca ab ba ad	bb- cc2	1 2
+cdab	bd	db0 aa- cc- dd-	0 - - -
+dcab	dd	cb- bc0 db0 cc-	0 - - -
+dcab	ba bc da bb ab	dd- ac- bc- dc-	2 1 0 3
+abdc	ad bc ab ab	cc- db- dc- cd-	1 2 3 0
+cdab	bd bd	ad- ca-	0 1
+dcba	ab db ba ca db	aa-	0
+dabc	bb aa cb ad	bb2 ab- bd- bd2	2 0 3 -
+abdc	dc ba ac bb cb	bc- aa-	4 2
+cbad	cd ac cc	ba2	2
+bdac	ba	ad-	0
+abcd	bb bd bc	ac- bc- bb- aa-	2 0 1 -
+cbda	ac ac cd ac dc	bc- bb1 ac-	2 1 0
+dcba	bc ac	cc- dc0	1 0
+dacb	bc ca ca	dd1 ab- da0	1 2 0
+adbc	cd aa bd cb	ab- db- ad- ad-	2 3 0 1
+bdac	ca ba cb	cb- ca- ad- cc2	2 0 1 -
+cadb	ba bd ba ca da	da- db- cd- ab-	4 0 1 2
+dbca	dd bb ab	da-	2
+acbd	cc db	db- ad-	1 0
+dacb	da bc	cc1 ca-	1 0
+bcad	cb	ab0 dd- dd0 dd-	0 - - -
+dacb	aa	da0 ba- ad- bb-	0 - - -
+bdac	cc	ab- bd-	0 -
+acbd	cd bb	ba-	1
+bacd	bd	bb0 bb- ad- bb-	0 - - -
+cadb	ac bb aa ab	cb- cb0	1 0
+abdc	db	db- dc- cb-	0 - -
+bacd	cc	dc- cc0	0 -
+acbd	dc bd ab	cb1	1
+dacb	dc db	dd- cd- ab- dd-	0 1 - -
+bdca	db bd dd	ab- cb2	1 2
+dbac	dd ab cb ad	ca- ca3 bb-	1 3 2
+badc	bc dd ca	bc-	0
+cdab	db	bc- dc- ba-	0 - -
+badc	ba	da-	0
+abdc	bb	bc- bb- bd-	0 - -
+dbac	da aa cd	ad1 ab2 ac-	1 2 0
+cbad	dd dc dc aa	ca- dc- ca3 bc-	1 2 3 0
+bcda	bc	dc- db- cc- bc-	0 - - -
+abdc	dc dd cc dd bb	dc- aa- dc- ba-	0 4 2 1
+dbac	cd ab ab	bc-	0
+dbac	cb cc ba	aa0 ba- bc0 cb2	0 1 - 2
+acdb	cc ca db cd ad	ca2 db- bd0 dc2	2 1 0 -
+adbc	dc	bc0 dc0 cd0 ad0	0 - - -
+cbda	cb	ba- dd- aa-	0 - -
+abcd	ca ba bb	cb- cc0 aa- cb-	1 0 2 -
+dcba	cd ad ac db dc	cb- bd-	3 4
+badc	ba cc ca dc	ba3	3
+abdc	ad cd ad	db- bb- cc-	0 1 2
+abcd	cb	da- ba-	0 -
+dcab	cc	dd0 aa- cc- db0	0 - - -
+bdac	ad ba	cb- db- ab-	1 0 -
+dbac	cc	dc0 da-	0 -
+abcd	bc bb db	da- ab- aa- da-	1 0 2 -
+bacd	dc bb cc	ba- dd- ac- ad-	1 0 2 -
+abcd	bb ad	bb- cc0 dc- db0	1 0 - -
+abdc	dd	cb- ab- cd-	0 - -
+cbda	ad ba cb	bc- da1 bb-	2 1 0
+adcb	bb ac ca	ad- bc1	2 1
+cbda	bb aa ad da cc	bd0	0
+acdb	aa cb	bc1 da-	1 0
+adcb	ab bd bd ab cc	ab- ab- bb4 ad2	0 3 4 2
+dbca	aa ad	bb0 ca- ab- bd-	0 1 - -
+cabd	db ab cd bd	dd1 ac-	1 2
+dcab	da bd	bb- bd- aa-	1 0 -
+bcad	ac bb	dc0 aa- bc- db-	0 1 - -
+cabd	cb ac dd	ad- dc- db- cd-	2 0 1 -
+bdac	ad	ab- da- dc-	0 - -
+bcad	cb ca	db- db1 dc-	0 1 -
+adbc	ca	ba- dc- cb0 bb-	0 - - -
+bdca	da aa ac ac ca	cd- ca-	0 4
+cdab	dd	bb- ba- ca- ad-	0 - - -
+abcd	cc aa cc bc cb	ca- ad4 ba-	1 4 0
+bacd	da	ac0	0
+bdac	bc ad	bb-	0
+cdba	da bd dd db bc	ac1 cc1 ad-	1 - 2
+cdba	da bd bc da	dd3 bd- cd0 ca-	3 1 0 2
+adcb	cb cc	ab- bc- cb-	0 1 -
+dbca	bd	db0	0
+dcba	cd dc cc	ab- cb2 bc-	0 2 1
+cdab	bb	cb0	0
+acdb	ba bc dd da ba	dc0 ca- ba-	0 3 4
+cbda	ab ab dc	ab-	0
+acbd	ab	cd- dc-	0 -
+bdca	ad cb ac aa	ac- bd- ad-	2 0 1
+bcda	ac dd bd ab	ab- bd- cd- dc-	3 2 1 0
+dacb	bc ca bd dd ca	ac- bb-	1 2
+acbd	db da bc	ba- ac- bb-	1 2 0
+dacb	db	cc- ba- cc0 ca-	0 - - -
+abdc	bb bd	ab-	0
+dbac	ac	dd- bc0	0 -
+cdba	ca cd bb ac	aa- cc-	3 1
+cabd	ca bc ba bd bd	dc- da0	1 0
+dcab	ca	bb0 dd-	0 -
+acbd	ab dd	ac- db- bd0	0 1 -
+dabc	bd cd db	dd- bb- db-	2 0 1
+cbad	ba ca da da	ad- ca-	2 1
+dacb	bc	dd- ab-	0 -
+cabd	dd ac	cd1 ac0	1 0
+adbc	ba bd db cc	db3	3
+bcad	cc	bc0	0
+dbca	dc bd bc dd da	ac1 bd3 bb-	1 3 2
+acdb	cd bd	bd- db1	0 1
+cabd	dd aa ad cd	ba- bd- ab3	1 0 3
+bcad	cb cb	cd- ac1	0 1
+abcd	ac bc aa cd db	bd- da- dc-	4 2 3
+bdac	cc cd ba ab dc	dc-	4
+bcda	ca bc dd	dc0 ba-	0 1
+dbca	ca	da- dc- aa- bb-	0 - - -
+abcd	dc db	dd1 cb- ac-	1 0 -
+cabd	ba cb ca ab ca	ba- ab4 dc- aa3	0 4 2 3
+adbc	dd	ca0	0
+cbad	cb	bb- bd- bd-	0 - -
+cbad	aa cc	bb- da- cc- ca-	1 0 - -
+abcd	dd aa db dd bd	bd- da- cb0	4 1 0
+dcab	bd cb bb	ba- bd1	0 1
+acdb	ad da bd aa dc	aa4 dd4	4 -
+cdab	ac cd bb ac ba	bc- ab- dc- ad-	1 4 0 3
+dabc	bb cb dd ba	da-	3
+bdca	dd ba dd ba ac	da1	1
+bdca	cb bb	ba-	0
+dbac	cd ba	dd-	0
+dbca	ad aa bd dc db	ad4 ba- ab-	4 0 2
+dbac	bd ba dc	ab- cd-	0 2
+cbda	cc	dd- da-	0 -
+acbd	ca bc cc	db- dd- cc- ca-	1 0 2 -
+acdb	cd ac	ca- dc- da- db-	1 0 - -
+bcda	db ad aa	ab- aa-	0 2
+cabd	ac	cb- bc- ad-	0 - -
+bdca	ba	bd-	0
+badc	da da db bb	da- bb3	0 3
+bcad	cb ba cd dd db	cb0 ba- dd4 cb-	0 1 4 2
+bdca	dc	bd-	0
+dabc	dd bc	ac- cd- ca-	1 0 -
+abdc	cb ba	ac- ba0 aa- cd0	1 0 - -
+dabc	da ba ca cd ca	ac- da- cd0 ad3	2 1 0 3
+badc	cb	aa-	0
+abcd	ad ba dc aa	bd- ad- bc-	2 0 1
+abcd	dc	cb- bb-	0 -
+dbca	dd ba da bc	cc3 ca- cd-	3 1 0
+cabd	ad cb ba cd bc	bc- cc-	4 1
+cbad	ad ab ca ac	dc1 bb-	1 3
+dacb	dd ad bd bb	da- bc-	1 0
+adcb	dc da ca ab bb	dd- cb- bb0	1 4 0
+acbd	ca	ba0 cc0 bd-	0 - -
+cadb	bb bc ad cd	bb3 bd-	3 2
+bacd	ba da ac	cc-	2
+cbda	cd cd ba dd bb	dd2 ca3 ac-	2 3 0
+dcab	da dc aa bb bc	cc- bb- cd4	1 3 4
+cbda	dd ba dc aa cc	db3 dd1 ca- ac-	3 1 2 4
+adbc	cd ca bc da	bb-	2
+dcba	bd dc aa dc dc	bc3 cc- aa-	3 1 2
+bdac	bc ac	ca-	1
+bdca	cc	bc- bb- ac0	0 - -
+dbca	dc ca ad	dc-	0
+cbad	bd ca	cd-	0
+bcad	ba dc cc cd	cb- cd- ba0 dd2	1 3 0 2
+acbd	dc	aa0 db-	0 -
+bdac	dd	dc0 aa- ac- bd0	0 - - -
+dacb	ad cb cc	da- bd- aa-	0 2 1
+adbc	dd cc	bb-	0
+dbac	cb db	cc- dd- cd- ac-	0 1 - -
+bcda	ba da ad	aa- dd- dc-	2 1 0
+bcda	cc ac	ac- aa0 ba0	1 0 -
+cadb	da aa db	ab2	2
+cdba	aa ab ca	db2 bb- ac-	2 1 0
+badc	dc cd ab	da- bd- ac-	2 0 1
+bcad	cb bb ca	bc- dd- cc-	0 1 2
+dacb	dd	cc- ad- db- bc-	0 - - -
+bdac	dc	bc- ad-	0 -
+acdb	ab	cb- ad-	0 -
+adbc	bd	bb- bc-	0 -
+dcab	ad da bc ca	bb- da3 cb1	2 3 1
+cbad	aa	ba0 bd- aa- bc-	0 - - -
+adcb	dd bd cb dd ab	ba- aa1 dd- cd-	4 1 0 3
+dbca	da	bb- bc-	0 -
+dbca	db bd bc	cd2 dc- ba- bd-	2 1 0 -
+dbca	da ab aa ab db	ba-	1
+adcb	aa bb dd cb ab	ab3	3
+abcd	dd	dd- bd-	0 -
+cdba	cc ca cc	cc2 cc2 cc-	2 - 0
+cdba	ac	bd- ca- dd-	0 - -
+dacb	db ad ba dc	da0 dd- dc0 cc-	0 3 - 1
+dabc	bd ab bb	aa- dd-	1 0
+dacb	ba dc da	bc- bc- ac- cc-	1 0 2 -
+dbca	ad cd dd bd	ba-	0
+bdac	cc cc aa bd	ac-	0
+cabd	da cd	ac1 dd0 da- bc-	1 0 - -
+abdc	dd ab cc dc cb	cd- ab-	0 1
+cdba	cc cc	da-	0
+dcab	dc cd bc	db-	2
+adbc	aa bb da	dc2 dc- bc-	2 0 1
+dabc	ca dd	ba- bc- db-	0 1 -
+adcb	bd cb aa dd	bc- ba-	1 2
+badc	ac	dc- ab-	0 -
+dcba	ac aa	dc- da-	0 1
+cdba	bd cc	ac- dd- ad-	1 0 -
+dcba	ca dc	ba0 ca- da1	0 1 -
+badc	ba dd dc	ab-	0
+acdb	ad	ad- dc- ca-	0 - -
+adbc	ca db ac	cc- ba1 cb0 bd1	2 1 0 -
+bcda	ab bc cc ad	dd- cb- ad- aa-	3 1 0 2
+badc	ba db cb cc cd	cb- cc0	2 0
+adbc	cd	db0	0
+cbda	bb ac ac	ac- da- bc- ad1	1 2 0 -
+dcab	dd	db- aa0 ab0 ca0	0 - - -
+dbac	db bd	dd1 dc- dd-	1 0 -
+dacb	dc db	ac-	0
+abcd	da	ac- ac0	0 -
+acbd	da da da	ad1 ac- da-	1 0 2
+acdb	ba	bc-	0
+dacb	ba bc cd	bc- dd-	1 2
+bcad	bb	db0 aa- dc-	0 - -
+cdba	ca ba ad dd db	cb- aa1 ba4 ac1	2 1 4 -
+adcb	ad bd ba ba	da- cd- dc- cc3	0 1 2 3
+acbd	cc cd cb ac ac	dd- dc-	1 0
+cadb	db	dd-	0
+acdb	cc bc db ab	bc- da2 ab-	1 2 3
+dcba	cb dd	dd- ad- cb-	1 0 -
+bcad	cb cc	db0 bd- bb0 ba-	0 1 - -
+dacb	ad	ba- aa- bb-	0 - -
+acdb	db da dd ba bd	dd-	2
+adcb	db	bd- bd- ad-	0 - -
+badc	dd	ad-	0
+dbca	ac ad bb dc ba	ad2 cb- dc-	2 4 3
+abdc	cc ad dd bb bd	cb- db- ca-	3 4 1
+dbca	bc ca bb cd	ca2	2
+bcda	bc bc	ba- ac-	0 1
+cabd	bb	bc- ac- dc-	0 - -
+bacd	dd	da0	0
+dbca	db cd cd dc cd	cb- cb- ad- cd-	0 1 3 2
+dbac	cb cd	ac- dd- ab-	1 0 -
+cdab	ab bb db	cc- ad- dd-	0 2 1
+bdca	ca dd ba dd	dd- cc-	1 0
+cbda	cc cb bd aa	dc0 bc0 bd3	0 - 3
+dcab	da ca dc bb	ab-	3
+acdb	bc bd cd	ad- cc-	1 2
+bacd	dd bd ac aa bb	aa1 dd- dd-	1 0 4
+cbad	ca ac ac bd bc	dd- cb3 da-	1 3 2
+cbad	ad cb db bc ad	aa-	0
+cadb	ca ab bd ba cb	da- bb1 cb- ca-	0 1 4 3
+bdca	ac db bb	da- ab- cb-	0 2 1
+dcba	dc	da0	0
+cbda	aa ac ba da dc	ca- ba- cd- db-	1 2 4 0
+cbad	cc cc ab	ac0 cb-	0 2
+cbad	ac	ba- bc-	0 -
+dcab	ab ba ab cd bc	db- ad2 dc-	4 2 3
+cdba	bb cb da	cd- ba2 da1	0 2 1
+abcd	da ba da	bb-	1
+abdc	ab cc ab dc aa	ac- da- bb- cd-	1 4 0 3
+adcb	dd ca	bb- cd- ad- ab-	1 0 - -
+acdb	dd dc cc	ac1 cb- da- cd-	1 2 0 -
+cdab	bb ab ac ab	ca0 cc- dc3 ad-	0 2 3 1
+abdc	bc bb ac	ac0 ac- db-	0 2 1
+adcb	cd bb da db dd	db- ab- cc3	1 2 3
+bdac	ca	ba- ad- ab0 cd-	0 - - -
+dbac	dc dc ca dc ac	aa- dd- ab-	4 0 2
+bdac	dc	cd- ca- ca0 aa-	0 - - -
+bdac	db da da ab ac	ca-	3
+bdac	dd	aa0	0
+acdb	ad	ac-	0
+bdca	db ba ab	cb- bd- ba- cd-	1 0 2 -
+adbc	dc dc cd bd	dc2 db3 dc-	2 3 0
+dabc	cb ad dd	ac2 ba1 bb2 bb-	2 1 - 0
+cabd	dc bc ad bc ad	aa- db- ac3	2 1 3
+adbc	db db bb	cb1	1
+abcd	ab cc aa dc	cd- ab- db- da-	3 0 2 1
+abcd	ac	dc- ba0	0 -
+cdba	cc dd db	ab- dc- ba-	2 0 1
+cbad	aa ca da ac db	cc-	1
+acbd	ba	db- ad-	0 -
+bdca	ad	db- db-	0 -
+cbad	cb cd cd cd da	bd0	0
+bcad	aa ac aa	aa- bc- cc- cd-	0 1 2 -
+badc	aa	ab- bb- dd0	0 - -
+adbc	da ab bb ac	da0	0
+cbad	da dd bd dc ca	ba-	0
+bcda	aa ab dc	da- cc1 ac-	0 1 2
+bdca	bd cc ad cc	ac- ad- dd-	1 2 0
+dabc	dd dc da	bc- dc2	1 2
+cadb	cd cd ab dd ad	cb2 ab4 dc4	2 4 -
+acdb	ba bb cd	ad- ac- ac- bd0	2 0 1 -
+abdc	ca da	bc0 bb-	0 1
+bcda	cc	cd- da-	0 -

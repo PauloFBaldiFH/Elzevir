@@ -49,7 +49,7 @@ fn renamed_with_a_rule(data: &std::path::Path) -> i64 {
     );
     submit(
         &store,
-        WriteCommand::Circulation(CirculationCommand::starting(&StartingRules::GENERAL)),
+        WriteCommand::Circulation(CirculationCommand::starting(StartingRules::of(None))),
     );
     submit(
         &store,

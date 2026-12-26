@@ -975,7 +975,7 @@ const ASK_PREVIOUS_LOAN: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-ask-previous-loan",
     search_words: "choice-ask-previous-loan-search",
-    permission: ChoicePermission::MoneyPolicy,
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };
@@ -1180,7 +1180,7 @@ const PREVIOUS_LOAN_DAYS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-previous-loan-days",
     search_words: "choice-previous-loan-days-search",
-    permission: ChoicePermission::MoneyPolicy,
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
 };

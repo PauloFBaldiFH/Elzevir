@@ -581,7 +581,7 @@
       "group": "choice-group-desk-blocks",
       "question": "choice-ask-previous-loan",
       "search_words": "choice-ask-previous-loan-search",
-      "permission": "money_policy",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
     },
@@ -596,7 +596,7 @@
       "group": "choice-group-desk-blocks",
       "question": "choice-previous-loan-days",
       "search_words": "choice-previous-loan-days-search",
-      "permission": "money_policy",
+      "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
     },
