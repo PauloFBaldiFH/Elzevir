@@ -52,11 +52,11 @@ fn recording() -> Vec<Exchange> {
         .collect()
 }
 
-fn circulate(setup: &Setup, command: CirculationCommand) {
+pub(super) fn circulate(setup: &Setup, command: CirculationCommand) {
     submit(&setup.store, WriteCommand::Circulation(command)).unwrap();
 }
 
-fn choose(setup: &Setup, choice: ChoiceKey, value: ChoiceValue) {
+pub(super) fn choose(setup: &Setup, choice: ChoiceKey, value: ChoiceValue) {
     let row_version = setup.store.circulation_row().unwrap().row_version;
     submit(
         &setup.store,
@@ -99,7 +99,7 @@ fn set_preference(setup: &Setup, name: &str, value: &str) {
 }
 
 /// `4.50` or `3` in cents.
-fn cents(amount: &str) -> Money {
+pub(super) fn cents(amount: &str) -> Money {
     let (units, rest) = amount.split_once('.').unwrap_or((amount, "00"));
     Money(units.parse::<i64>().unwrap() * 100 + rest.parse::<i64>().unwrap())
 }
@@ -120,19 +120,14 @@ fn oracle_rules(library: &Library) {
     library.set_rules(&rules).unwrap();
 }
 
-fn add_patron(library: &Library, card: &str) -> PatronId {
-    let mut fields = library
-        .store
-        .patron(library.patron)
-        .unwrap()
-        .unwrap()
-        .fields;
+pub(super) fn add_patron((store, like): (&ElzevirStore, PatronId), card: &str) -> PatronId {
+    let mut fields = store.patron(like).unwrap().unwrap().fields;
     card.clone_into(&mut fields.cardnumber);
     "Ficticia".clone_into(&mut fields.surname);
     fields.first_name = Some("Ana".to_owned());
     fields.expires = Some(date(2099, 12, 31));
     let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
-        &library.store,
+        store,
         WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))),
     ) else {
         panic!("no patron");
@@ -271,9 +266,9 @@ fn renew_all_and_the_restriction_are_answered_as_koha_answers_them() {
         }
     }
     let patrons: Vec<PatronId> = (1..=cases.len())
-        .map(|number| add_patron(&library, &format!("FICTRA{number}")))
+        .map(|number| add_patron((&library.store, library.patron), &format!("FICTRA{number}")))
         .collect();
-    let waiting = add_patron(&library, "FICTRA-WAITS");
+    let waiting = add_patron((&library.store, library.patron), "FICTRA-WAITS");
     for (case, steps) in &cases {
         let loans = steps.split("; ").filter(|step| step.starts_with("loan"));
         for (number, loan) in loans.enumerate() {
@@ -390,7 +385,7 @@ fn only_a_terminal_on_version_2_renews_all() {
     let all = format!("65{NOW}AOCentral|AA000001|");
     let (answers, events) = converse(&setup, &[LOGIN, "9900301.00", &all, "9900302.00", &all]);
     assert_eq!(answers[2], "96");
-    assert!(answers[3].ends_with("|BXYYYNYYYYYNYNNNYY|"), "{answers:?}");
+    assert!(answers[3].ends_with("|BXYYYNYYYYYYYNNNYY|"), "{answers:?}");
     assert_eq!(answers[4], format!("66100000000{NOW}AOCentral|"));
     // The log names the message, never the card or the loans.
     assert_eq!(

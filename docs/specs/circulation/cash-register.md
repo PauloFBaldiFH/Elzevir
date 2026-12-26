@@ -110,7 +110,7 @@ it, from the money put in at the start to the count at the end.
 29. **Parity with Koha** is of the sum of the lines at the register: on the same day of
     payments and a refund, the lines of the session add up to what `add_cashup` writes
     (`koha-cash-register-oracle.tsv`).
-30. **Two differences**, written as DEV-0038 and DEV-0039 in
+30. **Two differences**, written as DEV-0039 and DEV-0040 in
     [known deviations](../../known-deviations.md):
     - Koha's void belongs to no register, so its cash-up still counts a payment that was
       voided five minutes later. Here the void takes it out.
@@ -199,8 +199,11 @@ it, from the money put in at the start to the count at the end.
 44. **From Koha:** the registers; each cash-up as a closed session marked "not counted",
     because Koha never asked; and the register of each account line.
 45. The preferences `UseCashRegisters` and `RequireCashRegister`.
-46. A SIP2 terminal that takes money has a register of its own once the server answers the
-    message of payment (`37`, card `W4-16`).
+46. A SIP2 terminal that takes money (message `37`, [SIP2](sip2.md), item 32a) has a
+    register of its own once a terminal is a record of the library (`W4-16`, part 4). Until
+    then it says none, so while this module is on a payment in cash at a terminal is
+    refused, as Koha refuses one by a terminal account with no register, and one by card
+    passes and belongs to no session.
 
 ## 9. Origin in Koha
 
