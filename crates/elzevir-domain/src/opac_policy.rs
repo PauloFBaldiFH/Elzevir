@@ -158,6 +158,10 @@ pub struct OpacRow {
     pub renewals: Option<bool>,
     /// `opac.account.hold_requests` (Koha: `OPACHoldRequests`).
     pub hold_requests: Option<bool>,
+    /// `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`).
+    pub others_suggestions: Option<bool>,
+    /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
+    pub visitor_suggestions: Option<bool>,
     /// `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`).
     pub sign_in_with: Option<SignInWith>,
     /// `opac.account.virtual_card` (Koha: `OPACVirtualCard`).
@@ -204,6 +208,8 @@ impl OpacRow {
         patron_accounts: None,
         renewals: None,
         hold_requests: None,
+        others_suggestions: None,
+        visitor_suggestions: None,
         sign_in_with: None,
         virtual_card: None,
         virtual_card_code: None,
@@ -285,6 +291,8 @@ pub struct OpacPolicy {
     patron_accounts: Resolved<bool>,
     renewals: Resolved<bool>,
     hold_requests: Resolved<bool>,
+    others_suggestions: Resolved<bool>,
+    visitor_suggestions: Resolved<bool>,
     sign_in_with: Resolved<SignInWith>,
     virtual_card: Resolved<bool>,
     virtual_card_code: Resolved<CardCode>,
@@ -370,6 +378,10 @@ impl OpacPolicy {
                 row.reading_list_instructors,
                 ChoiceKey::ReadingListInstructors,
             ),
+            others_suggestions: row
+                .saved_or_koha(row.others_suggestions, ChoiceKey::OthersSuggestions),
+            visitor_suggestions: row
+                .saved_or_koha(row.visitor_suggestions, ChoiceKey::VisitorSuggestions),
             opac_search_order: match row.opac_search_order {
                 Some(value) => Resolved {
                     value,
@@ -527,6 +539,21 @@ impl OpacPolicy {
     #[must_use]
     pub const fn renewals(&self) -> Resolved<bool> {
         self.renewals
+    }
+
+    /// Whether the OPAC lists the titles others asked the library to buy, never by whom
+    /// (Koha: `OPACViewOthersSuggestions`, off; docs/specs/acquisitions/suggestions.md, item
+    /// 6a).
+    #[must_use]
+    pub const fn others_suggestions(&self) -> Resolved<bool> {
+        self.others_suggestions
+    }
+
+    /// Whether who has no account suggests purchases too (Koha: `AnonSuggestions`, off; item
+    /// 5a of the same).
+    #[must_use]
+    pub const fn visitor_suggestions(&self) -> Resolved<bool> {
+        self.visitor_suggestions
     }
 
     /// Whether patrons place holds from the OPAC (Koha: `OPACHoldRequests`, on;

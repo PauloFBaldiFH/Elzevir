@@ -1,3 +1,5 @@
+-- Undo migration 448 (what others suggested, and suggestions without an account: the
+-- columns go with `opac_account_settings`, below).
 -- Undo migration 447 (the statuses whose Items are read at the library).
 DROP TABLE statuses_read_here;
 -- Undo migration 446 (the code the library signs its records with).

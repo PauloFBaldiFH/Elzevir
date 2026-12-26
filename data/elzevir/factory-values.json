@@ -203,6 +203,8 @@
     "opac.portal.public_catalog": true,
     "opac.reading_lists.public_reading_lists": true,
     "opac.reading_lists.reading_list_instructors": true,
+    "opac.suggestions.others_suggestions": false,
+    "opac.suggestions.visitor_suggestions": false,
     "staff.accounts.ask_branch": false,
     "staff.accounts.branch_by_network": true,
     "staff.accounts.branch_only_from_network": false,

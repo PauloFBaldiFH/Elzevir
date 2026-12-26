@@ -118,7 +118,8 @@ pub(crate) fn refusal_text(t: &I18n, refusal: SuggestionRefusal) -> String {
             key,
             &[("limit", u64::from(limit)), ("days", u64::from(days))],
         ),
-        SuggestionRefusal::Limit(LimitRefusal::TooManyOpen { limit }) => {
+        SuggestionRefusal::VisitorsReachedLimit { limit }
+        | SuggestionRefusal::Limit(LimitRefusal::TooManyOpen { limit }) => {
             t.get_numbers(key, &[("limit", u64::from(limit))])
         }
         _ => t.get(key),
@@ -405,24 +406,39 @@ pub(crate) fn formats(t: &I18n, chosen: Option<&str>) -> Vec<SuggestionChoice> {
 }
 
 /// What the form page shows besides the fields.
-struct FormPage {
-    fields: SuggestionFields,
-    record: Option<InstanceId>,
-    notice: Option<Notice>,
-    duplicate: Option<SuggestionDuplicate>,
-    status: StatusCode,
+pub(crate) struct FormPage {
+    pub(crate) fields: SuggestionFields,
+    pub(crate) record: Option<InstanceId>,
+    pub(crate) notice: Option<Notice>,
+    pub(crate) duplicate: Option<SuggestionDuplicate>,
+    pub(crate) status: StatusCode,
 }
 
 async fn form_page(state: &AppState, reader: &Reader, page: FormPage) -> Response {
-    let Some(choices) = choices(state, Arc::clone(&reader.port)).await else {
+    let port = Arc::clone(&reader.port);
+    let form = &reader.settings.form;
+    draw_form(state, port, form, (&reader.session.csrf, false), page).await
+}
+
+/// Draws the form, with the token it sends back and whether it is the one of who has no
+/// account (item 5a).
+pub(crate) async fn draw_form(
+    state: &AppState,
+    port: Arc<dyn PurchaseSuggestions>,
+    form: &ShownFields,
+    (csrf, visitor): (&str, bool),
+    page: FormPage,
+) -> Response {
+    let Some(choices) = choices(state, port).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
     let mut response = no_store(render(&OpacSuggestionForm {
         t,
-        csrf: &reader.session.csrf,
+        csrf,
+        visitor,
         notice: page.notice,
-        inputs: inputs(t, &reader.settings.form, &choices, &page.fields),
+        inputs: inputs(t, form, &choices, &page.fields),
         record: page.record.map(|id| id.0),
         duplicate: page.duplicate,
     }));
@@ -434,14 +450,14 @@ async fn form_page(state: &AppState, reader: &Reader, page: FormPage) -> Respons
 
 /// The Instance's fields when the OPAC shows it to `patron` (item 8); `Err` with the
 /// answer otherwise.
-async fn from_record(
+pub(crate) async fn from_record(
     state: &AppState,
-    patron: PatronId,
+    patron: Option<PatronId>,
     id: InstanceId,
 ) -> Result<SuggestionFields, Response> {
     let worker_state = state.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let sight = crate::opac_rules::sight_of(&worker_state, Some(patron));
+        let sight = crate::opac_rules::sight_of(&worker_state, patron);
         elzevir_app::opac::standing_record(&*worker_state.inner.opac.catalog, id, sight)
     });
     match read.await {
@@ -473,7 +489,7 @@ pub(crate) async fn new_form(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut fields = match record {
-        Some(id) => match from_record(&state, reader.session.identity.id, id).await {
+        Some(id) => match from_record(&state, Some(reader.session.identity.id), id).await {
             Ok(fields) => fields,
             Err(response) => return response,
         },
@@ -509,6 +525,9 @@ pub(crate) struct TypedSuggestion {
     branch: Option<String>,
     pub(crate) registro: Option<String>,
     pub(crate) confirmar: Option<String>,
+    /// The field people leave empty, on the form of who has no account (item 5a).
+    #[serde(default)]
+    pub(crate) site: String,
     /// The patron's card number on the staff form; the reader's form has none.
     pub(crate) cartao: Option<String>,
 }

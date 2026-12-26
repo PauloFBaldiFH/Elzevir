@@ -10,6 +10,7 @@
     <a class="tool-btn suggestion-new" href="/conta/sugestoes/nova">{{ t.get("opac-suggestion-new") }}</a>
   </div>
   {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+  {% if t.portal().others_suggestions %}<p><a href="/sugestoes">{{ t.get("titles-asked-others") }}</a></p>{% endif %}
   {% if rows.is_empty() %}
   <p class="muted">{{ t.get("opac-suggestions-none") }}</p>
   {% else %}

@@ -6,7 +6,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::purchase_suggestions::{
     CardHolder, NewSuggestion, PurchaseSuggestions, ReaderStanding, Reason, ReasonChange, ReasonId,
     ReasonList, Suggestion, SuggestionCommand, SuggestionFields, SuggestionId, SuggestionOutput,
-    SuggestionRefusal, SuggestionsUnavailable, checked_fields, identical,
+    SuggestionRefusal, SuggestionsUnavailable, TITLES_ASKED_PER_PAGE, VISITOR_SUGGESTIONS_PER_DAY,
+    checked_fields, identical,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::SuggestionCost;
@@ -192,6 +193,21 @@ fn create(
             .collect();
         check_limits(limits, new.today, &own)
             .map_err(|refusal| refused(SuggestionRefusal::Limit(refusal)))?;
+    }
+    // Only the OPAC sends limits, and only who has no account sends no patron with them.
+    if new.limits.is_some() && new.patron.is_none() {
+        let today: u32 = connection
+            .query_row(
+                "SELECT count(*) FROM suggestions
+                 WHERE patron_id IS NULL AND created_by IS NULL AND suggested_on = ?1",
+                [new.today.to_string()],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        if today >= VISITOR_SUGGESTIONS_PER_DAY {
+            let limit = VISITOR_SUGGESTIONS_PER_DAY;
+            return Err(refused(SuggestionRefusal::VisitorsReachedLimit { limit }));
+        }
     }
     if let Some(same) = existing
         .iter()
@@ -441,6 +457,23 @@ impl PurchaseSuggestions for ElzevirStore {
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable> {
         self.readers()
             .read(|c| suggestions_of(c, Some(patron)))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn all(&self, page: u32) -> Result<(u64, Vec<Suggestion>), SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| {
+                let total: i64 =
+                    c.query_row("SELECT count(*) FROM suggestions", [], |row| row.get(0))?;
+                let before = i64::from(page.saturating_sub(1)) * i64::from(TITLES_ASKED_PER_PAGE);
+                let rows = c
+                    .prepare_cached(&format!(
+                        "SELECT {COLUMNS} ORDER BY suggested_on DESC, id DESC LIMIT ?1 OFFSET ?2"
+                    ))?
+                    .query_map([i64::from(TITLES_ASKED_PER_PAGE), before], suggestion_of)?
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok((total.unsigned_abs(), rows))
+            })
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 

@@ -1507,6 +1507,16 @@
     characters, without parentheses or control characters. It needs the
     permission of the catalog policy and has no key in the file. Its effect
     is in [authority export](../catalog/authority-export.md), item 4a.
+123. **Suggestions of others and without an account, in the group "Purchase
+    suggestions"** (evolution roadmap item `W4-18`, group 4). Migration 448
+    adds two columns to `opac_account_settings`, empty at first:
+    `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`,
+    no), whose preview counts the titles the OPAC would show, and
+    `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`, no),
+    brought as on only where `AnonymousPatron` names a patron. They have no
+    key in the file; while `[suggestions]` is off there the page says that
+    they have no effect. Their effect is in [purchase
+    suggestions](../acquisitions/suggestions.md), items 5a and 6a.
 
 ## 2. Koha origins
 

@@ -1,0 +1,33 @@
+{# The titles people asked the library to buy, never by whom (docs/specs/acquisitions/suggestions.md, item 6a). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("titles-asked-title") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel" aria-labelledby="titles-asked-title">
+  <div class="suggestions-head">
+    <h1 id="titles-asked-title">{{ t.get("titles-asked-title") }}</h1>
+    {% if let Some(url) = suggest_url %}<a class="tool-btn suggestion-new" href="{{ url }}">{{ t.get("opac-suggestion-new") }}</a>{% endif %}
+  </div>
+  <p class="muted">{{ total }}</p>
+  {% if !rows.is_empty() %}
+  <ul class="own-suggestions">
+  {% for row in rows %}
+    <li>
+      <div class="own-suggestion-text">
+        <span class="own-suggestion-title">{% if let Some(record) = row.record %}<a href="/record/{{ record }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</span>
+        <span class="muted">{% if !row.by.is_empty() %}{{ row.by }} · {% endif %}{{ t.get_with("opac-suggestion-on", "date", row.suggested_on) }}</span>
+      </div>
+      <span class="suggestion-status {{ row.status_class }}">{{ row.status }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+  {% if previous.is_some() || next.is_some() %}
+  <nav class="pages" aria-label="{{ t.get("titles-asked-pages") }}">
+    {% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("titles-asked-newer") }}</a>{% endif %}
+    {% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("titles-asked-older") }}</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

@@ -616,7 +616,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AllowPatronToSetCheckoutsVisibilityForGuarantor` | `0` | Fixed behavior: The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data. |
 | `AllowPatronToSetFinesVisibilityForGuarantor` | `0` | Fixed behavior: The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data. |
-| `AnonSuggestions` | `0` | Planned choice (`W4-18`): Only who signed in may suggest (suggestions.md, item 5). Hearing people who are not patrons yet becomes a choice of the group "Acquisitions and suggestions". |
+| `AnonSuggestions` | `0` | Policy choice: People without an account suggest too, up to a number a day (suggestions.md, item 5a). The switch turns it on only where Koha had an anonymous patron, without which Koha heard nobody. |
 | `AnonymousPatron` | `0` | Platform: It is a false patron that receives the loans of who does not keep a history. Here the loan stays with no name at all (lgpd.md), so statistics are not mixed with a person who does not exist. |
 | `AuthorityXSLTOpacDetailsDisplay` | (empty) | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
 | `AuthorityXSLTOpacResultsDisplay` | (empty) | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
@@ -678,7 +678,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACUserCSS` | (empty) | Planned choice (`W7-18`): A style of the library for the public pages of the OPAC, checked by the server, with preview and a way back (ADR 0046). The text of a Koha is shown for review and never applied by itself. |
 | `OPACUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `OPACUserSummary` | `1` | Fixed behavior: The home page shows only the first name of who signed in (patron-account.md, item 11). Loans, holds and debts stay one step away, so that they are not on the screen of a shared computer before the person asks for them. |
-| `OPACViewOthersSuggestions` | `0` | Planned choice (`W4-18`): A reader sees only their own suggestions (suggestions.md, item 6). Showing the titles others asked for, never by whom, becomes a choice of the group "Acquisitions and suggestions". |
+| `OPACViewOthersSuggestions` | `0` | Policy choice: A page of the OPAC with the titles asked for, never by whom (suggestions.md, item 6a). |
 | `OPACVirtualCard` | `0` | Policy choice: `opac.account.virtual_card` of data/elzevir/policy-choices.json (docs/specs/opac/virtual-card.md), set under Administration > Policy choices. |
 | `OPACVirtualCardBarcode` | `code39` | Policy choice: `opac.account.virtual_card_code` of data/elzevir/policy-choices.json (docs/specs/opac/virtual-card.md, item 4), with the twelve kinds of Koha. |
 | `OPACXSLTDetailsDisplay` | `default` | Platform: They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md). |
