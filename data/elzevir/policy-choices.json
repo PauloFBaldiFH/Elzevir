@@ -2834,6 +2834,22 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.branches.hold_rules_of",
+      "type": "options",
+      "options": ["PatronLibrary", "ItemHomeLibrary"],
+      "koha_default": "PatronLibrary",
+      "exceptions": [],
+      "koha_origin": ["ReservesControlBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-hold-rules-of",
+      "search_words": "choice-hold-rules-of-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     }
   ]
 }

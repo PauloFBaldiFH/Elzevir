@@ -52,7 +52,7 @@ pub(crate) fn read(
         return Ok(None);
     };
     let today = now.date();
-    let Some(hold) = hold_patron(connection, patron, today)? else {
+    let Some(hold) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(None);
     };
     let rules = read_rules(connection)?;

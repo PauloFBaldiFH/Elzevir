@@ -6,7 +6,7 @@ A library may charge for a hold, and may charge a patron who does not pick up th
 
 ## 1. How much
 
-1. **The rule `hold_fee`** ([rules](rules.md)) gives the fee of a hold on one Item: the one of the patron's branch and category and of the Item's policy (Koha: `Koha::Item::holds_fee`, with `ReservesControlBranch` at its default). No rule, a blank one, zero or an amount below zero is no fee.
+1. **The rule `hold_fee`** ([rules](rules.md)) gives the fee of a hold on one Item: the one of the branch whose rules decide the hold ([which branch supplies the rule](branch-rules.md), item 6), of the patron's category and of the Item's policy (Koha: `Koha::Item::holds_fee`). No rule, a blank one, zero or an amount below zero is no fee.
 2. **A hold on one Item** has the fee of that Item. **A hold on the title** has one of the fees of the Items that may answer it, as the library chooses (item 4). An Item with no fee counts as zero.
 
 ## 2. When, and which one
@@ -27,7 +27,7 @@ A library may charge for a hold, and may charge a patron who does not pick up th
 
 ## 3. A hold not picked up
 
-8. **The rule `expire_reserves_charge`** of the patron's branch and category and of the Item's policy is charged as a debit `RESERVE_EXPIRED`, at the pickup branch, when the hourly run ends a hold that waited past its last day (Koha: `C4::Reserves::CancelExpiredReserves`, `Koha::Hold::cancel` with `charge_cancel_fee`; [holds](holds.md), item 18). A hold that ends in the queue, or that the patron or the staff cancel, charges nothing. Koha's `ExpireReservesMaxPickUpDelayCharge` is the amount where there is no rule. It is not a choice here: the switch writes it as the rule of any branch, category and policy, when it is above zero and Koha has no rule of that scope. Zero in a narrower scope still means no charge, as in Koha. Neither system keeps a blank rule of this kind (Koha: `can_be_blank`).
+8. **The rule `expire_reserves_charge`** of the same branch, of the patron's category and of the Item's policy is charged as a debit `RESERVE_EXPIRED`, at the pickup branch, when the hourly run ends a hold that waited past its last day (Koha: `C4::Reserves::CancelExpiredReserves`, `Koha::Hold::cancel` with `charge_cancel_fee`; [holds](holds.md), item 18). A hold that ends in the queue, or that the patron or the staff cancel, charges nothing. Koha's `ExpireReservesMaxPickUpDelayCharge` is the amount where there is no rule. It is not a choice here: the switch writes it as the rule of any branch, category and policy, when it is above zero and Koha has no rule of that scope. Zero in a narrower scope still means no charge, as in Koha. Neither system keeps a blank rule of this kind (Koha: `can_be_blank`).
 
 ## 4. Said before it is charged
 
@@ -43,5 +43,4 @@ A library may charge for a hold, and may charge a patron who does not pick up th
 
 ## 6. Outside this part
 
-- The fee of a hold by the rules of the Item's branch (Koha: `ReservesControlBranch` other than the patron's library), as for every other rule of holds.
 - The fee of a loan, its discount, and what a terminal says of it: [fees of loans](rental-fees.md).

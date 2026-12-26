@@ -118,7 +118,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),
         CirculationCommand::RequestHoldCancellation(request) => {
-            crate::hold_cancellation_requests::request(connection, request)
+            crate::hold_cancellation_requests::request(connection, request, &policy)
         }
         CirculationCommand::ChangeCancellationReason(change) => {
             hold_reasons::change(connection, change)

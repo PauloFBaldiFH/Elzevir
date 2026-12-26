@@ -763,7 +763,7 @@ fn write_loan(
     let (hold_item, answered) = agreed.hold;
     before.hold = fill_at_checkout(
         connection,
-        agreed.rules,
+        (agreed.rules, policy),
         (hold_item, item.instance),
         request.patron,
         answered,

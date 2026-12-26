@@ -105,10 +105,10 @@ pub(crate) fn at_checkout(
     if policy.hold_fee_mode().value != HoldFeeMoment::Collected {
         return Ok(None);
     }
-    let Some(holder) = hold_patron(connection, patron, today)? else {
+    let Some(holder) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(None);
     };
-    let Some(amount) = rule_fee(rules, RuleKind::HoldFee, &holder, item.policy) else {
+    let Some(amount) = rule_fee(rules, RuleKind::HoldFee, &holder, item) else {
         return Ok(None);
     };
     let fee = Fee {
@@ -129,45 +129,50 @@ pub(crate) fn at_checkout(
 /// `C4::Reserves::CancelExpiredReserves` gives for a waiting hold.
 pub(crate) fn of_expired(
     connection: &Connection,
-    rules: &[CirculationRule],
+    (rules, policy): (&[CirculationRule], &CirculationPolicy),
     hold: i64,
     (today, at): (Date, &str),
 ) -> rusqlite::Result<()> {
     let waiting = connection
         .query_row(
-            "SELECT h.patron_id, h.item_id, i.policy_id, h.pickup_id
+            "SELECT h.patron_id, h.item_id, i.policy_id, h.pickup_id, i.home_branch,
+                    i.holding_branch
              FROM holds h JOIN items i ON i.id = h.item_id
              WHERE h.id = ?1 AND h.found = 'W'",
             [hold],
             |row| {
                 Ok((
                     PatronId(row.get(0)?),
-                    row.get::<_, i64>(1)?,
-                    current_policy(
-                        connection,
-                        ItemId(row.get(1)?),
-                        PolicyId(row.get(2)?),
-                        today,
-                    )?,
+                    HoldItem {
+                        id: ItemId(row.get(1)?),
+                        home: BranchId(row.get(4)?),
+                        holding: BranchId(row.get(5)?),
+                        policy: current_policy(
+                            connection,
+                            ItemId(row.get(1)?),
+                            PolicyId(row.get(2)?),
+                            today,
+                        )?,
+                    },
                     BranchId(row.get(3)?),
                 ))
             },
         )
         .optional()?;
-    let Some((patron, item, policy, branch)) = waiting else {
+    let Some((patron, item, branch)) = waiting else {
         return Ok(());
     };
-    let Some(holder) = hold_patron(connection, patron, today)? else {
+    let Some(holder) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(());
     };
-    let Some(amount) = rule_fee(rules, RuleKind::ExpireReservesCharge, &holder, policy) else {
+    let Some(amount) = rule_fee(rules, RuleKind::ExpireReservesCharge, &holder, &item) else {
         return Ok(());
     };
     let fee = Fee {
         patron,
         kind: DebitType::ReserveExpired,
         amount,
-        item: Some(item),
+        item: Some(item.id.0),
         branch: Some(branch),
         note: None,
     };

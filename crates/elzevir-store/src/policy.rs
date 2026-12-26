@@ -40,7 +40,7 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{ItemBranch, LoanRules};
+use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules};
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -282,7 +282,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days,
                     receipt_numbering, numbered_credits, open_receipt_after_payment,
-                    loan_rules_of, item_branch
+                    loan_rules_of, item_branch, hold_rules_of
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -451,6 +451,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     open_receipt_after_payment: flag(row, 144)?,
                     loan_rules_of: named(row, 145, LoanRules::from_koha)?,
                     item_branch: named(row, 146, ItemBranch::from_koha)?,
+                    hold_rules_of: named(row, 147, HoldRules::from_koha)?,
                 })
             },
         )

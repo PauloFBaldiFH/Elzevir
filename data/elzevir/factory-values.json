@@ -13,6 +13,7 @@
     "circulation.account_messages.password_change_email": true,
     "circulation.account_messages.payment_receipt_email": false,
     "circulation.account_messages.welcome_email": false,
+    "circulation.branches.hold_rules_of": "PatronLibrary",
     "circulation.branches.item_branch": "holdingbranch",
     "circulation.branches.loan_rules_of": "ItemHomeLibrary",
     "circulation.cash.difference_closed_alone": "",

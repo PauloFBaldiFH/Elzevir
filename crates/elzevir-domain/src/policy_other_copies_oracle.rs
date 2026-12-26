@@ -13,6 +13,7 @@ use crate::hold::{
     HoldItem, HoldPatron, HoldShelf, ShelvedItem, WaitingPatron, kept_from_holds, others_fill_queue,
 };
 use crate::patron::PatronCategoryId;
+use crate::rule_branch::HoldRules;
 
 /// The recording.
 const ORACLE: &str = include_str!("../tests/data/koha-renewal-other-copies-oracle.tsv");
@@ -46,6 +47,7 @@ fn a_loan_renews_when_the_other_copies_fill_the_queue_as_in_koha() {
         patron: HoldPatron {
             expired: false,
             branch: HERE,
+            rules_of: HoldRules::Patron,
             category: PatronCategoryId(1),
             suspended: false,
             balance: Money(0),

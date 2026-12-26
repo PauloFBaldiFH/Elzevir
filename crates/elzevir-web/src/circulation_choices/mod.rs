@@ -540,6 +540,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::KeepOnSite => row.keep_on_site.is_some(),
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
+        ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),

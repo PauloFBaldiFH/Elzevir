@@ -1,6 +1,6 @@
 # Which branch supplies the rule
 
-> Status: evolution roadmap item `R-03`, parts 1 and 2 of 6: the behavior recorded on Koha 26.05.06, the function that decides, and the loans that follow it (items 2 to 5), by two choices under Administration ([policy choices](../operations/policy-choices.md), item 94). Holds, returns, losses and the exceptions by level come in the next parts.
+> Status: evolution roadmap item `R-03`, parts 1 to 3 of 6: the behavior recorded on Koha 26.05.06, the function that decides, and the loans and holds that follow it (items 2 to 6), by three choices under Administration ([policy choices](../operations/policy-choices.md), items 94 and 96). Returns, losses and the exceptions by level come in the next parts.
 
 ## 1. Behavior
 
@@ -13,7 +13,7 @@ In a network the Item, its patron and the desk may be of three branches, each wi
    - A job of the server has no desk: the Item's branch decides.
 4. **The fine** of a loan follows the same choice, except that "the desk" is the branch that lent the Item, not the one that takes the return. The charge is recorded for the same branch.
 5. **The limit of loans.** When the rule found is one of a branch, only the loans of that branch count: with the Item's branch, the loans whose Item is of it; with the patron's, all; with the desk's, the ones lent there. A rule for every branch counts every loan.
-6. **A hold** follows the patron's branch or the one the Item belongs to, never the one it is at (Koha: `ReservesControlBranch`). The branch supplies who may hold, the limits, the fee and whether the Item that comes back is caught. With the Item's branch, the limit counts the holds of Items that belong to it and those of any Item.
+6. **A hold** follows the patron's branch or the one the Item belongs to, never the one it is at (Koha: `ReservesControlBranch`). The branch supplies who may hold, the limits, the fees, where it is picked up, whether the Item that comes back is caught, whether the patron may ask to cancel one that waits, and whether a loan of another Item of the title fills it. With the Item's branch, the limit counts the holds of Items that belong to it and those of any Item.
    - Whether the patron chooses the Item in the OPAC (`opacitemholds`) is always decided by the branch the Item belongs to, and whether an Item on the shelf may be held (`onshelfholds`) by the one it is at.
 7. **Where a return is taken** (Koha: `AllowReturnToBranch`): at any branch, only at the one the Item belongs to, only at the one it is at, or at one of the two. A refusal names the branch to take the Item to; of the two, the one it belongs to.
 8. **Where a returned Item goes** follows the rule `returnbranch` of the branch the Item belongs to, of the one it is at or of the desk (Koha: `CircControlReturnsBranch`). The transfer opens at once, or the desk is asked first (Koha: `AutomaticItemReturn`).
@@ -23,7 +23,7 @@ In a network the Item, its patron and the desk may be of three branches, each wi
 12. **One branch.** Every choice gives the same answer, so a library of one branch sees no difference.
 13. **A change of choice** decides from then on. A loan already made keeps its due date.
 
-Until the later parts, the store follows Koha's defaults in items 6 to 11: the branch the Item is at for losses, the patron's for holds, the one the Item belongs to for where a return goes, the desk's for what is given back, and any branch takes a return.
+Until the later parts, the store follows Koha's defaults in items 7 to 11: the branch the Item is at for losses, the one the Item belongs to for where a return goes, the desk's for what is given back, and any branch takes a return.
 
 ## 2. Origin in Koha
 
@@ -33,7 +33,7 @@ Until the later parts, the store follows Koha's defaults in items 6 to 11: the b
 
 ## 3. Parity
 
-`exigida`. `tools/koha-parity/which_branch_rules.pl` recorded 422 cases on the oracle (Koha 26.05.06, 2026-12-25) in `crates/elzevir-domain/tests/data/koha-which-branch-rules-oracle.tsv`: a fictional Item that belongs to one branch and is at a second, a patron of a third, a desk at a fourth, and a loan made at a fifth, with a value of its own for each rule in each branch, so the answer names the branch it came from. Every value of the eleven preferences is there. `crates/elzevir-domain/src/rule_branch_oracle.rs` replays them, except the 14 of `opacitemholds`, `onshelfholds` and branches kept apart, which wait for the part that gives them effect. `crates/elzevir-store/tests/checkout_policy_choices/rule_branches.rs` replays the ones of loans through the store, under the six values of the two choices: the limit, the due date, the renewal at the desk, in the OPAC and by a job, the renewals left, the fine of the daily run with its branch, and the suspension.
+`exigida`. `tools/koha-parity/which_branch_rules.pl` recorded 422 cases on the oracle (Koha 26.05.06, 2026-12-25) in `crates/elzevir-domain/tests/data/koha-which-branch-rules-oracle.tsv`: a fictional Item that belongs to one branch and is at a second, a patron of a third, a desk at a fourth, and a loan made at a fifth, with a value of its own for each rule in each branch, so the answer names the branch it came from. Every value of the eleven preferences is there. `crates/elzevir-domain/src/rule_branch_oracle.rs` replays them, except the 14 of `opacitemholds`, `onshelfholds` and branches kept apart, which wait for the part that gives them effect. `crates/elzevir-store/tests/checkout_policy_choices/rule_branches.rs` replays the ones of loans through the store, under the six values of the two choices: the limit, the due date, the renewal at the desk, in the OPAC and by a job, the renewals left, the fine of the daily run with its branch, and the suspension. `rule_branches_of_holds.rs`, beside it, replays the ones of holds under both values: who may hold, the limits, what counts in them, the return and the fee. The pickup and the request to cancel, which the recording does not have, are tested there by reading `Koha::Item::pickup_locations` and `Koha::Hold::cancellation_requestable_from_opac`.
 
 ## 4. Edge cases
 

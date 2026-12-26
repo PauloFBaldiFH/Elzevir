@@ -4632,7 +4632,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "PatronLibrary",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ReservesMaxPickUpDelay",

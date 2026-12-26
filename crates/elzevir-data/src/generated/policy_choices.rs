@@ -278,6 +278,35 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.branches.hold_rules_of`.
+const HOLD_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.hold_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_rules_of",
+    value: ChoiceType::Options {
+        values: &["PatronLibrary", "ItemHomeLibrary"],
+        koha_default: "PatronLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ReservesControlBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-hold-rules-of",
+    search_words: "choice-hold-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.branches.item_branch`.
 const ITEM_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.item_branch",
@@ -4094,6 +4123,8 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.branches.hold_rules_of`.
+    HoldRulesOf,
     /// `circulation.branches.item_branch`.
     ItemBranch,
     /// `circulation.branches.loan_rules_of`.
@@ -4436,10 +4467,11 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 172] = [
+    pub const ALL: [Self; 173] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
         Self::DifferenceClosedAlone,
@@ -4619,6 +4651,7 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::DifferenceClosedAlone => &DIFFERENCE_CLOSED_ALONE,
