@@ -58,12 +58,32 @@ pub struct TerminalSeen {
 
 /// What every terminal is doing, written by the connections and read by the screen.
 #[derive(Debug, Default)]
-pub struct TerminalBoard(Mutex<BTreeMap<TerminalId, TerminalSeen>>);
+pub struct TerminalBoard {
+    seen: Mutex<BTreeMap<TerminalId, TerminalSeen>>,
+    secure_until: Mutex<Option<Timestamp>>,
+}
 
 impl TerminalBoard {
     fn seen(&self) -> MutexGuard<'_, BTreeMap<TerminalId, TerminalSeen>> {
         // Each change is one assignment, so a panic elsewhere leaves nothing half written.
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Records that the connections are secure, with a certificate that holds until then.
+    pub fn secured(&self, until: Timestamp) {
+        *self
+            .secure_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(until);
+    }
+
+    /// Until when the certificate of the connections holds; `None` when they are not secure.
+    #[must_use]
+    pub fn secure_until(&self) -> Option<Timestamp> {
+        *self
+            .secure_until
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Records the last message of a terminal.

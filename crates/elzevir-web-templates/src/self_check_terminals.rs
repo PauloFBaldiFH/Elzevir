@@ -34,6 +34,8 @@ pub struct TerminalsPage<'a> {
     pub csrf: &'a str,
     /// Where the machines connect, when the server listens to them.
     pub address: Option<String>,
+    /// Whether the connections are secure, in words, and whether that needs attention.
+    pub security: (String, bool),
     /// How many terminals there are, in words.
     pub total: String,
     /// The terminals, by name.

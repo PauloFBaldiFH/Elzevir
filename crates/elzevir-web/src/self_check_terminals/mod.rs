@@ -24,6 +24,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     I18n, TerminalChoice, TerminalField, TerminalPage, TerminalRow, TerminalsPage,
 };
+use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -171,6 +172,7 @@ async fn list(
         t,
         csrf: &session.csrf,
         address: port.listen.map(|listen| listen.to_string()),
+        security: security_text(&state, port.board.secure_until()),
         total: t.get_numbers("terminals-total", &[("count", count)]),
         rows,
         notice: match query.feito.as_deref() {
@@ -182,6 +184,28 @@ async fn list(
         },
     })
     .into_response()
+}
+
+/// How long before the certificate ends the screen starts to warn.
+const ENDS_SOON: SignedDuration = SignedDuration::from_hours(14 * 24);
+
+/// Whether the connections are secure and until when, and whether somebody must act (item 43).
+fn security_text(state: &AppState, until: Option<Timestamp>) -> (String, bool) {
+    let t = &state.inner.i18n;
+    let Some(until) = until else {
+        return (t.get("terminals-not-secure"), false);
+    };
+    let now = crate::circulation::now(state).timestamp();
+    let zone = state.inner.config.time_zone.clone();
+    let when = crate::patrons::moment_text(t, until.to_zoned(zone).datetime());
+    let (key, warns) = if until <= now {
+        ("terminals-certificate-ended", true)
+    } else if until.duration_since(now) < ENDS_SOON {
+        ("terminals-certificate-ends-soon", true)
+    } else {
+        ("terminals-secure", false)
+    };
+    (t.get_with(key, "when", &when), warns)
 }
 
 /// Why the terminal cannot sign in, when something in Elzevir keeps it out.
