@@ -1,3 +1,5 @@
+-- Undo migration 445 (when a transfer is late).
+ALTER TABLE circulation_settings DROP COLUMN transfer_late_after_days;
 -- Undo migration 444 (the books of partner libraries that arrived).
 DROP TRIGGER interlibrary_arrival_takes_no_key;
 DROP TRIGGER interlibrary_arrival_stays_hidden;

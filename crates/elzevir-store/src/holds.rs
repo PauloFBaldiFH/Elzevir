@@ -7,9 +7,10 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldExceptionRefusal, HoldId, HoldLevel,
-    HoldPlaced, HoldRefused, HoldRequest, PassedOn, PatronHold, SetAside, Suspension,
+    CheckinHold, ComesFrom, HoldAside, HoldCancellation, HoldChannel, HoldExceptionRefusal, HoldId,
+    HoldLevel, HoldPlaced, HoldRefused, HoldRequest, PassedOn, PatronHold, SetAside, Suspension,
 };
+use elzevir_app::holds_to_pull::PullBy;
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
@@ -727,6 +728,28 @@ pub(crate) fn suspension(
     })
 }
 
+/// Where the copy comes from, from the last two columns of [`patron_holds`]: the branch it left
+/// and the day, while it travels, or the branch asked to pull it.
+fn comes_from(
+    row: &rusqlite::Row<'_>,
+    found: Option<Found>,
+    suspended: bool,
+    one_pulls: bool,
+) -> rusqlite::Result<Option<ComesFrom>> {
+    if found == Some(Found::InTransit) {
+        let left: Option<String> = row.get(21)?;
+        return left
+            .as_deref()
+            .and_then(|left| left.rsplit_once('|'))
+            .map(|(branch, day)| Ok(ComesFrom::Left(branch.to_owned(), date(day, 21)?)))
+            .transpose();
+    }
+    if found.is_some() || suspended || !one_pulls {
+        return Ok(None);
+    }
+    Ok(row.get::<_, Option<String>>(22)?.map(ComesFrom::Asked))
+}
+
 /// The patron's holds, oldest first.
 pub(crate) fn patron_holds(
     connection: &Connection,
@@ -734,6 +757,7 @@ pub(crate) fn patron_holds(
     (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<PatronHold>> {
     let movable = policy.patron_changes_pickup().value;
+    let one_pulls = policy.pull_by().value == PullBy::OneBranch;
     let rules = read_rules(connection)?;
     let rules = (&rules[..], policy.hold_rules_of().value);
     let mut statement = connection.prepare_cached(
@@ -741,7 +765,12 @@ pub(crate) fn patron_holds(
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
                 i.home_branch, h.item_id, h.instance_id, h.starts_on, h.note, n.date,
-                h.request_id
+                h.request_id,
+                (SELECT f.name || '|' || substr(t.sent_at, 1, 10)
+                 FROM transfers t JOIN branches f ON f.id = t.from_branch
+                 WHERE t.item_id = h.item_id AND t.arrived_at IS NULL),
+                (SELECT f.name FROM hold_designations d JOIN branches f ON f.id = d.branch_id
+                 WHERE d.hold_id = h.id)
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -778,6 +807,7 @@ pub(crate) fn patron_holds(
                 pickup_may_change: movable.lets(found, suspended.is_some()),
                 date: row.get(19)?,
                 request: row.get::<_, Option<i64>>(20)?.map(RequestId),
+                comes_from: comes_from(row, found, suspended.is_some(), one_pulls)?,
             })
         })?
         .collect()

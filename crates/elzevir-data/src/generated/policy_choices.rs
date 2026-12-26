@@ -4087,6 +4087,26 @@ const TERMINAL_TELLS_MESSAGES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Sip2],
 };
 
+/// `circulation.transfers.late_after_days`.
+const LATE_AFTER_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.transfers.late_after_days",
+    domain: ChoiceDomain::Circulation,
+    column: "late_after_days",
+    value: ChoiceType::WholeNumber { koha_default: 3 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["TransfersMaxDaysWarning"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-late-after-days",
+    search_words: "choice-late-after-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `opac.account.approve_details`.
 const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     key: "opac.account.approve_details",
@@ -5410,6 +5430,8 @@ pub enum ChoiceKey {
     TerminalTellsLocation,
     /// `circulation.terminals.terminal_tells_messages`.
     TerminalTellsMessages,
+    /// `circulation.transfers.late_after_days`.
+    LateAfterDays,
     /// `opac.account.approve_details`.
     ApproveDetails,
     /// `opac.account.hold_requests`.
@@ -5498,7 +5520,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 212] = [
+    pub const ALL: [Self; 213] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5669,6 +5691,7 @@ impl ChoiceKey {
         Self::TerminalLendsLentItems,
         Self::TerminalTellsLocation,
         Self::TerminalTellsMessages,
+        Self::LateAfterDays,
         Self::ApproveDetails,
         Self::HoldRequests,
         Self::ListSharing,
@@ -5890,6 +5913,7 @@ impl ChoiceKey {
             Self::TerminalLendsLentItems => &TERMINAL_LENDS_LENT_ITEMS,
             Self::TerminalTellsLocation => &TERMINAL_TELLS_LOCATION,
             Self::TerminalTellsMessages => &TERMINAL_TELLS_MESSAGES,
+            Self::LateAfterDays => &LATE_AFTER_DAYS,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::HoldRequests => &HOLD_REQUESTS,
             Self::ListSharing => &LIST_SHARING,

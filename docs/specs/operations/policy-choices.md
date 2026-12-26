@@ -1495,6 +1495,11 @@
     the catalog policy and has no key in the file. Its effect is in [parts and
     host](../catalog/parts-and-host.md), item 20a.
 
+121. **When a transfer is late.** `circulation.transfers.late_after_days`
+    (Koha: `TransfersMaxDaysWarning`, 3): the days an Item may travel between
+    two branches before the desk sees it as late
+    ([transfers](../circulation/transfers.md), item 7). The switch brings it.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

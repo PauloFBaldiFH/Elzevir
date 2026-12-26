@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The choices of who pulls the copy of a hold (docs/specs/circulation/holds-to-pull.md,
-//! items 16 to 23).
+//! items 10 and 16 to 23), and when its journey is late (transfers.md, item 7).
 
 use super::{CirculationPolicy, PullBy, Resolved};
 
@@ -23,5 +23,12 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn pull_skips_closed(&self) -> Resolved<bool> {
         self.pull_skips_closed
+    }
+
+    /// How many days a transfer travels before it counts as late (Koha:
+    /// `TransfersMaxDaysWarning`, 3).
+    #[must_use]
+    pub const fn transfer_late_after_days(&self) -> Resolved<u32> {
+        self.transfer_late_after_days
     }
 }

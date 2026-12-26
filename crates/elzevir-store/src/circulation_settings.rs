@@ -117,6 +117,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LoanRulesOf => "loan_rules_of",
         ChoiceKey::ItemBranch => "item_branch",
         ChoiceKey::HoldRulesOf => "hold_rules_of",
+        ChoiceKey::LateAfterDays => "transfer_late_after_days",
         ChoiceKey::PullShuffled => "pull_shuffled",
         ChoiceKey::PullSkipsClosed => "pull_skips_closed",
         ChoiceKey::PullBy => "pull_by",

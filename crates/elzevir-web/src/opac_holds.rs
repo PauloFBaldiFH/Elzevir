@@ -12,7 +12,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::hold_requests::AnyEditionRefusal;
 use elzevir_app::holds::{
-    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
+    ComesFrom, GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
     HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
     SuspensionChange,
 };
@@ -91,7 +91,13 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
         (Some(Found::Waiting), Some(until), _) => {
             t.get_with("opac-hold-waiting", "date", &shown(t, until))
         }
-        (Some(_), _, _) => t.get("holds-in-transit"),
+        (Some(_), _, _) => match &hold.comes_from {
+            Some(ComesFrom::Left(branch, day)) => t.get_texts(
+                "holds-in-transit-from",
+                &[("branch", branch), ("date", &shown(t, *day))],
+            ),
+            _ => t.get("holds-in-transit"),
+        },
         (None, _, Some(Suspension::Until(day))) => t.get_texts(
             "holds-suspended-until",
             &[("date", &shown(t, day)), ("position", &position)],
@@ -99,7 +105,13 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
         (None, _, Some(Suspension::Indefinite)) => {
             t.get_with("holds-suspended", "position", &position)
         }
-        (None, _, None) => t.get_with("holds-position", "position", &position),
+        (None, _, None) => match &hold.comes_from {
+            Some(ComesFrom::Asked(branch)) => t.get_texts(
+                "holds-position-asked",
+                &[("position", &position), ("branch", branch)],
+            ),
+            _ => t.get_with("holds-position", "position", &position),
+        },
     }
 }
 

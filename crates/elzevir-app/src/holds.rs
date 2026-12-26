@@ -629,6 +629,17 @@ pub struct PatronHold {
     /// The request for any edition it is part of
     /// (docs/specs/circulation/any-edition.md).
     pub request: Option<RequestId>,
+    /// The branch the copy comes from (item 10).
+    pub comes_from: Option<ComesFrom>,
+}
+
+/// Where the copy of a hold comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ComesFrom {
+    /// This branch was asked to pull it.
+    Asked(String),
+    /// It left this branch on this day.
+    Left(String, Date),
 }
 
 /// How a hold ended (holds.md, item 25).

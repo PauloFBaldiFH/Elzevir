@@ -1083,6 +1083,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
+        ChoiceKey::LateAfterDays => whole(policy.transfer_late_after_days()),
         ChoiceKey::PullShuffled => boolean(policy.pull_shuffled()),
         ChoiceKey::PullSkipsClosed => boolean(policy.pull_skips_closed()),
         ChoiceKey::PullBy => pull_by(policy.pull_by()),

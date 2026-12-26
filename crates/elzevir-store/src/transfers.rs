@@ -6,12 +6,13 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckinRefusal, CheckinRequest, checked_barcode};
 use elzevir_app::transfers::{
-    IncomingTransfer, MAX_LIMIT_PAIRS, TransferId, TransferLimitsChange, TransferOutcome,
-    TransferRefusal, TransferRequest, Transferred,
+    BranchWork, IncomingTransfer, MAX_LIMIT_PAIRS, TransferId, TransferLimitsChange,
+    TransferOutcome, TransferRefusal, TransferRequest, Transferred,
 };
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -188,6 +189,53 @@ pub(crate) fn cancel(connection: &Connection, transfer: TransferId) -> Applied {
     ))
 }
 
+/// A stored moment; `column` is the one it was read from.
+fn moment(text: &str, column: usize) -> rusqlite::Result<Zoned> {
+    text.parse().map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(
+            column,
+            rusqlite::types::Type::Text,
+            Box::new(error),
+        )
+    })
+}
+
+/// What waits at each branch, by name (item 25).
+pub(crate) fn network_work(connection: &Connection) -> rusqlite::Result<Vec<BranchWork>> {
+    let mut work = connection
+        .prepare_cached(
+            "SELECT b.id, b.name,
+                    (SELECT count(*) FROM hold_designations d JOIN holds h ON h.id = d.hold_id
+                     WHERE d.branch_id = b.id AND h.found IS NULL),
+                    (SELECT count(*) FROM transfers t
+                     WHERE t.from_branch = b.id AND t.arrived_at IS NULL
+                       AND t.to_branch <> t.from_branch
+                       AND NOT EXISTS
+                           (SELECT 1 FROM shipment_items s WHERE s.transfer_id = t.id))
+             FROM branches b ORDER BY b.name, b.id",
+        )?
+        .query_map([], |row| {
+            Ok(BranchWork {
+                branch: BranchId(row.get(0)?),
+                name: row.get(1)?,
+                to_pull: row.get(2)?,
+                unlisted: row.get(3)?,
+                coming: Vec::new(),
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut statement = connection
+        .prepare_cached("SELECT to_branch, sent_at FROM transfers WHERE arrived_at IS NULL")?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let (to, sent_at): (i64, String) = (row.get(0)?, row.get(1)?);
+        if let Some(branch) = work.iter_mut().find(|one| one.branch.0 == to) {
+            branch.coming.push(moment(&sent_at, 1)?);
+        }
+    }
+    Ok(work)
+}
+
 /// The open transfers to `branch`, the oldest first (Koha: `circ/transferstoreceive.pl`).
 pub(crate) fn to_receive(
     connection: &Connection,
@@ -212,13 +260,7 @@ pub(crate) fn to_receive(
             title: row.get(3)?,
             call_number: row.get(4)?,
             from: row.get(5)?,
-            sent_at: sent_at.parse().map_err(|error| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    6,
-                    rusqlite::types::Type::Text,
-                    Box::new(error),
-                )
-            })?,
+            sent_at: moment(&sent_at, 6)?,
             reason: row.get(7)?,
         })
     })?;
