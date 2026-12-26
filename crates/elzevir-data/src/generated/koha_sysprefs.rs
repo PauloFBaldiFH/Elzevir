@@ -3190,7 +3190,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACHoldsHistory",
@@ -3834,7 +3834,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacRenewalBranch",
@@ -6200,7 +6200,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "50",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "numSearchResults",

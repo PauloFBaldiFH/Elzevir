@@ -19,15 +19,15 @@ mod items;
 
 pub use items::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse,
-    EndSessionResponse, ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused,
-    RenewResponse, Renewed, RenewedAll,
+    EndSessionResponse, FeePaidResponse, ItemInformationResponse, KnownItem, RenewAllResponse,
+    RenewRefused, RenewResponse, Renewed, RenewedAll,
 };
 
 /// The messages the Elzevir answers, in the order of the `BX` field: patron status,
 /// checkout, checkin, block patron, ACS status, resend, login, patron information, end
 /// patron session, fee paid, item information, item status update, patron enable,
 /// hold, renew, renew all (spec item 13).
-pub const SUPPORTED_MESSAGES: &str = "YYYNYYYYYNYNNNYY";
+pub const SUPPORTED_MESSAGES: &str = "YYYNYYYYYYYNNNYY";
 
 /// The screen message of a card nobody has.
 const INVALID_CARD: &str = "Invalid cardnumber";
@@ -55,6 +55,8 @@ pub enum Response {
     Renew(RenewResponse),
     /// `66`.
     RenewAll(RenewAllResponse),
+    /// `38`.
+    FeePaid(FeePaidResponse),
     /// `36`.
     EndPatronSession(EndSessionResponse),
 }
@@ -75,6 +77,7 @@ impl Response {
             Self::Checkin(checkin) => checkin.encode(version),
             Self::Renew(renew) => renew.encode(),
             Self::RenewAll(all) => all.encode(),
+            Self::FeePaid(paid) => paid.encode(),
             Self::EndPatronSession(end) => end.encode(),
         }
     }

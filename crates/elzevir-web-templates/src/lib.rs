@@ -16,12 +16,14 @@ mod report_kept;
 mod report_run;
 mod report_schedules;
 mod report_statement;
+mod search_feed;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
 pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
+pub use search_feed::{FeedItem, SearchFeed};
 pub use staff_discharge_class::{
     DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
     StaffDischargeClass, StaffDischargeClassNew,
@@ -574,8 +576,8 @@ pub use staff_record_form::{
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
-    OpacBusy, OpacMaintenance, OpacNoAccounts, StaffBranchRefused, StaffBusy, StaffNotFound,
-    StaffRefusal,
+    NotOffered, OpacBusy, OpacMaintenance, OpacNotOffered, StaffBranchRefused, StaffBusy,
+    StaffNotFound, StaffRefusal,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
@@ -678,12 +680,20 @@ pub struct LanguagesOffered {
 
 /// Who enters the OPAC and what they do there, as the library chose
 /// (docs/specs/opac/closed-catalog.md).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says whether the library offers one thing, and any mix of them is valid"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PortalOffers {
     /// Whether anyone reads the catalog, or only who signed in (item 1).
     pub public_catalog: bool,
     /// Whether patrons have accounts (item 9).
     pub accounts: bool,
+    /// Whether they renew their loans there (docs/specs/opac/patron-account.md, item 20a).
+    pub renewals: bool,
+    /// Whether they place holds there (item 23d of the same).
+    pub holds: bool,
 }
 
 impl Default for PortalOffers {
@@ -692,6 +702,8 @@ impl Default for PortalOffers {
         Self {
             public_catalog: true,
             accounts: true,
+            renewals: true,
+            holds: true,
         }
     }
 }
@@ -1611,6 +1623,14 @@ impl OpacResults<'_> {
         !self.query.is_empty() || !self.chips.is_empty() || self.total > 0
     }
 
+    /// The address of the search as a feed (docs/specs/opac/search-feed.md, item 1); a
+    /// browse of headings has none.
+    #[must_use]
+    pub fn feed(&self) -> Option<String> {
+        (self.searched() && self.headings.is_none())
+            .then(|| SearchFeed::address_of(&self.page_base))
+    }
+
     /// How many records matched, as a sentence.
     #[must_use]
     pub fn count_text(&self) -> String {
@@ -2044,7 +2064,7 @@ mod tests {
             include_str!("../templates/opac_canvas_alone.html"),
             include_str!("../templates/opac_copy_pills.html"),
             include_str!("../templates/opac_record_covers.html"),
-            include_str!("../templates/opac_no_accounts.html"),
+            include_str!("../templates/opac_not_offered.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),

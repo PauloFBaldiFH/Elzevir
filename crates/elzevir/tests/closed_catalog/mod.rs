@@ -202,3 +202,75 @@ fn an_opac_without_accounts_offers_none_and_ends_the_open_ones() {
     let (staff, _) = running_server::sign_in(address, "ana", "synthetic-password");
     assert!(request(address, "GET", "/record/2", &staff, "").contains(MIXED));
 }
+
+/// The patron's token of the API.
+fn token(address: SocketAddr) -> String {
+    let issued = request(
+        address,
+        "POST",
+        "/api/v1/patron/tokens",
+        "Content-Type: application/json\r\n",
+        "{\"card\":\"000001\",\"password\":\"leitura-segura\"}",
+    );
+    format!(
+        "Authorization: Bearer {}\r\n",
+        between(&issued, "\"token\":\"", '"')
+    )
+}
+
+/// docs/specs/opac/patron-account.md, items 20a and 23d.
+#[test]
+fn a_library_that_renews_and_takes_holds_at_the_desk_offers_neither_online() {
+    let data = tempfile::tempdir().unwrap();
+    library_with_people(data.path());
+    let (server, address) = start(data.path());
+    let record = request(address, "GET", "/record/2", "", "");
+    assert!(record.contains("/conta/reservar/2"), "{record}");
+    drop(server);
+
+    choose(data.path(), ChoiceKey::HoldRequests, false);
+    choose(data.path(), ChoiceKey::Renewals, false);
+    let (_server, address) = start(data.path());
+    let patron = signed_in(address, "000001");
+    for path in ["/record/2", "/search?q=anais"] {
+        let page = request(address, "GET", path, &patron, "");
+        assert!(!page.contains("/conta/reservar"), "{path}: {page}");
+    }
+    for path in ["/conta/reservar/2", "/conta/reservar?registro=2"] {
+        let page = request(address, "GET", path, &patron, "");
+        assert!(page.starts_with("HTTP/1.0 404 "), "{path}: {page}");
+        assert!(page.contains("takes holds at the desk only"), "{page}");
+    }
+    let account = request(address, "GET", "/conta", &patron, "");
+    let csrf = between(&account, "name=\"csrf\" value=\"", '"');
+    let form = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
+    // A renewal sent from a page open since before the choice changes nothing.
+    let sent = request(
+        address,
+        "POST",
+        "/conta/renovar",
+        &form,
+        &format!("csrf={csrf}&barcode=VISIVEL-2"),
+    );
+    assert_eq!(
+        header(&sent, "location"),
+        Some("/conta?recusa=not_offered#loans-title")
+    );
+    let told = request(address, "GET", "/conta?recusa=not_offered", &patron, "");
+    assert!(told.contains("renews loans at the desk only"), "{told}");
+
+    let bearer = token(address);
+    let json = format!("{bearer}Content-Type: application/json\r\n");
+    let hold = "{\"instance\":2,\"pickup\":1}";
+    for (path, body) in [
+        ("/api/v1/patron/holds", hold),
+        ("/api/v1/patron/loans/1/renewal", ""),
+    ] {
+        let answer = request(address, "POST", path, &json, body);
+        assert!(answer.starts_with("HTTP/1.0 409 "), "{path}: {answer}");
+        assert!(answer.contains("\"reason\":\"not_offered\""), "{answer}");
+    }
+    // The holds and loans are still read.
+    let holds = request(address, "GET", "/api/v1/patron/holds", &bearer, "");
+    assert!(holds.starts_with("HTTP/1.0 200 "), "{holds}");
+}

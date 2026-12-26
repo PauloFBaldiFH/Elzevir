@@ -306,7 +306,7 @@ pub(crate) fn suggested_record(
     }
     // One press names no day and shows no fee: with either, the form has the hold instead.
     let asks_more = days.start_required || days.end_required || record.fee.is_some();
-    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_more;
+    let open = state.takes_holds() && record.any_item && record.barcode.is_some() && !asks_more;
     let own = record.pickups.into_iter().find(|pickup| pickup.selected);
     Ok(Some(match own.filter(|_| open) {
         Some(pickup) => SuggestedRecord::MayHold(pickup),

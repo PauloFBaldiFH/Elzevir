@@ -348,6 +348,7 @@ impl Library {
             send: None,
             method: None,
             register: None,
+            terminal: None,
         }))
         .unwrap();
     }

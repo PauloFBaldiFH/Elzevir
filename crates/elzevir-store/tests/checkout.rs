@@ -953,6 +953,7 @@ fn pay_from(
             method: None,
             send: send.map(|name| SendId::parse(name).unwrap()),
             register: None,
+            terminal: None,
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Paid(done))) => Ok(done),

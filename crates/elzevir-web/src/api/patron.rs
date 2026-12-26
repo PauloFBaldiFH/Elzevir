@@ -625,6 +625,9 @@ pub(crate) async fn place_hold(
     let Some((_, patron)) = bearer(&state, &headers) else {
         return unauthorized();
     };
+    if !state.inner.i18n.portal().holds {
+        return refused("not_offered");
+    }
     let patron = patron.id;
     let Ok(Json(body)) = body else {
         return bad_request();
@@ -770,6 +773,9 @@ pub(crate) async fn renew(
     let Some((_, patron)) = bearer(&state, &headers) else {
         return unauthorized();
     };
+    if !state.inner.i18n.portal().renewals {
+        return refused("not_offered");
+    }
     let patron = patron.id;
     let Ok(item) = item.parse::<i64>().map(ItemId) else {
         return not_found();

@@ -1993,6 +1993,53 @@ fn the_migration_of_the_cash_registers_marks_what_is_named_cash_and_runs_again()
     assert!(cash(&connection).iter().all(|(_, is_cash)| !is_cash));
 }
 
+#[test]
+fn migration_398_gives_the_cash_register_to_who_took_the_money_and_runs_again() {
+    let before = CASH_CHOICES_VERSION - 1;
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'direcao', ''), (2, 'balcao', ''), (3, 'acervo', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'money_policy'), (2, 'receive_payments'), (3, 'cataloguing');
+             DELETE FROM staff_profiles;
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'money_policy'), (2, 'receive_payments');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, CASH_CHOICES_VERSION, false).unwrap();
+        for table in [
+            "SELECT group_concat(staff_id) FROM staff_permissions",
+            "SELECT group_concat(profile_id) FROM staff_profile_permissions",
+        ] {
+            for (permission, expected) in [
+                ("cash_sessions", "2"),
+                ("close_cash_of_others", "1"),
+                ("cash_registers", "1"),
+            ] {
+                let sql = format!("{table} WHERE permission = '{permission}'");
+                let holders: String = connection.query_row(&sql, [], |row| row.get(0)).unwrap();
+                assert_eq!(holders, expected, "{permission}");
+            }
+        }
+        // Nothing is chosen for the library.
+        let chosen: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM circulation_settings
+                  WHERE difference_closed_alone IS NOT NULL OR require_cash_session IS NOT NULL",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(chosen, 0);
+    }
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.

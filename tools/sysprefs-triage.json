@@ -2077,9 +2077,8 @@
       "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "numSearchRSSResults": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "A search cannot be followed by RSS. The card makes the catalog reach who is outside it, and a feed of a search belongs there."
+      "destino": "fixo",
+      "nota": "The feed of a search has the 50 titles last catalogued, as a new Koha (docs/specs/opac/search-feed.md, item 3). A program that reads feeds keeps what it has read, so a longer feed only weighs more."
     },
     "OAI-PMH": {
       "destino": "config",
@@ -2306,9 +2305,8 @@
       "nota": "`circulation.holds.patron_notes` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 7a), set under Administration."
     },
     "OPACHoldRequests": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Patrons place holds from their account, under the rules of the desk (patron-account.md, item 23). A library that takes holds only at the desk needs it off, so it becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.hold_requests` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23d), set under Administration > Policy choices."
     },
     "OPACHoldsHistory": {
       "destino": "fixo",
@@ -2463,9 +2461,8 @@
       "nota": "The reading history is shown to the patron who chose to keep it, and only to them (patron-account.md, items 54 to 58). The consent of each person decides, in place of one switch for everyone."
     },
     "OpacRenewalAllowed": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Patrons renew from their account, under the rules of the desk (patron-account.md, item 18). A library that wants to see the book before renewing needs it off, so it becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.renewals` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 20a), set under Administration > Policy choices."
     },
     "OpacRenewalBranch": {
       "destino": "planejada",

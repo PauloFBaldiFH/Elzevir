@@ -599,9 +599,9 @@ pub enum Impact {
         /// How many have none.
         others: u64,
     },
-    /// An OPAC without accounts: the patrons who can sign in now and could not any longer
-    /// (docs/specs/opac/closed-catalog.md, item 11).
-    AccountsWithoutOpac {
+    /// Ending the accounts of the OPAC, or the renewals or the holds in them: the patrons who
+    /// can sign in now and would lose it (docs/specs/opac/closed-catalog.md, item 11).
+    PatronsWithPassword {
         /// How many patrons.
         patrons: u64,
     },
@@ -757,6 +757,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
         ChoiceKey::PublicCatalog => boolean(policies.opac.public_catalog()),
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
+        ChoiceKey::Renewals => boolean(policies.opac.renewals()),
+        ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),

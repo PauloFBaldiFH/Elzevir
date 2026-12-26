@@ -13,6 +13,7 @@ use elzevir_domain::policy::Source;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 
 /// Most debits one payment may name.
 pub const MAX_LINES_PER_PAYMENT: usize = 200;
@@ -37,6 +38,20 @@ impl SendId {
     pub fn parse(text: &str) -> Option<Self> {
         let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
         (text.len() == SEND_ID_LENGTH && text.bytes().all(hex)).then(|| Self(text.to_owned()))
+    }
+
+    /// The name of a payment a terminal sends, from the `parts` that tell it from any other,
+    /// so that the same message sent again after a dropped connection is recognized
+    /// (docs/specs/circulation/sip2.md, item 32).
+    #[must_use]
+    pub fn of_terminal(parts: &[&str]) -> Self {
+        let mut hash = Sha256::new();
+        for part in parts {
+            // The length keeps `ab`, `c` apart from `a`, `bc`.
+            hash.update(part.len().to_be_bytes());
+            hash.update(part.as_bytes());
+        }
+        Self(format!("{:x}", hash.finalize()))
     }
 
     /// The name as text.
@@ -87,6 +102,33 @@ pub struct PaymentRequest {
     /// of a day of Koha.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub send: Option<SendId>,
+    /// The self-check terminal the payment was made at; none at the desk (item 56).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<AtTerminal>,
+}
+
+/// What a payment made at a self-check terminal has of its own (account.md, item 56).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AtTerminal {
+    /// How the patron paid, as the terminal tells it: `00` is cash.
+    pub paid_by: String,
+    /// Whether what is over after every charge stays as the patron's credit; otherwise a
+    /// payment of more than the patron's balance is refused.
+    pub keeps_excess: bool,
+}
+
+impl AtTerminal {
+    /// The method of the payment, as Koha names it: `SIP00`.
+    #[must_use]
+    pub fn method(&self) -> String {
+        format!("SIP{}", self.paid_by)
+    }
+
+    /// Whether it was paid in cash (docs/specs/circulation/cash-register.md, item 24).
+    #[must_use]
+    pub fn is_cash(&self) -> bool {
+        self.paid_by == "00"
+    }
 }
 
 /// A line already recorded from the same form (account.md, item 37).

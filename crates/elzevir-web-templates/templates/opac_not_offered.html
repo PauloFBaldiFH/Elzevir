@@ -1,0 +1,15 @@
+{# What the library does not offer on its OPAC (docs/specs/opac/closed-catalog.md, item 10; patron-account.md, item 23d). #}
+{% extends "base.html" %}
+{% block title %}{% match what %}{% when NotOffered::Accounts %}{{ t.get("opac-no-accounts-title") }}{% when NotOffered::Holds %}{{ t.get("opac-no-holds-title") }}{% endmatch %}{% endblock %}
+{% block content %}
+{% match what %}
+{% when NotOffered::Accounts %}
+<h1>{{ t.get("opac-no-accounts-title") }}</h1>
+{% if !t.portal().public_catalog %}<p>{{ t.get("opac-no-accounts-closed") }}</p>{% else %}<p>{{ t.get("opac-no-accounts-text") }}</p>
+<p><a href="/">{{ t.get("opac-not-found-back") }}</a></p>{% endif %}
+{% when NotOffered::Holds %}
+<h1>{{ t.get("opac-no-holds-title") }}</h1>
+<p>{{ t.get("opac-no-holds-text") }}</p>
+<p><a href="/">{{ t.get("opac-not-found-back") }}</a></p>
+{% endmatch %}
+{% endblock %}

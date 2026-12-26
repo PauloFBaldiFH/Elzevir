@@ -83,7 +83,12 @@ async fn search(state: &AppState, pairs: &[(String, String)], side: Side) -> Res
         return crate::opac::unavailable();
     };
     let translated = koha_search(pairs, &places, side == Side::Staff);
+    // Koha's feeds, RSS and Atom, go on as Elzevir's (search-feed.md, item 9).
+    let followed = pairs
+        .iter()
+        .any(|(name, value)| name == "format" && matches!(value.as_str(), "rss" | "rss2" | "atom"));
     let path = match side {
+        Side::Public if followed => crate::search_feed::ADDRESS,
         Side::Public => crate::facets::OPAC_SEARCH,
         Side::Staff => crate::facets::STAFF_LISTING,
     };

@@ -285,8 +285,13 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("patrons", patrons), ("others", others)];
             return t.get_numbers("choice-preview-catalog-closes", &numbers);
         }
-        Impact::AccountsWithoutOpac { patrons } => {
-            return t.get_numbers("choice-preview-accounts-end", &[("patrons", patrons)]);
+        Impact::PatronsWithPassword { patrons } => {
+            let key = match choice {
+                ChoiceKey::Renewals => "choice-preview-renewals-at-desk",
+                ChoiceKey::HoldRequests => "choice-preview-holds-at-desk",
+                _ => "choice-preview-accounts-end",
+            };
+            return t.get_numbers(key, &[("patrons", patrons)]);
         }
         Impact::PatronsToMove { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
@@ -453,6 +458,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::Maintenance => rows.opac.maintenance.is_some(),
         ChoiceKey::PublicCatalog => rows.opac.public_catalog.is_some(),
         ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
+        ChoiceKey::Renewals => rows.opac.renewals.is_some(),
+        ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),

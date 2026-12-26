@@ -190,6 +190,7 @@ impl Library {
                 desk: self.annex,
                 at: at(),
                 register: None,
+                terminal: None,
             })),
         )
     }
