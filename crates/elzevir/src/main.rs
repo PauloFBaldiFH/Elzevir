@@ -54,6 +54,7 @@ mod koha_baskets_cli;
 mod koha_budgets_cli;
 mod koha_card_batches_cli;
 mod koha_card_layouts_cli;
+mod koha_cash_cli;
 mod koha_codes;
 mod koha_contents_cli;
 mod koha_covers_cli;

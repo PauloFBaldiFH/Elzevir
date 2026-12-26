@@ -32,6 +32,7 @@ mod budgets;
 mod calendar;
 mod card_batches;
 mod card_layouts;
+mod cash;
 mod circulation;
 mod contents;
 mod contents_html;
@@ -113,6 +114,9 @@ pub use order_lines::{
     OrderLinesRead,
 };
 
+pub use cash::{
+    CASH_UPS_PER_COMMAND, KohaCash, KohaCashMigrated, KohaCashPlace, KohaCashRegister, KohaCashUp,
+};
 pub use circulation::{
     CIRCULATION_PER_COMMAND, CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated,
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
@@ -466,6 +470,9 @@ pub struct KohaBatch {
     /// The methods payments are received in, by name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub payment_methods: Vec<String>,
+    /// Those of them that are cash.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cash_methods: Vec<String>,
     /// Patrons to add.
     pub patrons: Vec<KohaPatron>,
 }
@@ -601,6 +608,10 @@ pub struct KohaPlan {
     /// The payment methods, the `PAYMENT_TYPE` authorised values (koha-circulation.md,
     /// item 10a).
     pub payment_methods: Vec<String>,
+    /// Those Koha treats as cash.
+    pub cash_methods: Vec<String>,
+    /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
+    pub cash: KohaCash,
     /// Comments of restrictions longer than a reason may be, cut.
     pub cut_comments: usize,
     /// Passwords in a format older than bcrypt, not brought.
@@ -861,6 +872,7 @@ impl KohaPlan {
             categories: self.categories.clone(),
             restriction_types: self.restriction_types.clone(),
             payment_methods: self.payment_methods.clone(),
+            cash_methods: self.cash_methods.clone(),
             patrons: chunks.next().map(<[_]>::to_vec).unwrap_or_default(),
         }];
         batches.extend(chunks.map(|patrons| KohaBatch {
@@ -868,6 +880,7 @@ impl KohaPlan {
             categories: Vec::new(),
             restriction_types: Vec::new(),
             payment_methods: Vec::new(),
+            cash_methods: Vec::new(),
             patrons: patrons.to_vec(),
         }));
         batches
@@ -968,6 +981,8 @@ pub fn plan_with(
     local_uses::read(&tables.rows, zone, &mut plan);
     circulation_rules(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
+    // After the accounts and the staff, which it names.
+    cash::read(&tables.rows, zone, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);

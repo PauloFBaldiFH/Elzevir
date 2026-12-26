@@ -10,7 +10,7 @@ use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CashUseRow, CashUsesPage, I18n};
 
 use super::words::{by_at, difference};
-use super::{counted, failed, opened, register, use_of, with};
+use super::{counted, failed, opened, register, stored_moment, use_of, with};
 use crate::circulation::money;
 use crate::patron_trail::TrailQuery;
 use crate::{AppState, render};
@@ -73,8 +73,13 @@ fn row(t: &I18n, one: &CashUse) -> CashUseRow {
     CashUseRow {
         href: use_of::address(one.id),
         number: one.id.0,
-        opened: by_at(t, "cash-by-at", &one.opened),
+        opened: if one.never_counted() {
+            stored_moment(t, &one.opened.at)
+        } else {
+            by_at(t, "cash-by-at", &one.opened)
+        },
         state: match (&one.closed, one.state) {
+            (Some(closed), _) if one.never_counted() => by_at(t, "cash-koha-closed", closed),
             (Some(closed), _) => by_at(t, "cash-session-closed", closed),
             (None, SessionState::Open) => t.get("cash-session-open"),
             (None, _) => t.get("cash-session-counted"),

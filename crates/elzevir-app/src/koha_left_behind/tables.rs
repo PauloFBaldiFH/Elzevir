@@ -125,8 +125,6 @@ topics! {
         StockRotation,
         /// Collections that travel between branches.
         RotatingCollections,
-        /// Cash registers.
-        CashRegisters,
         /// Kinds of charge and of credit the library made.
         ChargeTypes,
         /// Lists of patrons.
@@ -337,6 +335,8 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "creator_batches"
         | "creator_images"
         | "creator_layouts"
+        | "cash_register_actions"
+        | "cash_registers"
         | "creator_templates"
         | "currency"
         | "discharges"
@@ -435,7 +435,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         // Details of a subject whose own table is counted below.
         "account_credit_types_branches"
         | "account_debit_types_branches"
-        | "cash_register_actions"
         | "club_enrollment_fields"
         | "club_enrollments"
         | "club_fields"
@@ -537,7 +536,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "preservation_processings" | "preservation_trains" => counted(Topic::Preservation),
         "stockrotationrotas" => counted(Topic::StockRotation),
         "collections" => counted(Topic::RotatingCollections),
-        "cash_registers" => counted(Topic::CashRegisters),
         "patron_lists" => counted(Topic::PatronLists),
         "messages" => counted(Topic::PatronMessages),
         "tags_all" => counted(Topic::Tags),

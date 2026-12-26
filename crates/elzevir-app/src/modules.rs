@@ -5,7 +5,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use elzevir_data::module::{MODULES, Module};
+use elzevir_data::module::MODULES;
+pub use elzevir_data::module::Module;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::StaffId;

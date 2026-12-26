@@ -88,8 +88,8 @@ pub(crate) fn apply(
     for name in &batch.payment_methods {
         done.payment_methods += connection
             .execute(
-                "INSERT OR IGNORE INTO patron_payment_methods (name) VALUES (?1)",
-                [name],
+                "INSERT OR IGNORE INTO patron_payment_methods (name, is_cash) VALUES (?1, ?2)",
+                params![name, batch.cash_methods.contains(name)],
             )
             .map_err(StoreError::from)?;
     }
