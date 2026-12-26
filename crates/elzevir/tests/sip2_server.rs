@@ -10,6 +10,7 @@
 )]
 
 mod oracle;
+mod sip2_holds;
 mod sip2_payments;
 mod sip2_renew_all;
 
@@ -278,7 +279,7 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
     let greeting = "BHBRL|BV0|AFGreetings from Elzevir. |";
     let expected = [
         "941".to_owned(),
-        format!("98YYYYNN100005{NOW}2.00AOCentral|BXYYYNYYYYYYYNNNYY|"),
+        format!("98YYYYNN100005{NOW}2.00AOCentral|BXYYYYYYYYYYYNYYYY|"),
         // Koha joins the first name and the surname with a space, even without a first name.
         format!("24              001{NOW}AE Leitora|AA000001|BLY|CQY|{greeting}AOCentral|"),
         format!("121NNY{NOW}AOCentral|AA000001|AB1001|AJObra|AH20261210    235900|"),

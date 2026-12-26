@@ -19,15 +19,16 @@ mod items;
 
 pub use items::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse,
-    EndSessionResponse, FeePaidResponse, ItemInformationResponse, KnownItem, RenewAllResponse,
-    RenewRefused, RenewResponse, Renewed, RenewedAll,
+    EndSessionResponse, FeePaidResponse, HeldItem, HoldResponse, ItemInformationResponse,
+    ItemStatusUpdateResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse, Renewed,
+    RenewedAll,
 };
 
 /// The messages the Elzevir answers, in the order of the `BX` field: patron status,
 /// checkout, checkin, block patron, ACS status, resend, login, patron information, end
 /// patron session, fee paid, item information, item status update, patron enable,
 /// hold, renew, renew all (spec item 13).
-pub const SUPPORTED_MESSAGES: &str = "YYYNYYYYYYYNNNYY";
+pub const SUPPORTED_MESSAGES: &str = "YYYYYYYYYYYNYYYY";
 
 /// The screen message of a card nobody has.
 const INVALID_CARD: &str = "Invalid cardnumber";
@@ -57,6 +58,12 @@ pub enum Response {
     RenewAll(RenewAllResponse),
     /// `38`.
     FeePaid(FeePaidResponse),
+    /// `16`.
+    Hold(HoldResponse),
+    /// `26`.
+    PatronEnable(PatronEnableResponse),
+    /// `20`.
+    ItemStatusUpdate(ItemStatusUpdateResponse),
     /// `36`.
     EndPatronSession(EndSessionResponse),
 }
@@ -78,6 +85,9 @@ impl Response {
             Self::Renew(renew) => renew.encode(),
             Self::RenewAll(all) => all.encode(),
             Self::FeePaid(paid) => paid.encode(),
+            Self::Hold(hold) => hold.encode(),
+            Self::PatronEnable(enable) => enable.encode(),
+            Self::ItemStatusUpdate(update) => update.encode(),
             Self::EndPatronSession(end) => end.encode(),
         }
     }
@@ -298,6 +308,53 @@ impl PatronStatusResponse {
         }
         writer
             .maybe(SCREEN_MESSAGE, patron.screen_message().as_deref())
+            .maybe(PRINT_LINE, patron.print_line.as_deref())
+            .field(INSTITUTION_ID, &self.institution)
+            .finish()
+    }
+}
+
+/// `26`: a patron after the terminal asked to let them borrow again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronEnableResponse {
+    /// Now, in the library's time zone.
+    pub now: DateTime,
+    /// The institution of the terminal.
+    pub institution: String,
+    /// The card the terminal sent.
+    pub patron_id: String,
+    /// The patron, with whether the password sent is right; `None` when nobody has the card.
+    pub patron: Option<KnownPatron>,
+}
+
+impl PatronEnableResponse {
+    /// Koha: `C4::SIP::Sip::MsgType::handle_patron_enable`.
+    fn encode(&self) -> String {
+        let mut writer = Writer::new("26");
+        let Some(patron) = &self.patron else {
+            PatronFlags::UNKNOWN.write(&mut writer);
+            return writer
+                .fixed("000")
+                .timestamp(self.now)
+                .field(PATRON_ID, &self.patron_id)
+                .field(PERSONAL_NAME, "")
+                .field(VALID_PATRON, "N")
+                .field(VALID_PATRON_PASSWORD, "N")
+                .field(INSTITUTION_ID, &self.institution)
+                .finish();
+        };
+        patron.flags.write(&mut writer);
+        writer
+            .fixed(&patron.language)
+            .timestamp(self.now)
+            .field(PATRON_ID, &patron.id)
+            .field(PERSONAL_NAME, &patron.name);
+        if let Some(ok) = patron.password_ok {
+            writer.yes_no_field(VALID_PATRON_PASSWORD, ok);
+        }
+        writer
+            .field(VALID_PATRON, "Y")
+            .maybe(SCREEN_MESSAGE, patron.screen_message.as_deref())
             .maybe(PRINT_LINE, patron.print_line.as_deref())
             .field(INSTITUTION_ID, &self.institution)
             .finish()

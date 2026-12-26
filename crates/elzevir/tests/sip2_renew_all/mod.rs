@@ -385,7 +385,7 @@ fn only_a_terminal_on_version_2_renews_all() {
     let all = format!("65{NOW}AOCentral|AA000001|");
     let (answers, events) = converse(&setup, &[LOGIN, "9900301.00", &all, "9900302.00", &all]);
     assert_eq!(answers[2], "96");
-    assert!(answers[3].ends_with("|BXYYYNYYYYYYYNNNYY|"), "{answers:?}");
+    assert!(answers[3].ends_with("|BXYYYYYYYYYYYNYYYY|"), "{answers:?}");
     assert_eq!(answers[4], format!("66100000000{NOW}AOCentral|"));
     // The log names the message, never the card or the loans.
     assert_eq!(

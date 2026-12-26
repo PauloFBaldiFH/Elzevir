@@ -85,18 +85,31 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "AU",
       "database": "innopac",
       "encoding": "auto",
       "host": "library.deakin.edu.au",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Deakin University (Australia)",
       "port": 210,
       "published": "https://www.z-brary.com/d",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "Gatton",
+      "encoding": "auto",
+      "host": "z3950.spydus.com",
+      "kind": "z3950",
+      "name": "Lockyer Valley Libraries",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -193,6 +206,22 @@
       "name": "RMIT University",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "AU",
+      "database": "61rmit_inst",
+      "encoding": "auto",
+      "host": "ap01.alma.exlibrisgroup.com",
+      "kind": "z3950",
+      "name": "RMIT University (2)",
+      "port": 1921,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -732,6 +761,22 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CA",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "catalogue.londonpubliclibrary.ca",
+      "kind": "z3950",
+      "name": "London Public Library (Ont.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-12-25",
       "country": "CA",
       "database": "01OCUL_MU",
@@ -868,15 +913,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "CH",
       "database": "41SLSP_ETH",
       "encoding": "auto",
       "host": "slsp-eth.alma.exlibrisgroup.com",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "ETH Zürich (SLSP)",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1167,6 +1209,22 @@
       "name": "CPK – Staré tisky / Old prints",
       "port": 9000,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "CZ",
+      "database": "mub01z",
+      "encoding": "auto",
+      "host": "aleph.muni.cz",
+      "kind": "z3950",
+      "name": "Masaryk University (Czech Rep.)",
+      "port": 9991,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -1485,6 +1543,22 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "ES",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "bibliotecaforal.bizkaia.net",
+      "kind": "z3950",
+      "name": "Biblioteca Foral de Bizkaia",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-30",
       "country": "ES",
       "database": "34BNE_INST",
@@ -1628,6 +1702,9 @@
       "encoding": "auto",
       "host": "carmin.sudoc.abes.fr",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Catalogue SUDOC (UNIMARC)",
       "port": 10646,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -1643,6 +1720,9 @@
       "encoding": "auto",
       "host": "carmin.sudoc.abes.fr",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "SUDOC (ABES, French union catalogue)",
       "port": 10646,
       "published": "https://www.z-brary.com/",
@@ -1888,15 +1968,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44ABE_INST",
       "encoding": "auto",
       "host": "abdn.alma.exlibrisgroup.com",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "University of Aberdeen",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -1915,6 +1992,22 @@
       "name": "University of Bradford (U.K.)",
       "port": 210,
       "published": "https://www.z-brary.com/u",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "PROD_TALIS",
+      "encoding": "auto",
+      "host": "194.81.203.21",
+      "kind": "z3950",
+      "name": "University of Brighton",
+      "port": 2121,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -1954,15 +2047,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "GB",
       "database": "44DUN_INST",
       "encoding": "auto",
       "host": "dundee.alma.exlibrisgroup.com",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "University of Dundee",
       "port": 1921,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2029,6 +2119,22 @@
       "name": "University of Oxford (Bodleian Libraries)",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "GB",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "vlsirsi.rdg.ac.uk",
+      "kind": "z3950",
+      "name": "University of Reading (U.K.)",
+      "port": 2200,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -2323,6 +2429,9 @@
       "encoding": "auto",
       "host": "parsifal.urbe.it",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Catalogo Parsifal (URBE)",
       "port": 2200,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -2852,6 +2961,9 @@
       "encoding": "auto",
       "host": "divit.library.itu.edu.tr",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Istanbul Teknik University",
       "port": 210,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -2909,15 +3021,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-30",
+      "checked": "2026-12-25",
       "country": "TW",
       "database": "INNOPAC",
       "encoding": "auto",
       "host": "innopac.lib.fcu.edu.tw",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Feng Chia University",
       "port": 210,
       "published": "https://github.com/PauloFBaldiFH/koha.nexus",
@@ -2927,15 +3036,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "TW",
       "database": "innopac",
       "encoding": "auto",
       "host": "library.lib.fju.edu.tw",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Fu Jen Catholic University (Taiwan)",
       "port": 210,
       "published": "https://www.z-brary.com/f",
@@ -2976,15 +3082,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "elibrary.mel.org",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Albion College (Mich.)",
       "port": 210,
       "published": "https://www.z-brary.com/",
@@ -3005,6 +3108,22 @@
       ],
       "name": "Alliant International University (Calif.)",
       "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "voyager",
+      "encoding": "auto",
+      "host": "phl.angelo.edu",
+      "kind": "z3950",
+      "name": "Angelo State University (Tex.)",
+      "port": 7090,
       "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
@@ -3069,6 +3188,22 @@
       "name": "Brigham Young University (Utah)",
       "port": 2200,
       "published": "https://www.z-brary.com/b",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "library.calexico.k12.ca.us",
+      "kind": "z3950",
+      "name": "CALEXICO Unified School District (California)",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -3169,15 +3304,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "www.hal.org",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Emory & Henry College (Va.)",
       "port": 210,
       "published": "https://www.z-brary.com/e",
@@ -3286,6 +3418,9 @@
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Library of Congress (United States Library of Congress (LOC))",
       "port": 210,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
@@ -3381,15 +3516,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "NAF",
       "encoding": "auto",
       "host": "lx2.loc.gov",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Library of Congress: Name Authority File",
       "port": 210,
       "published": "https://www.loc.gov/standards/z3950/lcserver.html",
@@ -3495,6 +3627,9 @@
       "encoding": "auto",
       "host": "mcpl.monroe.lib.in.us",
       "kind": "z3950",
+      "missed": [
+        "2026-12-25"
+      ],
       "name": "Monroe County Public Library (Ind.)",
       "port": 210,
       "published": "https://www.z-brary.com/m",
@@ -3519,15 +3654,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "www.more.lib.wi.us",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "MORE Consortium (Wisc.)",
       "port": 210,
       "published": "https://www.z-brary.com/m",
@@ -3679,6 +3811,22 @@
       "timeout_seconds": 10
     },
     {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "albert.rit.edu",
+      "kind": "z3950",
+      "name": "Rochester Institute of Technology (N.Y.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
       "checked": "2026-10-27",
       "country": "US",
       "database": "innopac",
@@ -3697,15 +3845,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "library.svsu.edu",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Saginaw Valley State University (Mich.)",
       "port": 210,
       "published": "https://www.z-brary.com/s",
@@ -3806,15 +3951,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "library.anselm.edu",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "St. Anselm College (N.H.)",
       "port": 210,
       "published": "https://www.z-brary.com/s",
@@ -3923,6 +4065,22 @@
       "added": "2026-12-25",
       "checked": "2026-12-25",
       "country": "US",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "bibliotech.memphis.edu",
+      "kind": "z3950",
+      "name": "University of Memphis (Tenn.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
       "database": "01UMN_INST",
       "encoding": "auto",
       "host": "na01.alma.exlibrisgroup.com",
@@ -3936,15 +4094,28 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "umiss.lib.olemiss.edu",
+      "kind": "z3950",
+      "name": "University of Mississippi",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "webcat.lib.unc.edu",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "University of North Carolina-Chapel Hill",
       "port": 210,
       "published": "https://www.z-brary.com/u",
@@ -3985,15 +4156,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "voyager",
       "encoding": "auto",
       "host": "voyager.usouthal.edu",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "University of South Alabama",
       "port": 7090,
       "published": "https://www.z-brary.com/u",
@@ -4028,6 +4196,22 @@
       "name": "University of Wisconsin - Madison",
       "port": 1921,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "country": "US",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "librarycatalog.vts.edu",
+      "kind": "z3950",
+      "name": "Virginia Theological Seminary",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -4098,15 +4282,12 @@
       "timeout_seconds": 10
     },
     {
-      "checked": "2026-10-27",
+      "checked": "2026-12-25",
       "country": "US",
       "database": "innopac",
       "encoding": "auto",
       "host": "newlibrary.wts.edu",
       "kind": "z3950",
-      "missed": [
-        "2026-12-25"
-      ],
       "name": "Westminster Theological Seminary (Pa.)",
       "port": 210,
       "published": "https://www.z-brary.com/w",
@@ -4164,6 +4345,36 @@
     {
       "added": "2026-12-25",
       "checked": "2026-12-25",
+      "database": "ACU",
+      "encoding": "auto",
+      "host": "vmvm.alc.org",
+      "kind": "z3950",
+      "name": "Abilene Christian University",
+      "port": 2200,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "brcc.louislibraries.org",
+      "kind": "z3950",
+      "name": "Baton Rouge Community College (La.)",
+      "port": 5805,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
       "database": "bcuc",
       "encoding": "auto",
       "host": "bcuc-z3950.auto-graphics.com",
@@ -4194,6 +4405,21 @@
     {
       "added": "2026-12-25",
       "checked": "2026-12-25",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "catalog.lioninc.org",
+      "kind": "z3950",
+      "name": "catalog.lioninc.org",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
       "database": "cwmars",
       "encoding": "auto",
       "host": "util.cwmars.org",
@@ -4216,6 +4442,66 @@
       "name": "Cornell University Library",
       "port": 2100,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "fletcher.louislibraries.org",
+      "kind": "z3950",
+      "name": "Fletcher Technical Community College (La.)",
+      "port": 8205,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "delta.louislibraries.org",
+      "kind": "z3950",
+      "name": "Louisiana Delta Community College",
+      "port": 8305,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "lsue.louislibraries.org",
+      "kind": "z3950",
+      "name": "Louisiana State University-Eunice",
+      "port": 7105,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "latech.louislibraries.org",
+      "kind": "z3950",
+      "name": "Louisiana Tech University",
+      "port": 6505,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -4299,6 +4585,21 @@
     {
       "added": "2026-12-25",
       "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "nsula.louislibraries.org",
+      "kind": "z3950",
+      "name": "Northwestern State University (La.)",
+      "port": 6605,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
       "database": "PAC",
       "encoding": "auto",
       "host": "polaris.odinlibrary.org",
@@ -4351,6 +4652,36 @@
       "name": "Santa Clara University",
       "port": 210,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "suno.louislibraries.org",
+      "kind": "z3950",
+      "name": "Southern University-New Orleans (La.)",
+      "port": 7705,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "sowela.louislibraries.org",
+      "kind": "z3950",
+      "name": "Sowela Technical Community College (La.)",
+      "port": 8105,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",
@@ -4419,6 +4750,36 @@
     {
       "added": "2026-12-25",
       "checked": "2026-12-25",
+      "database": "INNOPAC",
+      "encoding": "auto",
+      "host": "catalog.toledolibrary.org",
+      "kind": "z3950",
+      "name": "Toledo – Lucas County Public Library",
+      "port": 210,
+      "published": "https://kohasupport.com/resources/z3950/current_z3950_server_list/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "innopac",
+      "encoding": "auto",
+      "host": "opac.tulsalibrary.org",
+      "kind": "z3950",
+      "name": "Tulsa-City County Library (Okla.)",
+      "port": 210,
+      "published": "https://www.z-brary.com/",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
       "database": "fivecolleges",
       "encoding": "auto",
       "host": "z3950.folio.ebsco.com",
@@ -4441,6 +4802,21 @@
       "name": "Université de Moncton",
       "port": 2205,
       "published": "https://knowledge.exlibrisgroup.com/Alma/Content_Corner/Knowledge_Articles/Alma's_External_resources",
+      "records": "bibliographic",
+      "state": "listed",
+      "syntax": "usmarc",
+      "timeout_seconds": 10
+    },
+    {
+      "added": "2026-12-25",
+      "checked": "2026-12-25",
+      "database": "unicorn",
+      "encoding": "auto",
+      "host": "vmvm.alc.org",
+      "kind": "z3950",
+      "name": "vmvm.alc.org",
+      "port": 2200,
+      "published": "https://www.z-brary.com/",
       "records": "bibliographic",
       "state": "listed",
       "syntax": "usmarc",

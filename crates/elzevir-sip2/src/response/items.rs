@@ -8,10 +8,10 @@ use super::{CirculationStatus, Fee};
 use crate::channel::Version;
 use crate::codes::{
     ALERT_TYPE, CALL_NUMBER, COLLECTION_CODE, CURRENCY, CURRENT_LOCATION, DESTINATION_LOCATION,
-    DUE_DATE, FEE_AMOUNT, HOLD_PATRON_ID, HOLD_PATRON_NAME, HOLD_PICKUP_DATE, HOLD_QUEUE_LENGTH,
-    INSTITUTION_ID, ITEM_ID, ITEM_PROPERTIES, MEDIA_TYPE, OWNER, PATRON_ID, PERMANENT_LOCATION,
-    PRINT_LINE, RENEWED_ITEMS, SCREEN_MESSAGE, SORT_BIN, TITLE_ID, TRANSACTION_ID, UNRENEWED_ITEMS,
-    VALID_PATRON,
+    DUE_DATE, EXPIRATION_DATE, FEE_AMOUNT, HOLD_PATRON_ID, HOLD_PATRON_NAME, HOLD_PICKUP_DATE,
+    HOLD_QUEUE_LENGTH, INSTITUTION_ID, ITEM_ID, ITEM_PROPERTIES, MEDIA_TYPE, OWNER, PATRON_ID,
+    PERMANENT_LOCATION, PICKUP_LOCATION, PRINT_LINE, QUEUE_POSITION, RENEWED_ITEMS, SCREEN_MESSAGE,
+    SORT_BIN, TITLE_ID, TRANSACTION_ID, UNRENEWED_ITEMS, VALID_PATRON,
 };
 use crate::text::{Writer, day, timestamp};
 
@@ -453,6 +453,90 @@ impl RenewAllResponse {
             .maybe(SCREEN_MESSAGE, self.screen_message.as_deref())
             .maybe(PRINT_LINE, self.print_line.as_deref())
             .finish()
+    }
+}
+
+/// `16`: what became of a hold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldResponse {
+    /// Now, in the library's time zone.
+    pub now: DateTime,
+    /// Whether the item waits for the patron on the hold shelf.
+    pub available: bool,
+    /// The card the terminal sent.
+    pub patron_id: String,
+    /// The hold; `None` when nothing was done.
+    pub hold: Option<HeldItem>,
+    /// The institution of the terminal.
+    pub institution: String,
+    /// `AF`.
+    pub screen_message: Option<String>,
+}
+
+/// The item of a hold placed, changed or cancelled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldItem {
+    /// The last day the patron wants it, when they said.
+    pub expires: Option<Date>,
+    /// `BS`, as the terminal sent it.
+    pub pickup: Option<String>,
+    /// The barcode.
+    pub item_id: String,
+    /// The title.
+    pub title: String,
+}
+
+impl HoldResponse {
+    /// Koha: `C4::SIP::Sip::MsgType::handle_hold`, where `BR` is always `0`.
+    pub(super) fn encode(&self) -> String {
+        let mut writer = Writer::new("16");
+        writer
+            .fixed(if self.hold.is_some() { "1" } else { "0" })
+            .yes_no(self.available)
+            .timestamp(self.now)
+            .field(PATRON_ID, &self.patron_id);
+        if let Some(hold) = &self.hold {
+            writer
+                .maybe(EXPIRATION_DATE, hold.expires.map(day).as_deref())
+                .field(QUEUE_POSITION, "0")
+                .maybe(PICKUP_LOCATION, hold.pickup.as_deref())
+                .maybe(ITEM_ID, Some(&hold.item_id))
+                .maybe(TITLE_ID, Some(&hold.title));
+        }
+        writer
+            .field(INSTITUTION_ID, &self.institution)
+            .maybe(SCREEN_MESSAGE, self.screen_message.as_deref())
+            .finish()
+    }
+}
+
+/// `20`: the properties of an item came.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemStatusUpdateResponse {
+    /// Now, in the library's time zone.
+    pub now: DateTime,
+    /// The barcode the terminal sent.
+    pub item_id: String,
+    /// The title of the item; `None` when none has the barcode.
+    pub title: Option<String>,
+    /// `CH`, as the terminal sent it.
+    pub properties: Option<String>,
+}
+
+impl ItemStatusUpdateResponse {
+    /// Koha: `C4::SIP::Sip::MsgType::handle_item_status_update`.
+    pub(super) fn encode(&self) -> String {
+        let mut writer = Writer::new("20");
+        writer
+            .fixed(if self.title.is_some() { "1" } else { "0" })
+            .timestamp(self.now)
+            .field(ITEM_ID, &self.item_id);
+        if let Some(title) = &self.title {
+            writer
+                .field(TITLE_ID, title)
+                .maybe(ITEM_PROPERTIES, self.properties.as_deref());
+        }
+        writer.finish()
     }
 }
 
