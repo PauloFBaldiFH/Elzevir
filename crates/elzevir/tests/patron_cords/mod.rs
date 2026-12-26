@@ -8,6 +8,7 @@ use elzevir_app::loans::{CheckoutRequest, LoanDesk as _};
 use elzevir_app::patrons::PatronDesk as _;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
+use jiff::tz::TimeZone;
 use jiff::{ToSpan as _, Zoned};
 
 use super::*;
@@ -37,10 +38,24 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
     );
 }
 
+/// A time zone where it is about noon now. A loan on site is due at 23:59 of its day, so in
+/// the last minute of a day the card of one just lent no longer says "Due today".
+fn midday_zone() -> TimeZone {
+    let ahead = 12 - i32::from(Zoned::now().with_time_zone(TimeZone::UTC).hour());
+    // These names count the hours behind UTC.
+    TimeZone::get(&format!("Etc/GMT{:+}", -ahead)).unwrap()
+}
+
 /// `0001` lent ten days ago for a week, `0002` lent now and held for another fictional
 /// patron, `0003` on site; `0005` waits on the shelf for the patron.
 fn states(data: &Path, patron: i64) {
     several_loans(data, patron);
+    let zone = midday_zone();
+    std::fs::write(
+        data.join("elzevir.toml"),
+        format!("[library]\ntime_zone = \"{}\"\n", zone.iana_name().unwrap()),
+    )
+    .unwrap();
     set_rules(
         data,
         &[
@@ -67,7 +82,7 @@ fn states(data: &Path, patron: i64) {
     ) else {
         panic!("no second patron");
     };
-    let now = Zoned::now();
+    let now = Zoned::now().with_time_zone(zone);
     let ten_days_ago = now.checked_sub(10.days()).unwrap();
     for (barcode, on_site, at) in [
         ("0001", false, &ten_days_ago),
