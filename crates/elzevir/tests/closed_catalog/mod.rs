@@ -4,6 +4,7 @@
 
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionName,
 };
 use elzevir_app::commands::StaffCommand;
 use elzevir_app::staff::Permission;
@@ -15,13 +16,17 @@ const CATALOG: [&str; 3] = [EMPTIED, MIXED, "Novidades do farol"];
 const BROWSER: &str = "Accept: text/html,application/xhtml+xml\r\n";
 
 fn choose(data: &Path, choice: ChoiceKey, value: bool) {
+    choose_value(data, choice, ChoiceValue::Boolean(value));
+}
+
+fn choose_value(data: &Path, choice: ChoiceKey, value: ChoiceValue) {
     let store = open(data);
     let row_version = store.rows().unwrap().version(choice);
     submit(
         &store,
         WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
             choice: Choice(choice),
-            value: ChoiceValue::Boolean(value),
+            value,
             row_version,
             reason: None,
         }),
@@ -273,4 +278,81 @@ fn a_library_that_renews_and_takes_holds_at_the_desk_offers_neither_online() {
     // The holds and loans are still read.
     let holds = request(address, "GET", "/api/v1/patron/holds", &bearer, "");
     assert!(holds.starts_with("HTTP/1.0 200 "), "{holds}");
+}
+
+/// What the API answers to the pair, by its status.
+fn tried(address: SocketAddr, typed: &str, password: &str) -> String {
+    let answer = request(
+        address,
+        "POST",
+        "/api/v1/patron/tokens",
+        "Content-Type: application/json\r\n",
+        &format!("{{\"card\":\"{typed}\",\"password\":\"{password}\"}}"),
+    );
+    answer.split(' ').nth(1).unwrap().to_owned()
+}
+
+/// docs/specs/opac/patron-account.md, item 5a.
+#[test]
+fn an_email_or_an_id_number_signs_in_where_the_library_takes_it() {
+    const RIGHT: &str = "leitura-segura";
+    let data = tempfile::tempdir().unwrap();
+    library_with_people(data.path());
+    let store = open(data.path());
+    for card in ["000002", "000003"] {
+        patron(&store, card);
+    }
+    store.shutdown().unwrap();
+    let details = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    details
+        .execute_batch(
+            "UPDATE patrons SET email = 'Lia@Example.org', cpf = '52998224725'
+              WHERE cardnumber = '000001';
+             UPDATE patrons SET second_email = 'casa@example.org'
+              WHERE cardnumber IN ('000002', '000003');",
+        )
+        .unwrap();
+    drop(details);
+
+    // As the library has it, only the card number signs in.
+    let (server, address) = start(data.path());
+    for typed in ["lia@example.org", "529.982.247-25"] {
+        assert_eq!(tried(address, typed, RIGHT), "401", "{typed}");
+    }
+    assert_eq!(tried(address, "000001", RIGHT), "201");
+    drop(server);
+
+    let any = OptionName::declared("any").unwrap();
+    choose_value(data.path(), ChoiceKey::SignInWith, ChoiceValue::Option(any));
+    let (server, address) = start(data.path());
+    for typed in [
+        "000001",
+        " LIA@example.org",
+        "529.982.247-25",
+        "52998224725",
+    ] {
+        assert_eq!(tried(address, typed, RIGHT), "201", "{typed}");
+    }
+    // Two patrons have it, and nobody has the other: the same answer.
+    for typed in ["casa@example.org", "ninguem@example.org"] {
+        assert_eq!(tried(address, typed, RIGHT), "401", "{typed}");
+    }
+    let page = request(address, "GET", "/conta/entrar", "", "");
+    assert!(page.contains("Card number, e-mail or ID number"), "{page}");
+
+    // Three ways of writing the same patron are five tries, not fifteen, and the way not
+    // tried yet does not tell that the patron exists.
+    for typed in [
+        "lia@example.org",
+        "LIA@EXAMPLE.ORG",
+        "52998224725",
+        "529.982.247-25",
+        "000001",
+    ] {
+        assert_eq!(tried(address, typed, "errada-mesmo"), "401", "{typed}");
+    }
+    assert_eq!(tried(address, "000001", RIGHT), "429");
+    assert_eq!(tried(address, "lia@example.org", RIGHT), "401");
+    assert_eq!(tried(address, "ninguem@example.org", RIGHT), "401");
+    drop(server);
 }

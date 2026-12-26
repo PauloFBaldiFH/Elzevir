@@ -7,6 +7,62 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 
+/// What a patron types, with the password, to sign in on the OPAC
+/// (docs/specs/opac/patron-account.md, item 5a). The card number always works.
+///
+/// Koha: `OPACLoginLabelTextContent`, which only names the field: Koha takes the card number
+/// or the user name whatever it says. Patrons have no user name here.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SignInWith {
+    /// The card number only.
+    #[default]
+    CardNumber,
+    /// The card number or the e-mail address.
+    CardNumberOrEmail,
+    /// The card number or the ID number (CPF).
+    CardNumberOrIdNumber,
+    /// Any of the three.
+    Any,
+}
+
+impl SignInWith {
+    /// The name in the choice registry; Koha's for the first.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::CardNumber => "cardnumber",
+            Self::CardNumberOrEmail => "cardnumber_or_email",
+            Self::CardNumberOrIdNumber => "cardnumber_or_id_number",
+            Self::Any => "any",
+        }
+    }
+
+    /// The value of `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [
+            Self::CardNumber,
+            Self::CardNumberOrEmail,
+            Self::CardNumberOrIdNumber,
+            Self::Any,
+        ]
+        .into_iter()
+        .find(|with| with.name() == name)
+    }
+
+    /// Whether the e-mail address works.
+    #[must_use]
+    pub const fn email(self) -> bool {
+        matches!(self, Self::CardNumberOrEmail | Self::Any)
+    }
+
+    /// Whether the ID number works.
+    #[must_use]
+    pub const fn id_number(self) -> bool {
+        matches!(self, Self::CardNumberOrIdNumber | Self::Any)
+    }
+}
+
 /// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +83,8 @@ pub struct OpacRow {
     pub renewals: Option<bool>,
     /// `opac.account.hold_requests` (Koha: `OPACHoldRequests`).
     pub hold_requests: Option<bool>,
+    /// `opac.account.sign_in_with` (Koha: `OPACLoginLabelTextContent`).
+    pub sign_in_with: Option<SignInWith>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -42,6 +100,7 @@ impl OpacRow {
         patron_accounts: None,
         renewals: None,
         hold_requests: None,
+        sign_in_with: None,
         row_version: 0,
     };
 
@@ -94,6 +153,7 @@ pub struct OpacPolicy {
     patron_accounts: Resolved<bool>,
     renewals: Resolved<bool>,
     hold_requests: Resolved<bool>,
+    sign_in_with: Resolved<SignInWith>,
 }
 
 impl OpacPolicy {
@@ -124,6 +184,18 @@ impl OpacPolicy {
             patron_accounts: row.saved_or_koha(row.patron_accounts, ChoiceKey::PatronAccounts),
             renewals: row.saved_or_koha(row.renewals, ChoiceKey::Renewals),
             hold_requests: row.saved_or_koha(row.hold_requests, ChoiceKey::HoldRequests),
+            sign_in_with: match row.sign_in_with {
+                Some(value) => Resolved {
+                    value,
+                    source: Source::Institution {
+                        row_version: row.row_version,
+                    },
+                },
+                None => Resolved {
+                    value: SignInWith::CardNumber,
+                    source: Source::KohaDefault,
+                },
+            },
         }
     }
 
@@ -191,6 +263,13 @@ impl OpacPolicy {
     #[must_use]
     pub const fn hold_requests(&self) -> Resolved<bool> {
         self.hold_requests
+    }
+
+    /// What patrons type to sign in (Koha: `OPACLoginLabelTextContent`, the card number;
+    /// docs/specs/opac/patron-account.md, item 5a).
+    #[must_use]
+    pub const fn sign_in_with(&self) -> Resolved<SignInWith> {
+        self.sign_in_with
     }
 }
 

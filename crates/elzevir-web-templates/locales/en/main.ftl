@@ -447,6 +447,9 @@ opac-no-accounts-title = No accounts here
 opac-no-accounts-text = This library does not offer patron accounts on the internet. To see your loans, renew or place a hold, talk to the library.
 opac-no-accounts-closed = This library's catalog is not open to the public, and it does not offer patron accounts on the internet. Talk to the library.
 opac-login-card = Card number
+opac-login-card-or-email = Card number or e-mail
+opac-login-card-or-id-number = Card number or ID number
+opac-login-any = Card number, e-mail or ID number
 opac-login-password = Password
 opac-login-submit = Sign in
 opac-login-soon = Patron sign-in is coming soon.
@@ -3446,6 +3449,12 @@ choice-approve-details = Do the changes patrons make to their details apply at o
 choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+choice-sign-in-with = What do patrons type to sign in to the OPAC?
+choice-sign-in-with-search = opac, account, sign in, login, e-mail, ID number, card number, OPACLoginLabelTextContent
+choice-sign-in-with-cardnumber = The card number
+choice-sign-in-with-cardnumber_or_email = The card number or the e-mail
+choice-sign-in-with-cardnumber_or_id_number = The card number or the ID number
+choice-sign-in-with-any = The card number, the e-mail or the ID number
 choice-opac-renewals = Do patrons renew their loans in the OPAC?
 choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
 choice-opac-holds = Do patrons place holds in the OPAC?
@@ -3878,6 +3887,18 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] One patron has a password and would place holds at the desk only.
    *[other] { $patrons } patrons have a password and would place holds at the desk only.
 } The holds already placed stay, and patrons still see and cancel them.
+choice-preview-sign-in-email = { $own ->
+    [one] One patron has an e-mail of their own and could sign in with it.
+   *[other] { $own } patrons have an e-mail of their own and could sign in with it.
+} { $shared ->
+    [0] No patron shares an e-mail with another.
+    [one] One patron has only an e-mail that others have too, and goes on with the card number.
+   *[other] { $shared } patrons have only an e-mail that others have too, and go on with the card number.
+}
+choice-preview-sign-in-id-number = { $patrons ->
+    [one] One patron has an ID number and could sign in with it.
+   *[other] { $patrons } patrons have an ID number and could sign in with it.
+}
 choice-preview-catalog-closes = { $patrons ->
     [one] One patron has a password and would still read the catalog after signing in.
    *[other] { $patrons } patrons have a password and would still read the catalog after signing in.
@@ -7453,6 +7474,9 @@ opac-signed-in-hint = You are signed in to your patron account.
 opac-my-account = My account
 opac-sign-out = Sign out
 opac-login-invalid = Card number or password is wrong.
+opac-login-invalid-email = Card number, e-mail or password is wrong. After several attempts, wait 15 minutes.
+opac-login-invalid-id-number = Card number, ID number or password is wrong. After several attempts, wait 15 minutes.
+opac-login-invalid-any = Card number, e-mail, ID number or password is wrong. After several attempts, wait 15 minutes.
 opac-login-locked = Too many attempts; try again later.
 opac-login-unavailable = Sign-in is unavailable right now; try again shortly.
 opac-password-forgot = Forgot your password?

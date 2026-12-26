@@ -27,6 +27,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
@@ -602,6 +603,15 @@ pub enum Impact {
         /// How many have none.
         others: u64,
     },
+    /// Taking the e-mail or the ID number at the sign-in: the patrons it would serve
+    /// (docs/specs/opac/patron-account.md, item 5a).
+    MoreWaysToSignIn {
+        /// With e-mail: how many patrons have an address nobody else has, and how many only
+        /// addresses that others have too.
+        emails: Option<(u64, u64)>,
+        /// With ID number: how many patrons have one.
+        id_numbers: Option<u64>,
+    },
     /// Ending the accounts of the OPAC, or the renewals or the holds in them: the patrons who
     /// can sign in now and would lose it (docs/specs/opac/closed-catalog.md, item 11).
     PatronsWithPassword {
@@ -762,6 +772,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
+        ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),

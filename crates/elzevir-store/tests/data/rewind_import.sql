@@ -1,3 +1,5 @@
+-- Undo migration 406 (what patrons type to sign in: the column goes with
+-- `opac_account_settings`, below).
 -- Undo migration 405 (whose rules decide a loan).
 ALTER TABLE circulation_settings DROP COLUMN item_branch;
 ALTER TABLE circulation_settings DROP COLUMN loan_rules_of;
