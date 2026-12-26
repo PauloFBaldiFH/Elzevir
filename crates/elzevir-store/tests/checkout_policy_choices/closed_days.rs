@@ -14,7 +14,7 @@ use super::*;
 
 /// A library whose annex closes on Sundays, fining 0.50 a day after two days of grace,
 /// with 0001 lent at the annex on Thursday 2026-11-19, due on Thursday the 26th.
-fn lent(dir: &tempfile::TempDir) -> Library {
+pub(super) fn lent(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.item("0001", ItemStatus::default());
     library.rules(&[
@@ -77,7 +77,7 @@ fn a_day_closed_after_the_loan_is_not_counted() {
     assert_eq!(back.fine, Some(Money(150)));
 }
 
-fn fine(library: &Library) -> String {
+pub(super) fn fine(library: &Library) -> String {
     library.read::<String>("SELECT status || ' ' || amount FROM account_lines")
 }
 

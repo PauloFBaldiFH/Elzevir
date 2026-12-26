@@ -63,6 +63,9 @@ const CHANNELS: [(&str, &str); 7] = [
     ("harvest", "Harvest"),
 ];
 
+/// The levels an exception may be for, in the order `RuleScope` has them.
+const LEVELS: [(&str, &str); 2] = [("branch", "Branch"), ("patron_category", "PatronCategory")];
+
 /// One validated choice.
 pub(crate) struct Choice {
     key: String,
@@ -70,6 +73,8 @@ pub(crate) struct Choice {
     domain: &'static str,
     column: String,
     value: String,
+    /// The levels allowed an exception.
+    exceptions: Vec<&'static str>,
     koha_origin: Vec<String>,
     /// Fluent ID of the reason why Koha has no preference for it, when `koha_origin` is empty.
     no_koha_origin: Option<String>,
@@ -594,12 +599,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
     };
     let no_koha_origin = no_origin(value, &origin, job.is_some(), &at)?;
     let defaults = koha_defaults(&origin, inventory, &at)?;
-    // The exception by level is designed and off until R-03 (ADR 0021, item 5).
-    if !strings(value, "exceptions", &at)?.is_empty() {
-        return Err(format!(
-            "{JSON}: {at}: exceptions by level stay off until roadmap item R-03"
-        ));
-    }
+    let exceptions = levels(value, domain, &at)?;
     let mut consumers = strings(value, "consumers", &at)?
         .into_iter()
         .map(|channel| lookup(channel, "consumers", &at, &CHANNELS))
@@ -618,6 +618,7 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         domain,
         column: column.to_owned(),
         value: value_type(value, &at, &defaults)?,
+        exceptions,
         koha_origin: origin.into_iter().map(str::to_owned).collect(),
         koha_job: job,
         no_koha_origin,
@@ -632,6 +633,27 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         sensitivity: named(value, "sensitivity", &at, &SENSITIVITIES)?,
         consumers,
     })
+}
+
+/// The levels allowed an exception (ADR 0021, item 5), in the order of the levels. Only the
+/// circulation choices have a table of them.
+fn levels(value: &Value, domain: &str, at: &str) -> Result<Vec<&'static str>, String> {
+    let mut levels = strings(value, "exceptions", at)?
+        .into_iter()
+        .map(|level| lookup(level, "exceptions", at, &LEVELS))
+        .collect::<Result<Vec<_>, _>>()?;
+    let count = levels.len();
+    levels.sort_unstable();
+    levels.dedup();
+    if levels.len() != count {
+        return Err(format!("{JSON}: {at}: `exceptions` names each level once"));
+    }
+    if !levels.is_empty() && domain != "Circulation" {
+        return Err(format!(
+            "{JSON}: {at}: only a circulation choice may have exceptions by level"
+        ));
+    }
+    Ok(levels)
 }
 
 /// Reads and validates the registry; the choices come back sorted by key.
@@ -687,7 +709,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
          use crate::policy_choice::{{\n\
              Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment, Sensitivity, TextFormat,\n\
          }};\n\n\
-         /// No choice allows an exception by level before roadmap item R-03.\n\
+         /// The levels of a choice without exceptions, most of them.\n\
          const NO_EXCEPTION: &[RuleScope] = &[];\n"
     )
     .map_err(error)?;
@@ -715,12 +737,22 @@ fn constant(out: &mut String, choice: &Choice) -> std::fmt::Result {
         .map(|channel| format!("Channel::{channel}"))
         .collect::<Vec<_>>()
         .join(", ");
+    let exceptions = if choice.exceptions.is_empty() {
+        "NO_EXCEPTION".to_owned()
+    } else {
+        let levels: Vec<String> = choice
+            .exceptions
+            .iter()
+            .map(|level| format!("RuleScope::{level}"))
+            .collect();
+        format!("&[{}]", levels.join(", "))
+    };
     let [group, question, search_words] = &choice.fluent;
     writeln!(
         out,
         "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
          domain: ChoiceDomain::{}, column: {:?}, \
-         value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, koha_job: {:?}, no_koha_origin: {:?}, effect: {}, \
+         value: {}, exceptions: {exceptions}, koha_origin: &{:?}, koha_job: {:?}, no_koha_origin: {:?}, effect: {}, \
          moment: Moment::{}, group: {group:?}, question: {question:?}, \
          search_words: {search_words:?}, permission: ChoicePermission::{}, \
          sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
@@ -879,6 +911,18 @@ mod tests {
         assert!(source.contains("ChoiceType::Boolean { koha_default: false }"));
     }
 
+    #[test]
+    fn a_choice_names_the_levels_that_may_have_an_exception() {
+        let mut value = entry();
+        value["exceptions"] = json!(["patron_category", "branch"]);
+        let choices = read(&json!({ "choices": [value] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(
+            source.contains("exceptions: &[RuleScope::Branch, RuleScope::PatronCategory],"),
+            "{source}"
+        );
+    }
+
     /// A choice Koha keeps as an option of a script, with no preference to compare.
     #[test]
     fn a_choice_may_come_from_an_option_of_a_koha_job() {
@@ -913,7 +957,15 @@ mod tests {
             })
             .contains("Koha installs")
         );
-        assert!(refusal(|v| v["exceptions"] = json!(["branch"])).contains("R-03"));
+        assert!(refusal(|v| v["exceptions"] = json!(["policy"])).contains("expected one of"));
+        assert!(refusal(|v| v["exceptions"] = json!(["branch", "branch"])).contains("once"));
+        assert!(
+            refusal(|v| {
+                v["key"] = json!("catalog.due_date.return_before_expiry");
+                v["exceptions"] = json!(["branch"]);
+            })
+            .contains("only a circulation choice")
+        );
         assert!(refusal(|v| v["effect"] = json!({ "hidden": "later" })).contains("roadmap item"));
         assert!(refusal(|v| v["consumers"] = json!(["desk", "desk"])).contains("once"));
         assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));

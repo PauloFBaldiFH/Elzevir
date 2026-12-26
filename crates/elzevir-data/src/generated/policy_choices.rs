@@ -9,7 +9,7 @@ use crate::policy_choice::{
     Sensitivity, TextFormat,
 };
 
-/// No choice allows an exception by level before roadmap item R-03.
+/// The levels of a choice without exceptions, most of them.
 const NO_EXCEPTION: &[RuleScope] = &[];
 
 /// `catalog.bin.bin_auto_purge`.
@@ -631,7 +631,7 @@ const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::Boolean {
         koha_default: false,
     },
-    exceptions: NO_EXCEPTION,
+    exceptions: &[RuleScope::Branch],
     koha_origin: &["ChargeFinesOnClosedDays"],
     koha_job: None,
     no_koha_origin: None,
@@ -696,7 +696,7 @@ const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
         values: &["noFinesWhenClosed", "ignoreCalendar"],
         koha_default: "noFinesWhenClosed",
     },
-    exceptions: NO_EXCEPTION,
+    exceptions: &[RuleScope::Branch],
     koha_origin: &["finesCalendar"],
     koha_job: None,
     no_koha_origin: None,
@@ -809,7 +809,7 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
         values: &["noSuspensionsWhenClosed", "ignoreCalendar"],
         koha_default: "noSuspensionsWhenClosed",
     },
-    exceptions: NO_EXCEPTION,
+    exceptions: &[RuleScope::Branch],
     koha_origin: &["SuspensionsCalendar"],
     koha_job: None,
     no_koha_origin: None,
@@ -893,7 +893,7 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::MoneyLimit {
         koha_default_cents: Some(500),
     },
-    exceptions: NO_EXCEPTION,
+    exceptions: &[RuleScope::Branch, RuleScope::PatronCategory],
     koha_origin: &["noissuescharge"],
     koha_job: None,
     no_koha_origin: None,

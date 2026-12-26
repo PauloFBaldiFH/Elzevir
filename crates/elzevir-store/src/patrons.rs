@@ -446,6 +446,7 @@ fn delete_category(
         .query_row(
             "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
                   + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
+                  + (SELECT count(*) FROM circulation_exceptions WHERE category_id = ?1)
                   + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                   + (SELECT count(*) FROM due_notice_preferences
                      WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))

@@ -17,7 +17,7 @@ use elzevir_domain::checkout::{
     Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany, TooYoung,
 };
 use elzevir_domain::circulation_rules::RuleScopeKey;
-use elzevir_domain::policy::Source;
+use elzevir_domain::policy::{PolicyLevel, Source};
 use elzevir_domain::previous_loan::PreviousLoan;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -209,7 +209,7 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         ),
         Impossible::Debt(owed) => line(
             owed_text(t, "checkout-impossible-debt", owed),
-            debt_source(t, owed, None),
+            debt_source(t, owed, None, sources),
             next_for_debt(t, "loan-next-pay", owed, sources),
         ),
         Impossible::TooMany(too_many) => line(
@@ -590,7 +590,7 @@ fn debt_to_confirm(
     };
     line(
         owed_text(t, fact, owed),
-        debt_source(t, owed, category),
+        debt_source(t, owed, category, sources),
         next_for_debt(t, own, owed, sources),
     )
 }
@@ -599,16 +599,45 @@ fn debt_to_confirm(
 pub(crate) fn debt_warning(t: &I18n, owed: &Owed, sources: &Sources<'_>) -> Explained {
     line(
         t.get_with("situation-debt-warning", "amount", &money(t, owed.owed)),
-        debt_source(t, owed, None),
+        debt_source(t, owed, None, sources),
         next_for_debt(t, "loan-next-pay", owed, sources),
+    )
+}
+
+/// Whether the limit that `owed` passed is an exception of a branch or a patron category,
+/// whose name its line gives.
+pub(crate) const fn names_a_level(owed: &Owed) -> bool {
+    matches!(
+        owed.passed,
+        Passed::Library {
+            origin: Source::Exception { .. },
+            ..
+        }
     )
 }
 
 /// The source of what a debt passed: the library's limit, the patron category's limit
 /// (named by `category`, which only the guarantees' and the family debt have), or the rule
 /// that any debt asks to confirm.
-fn debt_source(t: &I18n, owed: &Owed, category: Option<&str>) -> String {
+fn debt_source(t: &I18n, owed: &Owed, category: Option<&str>, sources: &Sources<'_>) -> String {
     match owed.passed {
+        Passed::Library {
+            origin: Source::Exception { level, .. },
+            ..
+        } => {
+            let setting = Setting::Choice(ChoiceKey::CheckoutDebtLimit).name(t);
+            let (key, name) = match level {
+                PolicyLevel::Branch(id) => (
+                    "loan-source-exception-branch",
+                    sources.names.branch(t, Some(id)),
+                ),
+                PolicyLevel::Category(id) => (
+                    "loan-source-exception-category",
+                    sources.names.category(t, Some(id)),
+                ),
+            };
+            t.get_texts(key, &[("setting", &setting), ("name", &name)])
+        }
         Passed::Library { origin, .. } => {
             setting_source(t, Setting::Choice(ChoiceKey::CheckoutDebtLimit), origin)
         }
@@ -727,6 +756,8 @@ pub(crate) fn setting_source(t: &I18n, setting: Setting, origin: Source) -> Stri
             "loan-source-institution",
             &[("setting", &setting), ("version", &row_version.to_string())],
         ),
+        // `debt_source` names the branch or the category, for the choice that has them here.
+        Source::Exception { .. } => t.get_with("loan-source-exception", "setting", &setting),
     }
 }
 

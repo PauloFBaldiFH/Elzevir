@@ -251,8 +251,8 @@ async fn end(
 #[cfg(test)]
 mod tests {
     use elzevir_app::circulation_settings::{
-        ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError, Impact,
-        LoggedChange, Policies, PolicyRows,
+        ChoiceException, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+        CirculationSettingsError, Impact, LoggedChange, Policies, PolicyLevel, PolicyRows,
     };
     use elzevir_app::desk_exceptions::ExceptionReason;
     use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
@@ -311,6 +311,19 @@ mod tests {
             _: ChoiceKey,
             _: ChoiceValue,
             _: &jiff::Zoned,
+        ) -> Result<Option<Impact>, CirculationSettingsError> {
+            Self::unread()
+        }
+
+        fn exceptions(&self) -> Result<Vec<ChoiceException>, CirculationSettingsError> {
+            Self::unread()
+        }
+
+        fn exception_impact(
+            &self,
+            _: ChoiceKey,
+            _: PolicyLevel,
+            _: ChoiceValue,
         ) -> Result<Option<Impact>, CirculationSettingsError> {
             Self::unread()
         }

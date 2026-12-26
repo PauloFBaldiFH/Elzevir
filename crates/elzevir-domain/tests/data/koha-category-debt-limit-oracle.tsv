@@ -1,0 +1,86 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/category_debt_limit.pl
+# category	preference	debt	answer
+null		0	inside
+null		200	inside
+null		201	inside
+null		500	inside
+null		501	inside
+null		2000	inside
+null		2001	inside
+null	0	0	inside
+null	0	200	inside
+null	0	201	inside
+null	0	500	inside
+null	0	501	inside
+null	0	2000	inside
+null	0	2001	inside
+null	5	0	inside
+null	5	200	inside
+null	5	201	inside
+null	5	500	inside
+null	5	501	over
+null	5	2000	over
+null	5	2001	over
+0		0	inside
+0		200	inside
+0		201	inside
+0		500	inside
+0		501	inside
+0		2000	inside
+0		2001	inside
+0	0	0	inside
+0	0	200	inside
+0	0	201	inside
+0	0	500	inside
+0	0	501	inside
+0	0	2000	inside
+0	0	2001	inside
+0	5	0	inside
+0	5	200	inside
+0	5	201	inside
+0	5	500	inside
+0	5	501	over
+0	5	2000	over
+0	5	2001	over
+2		0	inside
+2		200	inside
+2		201	over
+2		500	over
+2		501	over
+2		2000	over
+2		2001	over
+2	0	0	inside
+2	0	200	inside
+2	0	201	over
+2	0	500	over
+2	0	501	over
+2	0	2000	over
+2	0	2001	over
+2	5	0	inside
+2	5	200	inside
+2	5	201	over
+2	5	500	over
+2	5	501	over
+2	5	2000	over
+2	5	2001	over
+20		0	inside
+20		200	inside
+20		201	inside
+20		500	inside
+20		501	inside
+20		2000	inside
+20		2001	over
+20	0	0	inside
+20	0	200	inside
+20	0	201	inside
+20	0	500	inside
+20	0	501	inside
+20	0	2000	inside
+20	0	2001	over
+20	5	0	inside
+20	5	200	inside
+20	5	201	inside
+20	5	500	inside
+20	5	501	inside
+20	5	2000	inside
+20	5	2001	over

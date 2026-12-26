@@ -4,6 +4,7 @@
 //! with its value in force and its source, what saving the other value would touch, the
 //! last change with its undo, and the History.
 
+mod exceptions;
 mod from_file;
 
 use std::sync::Arc;
@@ -13,10 +14,10 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
-    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
-    MoneyLimit, OptionName, OptionSet, Policies, PolicyRows, choice_permission, in_force,
-    last_change, text_value,
+    Choice, ChoiceException, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    CirculationSettingsError, CirculationSettingsRefusal, CirculationSettingsStore, Impact,
+    LastChange, LoggedChange, MoneyLimit, OptionName, OptionSet, Policies, PolicyRows,
+    choice_permission, in_force, last_change, text_value,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
@@ -25,11 +26,13 @@ use elzevir_domain::policy::Source;
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
 use serde::Deserialize;
 
+use crate::circulation_rules::{Names, names};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+pub(crate) use exceptions::save as save_exception;
 pub(crate) use from_file::bring;
 
 const PAGE: &str = "/equipe/admin/escolhas";
@@ -180,6 +183,8 @@ pub(crate) fn source_text(
             "choice-source-institution",
             &[("value", &value), ("version", &row_version.to_string())],
         ),
+        // The page shows what the whole library has, never the value of one operation.
+        Source::Exception { .. } => t.get_with("choice-source-exception", "value", &value),
     }
 }
 
@@ -420,6 +425,10 @@ struct Shown {
     impacts: Vec<(ChoiceKey, ChoiceValue, Option<Impact>)>,
     /// What the person typed in the form previewed or refused, kept for them.
     typed: Option<Typed>,
+    /// The exceptions for branches and patron categories (item 109).
+    exceptions: Vec<ChoiceException>,
+    /// The same as `typed`, of the form of an exception.
+    tried: Option<exceptions::Tried>,
 }
 
 /// Most characters of an amount or a text typed that come back to the person.
@@ -474,6 +483,8 @@ async fn read(
             changes: store.changes()?,
             impacts,
             typed,
+            exceptions: store.exceptions()?,
+            tried: None,
         })
     };
     match tokio::task::spawn_blocking(read).await {
@@ -717,7 +728,21 @@ fn amount_field(t: &I18n, limit: MoneyLimit) -> String {
         .unwrap_or_default()
 }
 
-fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
+/// The button checked for `value`: `yes`, `no`, `no_limit`, `limit` or a value's name.
+const fn picked(value: &ChoiceValue) -> &'static str {
+    match value {
+        ChoiceValue::Boolean(true) => "yes",
+        ChoiceValue::Boolean(false) => "no",
+        ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
+        ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
+        ChoiceValue::Option(name) => name.0,
+        ChoiceValue::WholeNumber(_) => "number",
+        ChoiceValue::OptionSet(_) => "set",
+        ChoiceValue::Text(_) => "text",
+    }
+}
+
+fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     let info = choice.info();
     let resolved = in_force(&shown.policy, choice);
     let last = last_change(&shown.changes, choice).map(|last| last_text(t, choice, &last));
@@ -757,16 +782,8 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
             | ChoiceType::WholeNumber { .. }
             | ChoiceType::Text { .. } => Vec::new(),
         },
-        picked: match value {
-            ChoiceValue::Boolean(true) => "yes",
-            ChoiceValue::Boolean(false) => "no",
-            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
-            ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
-            ChoiceValue::Option(name) => name.0,
-            ChoiceValue::WholeNumber(_) => "number",
-            ChoiceValue::OptionSet(_) => "set",
-            ChoiceValue::Text(_) => "text",
-        },
+        picked: picked(&value),
+        exceptions: exceptions::shown(t, names, shown, (choice, resolved.value.clone())),
         checked: match value {
             ChoiceValue::OptionSet(set) => set.names(),
             _ => Vec::new(),
@@ -828,7 +845,7 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
 }
 
 /// Draws the page.
-fn page(
+async fn page(
     state: &AppState,
     session: &ActiveSession,
     shown: &Shown,
@@ -836,6 +853,9 @@ fn page(
     refused: Option<(StatusCode, String)>,
 ) -> Response {
     let t = &state.inner.i18n;
+    let Some(names) = names(state).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let mut groups: Vec<ChoiceGroupShown> = Vec::new();
     let mut group_keys: Vec<&str> = Vec::new();
     let there = |choice: &ChoiceKey| state.modules.has_choice(choice.info().key);
@@ -844,7 +864,7 @@ fn page(
         let one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),
             missing: missing(state, choice, &shown.policy),
-            ..choice_shown(t, shown, choice)
+            ..choice_shown(t, &names, shown, choice)
         };
         if let Some(existing) = group_keys
             .iter()
@@ -900,10 +920,12 @@ pub(crate) async fn form(
     let notice = match params.feito.as_deref() {
         Some("salvo") => Some(t.get("choices-saved")),
         Some("arquivo") => Some(t.get("choices-file-taken")),
+        Some("excecao") => Some(t.get("choices-exception-saved")),
+        Some("sem-excecao") => Some(t.get("choices-exception-removed")),
         Some("padrao") => Some(t.get("choices-reset-done")),
         _ => None,
     };
-    page(&state, &session, &shown, notice, None)
+    page(&state, &session, &shown, notice, None).await
 }
 
 /// The fields a choice's form posts.
@@ -1076,9 +1098,11 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
         CirculationSettingsRefusal::Stale => t.get("choices-error-stale"),
         CirculationSettingsRefusal::OtherRow(Choice(key))
         | CirculationSettingsRefusal::WrongType(Choice(key))
+        | CirculationSettingsRefusal::NoException(Choice(key))
         | CirculationSettingsRefusal::OtherPermission(Choice(key)) => {
             t.get_with("choices-error-value", "choice", &t.get(key.info().question))
         }
+        CirculationSettingsRefusal::ExceptionGone(_) => t.get("choices-error-exception-gone"),
         CirculationSettingsRefusal::NegativeAmount(Choice(key)) => t.get_with(
             "choices-error-amount",
             "choice",
@@ -1127,13 +1151,10 @@ async fn again(
     refused: Option<String>,
 ) -> Response {
     match read(store, typed(fields), crate::circulation::now(state)).await {
-        Ok(shown) => page(
-            state,
-            session,
-            &shown,
-            None,
-            refused.map(|message| (StatusCode::UNPROCESSABLE_ENTITY, message)),
-        ),
+        Ok(shown) => {
+            let refused = refused.map(|message| (StatusCode::UNPROCESSABLE_ENTITY, message));
+            Box::pin(page(state, session, &shown, None, refused)).await
+        }
         Err(response) => *response,
     }
 }
@@ -1164,7 +1185,9 @@ pub(crate) async fn save(
     let command = match command(&fields) {
         Ok(Asked::Change(command)) => command,
         // A preview saves nothing: the page comes back with the impact of the value typed.
-        Ok(Asked::Preview(..)) => return again(&state, &session, &store, &fields, None).await,
+        Ok(Asked::Preview(..)) => {
+            return Box::pin(again(&state, &session, &store, &fields, None)).await;
+        }
         Err(
             wrong @ (Unasked::Amount(choice) | Unasked::Number(choice) | Unasked::Networks(choice)),
         ) => {
@@ -1175,7 +1198,7 @@ pub(crate) async fn save(
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",
             };
             let message = t.get_with(key, "choice", &t.get(choice.info().question));
-            return again(&state, &session, &store, &fields, Some(message)).await;
+            return Box::pin(again(&state, &session, &store, &fields, Some(message))).await;
         }
         Err(Unasked::Malformed) => return StatusCode::BAD_REQUEST.into_response(),
     };
@@ -1207,7 +1230,7 @@ pub(crate) async fn save(
             } else {
                 fields
             };
-            again(&state, &session, &store, &fields, Some(message)).await
+            Box::pin(again(&state, &session, &store, &fields, Some(message))).await
         }
         Err(CirculationSettingsError::Busy | CirculationSettingsError::Unavailable(_)) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()

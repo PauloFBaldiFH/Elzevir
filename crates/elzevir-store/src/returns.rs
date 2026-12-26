@@ -334,6 +334,7 @@ fn suspend_late(
         calendar: &calendar,
         suspended_until: current,
     };
+    let policy = crate::policy_exceptions::at(connection, policy, Some(branch), Some(category))?;
     late_suspension(&late, &policy.suspension())
         .map(|made| suspend(connection, loan.patron, made, &request.at))
         .transpose()

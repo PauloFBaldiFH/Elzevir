@@ -17,6 +17,7 @@ use elzevir_app::trail::{
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::policy::PolicyLevel;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// The names of the branches where the page's operations were made, and of those its holds
@@ -73,6 +74,8 @@ pub(crate) struct Words<'a> {
     branches: BTreeMap<i64, String>,
     /// The periods of courses a line may name, by id.
     courses: BTreeMap<i64, String>,
+    /// The patron categories a line may name, by id.
+    categories: BTreeMap<i64, String>,
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
@@ -109,6 +112,7 @@ impl<'a> Words<'a> {
             statuses: Vec::new(),
             branches: BTreeMap::new(),
             courses: BTreeMap::new(),
+            categories: BTreeMap::new(),
             hold: None,
             batches: BTreeMap::new(),
         }
@@ -134,6 +138,11 @@ impl<'a> Words<'a> {
         Self { courses, ..self }
     }
 
+    /// The same words, naming these patron categories.
+    pub(crate) fn naming_categories(self, categories: BTreeMap<i64, String>) -> Self {
+        Self { categories, ..self }
+    }
+
     /// An entity's own sentences first, the patrons a line may name and the status names.
     pub(crate) fn of(
         t: &'a I18n,
@@ -148,6 +157,7 @@ impl<'a> Words<'a> {
             statuses,
             branches: BTreeMap::new(),
             courses: BTreeMap::new(),
+            categories: BTreeMap::new(),
             hold: None,
             batches: BTreeMap::new(),
         }
@@ -280,12 +290,8 @@ impl<'a> Words<'a> {
             | What::HoldPickup { .. }
             | What::Reach { .. }
             | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
-            What::Chose {
-                choices, reason, ..
-            } => {
-                let choices = crate::circulation_choices::said_all(t, &choices);
-                let line = said(&[("choices", &choices)]);
-                (with_reason(t, line, reason.as_deref()), Vec::new())
+            what @ (What::Chose { .. } | What::Excepted { .. }) => {
+                (self.of_choice(&what, said), Vec::new())
             }
             What::ChoseForCatalog(choice) => (
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
@@ -344,6 +350,47 @@ impl<'a> Words<'a> {
             self.t
                 .get_with("trail-branch-number", "number", &branch.to_string())
         })
+    }
+
+    /// The line of the choices saved, or of an exception of one, with its reason; `said`
+    /// puts the texts in the sentence of the command. Empty for any other line.
+    fn of_choice(&self, what: &What, said: impl Fn(&[(&str, &str)]) -> String) -> String {
+        let t = self.t;
+        match what {
+            What::Chose {
+                choices, reason, ..
+            } => {
+                let choices = crate::circulation_choices::said_all(t, choices);
+                with_reason(t, said(&[("choices", &choices)]), reason.as_deref())
+            }
+            What::Excepted {
+                choice,
+                level,
+                value,
+                reason,
+            } => {
+                let level = self.level(*level);
+                let choices = crate::circulation_choices::said_all(t, &[(*choice, value.clone())]);
+                let line = said(&[("level", &level), ("choices", &choices)]);
+                with_reason(t, line, reason.as_deref())
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// Whom an exception of a choice is for.
+    fn level(&self, level: PolicyLevel) -> String {
+        let (key, name) = match level {
+            PolicyLevel::Branch(id) => ("choice-level-branch", self.branch(id.0)),
+            PolicyLevel::Category(id) => (
+                "choice-level-category",
+                self.categories
+                    .get(&id.0)
+                    .cloned()
+                    .unwrap_or_else(|| id.0.to_string()),
+            ),
+        };
+        self.t.get_with(key, "name", &name)
     }
 
     /// A line about a place: a report branch given to an account or taken back, the session's

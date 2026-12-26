@@ -6,9 +6,11 @@
 //! The Item belongs to one branch and is at a second, the patron is of a third, the desk is a
 //! fourth and the loan was made at a fifth. Each has a value of its own for each rule.
 
+use elzevir_app::calendar::{CalendarAction, CalendarChange};
 use elzevir_app::circulation_rules::RuleBook as _;
 use elzevir_app::loan_simulator::{Answer, Borrower, Lent, Simulated, SimulatedLoan};
 
+use super::closed_days::closing;
 use super::hold_end::choose;
 use super::*;
 
@@ -133,7 +135,7 @@ impl Network {
     }
 
     /// Whether the loan passes the limit at the desk.
-    fn lend(&self, barcode: &str) -> Result<CheckedOut, CheckoutRefusal> {
+    pub(super) fn lend(&self, barcode: &str) -> Result<CheckedOut, CheckoutRefusal> {
         let request = CheckoutRequest {
             patron: self.library.patron,
             barcode: barcode.to_owned(),
@@ -240,13 +242,32 @@ impl Network {
         format!("{}\tline of {of}", whose((amount - FINE_CENTS) / 10, 0))
     }
 
+    /// Closes the Sundays of the branch at `place`.
+    pub(super) fn close_sundays(&self, place: &str) {
+        submit(
+            &self.library.store,
+            WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {
+                branch: self.at(place),
+                action: CalendarAction::CloseWeekday {
+                    weekday: 0,
+                    text: closing("Domingo"),
+                },
+            })),
+        )
+        .unwrap();
+    }
+
+    /// The return at the desk of the loan one day late.
+    pub(super) fn late_return(&self) -> CheckedIn {
+        self.lent("2026-11-11T23:59:00-03:00");
+        self.library
+            .give_back("0001", self.at("desk"), DAY)
+            .unwrap()
+    }
+
     /// The suspension of a return one day late at the desk, by the branch it came from.
     fn suspended(&self) -> &'static str {
-        self.lent("2026-11-11T23:59:00-03:00");
-        let done = self
-            .library
-            .give_back("0001", self.at("desk"), DAY)
-            .unwrap();
+        let done = self.late_return();
         self.write("DELETE FROM patron_restrictions");
         let days = (done.suspended_until.unwrap() - moment(DAY).date()).get_days();
         whose(days.into(), SUSPENSION_DAYS)

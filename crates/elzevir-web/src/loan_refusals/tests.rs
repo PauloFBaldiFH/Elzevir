@@ -499,6 +499,37 @@ fn other_refusals_keep_their_message() {
     );
 }
 
+/// A limit that is an exception says whose it is, by name (policy-choices.md, item 111).
+#[test]
+fn the_exception_that_decided_is_named() {
+    let t = I18n::english().unwrap();
+    for (level, said) in [
+        (
+            PolicyLevel::Branch(BranchId(1)),
+            "with the exception of branch Central.",
+        ),
+        (
+            PolicyLevel::Category(PatronCategoryId(2)),
+            "with the exception of patron category Students.",
+        ),
+    ] {
+        let origin = Source::Exception {
+            level,
+            row_version: 4,
+        };
+        let refusal =
+            CirculationRefusal::Checkout(CheckoutRefusal::Impossible(vec![Impossible::Debt(own(
+                750, 500, origin,
+            ))]));
+        let text = texts(&t, &refusal, true).concat();
+        assert!(text.contains(said), "{text}");
+        assert!(
+            text.contains("Above what debt can a patron not borrow?"),
+            "{text}"
+        );
+    }
+}
+
 /// The source shown is the one the operation was given, whatever it is: the library's saved
 /// choice at its version, with who changes it by account, or the `elzevir.toml` key. Nothing
 /// is resolved again for the line (ADR 0021, §3; checkout, item 26).

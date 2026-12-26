@@ -9,6 +9,7 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
@@ -33,6 +34,7 @@ use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::patron::EnrolmentRenewalBase;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
@@ -532,6 +534,19 @@ impl CirculationPolicies for ElzevirStore {
     fn circulation_policy(&self) -> Result<CirculationPolicy, CirculationDeskError> {
         self.readers()
             .read(|connection| circulation_policy(connection, &self.circulation))
+            .map_err(|e| CirculationDeskError::Unavailable(e.to_string()))
+    }
+
+    fn circulation_policy_for(
+        &self,
+        patron: PatronId,
+        desk: BranchId,
+    ) -> Result<CirculationPolicy, CirculationDeskError> {
+        self.readers()
+            .read(|connection| {
+                let policy = circulation_policy(connection, &self.circulation)?;
+                crate::policy_exceptions::for_patron(connection, &policy, patron, Some(desk))
+            })
             .map_err(|e| CirculationDeskError::Unavailable(e.to_string()))
     }
 }

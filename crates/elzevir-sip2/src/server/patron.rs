@@ -138,7 +138,10 @@ pub(crate) fn find(
     let holds = desk.loans.holds(id, today).map_err(|_| Unavailable)?;
     let expires = patron.fields.expires.unwrap_or(patron.fields.enrolled);
     let family = desk.loans.family_debt(id).map_err(|_| Unavailable)?;
-    let policy = desk.policy.circulation_policy().map_err(|_| Unavailable)?;
+    let policy = desk
+        .policy
+        .circulation_policy_for(id, session.terminal.unit)
+        .map_err(|_| Unavailable)?;
     let debt = policy.debt();
     let messages = if policy.terminal_tells_messages().value {
         messages_for(session, id, now)?

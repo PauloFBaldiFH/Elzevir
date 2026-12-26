@@ -159,7 +159,9 @@ For a choice, the value in force is the first that is set, in this order:
 The exception by level (F-03) exists in the design and is **off**: in
 evolution wave 1 no registry entry allows it and no table holds it. Card
 `R-03` turns it on, key by key, with its own narrow typed table per domain
-(branch and category optional, one value column, `row_version`).
+(branch and category optional, one value column, `row_version`): the table
+`circulation_exceptions`, for four choices so far
+([policy choices](../specs/operations/policy-choices.md), items 109 to 113).
 
 Two institutions on one server never inherit from each other; each has its
 own data directory and its own row. Copying a set of choices between them

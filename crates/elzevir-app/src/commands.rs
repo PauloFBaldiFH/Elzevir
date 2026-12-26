@@ -1505,7 +1505,10 @@ impl WriteCommand {
         use crate::circulation_settings::CirculationSettingsCommand as Settings;
         match self {
             Self::CirculationSettings(
-                Settings::Save { choice, .. } | Settings::Reset { choice, .. },
+                Settings::Save { choice, .. }
+                | Settings::Reset { choice, .. }
+                | Settings::SaveException { choice, .. }
+                | Settings::RemoveException { choice, .. },
             ) => Module::of_choice(choice.0.key()),
             _ => Module::of_command(self.kind()),
         }

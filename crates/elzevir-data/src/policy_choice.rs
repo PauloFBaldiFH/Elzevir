@@ -249,8 +249,8 @@ pub struct ChoiceInfo {
     pub column: &'static str,
     /// The type of the value, with Koha's default.
     pub value: ChoiceType,
-    /// The levels allowed an exception (branch, patron category). Empty for every choice
-    /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
+    /// The levels allowed an exception (branch, patron category); empty for most choices
+    /// (ADR 0021, item 5).
     pub exceptions: &'static [RuleScope],
     /// The Koha preferences the choice comes from; empty when [`Self::koha_job`] says it, or
     /// [`Self::no_koha_origin`] why there is none.
@@ -494,12 +494,24 @@ mod tests {
         }
     }
 
-    /// The exception by level is designed and off (ADR 0021, item 5; decision F-03).
+    /// Exceptions by level are turned on choice by choice (ADR 0021, item 5; decision F-03).
     #[test]
-    fn no_choice_allows_an_exception_before_r_03() {
-        for choice in ChoiceKey::ALL {
-            assert!(choice.info().exceptions.is_empty(), "{}", choice.key());
-        }
+    fn only_these_choices_allow_an_exception() {
+        use crate::RuleScope::{Branch, PatronCategory};
+        let allowed: Vec<_> = ChoiceKey::ALL
+            .into_iter()
+            .filter(|choice| !choice.info().exceptions.is_empty())
+            .map(|choice| (choice, choice.info().exceptions))
+            .collect();
+        assert_eq!(
+            allowed,
+            [
+                (ChoiceKey::ChargeFinesOnClosedDays, &[Branch][..]),
+                (ChoiceKey::FinesCalendar, &[Branch]),
+                (ChoiceKey::SuspensionsCalendar, &[Branch]),
+                (ChoiceKey::CheckoutDebtLimit, &[Branch, PatronCategory]),
+            ]
+        );
     }
 
     /// Perl reads these preferences as true or false first: empty and `0` are no limit,

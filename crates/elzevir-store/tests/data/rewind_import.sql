@@ -1,3 +1,5 @@
+-- Undo migration 430 (the exceptions of a choice by branch or patron category).
+DROP TABLE circulation_exceptions;
 -- Undo migration 429 (the fields each staff account last searched by).
 DROP TABLE staff_search_combinations;
 -- Undo migration 428 (accounts people create themselves: the columns go with

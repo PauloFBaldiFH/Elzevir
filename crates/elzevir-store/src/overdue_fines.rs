@@ -70,6 +70,7 @@ pub(crate) fn update_overdue_fine(
     at: &Zoned,
     (moment, policy): (FineMoment, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
+    let policy = &crate::policy_exceptions::at(connection, policy, Some(late.branch), None)?;
     let settings = policy.fine();
     if moment == FineMoment::DailyRun
         && !settings
@@ -108,10 +109,11 @@ pub(crate) fn overdue_fine(
     late: &LateLoan,
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Money>> {
-    let settings = policy.fine();
     let Some((category, _)) = find_patron(connection, late.patron)? else {
         return Ok(None);
     };
+    let policy = &crate::policy_exceptions::at(connection, policy, Some(late.branch), None)?;
+    let settings = policy.fine();
     let scope = RuleScopeKey {
         branch: Some(late.branch),
         category: Some(category),

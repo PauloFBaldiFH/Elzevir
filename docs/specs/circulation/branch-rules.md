@@ -1,6 +1,6 @@
 # Which branch supplies the rule
 
-> Status: evolution roadmap item `R-03`, parts 1 to 4 of 6: the behavior recorded on Koha 26.05.06, the function that decides, and the loans, holds, returns, losses and renewals that follow it (items 2 to 11), by eleven choices under Administration ([policy choices](../operations/policy-choices.md), items 94, 96, 99, 102, 104 and 105). The exceptions by level come in the next parts.
+> Status: evolution roadmap item `R-03`, parts 1 to 5 of 6: the behavior recorded on Koha 26.05.06, the function that decides, and the loans, holds, returns, losses and renewals that follow it (items 2 to 11), by eleven choices under Administration ([policy choices](../operations/policy-choices.md), items 94, 96, 99, 102, 104 and 105). The same function says whose exception to a choice applies (item 14; policy choices, items 109 to 113). The switch from Koha comes in the last part.
 
 ## 1. Behavior
 
@@ -36,6 +36,7 @@ In a network the Item, its patron and the desk may be of three branches, each wi
    - A renewal is no new loan, so it is not stopped, and a hold that was there before the choice stays.
 12. **One branch.** Every choice gives the same answer, so a library of one branch sees no difference.
 13. **A change of choice** decides from then on. A loan already made keeps its due date.
+14. **A choice with a value of the branch's own**, as the debt limit at the checkout and the closed days of fines and suspensions, takes the value of the branch that supplies the rules of the operation ([policy choices](../operations/policy-choices.md), item 111).
 
 ## 2. Origin in Koha
 
