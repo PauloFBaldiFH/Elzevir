@@ -1926,6 +1926,12 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-any-edition = O leitor pode pedir qualquer edição de um título, com uma reserva só, e receber o primeiro exemplar que ficar livre?
+choice-any-edition-search = qualquer edição, título, obra, reserva, pedido, fila, primeiro livre, edições
+choice-any-edition-no-origin = O Koha não tem preferência para isto: lá a equipe junta reservas num grupo, à mão.
+choice-any-edition-fee-each = Quando o leitor pede qualquer edição de um título, cobrar a tarifa de reserva uma vez para cada edição? Sem isto, o pedido tem uma tarifa só.
+choice-any-edition-fee-each-search = qualquer edição, título, reserva, pedido, tarifa, cobrar, cada edição, uma vez
+choice-any-edition-fee-each-no-origin = O Koha não tem preferência para isto: ele cobra a tarifa de cada reserva do grupo.
 choice-patron-loan-notes = O leitor pode escrever, na conta do OPAC, uma nota sobre o livro que está com ele, como uma página rasgada?
 choice-patron-loan-notes-search = nota, observação, empréstimo, página rasgada, dano, OPAC, leitor, conta, AllowCheckoutNotes
 choice-patron-changes-pickup = Em que situações o leitor pode mudar, pelo OPAC, a unidade de retirada da própria reserva? Nenhuma: só o balcão muda.
@@ -6451,6 +6457,32 @@ opac-hold-restricted = Enquanto houver uma suspensão, as reservas são feitas n
 opac-hold-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca para voltar a reservar por aqui.
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
+opac-any-edition-title = Reservar qualquer edição
+opac-any-edition-offer = { $count ->
+    [one] { $count } edição deste título serve.
+   *[other] { $count } edições deste título servem. Com um pedido só, você recebe o primeiro exemplar que ficar livre, de qualquer uma delas.
+}
+opac-any-edition-serve = { $count ->
+    [one] { $count } edição serve:
+   *[other] { $count } edições servem, e você espera na fila de cada uma:
+}
+opac-any-edition-edition = { $title } ({ $date })
+opac-any-edition-line = { $edition }: { $count ->
+    [0] ninguém na fila
+    [one] { $count } pessoa na fila
+   *[other] { $count } pessoas na fila
+}
+opac-any-edition-left-out = Estas você não pode reservar agora, e por isso ficam de fora:
+opac-any-edition-left = { $edition }: { $reason }
+opac-any-edition-hint = Conta como uma reserva só. O primeiro exemplar que ficar livre, de qualquer uma destas edições, é separado para você na biblioteca que você escolher, e as outras filas seguem sem você.
+opac-any-edition-back = Reservar só uma edição
+opac-any-edition-placed = Pedido feito. O primeiro exemplar que ficar livre, de qualquer uma das edições, é seu; avisamos quando ele estiver à espera.
+opac-request-waiting = Qualquer uma de { $count } edições, a primeira que ficar livre
+opac-request-suspended = Qualquer uma de { $count } edições, pedido suspenso
+opac-request-suspended-until = Qualquer uma de { $count } edições, pedido suspenso até { $date }
+opac-request-take-out = Tirar esta edição
+opac-request-take-out-label = Tirar do pedido: { $edition }
+opac-request-taken-out = Edição tirada. O pedido segue com as outras.
 opac-any-edition-off = A biblioteca não aceita reserva de qualquer edição.
 opac-any-edition-parts = Este título sai em volumes ou em fascículos, e qualquer um deles não serviria. Reserve o que você quer.
 opac-any-edition-few = Menos de duas edições deste título podem ser reservadas para você agora. Reserve a edição que você quer.

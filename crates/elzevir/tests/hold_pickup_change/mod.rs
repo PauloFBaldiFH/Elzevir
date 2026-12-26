@@ -11,6 +11,7 @@ use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
 
 use super::*;
 
+mod any_edition;
 mod loan_notes;
 mod next_shelf;
 mod page_problems;

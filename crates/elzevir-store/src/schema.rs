@@ -1618,6 +1618,10 @@ const MIGRATIONS: &[&str] = &[
     // 414: where an Item is returned and where it goes then (policy-choices.md, item 99),
     // columns added by `circulation_columns::add_return_branch_columns`.
     "",
+    // 415: whether a patron may hold any edition of a Work and whether each is charged
+    // (any-edition.md, items 1 and 5b), columns that
+    // `circulation_columns::add_any_edition_column` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1949,6 +1953,8 @@ const HOLD_REQUESTS_VERSION: i64 = 410;
 const CARD_AND_SAVINGS_VERSION: i64 = 412;
 /// The migration of the module of the courses (W6-01).
 const COURSES_VERSION: i64 = 413;
+/// The migration of the choice to hold any edition of a Work (W4-13).
+const ANY_EDITION_VERSION: i64 = 415;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2419,6 +2425,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
         PAGE_PROBLEMS_VERSION => crate::page_problems::add_choice(connection)?,
         HOLD_REQUESTS_VERSION => crate::hold_requests::add_column(connection)?,
+        ANY_EDITION_VERSION => {
+            crate::circulation_columns::add_any_edition_column(connection)?;
+        }
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {

@@ -8,6 +8,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
+use elzevir_app::hold_requests::{AnyEditionOffer, AnyEditionRefusal};
 use elzevir_app::holds::{HoldHistory, PatronHold, PickupChoices};
 use elzevir_app::loans::{
     CheckoutRequest, DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRefusal, RenewRequest,
@@ -33,7 +34,7 @@ use rusqlite::OptionalExtension;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
 use crate::loans::USE_DAYS_MODE;
-use crate::{CommandFailed, ElzevirStore, SubmitError};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 
 fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
     CirculationDeskError::Unavailable(error.to_string())
@@ -356,6 +357,26 @@ impl LoanDesk for ElzevirStore {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 crate::holds::hold_choices(c, patron, instance, (today, &policy))
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn any_edition_offer(
+        &self,
+        patron: PatronId,
+        instance: InstanceId,
+        at: &Zoned,
+    ) -> Result<Result<AnyEditionOffer, AnyEditionRefusal>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                Ok(crate::hold_requests::offer(
+                    c,
+                    (patron, instance),
+                    at,
+                    &policy,
+                ))
+            })
+            .map_err(|error: StoreError| unavailable(&error))?
             .map_err(|error| unavailable(&error))
     }
 

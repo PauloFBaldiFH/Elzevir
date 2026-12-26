@@ -293,7 +293,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_asks_to_cancel,
                     terminal_tells_messages,
                     terminal_tells_location,
-                    return_rules_of, return_at, send_back_at_once
+                    return_rules_of, return_at, send_back_at_once,
+                    any_edition, any_edition_fee_each
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -471,6 +472,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     return_rules_of: named(row, 153, ReturnRules::from_koha)?,
                     return_at: named(row, 154, ReturnAt::from_koha)?,
                     send_back_at_once: flag(row, 155)?,
+                    any_edition: flag(row, 156)?,
+                    any_edition_fee_each: flag(row, 157)?,
                 })
             },
         )

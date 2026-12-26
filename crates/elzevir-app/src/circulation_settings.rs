@@ -1023,6 +1023,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::DependentPrefillFields => shared_fields(policy.dependent_prefill_fields()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::AnyEdition => boolean(policy.any_edition()),
+        ChoiceKey::AnyEditionFeeEach => boolean(policy.any_edition_fee_each()),
         ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
         ChoiceKey::KeptPatronReports => named_by(policy.kept_patron_reports(), KeptFor::name),
         ChoiceKey::KeptReports => named_by(policy.kept_reports(), KeptFor::name),

@@ -702,7 +702,8 @@ pub(crate) fn patron_holds(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                i.home_branch, h.item_id, h.instance_id, h.starts_on, h.note
+                i.home_branch, h.item_id, h.instance_id, h.starts_on, h.note, n.date,
+                h.request_id
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -736,6 +737,8 @@ pub(crate) fn patron_holds(
                 note: row.get(18)?,
                 giving_up: giving_up((connection, row), rules, 9, today)?,
                 pickup_may_change: movable.lets(found, suspended.is_some()),
+                date: row.get(19)?,
+                request: row.get::<_, Option<i64>>(20)?.map(RequestId),
             })
         })?
         .collect()

@@ -2248,6 +2248,50 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.any_edition`.
+const ANY_EDITION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.any_edition",
+    domain: ChoiceDomain::Circulation,
+    column: "any_edition",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-any-edition-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-any-edition",
+    search_words: "choice-any-edition-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.any_edition_fee_each`.
+const ANY_EDITION_FEE_EACH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.any_edition_fee_each",
+    domain: ChoiceDomain::Circulation,
+    column: "any_edition_fee_each",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-any-edition-fee-each-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-any-edition-fee-each",
+    search_words: "choice-any-edition-fee-each-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
 const CAN_MARK_HOLDS_TO_PULL_AS_LOST: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.can_mark_holds_to_pull_as_lost",
@@ -4555,6 +4599,10 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.holds.any_edition`.
+    AnyEdition,
+    /// `circulation.holds.any_edition_fee_each`.
+    AnyEditionFeeEach,
     /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
     CanMarkHoldsToPullAsLost,
     /// `circulation.holds.count_days_ahead`.
@@ -4751,7 +4799,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 184] = [
+    pub const ALL: [Self; 186] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4840,6 +4888,8 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::AnyEdition,
+        Self::AnyEditionFeeEach,
         Self::CanMarkHoldsToPullAsLost,
         Self::CountDaysAhead,
         Self::DefaultEnd,
@@ -5033,6 +5083,8 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::AnyEdition => &ANY_EDITION,
+            Self::AnyEditionFeeEach => &ANY_EDITION_FEE_EACH,
             Self::CanMarkHoldsToPullAsLost => &CAN_MARK_HOLDS_TO_PULL_AS_LOST,
             Self::CountDaysAhead => &COUNT_DAYS_AHEAD,
             Self::DefaultEnd => &DEFAULT_END,

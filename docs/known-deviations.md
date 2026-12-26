@@ -619,3 +619,16 @@ date: 2026-12-24
 ```
 
 In Koha a course may give the Item another home and holding branch while it lasts, which moves its ownership in every count and leaves it out of place when the course ends. In Elzevir a course changes the circulation policy, the location and the collection, and a book goes to another branch by a transfer ([course reserves](specs/circulation/course-reserves.md), item 9).
+
+## DEV-0046: A request for any edition ends whole, follows its Work and has one fee
+
+```deviation
+id: DEV-0046
+area: reservas
+koha: Koha::HoldGroup, Koha::Hold::cleanup_hold_group
+scenarios: crates/elzevir-domain/tests/hold_groups.rs, crates/elzevir-store/tests/hold_rules/any_edition.rs
+decided_by: Paulo
+date: 2026-12-23
+```
+
+Koha has hold groups, which the staff make by hand from any titles. When one hold of a group is cancelled, or not picked up, the others go on, and nothing enters the group by itself. In Elzevir the request is for any edition of a Work ([ADR 0034](adr/0034-holding-any-edition-of-a-work.md)): cancelling it, or not coming for the edition set aside, ends the whole request, because bringing the next edition to somebody who did not come would occupy a second copy; the patron may take one edition out instead. An edition cataloged later joins it, and one moved to another Work leaves it. Where the library charges for holds, Koha charges each hold of a group and Elzevir charges the request once, by its editions as if they were one title, unless the library chooses to charge each edition (Paulo, 2026-12-25). What the two share, how it counts in the limits, passing over the others while one is set aside and ending them when it is met, is the same, as recorded on the oracle (`tools/koha-parity/hold_groups.pl`; [any edition](specs/circulation/any-edition.md), sections 3 and 8).

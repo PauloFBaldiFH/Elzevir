@@ -222,6 +222,7 @@ mod offline;
 mod on_the_spot;
 mod opac;
 mod opac_account;
+mod opac_any_edition;
 mod opac_closed;
 mod opac_discharges;
 mod opac_ended_holds;
@@ -2185,6 +2186,7 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
+        .merge(opac_any_edition::routes())
         .merge(opac_hold_pickup::routes())
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())

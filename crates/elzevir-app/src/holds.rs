@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::hold_queue::MoveReasonRefusal;
 use crate::hold_requests::AnyEditionRefusal;
 
-pub use elzevir_domain::hold::HoldId;
+pub use elzevir_domain::hold::{HoldId, RequestId};
 
 /// What a hold asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -619,6 +619,11 @@ pub struct PatronHold {
     pub giving_up: GivingUp,
     /// Whether the patron may move it to another pickup branch.
     pub pickup_may_change: bool,
+    /// The date of the edition, as recorded.
+    pub date: Option<String>,
+    /// The request for any edition it is part of
+    /// (docs/specs/circulation/any-edition.md).
+    pub request: Option<RequestId>,
 }
 
 /// How a hold ended (holds.md, item 25).

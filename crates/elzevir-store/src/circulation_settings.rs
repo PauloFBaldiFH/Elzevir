@@ -229,6 +229,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
+        ChoiceKey::AnyEdition => "any_edition",
+        ChoiceKey::AnyEditionFeeEach => "any_edition_fee_each",
         ChoiceKey::ClaimReturnedChargeFee => "claim_returned_charge_fee",
         ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",

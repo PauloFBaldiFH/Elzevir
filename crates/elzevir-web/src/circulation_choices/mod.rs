@@ -646,6 +646,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
+        ChoiceKey::AnyEdition => row.any_edition.is_some(),
+        ChoiceKey::AnyEditionFeeEach => row.any_edition_fee_each.is_some(),
         ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
         ChoiceKey::KeptPatronReports => row.kept_patron_reports.is_some(),
         ChoiceKey::KeptReports => row.kept_reports.is_some(),

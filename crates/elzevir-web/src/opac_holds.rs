@@ -26,8 +26,8 @@ use elzevir_domain::hold_note::HoldNoteRefusal;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use elzevir_web_templates::{
-    HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm,
-    OpacHoldRow, PickupChoice,
+    HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacAnyEditionLink,
+    OpacHoldForm, OpacHoldRow, PickupChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -54,41 +54,34 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route("/conta/reservas/{hold}/retomar", post(resume_hold))
 }
 
-/// The patron's holds as their account page shows them, with the suspension buttons when
-/// the library lets patrons suspend (`suspend`) and the notes when it lets them write one
-/// (`notes`).
-pub(crate) fn hold_rows(
-    t: &I18n,
-    holds: &[PatronHold],
-    (suspend, notes): (bool, bool),
-) -> Vec<OpacHoldRow> {
-    holds
-        .iter()
-        .map(|hold| OpacHoldRow {
-            id: hold.id.0,
-            title: hold.title.clone(),
-            pickup: hold.pickup.clone(),
-            status: status(t, hold),
-            days: crate::patron_holds::days(t, hold),
-            note: hold
-                .note
-                .as_deref()
-                .filter(|_| notes)
-                .map(|note| t.get_with("holds-note-of", "note", note)),
-            giving_up: match hold.giving_up {
-                GivingUp::Cancel => HoldGivingUp::Cancel,
-                GivingUp::Ask => HoldGivingUp::Ask,
-                GivingUp::Asked => HoldGivingUp::Asked,
-                GivingUp::AtTheDesk => HoldGivingUp::Desk,
-            },
-            suspension: match (suspend, hold.found, hold.suspended) {
-                (false, _, _) | (true, Some(_), _) => HoldSuspensionAction::None,
-                (true, None, Some(_)) => HoldSuspensionAction::Resume,
-                (true, None, None) => HoldSuspensionAction::Suspend,
-            },
-            pickup_may_change: hold.pickup_may_change,
-        })
-        .collect()
+/// A hold as the patron's account page shows it, with the suspension buttons when the
+/// library lets patrons suspend (`suspend`) and the note when it lets them write one (`notes`).
+pub(crate) fn row(t: &I18n, hold: &PatronHold, (suspend, notes): (bool, bool)) -> OpacHoldRow {
+    OpacHoldRow {
+        id: hold.id.0,
+        title: hold.title.clone(),
+        pickup: hold.pickup.clone(),
+        status: status(t, hold),
+        days: crate::patron_holds::days(t, hold),
+        note: hold
+            .note
+            .as_deref()
+            .filter(|_| notes)
+            .map(|note| t.get_with("holds-note-of", "note", note)),
+        giving_up: match hold.giving_up {
+            GivingUp::Cancel => HoldGivingUp::Cancel,
+            GivingUp::Ask => HoldGivingUp::Ask,
+            GivingUp::Asked => HoldGivingUp::Asked,
+            GivingUp::AtTheDesk => HoldGivingUp::Desk,
+        },
+        suspension: match (suspend, hold.found, hold.suspended) {
+            (false, _, _) | (true, Some(_), _) => HoldSuspensionAction::None,
+            (true, None, Some(_)) => HoldSuspensionAction::Resume,
+            (true, None, None) => HoldSuspensionAction::Suspend,
+        },
+        pickup_may_change: hold.pickup_may_change,
+        editions: Vec::new(),
+    }
 }
 
 /// Where the hold stands, as the patron reads it.
@@ -197,6 +190,8 @@ struct Record {
     days: HoldDaysRules,
     /// Whether the library lets the patron write a note.
     notes: bool,
+    /// The request for any edition of its Work, when it is offered.
+    any_edition: Option<OpacAnyEditionLink>,
 }
 
 impl Record {
@@ -261,6 +256,7 @@ fn read_record(
             .then(|| of_title(t, Reader::Patron, fees.as_ref()))
             .flatten(),
         any_item,
+        any_edition: None,
         barcodes: page
             .items
             .into_iter()
@@ -358,6 +354,8 @@ fn form_page(
     let t = &state.inner.i18n;
     let (error, typed) = refused.unzip();
     let typed = typed.unwrap_or_default();
+    let note = record.notes.then(|| typed.note.clone());
+    let (first_day, last_day) = typed.fields(record.days);
     no_store(render(&OpacHoldForm {
         t,
         csrf: &session.csrf,
@@ -369,18 +367,22 @@ fn form_page(
         items: record.items,
         several_items: record.several_items,
         fee: record.fee,
+        any_edition: record.any_edition,
         error,
         today: now(state).date().to_string(),
-        first_day: record.days.may_start_later.then_some(HoldDayField {
-            required: record.days.start_required,
-            typed: typed.first,
-        }),
-        last_day: HoldDayField {
-            required: record.days.end_required,
-            typed: typed.last,
-        },
-        note: record.notes.then_some(typed.note),
+        first_day,
+        last_day,
+        note,
     }))
+}
+
+/// What the library lets and makes a patron say about the days of a hold, and whether it lets
+/// them write a note.
+pub(crate) fn patron_takes(policy: &CirculationPolicy) -> (HoldDaysRules, bool) {
+    (
+        policy.hold_days(HoldPlacer::Patron),
+        policy.patron_hold_notes().value,
+    )
 }
 
 async fn opened(
@@ -391,15 +393,18 @@ async fn opened(
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
-    let takes = (
-        policy.hold_days(HoldPlacer::Patron),
-        policy.patron_hold_notes().value,
-    );
+    let takes = patron_takes(&policy);
     let worker = state.clone();
     let identity = session.identity.clone();
-    let read =
-        tokio::task::spawn_blocking(move || read_record(&worker, &identity, InstanceId(id), takes));
-    match read.await {
+    let read = move || {
+        let id = InstanceId(id);
+        let record = read_record(&worker, &identity, id, takes)?;
+        Ok(record.map(|record| Record {
+            any_edition: crate::opac_any_edition::link(&worker, &identity, id),
+            ..record
+        }))
+    };
+    match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some(mut record))) => {
             record.several_items = policy.several_items().value && record.items.len() > 1;
             Ok(record)
@@ -480,6 +485,28 @@ pub(crate) struct Typed {
 }
 
 impl Typed {
+    pub(crate) fn new(first: &str, last: &str, note: String) -> Self {
+        Self {
+            first: first.trim().to_owned(),
+            last: last.trim().to_owned(),
+            note,
+        }
+    }
+
+    /// The fields of a form for them, the first day only where the library lets the patron
+    /// choose it.
+    pub(crate) fn fields(self, rules: HoldDaysRules) -> (Option<HoldDayField>, HoldDayField) {
+        let first = rules.may_start_later.then_some(HoldDayField {
+            required: rules.start_required,
+            typed: self.first,
+        });
+        let last = HoldDayField {
+            required: rules.end_required,
+            typed: self.last,
+        };
+        (first, last)
+    }
+
     /// Both days, each empty for none; `None` when one is no date.
     pub(crate) fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
         let day = |typed: &str| match typed {

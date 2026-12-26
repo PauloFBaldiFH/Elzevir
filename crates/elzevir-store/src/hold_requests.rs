@@ -6,18 +6,24 @@ use std::collections::HashMap;
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::hold_requests::{AnyEditionHeld, AnyEditionHold, EditionHeld, EditionRemoval};
+use elzevir_app::hold_requests::{
+    AnyEditionHeld, AnyEditionHold, AnyEditionOffer, AnyEditionRefusal, EditionHeld,
+    EditionOffered, EditionRemoval,
+};
 use elzevir_app::holds::{HoldChannel, HoldId, HoldRefused};
 use elzevir_app::undo_checkout::{FilledHold, FilledRequest};
-use elzevir_domain::any_edition::{Edition, editions_that_serve};
-use elzevir_domain::catalog::{InstanceId, Money, WorkId};
+use elzevir_domain::any_edition::{Edition, Editions, editions_that_serve};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money, WorkId};
 use elzevir_domain::hold::{HoldTarget, RequestId};
-use elzevir_domain::hold_fee::{HoldFeeDue, request_fee};
+use elzevir_domain::hold_fee::{HoldFeeDue, HoldFeeMoment, fee_of_each_edition, request_fee};
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::hold_fees::{charge, title_queue};
-use crate::holds::{EditionFees, NewHold, day_and_note, fix_priority, insert, rules_answer};
+use crate::holds::{
+    EditionFees, NewHold, branches, day_and_note, fix_priority, insert, rules_answer,
+};
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -102,6 +108,113 @@ pub(crate) fn editions(connection: &Connection, work: WorkId) -> rusqlite::Resul
         .collect()
 }
 
+/// What the page of the request offers `patron` for the Work of `instance` (item 2): the
+/// branches where the most editions may be picked up, and which editions those are.
+pub(crate) fn offer(
+    connection: &Connection,
+    (patron, instance): (PatronId, InstanceId),
+    at: &jiff::Zoned,
+    policy: &CirculationPolicy,
+) -> Result<Result<AnyEditionOffer, AnyEditionRefusal>, CommandFailed<WriteRefusal>> {
+    if !policy.any_edition().value {
+        return Ok(Err(AnyEditionRefusal::Off));
+    }
+    let work = WorkId(
+        connection
+            .prepare_cached("SELECT work_id FROM instances WHERE id = ?1")
+            .and_then(|mut work| work.query_row([instance.0], |row| row.get(0)))
+            .map_err(storage)?,
+    );
+    let mut looked = editions(connection, work).map_err(storage)?;
+    // Most Works have one edition, or come in volumes: no rule is read for them.
+    if let Err(refusal) = editions_that_serve(&looked) {
+        return Ok(Err(refusal));
+    }
+    let mut fees = HashMap::new();
+    let mut best: Option<Editions> = None;
+    let mut pickups = Vec::new();
+    let mut refusal = AnyEditionRefusal::Off;
+    for pickup in branches(connection).map_err(storage)? {
+        for edition in looked.iter_mut().filter(|edition| edition.seen) {
+            let hold = NewHold {
+                patron,
+                instance: edition.instance,
+                target: HoldTarget::Record,
+                pickup,
+                placer: HoldPlacer::Patron,
+                // The offer comes before the patron writes any.
+                days: None,
+                note: None,
+                exception: None,
+                at,
+            };
+            let (answer, of_items) = rules_answer(connection, &hold, policy, None)?;
+            edition.holdable = answer;
+            fees.insert(edition.instance.0, of_items);
+        }
+        match editions_that_serve(&looked) {
+            Err(found) => refusal = found,
+            Ok(found) => {
+                let most = best.as_ref().map_or(0, |best| best.serving.len());
+                if found.serving.len() > most {
+                    pickups.clear();
+                }
+                if found.serving.len() >= most {
+                    pickups.push((pickup, found.serving.clone()));
+                }
+                if found.serving.len() > most {
+                    best = Some(found);
+                }
+            }
+        }
+    }
+    let Some(best) = best else {
+        return Ok(Err(refusal));
+    };
+    let shown = |instance| edition_offered(connection, instance).map_err(storage);
+    Ok(Ok(AnyEditionOffer {
+        work,
+        fee: fees_of(connection, patron, (&best.serving, &fees), policy)
+            .map_err(storage)?
+            .told,
+        pickups: pickups
+            .into_iter()
+            .filter(|(_, serving)| *serving == best.serving)
+            .map(|(pickup, _)| pickup)
+            .collect::<Vec<BranchId>>(),
+        serving: best
+            .serving
+            .iter()
+            .map(|serving| shown(*serving))
+            .collect::<Result<_, _>>()?,
+        left_out: best
+            .left_out
+            .iter()
+            .map(|(left, why)| Ok((shown(*left)?, *why)))
+            .collect::<Result<_, CommandFailed<WriteRefusal>>>()?,
+    }))
+}
+
+fn edition_offered(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<EditionOffered> {
+    connection
+        .prepare_cached(
+            "SELECT n.title, n.date,
+                    (SELECT count(*) FROM holds h WHERE h.instance_id = n.id AND h.found IS NULL)
+             FROM instances n WHERE n.id = ?1",
+        )?
+        .query_row([instance.0], |row| {
+            Ok(EditionOffered {
+                instance,
+                title: row.get(0)?,
+                date: row.get(1)?,
+                waiting: row.get(2)?,
+            })
+        })
+}
+
 /// Applies `circ.hold_any_edition`: every edition is checked before anything is written, and
 /// each hold goes to the end of its queue (items 2 to 5).
 ///
@@ -111,6 +224,9 @@ pub(crate) fn hold_any_edition(
     asked: &AnyEditionHold,
     policy: &CirculationPolicy,
 ) -> Applied {
+    if !policy.any_edition().value {
+        return Err(refused(HoldRefused::AnyEdition(AnyEditionRefusal::Off)));
+    }
     let (placer, channel) = if asked.by_patron {
         (HoldPlacer::Patron, HoldChannel::Patron)
     } else {
@@ -145,7 +261,12 @@ pub(crate) fn hold_any_edition(
         )
         .map_err(storage)?;
     let request = RequestId(connection.last_insert_rowid());
-    let fee = charge_once(connection, &editions.serving, (&fees, on), policy).map_err(storage)?;
+    // An edition that joins later costs nothing.
+    let cost =
+        fees_of(connection, asked.patron, (&editions.serving, &fees), policy).map_err(storage)?;
+    for (instance, fee, home) in cost.charged {
+        charge(connection, &on(instance), (fee, home)).map_err(storage)?;
+    }
     let mut holds = Vec::with_capacity(editions.serving.len());
     for instance in editions.serving {
         let queued = insert(
@@ -171,40 +292,60 @@ pub(crate) fn hold_any_edition(
             request,
             holds,
             left_out: editions.left_out,
-            fee,
+            fee: cost.told,
         },
     )))
 }
 
-/// Charges the one fee of a request on the editions `serving`, by the title of the first, when
-/// it is paid now. An edition that joins later costs nothing (item 5a).
-fn charge_once<'a>(
+/// What a request costs: what the patron is told, and the lines it writes in the account.
+struct RequestFees {
+    /// How much, and when it is paid.
+    told: Option<(HoldFeeDue, Money)>,
+    /// What is charged as it is placed: the edition it names, how much, and the patron's own
+    /// branch.
+    charged: Vec<(InstanceId, Money, BranchId)>,
+}
+
+/// What a request of `patron` on the editions `serving` costs: one fee, or that of each edition
+/// where the library says so (items 5a and 5b).
+fn fees_of(
     connection: &Connection,
-    serving: &[InstanceId],
-    (fees, on): (
-        &HashMap<i64, EditionFees>,
-        impl Fn(InstanceId) -> NewHold<'a>,
-    ),
+    patron: PatronId,
+    (serving, fees): (&[InstanceId], &HashMap<i64, EditionFees>),
     policy: &CirculationPolicy,
-) -> rusqlite::Result<Option<(HoldFeeDue, Money)>> {
+) -> rusqlite::Result<RequestFees> {
+    let mut named = Vec::with_capacity(serving.len());
     let mut editions = Vec::with_capacity(serving.len());
     for instance in serving {
-        let of_items = fees
-            .get(&instance.0)
-            .map(|edition| edition.fees.clone())
-            .unwrap_or_default();
-        let queue = title_queue(connection, on(*instance).patron, instance.0)?;
-        editions.push((queue, of_items));
+        let Some(edition) = fees.get(&instance.0) else {
+            continue;
+        };
+        named.push((*instance, edition.home));
+        let queue = title_queue(connection, patron, instance.0)?;
+        editions.push((queue, edition.fees.clone()));
     }
     let ways = (policy.hold_fee_mode().value, policy.title_hold_fee().value);
-    let fee = request_fee(ways, &editions);
-    let first = serving
-        .first()
-        .and_then(|instance| Some((*instance, fees.get(&instance.0)?)));
-    if let (Some((HoldFeeDue::Now, amount)), Some((instance, edition))) = (fee, first) {
-        charge(connection, &on(instance), (amount, edition.home))?;
+    // Paid with the loan, only the edition lent is charged, whatever the library says here.
+    if policy.any_edition_fee_each().value && ways.0 != HoldFeeMoment::Collected {
+        let charged: Vec<_> = named
+            .into_iter()
+            .zip(fee_of_each_edition(ways, &editions))
+            .filter(|(_, fee)| fee.0 > 0)
+            .map(|((instance, home), fee)| (instance, fee, home))
+            .collect();
+        let sum = charged.iter().map(|(_, fee, _)| fee.0).sum();
+        return Ok(RequestFees {
+            told: (sum > 0).then_some((HoldFeeDue::Now, Money(sum))),
+            charged,
+        });
     }
-    Ok(fee)
+    // One fee goes to the account by the title of the first edition.
+    let told = request_fee(ways, &editions);
+    let charged = match (told, named.first()) {
+        (Some((HoldFeeDue::Now, fee)), Some((instance, home))) => vec![(*instance, fee, *home)],
+        _ => Vec::new(),
+    };
+    Ok(RequestFees { told, charged })
 }
 
 /// The request of `hold`, when it belongs to one.

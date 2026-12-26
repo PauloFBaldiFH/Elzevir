@@ -98,6 +98,8 @@
     "circulation.hold_notices.hold_placed_library_email": false,
     "circulation.hold_notices.hold_placed_patron_email": false,
     "circulation.hold_notices.hold_reminder_days": "",
+    "circulation.holds.any_edition": false,
+    "circulation.holds.any_edition_fee_each": false,
     "circulation.holds.can_mark_holds_to_pull_as_lost": "do_not_allow",
     "circulation.holds.count_days_ahead": "0",
     "circulation.holds.default_end": false,

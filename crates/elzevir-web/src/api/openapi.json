@@ -1535,6 +1535,102 @@
         }
       }
     },
+    "/api/v1/patron/hold-requests": {
+      "post": {
+        "operationId": "requestAnyEdition",
+        "summary": "Hold any edition of a Work, with one request, when the library takes them.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The request placed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionRequested"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server has no patron accounts or circulation, the library takes no such request, or the patron does not see the record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Work comes in parts (`in_parts`), fewer than two of its editions serve (`too_few_editions`), the branch does not serve (`pickup`), or the days or the note are not taken (`first_day`, `last_day`, `note`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditionRequest"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/patron/holds/{id}": {
       "delete": {
         "operationId": "cancelHold",
@@ -1768,6 +1864,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The hold.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/patron/holds/{id}/request": {
+      "delete": {
+        "operationId": "takeEditionOut",
+        "summary": "Take one edition out of a request, which goes on with the others.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The hold on that edition is gone."
+          },
+          "404": {
+            "description": "The server has no patron accounts or circulation, the hold is not the patron's, or it is of no request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Item is already set aside for the patron (`set_aside`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -2442,7 +2618,9 @@
               "item_not_allowed",
               "item_required",
               "not_allowed",
-              "not_offered"
+              "not_offered",
+              "in_parts",
+              "too_few_editions"
             ]
           }
         },
@@ -2757,7 +2935,8 @@
           "suspended_until",
           "cancellation",
           "pickup_may_change",
-          "note"
+          "note",
+          "request"
         ],
         "properties": {
           "hold": {
@@ -2825,6 +3004,11 @@
             "type": "string",
             "nullable": true,
             "description": "Its note, where the library lets patrons write one; otherwise null."
+          },
+          "request": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The request for any edition of a Work that the hold is part of: holds with the same number are met by one Item, and count as one hold. Null for an ordinary hold."
           }
         },
         "additionalProperties": false
@@ -2865,6 +3049,125 @@
             "maxLength": 1000,
             "nullable": true,
             "description": "What the patron writes for the library, where it lets patrons write one; absent, null or empty for none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EditionRequest": {
+        "type": "object",
+        "required": [
+          "instance",
+          "pickup"
+        ],
+        "properties": {
+          "instance": {
+            "type": "integer",
+            "description": "Any edition of the Work."
+          },
+          "pickup": {
+            "type": "integer",
+            "description": "The pickup branch, whichever edition comes."
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day the request enters the queues, today or later, where the library lets patrons choose it; absent or null for today."
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day the patron still wants it, today or later; absent or null for the library's own rule."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "nullable": true,
+            "description": "What the patron writes for the library, where it lets patrons write one; absent, null or empty for none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "EditionRequested": {
+        "type": "object",
+        "required": [
+          "request",
+          "holds",
+          "left_out"
+        ],
+        "properties": {
+          "request": {
+            "type": "integer"
+          },
+          "holds": {
+            "type": "array",
+            "description": "The hold in the queue of each edition that serves.",
+            "items": {
+              "type": "object",
+              "required": [
+                "hold",
+                "instance",
+                "position"
+              ],
+              "properties": {
+                "hold": {
+                  "type": "integer"
+                },
+                "instance": {
+                  "type": "integer"
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "description": "The editions that the patron may not hold, each with the reason, as in a refusal.",
+            "items": {
+              "type": "object",
+              "required": [
+                "instance",
+                "reason"
+              ],
+              "properties": {
+                "instance": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "fee": {
+            "type": "object",
+            "description": "What the whole request costs; absent when it has no fee.",
+            "required": [
+              "amount",
+              "charged"
+            ],
+            "properties": {
+              "amount": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "In cents."
+              },
+              "charged": {
+                "type": "string",
+                "enum": [
+                  "now",
+                  "at_pickup"
+                ],
+                "description": "Whether it went to the account with the request, or goes when the Item is lent."
+              }
+            },
+            "additionalProperties": false
           }
         },
         "additionalProperties": false

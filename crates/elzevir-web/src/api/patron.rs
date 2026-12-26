@@ -26,6 +26,7 @@ use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
@@ -67,7 +68,7 @@ pub(crate) fn unauthorized() -> Response {
 }
 
 /// Answers with a patron's data are never stored by a cache (item 12).
-fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
+pub(super) fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
     let mut response = (status, Json(body)).into_response();
     response
         .headers_mut()
@@ -75,7 +76,7 @@ fn private<T: Serialize>(status: StatusCode, body: &T) -> Response {
     response
 }
 
-fn no_content() -> Response {
+pub(super) fn no_content() -> Response {
     empty(StatusCode::NO_CONTENT)
 }
 
@@ -96,12 +97,12 @@ fn unavailable() -> Response {
     error(StatusCode::SERVICE_UNAVAILABLE, "unavailable")
 }
 
-fn bad_request() -> Response {
+pub(super) fn bad_request() -> Response {
     error(StatusCode::BAD_REQUEST, "bad_request")
 }
 
 /// A refusal of circulation: `{"error": "refused", "reason": code}` (item 17).
-fn refused(reason: &'static str) -> Response {
+pub(super) fn refused(reason: &'static str) -> Response {
     #[derive(Serialize)]
     struct Body {
         error: &'static str,
@@ -117,7 +118,7 @@ fn refused(reason: &'static str) -> Response {
         .into_response()
 }
 
-fn not_found() -> Response {
+pub(super) fn not_found() -> Response {
     error(StatusCode::NOT_FOUND, "not_found")
 }
 
@@ -454,6 +455,7 @@ struct HoldJson {
     cancellation: &'static str,
     pickup_may_change: bool,
     note: Option<String>,
+    request: Option<i64>,
 }
 
 fn hold_json(hold: PatronHold) -> HoldJson {
@@ -483,6 +485,7 @@ fn hold_json(hold: PatronHold) -> HoldJson {
         },
         pickup_may_change: hold.pickup_may_change,
         note: hold.note,
+        request: hold.request.map(|request| request.0),
     }
 }
 
@@ -537,13 +540,25 @@ struct Placed {
 
 /// What the hold costs, in cents, and when it goes to the account.
 #[derive(Serialize)]
-struct PlacedFee {
+pub(super) struct PlacedFee {
     amount: i64,
     charged: &'static str,
 }
 
+impl From<(HoldFeeDue, Money)> for PlacedFee {
+    fn from((due, amount): (HoldFeeDue, Money)) -> Self {
+        Self {
+            amount: amount.0,
+            charged: match due {
+                HoldFeeDue::Now => "now",
+                HoldFeeDue::AtPickup => "at_pickup",
+            },
+        }
+    }
+}
+
 /// The code of a hold refusal (item 16), in the groups the OPAC tells apart.
-const fn hold_reason(refusal: &HoldRefused) -> &'static str {
+pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron
@@ -681,13 +696,7 @@ pub(crate) async fn place_hold(
             &Placed {
                 hold: placed.hold.0,
                 position: placed.priority,
-                fee: placed.fee.map(|(due, amount)| PlacedFee {
-                    amount: amount.0,
-                    charged: match due {
-                        HoldFeeDue::Now => "now",
-                        HoldFeeDue::AtPickup => "at_pickup",
-                    },
-                }),
+                fee: placed.fee.map(PlacedFee::from),
             },
         ),
         Ok(Ok(Some(Err(reason)))) => refused(reason),

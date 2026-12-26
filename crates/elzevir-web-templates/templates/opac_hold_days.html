@@ -1,0 +1,10 @@
+    {% if let Some(first) = first_day %}<label for="first-day">{% if first.required %}{{ t.get("holds-first-day-required") }}{% else %}{{ t.get("holds-first-day") }}{% endif %}</label>
+    <input type="date" id="first-day" name="first_day" min="{{ today }}" value="{{ first.typed }}"{% if first.required %} required{% endif %} aria-describedby="first-day-hint">
+    <p class="muted" id="first-day-hint">{{ t.get("opac-hold-first-day-hint") }}</p>
+    {% endif %}<label for="last-day">{% if last_day.required %}{{ t.get("holds-last-day-required") }}{% else %}{{ t.get("holds-last-day") }}{% endif %}</label>
+    <input type="date" id="last-day" name="last_day" min="{{ today }}" value="{{ last_day.typed }}"{% if last_day.required %} required{% endif %} aria-describedby="last-day-hint">
+    <p class="muted" id="last-day-hint">{{ t.get("opac-hold-last-day-hint") }}</p>
+    {% if let Some(note) = note %}<label for="note">{{ t.get("holds-note") }}</label>
+    <textarea id="note" name="note" rows="3" maxlength="1000" aria-describedby="note-hint">{{ note }}</textarea>
+    <p class="muted" id="note-hint">{{ t.get("opac-hold-note-hint") }}</p>
+    {% endif %}

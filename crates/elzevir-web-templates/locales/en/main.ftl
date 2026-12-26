@@ -3739,6 +3739,12 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Damaged
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Lost
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Withdrawn
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Not for loan
+choice-any-edition = May patrons ask for any edition of a title, with one hold, and get the first copy to come free?
+choice-any-edition-search = any edition, title, work, hold, request, queue, first available, editions
+choice-any-edition-no-origin = Koha has no preference for this: there the staff join holds in a group by hand.
+choice-any-edition-fee-each = When a patron asks for any edition of a title, charge the hold fee once for each edition? Without this, the request has one fee.
+choice-any-edition-fee-each-search = any edition, title, hold, request, fee, charge, each edition, once
+choice-any-edition-fee-each-no-origin = Koha has no preference for this: it charges the fee of each hold of a group.
 choice-patron-loan-notes = May patrons write a note about a book they have, such as a torn page, on their account in the OPAC?
 choice-patron-loan-notes-search = note, loan, torn page, damage, OPAC, patron, account, checkout note, AllowCheckoutNotes
 choice-patron-changes-pickup = In which states may a patron move their own hold to another pickup branch, in the OPAC? None: only the desk moves it.
@@ -8256,6 +8262,32 @@ opac-hold-restricted = While a restriction holds, holds are placed at the librar
 opac-hold-expired = Your enrolment has ended. Renew it at the library desk to place holds here again.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
+opac-any-edition-title = Hold any edition
+opac-any-edition-offer = { $count ->
+    [one] { $count } edition of this title serves.
+   *[other] { $count } editions of this title serve. With one request you get the first copy to come free, of any of them.
+}
+opac-any-edition-serve = { $count ->
+    [one] { $count } edition serves:
+   *[other] { $count } editions serve, and you wait in the queue of each:
+}
+opac-any-edition-edition = { $title } ({ $date })
+opac-any-edition-line = { $edition }: { $count ->
+    [0] nobody waiting
+    [one] { $count } person waiting
+   *[other] { $count } people waiting
+}
+opac-any-edition-left-out = These you cannot hold now, so they stay out:
+opac-any-edition-left = { $edition }: { $reason }
+opac-any-edition-hint = It counts as one hold. The first copy to come free, of any of these editions, is set aside for you at the library you choose, and the other queues go on without you.
+opac-any-edition-back = Hold only one edition
+opac-any-edition-placed = Request made. The first copy to come free, of any of the editions, is yours; you will be told when it is waiting.
+opac-request-waiting = Any of { $count } editions, the first to come free
+opac-request-suspended = Any of { $count } editions, suspended
+opac-request-suspended-until = Any of { $count } editions, suspended until { $date }
+opac-request-take-out = Take this edition out
+opac-request-take-out-label = Take out of the request: { $edition }
+opac-request-taken-out = Edition taken out. The request goes on with the others.
 opac-any-edition-off = The library does not take a hold on any edition.
 opac-any-edition-parts = This title comes in parts or in issues, so any of them would not do. Hold the one you want.
 opac-any-edition-few = Fewer than two editions of this title can be held for you now. Hold the edition you want.
