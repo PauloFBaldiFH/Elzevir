@@ -132,12 +132,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         crate::koha_cash_cli::migrate(store, &read.plan)
             .map_err(|e| format!("cash registers: {e}"))?,
     );
-    let attributes = crate::koha_attributes_cli::migrate(store, &read.plan)
-        .map_err(|e| format!("patron attributes: {e}"))?;
-    report.push(crate::koha_attributes_cli::report(&read.plan, &attributes));
-    let guarantors = crate::koha_guarantors_cli::migrate(store, &read.plan)
-        .map_err(|e| format!("guarantors: {e}"))?;
-    report.push(crate::koha_guarantors_cli::report(&read.plan, &guarantors));
+    migrate_patron_details(store, &read.plan, &mut report)?;
     let no_results = read.config.report.no_results.as_deref();
     let (contents, contents_read) =
         crate::koha_contents_cli::migrate(store, &read.plan, language, read.today, no_results)
@@ -274,6 +269,21 @@ fn migrate_after_lines(
         crate::koha_purchase_fields_cli::run(store, plan)
             .map_err(|e| format!("fields of baskets and invoices: {e}"))?,
     );
+    Ok(())
+}
+
+/// What the library asks of each patron besides the record, and who answers for whom.
+fn migrate_patron_details(
+    store: &Arc<ElzevirStore>,
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let attributes = crate::koha_attributes_cli::migrate(store, plan)
+        .map_err(|e| format!("patron attributes: {e}"))?;
+    report.push(crate::koha_attributes_cli::report(plan, &attributes));
+    let guarantors =
+        crate::koha_guarantors_cli::migrate(store, plan).map_err(|e| format!("guarantors: {e}"))?;
+    report.push(crate::koha_guarantors_cli::report(plan, &guarantors));
     Ok(())
 }
 

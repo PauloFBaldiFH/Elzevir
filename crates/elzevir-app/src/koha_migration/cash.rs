@@ -174,23 +174,12 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     }
     let zoned = |at: &str| zoned_from_utc(Some(at), zone).unwrap_or_default();
     for (id, mut register) in registers.clone() {
-        let mut before: Option<&str> = None;
-        for (at, (amount, manager)) in ups.get(&id).unwrap_or(&nothing) {
-            let opened = before.or_else(|| first.get(&(id, Some(at))).copied());
-            register.cash_ups.push(KohaCashUp {
-                opened_at: zoned(opened.unwrap_or(at)),
-                closed_at: zoned(at),
-                closed_by: manager
-                    .and_then(|manager| logins.get(&manager))
-                    .map(|login| (*login).to_owned()),
-                amount: *amount,
-            });
-            before = Some(at);
-        }
+        let ups = ups.get(&id).unwrap_or(&nothing);
+        let first = |closed_at| first.get(&(id, closed_at)).copied();
+        register.cash_ups = sessions(ups, first, &logins, zoned);
         if used && !register.archived {
-            register.open_since = first
-                .get(&(id, None))
-                .map(|line| zoned(before.unwrap_or(line)));
+            let last = ups.last_key_value().map(|(at, _)| at.as_str());
+            register.open_since = first(None).map(|line| zoned(last.unwrap_or(line)));
         }
         cash.registers.push(register);
     }
@@ -236,6 +225,31 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         line.cash = places.remove(&line.accountlines_id);
     }
     plan.cash = cash;
+}
+
+/// The cash-ups of one register, each from where the one before ended, or from the `first`
+/// line it closed.
+fn sessions<'a>(
+    ups: &'a CashUps,
+    first: impl Fn(Option<&'a str>) -> Option<&'a str>,
+    logins: &BTreeMap<u64, &str>,
+    zoned: impl Fn(&str) -> String,
+) -> Vec<KohaCashUp> {
+    let mut before: Option<&str> = None;
+    ups.iter()
+        .map(|(at, (amount, manager))| {
+            let opened = before.or_else(|| first(Some(at)));
+            before = Some(at);
+            KohaCashUp {
+                opened_at: zoned(opened.unwrap_or(at)),
+                closed_at: zoned(at),
+                closed_by: manager
+                    .and_then(|manager| logins.get(&manager))
+                    .map(|login| (*login).to_owned()),
+                amount: *amount,
+            }
+        })
+        .collect()
 }
 
 fn registers(rows: &[Row], cash: &mut KohaCash) -> BTreeMap<u64, KohaCashRegister> {

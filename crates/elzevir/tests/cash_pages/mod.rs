@@ -476,10 +476,15 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
 
     told_afterwards(&desk, (register, session));
     reported(&desk, &lends);
+    gone_with_the_module(&all, session);
+}
+
+/// Without the module nothing of it is there, nor its report.
+#[track_caller]
+fn gone_with_the_module(all: &Person, session: &str) {
     assert_status(&all.switch(false), 303);
     assert_status(&all.get(&format!("{session}/resumo")), 404);
     assert_status(&all.get(DESK), 404);
-    // Without the module there is no such report.
     let gone = all.get(REPORT);
     assert_status(&gone, 422);
     says(&gone, &["There is no such report."]);

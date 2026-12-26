@@ -225,7 +225,7 @@ it, from the money put in at the start to the count at the end.
     - A void has no register in Koha. That of a payment at a register made since the last
       cash-up enters the open session with it, so the count does not look for money that
       was given back. Those of before are in no session: the amount Koha wrote had not
-      taken them out ([DEV-0039](../../known-deviations.md)).
+      taken them out ([DEV-0041](../../known-deviations.md)).
     - A cash-up came from Koha, so its page and its line in the list say "closed in Koha,
       not counted" and "written by Koha, with every payment method", and never "expected in
       the drawer", because Koha adds up the cards too.
