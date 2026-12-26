@@ -147,6 +147,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => move_pickup(connection, change, &policy),
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
+        CirculationCommand::SetPullOrder(change) => {
+            crate::hold_designations::set_order(connection, change)
+        }
         CirculationCommand::DesignateHolds { instances, at } => {
             crate::hold_designations::apply(connection, instances, at, &policy)
                 .map_err(CommandFailed::from)

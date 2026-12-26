@@ -1451,9 +1451,8 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsQueueSkipClosed": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pull_skips_closed` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 23), set under Administration."
     },
     "HoldsSplitQueue": {
       "destino": "interface",
@@ -2950,9 +2949,8 @@
       "nota": "The library writes a note or a news item on the home page with the days it starts and ends (news-and-pages.md), which holds a quote or anything else."
     },
     "RandomizeHoldsQueueWeight": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pull_shuffled` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 22), set under Administration."
     },
     "RealTimeHoldsQueue": {
       "destino": "interface",

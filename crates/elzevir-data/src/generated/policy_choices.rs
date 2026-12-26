@@ -2973,6 +2973,50 @@ const PULL_BY: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.pull_shuffled`.
+const PULL_SHUFFLED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pull_shuffled",
+    domain: ChoiceDomain::Circulation,
+    column: "pull_shuffled",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RandomizeHoldsQueueWeight"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pull-shuffled",
+    search_words: "choice-pull-shuffled-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.holds.pull_skips_closed`.
+const PULL_SKIPS_CLOSED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pull_skips_closed",
+    domain: ChoiceDomain::Circulation,
+    column: "pull_skips_closed",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsQueueSkipClosed"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pull-skips-closed",
+    search_words: "choice-pull-skips-closed-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.renew_when_copies_fill_holds`.
 const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.renew_when_copies_fill_holds",
@@ -5122,6 +5166,10 @@ pub enum ChoiceKey {
     PrintSlipWhenSetAside,
     /// `circulation.holds.pull_by`.
     PullBy,
+    /// `circulation.holds.pull_shuffled`.
+    PullShuffled,
+    /// `circulation.holds.pull_skips_closed`.
+    PullSkipsClosed,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -5298,7 +5346,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 206] = [
+    pub const ALL: [Self; 208] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5419,6 +5467,8 @@ impl ChoiceKey {
         Self::PickupWhereOnShelf,
         Self::PrintSlipWhenSetAside,
         Self::PullBy,
+        Self::PullShuffled,
+        Self::PullSkipsClosed,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::SeveralItems,
@@ -5634,6 +5684,8 @@ impl ChoiceKey {
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::PullBy => &PULL_BY,
+            Self::PullShuffled => &PULL_SHUFFLED,
+            Self::PullSkipsClosed => &PULL_SKIPS_CLOSED,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::SeveralItems => &SEVERAL_ITEMS,

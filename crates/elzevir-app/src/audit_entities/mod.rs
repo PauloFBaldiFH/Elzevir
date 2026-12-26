@@ -1221,6 +1221,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
         CirculationCommand::ExpireHolds { .. } => passed_on(output),
+        CirculationCommand::SetPullOrder(change) => Touches::default()
+            .ids(E::Branch, change.order.iter().map(|branch| branch.0))
+            .or(Untouched::Run),
         CirculationCommand::DesignateHolds { .. } => designated(output),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }

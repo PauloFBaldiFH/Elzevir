@@ -2044,6 +2044,18 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
+        route: "/equipe/circulacao/ordem-de-separacao",
+        name_key: "pull-order-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "network", "branch", "order", "pull", "holds", "queue", "rede", "unidade", "ordem",
+            "separar", "reservas", "fila",
+        ],
+        allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
         route: "/equipe/circulacao/limites",
         name_key: "transfer-limits-title",
         hub: "administration",

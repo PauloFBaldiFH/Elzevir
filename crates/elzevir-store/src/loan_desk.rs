@@ -503,6 +503,12 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn pull_order(&self) -> Result<Vec<BranchId>, CirculationDeskError> {
+        self.readers()
+            .read(crate::hold_designations::order)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn transfer_limits(
         &self,
         policy: PolicyId,

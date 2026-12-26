@@ -321,7 +321,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     opac_renewals_for, api_renewals_for,
                     course_end_notice_days,
                     hold_other_branches,
-                    pull_by
+                    pull_by,
+                    pull_shuffled, pull_skips_closed
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -511,6 +512,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     course_end_notice_days: whole(row, 165)?,
                     hold_other_branches: flag(row, 166)?,
                     pull_by: named(row, 167, PullBy::from_name)?,
+                    pull_shuffled: flag(row, 168)?,
+                    pull_skips_closed: flag(row, 169)?,
                 })
             },
         )

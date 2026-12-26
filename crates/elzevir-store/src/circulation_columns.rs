@@ -2056,6 +2056,26 @@ pub(crate) fn add_pull_by_column(connection: &Connection) -> rusqlite::Result<()
     )
 }
 
+/// Migration 438: how the branch that pulls is chosen (policy-choices.md, item 117), empty at
+/// first, which is Koha's default.
+pub(crate) fn add_pull_order_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[
+            (
+                "pull_shuffled",
+                "ALTER TABLE circulation_settings ADD COLUMN pull_shuffled INTEGER
+                     CHECK (pull_shuffled IN (0, 1))",
+            ),
+            (
+                "pull_skips_closed",
+                "ALTER TABLE circulation_settings ADD COLUMN pull_skips_closed INTEGER
+                     CHECK (pull_skips_closed IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

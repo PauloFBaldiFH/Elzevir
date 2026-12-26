@@ -1066,6 +1066,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.holds.pull_shuffled",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RandomizeHoldsQueueWeight"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-pull-shuffled",
+      "search_words": "choice-pull-shuffled-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.holds.pull_skips_closed",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsQueueSkipClosed"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-pull-skips-closed",
+      "search_words": "choice-pull-skips-closed-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.holds.can_mark_holds_to_pull_as_lost",
       "type": "options",
       "options": ["do_not_allow", "allow", "allow_and_notify"],

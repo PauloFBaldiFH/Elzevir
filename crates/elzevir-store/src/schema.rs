@@ -1687,6 +1687,13 @@ const MIGRATIONS: &[&str] = &[
     // 437: who returned each Item last (docs/specs/circulation/lgpd.md, items 56 to 60); the
     // choices are columns added by `circulation_columns::add_last_borrowers_columns`.
     include_str!("last_borrowers.sql"),
+    // 438: the order in which the branches are asked for the copy of a hold (holds-to-pull.md,
+    // items 21 to 23); its two choices are columns that
+    // `circulation_columns::add_pull_order_columns` adds when missing.
+    "CREATE TABLE IF NOT EXISTS hold_pull_order (
+         branch_id INTEGER PRIMARY KEY REFERENCES branches (id) ON DELETE CASCADE,
+         place INTEGER NOT NULL
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1841,6 +1848,8 @@ const RETURN_BRANCH_VERSION: i64 = 414;
 const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the branch a renewal is counted for (R-03).
 const RENEWAL_BRANCH_VERSION: i64 = 423;
+/// The migration of the order of the branches that pull (R-04).
+const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
 const DESIGNATIONS_VERSION: i64 = 435;
 /// The migration of holds between branches kept apart (R-03).
@@ -2525,6 +2534,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
+        PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
         OTHER_BRANCH_HOLDS_VERSION => {
             crate::circulation_columns::add_other_branch_holds_column(connection)?;
         }

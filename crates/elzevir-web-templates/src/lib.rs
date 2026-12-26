@@ -659,7 +659,10 @@ pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
-pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_transfers::{
+    IncomingRow, LimitCell, LimitRow, PullOrderRow, StaffPullOrder, StaffTransferLimits,
+    StaffTransfers,
+};
 pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
     ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,

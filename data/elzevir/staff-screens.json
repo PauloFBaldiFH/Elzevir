@@ -207,6 +207,7 @@
     { "route": "/equipe/circulacao/exemplar", "patron_data": true, "hub": "circulation", "kind": "operation", "access": "item_status::marks_items", "name": "item-status-title" },
     { "route": "/equipe/circulacao/exemplar/{id}/historico", "hub": "circulation", "kind": "record", "access": "item_trail::sees_item_history", "name": "history-heading" },
     { "route": "/equipe/circulacao/transferencias", "hub": "circulation", "kind": "worklist", "access": "staff_bar::backs_circulation", "name": "transfer-title", "words": ["transfer", "transferência"] },
+    { "route": "/equipe/circulacao/ordem-de-separacao", "hub": "administration", "kind": "policy", "access": "transfer_limits::sets_limits", "name": "pull-order-title", "words": ["network", "branch", "order", "pull", "holds", "queue", "rede", "unidade", "ordem", "separar", "reservas", "fila"] },
     { "route": "/equipe/circulacao/limites", "hub": "administration", "kind": "register", "access": "transfer_limits::sets_limits", "name": "transfer-limits-title" },
     { "route": "/equipe/circulacao/formas-de-pagamento", "hub": "administration", "kind": "register", "access": "patron_payment_methods::keeps_methods", "name": "patron-methods-title", "words": ["payment", "cash", "card", "pix", "pagamento", "dinheiro", "cartão"] },
     { "route": "/equipe/circulacao/restricoes", "hub": "administration", "kind": "register", "access": "staff_bar::backs_circulation", "name": "restriction-types-title" },

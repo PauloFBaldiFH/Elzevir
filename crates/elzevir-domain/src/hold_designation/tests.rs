@@ -177,6 +177,29 @@ fn a_designation_stays_while_it_leaves_nobody_out() {
     ));
 }
 
+/// Shuffled, a title keeps its order, and over many titles each branch comes first about as
+/// often as the others.
+#[test]
+fn a_shuffled_order_is_the_titles_own() {
+    let order = [A, B, C];
+    let mut first = [0; 3];
+    for title in 1..=3000 {
+        let shuffled = shuffled_for(&order, InstanceId(title));
+        assert_eq!(shuffled, shuffled_for(&[C, A, B], InstanceId(title)));
+        assert_eq!(
+            shuffled.iter().copied().collect::<BTreeSet<_>>(),
+            order.into()
+        );
+        for (count, branch) in first.iter_mut().zip(order) {
+            *count += i32::from(shuffled.first() == Some(&branch));
+        }
+    }
+    assert!(
+        first.iter().all(|count| (900..1100).contains(count)),
+        "{first:?}"
+    );
+}
+
 /// A title of up to eight holds and eight Items over four branches, with an answer of
 /// whether each Item serves each hold.
 fn title() -> impl Strategy<

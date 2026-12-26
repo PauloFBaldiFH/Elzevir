@@ -65,6 +65,8 @@ use crate::withdrawal::WithdrawalBlocks;
 mod exceptions;
 #[path = "policy_koha_defaults.rs"]
 mod koha_defaults;
+#[path = "policy_pull.rs"]
+mod pull;
 pub use exceptions::{LevelException, LevelValue, PolicyLevel};
 use koha_defaults::{
     default_kept, default_service_idle, koha_barcode_filter, koha_default_pickup,
@@ -307,6 +309,10 @@ pub struct CirculationRow {
     pub hold_other_branches: Option<bool>,
     /// `circulation.holds.pull_by`.
     pub pull_by: Option<PullBy>,
+    /// `circulation.holds.pull_shuffled` (Koha: `RandomizeHoldsQueueWeight`).
+    pub pull_shuffled: Option<bool>,
+    /// `circulation.holds.pull_skips_closed` (Koha: `HoldsQueueSkipClosed`).
+    pub pull_skips_closed: Option<bool>,
     /// `circulation.branches.return_rules_of` (Koha: `CircControlReturnsBranch`).
     pub return_rules_of: Option<ReturnRules>,
     /// `circulation.branches.return_at` (Koha: `AllowReturnToBranch`).
@@ -641,6 +647,8 @@ impl CirculationRow {
         hold_rules_of: None,
         hold_other_branches: None,
         pull_by: None,
+        pull_shuffled: None,
+        pull_skips_closed: None,
         return_rules_of: None,
         return_at: None,
         send_back_at_once: None,
@@ -863,6 +871,8 @@ pub struct CirculationPolicy {
     hold_rules_of: Resolved<HoldRules>,
     hold_other_branches: Resolved<bool>,
     pull_by: Resolved<PullBy>,
+    pull_shuffled: Resolved<bool>,
+    pull_skips_closed: Resolved<bool>,
     return_rules_of: Resolved<ReturnRules>,
     return_at: Resolved<ReturnAt>,
     send_back_at_once: Resolved<bool>,
@@ -1238,6 +1248,14 @@ impl CirculationPolicy {
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
             pull_by: saved_or_koha(row.saved(row.pull_by), PullBy::EveryBranch),
+            pull_shuffled: saved_or_koha(
+                row.saved(row.pull_shuffled),
+                koha_boolean(ChoiceKey::PullShuffled),
+            ),
+            pull_skips_closed: saved_or_koha(
+                row.saved(row.pull_skips_closed),
+                koha_boolean(ChoiceKey::PullSkipsClosed),
+            ),
             hold_other_branches: saved_or_koha(
                 row.saved(row.hold_other_branches),
                 koha_boolean(ChoiceKey::HoldOtherBranches),

@@ -1,3 +1,7 @@
+-- Undo migration 438 (the order of the branches that pull).
+DROP TABLE hold_pull_order;
+ALTER TABLE circulation_settings DROP COLUMN pull_skips_closed;
+ALTER TABLE circulation_settings DROP COLUMN pull_shuffled;
 -- Undo migration 437 (who returned each Item last).
 DROP TABLE item_last_borrowers;
 ALTER TABLE circulation_settings DROP COLUMN last_borrowers_days;

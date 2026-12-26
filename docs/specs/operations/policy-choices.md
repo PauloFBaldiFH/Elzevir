@@ -1463,6 +1463,12 @@
     saves both. The preview of each counts the names the next daily run
     erases. Their effect is in [LGPD](../circulation/lgpd.md), items 56 to
     60.
+117. **How that branch is chosen.** `circulation.holds.pull_shuffled` (Koha:
+    `RandomizeHoldsQueueWeight`) and `circulation.holds.pull_skips_closed`
+    (Koha: `HoldsQueueSkipClosed`), both no at first, as in Koha, and both
+    brought by the switch. They decide only where one branch pulls (item 115),
+    and are explained in [holds to pull](../circulation/holds-to-pull.md),
+    items 22 and 23. The order itself is on a page of its own (item 21 there).
 
 ## 2. Koha origins
 
