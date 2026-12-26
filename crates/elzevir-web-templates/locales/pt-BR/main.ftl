@@ -842,6 +842,7 @@ patron-category = Categoria
 patron-branch = Unidade
 patron-expires = Inscrito até
 patron-enrolled = Inscrito em
+patron-last-active = Última atividade em
 patron-expired = vencido
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
@@ -2335,6 +2336,16 @@ choice-last-borrowers = Quantos dos últimos leitores que devolveram um exemplar
 choice-last-borrowers-search = privacidade, último leitor, devolução, danificado, exemplar, quem devolveu, StoreLastBorrower
 choice-last-borrowers-days = Depois de quantos dias esses nomes são apagados do exemplar? Zero guarda cada um até que devoluções mais novas tomem o lugar. Um exemplar danificado, perdido ou retirado de circulação mantém os nomes.
 choice-last-borrowers-days-search = privacidade, último leitor, devolução, apagar, anonimizar, dias, prazo, AnonymizeLastBorrower, AnonymizeLastBorrowerDays
+choice-patron-activity = O que conta como uso da biblioteca pelo leitor? O cadastro guarda só o último dia, e quem está com a inscrição vencida não é anonimizado enquanto ainda aparece. Sem nada marcado, o dia não é guardado, e os que já estavam guardados são apagados na próxima execução diária.
+choice-patron-activity-search = privacidade, leitor, atividade, ativo, inativo, visto por último, último dia, abandonado, anonimizar, TrackLastPatronActivityTriggers
+choice-patron-activity-creation = Fazer a inscrição
+choice-patron-activity-login = Entrar na conta pela internet
+choice-patron-activity-connection = Passar a carteirinha no autoatendimento
+choice-patron-activity-check_out = Pegar emprestado
+choice-patron-activity-renewal = Renovar um empréstimo, também na renovação automática
+choice-patron-activity-check_in = Devolver
+choice-patron-activity-hold = Fazer uma reserva
+choice-patron-activity-api_verify = Entrar por outro programa
 choice-preview-last-borrowers = { $names ->
         [0] Nenhum nome anotado em exemplar será apagado na próxima execução diária.
         [one] 1 nome anotado em exemplar será apagado na próxima execução diária, de vez.
@@ -6536,6 +6547,7 @@ opac-privacy-kept-kept-searches-since = Sua escolha de guardar as buscas
 opac-privacy-kept-kept-searches = Buscas que você pediu para guardar
 opac-privacy-kept-other = Outros registros ({ $key })
 opac-privacy-periods-title = Por quanto tempo
+opac-privacy-last-active = A biblioteca guarda o último dia em que você a usou, não o que você fez. Se a sua inscrição vencer, os seus dados ficam enquanto você ainda aparecer.
 opac-privacy-last-borrowers = Quem devolveu um exemplar por último fica anotado nele, para danos descobertos depois da devolução. Isso vale mesmo que você não guarde histórico de leitura. O seu nome fica até que devoluções mais novas tomem o lugar.
 opac-privacy-last-borrowers-days = Quem devolveu um exemplar por último fica anotado nele, para danos descobertos depois da devolução. Isso vale mesmo que você não guarde histórico de leitura. O seu nome é apagado depois de { $days ->
     [one] 1 dia

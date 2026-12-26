@@ -24,6 +24,7 @@ use elzevir_domain::due_date::DaysMode;
 use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::previous_loan::{AskPreviousLoan, PreviousLoan, returned_after};
 use elzevir_domain::rental_fee::RentalFees;
@@ -425,6 +426,8 @@ fn record_loan(
         &request.at,
     )?;
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
+    let active = (request.patron, Activity::CheckOut, request.at.date());
+    crate::patron_activity::note(connection, policy, active)?;
     let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,

@@ -18,6 +18,7 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
 use elzevir_domain::rental_fee::RentalFees;
@@ -677,6 +678,8 @@ fn apply(
         params![loan.id, due.to_string(), renewals, now.to_string()],
     )?;
     lift_overdue_restriction(connection, loan.patron, now)?;
+    let active = (loan.patron, Activity::Renewal, now.date());
+    crate::patron_activity::note(connection, policy, active)?;
     let lent = LentBy {
         rules,
         at,

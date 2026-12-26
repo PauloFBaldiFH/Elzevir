@@ -1053,6 +1053,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::RevealContacts(_) => "patrons.reveal_contacts",
         PatronCommand::ViewReadingHistory(_) => "patrons.view_reading_history",
         PatronCommand::CountSignIn { .. } => "patrons.count_sign_in",
+        PatronCommand::NoteActivity { .. } => "patrons.note_activity",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
@@ -1902,7 +1903,8 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         // whoever signed in (lgpd.md, item 33b).
         PatronCommand::SelfRegister(_)
         | PatronCommand::RegistrationRequest(_)
-        | PatronCommand::CountSignIn { .. } => AuditPayload::Registration { rows: 1 },
+        | PatronCommand::CountSignIn { .. }
+        | PatronCommand::NoteActivity { .. } => AuditPayload::Registration { rows: 1 },
         // The patrons and their password hashes stay out of the audit log: only how many
         // lines (patron-sheet.md, item 14).
         PatronCommand::ImportSheet(import) => AuditPayload::Registration {

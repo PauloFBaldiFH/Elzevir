@@ -1469,6 +1469,15 @@
     brought by the switch. They decide only where one branch pulls (item 115),
     and are explained in [holds to pull](../circulation/holds-to-pull.md),
     items 22 and 23. The order itself is on a page of its own (item 21 there).
+118. **What counts as a patron being active, in the group "Privacy"** (evolution roadmap
+    item `W4-18`, third part). Migration 439 adds the column `patron_activity` to
+    `circulation_settings` and `last_active_on` to `patrons`, both empty at
+    first: `circulation.privacy.patron_activity` (Koha:
+    `TrackLastPatronActivityTriggers`, empty) is a set of activities, and
+    with none the day is not kept. It needs the permission of the privacy
+    policy and has no key in the file. The switch from Koha saves it without
+    `article`. Its effect is in [LGPD](../circulation/lgpd.md), items 61 to
+    65.
 
 ## 2. Koha origins
 

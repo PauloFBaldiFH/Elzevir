@@ -144,6 +144,8 @@ struct Own {
     /// The library keeps who returned each Item last, and for how many days; zero until
     /// later returns take their place (lgpd.md, item 59).
     last_borrowers: Option<u32>,
+    /// The library keeps the last day each patron was active (lgpd.md, item 64).
+    last_active: bool,
 }
 
 /// The "Erase my data" part (items 79 to 82).
@@ -198,6 +200,7 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
         periods: periods(t, &state.inner.config, keeps_history(document))
             .into_iter()
             .chain(own.last_borrowers.map(|days| last_borrowers(t, days)))
+            .chain(own.last_active.then(|| t.get("opac-privacy-last-active")))
             .collect(),
         policy: own.policy,
         openings: openings(document, &state.inner.config.time_zone)
@@ -225,10 +228,11 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             Ok(policy) => policy.patron_details().value,
             Err(status) => return Err(status.into_response()),
         };
-    let last_borrowers = match crate::policy_in_force::read(state).await {
-        Ok(policy) => {
-            (policy.last_borrowers().value > 0).then(|| policy.last_borrowers_days().value)
-        }
+    let (last_borrowers, last_active) = match crate::policy_in_force::read(state).await {
+        Ok(policy) => (
+            (policy.last_borrowers().value > 0).then(|| policy.last_borrowers_days().value),
+            !policy.patron_activity().value.is_empty(),
+        ),
         Err(status) => return Err(status.into_response()),
     };
     let erasures = state.erasures.clone();
@@ -249,6 +253,7 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             policy: crate::policy_consent::on_account(state, patron).await.link,
             corrects,
             last_borrowers,
+            last_active,
         }),
         Ok(Ok(None)) => Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),

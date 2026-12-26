@@ -69,6 +69,7 @@ pub mod notice_text;
 pub mod offline;
 pub mod opac_policy;
 pub mod patron;
+pub mod patron_activity;
 pub mod patron_form;
 pub mod policy;
 pub mod policy_consent;

@@ -414,6 +414,9 @@ pub struct KohaPatron {
     /// chose (docs/specs/opac/language.md, item 26).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice_language: Option<Language>,
+    /// The day of `lastseen`, the last one Koha saw the patron active (lgpd.md, item 65).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_active: Option<Date>,
     /// What the patron lets their guarantors see (guarantors.md, item 15).
     #[serde(default, skip_serializing_if = "is_default_view")]
     pub guarantor_view: GuarantorView,
@@ -1329,6 +1332,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
         notice_language: None,
+        last_active: text(row, "lastseen").and_then(|seen| date(seen.get(..10))),
         guarantor_view: GuarantorView::default(),
         outside_guarantor: None,
     })

@@ -37,6 +37,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "row_version",
             "anonymized_at",
             "last_issued_on",
+            "last_active_on",
             "auto_renew",
             "guarantor_sees_checkouts",
             "guarantor_sees_fines",

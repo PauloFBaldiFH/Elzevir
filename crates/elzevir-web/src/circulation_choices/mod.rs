@@ -710,6 +710,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
         ChoiceKey::LastBorrowers => row.last_borrowers.is_some(),
         ChoiceKey::LastBorrowersDays => row.last_borrowers_days.is_some(),
+        ChoiceKey::PatronActivity => row.patron_activity.is_some(),
         ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
         ChoiceKey::LoanCountFields => row.loan_count_fields.is_some(),
         ChoiceKey::RenewalBase => row.renewal_base.is_some(),

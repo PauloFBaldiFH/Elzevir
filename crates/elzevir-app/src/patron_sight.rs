@@ -181,6 +181,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         | PatronCommand::ChangeField(_)
         | PatronCommand::SetRelationships(_)
         | PatronCommand::CountSignIn { .. }
+        | PatronCommand::NoteActivity { .. }
         | PatronCommand::ApplyRetention { .. }
         | PatronCommand::MigrateKoha(_)
         | PatronCommand::MigrateKohaCirculation(_)

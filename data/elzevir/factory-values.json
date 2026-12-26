@@ -166,6 +166,7 @@
     "circulation.privacy.kept_reports": "no_limit",
     "circulation.privacy.last_borrowers": "0",
     "circulation.privacy.last_borrowers_days": "0",
+    "circulation.privacy.patron_activity": "",
     "circulation.privacy.policy_consent": "not_asked",
     "circulation.privacy.unsubscribe_reflection_days": "",
     "circulation.renewal_notices.renewal_notice": false,

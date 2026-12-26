@@ -594,6 +594,26 @@ pub(crate) fn add_last_borrowers_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &LAST_BORROWERS_COLUMNS)
 }
 
+/// What counts as a patron being active (migration 439; policy-choices.md, item 118), empty at
+/// first.
+const PATRON_ACTIVITY_COLUMN: [(&str, &str); 1] = [(
+    "patron_activity",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_activity TEXT
+     CHECK (length(patron_activity) <= 128)",
+)];
+
+/// The day a patron was last active, on the record.
+const LAST_ACTIVE_COLUMN: [(&str, &str); 1] = [(
+    "last_active_on",
+    "ALTER TABLE patrons ADD COLUMN last_active_on TEXT",
+)];
+
+/// Migration 439: adds the choice above and the day it keeps.
+pub(crate) fn add_patron_activity_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_ACTIVITY_COLUMN)?;
+    add_missing_to(connection, "patrons", &LAST_ACTIVE_COLUMN)
+}
+
 /// For how long the results of reports are kept (reports.md, "Kept results", item 5), by the
 /// choices' own names; empty means the default.
 const KEPT_REPORT_COLUMNS: [(&str, &str); 2] = [

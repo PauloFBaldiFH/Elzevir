@@ -18,6 +18,7 @@ use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::repeated_reading::repeats;
 use elzevir_domain::rule_branch::{ItemPlaces, LoanPlaces, ReturnRules};
@@ -399,6 +400,8 @@ fn end_loan(
         policy,
     };
     close_loan(connection, loan.id, &end)?;
+    let active = (loan.patron, Activity::CheckIn, request.at.date());
+    crate::patron_activity::note(connection, policy, active)?;
     let returned = DeskItem { item, due: None };
     queue_desk_notice(
         connection,

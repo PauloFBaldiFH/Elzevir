@@ -3643,9 +3643,8 @@
       "nota": "No link that a reader opens is recorded (search-and-record.md, section 2). It would tell what a person reads, which the privacy rules keep out of the catalog."
     },
     "TrackLastPatronActivityTriggers": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The last day a patron was active is not kept. It is what tells an abandoned record from an active one when personal data is removed, so what counts as activity becomes a choice of the group \"Privacy and retention\"."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.patron_activity` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 61 to 65), set under Administration > Policy > Privacy. Koha's `article` is left out: there are no article requests."
     },
     "TransfersBlockCirc": {
       "destino": "fixo",

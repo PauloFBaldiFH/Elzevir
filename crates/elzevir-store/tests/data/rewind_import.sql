@@ -1,3 +1,6 @@
+-- Undo migration 439 (the day a patron was last active).
+ALTER TABLE patrons DROP COLUMN last_active_on;
+ALTER TABLE circulation_settings DROP COLUMN patron_activity;
 -- Undo migration 438 (the order of the branches that pull).
 DROP TABLE hold_pull_order;
 ALTER TABLE circulation_settings DROP COLUMN pull_skips_closed;

@@ -614,6 +614,7 @@ mod tests {
 
         let patron = Patron {
             notice_language: None,
+            last_active: None,
             id: elzevir_domain::patron::PatronId(1),
             row_version: 1,
             fields: PatronFields {

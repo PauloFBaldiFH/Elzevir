@@ -1373,6 +1373,7 @@ const BORROWER_COLUMNS: &[&str] = &[
     "password",
     "password_expiration_date",
     "autorenew_checkouts",
+    "lastseen",
     "lang",
     "contactname",
     "contactfirstname",

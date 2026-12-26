@@ -20,6 +20,7 @@ use crate::hold_pickup::MovableStatuses;
 use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
 use crate::notice::OverdueRestrictionEnd;
+use crate::patron_activity::Activities;
 use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
 use crate::renewal::OverduesBlockRenewing;
 use crate::service_idle::ServiceIdle;
@@ -363,6 +364,19 @@ pub(super) const fn koha_expired_patron_blocks() -> ExpiredPatronBlocks {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => ExpiredPatronBlocks::NONE,
+    }
+}
+
+/// The value a new Koha installation has for `TrackLastPatronActivityTriggers`, from the
+/// registry.
+pub(super) const fn koha_patron_activity() -> Activities {
+    match ChoiceKey::PatronActivity.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => Activities::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => Activities::NONE,
     }
 }
 
