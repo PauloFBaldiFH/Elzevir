@@ -13,7 +13,7 @@ use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLi
 use jiff::Zoned;
 use jiff::civil::Date;
 
-use crate::circulation::{due_text, money};
+use crate::circulation::{Reveal, due_text, money};
 use crate::patrons::{full_name, shown};
 use crate::session::ActiveSession;
 use crate::staff::{cookie, set_cookie};
@@ -145,9 +145,13 @@ pub(crate) fn header(
     patron: &Patron,
     loans: &[PatronLoan],
     now: &Zoned,
-    (owed, today, reveal_cpf): (Money, Date, bool),
+    (owed, today): (Money, Date),
+    (reveal, hides_contacts): (Reveal, bool),
 ) -> PatronHeader {
     let fields = &patron.fields;
+    let hidden = hides_contacts && reveal != Reveal::Contacts;
+    let contact = |value: &Option<String>| value.clone().filter(|_| !hidden);
+    let reveal_cpf = reveal == Reveal::Cpf;
     let expired = fields.expires.is_some_and(|day| is_expired(day, today));
     let overdue = loans
         .iter()
@@ -166,10 +170,10 @@ pub(crate) fn header(
         expires: fields.expires.map(|day| shown(t, day)),
         status: status(t, overdue, owed, expired),
         contact: present([
-            ("patron-email", fields.email.clone()),
-            ("patron-second-email", fields.second_email.clone()),
-            ("patron-phone", fields.phone.clone()),
-            ("patron-address", fields.address.clone()),
+            ("patron-email", contact(&fields.email)),
+            ("patron-second-email", contact(&fields.second_email)),
+            ("patron-phone", contact(&fields.phone)),
+            ("patron-address", contact(&fields.address)),
             (
                 "patron-date-of-birth",
                 fields.date_of_birth.map(|day| shown(t, day)),
@@ -186,6 +190,7 @@ pub(crate) fn header(
                 })),
             ),
         ]),
+        contacts_hidden: hidden,
         cpf_hidden: fields.cpf.is_some() && !reveal_cpf,
         identity: present([
             ("patron-cardnumber", Some(fields.cardnumber.clone())),

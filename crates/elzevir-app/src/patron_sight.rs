@@ -117,6 +117,8 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         PatronCommand::View(patron)
         | PatronCommand::Consult(patron)
         | PatronCommand::RevealCpf(patron)
+        | PatronCommand::RevealContacts(patron)
+        | PatronCommand::ViewReadingHistory(patron)
         | PatronCommand::Anonymize(patron)
         | PatronCommand::Delete(patron)
         | PatronCommand::Export(patron)

@@ -566,8 +566,8 @@ pub use staff_patrons::{
     SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,
     StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories,
     StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
-    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
-    StatusChip,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffReadLoan, StaffReadingHistory,
+    StaffReadings, StaffReadingsPage, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};

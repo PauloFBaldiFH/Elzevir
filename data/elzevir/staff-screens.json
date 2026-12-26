@@ -183,6 +183,7 @@
     { "route": "/equipe/leitores/{id}/simular", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::circulates", "name": "simulator-title" },
     { "route": "/equipe/leitores/{id}/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "trail-patron-title" },
     { "route": "/equipe/leitores/{id}/reservas/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "hold-history-title" },
+    { "route": "/equipe/leitores/{id}/leituras", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_reading_history::sees_histories", "name": "staff-readings-title" },
     { "route": "/equipe/leitores/{id}/contagens", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "loan-counts-title" },
     { "route": "/equipe/leitores/alteracoes", "patron_data": true, "hub": "patrons", "kind": "worklist", "access": "patron_details::reviews_requests", "name": "patron-entries-title" },
     { "route": "/equipe/leitores/carteirinhas", "patron_data": true, "hub": "patrons", "kind": "print", "access": "patron_cards::prints_patron_cards", "name": "card-print-listed-title", "from": "/equipe/leitores" },

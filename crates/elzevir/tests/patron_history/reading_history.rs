@@ -19,7 +19,7 @@ use super::super::{
 };
 
 /// Ana agrees to keep her reading history, before the server starts.
-fn consents(data: &Path, ana: i64) {
+pub(super) fn consents(data: &Path, ana: i64) {
     let store = open(data);
     submit(
         &store,
@@ -33,7 +33,7 @@ fn consents(data: &Path, ana: i64) {
 
 /// Twenty-four more returns of the loan already returned, a day apart in October, as the
 /// check-in writes them.
-fn more_returns(data: &Path) {
+pub(super) fn more_returns(data: &Path) {
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     for day in 1..=24 {
         db.execute(
@@ -58,7 +58,7 @@ fn history(address: SocketAddr, patron: &str, query: &str) -> String {
     )
 }
 
-fn no_store(response: &str) -> bool {
+pub(super) fn no_store(response: &str) -> bool {
     response
         .to_ascii_lowercase()
         .contains("cache-control: no-store")

@@ -57,6 +57,12 @@ pub enum PatronCommand {
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
+    /// Records that a staff member asked to see the contacts the library hides; changes
+    /// nothing else (docs/specs/circulation/patrons.md, item 8a).
+    RevealContacts(PatronId),
+    /// Records that a staff member opened the reading history of a patron who keeps one;
+    /// changes nothing else (docs/specs/circulation/lgpd.md, item 55).
+    ViewReadingHistory(PatronId),
     /// Counts one sign-in to the OPAC on this day, for the home branch and the category of the
     /// patron. Neither the count nor the audit log says who
     /// (docs/specs/circulation/lgpd.md, item 33b).

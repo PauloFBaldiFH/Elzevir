@@ -1433,6 +1433,18 @@
     The switch brings each limit above zero as an exception of the category,
     before the first operation, and the report counts them. A category that a
     former run already brought keeps what the library changed since.
+114. **What of a patron the staff see, in the group "Privacy"** (evolution
+    roadmap item `W4-18`, group 2). Migration 434 adds two columns to
+    `staff_settings`: `staff.privacy.hide_patron_contacts` (Koha:
+    `HidePersonalPatronDetailOnCirculation`, no), empty at first, and
+    `staff.privacy.staff_see_history` (Koha: `intranetreadinghistory`, yes).
+    The second starts at no, saved as the library's own value, as the length
+    of a session did in item 48: staff do not open reading histories today,
+    and Koha's default would open them without anyone deciding it. They need
+    the permission of the privacy policy, have no key in the file, and are
+    saved by the switch from Koha, which brings the value the library had
+    there. Their effect is in [patrons](../circulation/patrons.md), item 8a,
+    and in [LGPD](../circulation/lgpd.md), item 55.
 
 ## 2. Koha origins
 

@@ -77,6 +77,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         | PatronCommand::Consult(patron)
         | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
+        | PatronCommand::RevealContacts(patron)
+        | PatronCommand::ViewReadingHistory(patron)
         | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
         PatronCommand::CountSignIn { patron, day } => {
             count_sign_in(connection, *patron, *day).map_err(StoreError::from)?

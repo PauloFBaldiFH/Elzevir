@@ -1412,9 +1412,8 @@
       "nota": "The catalog never has patron data: an item says it is on loan and until when, and not to whom (interaction specification). The name appears only on the pages that need the circulation permission, with the opening recorded."
     },
     "HidePersonalPatronDetailOnCirculation": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The patron record shows the contacts to whoever has the circulation permission. A desk with the screen facing the public may need them hidden, so it becomes a choice of the group \"Privacy and retention\"."
+      "destino": "escolha",
+      "nota": "`staff.privacy.hide_patron_contacts` of data/elzevir/policy-choices.json (docs/specs/circulation/patrons.md, item 8a), set under Administration > Policy choices. A logged button shows them, where Koha gives no way to see them on the circulation pages."
     },
     "HoldCancellationRequestSIP": {
       "destino": "escolha",
@@ -1638,9 +1637,8 @@
       "nota": "It is an operator of Koha's query language. Call numbers and standard numbers are fields compared whole (search.md, item 3)."
     },
     "intranetreadinghistory": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Only patrons who agreed have a history, and staff do not open it on the patron record (patrons.md, section 5). Whether staff may see it is a choice of the group \"Privacy and retention\"."
+      "destino": "escolha",
+      "nota": "`staff.privacy.staff_see_history` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, item 55), set under Administration > Policy choices. Only of patrons who agreed to keep a history, and it starts closed."
     },
     "IntranetReadingHistoryHolds": {
       "destino": "fixo",

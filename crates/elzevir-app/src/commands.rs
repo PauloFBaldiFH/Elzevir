@@ -1050,6 +1050,8 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Consult(_) => "patrons.consult",
         PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::RevealContacts(_) => "patrons.reveal_contacts",
+        PatronCommand::ViewReadingHistory(_) => "patrons.view_reading_history",
         PatronCommand::CountSignIn { .. } => "patrons.count_sign_in",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
@@ -1185,6 +1187,12 @@ const fn board_kind(command: &BoardCommand) -> &'static str {
         BoardCommand::Remove { .. } => "board.remove",
         BoardCommand::ArrivalsSeen(_) => "board.arrivals_seen",
     }
+}
+
+/// Whether `granted` has the orders of the staff member or of everyone, as Koha's
+/// `order_manage_all` passes where `order_manage` is missing (orders.md, item 4).
+fn takes_orders(granted: &BTreeSet<Permission>) -> bool {
+    granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
 }
 
 impl WriteCommand {
@@ -1738,7 +1746,10 @@ impl WriteCommand {
             // A card batch shows patrons' names, so it needs what opens their records
             // (patron-cards.md, item 37); Koha asks `tools.label_creator`.
             Self::Patrons(
-                PatronCommand::View(_) | PatronCommand::RevealCpf(_) | PatronCommand::Message(_),
+                PatronCommand::View(_)
+                | PatronCommand::RevealCpf(_)
+                | PatronCommand::RevealContacts(_)
+                | PatronCommand::Message(_),
             )
             | Self::CardBatches(_) => {
                 granted.contains(&Permission::OperateDesk)
@@ -1769,27 +1780,21 @@ impl WriteCommand {
             // manage before `delete_baskets` (orders.md, item 7).
             Self::Baskets(BasketCommand::Delete(_)) => {
                 granted.contains(&Permission::DeleteBaskets)
-                    && (granted.contains(&Permission::Orders)
-                        || granted.contains(&Permission::AllOrders))
+                    && takes_orders(granted)
             }
             // Closing into a new group also needs `group_manage`, as Koha offers the box
             // only to staff with it (orders.md, item 9).
             Self::Baskets(BasketCommand::Close { group: true, .. }) => {
                 granted.contains(&Permission::BasketGroups)
-                    && (granted.contains(&Permission::Orders)
-                        || granted.contains(&Permission::AllOrders))
+                    && takes_orders(granted)
             }
             // Koha: `order_manage_all` passes where `order_manage` is missing, as
             // `CanUserManageBasket` lets it; the writer then checks the basket itself
             // (orders.md, item 4).
-            Self::Baskets(_) | Self::OrderLines(_) => {
-                granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
-            }
+            Self::Baskets(_) | Self::OrderLines(_) => takes_orders(granted),
             // The same for an expected date changed from the late list (late-orders.md,
             // item 6).
-            Self::LateOrders(command) if command.changes_a_delivery_date() => {
-                granted.contains(&Permission::Orders) || granted.contains(&Permission::AllOrders)
-            }
+            Self::LateOrders(command) if command.changes_a_delivery_date() => takes_orders(granted),
             // Koha creates invoices only on its receiving page, with `order_receive`; the
             // Elzevir's receiving page does too (receiving.md, items 2 and 19).
             Self::Invoices(InvoiceCommand::Add { .. }) => {
@@ -2187,6 +2192,7 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::Consult(_)
         | PatronCommand::EndService(_)
         | PatronCommand::RevealCpf(_)
+        | PatronCommand::RevealContacts(_)
         | PatronCommand::ViewNotices { .. }
         | PatronCommand::Message(_) => Permission::OperateDesk,
         // The lists of holds exist to act on them (holds.md, items 30 and 59).
@@ -2204,7 +2210,9 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::ApplyRetention { .. }
         | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
-        PatronCommand::Export(_) => Permission::PatronPrivacy,
+        PatronCommand::Export(_)
+        // Koha: `borrowers.view_checkout_history` (lgpd.md, item 55).
+        | PatronCommand::ViewReadingHistory(_) => Permission::PatronPrivacy,
         // Koha: `borrowers.edit_borrowers`.
         _ => Permission::EditPatrons,
     }
