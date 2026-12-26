@@ -41,7 +41,9 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules, ReturnAt, ReturnRules};
+use elzevir_domain::rule_branch::{
+    HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
+};
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -302,7 +304,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_tells_location,
                     return_rules_of, return_at, send_back_at_once,
                     any_edition, any_edition_fee_each,
-                    loss_rules_of, refund_rules_of
+                    loss_rules_of, refund_rules_of,
+                    opac_renewals_for, api_renewals_for
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -485,6 +488,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     any_edition_fee_each: flag(row, 158)?,
                     loss_rules_of: named(row, 159, LoanRules::from_koha)?,
                     refund_rules_of: named(row, 160, ReturnRules::from_koha_refund)?,
+                    opac_renewals_for: named(row, 161, RenewalCounted::from_koha)?,
+                    api_renewals_for: named(row, 162, RenewalCounted::from_koha)?,
                 })
             },
         )

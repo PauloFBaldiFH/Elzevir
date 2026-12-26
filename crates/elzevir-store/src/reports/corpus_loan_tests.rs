@@ -81,7 +81,8 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
              '2025-01-10T10:00:00-05:00', 1, 1, 14);
          INSERT INTO loan_renewals (loan_id, item_id, branch_id, renewed_at, channel) VALUES
             (21, 2, 1, '2026-03-06T09:00:00-04:00', 1), (12, 3, 1, '2026-03-10T03:00:00-04:00', 4),
-            (23, 4, 2, '2026-03-13T12:00:00-04:00', 1), (14, 90, 1, '2025-01-09T11:00:00-05:00', NULL);",
+            (23, 4, 2, '2026-03-13T12:00:00-04:00', 1), (14, 90, 1, '2025-01-09T11:00:00-05:00', NULL);
+         UPDATE loan_renewals SET counted_id = branch_id;",
     )
     .unwrap();
     for (instance, class) in [(200, "Text"), (201, "Audio")] {

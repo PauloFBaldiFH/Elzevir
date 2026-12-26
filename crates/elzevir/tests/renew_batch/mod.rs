@@ -82,6 +82,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         }),
     );
     circulate(

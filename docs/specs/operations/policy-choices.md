@@ -1305,6 +1305,18 @@
     effect is in [restricted pages](../opac/restricted-pages.md), items 7 to
     9.
 
+104. **The branch a renewal of the patron is counted for,
+    in the group "Rules between branches"**
+    (evolution roadmap item `R-03`, fourth part). Migration 423 adds two
+    columns to `circulation_settings`, empty at first:
+    `circulation.branches.opac_renewals_for` (Koha: `OpacRenewalBranch`, the
+    branch that lent the Item) and `circulation.branches.api_renewals_for`
+    (Koha: `RESTAPIRenewalBranch`, the one of the account that asks). It also
+    adds to each renewal kept the branch it is counted for, which for those
+    from before is the one written with them. They have no key in the file,
+    and are saved by the switch from Koha. Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), item 10.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

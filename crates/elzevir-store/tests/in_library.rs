@@ -269,6 +269,7 @@ impl Library {
                 by_patron: None,
                 as_shown: None,
                 self_check: false,
+                through_api: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),

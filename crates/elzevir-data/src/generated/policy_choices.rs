@@ -278,6 +278,35 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.branches.api_renewals_for`.
+const API_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.api_renewals_for",
+    domain: ChoiceDomain::Circulation,
+    column: "api_renewals_for",
+    value: ChoiceType::Options {
+        values: &[
+            "apiuserbranch",
+            "checkoutbranch",
+            "itemhomebranch",
+            "patronhomebranch",
+            "apirenew",
+        ],
+        koha_default: "apiuserbranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RESTAPIRenewalBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-api-renewals-for",
+    search_words: "choice-api-renewals-for-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Api],
+};
+
 /// `circulation.branches.hold_rules_of`.
 const HOLD_RULES_OF: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.hold_rules_of",
@@ -386,6 +415,34 @@ const LOSS_RULES_OF: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
+/// `circulation.branches.opac_renewals_for`.
+const OPAC_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.opac_renewals_for",
+    domain: ChoiceDomain::Circulation,
+    column: "opac_renewals_for",
+    value: ChoiceType::Options {
+        values: &[
+            "checkoutbranch",
+            "itemhomebranch",
+            "patronhomebranch",
+            "opacrenew",
+        ],
+        koha_default: "checkoutbranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacRenewalBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-opac-renewals-for",
+    search_words: "choice-opac-renewals-for-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
 };
 
 /// `circulation.branches.refund_rules_of`.
@@ -4558,6 +4615,8 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.branches.api_renewals_for`.
+    ApiRenewalsFor,
     /// `circulation.branches.hold_rules_of`.
     HoldRulesOf,
     /// `circulation.branches.item_branch`.
@@ -4566,6 +4625,8 @@ pub enum ChoiceKey {
     LoanRulesOf,
     /// `circulation.branches.loss_rules_of`.
     LossRulesOf,
+    /// `circulation.branches.opac_renewals_for`.
+    OpacRenewalsFor,
     /// `circulation.branches.refund_rules_of`.
     RefundRulesOf,
     /// `circulation.branches.return_at`.
@@ -4940,14 +5001,16 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 192] = [
+    pub const ALL: [Self; 194] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::ApiRenewalsFor,
         Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
         Self::LossRulesOf,
+        Self::OpacRenewalsFor,
         Self::RefundRulesOf,
         Self::ReturnAt,
         Self::ReturnRulesOf,
@@ -5143,10 +5206,12 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::ApiRenewalsFor => &API_RENEWALS_FOR,
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::LossRulesOf => &LOSS_RULES_OF,
+            Self::OpacRenewalsFor => &OPAC_RENEWALS_FOR,
             Self::RefundRulesOf => &REFUND_RULES_OF,
             Self::ReturnAt => &RETURN_AT,
             Self::ReturnRulesOf => &RETURN_RULES_OF,

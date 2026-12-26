@@ -650,6 +650,7 @@ pub(crate) async fn renew(
         by_patron: Some(patron),
         as_shown: None,
         self_check: false,
+        through_api: false,
     };
     let done = tokio::task::spawn_blocking(move || desk.renew_own(patron, request)).await;
     match done {

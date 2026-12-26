@@ -45,6 +45,7 @@ pub(crate) fn rehearse(
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         };
         loan.outcome = match renew(connection, (&request, None), policy) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(renewed))) => Ok(ShownRenewal {

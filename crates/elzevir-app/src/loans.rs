@@ -336,6 +336,10 @@ pub struct RenewRequest {
     /// Whether a self-check machine asks for it, at the branch in `desk` (item 6c there).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub self_check: bool,
+    /// Whether the patron in `by_patron` asks for it through the API and not on the OPAC, which
+    /// may count it for another branch (docs/specs/circulation/branch-rules.md, item 10).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub through_api: bool,
 }
 
 /// Who renewed a loan (docs/specs/circulation/renewal.md, item 6c).

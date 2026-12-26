@@ -203,6 +203,7 @@ impl Network {
                 by_patron: (who == "opac").then_some(self.library.patron),
                 as_shown: None,
                 self_check: false,
+                through_api: false,
             })),
         ) else {
             panic!("not renewed");

@@ -1920,6 +1920,29 @@ pub(crate) fn add_loss_branch_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &LOSS_BRANCH_COLUMNS)
 }
 
+/// The branch a renewal in the OPAC and one through the API are counted for (migration 423;
+/// policy-choices.md, item 104), empty at first, which is Koha's default.
+const RENEWAL_BRANCH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "opac_renewals_for",
+        "ALTER TABLE circulation_settings ADD COLUMN opac_renewals_for TEXT
+             CHECK (opac_renewals_for IN
+                    ('checkoutbranch', 'itemhomebranch', 'patronhomebranch', 'opacrenew'))",
+    ),
+    (
+        "api_renewals_for",
+        "ALTER TABLE circulation_settings ADD COLUMN api_renewals_for TEXT
+             CHECK (api_renewals_for IN
+                    ('apiuserbranch', 'checkoutbranch', 'itemhomebranch', 'patronhomebranch',
+                     'apirenew'))",
+    ),
+];
+
+/// Migration 423: adds the columns of the choices above.
+pub(crate) fn add_renewal_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEWAL_BRANCH_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

@@ -35,6 +35,7 @@ use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::hold_requests::other_set_aside;
 use crate::holds::{hold_for_checkout, other_copies_fill_queue};
+use crate::loan_renewals::Counted;
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
@@ -438,7 +439,15 @@ pub(crate) fn renew(
     }
     let from = request.desk.unwrap_or(loan.places.item.holding);
     let who = crate::loan_renewals::channel(request);
-    note(connection, (&loan, from), &request.at, who).map_err(storage)?;
+    let counted = match request.by_patron {
+        Some(_) => {
+            let places = &loan.places;
+            crate::loan_renewals::by_patron(connection, places, request.through_api, policy)
+                .map_err(storage)?
+        }
+        None => Counted::at(from),
+    };
+    note(connection, (&loan, counted), &request.at, who).map_err(storage)?;
     let (used, when) = (
         (MovementKind::Renewal, loan.item.0, from.0),
         request.at.to_string(),
@@ -454,11 +463,11 @@ pub(crate) fn renew(
 /// Keeps the renewal as a row of its own (item 6c).
 fn note(
     connection: &Connection,
-    (loan, from): (&Loan, BranchId),
+    (loan, counted): (&Loan, Counted),
     at: &Zoned,
     channel: RenewalChannel,
 ) -> rusqlite::Result<()> {
-    let made = (loan.id, loan.item.0, from.0);
+    let made = (loan.id, loan.item.0, counted);
     crate::loan_renewals::note(connection, made, &at.to_string(), channel)
 }
 
@@ -842,7 +851,7 @@ fn auto_renew_loan(
         };
         note(
             connection,
-            (&loan, loan.places.item.holding),
+            (&loan, Counted::at(loan.places.item.holding)),
             now,
             RenewalChannel::Automatic,
         )?;

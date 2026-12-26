@@ -1,3 +1,7 @@
+-- Undo migration 423 (the branch a renewal is counted for).
+ALTER TABLE loan_renewals DROP COLUMN counted_id;
+ALTER TABLE circulation_settings DROP COLUMN api_renewals_for;
+ALTER TABLE circulation_settings DROP COLUMN opac_renewals_for;
 -- Undo migration 422 (the computers of the library: the column goes with
 -- `opac_account_settings`, below).
 -- Undo migration 421 (the cancelled and wrong numbers): the statements stay, and running it

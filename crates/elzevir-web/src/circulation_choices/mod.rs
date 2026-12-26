@@ -576,6 +576,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::SendBackAtOnce => row.send_back_at_once.is_some(),
         ChoiceKey::LossRulesOf => row.loss_rules_of.is_some(),
         ChoiceKey::RefundRulesOf => row.refund_rules_of.is_some(),
+        ChoiceKey::OpacRenewalsFor => row.opac_renewals_for.is_some(),
+        ChoiceKey::ApiRenewalsFor => row.api_renewals_for.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),

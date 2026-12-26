@@ -41,7 +41,9 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules, ReturnAt, ReturnRules};
+use elzevir_domain::rule_branch::{
+    HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
+};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
@@ -950,6 +952,12 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LossRulesOf => named_by(policy.loss_rules_of(), LoanRules::koha_name),
         ChoiceKey::RefundRulesOf => {
             named_by(policy.refund_rules_of(), ReturnRules::koha_refund_name)
+        }
+        ChoiceKey::OpacRenewalsFor => {
+            named_by(policy.opac_renewals_for(), RenewalCounted::koha_opac_name)
+        }
+        ChoiceKey::ApiRenewalsFor => {
+            named_by(policy.api_renewals_for(), RenewalCounted::koha_api_name)
         }
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),

@@ -2447,9 +2447,8 @@
       "nota": "`opac.account.renewals` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 20a), set under Administration > Policy choices."
     },
     "OpacRenewalBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "A renewal by the patron records no branch, and one at the desk records where it was made (renewal.md, item 15). Which branch counts it is one of the questions of a network."
+      "destino": "escolha",
+      "nota": "`circulation.branches.opac_renewals_for` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 10), set under Administration."
     },
     "OPACReportProblem": {
       "destino": "escolha",
@@ -3080,9 +3079,8 @@
       "nota": "A hold on an item on the shelf waits until staff read the item (holds.md, item 7), Koha's default. Saying \"ready for pickup\" before anyone took the book from the shelf would send the patron a promise nobody checked."
     },
     "RESTAPIRenewalBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "A renewal by the API records no branch, as one in the OPAC. Which branch counts it is one of the questions of a network."
+      "destino": "escolha",
+      "nota": "`circulation.branches.api_renewals_for` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 10), set under Administration."
     },
     "RESTBasicAuth": {
       "destino": "fixo",

@@ -2,6 +2,9 @@
 //! Each renewal of a loan, kept as a row (docs/specs/circulation/renewal.md, item 6c).
 
 use elzevir_app::loans::{RenewRequest, RenewalChannel};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::LoanPlaces;
 use rusqlite::{Connection, params};
 
 /// Who renewed a loan by this command.
@@ -13,20 +16,93 @@ pub(crate) const fn channel(request: &RenewRequest) -> RenewalChannel {
     }
 }
 
-/// Keeps a renewal of this loan of this Item, made at the branch. A loan renewed twice in one
-/// moment was renewed once.
+/// The branch a renewal belongs to, and the one it is counted for.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Counted {
+    /// The branch whose staff read it: the one it is counted for, or the one that lent the
+    /// Item when it is counted for none.
+    pub(crate) of: BranchId,
+    /// The one it is counted for.
+    pub(crate) counted: Option<BranchId>,
+}
+
+impl Counted {
+    /// Of `branch`, and counted for it.
+    pub(crate) const fn at(branch: BranchId) -> Self {
+        Self {
+            of: branch,
+            counted: Some(branch),
+        }
+    }
+}
+
+/// Where a renewal the patron makes, in the OPAC or through the API, is counted. The session
+/// of the API is the patron's own, so the branch of the account is the patron's. With one
+/// branch, it is counted there whatever the choice says.
+///
+/// Koha: `Koha::Item::renewal_branchcode`.
+pub(crate) fn by_patron(
+    connection: &Connection,
+    loan: &LoanPlaces,
+    through_api: bool,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Counted> {
+    let choice = if through_api {
+        policy.api_renewals_for().value
+    } else {
+        policy.opac_renewals_for().value
+    };
+    let counted = choice.branch(loan.item.home, loan.patron, loan.lent_at, Some(loan.patron));
+    let several: bool = connection
+        .prepare_cached("SELECT count(*) > 1 FROM (SELECT 1 FROM branches LIMIT 2)")?
+        .query_row([], |row| row.get(0))?;
+    Ok(Counted {
+        of: counted.unwrap_or(loan.lent_at),
+        counted: counted.or((!several).then_some(loan.lent_at)),
+    })
+}
+
+/// Keeps a renewal of this loan of this Item. A loan renewed twice in one moment was renewed
+/// once.
 pub(crate) fn note(
     connection: &Connection,
-    (loan, item, branch): (i64, i64, i64),
+    (loan, item, branch): (i64, i64, Counted),
     at: &str,
     channel: RenewalChannel,
 ) -> rusqlite::Result<()> {
     connection.execute(
-        "INSERT OR IGNORE INTO loan_renewals (loan_id, item_id, branch_id, renewed_at, channel)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![loan, item, branch, at, channel.code()],
+        "INSERT OR IGNORE INTO loan_renewals (loan_id, item_id, branch_id, renewed_at, channel,
+                                              counted_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            loan,
+            item,
+            branch.of.0,
+            at,
+            channel.code(),
+            branch.counted.map(|branch| branch.0)
+        ],
     )?;
     Ok(())
+}
+
+/// Migration 423: the choices, and the branch each renewal is counted for. One from before is
+/// counted for the branch it was written with. Running it again changes nothing.
+pub(crate) fn add_counted_branch(connection: &Connection) -> rusqlite::Result<()> {
+    crate::circulation_columns::add_renewal_branch_columns(connection)?;
+    let there: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('loan_renewals')
+                        WHERE name = 'counted_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if there {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE loan_renewals ADD COLUMN counted_id INTEGER REFERENCES branches (id);
+         UPDATE loan_renewals SET counted_id = branch_id;",
+    )
 }
 
 /// The migration of the table, after it is there: the renewals from before that something still
