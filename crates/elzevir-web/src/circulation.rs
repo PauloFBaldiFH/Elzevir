@@ -892,13 +892,15 @@ struct HoldForm {
     pickup: HoldPickup,
     /// Whether it asks for the first day of the hold.
     later: bool,
+    /// Whether it takes a request for any edition (any-edition.md, item 22).
+    any_edition: bool,
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
-/// without leaving it, the pickup branch a hold starts with, the branches the desk may stand
-/// at, the messages of the patron, the loans as lines, what the patron says they already
-/// returned, what was sent to them or waits to be, and the name of the account form
-/// (account.md, item 37).
+/// without leaving it, what the hold form starts with, the branches the desk may stand at, the
+/// messages of the patron, the loans as lines, what the patron says they already returned,
+/// what was sent to them or waits to be, and the name of the account form (account.md, item
+/// 37).
 struct Beside {
     send: String,
     on_site: bool,
@@ -941,6 +943,7 @@ async fn beside(
                 HoldForm {
                     pickup: policy.default_pickup().value,
                     later: policy.holds_for_later_day().value,
+                    any_edition: policy.any_edition().value,
                 },
                 policy.staff_set_automatic_renewal().value,
             )
@@ -1084,6 +1087,8 @@ pub(crate) async fn page(
         payment_methods: methods,
         cash,
         holds: crate::patron_holds::hold_rows(t, &holds),
+        held: crate::patron_holds::counted(&holds),
+        takes_any_edition: beside.hold_form.any_edition,
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
         hold_note: outcome.hold_note,

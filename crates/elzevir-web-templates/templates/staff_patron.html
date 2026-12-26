@@ -141,7 +141,7 @@
 <nav class="patron-sections" aria-label="{{ t.get("patron-sections") }}">
   {% for entry in sections %}<a href="/equipe/leitores/{{ id }}?secao={{ entry.slug() }}" data-section-to="{{ entry.slug() }}"{% if *entry == section %} aria-current="true"{% endif %}>{% match entry %}
     {% when PatronSection::Loans %}{{ t.get_numbers("loans-title", [("count", loans.len() as u64)]) }}
-    {% when PatronSection::Holds %}{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}
+    {% when PatronSection::Holds %}{{ t.get_numbers("holds-title", [("count", held)]) }}
     {% when PatronSection::Account %}{{ t.get("account-title") }}{% if let Some(owed) = owed %} <span class="section-note">{{ owed }}</span>{% if may_pay %} <kbd aria-hidden="true">F9</kbd>{% endif %}{% endif %}
     {% when PatronSection::Notices %}{{ t.get("patron-section-notices") }}
     {% when PatronSection::History %}{{ t.get("trail-patron-title") }}
@@ -179,17 +179,18 @@
 </div>{% endif %}
 {% if sections.contains(&PatronSection::Holds) %}<div class="patron-panel z-full" data-section="reservas"{% if section != PatronSection::Holds %} hidden{% endif %}>
 <section class="patron-holds" aria-labelledby="holds-title">
-  <h2 id="holds-title">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</h2>
+  <h2 id="holds-title">{{ t.get_numbers("holds-title", [("count", held)]) }}</h2>
   {% if !holds.is_empty() %}
   <ol class="hold-list">
   {% for hold in holds %}
     <li class="hold">
       <span class="hold-title">{{ hold.title }}</span>
-      <span class="hold-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
+      <span class="hold-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a>{% if let Some(request) = hold.request %}<br>{{ request }}{% endif %}</span>
       {% if let Some(note) = hold.note %}<span class="hold-meta">{{ note }}</span>
       {% endif %}{% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
       {% endif %}{% if let Some(href) = hold.queue %}<a href="{{ href }}" data-no-prefetch aria-label="{{ t.get_with("holds-queue-link-row", "title", hold.title) }}">{{ t.get("holds-queue-link") }}</a>
-      {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
+      {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{% if hold.request.is_some() %}{{ t.get("holds-cancel-request") }}{% else %}{{ t.get("holds-cancel") }}{% endif %}</button>
+      {% if hold.request.is_some() && hold.queue.is_some() %}<button form="patron-holds-form" type="submit" name="op" value="take_out:{{ hold.id }}" aria-label="{{ t.get_with("holds-take-out-row", "title", hold.title) }}">{{ t.get("holds-take-out") }}</button>{% endif %}
       {% match hold.suspension %}
       {% when HoldSuspensionAction::Suspend %}
       <label for="until-{{ hold.id }}">{{ t.get("holds-suspend-until") }}</label>
@@ -227,6 +228,7 @@
     <input form="patron-holds-form" type="text" id="hold-barcode" name="barcode" maxlength="64" autocomplete="off">
     <label><input form="patron-holds-form" type="radio" name="level" value="record" checked> {{ t.get("holds-level-record") }}</label>
     <label><input form="patron-holds-form" type="radio" name="level" value="item"> {{ t.get("holds-level-item") }}</label>
+    {% if takes_any_edition %}<label><input form="patron-holds-form" type="radio" name="level" value="any"> {{ t.get("holds-level-any") }}</label>{% endif %}
     <label for="hold-pickup">{{ t.get("holds-pickup-label") }}</label>
     <select form="patron-holds-form" id="hold-pickup" name="pickup">{% if let Some((value, name)) = pickup_of_item %}<option value="{{ value }}" selected>{{ name }}</option>{% endif %}{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected && pickup_of_item.is_none() %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
     {% if hold_later %}<label for="hold-first-day">{{ t.get("holds-first-day") }}</label>

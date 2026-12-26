@@ -157,9 +157,8 @@
       "nota": "`circulation.holds.later_day` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "AllowHoldItemTypeSelection": {
-      "destino": "planejada",
-      "item": "W4-13",
-      "nota": "A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together."
+      "destino": "interface",
+      "nota": "While the library takes holds on any edition of a Work (`circulation.holds.any_edition`), the patron unmarks the editions they do not want, such as the audiobook (any-edition.md, item 24)."
     },
     "AllowHoldPolicyOverride": {
       "destino": "escolha",
@@ -2191,9 +2190,8 @@
       "nota": "The mode \"browse\" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58)."
     },
     "OpacBrowseResults": {
-      "destino": "planejada",
-      "item": "W4-13",
-      "nota": "The way back to the results is the browser's. Going to the next result from the record comes with the public page of the whole family."
+      "destino": "interface",
+      "nota": "A record opened from the results links to the one before, the one after and back to the results, for everyone (search-and-record.md, item 21a)."
     },
     "OpacBrowseSearch": {
       "destino": "interface",

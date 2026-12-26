@@ -759,3 +759,45 @@ fn the_preferred_name_comes_when_it_is_another_name() {
         ]
     );
 }
+
+/// The dump with `hold_groups`, of which holds 1 and 5 of one patron are the members, and
+/// hold 2 the only one of another; hold 5 is on record 11 here.
+fn with_hold_groups() -> Vec<u8> {
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    let (before, rest) = dump.split_once("CREATE TABLE `reserves`").unwrap();
+    let (reserves, after) = rest.split_once("UNLOCK TABLES").unwrap();
+    let mut reserves = reserves
+        .replace(
+            "  PRIMARY KEY (`reserve_id`)",
+            "  `hold_group_id` int(10) unsigned DEFAULT NULL,\n  PRIMARY KEY (`reserve_id`)",
+        )
+        .replace("(5,2,'2026-11-15',99", "(5,2,'2026-11-15',11");
+    for (hold, group) in [
+        (1, "7"),
+        (2, "8"),
+        (3, "NULL"),
+        (4, "NULL"),
+        (5, "7"),
+        (6, "NULL"),
+    ] {
+        let (earlier, row) = reserves.split_once(&format!("({hold},")).unwrap();
+        let (values, later) = row.split_once(')').unwrap();
+        reserves = format!("{earlier}({hold},{values},{group}){later}");
+    }
+    format!("{before}CREATE TABLE `reserves`{reserves}UNLOCK TABLES{after}").into_bytes()
+}
+
+/// docs/specs/circulation/any-edition.md, item 16: the holds of a group come together, and a
+/// group of which one hold is left is that hold.
+#[test]
+fn the_groups_of_holds_are_read_with_their_members() {
+    let plan = read(&with_hold_groups());
+    let groups: Vec<_> = plan
+        .hold_groups
+        .iter()
+        .map(|group| (group.borrowernumber, group.records.clone()))
+        .collect();
+    assert_eq!(groups, [(2, vec![10, 11])]);
+    assert_eq!(plan.holds.len(), 6);
+    assert!(read(DUMP).hold_groups.is_empty());
+}

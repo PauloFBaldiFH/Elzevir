@@ -150,6 +150,7 @@ impl Family {
             note: None,
             at: AT.parse().unwrap(),
             by_patron,
+            without: Vec::new(),
         }
     }
 
@@ -161,6 +162,17 @@ impl Family {
             CirculationOutput::AnyEditionHeld(held) => Ok(held),
             other => panic!("{other:?}"),
         }
+    }
+
+    fn ask_without(
+        &self,
+        patron: PatronId,
+        without: &[InstanceId],
+    ) -> Result<AnyEditionHeld, HoldRefused> {
+        self.place(AnyEditionHold {
+            without: without.to_vec(),
+            ..self.asked(patron, true)
+        })
     }
 
     fn refusal(&self, patron: PatronId) -> AnyEditionRefusal {
@@ -997,4 +1009,23 @@ fn the_library_chooses_where_a_patron_picks_any_edition_up() {
     // The patron's own branch, whatever was asked; the desk still chooses.
     assert_eq!(kept(ana, true), (library.central, library.central));
     assert_eq!(kept(bento, false), (annex, annex));
+}
+
+#[test]
+fn an_edition_the_patron_does_not_want_stays_out_for_good() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let [one, two, three] = family.editions;
+    assert_eq!(
+        family.ask_without(ana, &[one, two]),
+        Err(HoldRefused::AnyEdition(AnyEditionRefusal::TooFew {
+            serving: 1,
+            refusal: None
+        }))
+    );
+    let held = family.ask_without(ana, &[two]).unwrap();
+    assert!(held.left_out.is_empty());
+    assert_eq!(library.places(ana), [(one.0, 1), (three.0, 1)]);
+    assert_eq!(library.follow(), (0, 0));
 }

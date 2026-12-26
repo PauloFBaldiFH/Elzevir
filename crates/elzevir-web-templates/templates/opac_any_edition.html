@@ -8,10 +8,6 @@
   {% if let Some(error) = error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
   {% if !serving.is_empty() %}
   <p>{{ t.get_numbers("opac-any-edition-serve", [("count", serving.len() as u64)]) }}</p>
-  <ul class="any-edition-list">
-  {% for edition in serving %}<li>{{ edition }}</li>
-  {% endfor %}
-  </ul>
   {% if !left_out.is_empty() %}
   <p>{{ t.get("opac-any-edition-left-out") }}</p>
   <ul class="any-edition-list">
@@ -21,6 +17,11 @@
   {% endif %}
   <form method="post" action="{{ action }}" class="patron-login-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
+    <fieldset>
+      <legend>{{ t.get("opac-any-edition-choose") }}</legend>
+      {% for edition in serving %}<input type="hidden" name="offered" value="{{ edition.id }}"><label><input type="checkbox" name="edition" value="{{ edition.id }}"{% if edition.wanted %} checked{% endif %}> {{ edition.label }}{% for badge in edition.material %} · {{ t.get(badge.label_key) }}{% endfor %}</label>
+      {% endfor %}
+    </fieldset>
     {% if let Some(branch) = library_pickup %}<p>{{ t.get_with("opac-hold-library-chooses", "branch", branch) }}</p>
     {% else %}<label for="pickup">{{ t.get("holds-pickup-label") }}</label>
     <select id="pickup" name="pickup">

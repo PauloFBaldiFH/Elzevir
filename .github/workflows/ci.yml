@@ -255,6 +255,9 @@ jobs:
       - name: Check that a reader copies the reference of a record in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-cite -- ../target/debug/elzevir chromium firefox
+      - name: Check the walk from one result to the next in Chromium and Firefox
+        working-directory: e2e
+        run: npm run results-walk -- ../target/debug/elzevir chromium firefox
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox

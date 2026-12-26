@@ -1197,7 +1197,11 @@ impl WriteCommand {
             }
             // Which patron had which Item stays out of the audit log (lgpd.md, item 38).
             Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => Some(
-                batch.loans.len() + batch.holds.len() + batch.transfers.len() + batch.claims.len(),
+                batch.loans.len()
+                    + batch.holds.len()
+                    + batch.transfers.len()
+                    + batch.claims.len()
+                    + batch.groups.len(),
             ),
             // The values say something about their patrons (lgpd.md, item 5).
             Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),

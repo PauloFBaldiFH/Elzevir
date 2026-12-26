@@ -16,8 +16,8 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 4. **Refusals** come before anything is written: the choice is off, the Work does not take it (item 2), or a rule of an ordinary hold refuses the patron. The request is placed whole or not at all.
    - The days and the note of an ordinary hold ([holds](holds.md), items 3b, 7a and 9a) are asked and refused the same way, and belong to the whole request: every edition has them, one that joins later too.
 5. **A hold the patron already has** on one of the editions leaves that edition out of the request, by the rule of holds for each record. A patron does not have two requests for one Work: the second finds every edition taken.
-   - **5a. One fee.** Where the library charges for holds ([hold fees](hold-fees.md)), a request has one fee, as it is one hold for the patron. Its editions count as one title: the fee is chosen, as the library says, among the Items of all of them that may answer it, and "in the queue" charges only when every Item of every edition is on loan and another patron has a hold on one of them. An edition that joins later costs nothing. The page of the request says the fee before it is placed. Collected with the loan, the fee is the one of the Item lent, as for any hold. Koha charges each hold of a group.
-   - **5b. Or the fee of each edition.** `circulation.holds.any_edition_fee_each` starts off (Paulo, 2026-12-25). On, each edition is charged as an ordinary hold on it would be, as in Koha, each with its own line in the account, and the patron is told the sum. Collected with the loan, nothing changes: only the edition lent is charged.
+   - **5a. One fee.** Where the library charges for holds ([hold fees](hold-fees.md)), a request has one fee, as it is one hold for the patron. Its editions count as one title: the fee is chosen, as the library says, among the Items of all of them that may answer it, and "in the queue" charges only when every Item of every edition is on loan and another patron has a hold on one of them. An edition that joins later costs nothing, and leaving one out of the request does not change its fee. The page of the request says the fee before it is placed. Collected with the loan, the fee is the one of the Item lent, as for any hold. Koha charges each hold of a group.
+   - **5b. Or the fee of each edition.** `circulation.holds.any_edition_fee_each` starts off (Paulo, 2026-12-25). On, each edition is charged as an ordinary hold on it would be, as in Koha, each with its own line in the account, and the patron is told the sum. An edition left out of the request is not charged. Collected with the loan, nothing changes: only the edition lent is charged.
 
 ## 2. While it waits
 
@@ -47,11 +47,17 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 20. **The account** shows the request as one row, with the place in each queue and a button to take one edition out. From the moment an Item is set aside, the row is that of the edition that came.
 21. **The API** does the same ([API](../opac/api.md), item 16c).
 
-## 6. Origin in Koha
+## 6. At the desk
+
+22. **Placing.** In the hold form of the patron record, "any edition of the work of this item" stands beside "any item of the record" and "this item" while the library takes these requests. It asks for the barcode of any Item of any edition.
+23. **The list** on the patron record keeps one line for each hold of the request, because each has its queue and its history, and each says that any of so many editions meets it. The number of holds in the title counts the request once. Cancelling any of the lines cancels the request, and the button says so; another takes that edition out. While one edition is set aside, the other lines say that another edition came.
+24. **Choosing by material.** The page of the OPAC has a checkbox for each edition that serves, all marked, with its material: a patron who does not want the audiobook unmarks it, as Koha's `AllowHoldItemTypeSelection` lets them choose one item type. An edition left unmarked stays out like one taken out (item 14). At least two must stay marked.
+
+## 7. Origin in Koha
 
 - `Koha::HoldGroup` (`skip_non_target_holds_query`), `Koha::Hold` (`set_as_hold_group_target`, `remove_as_hold_group_target`, `fill`, `cleanup_hold_group`), `Koha::Holds::count_holds`, `C4::Reserves::CanItemBeReserved` and `_Findgroupreserve`.
 
-## 7. Parity
+## 8. Parity
 
 What a request shares with a hold group is proven on the oracle: `tools/koha-parity/hold_groups.pl`, run inside a transaction that it undoes, recorded `crates/elzevir-domain/tests/data/koha-hold-groups-oracle.tsv`, which `crates/elzevir-domain/tests/hold_groups.rs` replays.
 
