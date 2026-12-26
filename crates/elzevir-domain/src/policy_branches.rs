@@ -71,4 +71,11 @@ impl CirculationPolicy {
     pub const fn api_renewals_for(&self) -> Resolved<RenewalCounted> {
         self.api_renewals_for
     }
+
+    /// Whether holds go between branches that are kept apart (Koha:
+    /// `canreservefromotherbranches`, yes); it decides nothing when they are not.
+    #[must_use]
+    pub const fn hold_other_branches(&self) -> Resolved<bool> {
+        self.hold_other_branches
+    }
 }

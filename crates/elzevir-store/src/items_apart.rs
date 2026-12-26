@@ -9,6 +9,8 @@ use elzevir_app::item_status::ItemStatusRefusal;
 use elzevir_app::items::{ItemColumn, ItemFields, RowProblem, RowRefusal};
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::{BranchId, ItemId};
+use elzevir_domain::hold::HoldsApart;
+use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -33,11 +35,60 @@ pub(crate) fn kept_to_actor(connection: &Connection, actor: i64) -> Result<Reach
     if reach == Reach::Everywhere {
         return Ok(reach);
     }
-    let row = crate::policy::staff_row(connection)?;
-    Ok(if StaffPolicy::resolve(&row).branches_kept_apart().value {
+    Ok(if kept_apart(connection)?.value {
         reach
     } else {
         Reach::Everywhere
+    })
+}
+
+/// Whether the library keeps its branches apart (Koha: `IndependentBranches`).
+pub(crate) fn kept_apart(connection: &Connection) -> rusqlite::Result<Resolved<bool>> {
+    let row = crate::policy::staff_row(connection)?;
+    Ok(StaffPolicy::resolve(&row).branches_kept_apart())
+}
+
+/// Where the choice comes from, when branches are kept apart from `actor`, which does not work
+/// at every one.
+pub(crate) fn limits(connection: &Connection, actor: i64) -> Result<Option<Source>, StoreError> {
+    if read_reach(connection, actor)? == Reach::Everywhere {
+        return Ok(None);
+    }
+    let apart = kept_apart(connection)?;
+    Ok(apart.value.then_some(apart.source))
+}
+
+/// Which Items the holds of a patron may ask for, whoever asks; the pickup is any.
+///
+/// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches`,
+/// `canreservefromotherbranches`), which a superlibrarian does not pass.
+pub(crate) fn holds(
+    connection: &Connection,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<HoldsApart> {
+    let apart = !policy.hold_other_branches().value && kept_apart(connection)?.value;
+    Ok(if apart {
+        HoldsApart::AnyPickup
+    } else {
+        HoldsApart::No
+    })
+}
+
+/// The same when the account `actor` places the hold of a patron of `branch`.
+///
+/// Koha: `Koha::Item::pickup_locations`, which a superlibrarian passes.
+pub(crate) fn holds_by(
+    connection: &Connection,
+    apart: HoldsApart,
+    (actor, branch): (i64, BranchId),
+) -> Result<HoldsApart, StoreError> {
+    if apart == HoldsApart::No {
+        return Ok(apart);
+    }
+    Ok(match read_reach(connection, actor)? {
+        Reach::Everywhere => apart,
+        reach if reach.covers(branch) => HoldsApart::OwnPickup,
+        Reach::Only(_) => HoldsApart::Nowhere,
     })
 }
 

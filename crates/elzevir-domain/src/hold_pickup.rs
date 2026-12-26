@@ -163,6 +163,7 @@ mod tests {
     use super::*;
     use crate::catalog::{ItemId, Money, PolicyId};
     use crate::circulation_rules::RuleScopeKey;
+    use crate::hold::HoldsApart;
     use crate::patron::PatronCategoryId;
     use crate::rule_branch::HoldRules;
     use elzevir_data::RuleKind;
@@ -209,6 +210,7 @@ mod tests {
         expired: false,
         branch: CENTRAL,
         rules_of: HoldRules::Patron,
+        apart: HoldsApart::No,
         category: PatronCategoryId(1),
         suspended: false,
         balance: Money(0),

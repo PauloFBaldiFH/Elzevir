@@ -45,6 +45,7 @@ fn a_second_copy_of_a_title_asks_as_in_koha() {
             title_on_loan: other == "1" && subscribed == "0",
             younger_than: None,
             previous_loan: None,
+            apart: None,
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let check = check_checkout(&facts, &policy.checkout());

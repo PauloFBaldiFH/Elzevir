@@ -1964,6 +1964,19 @@ pub(crate) fn add_renewal_branch_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &RENEWAL_BRANCH_COLUMNS)
 }
 
+/// Migration 427: whether holds go between branches kept apart (policy-choices.md, item 107),
+/// empty at first, which is Koha's default.
+pub(crate) fn add_other_branch_holds_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "hold_other_branches",
+            "ALTER TABLE circulation_settings ADD COLUMN hold_other_branches INTEGER
+                 CHECK (hold_other_branches IN (0, 1))",
+        )],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

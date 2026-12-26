@@ -13,6 +13,7 @@ use crate::auto_renewal::{AutoRenewal, auto_renewal};
 use crate::catalog::{BranchId, PolicyId};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::expired_patron::{ExpiredPatronBlocks, OwnAction};
+use crate::hold::HoldsApart;
 use crate::hold::{HoldPatron, HoldRefusal, check_patron};
 use crate::patron::PatronCategoryId;
 use crate::renewal::{RenewalFacts, RenewalRefusal, can_renew};
@@ -124,6 +125,7 @@ fn a_patron_s_own_hold_is_refused_where_koha_refuses_it() {
         let patron = HoldPatron {
             branch: BranchId(1),
             rules_of: HoldRules::Patron,
+            apart: HoldsApart::No,
             category: PatronCategoryId(1),
             suspended: false,
             expired: expired(ends_in),

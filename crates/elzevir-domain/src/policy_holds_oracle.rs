@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::catalog::BranchId;
+use crate::hold::HoldsApart;
 use crate::hold::{HoldPatron, HoldRefusal, check_patron};
 use crate::patron::PatronCategoryId;
 use crate::rule_branch::HoldRules;
@@ -42,6 +43,7 @@ fn the_total_of_holds_refuses_where_koha_refuses() {
             expired: false,
             branch: BranchId(1),
             rules_of: HoldRules::Patron,
+            apart: HoldsApart::No,
             category: PatronCategoryId(1),
             suspended: false,
             balance: Money(0),

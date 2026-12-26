@@ -587,6 +587,14 @@ pub enum Impossible {
         /// Where `AllowReturnToBranch`, which refuses, comes from.
         origin: Source,
     },
+    /// The network keeps its branches apart, and the Item is of another one
+    /// (`ITEMNOTSAMEBRANCH`, with `itemhomebranch`).
+    OtherBranchItem {
+        /// The Item's branch.
+        branch: BranchId,
+        /// Where `IndependentBranches`, which refuses, comes from.
+        origin: Source,
+    },
     /// The Item answers another patron's hold, and the library lends none of those
     /// (`RESERVE_WAITING`, `TRANSFERRED`, `RESERVED`, which Koha's desk makes blocking).
     Held {
@@ -617,6 +625,7 @@ impl Impossible {
             Self::Restricted => &["RESTRICTED"],
             Self::TooYoung(_) => &["AGE_RESTRICTION"],
             Self::ReturnElsewhere { .. } => &["RETURN_IMPOSSIBLE", "branch_to_return"],
+            Self::OtherBranchItem { .. } => &["ITEMNOTSAMEBRANCH", "itemhomebranch"],
             Self::Held { held, .. } => match held {
                 HeldFor::Waiting => &["RESERVE_WAITING"],
                 HeldFor::InTransit => &["TRANSFERRED"],
@@ -652,6 +661,14 @@ pub enum Confirm {
         /// The Item's lost status.
         lost: i64,
         /// Where `IssueLostItem`, which asks to confirm, comes from.
+        origin: Source,
+    },
+    /// The network keeps its branches apart, and the patron is of another one
+    /// (`BORRNOTSAMEBRANCH`).
+    OtherBranchPatron {
+        /// The patron's branch.
+        branch: BranchId,
+        /// Where `IndependentBranches`, which asks to confirm, comes from.
         origin: Source,
     },
     /// The Item answers another patron's hold (`RESERVE_WAITING`, `TRANSFERRED`,
@@ -719,6 +736,7 @@ impl Confirm {
             | Self::DuePast(_)
             | Self::PatronCannotBorrow
             | Self::Lost { .. }
+            | Self::OtherBranchPatron { .. }
             | Self::Held(_)
             | Self::HighHolds { .. }
             | Self::TitleOnLoan { .. }
@@ -759,6 +777,7 @@ impl Confirm {
             Self::TooMany(_) => "TOO_MANY",
             Self::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
             Self::Lost { .. } => "ITEM_LOST",
+            Self::OtherBranchPatron { .. } => "BORRNOTSAMEBRANCH",
             Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
             Self::TooYoung(_) => "AGE_RESTRICTION",
             Self::PreviousLoan { loan, .. } => match loan {
@@ -896,6 +915,20 @@ pub enum Alert {
     LoanNotShortened(HighHolds),
 }
 
+/// What a network that keeps its branches apart reads of a checkout, by an account that does
+/// not work at every branch (docs/specs/circulation/branch-rules.md, item 11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BranchesApart {
+    /// The branch that lends.
+    pub desk: BranchId,
+    /// The Item's branch, by the network's choice of which one it is.
+    pub item: BranchId,
+    /// The patron's branch.
+    pub patron: BranchId,
+    /// Where `IndependentBranches` comes from.
+    pub origin: Source,
+}
+
 /// Everything a checkout check found, each list in Koha's order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CheckoutCheck {
@@ -1000,6 +1033,27 @@ pub struct CheckoutFacts {
     /// The loan of the same title the patron has or had, when the library asks about it and
     /// the patron keeps a reading history.
     pub previous_loan: Option<PreviousLoan>,
+    /// The three branches, when they are kept apart.
+    pub apart: Option<BranchesApart>,
+}
+
+/// An Item is lent only at its own branch, and a patron of another one is confirmed.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`IndependentBranches`).
+fn apart_lines(apart: &BranchesApart, check: &mut CheckoutCheck) {
+    let origin = apart.origin;
+    if apart.item != apart.desk {
+        check.impossible.push(Impossible::OtherBranchItem {
+            branch: apart.item,
+            origin,
+        });
+    }
+    if apart.patron != apart.desk {
+        check.confirm.push(Confirm::OtherBranchPatron {
+            branch: apart.patron,
+            origin,
+        });
+    }
 }
 
 /// The patron's overdue loans, which a suspended patron is not told of: like Koha, the
@@ -1180,6 +1234,9 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
             LostItemCheckout::Alert => check.alerts.push(Alert::Lost(item.lost)),
             LostItemCheckout::Nothing => {}
         }
+    }
+    if let Some(apart) = &facts.apart {
+        apart_lines(apart, &mut check);
     }
     match facts.held_for_another {
         Some(held) if settings.held_item.value => check.confirm.push(Confirm::Held(held)),
@@ -1515,6 +1572,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            apart: None,
         };
         let check = check_checkout(&facts, &CheckoutSettings::default());
         assert_eq!(
@@ -1597,6 +1655,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            apart: None,
         };
         assert_eq!(
             check_checkout(&renewing, &CheckoutSettings::default()).confirm,
@@ -1651,6 +1710,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            apart: None,
         };
         let over = Owed {
             owed: Money(501),
@@ -1696,6 +1756,7 @@ mod tests {
             title_on_loan: false,
             younger_than: None,
             previous_loan: None,
+            apart: None,
         };
         let quiet = CheckoutSettings {
             debt: DebtSettings {

@@ -15,8 +15,8 @@ use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
-    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, FamilyDebt, HeldFor, Impossible,
-    ItemFacts, LimitQuery, LoanHolder, check_checkout, loan_rule, too_many,
+    Alert, BranchesApart, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, FamilyDebt, HeldFor,
+    Impossible, ItemFacts, LimitQuery, LoanHolder, check_checkout, loan_rule, too_many,
 };
 use elzevir_domain::circulation::{checkout_due, chosen_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
@@ -506,6 +506,27 @@ fn check_exception(
         .map_err(|refusal| refused(CheckoutRefusal::ExceptionReason(refusal)))
 }
 
+/// The three branches of the checkout, when the network keeps its branches apart and the
+/// account does not work at every one (docs/specs/circulation/branch-rules.md, item 11). No
+/// account is the code itself.
+fn kept_apart(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    item: ItemPlaces,
+    policy: &CirculationPolicy,
+) -> Result<Option<BranchesApart>, CommandFailed<WriteRefusal>> {
+    let Some(actor) = actor else { return Ok(None) };
+    let Some(origin) = crate::items_apart::limits(connection, actor)? else {
+        return Ok(None);
+    };
+    Ok(Some(BranchesApart {
+        desk: request.desk,
+        item: item.branch(policy.item_branch().value),
+        patron: crate::loan_branch::of_patron(connection, request.patron).map_err(storage)?,
+        origin,
+    }))
+}
+
 /// The due date the desk chose, from an account that may choose it. An on-site loan ends
 /// today whatever the form says (docs/specs/circulation/checkout.md, items 20 and 33).
 fn chosen_date(
@@ -889,6 +910,7 @@ fn past_the_rules(
         Impossible::Withdrawn => PassedRule::Withdrawn,
         Impossible::Restricted => PassedRule::Restricted,
         Impossible::ReturnElsewhere { .. } => PassedRule::ReturnElsewhere,
+        Impossible::OtherBranchItem { .. } => PassedRule::OtherBranchItem,
         Impossible::Held { .. } => PassedRule::Queue,
         Impossible::TooYoung(_) => PassedRule::TooYoung,
     }));
@@ -902,6 +924,7 @@ fn past_the_rules(
             Confirm::TooMany(_) => PassedRule::TooMany,
             Confirm::NotForLoan(_) => PassedRule::NotForLoan,
             Confirm::Lost { .. } => PassedRule::Lost,
+            Confirm::OtherBranchPatron { .. } => PassedRule::OtherBranchPatron,
             Confirm::Held(_) => PassedRule::Queue,
             Confirm::TitleOnLoan { .. } => PassedRule::TitleOnLoan,
             Confirm::TooYoung(_) => PassedRule::TooYoung,
@@ -972,6 +995,7 @@ fn checked(
             )
             .map_err(storage)?,
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
+            apart: kept_apart(connection, (request, actor), item.places(), policy)?,
         },
         &policy.checkout(),
     );

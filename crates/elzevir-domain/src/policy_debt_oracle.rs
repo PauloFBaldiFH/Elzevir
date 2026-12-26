@@ -11,6 +11,7 @@ use super::*;
 use crate::account::{DebtCheck, FineUpdate, check_debt, update_fine};
 use crate::catalog::BranchId;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
+use crate::hold::HoldsApart;
 use crate::hold::{HoldPatron, HoldRefusal, check_patron};
 use crate::patron::PatronCategoryId;
 use crate::renewal::{RenewalFacts, RenewalRefusal, can_renew};
@@ -59,6 +60,7 @@ fn the_hold_debt_limit_refuses_where_koha_refuses() {
             expired: false,
             branch: BranchId(1),
             rules_of: HoldRules::Patron,
+            apart: HoldsApart::No,
             category: PatronCategoryId(1),
             suspended: false,
             balance: Money(cents(debt)),

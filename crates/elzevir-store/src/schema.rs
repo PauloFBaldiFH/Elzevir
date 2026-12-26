@@ -1657,6 +1657,9 @@ const MIGRATIONS: &[&str] = &[
     // 426: the end of a period (circulation/course-reserves.md, item 26), columns added by
     // `circulation_columns::add_course_end_columns`.
     "",
+    // 427: whether holds go between branches kept apart (policy-choices.md, item 107), a column
+    // added by `circulation_columns::add_other_branch_holds_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1811,6 +1814,8 @@ const RETURN_BRANCH_VERSION: i64 = 414;
 const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the branch a renewal is counted for (R-03).
 const RENEWAL_BRANCH_VERSION: i64 = 423;
+/// The migration of holds between branches kept apart (R-03).
+const OTHER_BRANCH_HOLDS_VERSION: i64 = 427;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2472,6 +2477,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         }
         LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
+        OTHER_BRANCH_HOLDS_VERSION => {
+            crate::circulation_columns::add_other_branch_holds_column(connection)?;
+        }
         _ => {}
     }
     add_portal_columns(connection, version)

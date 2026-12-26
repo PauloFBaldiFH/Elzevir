@@ -90,9 +90,10 @@ fn serving(
     hold: &Movable,
     (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<BranchId>> {
-    let Some(holder) = hold_patron(connection, patron, (today, policy))? else {
+    let Some(mut holder) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(Vec::new());
     };
+    holder.apart = holder.apart.for_the_patron();
     let rules = read_rules(connection)?;
     let mut serving = branches(connection)?;
     for (instance, asked) in whole_request(connection, hold.id)? {

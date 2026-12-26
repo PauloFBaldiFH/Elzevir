@@ -8,6 +8,7 @@ use elzevir_app::loan_simulator::{
     Answer, Borrower, Lent, NothingToSimulate, Simulated, SimulatedLoan,
 };
 use elzevir_app::loans::{CheckoutRefusal, CheckoutRequest};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::checkout::{LimitQuery, loan_rule, too_many};
 use elzevir_domain::circulation::checkout_due;
@@ -89,7 +90,7 @@ pub(crate) fn read(
                 later_in_list: false,
                 at: loan.at.clone(),
             };
-            let (answer, due) = of_the_desk(connection, request, choices)?;
+            let (answer, due) = of_the_desk(connection, (request, loan.by), choices)?;
             (answer, due.or_else(|| regular.clone()))
         } else {
             let query = LimitQuery {
@@ -132,10 +133,11 @@ fn due_by_the_rules(
 /// is confirmed; none where it refuses or asks for an exception, which only a person opens.
 fn of_the_desk(
     connection: &Connection,
-    mut request: CheckoutRequest,
+    (mut request, by): (CheckoutRequest, Option<StaffId>),
     choices: &CirculationPolicy,
 ) -> rusqlite::Result<(Answer, Option<Zoned>)> {
-    let refusal = match would_be_due(connection, (&request, None), choices) {
+    let actor = by.map(|staff| staff.0);
+    let refusal = match would_be_due(connection, (&request, actor), choices) {
         Ok(due) => return Ok((Answer::Lends, Some(due))),
         Err(CommandFailed::Rejected(WriteRefusal::Circulation(refusal))) => refusal,
         Err(failed) => return Err(unexpected(&failed)),
@@ -146,7 +148,7 @@ fn of_the_desk(
     );
     let due = if asks {
         request.confirmed = true;
-        match would_be_due(connection, (&request, None), choices) {
+        match would_be_due(connection, (&request, actor), choices) {
             Ok(due) => Some(due),
             Err(CommandFailed::Rejected(_)) => None,
             Err(failed) => return Err(unexpected(&failed)),

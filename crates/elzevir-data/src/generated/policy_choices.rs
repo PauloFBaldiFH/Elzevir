@@ -327,6 +327,26 @@ const API_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Api],
 };
 
+/// `circulation.branches.hold_other_branches`.
+const HOLD_OTHER_BRANCHES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.hold_other_branches",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_other_branches",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["canreservefromotherbranches"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-hold-other-branches",
+    search_words: "choice-hold-other-branches-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// `circulation.branches.hold_rules_of`.
 const HOLD_RULES_OF: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.hold_rules_of",
@@ -4701,6 +4721,8 @@ pub enum ChoiceKey {
     WelcomeEmail,
     /// `circulation.branches.api_renewals_for`.
     ApiRenewalsFor,
+    /// `circulation.branches.hold_other_branches`.
+    HoldOtherBranches,
     /// `circulation.branches.hold_rules_of`.
     HoldRulesOf,
     /// `circulation.branches.item_branch`.
@@ -5091,11 +5113,12 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 197] = [
+    pub const ALL: [Self; 198] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
         Self::ApiRenewalsFor,
+        Self::HoldOtherBranches,
         Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
@@ -5300,6 +5323,7 @@ impl ChoiceKey {
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
             Self::ApiRenewalsFor => &API_RENEWALS_FOR,
+            Self::HoldOtherBranches => &HOLD_OTHER_BRANCHES,
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,

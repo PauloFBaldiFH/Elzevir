@@ -166,6 +166,7 @@ impl Network {
                 borrower,
                 lent: Lent::Item("0001".to_owned()),
                 desk: self.at("desk"),
+                by: None,
                 at: moment(DAY),
             })
             .unwrap()

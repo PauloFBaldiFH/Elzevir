@@ -25,7 +25,9 @@ which line applies, what the calendar does to the date, and what the patron's si
 
 4. **The same resolution and the same functions as the checkout.** For a patron and an Item it is
    the check of `circ.checkout` itself, read through the pool: what would refuse, what the desk
-   would have to confirm, each with its value and source as the desk tells it. For a category or
+   would have to confirm, each with its value and source as the desk tells it. The account that asks
+   is taken as the one that lends, so where the branches are kept apart
+   ([branch-rules.md](branch-rules.md), item 11) it hears what the desk would tell it. For a category or
    a policy it is the rules alone: "no" when the limit of loans is zero, otherwise "yes, by the
    rules", and the page says that the rest depends on the patron and the Item.
 5. **The due date** is the one the checkout gives: the loan period and the calendar of the branch

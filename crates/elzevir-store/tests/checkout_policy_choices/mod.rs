@@ -59,6 +59,7 @@ mod renewal_fines;
 mod renewal_rehearsal;
 mod rental_fees;
 mod rule_branches;
+mod rule_branches_apart;
 mod rule_branches_of_holds;
 mod rule_branches_of_losses;
 mod rule_branches_of_renewals;

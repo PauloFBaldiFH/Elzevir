@@ -478,6 +478,39 @@ impl Default for HoldSettings {
     }
 }
 
+/// What a network that keeps its branches apart allows of the holds of a patron
+/// (docs/specs/circulation/branch-rules.md, item 11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldsApart {
+    /// Items of any branch: the branches are not kept apart, or holds go between them (Koha:
+    /// `canreservefromotherbranches`).
+    No,
+    /// Items of the patron's branch, picked up anywhere: placed by who works at every branch.
+    AnyPickup,
+    /// Items of the patron's branch, picked up there: placed by the patron, or by who works
+    /// at that branch.
+    OwnPickup,
+    /// Nothing: placed by who does not work at the patron's branch.
+    Nowhere,
+}
+
+impl HoldsApart {
+    /// Whether the patron of `patron` is refused an Item that belongs to `home`.
+    #[must_use]
+    pub fn refuses(self, patron: BranchId, home: BranchId) -> bool {
+        self != Self::No && patron != home
+    }
+
+    /// The same when the patron asks, in the OPAC or the API.
+    #[must_use]
+    pub const fn for_the_patron(self) -> Self {
+        match self {
+            Self::No => Self::No,
+            Self::AnyPickup | Self::OwnPickup | Self::Nowhere => Self::OwnPickup,
+        }
+    }
+}
+
 /// The patron asking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HoldPatron {
@@ -485,6 +518,8 @@ pub struct HoldPatron {
     pub branch: BranchId,
     /// Whose rules decide the patron's holds (Koha: `ReservesControlBranch`).
     pub rules_of: HoldRules,
+    /// Whether only the Items of the patron's branch are held.
+    pub apart: HoldsApart,
     /// The patron's category.
     pub category: PatronCategoryId,
     /// Whether the enrolment ended before today.
@@ -744,7 +779,13 @@ pub fn check_hold(
         pickup_locations(facts.rules, facts.patron, &shelved.item, facts.branches).contains(&pickup)
     });
     if !serves {
-        return Err(HoldRefusal::PickupNotValid);
+        let home = facts.patron.branch;
+        let refuses = |shelved: &&ShelvedItem| facts.patron.apart.refuses(home, shelved.item.home);
+        return Err(if !asked.is_empty() && asked.iter().all(refuses) {
+            HoldRefusal::CannotReserveFromOtherBranches
+        } else {
+            HoldRefusal::PickupNotValid
+        });
     }
     check_patron(facts.patron, count_holds(facts.holds), settings)?;
     if facts.closed.contains(&pickup) {
@@ -1015,7 +1056,8 @@ fn hold_allowed_refusal(
 /// Where a hold on the Item may be picked up.
 ///
 /// Koha: `Koha::Item::pickup_locations` (every branch is a pickup location, no hold groups,
-/// no transfer limits).
+/// no transfer limits). Kept apart, Koha answers with the Item's own branch before it reads
+/// any rule.
 #[must_use]
 pub fn pickup_locations(
     rules: &[CirculationRule],
@@ -1023,6 +1065,14 @@ pub fn pickup_locations(
     item: &HoldItem,
     branches: &[BranchId],
 ) -> Vec<BranchId> {
+    if patron.apart.refuses(patron.branch, item.home) {
+        return Vec::new();
+    }
+    match patron.apart {
+        HoldsApart::Nowhere => return Vec::new(),
+        HoldsApart::OwnPickup => return vec![item.home],
+        HoldsApart::No | HoldsApart::AnyPickup => {}
+    }
     let (allowed, fulfillment) = branch_item_rule(rules, patron, item);
     if matches!(
         hold_allowed_refusal(allowed, patron, item),
@@ -1047,8 +1097,7 @@ pub(crate) fn may_answer(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) ->
 /// Whether the rules let the patron hold the Item; without a pickup branch, the transfer
 /// limits are not checked.
 ///
-/// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches` off,
-/// no recalls; every branch is a pickup location).
+/// Koha: `C4::Reserves::CanItemBeReserved` (no recalls; every branch is a pickup location).
 fn check_item(
     facts: &HoldRequestFacts<'_>,
     ShelvedItem {
@@ -1056,6 +1105,9 @@ fn check_item(
     }: &ShelvedItem,
     pickup: Option<BranchId>,
 ) -> Result<(), HoldRefusal> {
+    if facts.patron.apart.refuses(facts.patron.branch, item.home) {
+        return Err(HoldRefusal::CannotReserveFromOtherBranches);
+    }
     if *kept_damaged {
         return Err(HoldRefusal::Damaged);
     }
@@ -1143,6 +1195,9 @@ pub fn holdable_ignoring_counts(
     patron: &HoldPatron,
     item: &HoldItem,
 ) -> bool {
+    if patron.apart.refuses(patron.branch, item.home) {
+        return false;
+    }
     let scope = RuleScopeKey {
         branch: Some(patron.rules_branch(item)),
         category: Some(patron.category),
@@ -1302,6 +1357,7 @@ mod tests {
             expired: false,
             branch: CENTRAL,
             rules_of: HoldRules::Patron,
+            apart: HoldsApart::No,
             category: PatronCategoryId(1),
             suspended: false,
             balance: Money(0),

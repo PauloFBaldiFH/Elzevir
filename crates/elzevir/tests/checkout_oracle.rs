@@ -199,6 +199,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Impossible::Restricted => "RESTRICTED",
                     Impossible::TooYoung(_) => "AGE_RESTRICTION",
                     Impossible::ReturnElsewhere { .. } => "RETURN_IMPOSSIBLE",
+                    Impossible::OtherBranchItem { .. } => "ITEMNOTSAMEBRANCH",
                     Impossible::Held { held, .. } => held.koha_key(),
                 };
                 keys.blockers.insert(key.to_owned());
@@ -224,6 +225,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     }
                     Confirm::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
                     Confirm::Lost { .. } => "ITEM_LOST",
+                    Confirm::OtherBranchPatron { .. } => "BORRNOTSAMEBRANCH",
                     Confirm::Held(HeldFor::Waiting) => "RESERVE_WAITING",
                     Confirm::Held(HeldFor::InTransit) => "TRANSFERRED",
                     Confirm::Held(HeldFor::Reserved) => "RESERVED",

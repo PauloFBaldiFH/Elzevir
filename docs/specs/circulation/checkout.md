@@ -118,6 +118,8 @@
 | Any debt (to confirm) | Owes the amount | The choice of confirming any debt, from its source (item 26) | Confirm, or receive a payment |
 | Chosen date after the loan period (exception) | The date chosen, and when the period ends | The loan period and the calendar of the policy | Open a desk exception, or who can; or an earlier date |
 | Not for loan, withdrawn, restricted | The Item's status | The Item's record | Change the Item's status in the catalog |
+| Item of another branch, kept apart | The Item's branch | The choice that keeps branches apart, from its source (item 26) | Lend it at that branch |
+| Patron of another branch, kept apart (to confirm) | The patron's branch | The choice that keeps branches apart, from its source (item 26) | Confirm |
 | Lost (to confirm) | The Item is lost | The choice of the lost Item at checkout, from its source (item 26) | Confirm: lending marks it found |
 | On loan to another patron, already with this patron, held for another patron | The fact | The loan or the hold | Check it in first; for this patron, renew instead; for a hold, confirm |
 
