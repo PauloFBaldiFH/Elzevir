@@ -2794,6 +2794,7 @@ fn block_routes() -> Router<AppState> {
 fn static_routes() -> Router<AppState> {
     Router::new()
         .route("/static/elzevir.css", get(assets::stylesheet))
+        .route("/static/elzevir-crossing.css", get(assets::crossing_style))
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
