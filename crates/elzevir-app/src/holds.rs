@@ -547,6 +547,7 @@ impl HoldRefused {
                 HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
                 HoldRefusal::Damaged => "hold-error-damaged",
                 HoldRefusal::AlreadyLent => "hold-error-already-lent",
+                HoldRefusal::TooYoung { .. } => "hold-error-too-young",
             },
         }
     }

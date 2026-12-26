@@ -106,6 +106,7 @@ pub fn situation(facts: &SituationFacts, settings: &SituationSettings) -> Vec<Si
             too_many: facts.limit.clone(),
             held_for_another: None,
             title_on_loan: false,
+            younger_than: None,
         },
         &settings.checkout,
     );

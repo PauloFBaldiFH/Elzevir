@@ -4,7 +4,7 @@
 //! (docs/specs/circulation/sip2.md, items 20, 25 and 27).
 
 use elzevir_domain::account::{DebitType, DebtCheck, DebtSettings, check_debt};
-use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::checkout::FamilyDebt;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
@@ -22,6 +22,8 @@ use crate::circulation_rules::CirculationDeskError;
 pub struct SelfCheckItem {
     /// The Item.
     pub id: ItemId,
+    /// Its Instance.
+    pub instance: InstanceId,
     /// Its barcode.
     pub barcode: String,
     /// The title of its Instance.
@@ -106,6 +108,13 @@ pub trait SelfCheck: Send + Sync {
     ///
     /// When storage fails.
     fn open_charges(&self, patron: PatronId) -> Result<Vec<OpenCharge>, CirculationDeskError>;
+
+    /// The branch named `name`.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn branch_named(&self, name: &str) -> Result<Option<BranchId>, CirculationDeskError>;
 
     /// The name of `branch`.
     ///

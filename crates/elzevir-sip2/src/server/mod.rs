@@ -24,6 +24,7 @@ use crate::request::{Login, Request};
 use crate::response::{AcsStatus, EndSessionResponse, Response};
 
 mod circulation;
+mod hold;
 mod patron;
 mod payment;
 
@@ -257,6 +258,10 @@ fn respond(session: &Session<'_>, request: &Request) -> Result<Option<Response>,
         Request::Checkout(asked) => circulation::checkout(session, asked, &now)?,
         Request::Checkin(asked) => circulation::checkin(session, asked, &now)?,
         Request::Renew(asked) => circulation::renew(session, asked, &now)?,
+        Request::Hold(asked) => hold::hold(session, asked, &now)?,
+        Request::BlockPatron(asked) => patron::block(session, asked, &now)?,
+        Request::PatronEnable(asked) => patron::enable(session, asked, &now)?,
+        Request::ItemStatusUpdate(asked) => circulation::item_status_update(session, asked, &now)?,
         Request::FeePaid(asked) => payment::fee_paid(session, asked, &now)?,
         Request::RenewAll(asked) => circulation::renew_all(session, asked, &now)?,
     }))

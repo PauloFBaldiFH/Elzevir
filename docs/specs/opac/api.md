@@ -17,7 +17,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
    - `bad_request` (400): parameter or body is invalid;
    - `policy_not_accepted` (403): the library requires its privacy policy to be accepted, and the patron has not ([its specification](privacy-policy-consent.md), item 6);
    - `password_change_required` (403): the staff set the patron's password, and the library asks for another one first ([patron account](patron-account.md), item 88);
-   - `unauthorized` (401): missing token, expired token, or rejected card number and password;
+   - `unauthorized` (401): missing token, expired token, or rejected card number and password; for the public catalog, only while it is closed (item 5a);
    - `locked` (429): the card number is locked because of attempts (item 13);
    - `refused` (409): circulation rejected the request, with `reason` (item 17);
    - `forbidden` (403), `too_large` and `too_slow` (422), and `busy` (429): only of a report (item 18), whose `bad_request` also has `question`;
@@ -28,6 +28,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 
 ### Public catalog (4.7a)
 
+5a. While the library shows its catalog only to who signed in ([closed catalog](closed-catalog.md), item 5), items 6 and 7 answer `unauthorized` to a request without a patron token (item 8), and as usual with one.
 6. `GET /api/v1/search?q=&page=`: the OPAC [search and record](search-and-record.md) search with the same bounds: query truncated to 256 characters, 20 results per page, pages 1 to 500, a nonnumeric page read as 1, and an empty query giving an empty list unless an order or a refinement below is asked. Hidden Instances are omitted. It also reads the OPAC's [advanced search](../catalog/advanced-search.md) parameters (item 61): rows (`in`, `m`, and `q2`…`q8` with `in`, `m` and `op` of the same number), filters (`f`, repeatable), years (`year_from`, `year_to`) and order (`sort`), read as the OPAC's Catalog scope reads them; staff-only fields, filters and orders are ignored, and a browse row searches its words. The response:
    - `query`, `total`, `page`, `has_next`;
    - `results`: for each Instance, `instance` (number), `work`, `hub` (or `null`), `title`, `contributor`, `date`, `call_number` (or `null`), `content` and `carrier` (stable `ContentKind` and `CarrierKind` names such as `text` and `print`, or `null`), `items` and `available` (counts).

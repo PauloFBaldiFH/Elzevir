@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
@@ -588,6 +589,21 @@ pub enum Impact {
         /// How many with the value previewed.
         after: u64,
     },
+    /// Showing the catalog only to who signed in: the patrons who can sign in, and those
+    /// without a password, who could no longer read it (docs/specs/opac/closed-catalog.md,
+    /// item 11).
+    PatronsWhoSignIn {
+        /// How many have a password.
+        patrons: u64,
+        /// How many have none.
+        others: u64,
+    },
+    /// An OPAC without accounts: the patrons who can sign in now and could not any longer
+    /// (docs/specs/opac/closed-catalog.md, item 11).
+    AccountsWithoutOpac {
+        /// How many patrons.
+        patrons: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -738,6 +754,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
+        ChoiceKey::PublicCatalog => boolean(policies.opac.public_catalog()),
+        ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
@@ -755,6 +773,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::TransfersNeedEveryBranch => {
             boolean(policies.staff.transfers_need_every_branch())
         }
+        ChoiceKey::BranchesKeptApart => boolean(policies.staff.branches_kept_apart()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
@@ -783,6 +802,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
             named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
+        }
+        ChoiceKey::YoungerThanAudience => {
+            named_by(policy.younger_than_audience(), YoungerThanAudience::name)
         }
         ChoiceKey::OverduesBlockCheckout => named_by(
             policy.overdues_block_checkout(),

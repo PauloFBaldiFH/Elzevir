@@ -219,6 +219,7 @@ mod offline;
 mod on_the_spot;
 mod opac;
 mod opac_account;
+mod opac_closed;
 mod opac_discharges;
 mod opac_ended_holds;
 mod opac_hold_pickup;
@@ -1378,7 +1379,7 @@ impl AppState {
     /// Whether readers can sign in and keep their own lists, so that the OPAC offers
     /// "Save to a list" (docs/specs/opac/lists.md, item 19).
     pub(crate) fn keeps_patron_lists(&self) -> bool {
-        self.accounts.is_some() && self.patron_lists.is_some()
+        self.has_accounts() && self.patron_lists.is_some()
     }
 
     /// Connects the pages' search index (docs/specs/interface/page-builder.md, item 34).
@@ -2081,6 +2082,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             opac_password_change::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_closed::gate,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

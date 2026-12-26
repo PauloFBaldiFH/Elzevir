@@ -375,6 +375,12 @@ pub enum HoldRefusal {
     /// it there (`items_available`).
     #[error("the pickup branch has the title on the shelf")]
     TitleAtPickup,
+    /// The patron is younger than the Work's audience (`ageRestricted`).
+    #[error("the title is for ages {from} and up")]
+    TooYoung {
+        /// The age the audience starts at.
+        from: u8,
+    },
 }
 
 impl HoldRefusal {
@@ -405,6 +411,7 @@ impl HoldRefusal {
             Self::Damaged => "damaged",
             Self::AlreadyLent => "alreadypossession",
             Self::TitleAtPickup => "items_available",
+            Self::TooYoung { .. } => "ageRestricted",
         }
     }
 }
@@ -659,6 +666,9 @@ pub struct HoldRequestFacts<'a> {
     /// The patron has an Item of the Instance on loan, in a library that takes no hold on it
     /// then (Koha: `AllowHoldsOnPatronsPossessions` off).
     pub already_lent: bool,
+    /// The age the Work's audience starts at, when the patron is younger and the library
+    /// minds it (docs/specs/circulation/checkout.md, item 23f).
+    pub younger_than: Option<u8>,
     /// The pickup branches closed to this patron, from [`closed_pickups`].
     pub closed: &'a [BranchId],
 }
@@ -1001,7 +1011,7 @@ pub(crate) fn may_answer(facts: &HoldRequestFacts<'_>, shelved: &ShelvedItem) ->
 /// limits are not checked.
 ///
 /// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches` off,
-/// no age restriction, no recalls; every branch is a pickup location).
+/// no recalls; every branch is a pickup location).
 fn check_item(
     facts: &HoldRequestFacts<'_>,
     ShelvedItem {
@@ -1011,6 +1021,9 @@ fn check_item(
 ) -> Result<(), HoldRefusal> {
     if *kept_damaged {
         return Err(HoldRefusal::Damaged);
+    }
+    if let Some(from) = facts.younger_than {
+        return Err(HoldRefusal::TooYoung { from });
     }
     let holds = facts.holds;
     if holds.iter().any(|hold| hold.item == Some(item.id)) {
@@ -1243,6 +1256,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            younger_than: None,
             closed: &[],
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
@@ -1401,6 +1415,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            younger_than: None,
             closed: &[],
         };
         let settings = HoldSettings::default();
@@ -1694,6 +1709,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            younger_than: None,
             closed: &[],
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
@@ -1795,6 +1811,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Staff,
             already_lent: false,
+            younger_than: None,
             closed: &[],
         };
         assert_eq!(
@@ -1862,6 +1879,7 @@ mod tests {
             today: today(),
             placer: HoldPlacer::Patron,
             already_lent: false,
+            younger_than: None,
             closed: &[],
         })
     }

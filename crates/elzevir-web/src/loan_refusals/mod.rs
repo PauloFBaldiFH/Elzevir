@@ -13,7 +13,9 @@ use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany};
+use elzevir_domain::checkout::{
+    Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany, TooYoung,
+};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -147,6 +149,19 @@ const fn line(fact: String, source: String, next: String) -> Explained {
     Explained { fact, source, next }
 }
 
+/// A Work whose audience starts at an age the patron does not have yet.
+fn too_young(t: &I18n, young: TooYoung, next: &str, sources: &Sources<'_>) -> Explained {
+    line(
+        t.get_with("checkout-too-young", "age", &young.from.to_string()),
+        setting_source(
+            t,
+            Setting::Choice(ChoiceKey::YoungerThanAudience),
+            young.origin,
+        ),
+        next_for_choice(t, next, sources),
+    )
+}
+
 /// The parts of a reason that makes a checkout impossible.
 pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -> Explained {
     match reason {
@@ -194,6 +209,7 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::NotForLoan(_) => item_line(t, "checkout-impossible-not-for-loan"),
         Impossible::Withdrawn => item_line(t, "checkout-impossible-withdrawn"),
         Impossible::Restricted => item_line(t, "checkout-impossible-restricted"),
+        Impossible::TooYoung(young) => too_young(t, *young, "loan-next-another-title", sources),
         Impossible::Held { held, origin } => line(
             t.get(held_key(*held)),
             setting_source(
@@ -323,6 +339,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             setting_source(t, Setting::Choice(ChoiceKey::LostItemCheckout), *origin),
             next_for_choice(t, "loan-next-confirm-found", sources),
         ),
+        Confirm::TooYoung(young) => too_young(t, *young, "loan-next-confirm-too-young", sources),
         Confirm::TitleOnLoan { origin } => line(
             t.get("checkout-confirm-title-on-loan"),
             setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),

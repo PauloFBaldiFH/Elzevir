@@ -104,13 +104,12 @@
       "nota": "The panel filters by content, carrier, collection, location and the other facets together (advanced-search.md, item 14)."
     },
     "AgeRestrictionMarker": {
-      "destino": "interface",
-      "nota": "No marker to search for in MARC text: the audience is a property of the Work (`bf:intendedAudience`), described with its own field. The warning at the desk comes with `W2-29`."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.younger_than_audience` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/checkout.md, items 23d to 23f), set under Administration. No list of markers: the age is read from the audience of the Work (`bf:intendedAudience`) as it is usually written, and a marker turns the check on."
     },
     "AgeRestrictionOverride": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "The card brings the check of the patron's age against the audience of the Work, and whether staff may go on."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.younger_than_audience` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/checkout.md, items 23d to 23f), set under Administration. It says whether staff may go on."
     },
     "AggressiveMatchOnISBN": {
       "destino": "fixo",
@@ -1600,9 +1599,8 @@
       "nota": "Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30)."
     },
     "IndependentBranches": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
+      "destino": "escolha",
+      "nota": "`staff.accounts.branches_kept_apart` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 42e), set under Administration > Policy choices, for the Items. The reach of each account does the rest: in which branches it works, whose patrons it sees and which pending work it finds; the switch gives each account that is not a superlibrarian its home library when Koha had the preference on (item 42d)."
     },
     "IndependentBranchesPatronModifications": {
       "destino": "escolha",
@@ -2458,9 +2456,8 @@
       "nota": "Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md)."
     },
     "OpacPublic": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The catalog is open to everyone. A school or a company library that shows it only to its own people needs the choice, which goes to the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.portal.public_catalog` of data/elzevir/policy-choices.json (docs/specs/opac/closed-catalog.md), set under Administration > Policy choices. Closed, it closes the pages, the covers, the API, SRU, Z39.50 and OAI-PMH alike."
     },
     "opacreadinghistory": {
       "destino": "fixo",
@@ -2637,9 +2634,8 @@
       "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "opacuserlogin": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A patron has an account only after getting a password (patron-account.md, item 1). An OPAC with no accounts at all, only for searching, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.portal.patron_accounts` of data/elzevir/policy-choices.json (docs/specs/opac/closed-catalog.md, item 9), set under Administration > Policy choices."
     },
     "OPACUserSummary": {
       "destino": "fixo",
@@ -3132,14 +3128,12 @@
       "nota": "The API serves the public and the patron. An account for another system, with its own key and permissions, comes with this card."
     },
     "RESTPublicAnonymousRequests": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC."
+      "destino": "fixo",
+      "nota": "The search and the records of the API answer whoever reads the catalog: anyone while it is public, and only a patron's token while it is not (`opac.portal.public_catalog`, docs/specs/opac/closed-catalog.md, items 1 and 4). Closing the API alone would protect nothing, since the pages show the same records."
     },
     "RESTPublicAPI": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC."
+      "destino": "fixo",
+      "nota": "The search and the records of the API answer whoever reads the catalog: anyone while it is public, and only a patron's token while it is not (`opac.portal.public_catalog`, docs/specs/opac/closed-catalog.md, items 1 and 4). Closing the API alone would protect nothing, since the pages show the same records."
     },
     "RestrictedPageContent": {
       "destino": "planejada",

@@ -1154,6 +1154,29 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_blocks.younger_than_audience`.
+const YOUNGER_THAN_AUDIENCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.younger_than_audience",
+    domain: ChoiceDomain::Circulation,
+    column: "younger_than_audience",
+    value: ChoiceType::Options {
+        values: &["noblock", "confirmation", "block"],
+        koha_default: "noblock",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AgeRestrictionMarker", "AgeRestrictionOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-younger-than-audience",
+    search_words: "choice-younger-than-audience-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.desk_search.item_barcode_fallback_search`.
 const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_search.item_barcode_fallback_search",
@@ -3316,6 +3339,46 @@ const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.patron_accounts`.
+const PATRON_ACCOUNTS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.patron_accounts",
+    domain: ChoiceDomain::Opac,
+    column: "patron_accounts",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["opacuserlogin"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-patron-accounts",
+    search_words: "choice-patron-accounts-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.portal.public_catalog`.
+const PUBLIC_CATALOG: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.public_catalog",
+    domain: ChoiceDomain::Opac,
+    column: "public_catalog",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacPublic"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-public-catalog",
+    search_words: "choice-public-catalog-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `staff.accounts.ask_branch`.
 const ASK_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.ask_branch",
@@ -3375,6 +3438,28 @@ const BRANCH_ONLY_FROM_NETWORK: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-access",
     question: "choice-branch-only-from-network",
     search_words: "choice-branch-only-from-network-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.branches_kept_apart`.
+const BRANCHES_KEPT_APART: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.branches_kept_apart",
+    domain: ChoiceDomain::Staff,
+    column: "branches_kept_apart",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IndependentBranches"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-branches-kept-apart",
+    search_words: "choice-branches-kept-apart-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3771,6 +3856,8 @@ pub enum ChoiceKey {
     RestrictFailedNotices,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
+    /// `circulation.desk_blocks.younger_than_audience`.
+    YoungerThanAudience,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
     /// `circulation.discharges.discharge_on_date_at_once`.
@@ -3965,12 +4052,18 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.portal.maintenance`.
     Maintenance,
+    /// `opac.portal.patron_accounts`.
+    PatronAccounts,
+    /// `opac.portal.public_catalog`.
+    PublicCatalog,
     /// `staff.accounts.ask_branch`.
     AskBranch,
     /// `staff.accounts.branch_by_network`.
     BranchByNetwork,
     /// `staff.accounts.branch_only_from_network`.
     BranchOnlyFromNetwork,
+    /// `staff.accounts.branches_kept_apart`.
+    BranchesKeptApart,
     /// `staff.accounts.limited_item_fields`.
     LimitedItemFields,
     /// `staff.accounts.loan_rules_at_session_branch`.
@@ -4001,7 +4094,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 156] = [
+    pub const ALL: [Self; 160] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4045,6 +4138,7 @@ impl ChoiceKey {
         Self::OverduesBlockRenewing,
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
+        Self::YoungerThanAudience,
         Self::ItemBarcodeFallbackSearch,
         Self::DischargeOnDateAtOnce,
         Self::UseDischarge,
@@ -4142,9 +4236,12 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Maintenance,
+        Self::PatronAccounts,
+        Self::PublicCatalog,
         Self::AskBranch,
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
+        Self::BranchesKeptApart,
         Self::LimitedItemFields,
         Self::LoanRulesAtSessionBranch,
         Self::OverdueNoticesAtSessionBranch,
@@ -4208,6 +4305,7 @@ impl ChoiceKey {
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::YoungerThanAudience => &YOUNGER_THAN_AUDIENCE,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::DischargeOnDateAtOnce => &DISCHARGE_ON_DATE_AT_ONCE,
             Self::UseDischarge => &USE_DISCHARGE,
@@ -4307,9 +4405,12 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Maintenance => &MAINTENANCE,
+            Self::PatronAccounts => &PATRON_ACCOUNTS,
+            Self::PublicCatalog => &PUBLIC_CATALOG,
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,
+            Self::BranchesKeptApart => &BRANCHES_KEPT_APART,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::LoanRulesAtSessionBranch => &LOAN_RULES_AT_SESSION_BRANCH,
             Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,

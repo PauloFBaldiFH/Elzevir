@@ -7,6 +7,7 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
@@ -124,7 +125,8 @@ fn named<T>(
 pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
-            "SELECT patron_details, approve_details, password_change, maintenance, row_version
+            "SELECT patron_details, approve_details, password_change, maintenance, row_version,
+                    public_catalog, patron_accounts
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -134,6 +136,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     password_change: flag(row, 2)?,
                     maintenance: flag(row, 3)?,
                     row_version: row.get(4)?,
+                    public_catalog: flag(row, 5)?,
+                    patron_accounts: flag(row, 6)?,
                 })
             },
         )
@@ -156,7 +160,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     overdue_notices_at_session_branch,
                     patron_suggestions,
                     requests_of_own_branches,
-                    transfers_need_every_branch
+                    transfers_need_every_branch,
+                    branches_kept_apart
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -180,6 +185,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions: flag(row, 14)?,
                     requests_of_own_branches: flag(row, 15)?,
                     transfers_need_every_branch: flag(row, 16)?,
+                    branches_kept_apart: flag(row, 17)?,
                 })
             },
         )
@@ -264,7 +270,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     on_site_counts_in_limit,
                     switch_on_site,
                     on_site_when_blocked,
-                    keep_on_site
+                    keep_on_site,
+                    younger_than_audience
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -420,6 +427,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     switch_on_site: flag(row, 134)?,
                     on_site_when_blocked: flag(row, 135)?,
                     keep_on_site: flag(row, 136)?,
+                    younger_than_audience: named(row, 137, YoungerThanAudience::from_name)?,
                 })
             },
         )

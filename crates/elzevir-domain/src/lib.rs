@@ -6,6 +6,7 @@
 pub mod account;
 pub mod acquisitions;
 pub mod any_edition;
+pub mod audience;
 pub mod auto_renewal;
 pub mod barcode;
 pub mod barcode_filter;

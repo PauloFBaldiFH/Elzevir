@@ -97,6 +97,7 @@ fn third_title(limited: RuleKind, request: Option<RequestId>) -> &'static str {
         today,
         placer: HoldPlacer::Staff,
         already_lent: false,
+        younger_than: None,
         closed: &[],
     };
     match check_hold(

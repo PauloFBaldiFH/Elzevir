@@ -11,6 +11,7 @@ use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
 use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::serial::history::IssueCount;
 
@@ -1319,6 +1320,13 @@ fn choice_value(
             read("PatronQuickAddFields"),
         );
     }
+    if choice == ChoiceKey::YoungerThanAudience {
+        let value = YoungerThanAudience::from_koha(
+            read("AgeRestrictionMarker"),
+            koha_yes(read("AgeRestrictionOverride")),
+        );
+        return Some(ChoiceValue::Option(OptionName(value.name())));
+    }
     if choice == ChoiceKey::NoticeEmail {
         return koha_notice_email(
             read("EmailFieldPrimary"),
@@ -1891,6 +1899,41 @@ mod tests {
                 .policy_choices
                 .is_empty()
         );
+    }
+
+    /// checkout.md, item 23f: a marker turns the check of the age on, and the other
+    /// preference says whether staff may go on.
+    #[test]
+    fn the_two_preferences_of_the_age_become_one_choice() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
+        for (dump, expected) in [
+            (&[("AgeRestrictionMarker", "")][..], "noblock"),
+            (&[("AgeRestrictionOverride", "1")], "noblock"),
+            (&[("AgeRestrictionMarker", "FSK|PEGI")], "block"),
+            (
+                &[
+                    ("AgeRestrictionMarker", "FSK|PEGI"),
+                    ("AgeRestrictionOverride", "0"),
+                ],
+                "block",
+            ),
+            (
+                &[
+                    ("AgeRestrictionMarker", "FSK|PEGI"),
+                    ("AgeRestrictionOverride", "1"),
+                ],
+                "confirmation",
+            ),
+        ] {
+            assert_eq!(
+                prefs_config(&preferences(dump)).report.policy_choices,
+                [(
+                    Choice(ChoiceKey::YoungerThanAudience),
+                    ChoiceValue::Option(OptionName(expected))
+                )],
+                "{dump:?}"
+            );
+        }
     }
 
     /// policy-choices.md, item 29: the loan and enrolment preferences go to the library's
