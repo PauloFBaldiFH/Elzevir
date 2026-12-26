@@ -48,6 +48,7 @@ use crate::previous_loan::AskPreviousLoan;
 use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::return_claim::ClaimCharge;
+use crate::rule_branch::{ItemBranch, LoanBranches, LoanRules};
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 use crate::withdrawal::WithdrawalBlocks;
@@ -276,6 +277,10 @@ pub struct CirculationRow {
     pub on_site_when_blocked: Option<bool>,
     /// `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`).
     pub keep_on_site: Option<bool>,
+    /// `circulation.branches.loan_rules_of` (Koha: `CircControl`).
+    pub loan_rules_of: Option<LoanRules>,
+    /// `circulation.branches.item_branch` (Koha: `HomeOrHoldingBranch`).
+    pub item_branch: Option<ItemBranch>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
@@ -569,6 +574,8 @@ impl CirculationRow {
         switch_on_site: None,
         on_site_when_blocked: None,
         keep_on_site: None,
+        loan_rules_of: None,
+        item_branch: None,
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
@@ -768,6 +775,8 @@ pub struct CirculationPolicy {
     switch_on_site: Resolved<bool>,
     on_site_when_blocked: Resolved<bool>,
     keep_on_site: Resolved<bool>,
+    loan_rules_of: Resolved<LoanRules>,
+    item_branch: Resolved<ItemBranch>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
@@ -1302,6 +1311,8 @@ impl CirculationPolicy {
                 row.saved(row.keep_on_site),
                 koha_boolean(ChoiceKey::KeepOnSite),
             ),
+            loan_rules_of: saved_or_koha(row.saved(row.loan_rules_of), LoanRules::Item),
+            item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
@@ -2487,6 +2498,27 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn keep_on_site(&self) -> Resolved<bool> {
         self.keep_on_site
+    }
+
+    /// Whose rules decide a loan (Koha: `CircControl`, the Item's branch).
+    #[must_use]
+    pub const fn loan_rules_of(&self) -> Resolved<LoanRules> {
+        self.loan_rules_of
+    }
+
+    /// Which branch stands for an Item (Koha: `HomeOrHoldingBranch`, where it is).
+    #[must_use]
+    pub const fn item_branch(&self) -> Resolved<ItemBranch> {
+        self.item_branch
+    }
+
+    /// The two choices above, as the loans ask them.
+    #[must_use]
+    pub const fn loan_branches(&self) -> LoanBranches {
+        LoanBranches {
+            rules: self.loan_rules_of.value,
+            item: self.item_branch.value,
+        }
     }
 
     /// Whether holds are placed on several Items of a title in one step (Koha:

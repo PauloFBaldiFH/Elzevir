@@ -1104,7 +1104,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "ItemHomeLibrary",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CircControlReturnsBranch",
@@ -2238,7 +2238,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "holdingbranch",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "HouseboundModule",

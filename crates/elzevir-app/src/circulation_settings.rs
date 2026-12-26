@@ -37,6 +37,7 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
+use elzevir_domain::rule_branch::{ItemBranch, LoanRules};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlock;
@@ -856,6 +857,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::SwitchOnSite => boolean(policy.switch_on_site()),
         ChoiceKey::OnSiteWhenBlocked => boolean(policy.on_site_when_blocked()),
         ChoiceKey::KeepOnSite => boolean(policy.keep_on_site()),
+        ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
+        ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),

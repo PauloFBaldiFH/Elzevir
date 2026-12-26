@@ -169,6 +169,7 @@ fn renew(library: &Library, barcode: &str, by_patron: bool) -> Renewed {
         at: format!("{AT}[America/Sao_Paulo]").parse().unwrap(),
         by_patron: by_patron.then_some(library.patron),
         as_shown: None,
+        self_check: false,
     };
     let done = submit(
         &library.store,

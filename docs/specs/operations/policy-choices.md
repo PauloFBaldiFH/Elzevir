@@ -1206,6 +1206,16 @@
     `circulation.debt.open_receipt_after_payment` (Koha:
     `FinePaymentAutoPopup`, off). Its effect is in receipts, item 13.
 
+94. **Whose rules decide a loan, in the group "Rules between branches"**
+    (evolution roadmap item `R-03`, second part). Migration 405 adds two
+    columns to `circulation_settings`, empty at first:
+    `circulation.branches.loan_rules_of` (Koha: `CircControl`, the Item's
+    branch) and `circulation.branches.item_branch` (Koha:
+    `HomeOrHoldingBranch`, where the Item is). They have no key in the file,
+    and are saved by the switch from Koha. Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), items 2
+    to 5.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

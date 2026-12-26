@@ -6,10 +6,10 @@ use rusqlite::{Connection, params};
 
 /// Who renewed a loan by this command.
 pub(crate) const fn channel(request: &RenewRequest) -> RenewalChannel {
-    match (request.by_patron, request.desk) {
+    match (request.by_patron, request.self_check) {
         (Some(_), _) => RenewalChannel::Patron,
-        (None, Some(_)) => RenewalChannel::Staff,
-        (None, None) => RenewalChannel::SelfCheck,
+        (None, true) => RenewalChannel::SelfCheck,
+        (None, false) => RenewalChannel::Staff,
     }
 }
 
