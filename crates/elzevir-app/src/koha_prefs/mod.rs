@@ -270,11 +270,14 @@ pub struct PrefsReport {
     /// The next shelf, from Koha's `OPACShelfBrowser` and the three `ShelfBrowserUses…`, when
     /// the dump has the first (docs/specs/opac/next-shelf.md, item 8).
     pub next_shelf: Option<crate::next_shelf::NextShelf>,
+    /// Whether the OPAC lists a visitor's searches, from Koha's `EnableOpacSearchHistory`,
+    /// when the dump has it (docs/specs/opac/own-searches.md, item 8).
+    pub own_searches: Option<bool>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
     /// Koha's page for who signed in or is in the library, when it has a text
-    /// (docs/specs/opac/restricted-pages.md, item 7).
+    /// (docs/specs/opac/restricted-pages.md, item 10).
     pub restricted_page: Option<crate::koha_migration::KohaRestrictedPage>,
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
@@ -335,7 +338,7 @@ impl PrefsReport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListReview {
     /// `OpacAllowSharingPrivateLists` was on, but `OPACBaseURL` is no address invitation
-    /// links can point at, so `list_sharing` stays off.
+    /// links can point at, so the OPAC does not offer it yet.
     SharingWithoutAddress,
     /// `OpacAllowPublicListCreation` was on: patron lists are private here (item 16).
     PatronPublicLists,
@@ -585,7 +588,7 @@ struct Opac {
     mail: bool,
     /// A category or branch written as Koha's code.
     codes: bool,
-    /// Whether `list_sharing` is written, which needs `address`.
+    /// Whether patrons share their lists, which needs `address`.
     sharing: bool,
 }
 
@@ -651,24 +654,19 @@ fn self_registration(values: &mut Values, dump: &PrefsDump, opac: &mut Opac) {
     }
 }
 
-/// `[opac]`: password recovery written turned off, since it needs the mail server, and
-/// self-registration (patron-account.md, items 28 and 35 to 46).
+/// `[opac]`: the address of the links that change a password and share a list, and
+/// self-registration (patron-account.md, items 28 and 35 to 46; lists.md, item 21).
 fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
-    let mut opac = Opac::default();
-    if is_on(values.get("OpacResetPassword")) {
-        values.place("OpacResetPassword");
-        opac.settings
-            .push(("password_reset", Setting::Boolean(false)));
-        opac.mail = true;
-    }
+    // Both are choices the switch saves; the file has what they need.
+    let mut opac = Opac {
+        mail: is_on(values.get("OpacResetPassword")),
+        ..Opac::default()
+    };
     self_registration(values, dump, &mut opac);
     if let Some(count) = issue_count(values, "OPACSerialIssueDisplayCount") {
         opac.settings.push(("serial_issue_count", count));
     }
     opac.sharing = list_sharing(values);
-    if opac.sharing {
-        opac.settings.push(("list_sharing", Setting::Boolean(true)));
-    }
     if (opac.mail || opac.sharing)
         && let Some(base) = values.take("OPACBaseURL")
     {
@@ -683,13 +681,9 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
 ///
 /// Koha: `OpacAllowSharingPrivateLists`, whose e-mailed link is built on `OPACBaseURL`
 /// (`opac-shareshelf.pl`).
-fn list_sharing(values: &mut Values) -> bool {
-    let sharing = is_on(values.get("OpacAllowSharingPrivateLists"))
-        && crate::opac::public_address(values.get("OPACBaseURL")).is_some();
-    if sharing {
-        values.place("OpacAllowSharingPrivateLists");
-    }
-    sharing
+fn list_sharing(values: &Values) -> bool {
+    is_on(values.get("OpacAllowSharingPrivateLists"))
+        && crate::opac::public_address(values.get("OPACBaseURL")).is_some()
 }
 
 /// Koha's list preferences that Elzevir does not follow, by what the library should
@@ -928,6 +922,21 @@ fn restricted_page(values: &Values) -> Option<crate::koha_migration::KohaRestric
     })
 }
 
+/// How the search box finds: only what is not the Elzevir's default is written.
+fn search_section(values: &mut Values<'_>) -> Option<Section> {
+    let mut settings = Vec::new();
+    if values.get("QueryAutoTruncate").trim() == "0" {
+        values.place("QueryAutoTruncate");
+        settings.push(("complete_words", Setting::Boolean(false)));
+    }
+    let cancelled = "SearchCancelledAndInvalidISBNandISSN";
+    if koha_yes(values.get(cancelled)) {
+        values.place(cancelled);
+        settings.push(("cancelled_numbers", Setting::Boolean(true)));
+    }
+    (!settings.is_empty()).then(|| Section::new("search", settings))
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -937,12 +946,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    // Completing words is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("QueryAutoTruncate").trim() == "0" {
-        values.place("QueryAutoTruncate");
-        let settings = vec![("complete_words", Setting::Boolean(false))];
-        sections.push(Section::new("search", settings));
-    }
+    sections.extend(search_section(&mut values));
     // `OFF` is the default on both sides; an unknown format stays in `[koha_legacy]`.
     if let Some(format) = auto_barcode(values.get("autoBarcode").trim()) {
         values.place("autoBarcode");
@@ -982,7 +986,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if !opac.settings.is_empty() {
         let note = opac.mail.then_some(
             "Koha sent e-mail for these. Set the mail server of [notices.email], then \
-             turn password_reset or self_registration on.",
+             turn self_registration on if it is here.",
         );
         sections.push(Section {
             name: "opac",
@@ -999,6 +1003,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         page_problems: page_problems(&values),
         popular_titles: popular_titles(&values),
         next_shelf: next_shelf(&values),
+        own_searches: own_searches(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1095,6 +1100,12 @@ fn next_shelf(values: &Values) -> Option<crate::next_shelf::NextShelf> {
             .map(|(part, _)| part),
         )
     })
+}
+
+/// Whether Koha's OPAC kept the searches of a visit.
+fn own_searches(values: &Values) -> Option<bool> {
+    let name = "EnableOpacSearchHistory";
+    values.has(name).then(|| koha_yes(values.get(name)))
 }
 
 /// Whether Koha's OPAC had the page of the most borrowed titles.
@@ -1409,6 +1420,17 @@ fn choice_value(
         )
         .map(|value| ChoiceValue::Option(OptionName(value.name())));
     }
+    if choice == ChoiceKey::OpacRenewalsFor || choice == ChoiceKey::ApiRenewalsFor {
+        use elzevir_domain::rule_branch::RenewalCounted;
+        // Koha has two names for no branch, which are one here.
+        let counted = RenewalCounted::from_koha(values.get(name))?;
+        let named = if choice == ChoiceKey::OpacRenewalsFor {
+            counted.koha_opac_name()
+        } else {
+            counted.koha_api_name()
+        };
+        return koha_choice_value(choice, named);
+    }
     koha_choice_value(choice, values.get(name))
 }
 
@@ -1563,6 +1585,11 @@ fn koha_choice_value(
             .then(|| text.parse().ok())
             .flatten()
             .map(ChoiceValue::WholeNumber),
+        // Koha compares starts of addresses as text, so `10.1` also takes `10.10.0.1`; here
+        // a number is whole. A pattern that is no start of an address is not brought.
+        ChoiceType::Text { format, .. } => {
+            crate::circulation_settings::text_value(format, text).map(ChoiceValue::Text)
+        }
         // Koha keeps the names joined by commas; a name the choice does not list is not
         // brought.
         ChoiceType::OptionSet { values, .. } => {
@@ -1748,6 +1775,7 @@ fn string(text: &str) -> String {
 mod tests {
     use super::*;
 
+    mod branches;
     mod portal;
 
     #[test]
@@ -1802,6 +1830,21 @@ mod tests {
 
     fn table(text: &str) -> toml::Table {
         toml::from_str(text).unwrap()
+    }
+
+    /// docs/specs/catalog/cancelled-numbers.md, item 7.
+    #[test]
+    fn the_search_by_cancelled_numbers_comes_beside_the_words() {
+        let config = prefs_config(&preferences(&[
+            ("QueryAutoTruncate", "0"),
+            ("SearchCancelledAndInvalidISBNandISSN", "1"),
+        ]));
+        let search = &table(&config.toml)["search"];
+        assert_eq!(search["complete_words"], false.into());
+        assert_eq!(search["cancelled_numbers"], true.into());
+        let off = [("SearchCancelledAndInvalidISBNandISSN", "0")];
+        let config = prefs_config(&preferences(&off));
+        assert!(!config.toml.contains("[search]"), "{}", config.toml);
     }
 
     #[test]
@@ -2180,6 +2223,32 @@ mod tests {
 
     /// policy-choices.md, item 23: an amount preference is read as Perl compares it;
     /// a value the type cannot take is not brought, and the report says so.
+    /// The computers of the library come as whole numbers of an address; a pattern that is
+    /// no start of one lets nobody in (docs/specs/opac/restricted-pages.md, item 12).
+    #[test]
+    fn the_library_computers_come_only_as_addresses() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (koha, kept) in [
+            ("", Some("")),
+            ("192.0.2.", Some("192.0.2.0/24")),
+            ("192.0.2.7,198.51.100", Some("192.0.2.7 198.51.100.0/24")),
+            (".*", None),
+            ("192.0.2.7,^10", None),
+        ] {
+            let config = prefs_config(&preferences(&[("RestrictedPageLocalIPs", koha)]));
+            let expected: Vec<_> = kept
+                .map(|text| {
+                    (
+                        Choice(ChoiceKey::LibraryNetworks),
+                        ChoiceValue::Text(text.to_owned()),
+                    )
+                })
+                .into_iter()
+                .collect();
+            assert_eq!(config.report.policy_choices, expected, "{koha:?}");
+        }
+    }
+
     #[test]
     fn a_money_choice_reads_koha_amounts_and_refuses_what_is_not_one() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, MoneyLimit};
@@ -2259,7 +2328,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.patron_folded_fields")
-                .map(|(_, value)| *value);
+                .map(|(_, value)| value.clone());
             match found {
                 Some(ChoiceValue::OptionSet(set)) => {
                     let mut names = set.names();
@@ -2418,7 +2487,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.notice_email")
-                .map(|(_, value)| *value)
+                .map(|(_, value)| value.clone())
         };
         let named = |name| {
             Some(crate::circulation_settings::ChoiceValue::Option(

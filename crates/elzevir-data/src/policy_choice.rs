@@ -86,12 +86,28 @@ pub enum ChoiceType {
         /// The values of a new Koha installation.
         koha_default: &'static [&'static str],
     },
+    /// A text the library writes, in a form the server reads; Koha's free preferences.
+    /// Stored as the text, and empty when the library says nothing there.
+    Text {
+        /// What the text says, which decides how it is read.
+        format: TextFormat,
+        /// The value of a new Koha installation.
+        koha_default: &'static str,
+    },
+}
+
+/// What a text choice says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextFormat {
+    /// Addresses of the computers of a network, each whole, with its fixed bits, or its first
+    /// numbers.
+    Networks,
 }
 
 impl ChoiceType {
     /// The factory value as text, the same in every version while the value is the same:
     /// `1` or `0`, cents or nothing for no limit, the value's name, the number, or the
-    /// names joined by commas.
+    /// names joined by commas. A text is itself.
     #[must_use]
     pub fn factory_text(self) -> String {
         match self {
@@ -99,7 +115,9 @@ impl ChoiceType {
             Self::MoneyLimit { koha_default_cents } => {
                 koha_default_cents.map_or_else(String::new, |cents| cents.to_string())
             }
-            Self::Options { koha_default, .. } => koha_default.to_owned(),
+            Self::Options { koha_default, .. } | Self::Text { koha_default, .. } => {
+                koha_default.to_owned()
+            }
             Self::WholeNumber { koha_default } => koha_default.to_string(),
             Self::OptionSet { koha_default, .. } => koha_default.join(","),
         }
@@ -391,6 +409,9 @@ mod tests {
                         "{}",
                         choice.key()
                     ),
+                    ChoiceType::Text { koha_default, .. } => {
+                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                    }
                     ChoiceType::Options {
                         values,
                         koha_default,

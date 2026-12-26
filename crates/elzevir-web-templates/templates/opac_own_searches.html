@@ -1,0 +1,15 @@
+{# docs/specs/opac/own-searches.md, items 5 and 6. The script writes the searches here: the server never has them. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("own-searches-title") }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<h1>{{ t.get("own-searches-title") }}</h1>
+<p class="muted">{{ t.get("own-searches-where") }}</p>
+<noscript><p>{{ t.get("own-searches-script") }}</p></noscript>
+<div data-own-searches-list>
+  <p data-own-searches-none hidden tabindex="-1">{{ t.get("own-searches-none") }}</p>
+  <ol class="own-searches" hidden></ol>
+  <template><li><a></a> <span class="muted" data-found></span> <button type="button" class="quiet" data-forget="{{ t.get_with("own-searches-forget-one", "search", "{search}") }}">{{ t.get("own-searches-forget") }}</button></li></template>
+  <button type="button" data-forget-all hidden>{{ t.get("own-searches-forget-all") }}</button>
+</div>
+{% endblock %}

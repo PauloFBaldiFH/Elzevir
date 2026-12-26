@@ -32,6 +32,7 @@ pub(crate) const fn koha_boolean(choice: ChoiceKey) -> bool {
     match choice.info().value {
         ChoiceType::Boolean { koha_default } => koha_default,
         ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => false,
@@ -48,6 +49,7 @@ pub(super) const fn koha_lost_item() -> LostItemCheckout {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => LostItemCheckout::Alert,
@@ -64,6 +66,7 @@ pub(super) const fn koha_overdues_at_checkout() -> OverduesBlockCheckout {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OverduesBlockCheckout::Allow,
@@ -80,6 +83,7 @@ pub(super) const fn koha_overdues() -> OverduesBlockRenewing {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OverduesBlockRenewing::Allow,
@@ -94,6 +98,7 @@ pub(super) const fn default_service_idle() -> ServiceIdle {
             None => ServiceIdle::Minutes15,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
@@ -108,6 +113,7 @@ pub(super) const fn default_kept(choice: ChoiceKey) -> KeptFor {
             None => KeptFor::Days30,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => KeptFor::Days30,
@@ -125,6 +131,7 @@ pub(super) const fn koha_on_category_change(choice: ChoiceKey) -> OnCategoryChan
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OnCategoryChange::AskYes,
@@ -142,6 +149,7 @@ pub(super) const fn koha_overdue_restriction_end() -> OverdueRestrictionEnd {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OverdueRestrictionEnd::Staff,
@@ -156,6 +164,7 @@ pub(super) const fn koha_fines_calendar() -> FinesCalendar {
             None => FinesCalendar::NoFinesWhenClosed,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => FinesCalendar::NoFinesWhenClosed,
@@ -172,6 +181,7 @@ pub(super) const fn koha_suspensions_calendar() -> SuspensionsCalendar {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => SuspensionsCalendar::NoSuspensionsWhenClosed,
@@ -186,6 +196,7 @@ pub(super) const fn koha_hold_fee_mode() -> HoldFeeMoment {
             None => HoldFeeMoment::Queue,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => HoldFeeMoment::Queue,
@@ -200,6 +211,7 @@ pub(super) const fn koha_title_hold_fee() -> TitleHoldFee {
             None => TitleHoldFee::Highest,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => TitleHoldFee::Highest,
@@ -217,6 +229,7 @@ pub(super) const fn koha_high_holds_control() -> HighHoldsControl {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => HighHoldsControl::Static,
@@ -228,6 +241,7 @@ pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
     match choice.info().value {
         ChoiceType::WholeNumber { koha_default } => koha_default,
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::OptionSet { .. } => 0,
@@ -242,6 +256,7 @@ pub(super) const fn koha_default_pickup() -> HoldPickup {
             None => HoldPickup::Desk,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => HoldPickup::Desk,
@@ -257,6 +272,7 @@ pub(super) const fn koha_hold_end_unit() -> HoldEndUnit {
             None => HoldEndUnit::Days,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => HoldEndUnit::Days,
@@ -273,6 +289,7 @@ pub(super) const fn koha_required_hold_days() -> RequiredHoldDays {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => RequiredHoldDays::None,
@@ -287,6 +304,7 @@ pub(super) const fn koha_barcode_filter() -> BarcodeFilter {
             None => BarcodeFilter::Off,
         },
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => BarcodeFilter::Off,
@@ -299,6 +317,7 @@ pub(super) const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
     match ChoiceKey::BlockWithdrawingWhen.info().value {
         ChoiceType::OptionSet { koha_default, .. } => WithdrawalBlocks::from_names(koha_default),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => WithdrawalBlocks::NONE,
@@ -315,6 +334,7 @@ pub(super) const fn koha_receipt_numbering() -> ReceiptNumbering {
             }
         }
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => ReceiptNumbering::Line,
@@ -326,6 +346,7 @@ pub(super) const fn koha_numbered_credits() -> NumberedCredits {
     match ChoiceKey::NumberedCredits.info().value {
         ChoiceType::OptionSet { koha_default, .. } => NumberedCredits::from_codes(koha_default),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => NumberedCredits::NONE,
@@ -338,6 +359,7 @@ pub(super) const fn koha_expired_patron_blocks() -> ExpiredPatronBlocks {
     match ChoiceKey::ExpiredPatronMayNot.info().value {
         ChoiceType::OptionSet { koha_default, .. } => ExpiredPatronBlocks::from_names(koha_default),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => ExpiredPatronBlocks::NONE,
@@ -350,6 +372,7 @@ pub(super) const fn koha_ignored_statuses() -> IgnoredStatuses {
     match ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses.info().value {
         ChoiceType::OptionSet { koha_default, .. } => IgnoredStatuses::from_names(koha_default),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => IgnoredStatuses::NONE,
@@ -362,6 +385,7 @@ pub(super) const fn koha_movable_statuses() -> MovableStatuses {
     match ChoiceKey::PatronChangesPickup.info().value {
         ChoiceType::OptionSet { koha_default, .. } => MovableStatuses::from_names(koha_default),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => MovableStatuses::NONE,
@@ -373,6 +397,7 @@ pub(super) const fn koha_loan_count_fields() -> LoanCountFields {
     match ChoiceKey::LoanCountFields.info().value {
         ChoiceType::OptionSet { koha_default, .. } => LoanCountFields::from_names(koha_default),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => LoanCountFields::NONE,
@@ -384,6 +409,7 @@ pub(super) const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
         ChoiceType::MoneyLimit { koha_default_cents } => MoneyLimit::from_cents(koha_default_cents),
         ChoiceType::Boolean { .. }
+        | ChoiceType::Text { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => MoneyLimit::NoLimit,

@@ -6,7 +6,7 @@
 use crate::RuleScope;
 use crate::policy_choice::{
     Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment,
-    Sensitivity,
+    Sensitivity, TextFormat,
 };
 
 /// No choice allows an exception by level before roadmap item R-03.
@@ -146,6 +146,26 @@ const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `catalog.portal.own_searches`.
+const OWN_SEARCHES: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.own_searches",
+    domain: ChoiceDomain::Catalog,
+    column: "own_searches",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EnableOpacSearchHistory"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-own-searches",
+    search_words: "choice-own-searches-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.page_problems`.
 const PAGE_PROBLEMS: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.page_problems",
@@ -278,6 +298,35 @@ const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.branches.api_renewals_for`.
+const API_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.api_renewals_for",
+    domain: ChoiceDomain::Circulation,
+    column: "api_renewals_for",
+    value: ChoiceType::Options {
+        values: &[
+            "apiuserbranch",
+            "checkoutbranch",
+            "itemhomebranch",
+            "patronhomebranch",
+            "apirenew",
+        ],
+        koha_default: "apiuserbranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RESTAPIRenewalBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-api-renewals-for",
+    search_words: "choice-api-renewals-for-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Api],
+};
+
 /// `circulation.branches.hold_rules_of`.
 const HOLD_RULES_OF: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.hold_rules_of",
@@ -363,6 +412,80 @@ const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
         Channel::Sip2,
         Channel::PeriodicRun,
     ],
+};
+
+/// `circulation.branches.loss_rules_of`.
+const LOSS_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.loss_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "loss_rules_of",
+    value: ChoiceType::Options {
+        values: &["ItemHomeLibrary", "PatronLibrary", "PickupLibrary"],
+        koha_default: "ItemHomeLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["LostChargesControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-loss-rules-of",
+    search_words: "choice-loss-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
+/// `circulation.branches.opac_renewals_for`.
+const OPAC_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.opac_renewals_for",
+    domain: ChoiceDomain::Circulation,
+    column: "opac_renewals_for",
+    value: ChoiceType::Options {
+        values: &[
+            "checkoutbranch",
+            "itemhomebranch",
+            "patronhomebranch",
+            "opacrenew",
+        ],
+        koha_default: "checkoutbranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacRenewalBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-opac-renewals-for",
+    search_words: "choice-opac-renewals-for-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.branches.refund_rules_of`.
+const REFUND_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.refund_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "refund_rules_of",
+    value: ChoiceType::Options {
+        values: &["CheckinLibrary", "ItemHomeBranch", "ItemHoldingBranch"],
+        koha_default: "CheckinLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RefundLostOnReturnControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-refund-rules-of",
+    search_words: "choice-refund-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.branches.return_at`.
@@ -3841,6 +3964,28 @@ const HOLD_REQUESTS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.account.list_sharing`.
+const LIST_SHARING: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.list_sharing",
+    domain: ChoiceDomain::Opac,
+    column: "list_sharing",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacAllowSharingPrivateLists"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-list-sharing",
+    search_words: "choice-list-sharing-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.password_change`.
 const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
     key: "opac.account.password_change",
@@ -3856,6 +4001,28 @@ const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-patron-account",
     question: "choice-password-change",
     search_words: "choice-password-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.password_reset`.
+const PASSWORD_RESET: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.password_reset",
+    domain: ChoiceDomain::Opac,
+    column: "password_reset",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacResetPassword"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-password-reset",
+    search_words: "choice-password-reset-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
@@ -4006,6 +4173,29 @@ const VIRTUAL_CARD_CODE: ChoiceInfo = ChoiceInfo {
     question: "choice-virtual-card-code",
     search_words: "choice-virtual-card-code-search",
     permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.portal.library_networks`.
+const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.library_networks",
+    domain: ChoiceDomain::Opac,
+    column: "library_networks",
+    value: ChoiceType::Text {
+        format: TextFormat::Networks,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictedPageLocalIPs"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-library-networks",
+    search_words: "choice-library-networks-search",
+    permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
 };
@@ -4509,12 +4699,20 @@ pub enum ChoiceKey {
     PaymentReceiptEmail,
     /// `circulation.account_messages.welcome_email`.
     WelcomeEmail,
+    /// `circulation.branches.api_renewals_for`.
+    ApiRenewalsFor,
     /// `circulation.branches.hold_rules_of`.
     HoldRulesOf,
     /// `circulation.branches.item_branch`.
     ItemBranch,
     /// `circulation.branches.loan_rules_of`.
     LoanRulesOf,
+    /// `circulation.branches.loss_rules_of`.
+    LossRulesOf,
+    /// `circulation.branches.opac_renewals_for`.
+    OpacRenewalsFor,
+    /// `circulation.branches.refund_rules_of`.
+    RefundRulesOf,
     /// `circulation.branches.return_at`.
     ReturnAt,
     /// `circulation.branches.return_rules_of`.
@@ -4825,8 +5023,12 @@ pub enum ChoiceKey {
     ApproveDetails,
     /// `opac.account.hold_requests`.
     HoldRequests,
+    /// `opac.account.list_sharing`.
+    ListSharing,
     /// `opac.account.password_change`.
     PasswordChange,
+    /// `opac.account.password_reset`.
+    PasswordReset,
     /// `opac.account.patron_details`.
     PatronDetails,
     /// `opac.account.renewals`.
@@ -4839,6 +5041,8 @@ pub enum ChoiceKey {
     VirtualCard,
     /// `opac.account.virtual_card_code`.
     VirtualCardCode,
+    /// `opac.portal.library_networks`.
+    LibraryNetworks,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4887,13 +5091,17 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 190] = [
+    pub const ALL: [Self; 197] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
+        Self::ApiRenewalsFor,
         Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
+        Self::LossRulesOf,
+        Self::OpacRenewalsFor,
+        Self::RefundRulesOf,
         Self::ReturnAt,
         Self::ReturnRulesOf,
         Self::SendBackAtOnce,
@@ -5049,13 +5257,16 @@ impl ChoiceKey {
         Self::TerminalTellsMessages,
         Self::ApproveDetails,
         Self::HoldRequests,
+        Self::ListSharing,
         Self::PasswordChange,
+        Self::PasswordReset,
         Self::PatronDetails,
         Self::Renewals,
         Self::Savings,
         Self::SignInWith,
         Self::VirtualCard,
         Self::VirtualCardCode,
+        Self::LibraryNetworks,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -5088,9 +5299,13 @@ impl ChoiceKey {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
             Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
             Self::WelcomeEmail => &WELCOME_EMAIL,
+            Self::ApiRenewalsFor => &API_RENEWALS_FOR,
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
+            Self::LossRulesOf => &LOSS_RULES_OF,
+            Self::OpacRenewalsFor => &OPAC_RENEWALS_FOR,
+            Self::RefundRulesOf => &REFUND_RULES_OF,
             Self::ReturnAt => &RETURN_AT,
             Self::ReturnRulesOf => &RETURN_RULES_OF,
             Self::SendBackAtOnce => &SEND_BACK_AT_ONCE,
@@ -5248,13 +5463,16 @@ impl ChoiceKey {
             Self::TerminalTellsMessages => &TERMINAL_TELLS_MESSAGES,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::HoldRequests => &HOLD_REQUESTS,
+            Self::ListSharing => &LIST_SHARING,
             Self::PasswordChange => &PASSWORD_CHANGE,
+            Self::PasswordReset => &PASSWORD_RESET,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Renewals => &RENEWALS,
             Self::Savings => &SAVINGS,
             Self::SignInWith => &SIGN_IN_WITH,
             Self::VirtualCard => &VIRTUAL_CARD,
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
+            Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,
@@ -5302,6 +5520,8 @@ pub enum CatalogChoiceKey {
     NextShelf,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
+    /// `catalog.portal.own_searches`.
+    OwnSearches,
     /// `catalog.portal.page_problems`.
     PageProblems,
     /// `catalog.portal.popular_titles`.
@@ -5312,13 +5532,14 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
         Self::NextShelf,
         Self::OpacOnOrder,
+        Self::OwnSearches,
         Self::PageProblems,
         Self::PopularTitles,
         Self::RecordReports,
@@ -5334,6 +5555,7 @@ impl CatalogChoiceKey {
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::NextShelf => &NEXT_SHELF,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
+            Self::OwnSearches => &OWN_SEARCHES,
             Self::PageProblems => &PAGE_PROBLEMS,
             Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,

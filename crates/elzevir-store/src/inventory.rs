@@ -12,7 +12,7 @@ use elzevir_app::inventory::{
     MAX_INVENTORY_BARCODES,
 };
 use elzevir_app::item_status::StatusKind;
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::inventory::{ReadItem, read_problems, unread};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::shelf_order::{Placement, ShelfMark, ShelfScheme};
@@ -169,7 +169,7 @@ fn mark(
     connection: &Connection,
     item: ItemId,
     lost: bool,
-    day: Date,
+    (day, desk): (Date, Option<BranchId>),
     found_at: (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
     let lost_on = crate::lost_found::lost_on(connection, item.0, found_at.0)?;
@@ -180,7 +180,7 @@ fn mark(
         params![item.0, day.to_string()],
     )?;
     if lost {
-        let place = crate::lost_found::FoundAt::elsewhere(lost_on);
+        let place = crate::lost_found::FoundAt::away(desk, lost_on);
         crate::lost_found::found_by_rules(connection, item.0, place, found_at)?;
     }
     Ok(())
@@ -190,11 +190,11 @@ fn mark(
 pub(crate) fn seen(
     tx: &WriteTx<'_>,
     (item, instance, lost): (ItemId, InstanceId, bool),
-    day: Date,
-    at: &Zoned,
+    (at, desk): (&Zoned, Option<BranchId>),
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let policy = tx.circulation_policy()?;
-    mark(tx.connection(), item, lost, day, (at, &policy)).map_err(StoreError::from)?;
+    let seen = (at.date(), desk);
+    mark(tx.connection(), item, lost, seen, (at, &policy)).map_err(StoreError::from)?;
     if lost {
         record_changed(tx, instance)?;
     }
@@ -217,7 +217,7 @@ fn mark_all(
             tx.connection(),
             item.item,
             lost,
-            scan.seen_on,
+            (scan.seen_on, scan.desk),
             (&scan.at, &policy),
         )
         .map_err(StoreError::from)?;

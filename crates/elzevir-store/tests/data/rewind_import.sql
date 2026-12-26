@@ -1,6 +1,21 @@
--- Undo migration 420 (the end of a period of a course).
+-- Undo migration 426 (the end of a period of a course).
 ALTER TABLE course_item_rules DROP COLUMN put_back_on;
 ALTER TABLE circulation_settings DROP COLUMN course_end_notice_days;
+-- Undo migration 425 (new passwords by e-mail and shared lists: the columns go with
+-- `opac_account_settings`, below).
+-- Undo migration 424 (whether the OPAC lists a visitor's searches, whose column goes with
+-- `catalog_settings` below).
+-- Undo migration 423 (the branch a renewal is counted for).
+ALTER TABLE loan_renewals DROP COLUMN counted_id;
+ALTER TABLE circulation_settings DROP COLUMN api_renewals_for;
+ALTER TABLE circulation_settings DROP COLUMN opac_renewals_for;
+-- Undo migration 422 (the computers of the library: the column goes with
+-- `opac_account_settings`, below).
+-- Undo migration 421 (the cancelled and wrong numbers): the statements stay, and running it
+-- again adds none twice.
+-- Undo migration 420 (whose rules charge a lost Item and give the charge back).
+ALTER TABLE circulation_settings DROP COLUMN refund_rules_of;
+ALTER TABLE circulation_settings DROP COLUMN loss_rules_of;
 -- Undo migration 419 (the reading lists of the courses).
 ALTER TABLE opac_account_settings DROP COLUMN reading_list_instructors;
 ALTER TABLE opac_account_settings DROP COLUMN public_reading_lists;

@@ -760,6 +760,18 @@ choice-popular-titles-search = opac, portal, popular, most borrowed, most held, 
 popular-choice-no = No: only the showcases you put on a page show them
 popular-choice-yes = Yes: the OPAC bar has “Most popular”, and the showcases lead to it
 popular-choice-hint = A title appears only when at least three people borrowed or held it, so nobody can tell who did.
+own-searches-title = My searches
+own-searches-where = What you searched for in this visit. The list is only in this browser tab, the library does not receive it, and it goes away when you close the tab, sign in or sign out.
+own-searches-script = This page needs JavaScript, because the list never leaves your browser.
+own-searches-none = No searches in this visit yet.
+own-searches-forget = Forget
+own-searches-forget-one = Forget the search { $search }
+own-searches-forget-all = Forget all
+choice-own-searches = Let visitors see again what they searched for during the visit?
+choice-own-searches-search = opac, portal, search history, my searches, recent searches, privacy, EnableOpacSearchHistory
+own-searches-no = No: the OPAC keeps no list of searches
+own-searches-yes = Yes: the OPAC bar has “My searches” once somebody searches
+own-searches-hint = The list is only in the visitor's browser tab. The library never receives it, and it goes away when the tab closes or somebody signs in or out.
 next-shelf-title = On the shelf beside it
 next-shelf-page-title = On the shelf beside { $title }
 next-shelf-here = You came from here
@@ -3457,6 +3469,13 @@ choice-approve-details = Do the changes patrons make to their details apply at o
 choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+choice-password-reset = May a patron who forgot the password choose a new one from a link sent by e-mail?
+choice-password-reset-search = patron, account, password, forgot, reset, recover, link, e-mail, opac, OpacResetPassword
+choice-list-sharing = May patrons share their lists with other patrons by a link?
+choice-list-sharing-search = patron, account, list, share, invite, link, opac, OpacAllowSharingPrivateLists
+choice-missing-address = It is on, but the OPAC does not offer it yet. Whoever looks after the server writes the address of the OPAC in elzevir.toml ([opac] address) and starts Elzevir again.
+choice-missing-mail = It is on, but the OPAC does not offer it yet. Whoever looks after the server sets the mail server in elzevir.toml ([notices.email]) and starts Elzevir again.
+choice-missing-address-and-mail = It is on, but the OPAC does not offer it yet. Whoever looks after the server writes the address of the OPAC ([opac] address) and the mail server ([notices.email]) in elzevir.toml and starts Elzevir again.
 choice-virtual-card = Does the patron's account show their card with its code, for the telephone?
 choice-virtual-card-search = opac, account, card, telephone, mobile, barcode, OPACVirtualCard
 choice-virtual-card-code = What is the code of the card on the telephone drawn in?
@@ -3478,6 +3497,8 @@ choice-savings-search = opac, account, savings, saved, price, cost, value, OPACS
 choice-savings-user = In the account
 choice-savings-checkouthistory = In the reading history
 choice-savings-summary = On the home page, after signing in
+choice-library-networks = Which computers read the pages only for who signed in without signing in?
+choice-library-networks-search = opac, page, restricted, sign in, library computers, network, address, IP, databases, RestrictedPageLocalIPs
 choice-sign-in-with = What do patrons type to sign in to the OPAC?
 choice-sign-in-with-search = opac, account, sign in, login, e-mail, ID number, card number, OPACLoginLabelTextContent
 choice-sign-in-with-cardnumber = The card number
@@ -3896,6 +3917,29 @@ choice-return-rules-of-ItemHoldingLibrary = Those of the branch where it was
 choice-return-rules-of-CheckInLibrary = Those of the branch that takes the return
 choice-send-back-at-once = Should a return that sends the item to another branch open the transfer at once? If not, the desk is told where the item goes and sends it with a button.
 choice-send-back-at-once-search = network, branch, library, return, transfer, automatic, in transit, AutomaticItemReturn
+choice-loss-rules-of = Whose circulation rules say what a lost item costs, and which branch is the charge recorded for? The rules hold the processing fee.
+choice-loss-rules-of-search = network, branch, library, whose rules, lost, processing fee, charge, replacement, LostChargesControl
+choice-loss-rules-of-ItemHomeLibrary = Those of the item’s branch
+choice-loss-rules-of-PatronLibrary = Those of the patron’s branch
+choice-loss-rules-of-PickupLibrary = Those of the branch where it is marked lost
+choice-refund-rules-of = Whose circulation rules say what is given back when a lost item is found?
+choice-refund-rules-of-search = network, branch, library, whose rules, lost, found, refund, give back, RefundLostOnReturnControl
+choice-refund-rules-of-CheckinLibrary = Those of the branch where it is found
+choice-refund-rules-of-ItemHomeBranch = Those of the branch the item belongs to
+choice-refund-rules-of-ItemHoldingBranch = Those of the branch where the item is
+choice-opac-renewals-for = Which branch does a renewal the patron makes in the OPAC count for? Only the reports of what each branch did change.
+choice-opac-renewals-for-search = network, branch, library, renewal, count, statistics, report, website, OpacRenewalBranch
+choice-opac-renewals-for-checkoutbranch = The one that lent the item
+choice-opac-renewals-for-itemhomebranch = The one the item belongs to
+choice-opac-renewals-for-patronhomebranch = The patron’s
+choice-opac-renewals-for-opacrenew = None: it counts only as made in the OPAC
+choice-api-renewals-for = Which branch does a renewal the patron makes in an app, through the API, count for? Only the reports of what each branch did change.
+choice-api-renewals-for-search = network, branch, library, renewal, count, statistics, report, app, API, RESTAPIRenewalBranch
+choice-api-renewals-for-apiuserbranch = The one of the account that asks, which is the patron’s
+choice-api-renewals-for-checkoutbranch = The one that lent the item
+choice-api-renewals-for-itemhomebranch = The one the item belongs to
+choice-api-renewals-for-patronhomebranch = The patron’s
+choice-api-renewals-for-apirenew = None: it counts only as made by the patron
 choice-group-offline = Offline operations
 choice-offline-oldest-days = How many days old may a line of an offline desk's file be before it waits for a person? At most 365: a larger number counts as 365.
 choice-offline-oldest-days-search = offline, file, spreadsheet, koc, days, old, wait, no connection
@@ -3970,6 +4014,16 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] One patron has a password and would place holds at the desk only.
    *[other] { $patrons } patrons have a password and would place holds at the desk only.
 } The holds already placed stay, and patrons still see and cancel them.
+choice-preview-networks = { $pages ->
+    [0] No page is only for who signed in yet. These computers would read the ones the library writes.
+    [one] These computers would read, without signing in, the page that is only for who signed in.
+   *[other] These computers would read, without signing in, the { $pages } pages that are only for who signed in.
+}
+choice-preview-networks-none = { $pages ->
+    [0] No page is only for who signed in yet, and no computer would read one without signing in.
+    [one] The page only for who signed in would ask everyone to sign in, in the library too.
+   *[other] The { $pages } pages only for who signed in would ask everyone to sign in, in the library too.
+}
 choice-preview-sign-in-email = { $own ->
     [one] One patron has an e-mail of their own and could sign in with it.
    *[other] { $own } patrons have an e-mail of their own and could sign in with it.
@@ -4121,6 +4175,8 @@ choice-enrolment-renewal-base-combination = From whichever is later
 choice-no-limit = No limit
 choice-limit-of = Limit of
 choice-number = Number
+choice-networks = Addresses of the computers
+choice-networks-hint = Up to 16, separated by spaces: one computer (10.0.0.7) or the start of the addresses of a network (10.0.0.*). Leave it empty for none.
 choice-none = None
 choice-reason = Reason for the change
 choice-reason-hint = Required: this choice moves money or blocks patrons. The reason stays in the History.
@@ -4200,6 +4256,7 @@ choices-error-stale = Someone saved the choices after you opened this page. The 
 choices-error-value = That value does not fit the choice "{ $choice }". Choose yes or no and save again.
 choices-error-amount = "{ $choice }": type an amount of zero or more, with at most two decimals, such as 5.00. A limit of 0.00 stops at any debt; for none, choose "No limit".
 choices-error-number = "{ $choice }": type a whole number of zero or more, such as 3.
+choices-error-networks = "{ $choice }": type addresses of computers, such as 10.0.0.7 or 10.0.0.*, at most 16, separated by spaces.
 choices-error-reason = "{ $choice }" moves money or blocks patrons: say why in "Reason for the change" (at most 500 characters) and save again.
 choices-exception-reasons-link = Reasons for a desk exception
 exception-reasons-title = Reasons for a desk exception
@@ -11498,7 +11555,7 @@ contents-links-standalone = With neither ticked, the page opens only by its addr
 contents-field-readers = Who reads it in the OPAC
 contents-restricted = Only who signed in
 contents-restricted-hint = Whoever opens its address signs in to their account first. The lists, the search and the pictures of the page are only for them too. It cannot be in the footer links, which are the same for everyone.
-contents-reach-restricted = Only patrons who signed in, and the staff, read it.
+contents-reach-restricted = Only patrons who signed in, the staff, and the computers of the library chosen under Policy choices read it.
 contents-save-draft = Save draft
 contents-publish = Publish
 contents-unpublish = Return to draft

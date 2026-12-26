@@ -508,9 +508,8 @@ pub struct WebConfig {
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
     pub marc_order: elzevir_app::order_file::MarcOrderMapping,
-    /// The OPAC's public address invitation links point to, when patrons share their lists
-    /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
-    /// `None` when off.
+    /// The OPAC's public address, which invitation links to lists and links that change a
+    /// password point to (docs/specs/opac/lists.md, item 21); `None` when the file has none.
     pub list_sharing: Option<String>,
     /// The librarian named under the catalog card (docs/specs/catalog/catalog-card.md,
     /// item 19); `None` when the library names nobody.
@@ -2713,7 +2712,7 @@ fn content_routes() -> Router<AppState> {
         .route("/page/{address}", get(contents_shown::opac_page))
         .route("/cgi-bin/koha/opac-page.pl", get(contents_shown::koha_page))
         .route(
-            "/cgi-bin/koha/opac-restrictedpage.pl",
+            opac_closed::KOHA_RESTRICTED_PAGE,
             get(contents_shown::koha_restricted_page),
         )
         .route("/cgi-bin/koha/opac-main.pl", get(contents_shown::koha_news))

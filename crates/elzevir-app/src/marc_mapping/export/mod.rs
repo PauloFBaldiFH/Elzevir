@@ -29,6 +29,7 @@ use crate::listing::{hub_nonsort, sort_key};
 mod admin;
 mod authority;
 mod books;
+mod cancelled;
 mod classification;
 mod coded;
 mod content;
@@ -115,6 +116,11 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
         before.as_ref().map(|b| &b.instance.description),
     );
     write_lists(&mut out, model, before.as_ref());
+    cancelled::write(
+        &mut out,
+        &model.instance.description,
+        before.as_ref().map(|b| &b.instance.description),
+    );
     content::write(&mut out, &model.work_description);
     temporal::write(&mut out, &model.work_description);
     physical::write(&mut out, &model.instance.description);

@@ -87,6 +87,10 @@ pub struct ItemStatusChange {
     pub from: i64,
     /// The new number, 0 or a status number.
     pub to: i64,
+    /// The branch of who changes it, whose rules charge or give back where the network chose
+    /// so (docs/specs/circulation/branch-rules.md, item 9). `None` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<BranchId>,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -355,6 +359,7 @@ mod tests {
 
     fn change(kind: StatusKind, to: i64) -> ItemStatusChange {
         ItemStatusChange {
+            desk: None,
             item: ItemId(1),
             kind,
             from: 0,

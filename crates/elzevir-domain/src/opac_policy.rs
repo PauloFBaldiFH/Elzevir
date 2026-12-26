@@ -3,10 +3,13 @@
 //! the choice registry, resolved once for every screen (ADR 0021, items 1, 2 and 4;
 //! docs/specs/operations/policy-choices.md, item 36).
 
+use std::net::IpAddr;
+
 use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::symbology::CardCode;
+use crate::work_network::WorkNetwork;
 
 /// What a patron types, with the password, to sign in on the OPAC
 /// (docs/specs/opac/patron-account.md, item 5a). The card number always works.
@@ -107,9 +110,36 @@ impl SavingsPages {
     }
 }
 
+/// The computers of the library, by the addresses the server sees: none when it named none
+/// (docs/specs/opac/restricted-pages.md, item 7).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LibraryNetworks(Option<WorkNetwork>);
+
+impl LibraryNetworks {
+    /// The networks `text` names; an unreadable text names none, so it lets nobody in.
+    #[must_use]
+    pub fn read(text: &str) -> Self {
+        Self(WorkNetwork::parse(text).ok().flatten())
+    }
+
+    /// Whether the computer at `address` is one of them.
+    #[must_use]
+    pub fn has(&self, address: IpAddr) -> bool {
+        self.0
+            .as_ref()
+            .is_some_and(|networks| networks.has(address))
+    }
+}
+
+impl std::fmt::Display for LibraryNetworks {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.as_ref().map_or(Ok(()), |networks| networks.fmt(f))
+    }
+}
+
 /// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpacRow {
     /// `opac.account.patron_details` (Koha: `OPACPatronDetails`).
     pub patron_details: Option<bool>,
@@ -139,6 +169,12 @@ pub struct OpacRow {
     pub public_reading_lists: Option<bool>,
     /// `opac.reading_lists.reading_list_instructors`.
     pub reading_list_instructors: Option<bool>,
+    /// `opac.portal.library_networks` (Koha: `RestrictedPageLocalIPs`).
+    pub library_networks: Option<LibraryNetworks>,
+    /// `opac.account.password_reset` (Koha: `OpacResetPassword`).
+    pub password_reset: Option<bool>,
+    /// `opac.account.list_sharing` (Koha: `OpacAllowSharingPrivateLists`).
+    pub list_sharing: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -160,6 +196,9 @@ impl OpacRow {
         savings: None,
         public_reading_lists: None,
         reading_list_instructors: None,
+        library_networks: None,
+        password_reset: None,
+        list_sharing: None,
         row_version: 0,
     };
 
@@ -204,10 +243,14 @@ pub struct OpacFile {
     pub approve_details: Option<bool>,
     /// `password_change`.
     pub password_change: Option<bool>,
+    /// `password_reset`.
+    pub password_reset: Option<bool>,
+    /// `list_sharing`.
+    pub list_sharing: Option<bool>,
 }
 
 /// The policy of the patron's account in force, each value with its source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpacPolicy {
     patron_details: Resolved<bool>,
     approve_details: Resolved<bool>,
@@ -223,12 +266,15 @@ pub struct OpacPolicy {
     savings: Resolved<SavingsPages>,
     public_reading_lists: Resolved<bool>,
     reading_list_instructors: Resolved<bool>,
+    library_networks: Resolved<LibraryNetworks>,
+    password_reset: Resolved<bool>,
+    list_sharing: Resolved<bool>,
 }
 
 impl OpacPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
-    pub const fn resolve(file: &OpacFile, row: &OpacRow) -> Self {
+    pub fn resolve(file: &OpacFile, row: &OpacRow) -> Self {
         Self {
             patron_details: saved_or_file(
                 row.saved(row.patron_details),
@@ -247,6 +293,18 @@ impl OpacPolicy {
                 file.password_change,
                 "[opac] password_change",
                 koha_boolean(ChoiceKey::PasswordChange),
+            ),
+            password_reset: saved_or_file(
+                row.saved(row.password_reset),
+                file.password_reset,
+                "[opac] password_reset",
+                koha_boolean(ChoiceKey::PasswordReset),
+            ),
+            list_sharing: saved_or_file(
+                row.saved(row.list_sharing),
+                file.list_sharing,
+                "[opac] list_sharing",
+                koha_boolean(ChoiceKey::ListSharing),
             ),
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
@@ -290,17 +348,29 @@ impl OpacPolicy {
                     source: Source::KohaDefault,
                 },
             },
+            library_networks: match &row.library_networks {
+                Some(value) => Resolved {
+                    value: value.clone(),
+                    source: row.source(),
+                },
+                None => Resolved {
+                    value: LibraryNetworks::default(),
+                    source: Source::KohaDefault,
+                },
+            },
         }
     }
 
     /// Koha's defaults, with nothing saved and no key in the file.
     #[must_use]
-    pub const fn koha_defaults() -> Self {
+    pub fn koha_defaults() -> Self {
         Self::resolve(
             &OpacFile {
                 patron_details: None,
                 approve_details: None,
                 password_change: None,
+                password_reset: None,
+                list_sharing: None,
             },
             &OpacRow::EMPTY,
         )
@@ -317,6 +387,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn approve_details(&self) -> Resolved<bool> {
         self.approve_details
+    }
+
+    /// Whether a patron who forgot the password chooses a new one from a link sent by e-mail
+    /// (Koha: `OpacResetPassword`, off; docs/specs/opac/patron-account.md, item 28).
+    #[must_use]
+    pub const fn password_reset(&self) -> Resolved<bool> {
+        self.password_reset
+    }
+
+    /// Whether patrons share their lists by a link (Koha: `OpacAllowSharingPrivateLists`,
+    /// off; docs/specs/opac/lists.md, item 21).
+    #[must_use]
+    pub const fn list_sharing(&self) -> Resolved<bool> {
+        self.list_sharing
     }
 
     /// Whether signed-in patrons change their own password (Koha: `OpacPasswordChange`, on).
@@ -398,6 +482,14 @@ impl OpacPolicy {
     pub const fn reading_list_instructors(&self) -> Resolved<bool> {
         self.reading_list_instructors
     }
+
+    /// The computers of the library, which read the pages only for who signed in without
+    /// signing in (Koha: `RestrictedPageLocalIPs`, none;
+    /// docs/specs/opac/restricted-pages.md, item 7).
+    #[must_use]
+    pub const fn library_networks(&self) -> &Resolved<LibraryNetworks> {
+        &self.library_networks
+    }
 }
 
 #[cfg(test)]
@@ -410,6 +502,7 @@ mod tests {
             patron_details: Some(false),
             approve_details: Some(true),
             password_change: None,
+            ..OpacFile::default()
         };
         let row = OpacRow {
             patron_details: Some(true),

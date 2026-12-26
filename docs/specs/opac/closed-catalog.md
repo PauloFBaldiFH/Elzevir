@@ -50,4 +50,4 @@ Not a parity area.
 
 ## 5. Out of scope
 
-- Letting in who is in the building, by network address, without signing in: Koha has it for one page only (`RestrictedPageLocalIPs`), which is the next part of this group.
+- Letting in who is in the building, by network address, without signing in: Koha has it for one page only, and so does Elzevir ([restricted pages](restricted-pages.md), item 9).

@@ -162,6 +162,7 @@ fn scan(
     (key, barcode): (&str, &str),
 ) -> Result<(ShelfReading, ShelfCounts), ShelfInventoryError> {
     let command = ShelfInventoryCommand::Read(ShelfScan {
+        desk: None,
         session,
         key: key.to_owned(),
         barcode: barcode.to_owned(),

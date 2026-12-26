@@ -830,6 +830,10 @@ struct Search {
     /// Complete each word typed in the search box; on when absent (docs/specs/catalog/search.md,
     /// item 5a; Koha: `QueryAutoTruncate`).
     complete_words: Option<bool>,
+    /// Find a record by its cancelled and wrong numbers too; off when absent
+    /// (docs/specs/catalog/cancelled-numbers.md, item 5; Koha:
+    /// `SearchCancelledAndInvalidISBNandISSN`).
+    cancelled_numbers: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1074,6 +1078,9 @@ pub(crate) struct Loaded {
     pub(crate) circulation: CirculationFile,
     /// Whether the search box completes each word.
     pub(crate) complete_words: bool,
+    /// Whether the search box finds a record by its cancelled and wrong numbers
+    /// (docs/specs/catalog/cancelled-numbers.md, item 5).
+    pub(crate) cancelled_numbers: bool,
     /// Whether a new expected issue takes the note of the issue received before it.
     pub(crate) carry_notes: bool,
     /// Whether receiving an issue makes the issue before it loanable.
@@ -1291,6 +1298,7 @@ pub(crate) fn from_text(
             patrons_suspend_holds: circulation.holds.patrons_suspend,
         },
         complete_words: config.search.complete_words.unwrap_or(true),
+        cancelled_numbers: config.search.cancelled_numbers.unwrap_or(false),
         carry_notes: config.serials.carry_notes.unwrap_or(true),
         previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
         renewal_adds_suggestion: config.serials.renewal_adds_suggestion.unwrap_or(false),
@@ -1851,10 +1859,11 @@ mod tests {
         assert!(load(dir.path()).unwrap().complete_words);
         std::fs::write(
             dir.path().join("elzevir.toml"),
-            "[search]\ncomplete_words = false\n",
+            "[search]\ncomplete_words = false\ncancelled_numbers = true\n",
         )
         .unwrap();
         assert!(!load(dir.path()).unwrap().complete_words);
+        assert!(load(dir.path()).unwrap().cancelled_numbers);
     }
 
     #[test]

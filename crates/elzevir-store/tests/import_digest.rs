@@ -31,7 +31,9 @@ const STAFF_EXPORT: &[u8] =
 // the digest also covers the variant and merge tables, empty here.
 // Since the order without the initial article (title-order.md), it covers how many characters
 // of each title do not count, in the audited command too, and the keys that leave them out.
-const STAFF_EXPORT_DIGEST: &str = "b82730cc8960247a";
+// Since the cancelled numbers (cancelled-numbers.md), the one record with `020 $z`, `022 $y` or
+// `022 $z` keeps it as a statement of the Instance, in the audited command too.
+const STAFF_EXPORT_DIGEST: &str = "44d302720691af2f";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.

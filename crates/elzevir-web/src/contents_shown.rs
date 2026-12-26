@@ -36,6 +36,7 @@ use elzevir_web_templates::{
 use jiff::civil::Date;
 
 use crate::content_showcase::{self, ShowcaseKey, ShownTitles};
+use crate::opac_closed::{closed_to, in_library, is_policy};
 use crate::patron_login::{current_patron, no_store, sign_in_then};
 use crate::patrons::{shown, today};
 use crate::staff::current_session;
@@ -685,13 +686,19 @@ pub(crate) async fn keep_site_day(
 
 /// The OPAC reader of this request: a signed-in patron sees their branch's contents.
 fn opac_reader(state: &AppState, headers: &HeaderMap) -> ContentReader {
-    ContentReader::opac(current_patron(state, headers).map(|session| session.identity.id))
+    let patron = current_patron(state, headers).map(|session| session.identity.id);
+    ContentReader::Opac {
+        patron,
+        restricted: patron.is_some() || in_library(headers),
+    }
 }
 
-/// Whether this request reads the pages only for who signed in: a patron's session, or the
-/// staff's (docs/specs/opac/restricted-pages.md, item 2).
+/// Whether this request reads the pages only for who signed in: a patron's session, the
+/// staff's, or a computer of the library (docs/specs/opac/restricted-pages.md, items 2 and 7).
 pub(crate) fn reads_restricted(state: &AppState, headers: &HeaderMap) -> bool {
-    current_patron(state, headers).is_some() || current_session(state, headers).is_some()
+    current_patron(state, headers).is_some()
+        || current_session(state, headers).is_some()
+        || in_library(headers)
 }
 
 /// [`opac_reader`] of one page by its address. The library's own privacy policy is read by
@@ -700,7 +707,7 @@ pub(crate) fn reads_restricted(state: &AppState, headers: &HeaderMap) -> bool {
 fn page_reader(state: &AppState, headers: &HeaderMap, path: &str) -> ContentReader {
     ContentReader::Opac {
         patron: current_patron(state, headers).map(|session| session.identity.id),
-        restricted: reads_restricted(state, headers) || crate::opac_closed::is_policy(state, path),
+        restricted: reads_restricted(state, headers) || is_policy(state, path),
     }
 }
 
@@ -990,6 +997,14 @@ pub(crate) async fn opac_page(
     let contents = visible(&state, reader).await;
     let t = &state.inner.i18n;
     match addressed(&state, &contents, Side::Opac, &address).await {
+        // A computer of the library reads only the restricted pages of a closed catalog.
+        Addressed::Page(page)
+            if closed_to(&state, &headers)
+                && !page.draft.dates.restricted()
+                && !is_policy(&state, uri.path()) =>
+        {
+            sign_in_then(uri.path())
+        }
         Addressed::Page(page) => {
             let pages = PageAddresses::of(&contents, Side::Opac)
                 .with_branches(&state, [&page.draft.body])
@@ -1092,7 +1107,7 @@ pub(crate) async fn koha_news(
 
 /// `GET /cgi-bin/koha/opac-restrictedpage.pl`: Koha's address of its one page for who signed
 /// in or is in the library, which came with the switch
-/// (docs/specs/opac/restricted-pages.md, item 8).
+/// (docs/specs/opac/restricted-pages.md, item 11).
 pub(crate) async fn koha_restricted_page(
     State(state): State<AppState>,
     headers: HeaderMap,

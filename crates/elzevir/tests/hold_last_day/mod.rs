@@ -122,7 +122,7 @@ fn takes_later_days(data: &Path, required: bool) {
     };
     let yes = ChoiceValue::Boolean(true);
     let mut values = vec![
-        (Choice(ChoiceKey::LaterDay), yes),
+        (Choice(ChoiceKey::LaterDay), yes.clone()),
         (Choice(ChoiceKey::PatronsChooseLaterDay), yes),
     ];
     if required {

@@ -72,6 +72,7 @@ pub(super) fn desk() -> Desk {
             (2, 20, 1, 2, '2024-03-12T08:00:00-04:00[America/New_York]', 1),
             (3, 13, 2, 1, '2024-02-10T14:00:00-05:00[America/New_York]', NULL),
             (4, 21, 3, 3, '2024-03-10T12:00:00-04:00[America/New_York]', 2);
+         UPDATE loan_renewals SET counted_id = branch_id WHERE id <> 3;
          INSERT INTO local_uses (item_id, branch_id, used_at) VALUES
             (4, 2, '2024-03-10T23:30:00-04:00[America/New_York]'),
             (4, 3, '2024-03-10T09:00:00-04:00[America/New_York]');",
@@ -439,7 +440,8 @@ fn a_loan_is_a_movement_when_it_is_made_renewed_and_returned() {
             // Lent by the branch nobody is granted, and received here.
             "2024-01-06T10:00:00 2 West - - 0 -",
             "2024-02-01T14:00:00 1 East A2 Adult 0 -",
-            "2024-02-10T14:00:00 3 East A2 Adult - -",
+            // Counted for no branch, and read where the Item was lent.
+            "2024-02-10T14:00:00 3 - A2 Adult - -",
             "2024-03-01T14:20:00 2 West A2 Adult 0 -",
             "2024-03-09T23:30:00 1 East A1 Adult 0 -",
             "2024-03-10T08:15:00 2 East A1 Adult 0 -",

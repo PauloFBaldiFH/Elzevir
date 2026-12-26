@@ -31,7 +31,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::{OpacRow, SavingsPages, SignInWith};
+use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -41,7 +41,9 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules, ReturnAt, ReturnRules};
+use elzevir_domain::rule_branch::{
+    HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
+};
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -133,6 +135,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
                     public_catalog, patron_accounts, renewals, hold_requests,
                     sign_in_with, virtual_card, virtual_card_code, savings,
+                    library_networks, password_reset, list_sharing,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -151,8 +154,12 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 13)?,
-                    reading_list_instructors: flag(row, 14)?,
+                    public_reading_lists: flag(row, 16)?,
+                    reading_list_instructors: flag(row, 17)?,
+                    // The writer keeps only what is read; another text is no network.
+                    library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
+                    password_reset: flag(row, 14)?,
+                    list_sharing: flag(row, 15)?,
                 })
             },
         )
@@ -298,7 +305,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_tells_messages,
                     terminal_tells_location,
                     return_rules_of, return_at, send_back_at_once,
-                    any_edition, any_edition_fee_each, course_end_notice_days
+                    any_edition, any_edition_fee_each,
+                    loss_rules_of, refund_rules_of,
+                    opac_renewals_for, api_renewals_for,
+                    course_end_notice_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -479,7 +489,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     send_back_at_once: flag(row, 156)?,
                     any_edition: flag(row, 157)?,
                     any_edition_fee_each: flag(row, 158)?,
-                    course_end_notice_days: whole(row, 159)?,
+                    loss_rules_of: named(row, 159, LoanRules::from_koha)?,
+                    refund_rules_of: named(row, 160, ReturnRules::from_koha_refund)?,
+                    opac_renewals_for: named(row, 161, RenewalCounted::from_koha)?,
+                    api_renewals_for: named(row, 162, RenewalCounted::from_koha)?,
+                    course_end_notice_days: whole(row, 163)?,
                 })
             },
         )

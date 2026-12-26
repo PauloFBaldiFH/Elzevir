@@ -636,6 +636,7 @@ async fn read(
         key: posted.key,
         barcode: posted.barcode,
         at: now(&state),
+        desk: crate::active_branch::active(&state, &session).await,
     });
     match submit(&session, Arc::clone(&sessions), command).await {
         Ok(ShelfInventoryOutput::Read(reading, counts)) if alone => part(&state, &reading, counts),

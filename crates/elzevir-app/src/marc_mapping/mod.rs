@@ -9,6 +9,7 @@ mod authority;
 pub(crate) mod authority_import;
 mod books;
 pub(crate) use books::{Content, audience, biography, literary_form, nature_of_contents};
+mod cancelled;
 pub(crate) mod classification;
 mod content;
 mod description;
@@ -44,6 +45,7 @@ use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject, T
 use crate::listing::{begins_with, sort_key};
 
 pub use authority::{AuthorityHeading, authority_heading};
+pub use cancelled::cancelled_numbers;
 pub use export::{authority_to_marc, bibframe_to_marc};
 
 /// Why a MARC21 record could not be mapped.
@@ -479,6 +481,16 @@ pub fn source_periods_and_numbers(source: &[u8]) -> Option<(Vec<Statement>, Vec<
     let record = Record::from_ref(&parsed);
     let marc = Marc(&record);
     Some((temporal::of_work(&marc), national::of_instance(&marc)))
+}
+
+/// The cancelled and wrong numbers of the Instance (`020 $z`, `022 $y` and `$z`) of a stored
+/// source record, for records stored before the model read them
+/// (docs/specs/catalog/cancelled-numbers.md, item 4). The Work gets none.
+#[must_use]
+pub fn source_cancelled(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    Some((Vec::new(), cancelled::of_instance(&Marc(&record))))
 }
 
 /// The forms of the Work (`380`) of a stored source record, for records stored before the

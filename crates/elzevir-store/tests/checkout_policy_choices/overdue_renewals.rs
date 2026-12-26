@@ -63,6 +63,7 @@ fn renew_as(
         by_patron: None,
         as_shown: None,
         self_check: false,
+        through_api: false,
     }));
     match library.store.submit_as(actor, command).unwrap().wait() {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),

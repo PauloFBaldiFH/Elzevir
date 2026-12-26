@@ -484,6 +484,10 @@
     report a problem in a page of the OPAC
     ([page problems](../opac/page-problems.md), item 1), from Koha's
     `OPACReportProblem`, nobody by default.
+    Its ninth is `catalog.portal.own_searches` (item `W4-12`): whether a
+    visitor finds again in the OPAC what they searched for in the visit
+    ([own searches](../opac/own-searches.md), item 1), from Koha's
+    `EnableOpacSearchHistory`, on by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -721,9 +725,9 @@
       never taken together (`OtherRow`).
     - **One History.** Both rows are changed by the same commands and show in
       the History of the choices page.
-    - The other switches of `[opac]` (password recovery, self-registration,
-      list sharing) stay in the file: each needs an address, a mail server or
-      names of registries that the server checks when it starts.
+    - Password recovery and list sharing followed in item 89.
+      Self-registration stays in the file: it needs names of registries that
+      the server checks when it starts.
 37. **The money of a lost Item, in the group "Debt and fines"** (evolution
     roadmap item `W2-28`, eighth group). Migration 304 adds four columns,
     empty at first: `circulation.debt.charge_lost_items` (Koha:
@@ -1286,8 +1290,48 @@
     a key in the file, nothing of them comes in the switch from Koha, and they
     have no preview, since no record or patron on file changes. Their effect is
     in [course reserves](../circulation/course-reserves.md), item 26c.
-102. **When a period of a course is said to be ending, in the group "Courses"**
-    (evolution roadmap item `W6-01`, fourth part). Migration 420 adds
+102. **Whose rules charge a lost Item and give the charge back, in the same
+    group** (evolution roadmap item `R-03`, fourth part). Migration 420 adds
+    two columns to `circulation_settings`, empty at first:
+    `circulation.branches.loss_rules_of` (Koha: `LostChargesControl`, the
+    Item's branch) and `circulation.branches.refund_rules_of` (Koha:
+    `RefundLostOnReturnControl`, the branch where it is found). They have no
+    key in the file, and are saved by the switch from Koha. Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), item 9.
+103. **The computers of the library, in the group "OPAC"** (evolution roadmap
+    item `W4-18`, group 1). Migration 422 adds one column to
+    `opac_account_settings`, empty at first: `opac.portal.library_networks`
+    (Koha: `RestrictedPageLocalIPs`, none), of the permission system. It is
+    the first choice of type `text`: a text with a `format`, which says how it
+    is read and is written back in one way. The only format is `networks`, the
+    addresses of a branch's network. The page shows one field with how to fill
+    it, refuses a text that cannot be read, and keeps what was typed. Its
+    effect is in [restricted pages](../opac/restricted-pages.md), items 7 to
+    9.
+104. **The branch a renewal of the patron is counted for,
+    in the group "Rules between branches"**
+    (evolution roadmap item `R-03`, fourth part). Migration 423 adds two
+    columns to `circulation_settings`, empty at first:
+    `circulation.branches.opac_renewals_for` (Koha: `OpacRenewalBranch`, the
+    branch that lent the Item) and `circulation.branches.api_renewals_for`
+    (Koha: `RESTAPIRenewalBranch`, the one of the account that asks). It also
+    adds to each renewal kept the branch it is counted for, which for those
+    from before is the one written with them. They have no key in the file,
+    and are saved by the switch from Koha. Their effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), item 10.
+105. **New passwords by e-mail and shared lists, in the group "Patron
+    account"** (evolution roadmap item `W4-18`, group 1). Migration 425 adds
+    two columns to `opac_account_settings`, empty at first:
+    `opac.account.password_reset` (Koha: `OpacResetPassword`, no) and
+    `opac.account.list_sharing` (Koha: `OpacAllowSharingPrivateLists`, no).
+    Their keys in `[opac]` go on giving the value while nothing is saved, as
+    in item 36. Each needs something that stays in the file: the address of
+    the OPAC, and for the passwords the mail server too. While a choice is on
+    and something is missing, the OPAC does not offer it, and the page says
+    what is missing and who sets it. The address and the mail server are read
+    when the server starts; the choices hold from the next request.
+106. **When a period of a course is said to be ending, in the group "Courses"**
+    (evolution roadmap item `W6-01`, fourth part). Migration 426 adds
     `circulation.courses.course_end_notice_days` to `circulation_settings`,
     empty at first: from 0 to 365 days (14), and 0 says nothing. Koha has no
     preference for it, since a course has no last day there. It has no key in

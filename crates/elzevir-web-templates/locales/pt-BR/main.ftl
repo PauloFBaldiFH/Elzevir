@@ -1644,6 +1644,13 @@ choice-approve-details = As mudanças que o leitor faz nos próprios dados valem
 choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+choice-password-reset = O leitor que esqueceu a senha pode escolher outra por um link enviado por e-mail?
+choice-password-reset-search = leitor, conta, senha, esqueceu, esqueci, recuperar, redefinir, link, e-mail, opac, OpacResetPassword
+choice-list-sharing = Os leitores podem compartilhar suas listas com outros leitores por um link?
+choice-list-sharing-search = leitor, conta, lista, compartilhar, convidar, convite, link, opac, OpacAllowSharingPrivateLists
+choice-missing-address = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor escreve o endereço do OPAC no elzevir.toml ([opac] address) e inicia o Elzevir de novo.
+choice-missing-mail = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor configura o servidor de e-mail no elzevir.toml ([notices.email]) e inicia o Elzevir de novo.
+choice-missing-address-and-mail = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor escreve o endereço do OPAC ([opac] address) e o servidor de e-mail ([notices.email]) no elzevir.toml e inicia o Elzevir de novo.
 choice-virtual-card = A conta do leitor mostra o cartão dele com o código, para usar no celular?
 choice-virtual-card-search = opac, portal, conta, carteirinha, cartão, celular, telefone, código de barras, OPACVirtualCard
 choice-virtual-card-code = Em que tipo de código o cartão aparece no celular?
@@ -1665,6 +1672,8 @@ choice-savings-search = opac, portal, conta, economia, economizou, preço, custo
 choice-savings-user = Na conta
 choice-savings-checkouthistory = No histórico de leitura
 choice-savings-summary = Na página inicial, depois de entrar
+choice-library-networks = Quais computadores leem sem entrar na conta as páginas só para quem entrou?
+choice-library-networks-search = opac, portal, página, restrita, entrar, computadores da biblioteca, rede, endereço, IP, bases de dados, RestrictedPageLocalIPs
 choice-sign-in-with = O que o leitor digita para entrar no OPAC?
 choice-sign-in-with-search = opac, portal, conta, entrar, login, e-mail, CPF, número do cartão, OPACLoginLabelTextContent
 choice-sign-in-with-cardnumber = O número do cartão
@@ -2085,6 +2094,29 @@ choice-return-rules-of-ItemHoldingLibrary = As da unidade onde ele estava
 choice-return-rules-of-CheckInLibrary = As da unidade que recebe a devolução
 choice-send-back-at-once = A devolução que manda o exemplar para outra unidade abre a transferência na hora? Se não, o balcão fica sabendo aonde ele vai e o envia com um botão.
 choice-send-back-at-once-search = rede, unidade, filial, biblioteca, devolução, transferência, automática, em trânsito, AutomaticItemReturn
+choice-loss-rules-of = As regras de circulação de qual unidade dizem quanto custa um exemplar perdido, e em qual unidade a cobrança é registrada? É nas regras que fica a tarifa de processamento.
+choice-loss-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, perdido, tarifa de processamento, cobrança, reposição, LostChargesControl
+choice-loss-rules-of-ItemHomeLibrary = As da unidade do exemplar
+choice-loss-rules-of-PatronLibrary = As da unidade do leitor
+choice-loss-rules-of-PickupLibrary = As da unidade onde ele é marcado como perdido
+choice-refund-rules-of = As regras de circulação de qual unidade dizem o que é devolvido ao leitor quando um exemplar perdido é achado?
+choice-refund-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, perdido, achado, encontrado, estorno, devolver o dinheiro, RefundLostOnReturnControl
+choice-refund-rules-of-CheckinLibrary = As da unidade onde ele é achado
+choice-refund-rules-of-ItemHomeBranch = As da unidade a que o exemplar pertence
+choice-refund-rules-of-ItemHoldingBranch = As da unidade onde o exemplar está
+choice-opac-renewals-for = Para qual unidade conta a renovação que o leitor faz no catálogo público? Só mudam os relatórios do que cada unidade fez.
+choice-opac-renewals-for-search = rede, unidade, filial, biblioteca, renovação, contar, estatística, relatório, site, catálogo público, OpacRenewalBranch
+choice-opac-renewals-for-checkoutbranch = Para a que emprestou o exemplar
+choice-opac-renewals-for-itemhomebranch = Para a unidade a que o exemplar pertence
+choice-opac-renewals-for-patronhomebranch = Para a do leitor
+choice-opac-renewals-for-opacrenew = Para nenhuma: conta só como feita no catálogo público
+choice-api-renewals-for = Para qual unidade conta a renovação que o leitor faz em um aplicativo, pela API? Só mudam os relatórios do que cada unidade fez.
+choice-api-renewals-for-search = rede, unidade, filial, biblioteca, renovação, contar, estatística, relatório, aplicativo, API, RESTAPIRenewalBranch
+choice-api-renewals-for-apiuserbranch = Para a da conta que pede, que é a do leitor
+choice-api-renewals-for-checkoutbranch = Para a que emprestou o exemplar
+choice-api-renewals-for-itemhomebranch = Para a unidade a que o exemplar pertence
+choice-api-renewals-for-patronhomebranch = Para a do leitor
+choice-api-renewals-for-apirenew = Para nenhuma: conta só como feita pelo leitor
 choice-group-offline = Operações sem conexão
 choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
 choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
@@ -2159,6 +2191,16 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] Um leitor tem senha e passaria a reservar só no balcão.
    *[other] { $patrons } leitores têm senha e passariam a reservar só no balcão.
 } As reservas já feitas ficam, e os leitores continuam a vê-las e a cancelá-las.
+choice-preview-networks = { $pages ->
+    [0] Ainda não há página só para quem entrou na conta. Esses computadores leriam as que a biblioteca escrever.
+    [one] Esses computadores leriam, sem entrar na conta, a página que é só para quem entrou.
+   *[other] Esses computadores leriam, sem entrar na conta, as { $pages } páginas que são só para quem entrou.
+}
+choice-preview-networks-none = { $pages ->
+    [0] Ainda não há página só para quem entrou na conta, e nenhum computador leria uma sem entrar.
+    [one] A página só para quem entrou na conta pediria a todos para entrar, também na biblioteca.
+   *[other] As { $pages } páginas só para quem entrou na conta pediriam a todos para entrar, também na biblioteca.
+}
 choice-preview-sign-in-email = { $own ->
     [one] Um leitor tem um e-mail só dele e poderia entrar com ele.
    *[other] { $own } leitores têm um e-mail só deles e poderiam entrar com ele.
@@ -2310,6 +2352,8 @@ choice-enrolment-renewal-base-combination = Do que vier depois
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
+choice-networks = Endereços dos computadores
+choice-networks-hint = Até 16, separados por espaços: um computador (10.0.0.7) ou o começo dos endereços de uma rede (10.0.0.*). Deixe vazio para nenhum.
 choice-none = Nenhum
 choice-reason = Justificativa da mudança
 choice-reason-hint = Obrigatória: esta escolha mexe com dinheiro ou impede leitores. A justificativa fica no Histórico.
@@ -2389,6 +2433,7 @@ choices-error-stale = Alguém salvou as escolhas depois que você abriu esta pá
 choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no máximo duas casas decimais, como 5,00. Um limite de 0,00 para em qualquer dívida; para nenhum, escolha "Sem limite".
 choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
+choices-error-networks = "{ $choice }": digite endereços de computadores, como 10.0.0.7 ou 10.0.0.*, no máximo 16, separados por espaços.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
@@ -9891,6 +9936,18 @@ choice-popular-titles-search = opac, portal, populares, mais emprestados, mais r
 popular-choice-no = Não: só aparecem nas vitrines que você puser em uma página
 popular-choice-yes = Sim: a barra do OPAC ganha “Mais procurados”, e as vitrines levam até lá
 popular-choice-hint = Um título só aparece com pelo menos três pessoas que o levaram ou reservaram, para ninguém descobrir quem foi.
+own-searches-title = Minhas buscas
+own-searches-where = O que você buscou nesta visita. A lista fica só nesta aba do navegador, a biblioteca não a recebe, e ela some quando você fecha a aba, entra na sua conta ou sai dela.
+own-searches-script = Esta página precisa de JavaScript, porque a lista nunca sai do seu navegador.
+own-searches-none = Nenhuma busca nesta visita ainda.
+own-searches-forget = Esquecer
+own-searches-forget-one = Esquecer a busca { $search }
+own-searches-forget-all = Esquecer todas
+choice-own-searches = Deixar o visitante rever o que buscou durante a visita?
+choice-own-searches-search = opac, portal, histórico de busca, minhas buscas, buscas recentes, privacidade, EnableOpacSearchHistory
+own-searches-no = Não: o OPAC não guarda lista de buscas
+own-searches-yes = Sim: a barra do OPAC ganha “Minhas buscas” depois da primeira busca
+own-searches-hint = A lista fica só na aba do navegador do visitante. A biblioteca nunca a recebe, e ela some quando a aba fecha ou quando alguém entra na conta ou sai dela.
 next-shelf-title = Ao lado na estante
 next-shelf-page-title = Ao lado de { $title } na estante
 next-shelf-here = Você veio daqui
@@ -11492,7 +11549,7 @@ contents-links-standalone = Sem nenhuma marcada, a página só abre pelo seu end
 contents-field-readers = Quem a lê no OPAC
 contents-restricted = Só quem entrou na conta
 contents-restricted-hint = Quem abre o endereço entra antes na sua conta. As listas, a busca e as imagens da página também ficam só para essas pessoas. Ela não pode ir nos links do rodapé, que são iguais para todos.
-contents-reach-restricted = Só os leitores que entraram na conta, e a equipe, a leem.
+contents-reach-restricted = Só a leem os leitores que entraram na conta, a equipe e os computadores da biblioteca escolhidos em Escolhas de política.
 contents-save-draft = Salvar rascunho
 contents-publish = Publicar
 contents-unpublish = Voltar para rascunho

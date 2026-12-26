@@ -5,7 +5,9 @@
 
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_data::policy_choice::{
+    ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity, TextFormat,
+};
 use elzevir_domain::account::CreditType;
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
@@ -39,11 +41,14 @@ use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules, ReturnAt, ReturnRules};
+use elzevir_domain::rule_branch::{
+    HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
+};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlock;
+use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -69,7 +74,7 @@ impl<'de> Deserialize<'de> for Choice {
 }
 
 /// A value of a choice, of the type its registry entry declares.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChoiceValue {
     /// Yes or no.
@@ -82,18 +87,35 @@ pub enum ChoiceValue {
     WholeNumber(u32),
     /// Any of a closed list of values, none included.
     OptionSet(OptionSet),
+    /// A text, as [`text_value`] writes it.
+    Text(String),
+}
+
+/// The text a person or Koha wrote for a choice of `format`, written the one way it is kept,
+/// or `None` when it cannot be read. An empty text is a value: nothing there.
+#[must_use]
+pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
+    match format {
+        TextFormat::Networks => WorkNetwork::parse(text)
+            .ok()
+            .map(|networks| networks.map(|n| n.to_string()).unwrap_or_default()),
+    }
 }
 
 impl ChoiceValue {
-    /// Whether the value is of the type `choice` declares, and for a list one of its values.
+    /// Whether the value is of the type `choice` declares, for a list one of its values, and
+    /// for a text one that is read.
     #[must_use]
-    pub fn fits(self, choice: ChoiceKey) -> bool {
+    pub fn fits(&self, choice: ChoiceKey) -> bool {
         match (self, choice.info().value) {
             (Self::Boolean(_), ChoiceType::Boolean { .. })
             | (Self::MoneyLimit(_), ChoiceType::MoneyLimit { .. })
             | (Self::WholeNumber(_), ChoiceType::WholeNumber { .. }) => true,
             (Self::Option(name), ChoiceType::Options { values, .. }) => values.contains(&name.0),
             (Self::OptionSet(set), ChoiceType::OptionSet { values, .. }) => set.within(values),
+            (Self::Text(text), ChoiceType::Text { format, .. }) => {
+                text_value(format, text).as_ref() == Some(text)
+            }
             _ => false,
         }
     }
@@ -362,7 +384,7 @@ impl CirculationSettingsCommand {
         }
         match self {
             Self::Save { choice, value, .. } => {
-                check(*choice, Some(*value))?;
+                check(*choice, Some(value.clone()))?;
                 reasoned(*choice)
             }
             Self::Reset { choice, .. } => {
@@ -371,9 +393,9 @@ impl CirculationSettingsCommand {
             }
             Self::MigrateKoha { values } => values
                 .iter()
-                .try_for_each(|(choice, value)| check(*choice, Some(*value))),
+                .try_for_each(|(choice, value)| check(*choice, Some(value.clone()))),
             Self::TakeFile { values, .. } => values.iter().try_for_each(|(choice, value)| {
-                check(*choice, Some(*value))?;
+                check(*choice, Some(value.clone()))?;
                 if choice_permission(choice.0) != self.permission() {
                     return Err(CirculationSettingsRefusal::OtherPermission(*choice));
                 }
@@ -631,6 +653,14 @@ pub enum Impact {
         /// How many are for another branch.
         elsewhere: u64,
     },
+    /// The computers that read the pages only for who signed in without signing in
+    /// (docs/specs/opac/restricted-pages.md, item 9).
+    RestrictedPages {
+        /// How many pages are only for who signed in.
+        pages: u64,
+        /// Whether no computer would read them so.
+        nowhere: bool,
+    },
     /// Ending the accounts of the OPAC, or the renewals or the holds in them: the patrons who
     /// can sign in now and would lose it (docs/specs/opac/closed-catalog.md, item 11).
     PatronsWithPassword {
@@ -689,7 +719,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
                 choice: Choice(key),
                 value,
                 ..
-            } if *key == choice => Some(*value),
+            } if *key == choice => Some(value.clone()),
             CirculationSettingsCommand::Reset {
                 choice: Choice(key),
                 ..
@@ -697,7 +727,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
             CirculationSettingsCommand::MigrateKoha { values }
             | CirculationSettingsCommand::TakeFile { values, .. } => {
                 match values.iter().find(|(Choice(key), _)| *key == choice) {
-                    Some((_, value)) => Some(*value),
+                    Some((_, value)) => Some(value.clone()),
                     None => continue,
                 }
             }
@@ -708,7 +738,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
             at: entry.at.clone(),
             actor: entry.actor.clone(),
             before: saved,
-            after,
+            after: after.clone(),
             reason: entry.command.reason().map(str::to_owned),
         });
         saved = after;
@@ -722,7 +752,7 @@ const fn domain(choice: ChoiceKey) -> ChoiceDomain {
 }
 
 /// The institution's rows, one for each domain of the registry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolicyRows {
     /// `circulation_settings`.
     pub circulation: CirculationRow,
@@ -754,7 +784,7 @@ impl PolicyRows {
 }
 
 /// The policy of every domain, each resolved from its row, the file and Koha's defaults.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policies {
     /// Circulation.
     pub circulation: CirculationPolicy,
@@ -784,6 +814,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
     let policy = &policies.circulation;
     match choice {
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
+        ChoiceKey::PasswordReset => boolean(policies.opac.password_reset()),
+        ChoiceKey::ListSharing => boolean(policies.opac.list_sharing()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
@@ -800,6 +832,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::Savings => {
             let pages = policies.opac.savings();
             set_of(pages.value.names(), pages.source)
+        }
+        ChoiceKey::LibraryNetworks => {
+            let networks = policies.opac.library_networks();
+            Resolved {
+                value: ChoiceValue::Text(networks.value.to_string()),
+                source: networks.source,
+            }
         }
         ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
@@ -912,6 +951,16 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ReturnRulesOf => named_by(policy.return_rules_of(), ReturnRules::koha_name),
         ChoiceKey::ReturnAt => named_by(policy.return_at(), ReturnAt::koha_name),
         ChoiceKey::SendBackAtOnce => boolean(policy.send_back_at_once()),
+        ChoiceKey::LossRulesOf => named_by(policy.loss_rules_of(), LoanRules::koha_name),
+        ChoiceKey::RefundRulesOf => {
+            named_by(policy.refund_rules_of(), ReturnRules::koha_refund_name)
+        }
+        ChoiceKey::OpacRenewalsFor => {
+            named_by(policy.opac_renewals_for(), RenewalCounted::koha_opac_name)
+        }
+        ChoiceKey::ApiRenewalsFor => {
+            named_by(policy.api_renewals_for(), RenewalCounted::koha_api_name)
+        }
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::CourseEndNoticeDays => whole(policy.course_end_notice_days()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
@@ -1304,7 +1353,7 @@ mod tests {
                 7,
                 CirculationSettingsCommand::Save {
                     choice,
-                    value: on,
+                    value: on.clone(),
                     row_version: 2,
                     reason: None,
                 },
@@ -1313,7 +1362,7 @@ mod tests {
         let last = last_change(&history, ChoiceKey::ReturnBeforeExpiry).unwrap();
         assert_eq!(
             (last.seq, last.before, last.after),
-            (7, Some(ChoiceValue::Boolean(false)), Some(on))
+            (7, Some(ChoiceValue::Boolean(false)), Some(on.clone()))
         );
         let reset = [
             history[1].clone(),
@@ -1327,7 +1376,10 @@ mod tests {
             ),
         ];
         let last = last_change(&reset, ChoiceKey::ReturnBeforeExpiry).unwrap();
-        assert_eq!((last.seq, last.before, last.after), (9, Some(on), None));
+        assert_eq!(
+            (last.seq, last.before, last.after),
+            (9, Some(on.clone()), None)
+        );
         assert_eq!(last.reason.as_deref(), Some("back to Koha"));
     }
 
@@ -1343,6 +1395,7 @@ mod tests {
                 ChoiceType::WholeNumber { koha_default } => {
                     ChoiceValue::WholeNumber(koha_default + 1)
                 }
+                ChoiceType::Text { .. } => ChoiceValue::Text("10.1.0.0/16".to_owned()),
                 ChoiceType::OptionSet { values, .. } => {
                     ChoiceValue::OptionSet(OptionSet::of(values.iter().copied()).unwrap())
                 }
@@ -1368,6 +1421,7 @@ mod tests {
                     ChoiceValue::Option(OptionName(koha_default))
                 }
                 ChoiceType::WholeNumber { koha_default } => ChoiceValue::WholeNumber(koha_default),
+                ChoiceType::Text { koha_default, .. } => ChoiceValue::Text(koha_default.to_owned()),
                 ChoiceType::OptionSet { koha_default, .. } => {
                     ChoiceValue::OptionSet(OptionSet::of(koha_default.iter().copied()).unwrap())
                 }

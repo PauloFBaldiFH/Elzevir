@@ -98,6 +98,7 @@ pub use self_check_terminals::{
 mod found_by;
 mod opac_cite;
 mod opac_lists;
+mod opac_own_searches;
 mod opac_popular;
 mod opac_reading_lists;
 mod opac_routing_lists;
@@ -285,6 +286,7 @@ pub use opac_lists::{
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
     RemovableTitle, SharedWith,
 };
+pub use opac_own_searches::OpacOwnSearches;
 pub use opac_popular::OpacPopular;
 pub use opac_reading_lists::{
     OpacEntry, OpacEntryGroup, OpacReadingList, OpacReadingLists, ReadingListLink,
@@ -732,6 +734,10 @@ pub struct PortalOffers {
     pub reading_lists: bool,
     /// Whether those lists name who teaches.
     pub reading_list_instructors: bool,
+    /// Whether they choose a new password from an e-mailed link (item 28 of the same).
+    pub password_reset: bool,
+    /// Whether they share their lists (docs/specs/opac/lists.md, item 21).
+    pub list_sharing: bool,
 }
 
 impl PortalOffers {
@@ -769,6 +775,8 @@ impl Default for PortalOffers {
             sign_in_with: SignInWith::CardNumber,
             reading_lists: true,
             reading_list_instructors: true,
+            password_reset: false,
+            list_sharing: false,
         }
     }
 }
@@ -795,6 +803,8 @@ struct Site {
     popular_page: AtomicBool,
     // Who enters the OPAC and what they do there (docs/specs/opac/closed-catalog.md).
     portal: RwLock<PortalOffers>,
+    // Whether the OPAC lists a visitor's own searches (docs/specs/opac/own-searches.md).
+    own_searches: AtomicBool,
     // Whether the foot of the pages leads to the form of a problem in them
     // (docs/specs/opac/page-problems.md, item 2).
     page_problems: AtomicBool,
@@ -817,6 +827,7 @@ impl Site {
             reading_lists: AtomicBool::default(),
             popular_page: AtomicBool::default(),
             portal: RwLock::default(),
+            own_searches: AtomicBool::default(),
             page_problems: AtomicBool::default(),
         }
     }
@@ -1094,6 +1105,17 @@ impl I18n {
     #[must_use]
     pub fn popular_page(&self) -> bool {
         self.site.popular_page.load(Ordering::Relaxed)
+    }
+
+    /// Whether the OPAC lists for a visitor what they searched for in the visit.
+    #[must_use]
+    pub fn own_searches(&self) -> bool {
+        self.site.own_searches.load(Ordering::Relaxed)
+    }
+
+    /// Offers a visitor their own searches from now on, or stops offering them.
+    pub fn set_own_searches(&self, shown: bool) {
+        self.site.own_searches.store(shown, Ordering::Relaxed);
     }
 
     /// Opens the page of the most used titles from now on, or closes it.
@@ -1724,6 +1746,23 @@ impl OpacResults<'_> {
     pub fn feed(&self) -> Option<String> {
         (self.searched() && self.headings.is_none())
             .then(|| SearchFeed::address_of(&self.page_base))
+    }
+
+    /// The search in words, as the visitor's own list of searches shows it
+    /// (docs/specs/opac/own-searches.md, item 3); `None` when nothing was asked in words or
+    /// chips, or the library does not offer the list.
+    #[must_use]
+    pub fn own_search(&self) -> Option<String> {
+        if !self.t.own_searches() {
+            return None;
+        }
+        let words = (!self.query.is_empty()).then(|| self.query.to_owned());
+        let chips = self
+            .chips
+            .iter()
+            .map(|chip| format!("{}: {}", self.t.get(chip.facet_key), chip.label));
+        let said: Vec<String> = words.into_iter().chain(chips).collect();
+        (!said.is_empty()).then(|| said.join(" · "))
     }
 
     /// How many records matched, as a sentence.

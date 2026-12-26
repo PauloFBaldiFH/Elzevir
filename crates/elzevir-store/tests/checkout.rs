@@ -319,6 +319,7 @@ impl Library {
                 by_patron: None,
                 as_shown: None,
                 self_check: false,
+                through_api: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -2173,9 +2174,6 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     use elzevir_app::loans::LoanDesk;
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
-    for barcode in ["0001", "0002"] {
-        library.item(barcode, ItemStatus::default());
-    }
     library.rules(&[
         ("maxissueqty", "5"),
         ("issuelength", "7"),
@@ -2187,6 +2185,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         ("reservesallowed", "5"),
     ]);
     for barcode in ["0001", "0002"] {
+        library.item(barcode, ItemStatus::default());
         library
             .lend(barcode, "2026-11-19T10:00:00-03:00", false)
             .unwrap();
@@ -2237,6 +2236,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 by_patron: None,
                 as_shown: None,
                 self_check: false,
+                through_api: false,
             },
         )
     };
@@ -2504,6 +2504,7 @@ fn set_status(
     match submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: ItemId(item),
             kind,
             from,
@@ -2875,6 +2876,7 @@ fn damaged_and_withdrawn_change_what_the_desk_accepts_and_status_names_are_kept(
     let unknown = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: ItemId(999),
             kind: StatusKind::Lost,
             from: 0,

@@ -615,6 +615,7 @@ fn the_home_branch_does_not_change_while_a_course_keeps_the_item_on_a_shelf_of_i
     };
     assert!(items.iter().any(|one| one.problem == RowProblem::InCourse));
     let list = CatalogCommand::ChangeItemList(Box::new(ItemListChange {
+        desk: None,
         items: vec![ours],
         set: vec![
             ListSet::HomeBranch(library.there),

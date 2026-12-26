@@ -1782,6 +1782,40 @@ pub(crate) fn add_receipt_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &RECEIPT_COLUMNS)
 }
 
+/// Migration 422: adds the computers of the library that read the pages only for who signed in
+/// (docs/specs/opac/restricted-pages.md, item 7), empty at first.
+pub(crate) fn add_library_networks_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "library_networks",
+            "ALTER TABLE opac_account_settings ADD COLUMN library_networks TEXT",
+        )],
+    )
+}
+
+/// Migration 425: adds whether patrons choose a new password from an e-mailed link and share
+/// their lists (docs/specs/operations/policy-choices.md, item 105), empty at first.
+pub(crate) fn add_password_reset_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "password_reset",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN password_reset INTEGER CHECK (password_reset IN (0, 1))",
+            ),
+            (
+                "list_sharing",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN list_sharing INTEGER CHECK (list_sharing IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// Migration 406: what patrons type to sign in on the OPAC, empty at first
 /// (docs/specs/opac/patron-account.md, item 5a).
 pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1886,6 +1920,50 @@ pub(crate) fn add_return_branch_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &RETURN_BRANCH_COLUMNS)
 }
 
+/// Whose rules charge a lost Item and give back the charge of a found one (migration 420;
+/// policy-choices.md, item 102), empty at first, which is Koha's default.
+const LOSS_BRANCH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "loss_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN loss_rules_of TEXT
+             CHECK (loss_rules_of IN ('ItemHomeLibrary', 'PatronLibrary', 'PickupLibrary'))",
+    ),
+    (
+        "refund_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN refund_rules_of TEXT
+             CHECK (refund_rules_of IN
+                    ('CheckinLibrary', 'ItemHomeBranch', 'ItemHoldingBranch'))",
+    ),
+];
+
+/// Migration 420: adds the columns of the choices above.
+pub(crate) fn add_loss_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOSS_BRANCH_COLUMNS)
+}
+
+/// The branch a renewal in the OPAC and one through the API are counted for (migration 423;
+/// policy-choices.md, item 104), empty at first, which is Koha's default.
+const RENEWAL_BRANCH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "opac_renewals_for",
+        "ALTER TABLE circulation_settings ADD COLUMN opac_renewals_for TEXT
+             CHECK (opac_renewals_for IN
+                    ('checkoutbranch', 'itemhomebranch', 'patronhomebranch', 'opacrenew'))",
+    ),
+    (
+        "api_renewals_for",
+        "ALTER TABLE circulation_settings ADD COLUMN api_renewals_for TEXT
+             CHECK (api_renewals_for IN
+                    ('apiuserbranch', 'checkoutbranch', 'itemhomebranch', 'patronhomebranch',
+                     'apirenew'))",
+    ),
+];
+
+/// Migration 423: adds the columns of the choices above.
+pub(crate) fn add_renewal_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEWAL_BRANCH_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,
@@ -1933,8 +2011,8 @@ pub(crate) fn add_reading_list_columns(connection: &Connection) -> rusqlite::Res
     add_missing_to(connection, "opac_account_settings", &READING_LIST_COLUMNS)
 }
 
-/// How many days before its last one a period of a course is said to end (migration 420;
-/// policy-choices.md, item 102), empty at first.
+/// How many days before its last one a period of a course is said to end (migration 426;
+/// policy-choices.md, item 106), empty at first.
 const COURSE_END_COLUMNS: [(&str, &str); 1] = [(
     "course_end_notice_days",
     "ALTER TABLE circulation_settings ADD COLUMN course_end_notice_days INTEGER

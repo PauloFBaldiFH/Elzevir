@@ -11,6 +11,7 @@ mod acquisitions;
 mod among;
 mod authorities;
 mod browse;
+mod cancelled;
 mod carousel;
 mod facet_cache;
 mod facets;
@@ -101,6 +102,8 @@ pub struct TantivyIndex {
     /// Whether the search box completes each word, as Koha's `QueryAutoTruncate`
     /// (docs/specs/catalog/search.md, item 5a).
     complete_words: bool,
+    /// Whether the search box finds a record by its cancelled and wrong numbers.
+    cancelled_numbers: bool,
     /// The database's word on what the public may not see, once set
     /// (docs/specs/catalog/opac-visibility.md, item 7).
     visibility: Option<Arc<dyn OpacVisibility>>,
@@ -194,6 +197,7 @@ impl TantivyIndex {
             facet_terms: Arc::default(),
             shared: Mutex::new(None),
             complete_words: false,
+            cancelled_numbers: false,
             visibility: None,
             searchable: AtomicI64::new(0),
         };
@@ -309,6 +313,7 @@ impl TantivyIndex {
             (f.subject, &source.subject_variants),
             (f.note, &source.notes),
             (f.identifier, &source.identifiers),
+            (f.cancelled_number, &source.cancelled_numbers),
             (f.barcode, &source.barcodes),
             (f.inventory_number, &source.inventory_numbers),
             (f.location, &source.locations),
@@ -493,6 +498,7 @@ impl TantivyIndex {
                 ));
             }
         }
+        clauses.extend(self.cancelled_clause(typed));
         if let Some(prefix) = classification_prefix(typed)
             && let Ok(regex) = RegexQuery::from_pattern(&format!("{prefix}.*"), f.classification)
         {
@@ -1089,6 +1095,7 @@ mod tests {
             material: Material::default(),
             classification: None,
             identifiers: Vec::new(),
+            cancelled_numbers: Vec::new(),
             call_numbers: Vec::new(),
             locations: Vec::new(),
             barcodes: Vec::new(),

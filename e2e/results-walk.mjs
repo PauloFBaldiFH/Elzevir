@@ -2,6 +2,8 @@
 // A visitor walks from one result to the next (docs/specs/opac/search-and-record.md, item
 // 21a; evolution roadmap item W4-13): forward and back, over the end of a page of results,
 // back to the results, and no links for a record opened any other way or without scripts.
+// Then the visitor finds their searches again, forgets them, and leaves none to whoever
+// signs in next (docs/specs/opac/own-searches.md, evolution roadmap item W4-12).
 //
 // Usage: node results-walk.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -103,6 +105,65 @@ async function withoutResults(browser, base) {
   }
 }
 
+const storage = (page) => page.evaluate(() => sessionStorage.getItem("elzevir-searches"));
+
+async function ownSearches(browser, base) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const asked = [];
+  page.on("request", (request) => asked.push(`${request.url()} ${request.postData() ?? ""}`));
+  await page.goto(base);
+  const link = page.getByRole("link", { name: "My searches" });
+  assert.ok(!(await link.isVisible()), "nothing was searched for yet");
+
+  await page.goto(`${base}/search?q=livro`);
+  await page.goto(`${base}/search?q=livro&page=2`);
+  // The results page changes only the list (htmx).
+  await page.locator("#q").fill("nada <b>assim</b>");
+  await page.locator("#q").press("Enter");
+  await page.waitForURL(/nada/);
+  await page.goto(`${base}/search?q=teste`);
+  await link.click();
+  await page.waitForURL(`${base}/my-searches`);
+  const lines = page.locator(".own-searches li a");
+  assert.deepEqual(await lines.allTextContents(), ["teste", "nada <b>assim</b>", "livro"]);
+  assert.match(await page.locator(".own-searches li").last().textContent(), /21/);
+
+  const forget = (name) => page.getByRole("button", { name, exact: true });
+  await forget("Forget the search nada <b>assim</b>").focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await lines.allTextContents(), ["teste", "livro"]);
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent);
+  assert.equal(await focused(), "Forget the search livro");
+  await lines.last().click();
+  await page.waitForURL(/q=livro/);
+  await page.goto(`${base}/my-searches`);
+  assert.deepEqual(await lines.allTextContents(), ["livro", "teste"], "the last one asked comes first");
+  await forget("Forget all").click();
+  assert.equal(await focused(), "No searches in this visit yet.");
+  assert.equal(await storage(page), null);
+  assert.ok(!(await link.isVisible()));
+
+  // What another page could have left in the storage does not become a link.
+  await page.evaluate(() => sessionStorage.setItem("elzevir-searches", JSON.stringify([{ said: "x", address: "javascript:alert(1)" }, 7])));
+  await page.reload();
+  assert.equal(await lines.count(), 0);
+
+  // Who signs in may be somebody else, in this tab or in another.
+  await page.goto(`${base}/search?q=livro`);
+  const other = await context.newPage();
+  await other.goto(`${base}/search?q=teste`);
+  await other.goto(`${base}/conta/entrar`);
+  await other.locator('.patron-login-form [name="card"]').fill("000");
+  await other.locator('.patron-login-form [name="password"]').fill("nobody");
+  await other.locator('.patron-login-form [type="submit"]').click();
+  await other.waitForLoadState();
+  assert.equal(await storage(other), null);
+  await page.waitForFunction(() => sessionStorage.getItem("elzevir-searches") === null);
+  assert.ok(asked.every((request) => !request.includes("elzevir-searches") && !/my-searches.*(livro|teste)/.test(request)));
+  await context.close();
+}
+
 for (const name of browsers) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-results-walk-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
@@ -114,7 +175,8 @@ for (const name of browsers) {
   try {
     await walks(browser, base);
     await withoutResults(browser, base);
-    console.log(`${name}: the results are walked through`);
+    await ownSearches(browser, base);
+    console.log(`${name}: the results are walked through, and the searches of the visit stay in it`);
   } finally {
     await browser.close();
     server.removeAllListeners("exit");

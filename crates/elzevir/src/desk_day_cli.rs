@@ -403,6 +403,7 @@ fn lose(store: &ElzevirStore, (itemnumber, lost): (u64, i64), at: Zoned) -> Repl
     let done = submit(
         store,
         CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: desk.item,
             kind: StatusKind::Lost,
             from: item.lost,
@@ -434,6 +435,7 @@ fn renew(store: &ElzevirStore, itemnumber: u64, at: Zoned) -> Replayed {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         }),
     )?;
     let answer = match done {

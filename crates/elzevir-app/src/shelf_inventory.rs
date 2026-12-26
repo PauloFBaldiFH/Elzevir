@@ -2,7 +2,7 @@
 //! Live inventory at the shelf (docs/specs/catalog/inventory.md, section 6): a session
 //! kept in the database, one command for each book read, and the answer to it.
 
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::inventory::InventoryProblem;
 use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_domain::shelf_reading::ShelfRange;
@@ -66,6 +66,10 @@ pub struct ShelfScan {
     pub barcode: String,
     /// When it arrived: the day the book is seen, and the moment a lost one is found.
     pub at: Zoned,
+    /// The branch of who reads, whose rules give back what a found Item was charged where the network chose
+    /// so (docs/specs/circulation/branch-rules.md, item 9). `None` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<BranchId>,
 }
 
 impl ShelfInventoryCommand {
@@ -365,6 +369,7 @@ mod tests {
 
     fn scan(key: &str, barcode: &str) -> ShelfInventoryCommand {
         ShelfInventoryCommand::Read(ShelfScan {
+            desk: None,
             session: ShelfSessionId(1),
             key: key.to_owned(),
             barcode: barcode.to_owned(),

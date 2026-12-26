@@ -9,9 +9,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use elzevir_app::marc_mapping::{
-    source_admin, source_books, source_classification, source_content, source_fixed, source_forms,
-    source_hosts, source_numbering, source_parts, source_periods_and_numbers, source_provision,
-    source_relations, source_responsibility, source_titles, source_typed_notes,
+    source_admin, source_books, source_cancelled, source_classification, source_content,
+    source_fixed, source_forms, source_hosts, source_numbering, source_parts,
+    source_periods_and_numbers, source_provision, source_relations, source_responsibility,
+    source_titles, source_typed_notes,
 };
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags};
@@ -1634,7 +1635,26 @@ const MIGRATIONS: &[&str] = &[
     // who sees them is two columns that `circulation_columns::add_reading_list_columns` adds
     // when missing.
     include_str!("reading_lists.sql"),
-    // 420: the end of a period (same file, item 26), columns added by
+    // 420: whose rules charge a lost Item and give the charge back (policy-choices.md, item
+    // 102), columns added by `circulation_columns::add_loss_branch_columns`.
+    "",
+    // 421: the cancelled and wrong ISBNs and ISSNs of the stored source records, as statements
+    // (cancelled-numbers.md, item 4), by `backfill_from_source`.
+    "SELECT 1;",
+    // 422: the computers of the library that read them without signing in (item 9 of the
+    // same), a column added by `circulation_columns::add_library_networks_column`.
+    "",
+    // 423: the branch a renewal is counted for (policy-choices.md, item 104), columns added by
+    // `loan_renewals::add_counted_branch`.
+    "",
+    // 424: whether the OPAC lists a visitor's searches (own-searches.md, item 1), a column
+    // that `catalog_settings::add_own_searches` adds when missing.
+    "SELECT 1;",
+    // 425: whether patrons choose a new password from an e-mailed link and share their lists
+    // (docs/specs/operations/policy-choices.md, item 105), columns added by
+    // `circulation_columns::add_password_reset_columns`.
+    "",
+    // 426: the end of a period (same file, item 26), columns added by
     // `circulation_columns::add_course_end_columns`.
     "",
 ];
@@ -1787,6 +1807,10 @@ const LOAN_BRANCH_VERSION: i64 = 405;
 const HOLD_BRANCH_VERSION: i64 = 409;
 /// The migration of where an Item is returned and where it goes then (R-03).
 const RETURN_BRANCH_VERSION: i64 = 414;
+/// The migration of whose rules charge a lost Item and give the charge back (R-03).
+const LOSS_BRANCH_VERSION: i64 = 420;
+/// The migration of the branch a renewal is counted for (R-03).
+const RENEWAL_BRANCH_VERSION: i64 = 423;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1979,8 +2003,18 @@ const RESTRICTED_PAGES_VERSION: i64 = 418;
 
 /// The migration of the reading lists (W6-01).
 const READING_LISTS_VERSION: i64 = 419;
+/// The migration that reads the cancelled and wrong numbers (W4-12).
+const CANCELLED_VERSION: i64 = 421;
+/// The migration that adds the computers of the library that read those pages.
+const LIBRARY_NETWORKS_VERSION: i64 = 422;
+
+/// The migration of the choice to list a visitor's searches (W4-12).
+const OWN_SEARCHES_VERSION: i64 = 424;
+/// The migration that adds the choices of new passwords by e-mail and of shared lists.
+const PASSWORD_RESET_VERSION: i64 = 425;
 /// The migration of the end of a period (W6-01).
-const COURSE_END_VERSION: i64 = 420;
+const COURSE_END_VERSION: i64 = 426;
+
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2118,7 +2152,7 @@ fn migrate_range(
 
 /// The migrations that read statements from the stored source records, and what each reads;
 /// these run before any other step of the same migration.
-const FROM_SOURCE: [(i64, FromSource); 15] = [
+const FROM_SOURCE: [(i64, FromSource); 16] = [
     (TITLES_VERSION, source_titles),
     (TYPED_NOTES_VERSION, source_typed_notes),
     (PROVISION_VERSION, source_provision),
@@ -2134,6 +2168,7 @@ const FROM_SOURCE: [(i64, FromSource); 15] = [
     (NUMBERING_VERSION, source_numbering),
     (HOSTS_VERSION, source_hosts),
     (PARTS_VERSION, source_parts),
+    (CANCELLED_VERSION, source_cancelled),
 ];
 
 fn apply_migrations(
@@ -2435,6 +2470,8 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RETURN_BRANCH_VERSION => {
             crate::circulation_columns::add_return_branch_columns(connection)?;
         }
+        LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
+        RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2454,6 +2491,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         ANY_EDITION_VERSION => {
             crate::circulation_columns::add_any_edition_column(connection)?;
         }
+        OWN_SEARCHES_VERSION => crate::catalog_settings::add_own_searches(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {
@@ -2473,6 +2511,12 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == RESTRICTED_PAGES_VERSION {
         crate::contents::add_restricted_column(connection)?;
+    }
+    if version == LIBRARY_NETWORKS_VERSION {
+        crate::circulation_columns::add_library_networks_column(connection)?;
+    }
+    if version == PASSWORD_RESET_VERSION {
+        crate::circulation_columns::add_password_reset_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

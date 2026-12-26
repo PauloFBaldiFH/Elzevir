@@ -41,6 +41,8 @@ fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value 
             ChoiceType::OptionSet { values, .. } => set.text(values),
             _ => set.names().join(","),
         }),
+        // `check` has kept the text to what its form reads.
+        Some(ChoiceValue::Text(text)) => Value::Text(text),
     }
 }
 
@@ -116,6 +118,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ItemBranch => "item_branch",
         ChoiceKey::HoldRulesOf => "hold_rules_of",
         ChoiceKey::ReturnRulesOf => "return_rules_of",
+        ChoiceKey::LossRulesOf => "loss_rules_of",
+        ChoiceKey::RefundRulesOf => "refund_rules_of",
+        ChoiceKey::OpacRenewalsFor => "opac_renewals_for",
+        ChoiceKey::ApiRenewalsFor => "api_renewals_for",
         ChoiceKey::ReturnAt => "return_at",
         ChoiceKey::SendBackAtOnce => "send_back_at_once",
         ChoiceKey::PatronsChoosePickup => "patrons_choose_pickup",
@@ -153,6 +159,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::Renewals => "renewals",
         ChoiceKey::HoldRequests => "hold_requests",
         ChoiceKey::SignInWith => "sign_in_with",
+        ChoiceKey::LibraryNetworks => "library_networks",
+        ChoiceKey::PasswordReset => "password_reset",
+        ChoiceKey::ListSharing => "list_sharing",
         ChoiceKey::VirtualCard => "virtual_card",
         ChoiceKey::VirtualCardCode => "virtual_card_code",
         ChoiceKey::Savings => "savings",
@@ -297,7 +306,7 @@ pub(crate) fn apply(
             row_version,
             ..
         } => {
-            if !write(connection, *choice, Some(*value), Some(*row_version))? {
+            if !write(connection, *choice, Some(value.clone()), Some(*row_version))? {
                 return Err(refused(CirculationSettingsRefusal::Stale));
             }
         }
@@ -312,7 +321,7 @@ pub(crate) fn apply(
         }
         CirculationSettingsCommand::MigrateKoha { values } => {
             for (choice, value) in values {
-                write(connection, *choice, Some(*value), None)?;
+                write(connection, *choice, Some(value.clone()), None)?;
             }
         }
         CirculationSettingsCommand::TakeFile {
@@ -323,7 +332,7 @@ pub(crate) fn apply(
             // them are in the command's transaction.
             for (index, (choice, value)) in values.iter().enumerate() {
                 let version = (index == 0).then_some(*row_version);
-                if !write(connection, *choice, Some(*value), version)? {
+                if !write(connection, *choice, Some(value.clone()), version)? {
                     return Err(refused(CirculationSettingsRefusal::Stale));
                 }
             }
@@ -539,7 +548,7 @@ impl ElzevirStore {
         value: ChoiceValue,
         at: &jiff::Zoned,
     ) -> rusqlite::Result<Option<Impact>> {
-        match (choice, value) {
+        match (choice, value.clone()) {
             (ChoiceKey::PatronChangesPickup, ChoiceValue::OptionSet(statuses)) => {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
@@ -591,6 +600,17 @@ impl ElzevirStore {
             (ChoiceKey::VirtualCardCode, ChoiceValue::Option(name)) => {
                 let kind = CardCode::from_koha(name.0).unwrap_or_default();
                 cards_without_code(connection, kind).map(Some)
+            }
+            (ChoiceKey::LibraryNetworks, ChoiceValue::Text(text)) => {
+                let pages: i64 = connection.query_row(
+                    "SELECT count(*) FROM contents WHERE restricted = 1",
+                    [],
+                    |row| row.get(0),
+                )?;
+                Ok(Some(Impact::RestrictedPages {
+                    pages: pages.unsigned_abs(),
+                    nowhere: text.is_empty(),
+                }))
             }
             (ChoiceKey::SignInWith, ChoiceValue::Option(name)) => {
                 let with = SignInWith::from_name(name.0).unwrap_or_default();
@@ -651,7 +671,7 @@ impl CirculationSettingsStore for ElzevirStore {
         value: ChoiceValue,
         at: &jiff::Zoned,
     ) -> Result<Option<Impact>, CirculationSettingsError> {
-        match (choice, value) {
+        match (choice, value.clone()) {
             (ChoiceKey::ReturnBeforeExpiry, ChoiceValue::Boolean(on)) => self
                 .readers()
                 .read(|connection| loans_against_enrolment(connection, on))

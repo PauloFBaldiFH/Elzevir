@@ -1089,14 +1089,14 @@ fn chosen(
             choice: Choice(key),
             value,
             ..
-        } => vec![(*key, Some(*value))],
+        } => vec![(*key, Some(value.clone()))],
         C::Reset {
             choice: Choice(key),
             ..
         } => vec![(*key, None)],
         C::MigrateKoha { values } | C::TakeFile { values, .. } => values
             .iter()
-            .map(|(Choice(key), value)| (*key, Some(*value)))
+            .map(|(Choice(key), value)| (*key, Some(value.clone())))
             .collect(),
         C::ExceptionReason(_) => Vec::new(),
     }

@@ -1170,9 +1170,8 @@
       "nota": "A hold may ask for a volume, told by the enumeration of the Items, with no third entity."
     },
     "EnableOpacSearchHistory": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "No search is kept today. The card keeps the last combination of each account, and never the searches of a visitor."
+      "destino": "escolha",
+      "nota": "`catalog.portal.own_searches` of data/elzevir/policy-choices.json (docs/specs/opac/own-searches.md, item 1), set under Administration > What the public does not see. The searches stay in the visitor's browser tab and never reach the server."
     },
     "EnablePointOfSale": {
       "destino": "planejada",
@@ -1783,9 +1782,8 @@
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "LoadSearchHistoryToTheFirstLoggedUser": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in."
+      "destino": "fixo",
+      "nota": "Never done: on a computer of the library it would give one person's searches to the next who signs in. The searches of a visit are forgotten at the sign-in (docs/specs/opac/own-searches.md, item 7)."
     },
     "LocalCoverImages": {
       "destino": "fixo",
@@ -1811,9 +1809,8 @@
       "nota": "No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14)."
     },
     "LostChargesControl": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule."
+      "destino": "escolha",
+      "nota": "`circulation.branches.loss_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 9), set under Administration."
     },
     "makePreviousSerialAvailable": {
       "destino": "config",
@@ -2150,9 +2147,8 @@
       "nota": "Lists of patrons are private or shared by invitation, and the ones for everyone are published by staff (lists.md, items 12 and 16). A public list speaks in the name of the library; the switch reports it when Koha allowed them."
     },
     "OpacAllowSharingPrivateLists": {
-      "destino": "config",
-      "campo": "[opac] list_sharing",
-      "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
+      "destino": "escolha",
+      "nota": "`opac.account.list_sharing` of data/elzevir/policy-choices.json (docs/specs/opac/lists.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had. It works once the server's file has what it needs, and the page says what is missing."
     },
     "OPACAllowUserToChangeBranch": {
       "destino": "escolha",
@@ -2448,18 +2444,16 @@
       "nota": "`opac.account.renewals` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 20a), set under Administration > Policy choices."
     },
     "OpacRenewalBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "A renewal by the patron records no branch, and one at the desk records where it was made (renewal.md, item 15). Which branch counts it is one of the questions of a network."
+      "destino": "escolha",
+      "nota": "`circulation.branches.opac_renewals_for` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 10), set under Administration."
     },
     "OPACReportProblem": {
       "destino": "escolha",
       "nota": "`catalog.portal.page_problems` of data/elzevir/policy-choices.json (docs/specs/opac/page-problems.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on."
     },
     "OpacResetPassword": {
-      "destino": "config",
-      "campo": "[opac] password_reset",
-      "nota": "Written turned off: it needs the mail server of [notices.email]. See docs/specs/opac/patron-account.md, item 28."
+      "destino": "escolha",
+      "nota": "`opac.account.password_reset` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 28), set under Administration > Policy choices; the switch saves the value Koha had. It works once the server's file has what it needs, and the page says what is missing."
     },
     "OPACResultsLibrary": {
       "destino": "planejada",
@@ -3005,9 +2999,8 @@
       "nota": "A copy that is not for loan counts as not available, with the name of its status (search-and-record.md, item 4). Saying \"available to read here\" for the statuses the library picks becomes a choice of the group \"Catalog and search\"."
     },
     "RefundLostOnReturnControl": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule."
+      "destino": "escolha",
+      "nota": "`circulation.branches.refund_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 9), set under Administration."
     },
     "RenewAccruingItemInOpac": {
       "destino": "fora-v1",
@@ -3082,9 +3075,8 @@
       "nota": "A hold on an item on the shelf waits until staff read the item (holds.md, item 7), Koha's default. Saying \"ready for pickup\" before anyone took the book from the shelf would send the patron a promise nobody checked."
     },
     "RESTAPIRenewalBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "A renewal by the API records no branch, as one in the OPAC. Which branch counts it is one of the questions of a network."
+      "destino": "escolha",
+      "nota": "`circulation.branches.api_renewals_for` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 10), set under Administration."
     },
     "RESTBasicAuth": {
       "destino": "fixo",
@@ -3112,13 +3104,12 @@
       "nota": "Any page of the library may be only for who signed in (docs/specs/opac/restricted-pages.md). The switch brings Koha's as one of them, and its old address leads there."
     },
     "RestrictedPageLocalIPs": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The pages only for who signed in exist (docs/specs/opac/restricted-pages.md). Reading them from the computers of the library without signing in, by network address, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.portal.library_networks` of data/elzevir/policy-choices.json (docs/specs/opac/restricted-pages.md, items 7 to 9), set under Administration > Policy choices. The switch brings the starts of addresses Koha compares; a pattern that is no start of an address is listed."
     },
     "RestrictedPageTitle": {
       "destino": "interface",
-      "nota": "The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 7)."
+      "nota": "The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 10)."
     },
     "RestrictionBlockRenewing": {
       "destino": "escolha",
@@ -3200,9 +3191,9 @@
       "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SearchCancelledAndInvalidISBNandISSN": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "A cancelled or wrong number, as printed in some books, is kept in the record and does not find it. The card makes the search box recognize ISBN and ISSN."
+      "destino": "config",
+      "campo": "[search] cancelled_numbers",
+      "nota": "See docs/specs/catalog/cancelled-numbers.md, item 5."
     },
     "SearchEngine": {
       "destino": "plataforma",

@@ -1736,6 +1736,9 @@ pub struct InstanceView {
     pub subject_variants: Vec<String>,
     /// Identifiers, in order.
     pub identifiers: Vec<(IdentifierKind, String)>,
+    /// Its cancelled and wrong numbers, in order, which are no identifiers of it
+    /// (docs/specs/catalog/cancelled-numbers.md, item 1).
+    pub cancelled_numbers: Vec<(IdentifierKind, String)>,
     /// Notes with their kind, in order.
     pub notes: Vec<(NoteKind, String)>,
     /// The notes with a type from the `mnotetype` list, of the Work and of the Instance.
@@ -2263,6 +2266,7 @@ pub(crate) mod tests_support {
             edition: None,
             extent: None,
             place: None,
+            cancelled_numbers: Vec::new(),
             typed_notes: Vec::new(),
             publisher: None,
             date: None,

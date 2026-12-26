@@ -110,7 +110,7 @@ pub(crate) fn add_debit(
             amount.0,
             loan.item,
             loan.loan,
-            loan.branch.0,
+            loan.branch.map(|branch| branch.0),
             at
         ],
     )?;
@@ -170,8 +170,8 @@ pub(crate) struct OverdueLoan {
     pub(crate) patron: PatronId,
     /// The Item.
     pub(crate) item: i64,
-    /// The branch the fine belongs to.
-    pub(crate) branch: BranchId,
+    /// The branch the charge belongs to, when it is of one.
+    pub(crate) branch: Option<BranchId>,
 }
 
 /// Charges the loan's overdue fine at `amount`, or brings its growing fine to it, and

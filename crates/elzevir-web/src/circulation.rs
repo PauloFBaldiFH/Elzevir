@@ -1321,6 +1321,7 @@ fn desk_command(
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
@@ -1331,6 +1332,7 @@ fn desk_command(
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         }),
         Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
             barcode: barcode.to_owned(),

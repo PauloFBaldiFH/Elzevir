@@ -130,6 +130,7 @@ const SAMPLE: &str =
          INSERT INTO loan_renewals (id, loan_id, item_id, branch_id, renewed_at, channel) VALUES
             (1, 14, 4, 1, '2023-02-09T15:00:00-05:00', 2),
             (2, 23, 4, 2, '2024-03-13T09:00:00-04:00', 2);
+         UPDATE loan_renewals SET counted_id = branch_id;
          INSERT INTO desk_exception_reasons (id, name) VALUES (1, 'Course reading');
          INSERT INTO desk_exceptions (id, kind, item_id, branch_id, staff_id, reason_id,
                                       opened_at) VALUES

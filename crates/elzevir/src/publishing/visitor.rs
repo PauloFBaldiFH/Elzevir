@@ -63,7 +63,7 @@ impl Proof {
         self.judge(status, &text)
     }
 
-    /// 404 comes from a tunnel with no route for the name, 502 and 503 from a route to
+    /// 422 comes from a tunnel with no route for the name, 502 and 503 from a route to
     /// another port, and 530 from a name that leads to a tunnel that is not running.
     fn judge(&self, status: u16, text: &str) -> Result<(), Problem> {
         match status {
@@ -125,6 +125,11 @@ pub(super) async fn receive(
     }
     if let Some(address) = origin(request.headers()) {
         request.extensions_mut().insert(ConnectInfo(address));
+        // The address is now the visitor's own, so nothing is left to say about who passed
+        // the visit on (docs/specs/opac/restricted-pages.md, item 8).
+        for name in ["x-forwarded-for", "x-real-ip", "forwarded", "via"] {
+            request.headers_mut().remove(name);
+        }
     }
     let Ok(_place) = visits.room.try_acquire() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
