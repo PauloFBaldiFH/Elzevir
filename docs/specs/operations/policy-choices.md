@@ -1143,6 +1143,14 @@
     permission system. Turning either off shows in the preview how many
     patrons sign in and how many could not. Their effect is in
     [closed catalog](../opac/closed-catalog.md).
+88. **What patrons do in their account, in the group "Patron account"** (same
+    item, second part). Migration 399 adds two columns to
+    `opac_account_settings`, empty at first: `opac.account.renewals` (Koha:
+    `OpacRenewalAllowed`, yes) and `opac.account.hold_requests` (Koha:
+    `OPACHoldRequests`, yes). Turning one off shows in the preview how many
+    patrons have a password. Their effect is in
+    [patron account](../opac/patron-account.md), items 20a and 23d.
+
 84. **The Items of each branch, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 396 adds the column
     `branches_kept_apart` to `staff_settings`, empty at first:
@@ -1171,13 +1179,6 @@
     `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
     off), empty at first and with the module too. The switch from Koha saves it.
     Its effect is in [cash register](../circulation/cash-register.md), item 34.
-88. **What patrons do in their account, in the group "Patron account"** (same
-    item, second part). Migration 399 adds two columns to
-    `opac_account_settings`, empty at first: `opac.account.renewals` (Koha:
-    `OpacRenewalAllowed`, yes) and `opac.account.hold_requests` (Koha:
-    `OPACHoldRequests`, yes). Turning one off shows in the preview how many
-    patrons have a password. Their effect is in
-    [patron account](../opac/patron-account.md), items 20a and 23d.
 89. **The question of a title the patron already borrowed, in the group "Desk
     blocks and exceptions"** (evolution roadmap item `W2-29`). Migration 400
     adds `circulation.desk_blocks.ask_previous_loan` (Koha: `CheckPrevCheckout`,

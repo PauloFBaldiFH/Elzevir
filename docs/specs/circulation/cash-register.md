@@ -110,7 +110,7 @@ it, from the money put in at the start to the count at the end.
 29. **Parity with Koha** is of the sum of the lines at the register: on the same day of
     payments and a refund, the lines of the session add up to what `add_cashup` writes
     (`koha-cash-register-oracle.tsv`).
-30. **Two differences**, written as DEV-0039 and DEV-0040 in
+30. **Two differences**, written as DEV-0040 and DEV-0041 in
     [known deviations](../../known-deviations.md):
     - Koha's void belongs to no register, so its cash-up still counts a payment that was
       voided five minutes later. Here the void takes it out.

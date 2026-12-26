@@ -27,11 +27,11 @@ use jiff::civil::DateTime;
 
 use super::patron::{FoundPatron, find, hidden, shown};
 use super::{Session, Unavailable};
-use crate::request::{Checkin, Checkout, ItemInformation, Renew, RenewAll};
+use crate::request::{Checkin, Checkout, ItemInformation, ItemStatusUpdate, Renew, RenewAll};
 use crate::response::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse, CirculationStatus,
-    Fee, ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse,
-    Renewed, RenewedAll, Response,
+    Fee, ItemInformationResponse, ItemStatusUpdateResponse, KnownItem, RenewAllResponse,
+    RenewRefused, RenewResponse, Renewed, RenewedAll, Response,
 };
 
 /// A moment as Koha keeps a due date: cut to the minute, in the library's time zone.
@@ -45,7 +45,7 @@ fn minute(at: &Zoned) -> DateTime {
         .unwrap_or(civil)
 }
 
-fn item_by(
+pub(crate) fn item_by(
     session: &Session<'_>,
     barcode: Option<&str>,
 ) -> Result<Option<SelfCheckItem>, Unavailable> {
@@ -125,6 +125,23 @@ fn patron_refusal(found: &FoundPatron) -> Option<String> {
     } else {
         "Patron has fines".to_owned()
     })
+}
+
+/// `19`: the properties come back as they came, and nothing changes.
+///
+/// Koha: `C4::SIP::ILS::Item::status_update`.
+pub(crate) fn item_status_update(
+    session: &Session<'_>,
+    asked: &ItemStatusUpdate,
+    now: &Zoned,
+) -> Result<Response, Unavailable> {
+    let item = item_by(session, asked.item.as_deref())?;
+    Ok(Response::ItemStatusUpdate(ItemStatusUpdateResponse {
+        now: now.datetime(),
+        item_id: asked.item.clone().unwrap_or_default(),
+        title: item.map(|item| item.title),
+        properties: asked.item_properties.clone(),
+    }))
 }
 
 /// `11`.
