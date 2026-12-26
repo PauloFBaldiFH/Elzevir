@@ -2079,6 +2079,7 @@ choice-terminal-asks-to-cancel = A reserva que o leitor cancela no terminal de a
 choice-terminal-asks-to-cancel-search = reserva, cancelar, cancelamento, pedido, separada, aguardando, fila, terminal, autoatendimento, SIP2, HoldCancellationRequestSIP
 choice-terminal-asks-to-cancel-no = Não, é cancelada na hora
 choice-terminal-asks-to-cancel-set_aside = Só quando o exemplar já foi separado, e a equipe o tira da estante
+choice-terminal-asks-to-cancel-every = Sempre, também enquanto a reserva está na fila
 choice-terminal-tells-messages = O terminal de autoatendimento mostra os recados que a biblioteca deixou para o leitor? Quem estiver perto da tela pode ler.
 choice-terminal-tells-messages-search = recado, mensagem, aviso, tela, leitor, terminal, autoatendimento, privacidade, SIP2, SIP2AddOpacMessagesToScreenMessage
 choice-terminal-tells-location = O terminal de autoatendimento recebe a localização do exemplar no lugar da biblioteca de origem? As máquinas que separam por localização precisam dela.
@@ -2594,6 +2595,10 @@ waiting-passed-on-next = O que fazer
 waiting-passed-on-shelf = Mantenha na estante de reservas, com papeleta nova.
 waiting-passed-on-send = Envie para { $branch }.
 waiting-passed-on-since = Passou em
+waiting-queued = Cancelamento pedido pelo leitor, ainda na fila ({ $count })
+waiting-queued-hint = Nenhum exemplar foi separado para estas reservas, então não há o que recolher. Enquanto você não cancelar, a reserva guarda o lugar na fila.
+waiting-queued-asked = Pedido em
+waiting-queued-place = Lugar na fila
 waiting-last-day = Último dia
 waiting-patron = Leitor
 waiting-hold-title = Título
@@ -5303,6 +5308,7 @@ any-edition-error-parts = Este título tem volumes, então escolha o que você q
 any-edition-error-one = Só uma edição pode ser reservada. Faça uma reserva comum dela.
 holds-waiting = Aguarda retirada até { $date }
 holds-asked-to-cancel = o leitor pediu o cancelamento; devolva o exemplar para encerrar a reserva
+holds-asked-in-queue = o leitor pediu o cancelamento; cancele para encerrar a reserva
 holds-in-transit = Em trânsito para a retirada
 hold-error-unknown-branch = Unidade de retirada inexistente.
 hold-error-unknown-hold = Este leitor não tem essa reserva.
@@ -5715,6 +5721,10 @@ home-pending-holds = { $count ->
 home-pending-cancellations = { $count ->
     [one] 1 reserva aguardando com cancelamento pedido
    *[other] { $count } reservas aguardando com cancelamento pedido
+}
+home-pending-queued-requests = { $count ->
+    [one] 1 reserva na fila com cancelamento pedido
+   *[other] { $count } reservas na fila com cancelamento pedido
 }
 home-pending-notices = { $count ->
     [one] 1 aviso para imprimir

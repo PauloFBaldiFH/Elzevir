@@ -1238,7 +1238,8 @@
     (Koha: `AllowItemsOnHoldCheckoutSIP`, whose 0, 1 and 2 are `none`, `queue`
     and `all`), `terminal_lends_lent_items` (Koha:
     `AllowItemsOnLoanCheckoutSIP`, off), `terminal_asks_to_cancel` (Koha:
-    `HoldCancellationRequestSIP`, whose 0 and 1 are `no` and `set_aside`),
+    `HoldCancellationRequestSIP`, whose 0 and 1 are `no` and `set_aside`;
+    `every` is of Elzevir),
     `terminal_tells_messages` (Koha:
     `SIP2AddOpacMessagesToScreenMessage`, on) and `terminal_tells_location`
     (Koha: `UseLocationAsAQInSIP`, off). None has a key in the file, and the

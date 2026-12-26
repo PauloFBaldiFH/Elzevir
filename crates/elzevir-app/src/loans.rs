@@ -948,6 +948,18 @@ pub trait LoanDesk: Send + Sync {
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::PassedOnHold>, CirculationDeskError>;
 
+    /// The holds still in the queue whose patrons asked the staff to cancel them, for
+    /// pickup at `branch` or at every branch, the first asked first
+    /// (docs/specs/circulation/holds.md, item 46).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn queued_requests(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<crate::waiting_holds::QueuedRequest>, CirculationDeskError>;
+
     /// Every title with holds in its queue, in no particular order
     /// (docs/specs/circulation/holds.md, item 52).
     ///
