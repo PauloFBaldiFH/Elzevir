@@ -800,8 +800,9 @@ fn an_unedited_batch_keeps_the_i1_digest_and_the_original_iso_records() {
     // counts `audit_log.actor`, which names the CLI operator (1), and where each title
     // stands in the lists, without its article (title-order.md); the audited command says
     // how many characters of the title do not count. Opening and ending the import are
-    // audited, and each record names its import (undoing-an-import.md, items 1 and 6).
-    assert_eq!(catalog.digest().unwrap(), "e7d4611818e971d3");
+    // audited, and each record names its import (undoing-an-import.md, items 1 and 6). The one
+    // record with a cancelled ISBN or ISSN keeps it as a statement (cancelled-numbers.md).
+    assert_eq!(catalog.digest().unwrap(), "c2de1f5dac6482f6");
     catalog.shutdown().unwrap();
     assert!(
         export(data) == FIXTURE,
