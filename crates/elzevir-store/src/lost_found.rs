@@ -35,10 +35,11 @@ pub(crate) struct FoundAt {
 }
 
 impl FoundAt {
-    /// Found away from any desk: the inventory or the status page.
-    pub(crate) const fn elsewhere(lost_on: Option<Date>) -> Self {
+    /// Found with nobody bringing it: at the inventory, on the status page or by a change of
+    /// many Items, by somebody whose branch is `desk`.
+    pub(crate) const fn away(desk: Option<BranchId>, lost_on: Option<Date>) -> Self {
         Self {
-            desk: None,
+            desk,
             checkin: false,
             lost_on,
         }
@@ -232,10 +233,9 @@ struct OutOfTerm {
     told: Option<NoRefund>,
 }
 
-/// The policies of the branch that finds the Item, or of its home branch.
+/// What the rules of the branch give back.
 ///
-/// Koha: `Koha::CirculationRules::get_lostreturn_policy` with `RefundLostOnReturnControl`
-/// `CheckinLibrary`.
+/// Koha: `Koha::CirculationRules::get_lostreturn_policy`.
 fn policies(rules: &[CirculationRule], branch: BranchId) -> (LostReturn, LostReturn) {
     let scope = RuleScopeKey {
         branch: Some(branch),
@@ -253,8 +253,7 @@ fn policies(rules: &[CirculationRule], branch: BranchId) -> (LostReturn, LostRet
 
 /// The Item as the finding needs it.
 struct FoundItem {
-    home: BranchId,
-    holding: BranchId,
+    places: ItemPlaces,
     policy: PolicyId,
     replacement_price: Option<i64>,
 }
@@ -300,14 +299,18 @@ pub(crate) fn give_back(
         [item],
         |row| {
             Ok(FoundItem {
-                home: BranchId(row.get(0)?),
-                holding: BranchId(row.get(1)?),
+                places: ItemPlaces {
+                    home: BranchId(row.get(0)?),
+                    holding: BranchId(row.get(1)?),
+                },
                 policy: current_policy(connection, ItemId(item), PolicyId(row.get(2)?), at.date())?,
                 replacement_price: row.get(3)?,
             })
         },
     )?;
-    let (lost_policy, processing_policy) = policies(rules, place.desk.unwrap_or(found_item.home));
+    let rules_of = policy.refund_rules_of().value;
+    let (lost_policy, processing_policy) =
+        policies(rules, rules_of.branch(found_item.places, place.desk));
     let when = at.to_string();
     let mut done = LostFound::default();
     let item_lost = (item, place.lost_on);
@@ -470,10 +473,7 @@ fn charge_last_loan(
         rusqlite::Error::FromSqlConversionFailure(1, Type::Text, error.into())
     })?;
     let places = LoanPlaces {
-        item: ItemPlaces {
-            home: found_item.home,
-            holding: found_item.holding,
-        },
+        item: found_item.places,
         patron: crate::loan_branch::of_patron(connection, patron)?,
         lent_at,
     };

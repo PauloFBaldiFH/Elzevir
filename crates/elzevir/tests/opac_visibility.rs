@@ -365,6 +365,7 @@ fn damage(store: &ElzevirStore, instance: InstanceId, count: usize, on: bool) {
         store
             .submit(WriteCommand::Circulation(
                 CirculationCommand::SetItemStatus(ItemStatusChange {
+                    desk: None,
                     item: item.id,
                     kind: StatusKind::Damaged,
                     from,

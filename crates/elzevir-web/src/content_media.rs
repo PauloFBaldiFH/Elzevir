@@ -12,6 +12,7 @@ use elzevir_app::contents::{ContentCommand, ContentError, ContentOutput, Content
 use serde_json::json;
 
 use crate::AppState;
+use crate::patron_login::no_store;
 use crate::security::tokens_match;
 
 /// Most bytes of an upload: the image and the form around it.
@@ -158,27 +159,35 @@ pub(crate) async fn upload(
 }
 
 /// `GET /media/{id}`: one image, for the OPAC and the staff alike, with no session
-/// (item 18).
-pub(crate) async fn media(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
+/// (item 18). One that only pages for who signed in show is given to them alone, and kept by
+/// no cache (docs/specs/opac/restricted-pages.md, item 5).
+pub(crate) async fn media(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
     let Some(library) = state.contents.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match tokio::task::spawn_blocking(move || library.image(ImageId(id))).await {
-        Ok(Ok(Some(image))) => (
-            [
-                (
-                    header::CONTENT_TYPE,
-                    HeaderValue::from_static(image.kind.media_type()),
-                ),
-                (
-                    header::CACHE_CONTROL,
-                    HeaderValue::from_static(CACHE_A_YEAR),
-                ),
-            ],
-            image.bytes,
-        )
-            .into_response(),
-        Ok(Ok(None)) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    let id = ImageId(id);
+    let read = move || Ok((library.image(id)?, library.image_restricted(id)?));
+    let read: Result<Result<_, ContentError>, _> = tokio::task::spawn_blocking(read).await;
+    let (image, restricted) = match read {
+        Ok(Ok((Some(image), restricted))) => (image, restricted),
+        Ok(Ok((None, _))) => return StatusCode::NOT_FOUND.into_response(),
+        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    if restricted && !crate::contents_shown::reads_restricted(&state, &headers) {
+        return no_store(StatusCode::NOT_FOUND.into_response());
     }
+    let kind = HeaderValue::from_static(image.kind.media_type());
+    let mut answer = ([(header::CONTENT_TYPE, kind)], image.bytes).into_response();
+    if restricted {
+        return no_store(answer);
+    }
+    answer.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static(CACHE_A_YEAR),
+    );
+    answer
 }

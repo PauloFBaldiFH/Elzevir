@@ -2,7 +2,8 @@
 //! What the group "Rules between branches" decides (docs/specs/circulation/branch-rules.md).
 
 use super::{CirculationPolicy, Resolved};
-use crate::rule_branch::{HoldRules, LoanRules, ReturnAt, ReturnRules};
+use crate::catalog::BranchId;
+use crate::rule_branch::{HoldRules, LoanRules, Places, ReturnAt, ReturnRules};
 
 impl CirculationPolicy {
     /// Whose rules decide a loan (Koha: `CircControl`, the Item's branch).
@@ -35,5 +36,25 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn send_back_at_once(&self) -> Resolved<bool> {
         self.send_back_at_once
+    }
+
+    /// Whose rules charge a lost Item (Koha: `LostChargesControl`, the Item's branch).
+    #[must_use]
+    pub const fn loss_rules_of(&self) -> Resolved<LoanRules> {
+        self.loss_rules_of
+    }
+
+    /// Whose rules say what a found Item gives back (Koha: `RefundLostOnReturnControl`, the
+    /// branch of the desk).
+    #[must_use]
+    pub const fn refund_rules_of(&self) -> Resolved<ReturnRules> {
+        self.refund_rules_of
+    }
+
+    /// The branch whose rules charge an Item lost at `at`, and the one of the charge
+    /// ([`LoanRules::of_loss`]).
+    #[must_use]
+    pub const fn loss_branch(&self, at: &Places) -> Option<BranchId> {
+        self.loss_rules_of.value.of_loss(self.item_branch.value, at)
     }
 }

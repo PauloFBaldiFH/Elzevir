@@ -242,6 +242,7 @@ impl Library {
         submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+                desk: None,
                 item: ItemId(item),
                 kind,
                 from,

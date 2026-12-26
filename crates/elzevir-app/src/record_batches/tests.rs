@@ -62,6 +62,7 @@ fn work() -> WorkImage {
             ],
         },
         saved_lists: Vec::new(),
+        reading_entries: Vec::new(),
     }
 }
 
@@ -125,6 +126,7 @@ fn instance() -> InstanceImage {
         cover_search: None,
         lists: Vec::new(),
         suggestions: Vec::new(),
+        reading_entries: Vec::new(),
     }
 }
 

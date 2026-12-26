@@ -80,6 +80,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: ItemId(item),
             kind: StatusKind::Damaged,
             from: 0,

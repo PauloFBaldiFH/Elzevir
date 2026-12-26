@@ -10,6 +10,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{exists, record_changed, refused};
+use crate::courses::lists::{Of, repoint};
 use crate::instance_deletion::named_by;
 use crate::record_bin::entity;
 use crate::statements::kind_number;
@@ -62,6 +63,8 @@ pub(crate) fn move_instance(
         if related(connection, from)? {
             return Err(refused(CatalogRefusal::WorkStillRelated(from)));
         }
+        // The reading lists that ask for any edition of it follow its last edition.
+        repoint(connection, &Of::Work(from.0), movement.to.0).map_err(StoreError::from)?;
         remove_work(tx, from)?
     } else {
         Removed::Nothing

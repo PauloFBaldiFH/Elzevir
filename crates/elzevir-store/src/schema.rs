@@ -1627,6 +1627,15 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 417: the bins of the sorters (circulation/sip2.md, items 49 to 52).
     include_str!("sort_bins.sql"),
+    // 418: the pages only for who signed in (docs/specs/opac/restricted-pages.md, item 1), a
+    // column added by `contents::add_restricted_column`.
+    "",
+    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25); who sees them is two columns
+    // that `circulation_columns::add_reading_list_columns` adds when missing.
+    include_str!("reading_lists.sql"),
+    // 420: whose rules charge a lost Item and give the charge back (policy-choices.md, item
+    // 102), columns added by `circulation_columns::add_loss_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1777,6 +1786,8 @@ const LOAN_BRANCH_VERSION: i64 = 405;
 const HOLD_BRANCH_VERSION: i64 = 409;
 /// The migration of where an Item is returned and where it goes then (R-03).
 const RETURN_BRANCH_VERSION: i64 = 414;
+/// The migration of whose rules charge a lost Item and give the charge back (R-03).
+const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1963,6 +1974,12 @@ const ANY_EDITION_VERSION: i64 = 415;
 
 /// The migration that adds whether patrons say where they pick a hold up.
 const PICKUP_CHOICE_VERSION: i64 = 416;
+
+/// The migration that adds the pages only for who signed in.
+const RESTRICTED_PAGES_VERSION: i64 = 418;
+
+/// The migration of the reading lists (W6-01).
+const READING_LISTS_VERSION: i64 = 419;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2417,6 +2434,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RETURN_BRANCH_VERSION => {
             crate::circulation_columns::add_return_branch_columns(connection)?;
         }
+        LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2452,6 +2470,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PICKUP_CHOICE_VERSION {
         crate::circulation_columns::add_pickup_choice_column(connection)?;
+    }
+    if version == RESTRICTED_PAGES_VERSION {
+        crate::contents::add_restricted_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }
@@ -2497,6 +2518,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == COURSES_VERSION {
         crate::courses::add_columns(connection)?;
+    }
+    if version == READING_LISTS_VERSION {
+        crate::circulation_columns::add_reading_list_columns(connection)?;
     }
     Ok(())
 }

@@ -20,6 +20,24 @@ const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 const password = "synthetic-courses-password";
 const PAGE = "/equipe/circulacao/cursos";
 
+function marcRecord(number, author, title) {
+  let directory = "";
+  let body = "";
+  for (const [tag, data] of [
+    ["001", `e2e000${number}\x1e`],
+    ["100", `1 \x1fa${author}\x1e`],
+    ["245", `10\x1fa${title}\x1e`],
+  ]) {
+    const start = Buffer.byteLength(body);
+    directory += tag + String(Buffer.byteLength(data)).padStart(4, "0") + String(start).padStart(5, "0");
+    body += data;
+  }
+  directory += "\x1e";
+  const base = 24 + Buffer.byteLength(directory);
+  const total = base + Buffer.byteLength(body) + 1;
+  return `${String(total).padStart(5, "0")}nam a22${String(base).padStart(5, "0")} a 4500${directory}${body}\x1d`;
+}
+
 /** One branch with a reserve shelf, two policies, and three Items of a fictional book. */
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-courses-"));
@@ -29,13 +47,14 @@ function library() {
     ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin", "--circulation", "--cataloguing"],
     { env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password } },
   );
+  // Imported, so that the search of the portal finds it.
+  writeFileSync(join(dir, "record.mrc"), marcRecord(1, "Fictional author", "Fictional novel"));
+  execFileSync(binary, ["import", "--data-dir", dir, join(dir, "record.mrc")]);
   const db = new DatabaseSync(join(dir, "elzevir.db"));
   db.exec(`
     INSERT INTO branches (id, name) VALUES (1, 'Central');
     INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Stacks'), (2, 1, 'Reserve shelf');
     INSERT INTO circulation_policies (id, name) VALUES (1, 'Books'), (2, 'Two hours');
-    INSERT INTO works (id, title) VALUES (1, 'Fictional novel');
-    INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Fictional novel');
     INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id, sublocation_id)
       VALUES (1, 1, '900701', 1, 1, 1, 1), (2, 1, '900702', 1, 1, 1, 1), (3, 1, '900703', 1, 1, 1, 1);
   `);
@@ -67,6 +86,58 @@ const focused = async (page) => {
     return { tag: tagName, name, value, text: textContent.trim() };
   });
 };
+
+/** The reading list of a period: from the Items to the list, and what readers see of it. */
+async function list(name, page, base, { enter, said }) {
+  const LIST = `${base}${PAGE}/ofertas/1/lista`;
+  await page.goto(`${base}${PAGE}/ofertas/1/editar`);
+  await page.getByRole("checkbox", { name: "Switched off" }).focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Save", exact: true }).focus();
+  await enter(`${base}${PAGE}/ofertas/1`);
+
+  // The book of an Item goes to the list from its line; the next title is ready to be read.
+  await page.getByRole("button", { name: "Add to the reading list: Fictional novel" }).first().focus();
+  await enter((url) => url.href.startsWith(LIST));
+  await said("Added to the reading list.");
+  assert.equal((await focused(page)).name, "codigo", `${name}: ready for the next title`);
+  // The same record by its barcode is there already, in any edition.
+  await page.keyboard.type("900701");
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: "is already in this reading list" }).waitFor();
+  assert.equal((await focused(page)).name, "codigo", `${name}: refused, ready again`);
+  await page.getByText("Add a title that is not in the catalog").focus();
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Title, as the course writes it").focus();
+  await page.keyboard.type("Fictional handbook, not bought yet");
+  await page.getByRole("button", { name: "Add", exact: true }).last().focus();
+  await page.keyboard.press("Enter");
+  await said("Added to the reading list.");
+  await page.getByRole("button", { name: /^Move up: Fictional handbook/ }).focus();
+  await page.keyboard.press("Enter");
+  await said("Moved.");
+  assert.match(await page.locator("tbody tr").first().textContent(), /Fictional handbook/);
+
+  // A reader with no account goes from the bar to the list, and to the book.
+  const reader = await page.context().browser().newPage({ viewport: { width: 390, height: 800 } });
+  await reader.goto(base);
+  await reader.getByRole("link", { name: "Reading lists" }).focus();
+  await reader.keyboard.press("Enter");
+  await reader.waitForURL(`${base}/bibliografias`);
+  await reader.getByLabel(/^Search by course/).fill("fictional teacher");
+  await reader.keyboard.press("Enter");
+  await reader.getByRole("link", { name: "Fictional reading" }).focus();
+  await reader.keyboard.press("Enter");
+  await reader.waitForURL(`${base}/bibliografias/1`);
+  await reader.getByText("Not in the catalog. Ask the library about it.").waitFor();
+  const wide = await reader.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+  assert.equal(wide, false, `${name}: the list fits a phone`);
+  await reader.getByRole("link", { name: "Fictional novel" }).focus();
+  await reader.keyboard.press("Enter");
+  await reader.waitForURL(/\/record\/1$/);
+  await reader.getByRole("heading", { name: "In the reading list of" }).waitFor();
+  await reader.close();
+}
 
 async function walk(name, browser, base) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
@@ -165,6 +236,7 @@ async function walk(name, browser, base) {
   await page.getByRole("link", { name: "History", exact: true }).focus();
   await enter(`${base}${PAGE}/ofertas/1/historico`);
   await page.getByText(/Period switched off by hand: .*2026\/2/).waitFor();
+  await list(name, page, base, { enter, said });
   await page.close();
 }
 

@@ -2085,6 +2085,16 @@ choice-return-rules-of-ItemHoldingLibrary = As da unidade onde ele estava
 choice-return-rules-of-CheckInLibrary = As da unidade que recebe a devolução
 choice-send-back-at-once = A devolução que manda o exemplar para outra unidade abre a transferência na hora? Se não, o balcão fica sabendo aonde ele vai e o envia com um botão.
 choice-send-back-at-once-search = rede, unidade, filial, biblioteca, devolução, transferência, automática, em trânsito, AutomaticItemReturn
+choice-loss-rules-of = As regras de circulação de qual unidade dizem quanto custa um exemplar perdido, e em qual unidade a cobrança é registrada? É nas regras que fica a tarifa de processamento.
+choice-loss-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, perdido, tarifa de processamento, cobrança, reposição, LostChargesControl
+choice-loss-rules-of-ItemHomeLibrary = As da unidade do exemplar
+choice-loss-rules-of-PatronLibrary = As da unidade do leitor
+choice-loss-rules-of-PickupLibrary = As da unidade onde ele é marcado como perdido
+choice-refund-rules-of = As regras de circulação de qual unidade dizem o que é devolvido ao leitor quando um exemplar perdido é achado?
+choice-refund-rules-of-search = rede, unidade, filial, biblioteca, de quem são as regras, perdido, achado, encontrado, estorno, devolver o dinheiro, RefundLostOnReturnControl
+choice-refund-rules-of-CheckinLibrary = As da unidade onde ele é achado
+choice-refund-rules-of-ItemHomeBranch = As da unidade a que o exemplar pertence
+choice-refund-rules-of-ItemHoldingBranch = As da unidade onde o exemplar está
 choice-group-offline = Operações sem conexão
 choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
 choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
@@ -4774,6 +4784,106 @@ courses-refused-unknown-value = { $value }: a opção escolhida não está mais 
 courses-refused-other-branch = { $item } é da unidade { $home }, e a opção escolhida em "{ $value }" é de outra unidade. Escolha uma da unidade { $home }.
 courses-refused-kept-apart = { $item } é de outra unidade, e nesta biblioteca cada um cuida só dos exemplares da própria unidade (Administração, Política de circulação). Peça a alguém daquela unidade que o separe.
 courses-refused-disagrees = { $item } já está separado para { $course } ({ $days }), que põe "{ $value }" em { $says }. Nos dias em comum, dois cursos não podem dizer coisas diferentes. Escolha o mesmo ou mude os dias de um deles (Circulação, Cursos).
+reading-list-title = Bibliografia
+reading-list-hint = Os títulos que o curso pede, como o leitor vê no portal enquanto o período vale.
+reading-list-go = Bibliografia
+reading-list-go-items = Exemplares separados
+reading-list-edition = Qual edição
+reading-list-any = Qualquer edição
+reading-list-this = Só esta edição
+reading-list-kind = Tipo
+reading-list-basic = Básica
+reading-list-complementary = Complementar
+reading-list-code = Código de barras, ISBN ou número do registro
+reading-list-add = Adicionar
+reading-list-add-text = Adicionar um título que não está no catálogo
+reading-list-text = Título, como o curso escreve
+reading-list-text-hint = Autor, título, edição, editora e ano, até 1.000 caracteres. Quando o livro chegar, use Alterar para ligar ao registro.
+reading-list-none = Nenhum título ainda.
+reading-list-asks = O que pede
+reading-list-asks-any = { $editions ->
+    [one] Qualquer edição: { $editions } edição aqui
+   *[other] Qualquer edição: { $editions } edições aqui
+}
+reading-list-asks-this = Esta edição
+reading-list-asks-text = Não está no catálogo
+reading-list-asks-gone = Não está mais no catálogo: o registro foi apagado
+reading-list-copies = { $count ->
+    [0] nenhum exemplar
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+reading-list-repeated = Repetido nesta lista
+reading-list-up = Subir
+reading-list-down = Descer
+reading-list-change = Alterar
+reading-list-changing = Alterar { $title }
+reading-list-another = Outro registro: código de barras, ISBN ou número
+reading-list-another-hint = Deixe vazio para manter o título como está.
+reading-list-remove = Retirar
+reading-list-missing = Adicionar à bibliografia
+reading-list-added = Adicionado à bibliografia.
+reading-list-saved = Salvo.
+reading-list-moved = Mudou de lugar.
+reading-list-removed = Retirado da bibliografia.
+reading-list-total = { $count ->
+    [0] Nenhum título
+    [one] { $count } título
+   *[other] { $count } títulos
+}
+reading-list-choose = Adicionar a uma bibliografia
+reading-list-choose-hint = Aqui só estão os períodos que não terminaram.
+reading-list-choose-none = Nenhum curso tem um período que ainda não terminou. Adicione um em Circulação, Reserva de curso.
+reading-list-choose-period = Curso e período
+reading-list-refused-title = Um título tem de 1 a 1.000 caracteres. Corrija e adicione de novo.
+reading-list-refused-not-found = Nada no catálogo tem { $typed } como código de barras, ISBN ou número de registro. Confira, ou adicione o título à mão, logo abaixo.
+reading-list-refused-several = Mais de um registro tem o ISBN { $typed }. Leia o código de barras do exemplar certo, digite o número do registro, ou escolha qualquer edição.
+reading-list-refused-already = { $title } já está nesta bibliografia, pedido do mesmo jeito.
+reading-list-refused-full = { $count ->
+    [one] Uma bibliografia tem no máximo { $count } título, e esta está cheia. Retire um antes.
+   *[other] Uma bibliografia tem no máximo { $count } títulos, e esta está cheia. Retire um antes.
+}
+reading-list-refused-unknown = Este título não está mais na bibliografia. Nada foi mudado.
+reading-list-refused-which = A biblioteca tem várias edições dele, e nada diz qual o curso pede. Digite o código de barras ou o ISBN dessa edição.
+trail-courses-list-added = Adicionado à bibliografia de { $course }: { $title }
+trail-courses-list-changed = Título número { $entry } da bibliografia de { $course } alterado
+trail-courses-list-moved = Título número { $entry } da bibliografia de { $course } mudou de lugar
+trail-courses-list-removed = Título número { $entry } retirado da bibliografia de { $course }
+trail-courses-list-record = registro número { $number }
+opac-reading-lists = Bibliografias
+opac-reading-lists-hint = O que cada curso pede para ler, com o que a biblioteca tem disponível agora.
+opac-reading-lists-search = Buscar por curso, professor, departamento ou semestre
+opac-reading-lists-search-plain = Buscar por curso, departamento ou semestre
+opac-reading-lists-button = Buscar
+opac-reading-lists-total = { $count ->
+    [0] Nenhuma bibliografia
+    [one] { $count } bibliografia
+   *[other] { $count } bibliografias
+}
+opac-reading-lists-none = Nenhuma bibliografia tem essas palavras.
+opac-reading-lists-empty = Nenhum curso tem bibliografia agora.
+opac-reading-lists-pages = Páginas das bibliografias
+opac-reading-lists-all = Todas as bibliografias
+opac-reading-list-teachers = Professores: { $names }
+opac-reading-list-starts = Começa em { $date }
+opac-reading-list-until = Até { $date }
+opac-reading-list-basic = Bibliografia básica
+opac-reading-list-complementary = Bibliografia complementar
+opac-reading-list-any = Serve qualquer edição
+opac-reading-list-not-here = Não está no catálogo. Pergunte à biblioteca.
+opac-reading-list-more = { $count ->
+    [one] Ver mais { $count } edição
+   *[other] Ver mais { $count } edições
+}
+opac-reading-list-pages = Páginas da bibliografia
+opac-record-reading-lists = Na bibliografia de
+choice-group-reading-lists = Bibliografias
+choice-public-reading-lists = Qualquer pessoa pode ver as bibliografias dos cursos, sem entrar com uma conta?
+choice-public-reading-lists-search = opac, portal, bibliografia, disciplina, curso, ementa, público, entrar, faculdade, escola, reserva de curso, UseCourseReserves
+choice-public-reading-lists-no-origin = O Koha não tem uma preferência para isto: lá qualquer pessoa vê.
+choice-reading-list-instructors = As bibliografias dizem quem ensina o curso?
+choice-reading-list-instructors-search = opac, portal, bibliografia, disciplina, professor, docente, nome, privacidade, LGPD
+choice-reading-list-instructors-no-origin = O Koha não tem uma preferência para isto: lá os nomes sempre aparecem.
 cash-refused-amount = Escreva um valor, como 20,00.
 cash-refused-below-zero = O valor não pode ser menor que zero.
 cash-refused-not-positive = Escreva um valor maior que zero.
@@ -11306,8 +11416,12 @@ contents-field-links = Onde os leitores a encontram
 contents-link-home = Lista da página inicial
 contents-link-home-hint = Listada sob o mural da página inicial da sua interface.
 contents-link-footer = Links do rodapé
-contents-link-footer-hint = Na linha de links ao pé de todas as páginas do OPAC. Só para uma página do OPAC para todas as bibliotecas.
+contents-link-footer-hint = Na linha de links ao pé de todas as páginas do OPAC. Só para uma página do OPAC para todas as bibliotecas e que qualquer pessoa possa ler.
 contents-links-standalone = Sem nenhuma marcada, a página só abre pelo seu endereço.
+contents-field-readers = Quem a lê no OPAC
+contents-restricted = Só quem entrou na conta
+contents-restricted-hint = Quem abre o endereço entra antes na sua conta. As listas, a busca e as imagens da página também ficam só para essas pessoas. Ela não pode ir nos links do rodapé, que são iguais para todos.
+contents-reach-restricted = Só os leitores que entraram na conta, e a equipe, a leem.
 contents-save-draft = Salvar rascunho
 contents-publish = Publicar
 contents-unpublish = Voltar para rascunho
@@ -11319,7 +11433,7 @@ contents-reach-address = Os leitores encontram esta página em { $address }.
 contents-reach-home = Ela aparece na lista sob o mural da página inicial.
 contents-reach-footer = Ela tem um link ao pé de todas as páginas do OPAC.
 contents-reach-standalone = Nenhuma lista a mostra: divulgue o endereço para os leitores chegarem a ela.
-contents-error-footer = Só uma página do OPAC para todas as bibliotecas pode ir nos links do rodapé.
+contents-error-footer = Só uma página do OPAC para todas as bibliotecas, que qualquer pessoa possa ler, pode ir nos links do rodapé.
 # The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
 language-choice = Idioma
 footer-links-label = Páginas da biblioteca

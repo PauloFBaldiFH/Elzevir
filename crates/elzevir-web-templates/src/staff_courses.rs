@@ -197,6 +197,9 @@ pub struct AsideRow {
     pub changes: Vec<(String, String, String)>,
     /// Where its rule is changed.
     pub edit: String,
+    /// Its record, when the reading list of the period does not ask for it yet and the
+    /// account keeps the list.
+    pub unlisted: Option<i64>,
 }
 
 /// The Item whose rule is being changed.
@@ -248,4 +251,105 @@ pub struct OfferingPage<'a> {
     pub previous: Option<String>,
     /// The page after.
     pub next: Option<String>,
+}
+
+/// A title of a reading list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryRow {
+    /// Its number.
+    pub id: i64,
+    /// The title.
+    pub title: String,
+    /// The page of its record, when it has one.
+    pub href: Option<String>,
+    /// Which edition it asks for, or that there is no record.
+    pub asks: String,
+    /// How many Items serve, when it has a record.
+    pub items: Option<String>,
+    /// Whether another title of the list asks for the same.
+    pub repeated: bool,
+    /// The note for the staff.
+    pub staff_note: String,
+    /// The note for the public.
+    pub public_note: String,
+    /// Whether it may go up.
+    pub up: bool,
+    /// Whether it may go down.
+    pub down: bool,
+    /// Where it is changed.
+    pub edit: String,
+}
+
+/// What is typed of a title.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ListTyped {
+    /// A barcode, an ISBN or the number of a record.
+    pub code: String,
+    /// A title that is not in the catalog.
+    pub text: String,
+    /// Whether any edition serves.
+    pub any_edition: bool,
+    /// Whether it is complementary.
+    pub complementary: bool,
+    /// The note for the staff.
+    pub staff_note: String,
+    /// The note for the public.
+    pub public_note: String,
+}
+
+/// The title being changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangingEntry {
+    /// Its number.
+    pub id: i64,
+    /// The title.
+    pub title: String,
+    /// What the fields start with.
+    pub typed: ListTyped,
+}
+
+/// The reading list of a period, as the staff keep it.
+#[derive(Template)]
+#[template(path = "staff_reading_list.html")]
+pub struct ReadingListPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The course and its period.
+    pub title: String,
+    /// Whether the period is in force.
+    pub state: String,
+    /// The Items set aside for it.
+    pub items_url: String,
+    /// What was just done, or why not.
+    pub notice: Option<Notice>,
+    /// Whether the account keeps the list.
+    pub keeps: bool,
+    /// What the form of a new title starts with.
+    pub typed: ListTyped,
+    /// How many titles there are.
+    pub total: String,
+    /// The titles, under the name of their kind.
+    pub kinds: [(String, Vec<EntryRow>); 2],
+    /// The title being changed.
+    pub changing: Option<ChangingEntry>,
+}
+
+/// The lists a record of the catalog may be added to.
+#[derive(Template)]
+#[template(path = "staff_reading_list_join.html")]
+pub struct JoinListPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The record's title.
+    pub title: String,
+    /// Its number.
+    pub instance: i64,
+    /// The periods that did not end: number, and course with period.
+    pub periods: Vec<(i64, String)>,
 }

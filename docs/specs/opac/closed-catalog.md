@@ -17,6 +17,7 @@ A school or a company may show its catalog only to its own people. Another libra
    - the check of a [discharge](../circulation/discharge.md), for whoever receives one;
    - `robots.txt` (item 7);
    - the page of the OPAC that holds the library's privacy policy, when `[privacy]` names one: people read it before they have an account.
+3a. **The reading lists of the courses** are closed with the catalog, and also on their own, when the library shows them only to who signs in ([course reserves](../circulation/course-reserves.md), item 26c). A visitor then gets what item 4 says, and the bar and the record do not name them.
 4. **What a visitor gets.** A browser goes to the sign-in page, which says the catalog is only for who has an account, and leads back to the page asked. The way back takes only addresses of the OPAC itself. Part of a page whose session ended takes the browser to the sign-in as a whole. A form sent, a cover, the site map, or a download asked by a program gets 403.
 5. **The interfaces for programs.** The API answers `unauthorized` (401) without a patron's token. OAI-PMH and SRU answer 403. Z39.50 closes the connection without an answer, and does so too with a client that was connected when the library closed the catalog.
 6. **What a browser keeps.** An answer of the closed catalog is `private, no-cache`: no shared cache keeps it, and the browser asks again each time, so that nothing opens after signing out. Copies kept while the catalog was public are out of the library's reach.

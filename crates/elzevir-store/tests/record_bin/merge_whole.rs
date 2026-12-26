@@ -39,6 +39,7 @@ const FATES: &[(&str, Merging)] = &[
     ("record_reports", Moves),
     ("gift_titles", Moves),
     ("record_list_entries", Moves),
+    ("course_entries", Moves),
     ("covers", Moves),
     ("cover_links", Moves),
     ("repo_deposits", Moves),
@@ -185,7 +186,9 @@ pub(crate) fn surrounded() -> Library {
          INSERT INTO record_lists (id, name, sort, created_at, changed_at)
              VALUES (2, 'Lista com os dois', 'title', 1, 1);
          INSERT INTO record_list_entries (list_id, instance_id, added_at)
-             VALUES (2, {instance}, 1700000008), (2, {other}, 1700000009);",
+             VALUES (2, {instance}, 1700000008), (2, {other}, 1700000009);
+         INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record)
+             VALUES (3, 1, 2, {other}, 'O outro registro', 1);",
     );
     library.import(&crate::library::part_record(
         "9664001",
@@ -220,6 +223,7 @@ pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "item_sources",
         "repo_deposits",
         "record_list_entries",
+        "course_entries",
         "saved_list_families",
         "work_relations",
         "control_numbers",
@@ -305,6 +309,8 @@ fn a_merge_leaves_no_reference_and_its_undoing_leaves_everything_as_it_was() {
             ("record_reports", 1),
             ("gift_titles", 1),
             ("record_list_entries", 2),
+            // Twice in the same list, until the staff takes one out.
+            ("course_entries", 2),
             ("covers", 3),
             ("cover_links", 1),
             ("repo_deposits", 1),

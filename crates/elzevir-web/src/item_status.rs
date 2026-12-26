@@ -266,6 +266,7 @@ pub(crate) async fn change_status(
         kind,
         from: form.from,
         to: form.to,
+        desk: crate::active_branch::active(&state, &session).await,
         at: now(&state),
     });
     let actor = session.identity.id;

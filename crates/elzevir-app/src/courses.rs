@@ -8,6 +8,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::authority_duplicates::folded;
+use crate::reading_lists::{EntryId, ListChange, MAX_ENTRIES, MAX_TEXT_CHARS};
 use crate::staff::{Permission, StaffId};
 
 /// Most characters of a course's name, and of an instructor's.
@@ -214,6 +215,13 @@ pub enum CourseCommand {
         /// Which Item.
         item: ItemId,
     },
+    /// Changes the reading list of an offering (item 25).
+    List {
+        /// Of which offering.
+        offering: OfferingId,
+        /// The change.
+        change: ListChange,
+    },
 }
 
 impl CourseCommand {
@@ -230,16 +238,18 @@ impl CourseCommand {
             Self::SetAside { .. } => "courses.set_aside",
             Self::ChangeRule { .. } => "courses.change_rule",
             Self::TakeOut { .. } => "courses.take_out",
+            Self::List { change, .. } => change.kind(),
         }
     }
 
-    /// The offering it sets an Item aside for, or takes it out of.
+    /// The offering whose Items or whose list it changes.
     #[must_use]
     pub const fn offering(&self) -> Option<OfferingId> {
         match self {
             Self::SetAside { offering, .. }
             | Self::ChangeRule { offering, .. }
-            | Self::TakeOut { offering, .. } => Some(*offering),
+            | Self::TakeOut { offering, .. }
+            | Self::List { offering, .. } => Some(*offering),
             _ => None,
         }
     }
@@ -275,6 +285,7 @@ impl CourseCommand {
                 changes_something(*change)?;
             }
             Self::ChangeRule { change, .. } => changes_something(*change)?,
+            Self::List { change, .. } => *change = change.checked()?,
             Self::DeleteCourse { .. } | Self::DeleteOffering { .. } | Self::TakeOut { .. } => {}
         }
         Ok(checked)
@@ -298,6 +309,8 @@ pub enum CourseOutput {
     Offering(CourseId, OfferingId),
     /// An Item was set aside, had its rule changed, or was taken out.
     Item(CourseId, OfferingId, ItemId),
+    /// A title of a reading list was added, changed, moved, or taken out.
+    Entry(CourseId, OfferingId, EntryId),
 }
 
 /// The course that says something else about an Item (item 8).
@@ -379,6 +392,27 @@ pub enum CourseRefusal {
     /// account does not work.
     #[error("the Item {0:?} is of a branch where the account does not work")]
     KeptApart(String),
+    /// A title of the list is empty or too long.
+    #[error("a title has from 1 to {MAX_TEXT_CHARS} characters")]
+    BadTitle,
+    /// No copy, ISBN or record is what was typed.
+    #[error("nothing in the catalog is {0:?}")]
+    NotInCatalog(String),
+    /// Several records have the ISBN.
+    #[error("several records have the ISBN {0:?}")]
+    SeveralRecords(String),
+    /// The list has the title already.
+    #[error("the list already asks for {0:?}")]
+    AlreadyInList(String),
+    /// The list has as many titles as it may.
+    #[error("a list has at most {MAX_ENTRIES} titles")]
+    FullList,
+    /// The entry is not in the list.
+    #[error("no such title in the list")]
+    UnknownEntry,
+    /// The Work has several editions, or the entry has no record: nothing says which.
+    #[error("which edition is not said")]
+    WhichEdition,
     /// Another course says something else on a day of both.
     #[error("offering {} asks for another {:?} on the same days", .0.with.0, .0.value)]
     Disagrees(Box<CourseConflict>),
@@ -397,6 +431,8 @@ pub struct Offering {
     pub row_version: i64,
     /// Items aside for it.
     pub items: u64,
+    /// Titles of its reading list.
+    pub titles: u64,
 }
 
 impl Offering {
@@ -567,6 +603,14 @@ pub trait CourseDesk: Send + Sync {
     /// [`CourseError::Unavailable`] when storage fails.
     fn aside(&self, offering: OfferingId, offset: usize) -> Result<AsidePage, CourseError>;
 
+    /// The courses with an offering that did not end by `today`, each with those only, by
+    /// name.
+    ///
+    /// # Errors
+    ///
+    /// [`CourseError::Unavailable`] when storage fails.
+    fn current_offerings(&self, today: Date) -> Result<Vec<Course>, CourseError>;
+
     /// The departments and the terms in use.
     ///
     /// # Errors
@@ -679,6 +723,7 @@ mod tests {
                     details,
                     row_version: 1,
                     items: 0,
+                    titles: 0,
                 })
                 .collect(),
         }

@@ -293,7 +293,7 @@ fn read(tx: &WriteTx<'_>, scan: &ShelfScan) -> Checked<ShelfInventoryOutput> {
     }
     if let Some(found) = found.as_ref().filter(|found| !found.withdrawn) {
         let item = (found.read.item, found.read.instance, found.lost);
-        crate::inventory::seen(tx, item, scan.at.date(), &scan.at)?;
+        crate::inventory::seen(tx, item, (&scan.at, scan.desk))?;
     }
     connection
         .prepare_cached(

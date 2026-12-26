@@ -320,6 +320,7 @@ impl Library {
 
     fn set_lost(&self, item: ItemId, to: i64, day: Date) {
         self.circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item,
             kind: StatusKind::Lost,
             from: self.lost(item),
@@ -828,6 +829,7 @@ fn an_inventory_that_sees_the_item_settles_the_claim_and_ends_the_loan() {
     let lent = library.lent();
     library.claim(&lent, LENT).unwrap();
     let scan = InventoryScan {
+        desk: None,
         barcodes: vec![lent.barcode.clone()],
         seen_on: DUE,
         at: on(DUE),

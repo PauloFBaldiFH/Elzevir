@@ -1886,6 +1886,27 @@ pub(crate) fn add_return_branch_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &RETURN_BRANCH_COLUMNS)
 }
 
+/// Whose rules charge a lost Item and give back the charge of a found one (migration 420;
+/// policy-choices.md, item 102), empty at first, which is Koha's default.
+const LOSS_BRANCH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "loss_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN loss_rules_of TEXT
+             CHECK (loss_rules_of IN ('ItemHomeLibrary', 'PatronLibrary', 'PickupLibrary'))",
+    ),
+    (
+        "refund_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN refund_rules_of TEXT
+             CHECK (refund_rules_of IN
+                    ('CheckinLibrary', 'ItemHomeBranch', 'ItemHoldingBranch'))",
+    ),
+];
+
+/// Migration 420: adds the columns of the choices above.
+pub(crate) fn add_loss_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOSS_BRANCH_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,
@@ -1895,7 +1916,7 @@ pub(crate) fn add_missing(
 }
 
 /// Adds the `columns` that `table` lacks, each with its statement.
-fn add_missing_to(
+pub(crate) fn add_missing_to(
     connection: &Connection,
     table: &str,
     columns: &[(&str, &str)],
@@ -1911,4 +1932,24 @@ fn add_missing_to(
         }
     }
     Ok(())
+}
+
+/// Who sees the reading lists and whether they say who teaches (migration 419;
+/// docs/specs/circulation/course-reserves.md, item 26c), empty at first.
+const READING_LIST_COLUMNS: [(&str, &str); 2] = [
+    (
+        "public_reading_lists",
+        "ALTER TABLE opac_account_settings ADD COLUMN public_reading_lists INTEGER
+         CHECK (public_reading_lists IN (0, 1))",
+    ),
+    (
+        "reading_list_instructors",
+        "ALTER TABLE opac_account_settings ADD COLUMN reading_list_instructors INTEGER
+         CHECK (reading_list_instructors IN (0, 1))",
+    ),
+];
+
+/// Migration 419: adds the columns of the choices above.
+pub(crate) fn add_reading_list_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "opac_account_settings", &READING_LIST_COLUMNS)
 }

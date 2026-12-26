@@ -1,0 +1,30 @@
+{# A reading list (docs/specs/circulation/course-reserves.md, item 26a). #}
+{% extends "base.html" %}
+{% block title %}{{ list.course }} · {{ list.period }}{% endblock %}
+{% block content %}
+<p class="contents-back"><a href="/bibliografias">{{ t.get("opac-reading-lists-all") }}</a></p>
+<h1>{{ list.course }}</h1>
+<p>{{ list.period }} · {{ list.titles }}</p>
+{% include "opac_reading_list_facts.html" %}
+{% if !note.is_empty() %}<p>{{ note }}</p>{% endif %}
+<section id="results">
+{% for group in groups %}
+<h2>{{ group.name }}</h2>
+<ol class="opac-reading-entries">
+{% for entry in group.entries %}<li>
+  {% if entry.rows.is_empty() %}<p class="opac-reading-text">{{ entry.title }}</p><p class="muted">{{ t.get("opac-reading-list-not-here") }}</p>{% endif %}
+  {% if !entry.note.is_empty() %}<p>{{ entry.note }}</p>{% endif %}
+  {% if entry.any_edition && !entry.rows.is_empty() %}<p class="muted">{{ t.get("opac-reading-list-any") }}</p>{% endif %}
+  {% if !entry.rows.is_empty() %}<ul class="results opac-cards">
+  {% for row in entry.rows %}{% include "opac_hit.html" %}{% endfor %}
+  </ul>{% endif %}
+  {% if let Some((url, text)) = entry.more %}<p><a href="{{ url }}">{{ text }}</a></p>{% endif %}
+</li>{% endfor %}
+</ol>
+{% endfor %}
+<nav class="pages" aria-label="{{ t.get("opac-reading-list-pages") }}">
+  {% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("opac-results-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("opac-results-next") }}</a>{% endif %}
+</nav>
+</section>
+{% endblock %}

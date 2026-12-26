@@ -95,6 +95,10 @@ pub struct InventoryScan {
     /// When the reading was sent, the moment a lost Item it finds is found
     /// (docs/specs/circulation/lost-items.md, item 9).
     pub at: jiff::Zoned,
+    /// The branch of who reads, whose rules give back what a found Item was charged where the network chose
+    /// so (docs/specs/circulation/branch-rules.md, item 9). `None` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<BranchId>,
     /// The part of the collection being counted.
     pub area: InventoryArea,
     /// Which of its Items are expected.

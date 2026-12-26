@@ -742,6 +742,148 @@
         ]
       }
     },
+    "/api/v1/reading-lists": {
+      "get": {
+        "operationId": "readingLists",
+        "summary": "The reading lists of the courses open now, 20 a page.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words of the course, its number, department, term or, where the library shows them, teachers; cut at 200 characters.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of lists, by course.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingLists"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The index or the catalog failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The library shows its catalog only to who signed in, and the request has no patron token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The library does not use course reserves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reading-lists/{id}": {
+      "get": {
+        "operationId": "readingList",
+        "summary": "One reading list, 50 titles a page, with what the library has of each.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the list.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number, from 1.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list and one page of its titles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingListPage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The index or the catalog failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The library shows its catalog only to who signed in, and the request has no patron token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such list open now, or the library does not use course reserves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/{id}": {
       "get": {
         "operationId": "report",
@@ -3291,6 +3433,221 @@
               "description": "A text, a number, or null."
             },
             "description": "What the columns come to, when the report has totals."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadingList": {
+        "type": "object",
+        "required": [
+          "id",
+          "course",
+          "number",
+          "department",
+          "term",
+          "class",
+          "first_day",
+          "last_day",
+          "instructors",
+          "note",
+          "titles"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "course": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "department": {
+            "type": "string",
+            "nullable": true
+          },
+          "term": {
+            "type": "string",
+            "nullable": true
+          },
+          "class": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "instructors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty where the library does not show who teaches."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "titles": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadingLists": {
+        "type": "object",
+        "required": [
+          "total",
+          "page",
+          "has_next",
+          "lists"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer"
+          },
+          "has_next": {
+            "type": "boolean"
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingList"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadingListEntry": {
+        "type": "object",
+        "required": [
+          "title",
+          "kind",
+          "any_edition",
+          "note",
+          "editions",
+          "more_editions"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "complementary"
+            ]
+          },
+          "any_edition": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "editions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "description": "Up to 5 the public sees; none for a title the catalog does not have."
+          },
+          "more_editions": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadingListPage": {
+        "type": "object",
+        "required": [
+          "id",
+          "course",
+          "number",
+          "department",
+          "term",
+          "class",
+          "first_day",
+          "last_day",
+          "instructors",
+          "note",
+          "titles",
+          "page",
+          "has_next",
+          "entries"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "course": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "department": {
+            "type": "string",
+            "nullable": true
+          },
+          "term": {
+            "type": "string",
+            "nullable": true
+          },
+          "class": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_day": {
+            "type": "string",
+            "format": "date"
+          },
+          "last_day": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "instructors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty where the library does not show who teaches."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "titles": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer"
+          },
+          "has_next": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadingListEntry"
+            }
           }
         },
         "additionalProperties": false

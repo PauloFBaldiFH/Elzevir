@@ -18,7 +18,7 @@ use jiff::Timestamp;
 use jiff::civil::{Date, date};
 
 const EDITOR: StaffId = StaffId(1);
-const OPAC: ContentReader = ContentReader::Opac { patron: None };
+const OPAC: ContentReader = ContentReader::ANYONE;
 
 fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
     let dir = tempfile::tempdir().unwrap();

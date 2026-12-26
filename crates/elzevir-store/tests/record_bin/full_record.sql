@@ -89,6 +89,10 @@ INSERT INTO course_offerings (id, course_id, first_day, last_day)
     VALUES (1, 1, '2026-03-01', '2026-07-12');
 INSERT INTO course_item_rules (item_id, offering_id, policy_id, sublocation_id, collection_id)
     SELECT id, 1, policy_id, 5, 4 FROM items WHERE id = {item};
+INSERT INTO course_entries (id, offering_id, complementary, position, instance_id, work_id, title,
+                            had_record, staff_note, public_note)
+    VALUES (1, 1, 0, 1, {instance}, NULL, 'O registro inteiro', 1, 'Pedir mais um', 'Capítulo 2'),
+           (2, 1, 1, 1, NULL, {work}, 'A obra inteira', 1, '', '');
 INSERT INTO label_batches (id, description, created_at, changed_at)
     VALUES (6, 'Etiquetas', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
 INSERT INTO label_batch_entries (batch_id, position, item_id) VALUES (6, 1, {plain}), (6, 2, {item});

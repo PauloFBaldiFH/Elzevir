@@ -228,7 +228,7 @@ pub(crate) fn counted(
 /// The scan the form asks for, or the message key of why not.
 fn scan_of(
     fields: &InventoryFields,
-    at: jiff::Zoned,
+    (at, desk): (jiff::Zoned, Option<BranchId>),
 ) -> Result<(InventoryScan, BarcodesRead), &'static str> {
     let bad = "inventory-error-date";
     let seen_on = day(&fields.seen_on).map_err(|()| bad)?.ok_or(bad)?;
@@ -239,6 +239,7 @@ fn scan_of(
             barcodes,
             seen_on,
             at,
+            desk,
             area,
             filters,
             scheme: fields.scheme(),
@@ -273,7 +274,8 @@ pub(crate) async fn read(
         )
         .await;
     }
-    let (scan, left_out) = match scan_of(&fields, now(&state)) {
+    let desk = crate::active_branch::active(&state, &session).await;
+    let (scan, left_out) = match scan_of(&fields, (now(&state), desk)) {
         Ok(scan) => scan,
         Err(key) => {
             return page(

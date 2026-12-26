@@ -35,6 +35,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person keeps the library's lists, and so may add to them from an
     /// Instance's card or the selection (docs/specs/opac/lists.md, item 10).
     pub list_adding: ListAdding,
+    /// Whether an Instance's card leads to the reading lists of the courses, for who keeps
+    /// them (docs/specs/circulation/course-reserves.md, item 25a).
+    pub reading_lists: ListAdding,
     /// Whether an Instance's card leads to the subjects read from a photograph
     /// (docs/specs/catalog/ai-proposals.md).
     pub photo_subjects: PhotoSubjects,

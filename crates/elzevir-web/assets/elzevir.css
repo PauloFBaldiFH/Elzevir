@@ -935,6 +935,8 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 .opac-list-sort { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .opac-list-index { display: grid; gap: 8px; padding: 0; list-style: none; }
 .opac-list-index a { font-weight: 600; }
+.opac-reading-entries { display: grid; gap: 18px; padding-inline-start: 1.4rem; }
+.opac-reading-text { margin: 0; font-weight: 600; }
 .opac-list-sort select, .opac-list-field input, .opac-list-field select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
 .opac-own-form { display: grid; gap: 12px; margin-top: 16px; padding: 16px 18px; }
 .opac-own-form h2 { margin: 0; font-size: 1.15rem; }

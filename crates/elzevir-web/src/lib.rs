@@ -2712,6 +2712,10 @@ fn content_routes() -> Router<AppState> {
         .route("/news/{id}", get(contents_shown::opac_news))
         .route("/page/{address}", get(contents_shown::opac_page))
         .route("/cgi-bin/koha/opac-page.pl", get(contents_shown::koha_page))
+        .route(
+            "/cgi-bin/koha/opac-restrictedpage.pl",
+            get(contents_shown::koha_restricted_page),
+        )
         .route("/cgi-bin/koha/opac-main.pl", get(contents_shown::koha_news))
 }
 
@@ -2761,6 +2765,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(cash::routes())
         .merge(courses::routes())
+        .merge(courses::portal::routes())
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())

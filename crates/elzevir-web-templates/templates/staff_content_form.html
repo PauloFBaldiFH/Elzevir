@@ -63,6 +63,11 @@
     <label><input type="checkbox" name="in_footer" value="1"{% if in_footer %} checked{% endif %} aria-describedby="content-footer-hint"> {{ t.get("contents-link-footer") }}</label>
     <span class="form-hint" id="content-footer-hint">{{ t.get("contents-link-footer-hint") }}</span>
     <p class="form-hint">{{ t.get("contents-links-standalone") }}</p>
+  </fieldset>
+  <fieldset class="content-links">
+    <legend>{{ t.get("contents-field-readers") }}</legend>
+    <label><input type="checkbox" name="restricted" value="1"{% if restricted %} checked{% endif %} aria-describedby="content-restricted-hint"> {{ t.get("contents-restricted") }}</label>
+    <span class="form-hint" id="content-restricted-hint">{{ t.get("contents-restricted-hint") }}</span>
   </fieldset>{% endif %}
   {% endif %}{% if let Some(confirmation) = closure_confirmation %}<label><input type="checkbox" id="closure-reviewed" required> {{ confirmation }}</label>{% endif %}
   <div class="form-actions">

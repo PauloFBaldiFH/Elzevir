@@ -132,7 +132,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .query_row(
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
                     public_catalog, patron_accounts, renewals, hold_requests,
-                    sign_in_with, virtual_card, virtual_card_code, savings
+                    sign_in_with, virtual_card, virtual_card_code, savings,
+                    public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -150,6 +151,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
+                    public_reading_lists: flag(row, 13)?,
+                    reading_list_instructors: flag(row, 14)?,
                 })
             },
         )
@@ -295,7 +298,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     terminal_tells_messages,
                     terminal_tells_location,
                     return_rules_of, return_at, send_back_at_once,
-                    any_edition, any_edition_fee_each
+                    any_edition, any_edition_fee_each,
+                    loss_rules_of, refund_rules_of
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -476,6 +480,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     send_back_at_once: flag(row, 156)?,
                     any_edition: flag(row, 157)?,
                     any_edition_fee_each: flag(row, 158)?,
+                    loss_rules_of: named(row, 159, LoanRules::from_koha)?,
+                    refund_rules_of: named(row, 160, ReturnRules::from_koha_refund)?,
                 })
             },
         )

@@ -222,6 +222,9 @@ pub struct WorkImage {
     pub description: Description,
     /// The saved lists it is in, as the head of its family.
     pub saved_lists: Vec<SavedPlace>,
+    /// The entries of reading lists that ask for any edition of it, by number.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reading_entries: Vec<i64>,
 }
 
 /// A key that matches an Instance in an import.
@@ -439,6 +442,9 @@ pub struct InstanceImage {
     pub lists: Vec<ListPlace>,
     /// The purchase suggestions it answers.
     pub suggestions: Vec<SuggestionRef>,
+    /// The entries of reading lists that ask for it, by number.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reading_entries: Vec<i64>,
 }
 
 /// A registry row an Item names: its number and its name, for the person who reads what

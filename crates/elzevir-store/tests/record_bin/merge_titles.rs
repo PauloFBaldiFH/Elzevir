@@ -479,6 +479,7 @@ fn what_comes_back_from_the_bin_follows_the_work_and_the_hub_that_stayed() {
 const NAMING: &[(&str, &str)] = &[
     ("works.hub_id", "moves"),
     ("instances.work_id", "moves"),
+    ("course_entries.work_id", "moves"),
     ("work_relations.related_work_id", "moves"),
     ("work_relations.work_id", "its own: the union"),
     ("contributions.work_id", "its own: the union"),
