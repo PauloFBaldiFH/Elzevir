@@ -56,7 +56,7 @@
     </li>
   {% endfor %}
   </ul>
-  {% if !can_renew %}<p class="muted">{{ t.get("opac-renew-at-desk") }}</p>{% endif %}
+  {% if !t.portal().renewals %}<p class="muted">{{ t.get("opac-renew-only-desk") }}</p>{% else if !can_renew %}<p class="muted">{{ t.get("opac-renew-at-desk") }}</p>{% endif %}
   {% endif %}
 </section>
 <section class="panel" aria-labelledby="fines-title">

@@ -1637,6 +1637,10 @@ choice-approve-details = As mudanças que o leitor faz nos próprios dados valem
 choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+choice-opac-renewals = Os leitores renovam os empréstimos pelo OPAC?
+choice-opac-renewals-search = opac, portal, conta, renovar, renovação, empréstimo, pela internet, balcão, OpacRenewalAllowed
+choice-opac-holds = Os leitores fazem reservas pelo OPAC?
+choice-opac-holds-search = opac, portal, conta, reserva, reservar, fila, pela internet, balcão, OPACHoldRequests
 
 choice-group-portal = OPAC
 choice-opac-maintenance = O OPAC está fechado para manutenção?
@@ -2015,6 +2019,14 @@ choice-preview-staff-passwords = { $patrons ->
     [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
    *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
 }
+choice-preview-renewals-at-desk = { $patrons ->
+    [one] Um leitor tem senha e passaria a renovar só no balcão.
+   *[other] { $patrons } leitores têm senha e passariam a renovar só no balcão.
+} O balcão, o SIP2 e a renovação automática continuam como estão.
+choice-preview-holds-at-desk = { $patrons ->
+    [one] Um leitor tem senha e passaria a reservar só no balcão.
+   *[other] { $patrons } leitores têm senha e passariam a reservar só no balcão.
+} As reservas já feitas ficam, e os leitores continuam a vê-las e a cancelá-las.
 choice-preview-catalog-closes = { $patrons ->
     [one] Um leitor tem senha e continuaria a ver o catálogo depois de entrar.
    *[other] { $patrons } leitores têm senha e continuariam a ver o catálogo depois de entrar.
@@ -6127,6 +6139,8 @@ notice-loan-note-body = { $name } escreveu uma nota sobre “{ $title }” ({ $b
 
     As notas dos leitores nos empréstimos estão em Circulação.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
+opac-no-holds-title = Reservas no balcão
+opac-no-holds-text = Esta biblioteca recebe reservas só no balcão. As reservas que você já tem estão na sua conta.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
 opac-hold-first-day-hint = A reserva guarda o lugar na fila, e nenhum exemplar é separado para você antes disso.
 opac-hold-first-day-past = O primeiro dia já passou; escolha hoje ou um dia depois.
@@ -6237,6 +6251,7 @@ opac-renew-too-soon = Ainda é cedo para renovar este empréstimo.
 opac-renew-too-late = O prazo para renovar este empréstimo acabou; devolva-o ou fale com o balcão da biblioteca.
 opac-renew-no-due-date = A biblioteca não tem dia aberto para a nova devolução; pergunte no balcão.
 opac-renew-restricted = Enquanto houver restrição, a renovação é feita no balcão da biblioteca.
+opac-renew-only-desk = Esta biblioteca renova empréstimos só no balcão.
 opac-renew-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca para voltar a renovar por aqui.
 opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.

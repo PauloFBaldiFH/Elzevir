@@ -43,7 +43,7 @@ use elzevir_app::repository::DepositState;
 use elzevir_app::search::{
     ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, OpacVisibility, SearchDocument,
     SearchError, SearchHit, SearchIndex, SearchQuery, SearchResults, SearchScope, Sort,
-    file_format, normalized_identifier,
+    file_format, normalized_identifier, other_isbn,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
@@ -473,6 +473,8 @@ impl TantivyIndex {
                 normalized_identifier(IdentifierKind::Isbn, typed),
             ),
             (f.identifier, typed.to_owned()),
+            // The other form of the same ISBN: the record may have either (search.md, item 5).
+            (f.identifier, other_isbn(typed).unwrap_or_default()),
             (f.barcode, typed.to_owned()),
             (f.inventory_number, typed.to_owned()),
             (f.call_number_key, typed.to_lowercase()),
@@ -1288,6 +1290,31 @@ mod tests {
                 expected,
                 "{request}"
             );
+        }
+    }
+
+    /// docs/specs/catalog/search.md, item 5.
+    #[test]
+    fn an_isbn_finds_the_record_under_either_of_its_forms() {
+        let index = indexed(
+            [
+                (1, "080442957X"),
+                (2, "9780804429573"),
+                (3, "9788572320405"),
+            ]
+            .map(|(id, isbn)| SearchDocument {
+                identifiers: vec![isbn.into()],
+                ..document(id, id, None, &[], &[])
+            })
+            .into(),
+        );
+        for typed in ["0-8044-2957-x", "978-0-8044-2957-3"] {
+            let found = index
+                .search(&SearchQuery::words(typed), SearchScope::Public, 0, 10)
+                .unwrap();
+            let mut ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
+            ids.sort_unstable();
+            assert_eq!(ids, [1, 2], "{typed}");
         }
     }
 

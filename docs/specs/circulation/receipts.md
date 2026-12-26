@@ -21,7 +21,7 @@
 
 ## 2. The number of a receipt, and the receipt printed by itself
 
-Evolution roadmap item `W7-02`, part 5. The three choices are in the group "Debt and fines" ([policy choices](../operations/policy-choices.md), items 88 to 90) and do not depend on the cash register.
+Evolution roadmap item `W7-02`, part 5. The three choices are in the group "Debt and fines" ([policy choices](../operations/policy-choices.md), items 89 to 91) and do not depend on the cash register.
 
 7. **Ways of numbering** (`circulation.debt.receipt_numbering`; Koha: `AutoCreditNumber`). By the line of the account, which is what a library starts with: the number is that of the line, with gaps, because charges share the count. Or a number of its own: `1, 2, 3` for the whole library, `2026-0001` by year, or the prefix of the branch, the year, the month and the count (`CTR2026120001`). The year and the month are those of the library's clock when the credit is written, and the branch is the one where it was made. The count has four digits at least in the last two ways.
 8. **Which credits take one** (`circulation.debt.numbered_credits`; Koha: the mark `credit_number_enabled` of each credit type). Payments, until the library says otherwise. All the types share one series, as in Koha. A credit made by the server or at a terminal is numbered like the others; one with no branch takes no number when the way is by branch.

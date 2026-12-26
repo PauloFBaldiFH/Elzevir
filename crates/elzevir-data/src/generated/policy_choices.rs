@@ -3403,6 +3403,26 @@ const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.account.hold_requests`.
+const HOLD_REQUESTS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.hold_requests",
+    domain: ChoiceDomain::Opac,
+    column: "hold_requests",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACHoldRequests"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-opac-holds",
+    search_words: "choice-opac-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.password_change`.
 const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
     key: "opac.account.password_change",
@@ -3441,6 +3461,26 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.account.renewals`.
+const RENEWALS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.renewals",
+    domain: ChoiceDomain::Opac,
+    column: "renewals",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacRenewalAllowed"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-opac-renewals",
+    search_words: "choice-opac-renewals-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
 };
 
 /// `opac.portal.maintenance`.
@@ -4182,10 +4222,14 @@ pub enum ChoiceKey {
     ServiceIdle,
     /// `opac.account.approve_details`.
     ApproveDetails,
+    /// `opac.account.hold_requests`.
+    HoldRequests,
     /// `opac.account.password_change`.
     PasswordChange,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `opac.account.renewals`.
+    Renewals,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4230,7 +4274,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 165] = [
+    pub const ALL: [Self; 167] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4374,8 +4418,10 @@ impl ChoiceKey {
         Self::CleanUpReturnClaimsDays,
         Self::ServiceIdle,
         Self::ApproveDetails,
+        Self::HoldRequests,
         Self::PasswordChange,
         Self::PatronDetails,
+        Self::Renewals,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -4548,8 +4594,10 @@ impl ChoiceKey {
             Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,
+            Self::HoldRequests => &HOLD_REQUESTS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::Renewals => &RENEWALS,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,

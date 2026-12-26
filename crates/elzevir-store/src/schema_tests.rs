@@ -2041,7 +2041,7 @@ fn migration_398_gives_the_cash_register_to_who_took_the_money_and_runs_again() 
 }
 
 #[test]
-fn migration_399_keeps_the_receipts_as_they_are_and_runs_again() {
+fn migration_400_keeps_the_receipts_as_they_are_and_runs_again() {
     let before = RECEIPT_NUMBERS_VERSION - 1;
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

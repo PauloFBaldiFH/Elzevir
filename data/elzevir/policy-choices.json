@@ -2344,6 +2344,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.account.renewals",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OpacRenewalAllowed"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-opac-renewals",
+      "search_words": "choice-opac-renewals-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.account.hold_requests",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OPACHoldRequests"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-opac-holds",
+      "search_words": "choice-opac-holds-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.portal.maintenance",
       "type": "boolean",
       "koha_default": false,
