@@ -606,6 +606,7 @@ pub(crate) fn receive_payment(
         )
         .map_err(storage)?;
     session_lines::keep(connection, credit, place).map_err(storage)?;
+    crate::receipt_numbers::give(connection, credit).map_err(storage)?;
     let terms = (&request.at, policy);
     let mut settled =
         settle(connection, (credit, request.amount), &chosen, terms).map_err(storage)?;
@@ -972,7 +973,7 @@ pub(crate) fn lines(
                 i.barcode, a.status = 'VOID',
                 CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING')
                        OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END,
-                a.payment_method
+                a.payment_method, a.receipt_number
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
          WHERE a.patron_id = ?1
          ORDER BY a.created_at DESC, a.id DESC",
@@ -988,13 +989,22 @@ pub(crate) fn lines(
             created,
             (row.get::<_, i64>(4)?, row.get::<_, i64>(5)?),
             (row.get::<_, Option<String>>(6)?, row.get(8)?, row.get(9)?),
+            row.get::<_, Option<String>>(10)?,
             row.get::<_, Option<bool>>(7)?.unwrap_or(false),
         ))
     })?;
     let mut lines = Vec::new();
     for row in rows {
-        let (id, debit, credit, created, (amount, outstanding), (barcode, reason, method), void) =
-            row?;
+        let (
+            id,
+            debit,
+            credit,
+            created,
+            (amount, outstanding),
+            (barcode, reason, method),
+            receipt_number,
+            void,
+        ) = row?;
         let kind = match (debit.as_deref(), credit.as_deref()) {
             (Some(code), _) => DebitType::from_code(code).map(LineKind::Debit),
             (None, Some(code)) => CreditType::from_code(code).map(LineKind::Credit),
@@ -1017,6 +1027,7 @@ pub(crate) fn lines(
             barcode,
             reason,
             method,
+            receipt_number,
             refundable: Money(0),
             void,
         });

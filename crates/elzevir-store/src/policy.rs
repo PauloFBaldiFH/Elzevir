@@ -36,6 +36,7 @@ use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
+use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
@@ -272,7 +273,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     on_site_when_blocked,
                     keep_on_site,
                     younger_than_audience,
-                    difference_closed_alone, require_cash_session
+                    difference_closed_alone, require_cash_session,
+                    receipt_numbering, numbered_credits, open_receipt_after_payment
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -431,6 +433,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     younger_than_audience: named(row, 137, YoungerThanAudience::from_name)?,
                     difference_closed_alone: row.get::<_, Option<i64>>(138)?.map(money_limit),
                     require_cash_session: flag(row, 139)?,
+                    receipt_numbering: named(row, 140, ReceiptNumbering::from_koha)?,
+                    numbered_credits: row
+                        .get::<_, Option<String>>(141)?
+                        .as_deref()
+                        .map(NumberedCredits::from_text),
+                    open_receipt_after_payment: flag(row, 142)?,
                 })
             },
         )

@@ -1633,6 +1633,31 @@ pub(crate) fn add_cash_columns(connection: &Connection) -> rusqlite::Result<()> 
     add_missing(connection, &CASH_COLUMNS)
 }
 
+/// The choices about receipts (migration 399; policy-choices.md, items 88 to 90), empty at
+/// first.
+const RECEIPT_COLUMNS: [(&str, &str); 3] = [
+    (
+        "receipt_numbering",
+        "ALTER TABLE circulation_settings ADD COLUMN receipt_numbering TEXT
+             CHECK (receipt_numbering IN ('line', 'incremental', 'annual', 'branchyyyymmincr'))",
+    ),
+    (
+        "numbered_credits",
+        "ALTER TABLE circulation_settings ADD COLUMN numbered_credits TEXT
+             CHECK (length(numbered_credits) <= 200)",
+    ),
+    (
+        "open_receipt_after_payment",
+        "ALTER TABLE circulation_settings ADD COLUMN open_receipt_after_payment INTEGER
+             CHECK (open_receipt_after_payment IN (0, 1))",
+    ),
+];
+
+/// Migration 399: adds the columns of the choices above.
+pub(crate) fn add_receipt_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RECEIPT_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1782,6 +1807,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::DifferenceClosedAlone => "difference_closed_alone",
         ChoiceKey::RequireCashSession => "require_cash_session",
+        ChoiceKey::ReceiptNumbering => "receipt_numbering",
+        ChoiceKey::NumberedCredits => "numbered_credits",
+        ChoiceKey::OpenReceiptAfterPayment => "open_receipt_after_payment",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",

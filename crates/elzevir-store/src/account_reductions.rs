@@ -242,6 +242,7 @@ fn post(
         ],
     )?;
     let credit = connection.last_insert_rowid();
+    crate::receipt_numbers::give(connection, credit)?;
     let offset = |credit: Option<i64>, debit: Option<i64>, kind: &str, amount: i64| {
         connection.execute(
             "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
@@ -316,6 +317,7 @@ pub(crate) fn cancel_whole(
         |row| row.get(0),
     )?;
     let credit = connection.last_insert_rowid();
+    crate::receipt_numbers::give(connection, credit)?;
     connection.execute(
         "INSERT INTO account_offsets (credit_id, kind, amount, created_at)
          VALUES (?1, 'CREATE', ?2, ?3)",

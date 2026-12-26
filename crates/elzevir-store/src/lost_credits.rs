@@ -49,6 +49,7 @@ pub(crate) fn credit_debit(
         ],
     )?;
     let line = connection.last_insert_rowid();
+    crate::receipt_numbers::give(connection, line)?;
     connection.execute(
         "INSERT INTO account_offsets (credit_id, kind, amount, created_at)
          VALUES (?1, 'CREATE', ?2, ?3)",

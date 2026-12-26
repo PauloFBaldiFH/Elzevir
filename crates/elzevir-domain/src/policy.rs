@@ -44,6 +44,7 @@ use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
 use crate::policy_consent::PolicyConsent;
+use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::return_claim::ClaimCharge;
 use crate::service_idle::ServiceIdle;
@@ -56,9 +57,10 @@ use koha_defaults::{
     default_kept, default_service_idle, koha_barcode_filter, koha_default_pickup,
     koha_expired_patron_blocks, koha_fines_calendar, koha_high_holds_control, koha_hold_end_unit,
     koha_hold_fee_mode, koha_ignored_statuses, koha_loan_count_fields, koha_lost_item, koha_money,
-    koha_movable_statuses, koha_on_category_change, koha_overdue_restriction_end, koha_overdues,
-    koha_overdues_at_checkout, koha_required_hold_days, koha_suspensions_calendar,
-    koha_title_hold_fee, koha_withdrawal_blocks,
+    koha_movable_statuses, koha_numbered_credits, koha_on_category_change,
+    koha_overdue_restriction_end, koha_overdues, koha_overdues_at_checkout, koha_receipt_numbering,
+    koha_required_hold_days, koha_suspensions_calendar, koha_title_hold_fee,
+    koha_withdrawal_blocks,
 };
 pub(crate) use koha_defaults::{koha_boolean, koha_whole_number};
 
@@ -285,6 +287,12 @@ pub struct CirculationRow {
     pub difference_closed_alone: Option<MoneyLimit>,
     /// `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`).
     pub require_cash_session: Option<bool>,
+    /// `circulation.debt.receipt_numbering` (Koha: `AutoCreditNumber`).
+    pub receipt_numbering: Option<ReceiptNumbering>,
+    /// `circulation.debt.numbered_credits` (Koha: a mark on each credit type).
+    pub numbered_credits: Option<NumberedCredits>,
+    /// `circulation.debt.open_receipt_after_payment` (Koha: `FinePaymentAutoPopup`).
+    pub open_receipt_after_payment: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -562,6 +570,9 @@ impl CirculationRow {
         offline_payments: None,
         difference_closed_alone: None,
         require_cash_session: None,
+        receipt_numbering: None,
+        numbered_credits: None,
+        open_receipt_after_payment: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -756,6 +767,9 @@ pub struct CirculationPolicy {
     offline_payments: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
     require_cash_session: Resolved<bool>,
+    pub(crate) receipt_numbering: Resolved<ReceiptNumbering>,
+    pub(crate) numbered_credits: Resolved<NumberedCredits>,
+    pub(crate) open_receipt_after_payment: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1294,6 +1308,18 @@ impl CirculationPolicy {
             require_cash_session: saved_or_koha(
                 row.saved(row.require_cash_session),
                 koha_boolean(ChoiceKey::RequireCashSession),
+            ),
+            receipt_numbering: saved_or_koha(
+                row.saved(row.receipt_numbering),
+                koha_receipt_numbering(),
+            ),
+            numbered_credits: saved_or_koha(
+                row.saved(row.numbered_credits),
+                koha_numbered_credits(),
+            ),
+            open_receipt_after_payment: saved_or_koha(
+                row.saved(row.open_receipt_after_payment),
+                koha_boolean(ChoiceKey::OpenReceiptAfterPayment),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),

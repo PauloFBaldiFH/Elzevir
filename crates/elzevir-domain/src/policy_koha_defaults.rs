@@ -20,6 +20,7 @@ use crate::hold_pickup::MovableStatuses;
 use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
 use crate::notice::OverdueRestrictionEnd;
+use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
 use crate::renewal::OverduesBlockRenewing;
 use crate::service_idle::ServiceIdle;
 use crate::suspension::SuspensionsCalendar;
@@ -301,6 +302,33 @@ pub(super) const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::WholeNumber { .. } => WithdrawalBlocks::NONE,
+    }
+}
+
+/// The way a new Koha installation numbers credits (`AutoCreditNumber`), from the registry.
+pub(super) const fn koha_receipt_numbering() -> ReceiptNumbering {
+    match ChoiceKey::ReceiptNumbering.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match ReceiptNumbering::from_koha(koha_default) {
+                Some(value) => value,
+                None => ReceiptNumbering::Line,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => ReceiptNumbering::Line,
+    }
+}
+
+/// The types of credit numbered until the library chooses, from the registry.
+pub(super) const fn koha_numbered_credits() -> NumberedCredits {
+    match ChoiceKey::NumberedCredits.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => NumberedCredits::from_codes(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => NumberedCredits::NONE,
     }
 }
 

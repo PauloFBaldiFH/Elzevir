@@ -484,7 +484,7 @@ mod tests {
             title: "Recibo de pagamento".to_owned(),
             branch: Some("Biblioteca Central".to_owned()),
             day: "03/12/2026".to_owned(),
-            number: 42,
+            number: "2026-0042".into(),
             patron: "Recebido de Ana Silva".to_owned(),
             cardnumber: "000123".to_owned(),
             method: Some("Forma de pagamento: Pix".to_owned()),

@@ -1,0 +1,30 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/receipt_number.pl
+# way	moment	branch at the desk	step	type	number
+incremental	2026-12-07 10:00:00	FICTRA	no type is marked	PAYMENT	-
+-	2026-12-07 10:01:00	FICTRA	no way was chosen	PAYMENT	-
+incremental	2026-12-07 10:02:00	FICTRA	first	PAYMENT	1
+incremental	2026-12-07 10:02:00	FICTRA	second	PAYMENT	2
+incremental	2026-12-07 10:02:00	FICTRA	a type that is not marked	WRITEOFF	-
+incremental	2026-12-07 10:02:00	FICTRA	void	VOID	-
+incremental	2026-12-07 10:02:00	FICTRA	the payment that was voided	PAYMENT	2
+incremental	2026-12-07 10:03:00	FICTRB	after a void, at the other branch	PAYMENT	3
+incremental	2026-12-07 10:03:00	FICTRB	nine thousand and more	PAYMENT	9999
+incremental	2026-12-07 10:03:00	FICTRB	after 9999	PAYMENT	10000
+incremental	2026-12-07 10:03:00	FICTRB	and the next	PAYMENT	10001
+annual	2026-12-31 18:00:00	FICTRA	first of the way	PAYMENT	2026-0001
+annual	2026-12-31 18:01:00	FICTRB	at the other branch	PAYMENT	2026-0002
+annual	2027-01-02 09:00:00	FICTRA	the next year	PAYMENT	2027-0001
+annual	2027-01-02 09:00:00	FICTRA	a type that is marked now	WRITEOFF	2027-0002
+annual	2027-01-02 09:00:00	FICTRA	one sequence for the types	PAYMENT	2027-0003
+annual	2027-01-02 09:00:00	FICTRA	nine thousand and more	PAYMENT	2027-9999
+annual	2027-01-02 09:00:00	FICTRA	after 9999	PAYMENT	2027-10000
+annual	2027-01-02 09:00:00	FICTRA	and the next	PAYMENT	2027-10000
+branchyyyymmincr	2026-12-31 18:00:00	FICTRA	first of the way	PAYMENT	FICTRA2026120001
+branchyyyymmincr	2026-12-31 18:00:00	FICTRA	second	PAYMENT	FICTRA2026120002
+branchyyyymmincr	2026-12-31 18:01:00	FICTRB	at the other branch	PAYMENT	FICTRB2026120001
+branchyyyymmincr	2027-01-02 09:00:00	FICTRA	the next month	PAYMENT	FICTRA2027010001
+branchyyyymmincr	2027-01-02 09:00:00	FICTRA	second	PAYMENT	FICTRA2027010002
+branchyyyymmincr	2027-01-02 09:00:00	FICTRA	nine thousand and more	PAYMENT	FICTRA2027019999
+branchyyyymmincr	2027-01-02 09:00:00	FICTRA	after 9999	PAYMENT	FICTRA20270110000
+branchyyyymmincr	2027-01-02 09:00:00	FICTRA	and the next	PAYMENT	FICTRA20270110000
+incremental	2027-01-02 09:10:00	FICTRA	back to the first way	PAYMENT	10002

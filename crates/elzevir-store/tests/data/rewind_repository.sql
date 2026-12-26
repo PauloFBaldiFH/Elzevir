@@ -1,3 +1,9 @@
+-- Undo migration 399 (the numbers of the receipts).
+ALTER TABLE circulation_settings DROP COLUMN open_receipt_after_payment;
+ALTER TABLE circulation_settings DROP COLUMN numbered_credits;
+ALTER TABLE circulation_settings DROP COLUMN receipt_numbering;
+DROP TABLE receipt_series;
+ALTER TABLE account_lines DROP COLUMN receipt_number;
 -- Undo migration 398 (the permissions and the choices of the cash register).
 ALTER TABLE circulation_settings DROP COLUMN require_cash_session;
 ALTER TABLE circulation_settings DROP COLUMN difference_closed_alone;

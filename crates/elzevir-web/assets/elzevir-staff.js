@@ -418,20 +418,24 @@ window.elzevirPastedList = (event) => {
 // The slip of a hold the check-in set aside by itself goes to the printer at once when the
 // library chose so (docs/specs/circulation/holds.md, item 50a). The slip is printed from a
 // frame without scripts, one at a time and once for each reading, so a page loaded again
-// prints nothing; its link stays, to print it by hand.
+// prints nothing; its link stays, to print it by hand. The receipt of a payment goes the same
+// way (docs/specs/circulation/receipts.md, item 13): it is a PDF, which the browser shows and
+// prints with its own viewer, and whose printing it does not say when it ended.
 const printSlips = (() => {
   "use strict";
   const waiting = [];
   let printing = false;
   const next = () => {
-    const href = waiting.shift();
-    printing = Boolean(href);
-    if (!href) return;
+    const slip = waiting.shift();
+    printing = Boolean(slip);
+    if (!slip) return;
+    const { href, pdf } = slip;
     const frame = document.createElement("iframe");
     frame.className = "visually-hidden";
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
-    frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+    // The viewer of PDFs does not run in a sandbox.
+    if (!pdf) frame.setAttribute("sandbox", "allow-same-origin allow-modals");
     let over = false;
     const done = () => {
       if (over) return;
@@ -441,11 +445,17 @@ const printSlips = (() => {
     };
     frame.addEventListener("error", done, { once: true });
     frame.addEventListener("load", () => {
-      const slip = frame.contentWindow;
+      const shown = frame.contentWindow;
+      if (pdf) {
+        over = true;
+        if (frame.contentDocument?.contentType === "text/html") frame.remove();
+        else shown.print();
+        return next();
+      }
       // A session that ended or a hold picked up meanwhile answers with another page.
       if (!frame.contentDocument?.querySelector(".hold-slip-item")) return done();
-      slip.addEventListener("afterprint", done, { once: true });
-      slip.print();
+      shown.addEventListener("afterprint", done, { once: true });
+      shown.print();
     }, { once: true });
     frame.src = href;
     document.body.append(frame);
@@ -456,7 +466,7 @@ const printSlips = (() => {
       const key = `elzevir-slip ${href} ${link.dataset.printSlip}`;
       if (sessionStorage.getItem(key)) continue;
       sessionStorage.setItem(key, "1");
-      waiting.push(href);
+      waiting.push({ href, pdf: "printPdf" in link.dataset });
     }
     if (!printing) next();
   };
