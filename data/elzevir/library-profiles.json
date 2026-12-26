@@ -1,0 +1,19 @@
+{
+  "_comment": "The profiles a library can start from (evolution roadmap item W4-19; docs/specs/operations/library-profiles.md). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/library_profiles.rs. `starting_rules` are the circulation rules of a new library whose kind was not given, for any branch, category and policy; a profile's `rules` replace some of them or add to them. `checked` says whether a librarian of that kind of library read the values: until then they are a proposal. No code, name or address of any institution goes here.",
+  "starting_rules": {
+    "maxissueqty": "5",
+    "issuelength": "14",
+    "lengthunit": "days",
+    "renewalsallowed": "3",
+    "renewalperiod": "14",
+    "reservesallowed": "5",
+    "holds_per_record": "1",
+    "onshelfholds": "1"
+  },
+  "profiles": [
+    { "key": "public", "checked": false, "rules": {} },
+    { "key": "school", "checked": false, "rules": { "maxissueqty": "3", "reservesallowed": "3" } },
+    { "key": "university", "checked": false, "rules": {} },
+    { "key": "specialized", "checked": false, "rules": {} }
+  ]
+}

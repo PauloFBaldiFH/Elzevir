@@ -11,6 +11,7 @@ pub(crate) mod iso4217;
 pub(crate) mod iso5426;
 pub(crate) mod koha_sysprefs;
 pub(crate) mod koha_version;
+pub(crate) mod library_profiles;
 pub(crate) mod marc21_framework_0xx;
 pub(crate) mod marc21_framework_1xx;
 pub(crate) mod marc21_framework_2xx;
