@@ -119,6 +119,9 @@ pub(crate) enum Event {
     /// The counts of searches without a result could not be written; they wait. That they
     /// were is never logged (docs/specs/opac/searches-without-result.md, item 10).
     MissedSearchesNotKept,
+    /// The branches that pull for the holds could not be chosen again; the next look tries
+    /// (docs/specs/circulation/holds-to-pull.md, item 18).
+    DesignationsFailed,
     /// The claims of returned Items the run gave up at their term and the settled ones it
     /// erased, or `None` when it failed (docs/specs/circulation/return-claims.md, items 12
     /// and 16).
@@ -313,6 +316,14 @@ fn bin_purged(instance: &str, counts: Option<[u64; 3]>) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");
         }
     }
+}
+
+fn designations_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "circ.designations_failed", "choosing the branches that pull for the holds failed; retried in seconds");
+}
+
+fn missed_searches_not_kept(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "opac.missed_searches_not_kept", "writing the searches without a result failed; retried in a quarter of an hour");
 }
 
 /// A run the history could not take.
@@ -630,9 +641,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::ReportsScheduled(counts) => reports_scheduled(instance, counts),
-        Event::MissedSearchesNotKept => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "opac.missed_searches_not_kept", "writing the searches without a result failed; retried in a quarter of an hour");
-        }
+        Event::DesignationsFailed => designations_failed(instance),
+        Event::MissedSearchesNotKept => missed_searches_not_kept(instance),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
         Event::VersionNotRecorded => version_not_recorded(instance),

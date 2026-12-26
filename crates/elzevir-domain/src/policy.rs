@@ -40,7 +40,7 @@ use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use crate::hold_pickup::MovableStatuses;
 use crate::hold_queue::HoldsPerItem;
-use crate::holds_to_pull::PullLoss;
+use crate::holds_to_pull::{PullBy, PullLoss};
 use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
 use crate::lost_item::LostSettings;
@@ -304,6 +304,8 @@ pub struct CirculationRow {
     pub hold_rules_of: Option<HoldRules>,
     /// `circulation.branches.hold_other_branches` (Koha: `canreservefromotherbranches`).
     pub hold_other_branches: Option<bool>,
+    /// `circulation.holds.pull_by`.
+    pub pull_by: Option<PullBy>,
     /// `circulation.branches.return_rules_of` (Koha: `CircControlReturnsBranch`).
     pub return_rules_of: Option<ReturnRules>,
     /// `circulation.branches.return_at` (Koha: `AllowReturnToBranch`).
@@ -632,6 +634,7 @@ impl CirculationRow {
         item_branch: None,
         hold_rules_of: None,
         hold_other_branches: None,
+        pull_by: None,
         return_rules_of: None,
         return_at: None,
         send_back_at_once: None,
@@ -851,6 +854,7 @@ pub struct CirculationPolicy {
     item_branch: Resolved<ItemBranch>,
     hold_rules_of: Resolved<HoldRules>,
     hold_other_branches: Resolved<bool>,
+    pull_by: Resolved<PullBy>,
     return_rules_of: Resolved<ReturnRules>,
     return_at: Resolved<ReturnAt>,
     send_back_at_once: Resolved<bool>,
@@ -1279,6 +1283,7 @@ impl CirculationPolicy {
             loan_rules_of: saved_or_koha(row.saved(row.loan_rules_of), LoanRules::Item),
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
+            pull_by: saved_or_koha(row.saved(row.pull_by), PullBy::EveryBranch),
             hold_other_branches: saved_or_koha(
                 row.saved(row.hold_other_branches),
                 koha_boolean(ChoiceKey::HoldOtherBranches),

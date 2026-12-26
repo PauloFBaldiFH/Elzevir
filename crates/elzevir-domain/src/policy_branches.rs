@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the group "Rules between branches" decides (docs/specs/circulation/branch-rules.md).
 
-use super::{CirculationPolicy, Resolved};
+use super::{CirculationPolicy, PullBy, Resolved};
 use crate::catalog::BranchId;
 use crate::rule_branch::{HoldRules, LoanRules, Places, RenewalCounted, ReturnAt, ReturnRules};
 
@@ -77,5 +77,11 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn hold_other_branches(&self) -> Resolved<bool> {
         self.hold_other_branches
+    }
+
+    /// Which branches pull for a hold (every branch with a copy, Koha's list).
+    #[must_use]
+    pub const fn pull_by(&self) -> Resolved<PullBy> {
+        self.pull_by
     }
 }

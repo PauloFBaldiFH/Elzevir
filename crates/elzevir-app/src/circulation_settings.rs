@@ -26,7 +26,7 @@ use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use elzevir_domain::hold_pickup::MovableStatus;
-use elzevir_domain::holds_to_pull::PullLoss;
+use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::OverdueRestrictionEnd;
@@ -1071,6 +1071,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
+        ChoiceKey::PullBy => pull_by(policy.pull_by()),
         ChoiceKey::HoldOtherBranches => boolean(policy.hold_other_branches()),
         ChoiceKey::ReturnRulesOf => named_by(policy.return_rules_of(), ReturnRules::koha_name),
         ChoiceKey::ReturnAt => named_by(policy.return_at(), ReturnAt::koha_name),
@@ -1296,6 +1297,11 @@ const fn pull_loss(resolved: Resolved<PullLoss>) -> Resolved<ChoiceValue> {
         value: ChoiceValue::Option(OptionName(resolved.value.koha_name())),
         source: resolved.source,
     }
+}
+
+/// Which branches pull for a hold, as an option, with its source.
+const fn pull_by(resolved: Resolved<PullBy>) -> Resolved<ChoiceValue> {
+    named(resolved.value.name(), resolved.source)
 }
 
 /// Whether a claim charges the patron as a choice, with its source.

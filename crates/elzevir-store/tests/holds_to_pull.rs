@@ -19,6 +19,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
 use elzevir_app::holds_to_pull::{
     NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow, PullOrder, PullPart,
+    Reason,
 };
 use elzevir_app::loans::{CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
@@ -497,4 +498,201 @@ fn an_item_not_on_the_shelf_ends_only_a_hold_nothing_else_can_fill() {
         .unwrap()
     };
     assert_eq!((count("holds"), count("notices")), (1, 0));
+}
+
+/// The library with a third branch, where one branch pulls for each hold.
+struct Network {
+    library: Library,
+    third: BranchId,
+    db: rusqlite::Connection,
+    /// The last effect answered.
+    through: std::cell::Cell<i64>,
+}
+
+impl Network {
+    fn open(dir: &tempfile::TempDir) -> Self {
+        let library = library(dir);
+        let third = NamedCode {
+            table: CodeTable::Branch,
+            code: "B3".to_owned(),
+            name: "Bairro".to_owned(),
+        };
+        let named = WriteCommand::Catalog(CatalogCommand::NameCodes(vec![third]));
+        submit(&library.store, named).unwrap();
+        let codes = library.store.codes().unwrap();
+        let third = codes.branches.iter().find(|b| b.name == "Bairro").unwrap();
+        let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+        let network = Self {
+            third: third.id,
+            library,
+            db,
+            through: 0.into(),
+        };
+        network.choose("one_branch");
+        network
+    }
+
+    fn choose(&self, value: &str) {
+        self.db
+            .execute("UPDATE circulation_settings SET pull_by = ?1", [value])
+            .unwrap();
+    }
+
+    /// Answers the effects written since the last time, as the server does, and says for how
+    /// many titles there was something to write.
+    fn answer(&self) -> usize {
+        let store = &self.library.store;
+        let named = store.titles_named_after(self.through.get()).unwrap();
+        self.through.set(named.through);
+        let instances = store
+            .titles_to_designate(&named.titles, date(2026, 11, 20))
+            .unwrap();
+        let written = instances.len();
+        if written > 0 {
+            let command = CirculationCommand::DesignateHolds {
+                instances,
+                at: AT.parse().unwrap(),
+            };
+            submit(store, WriteCommand::Circulation(command)).unwrap();
+        }
+        written
+    }
+
+    fn at(&self, branch: BranchId) -> Vec<PullListRow> {
+        self.library.list((2026, 11, 18), Some(branch))
+    }
+
+    fn set_aside(&self, hold: HoldId, barcode: &str, desk: BranchId) {
+        let aside = HoldAside {
+            hold,
+            barcode: barcode.to_owned(),
+            desk,
+            at: AT.parse().unwrap(),
+        };
+        let command = WriteCommand::Circulation(CirculationCommand::SetHoldAside(aside));
+        submit(&self.library.store, command).unwrap();
+    }
+
+    fn reasons(&self) -> Vec<String> {
+        self.db
+            .prepare("SELECT reason FROM hold_designations ORDER BY hold_id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+}
+
+/// The journey of ADR 0033 up to the shipment: a hold to pick up at Central, with copies at
+/// the two other branches, is pulled at one of them only.
+#[test]
+fn one_branch_pulls_and_the_others_do_not_see_the_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B3", "869 A1", ItemStatus::default());
+    assert_eq!(network.answer(), 0);
+    let silva = library.patron("1", "Silva");
+    let hold = library.hold(silva, "0003", HoldLevel::Record);
+
+    // Until the server answers, no hold waits unseen.
+    assert_eq!(
+        (
+            network.at(library.annex).len(),
+            network.at(network.third).len()
+        ),
+        (1, 1)
+    );
+    assert_eq!(network.answer(), 1);
+    let annex = network.at(library.annex);
+    assert_eq!(barcodes(&annex[0]), [("0002", "Anexo")]);
+    assert_eq!(annex[0].to_pull, 1);
+    assert_eq!(
+        annex[0].pulled_by,
+        Some(("Anexo".to_owned(), Reason::Order))
+    );
+    assert!(network.at(network.third).is_empty());
+    assert_eq!(library.list((2026, 11, 18), None), annex);
+
+    // A nearer copy comes: somebody may be at the shelf, and the row stays.
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    assert_eq!(network.answer(), 0);
+    assert_eq!(network.at(library.annex), annex);
+    // With the choice back, every branch sees it again.
+    network.choose("every_branch");
+    assert_eq!(network.at(library.central).len(), 1);
+    assert_eq!(network.at(network.third)[0].pulled_by, None);
+    network.choose("one_branch");
+
+    // The barcode is read at Anexo: the Item travels, and nobody has it to pull.
+    network.set_aside(hold, "0002", library.annex);
+    network.answer();
+    assert!(library.list((2026, 11, 18), None).is_empty());
+    assert!(network.reasons().is_empty());
+}
+
+/// Whatever takes the copy away, the hold goes on to the next branch, and a hold that is left
+/// without one says why.
+#[test]
+fn the_hold_goes_on_when_the_copy_is_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B3", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    library.hold(silva, "0002", HoldLevel::Record);
+    library.hold(souza, "0002", HoldLevel::Record);
+    network.answer();
+    assert_eq!(network.reasons(), ["order", "order"]);
+    assert_eq!(network.at(library.annex)[0].first_hold.patron, silva);
+    assert_eq!(network.at(network.third)[0].first_hold.patron, souza);
+
+    // The copy of Anexo is lost: the first of the queue keeps a copy, the second waits.
+    let lose = |barcode: &str| {
+        let lost = "UPDATE items SET lost = 1 WHERE barcode = ?1";
+        network.db.execute(lost, [barcode]).unwrap();
+        // The next command carries the note of the change.
+        library.item(
+            &format!("x{barcode}"),
+            "B1",
+            "0",
+            ItemStatus {
+                withdrawn: 1,
+                ..ItemStatus::default()
+            },
+        );
+    };
+    lose("0002");
+    assert_eq!(network.answer(), 1);
+    assert!(network.at(library.annex).is_empty());
+    assert_eq!(network.at(network.third)[0].first_hold.patron, silva);
+    assert_eq!(network.reasons(), ["order", "taken"]);
+    lose("0003");
+    assert_eq!(network.answer(), 1);
+    assert_eq!(network.reasons(), ["no_copy", "no_copy"]);
+    assert!(library.list((2026, 11, 18), None).is_empty());
+}
+
+/// Where every branch pulls, a command writes no effect and nothing is designated.
+#[test]
+fn nothing_is_designated_where_every_branch_pulls() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    network.choose("every_branch");
+    let library = &network.library;
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    library.hold(silva, "0002", HoldLevel::Record);
+    assert_eq!(library.store.titles_named_after(0).unwrap().titles, []);
+    assert!(!library.store.one_branch_pulls().unwrap());
+    let command = CirculationCommand::DesignateHolds {
+        instances: library.store.titles_with_holds().unwrap(),
+        at: AT.parse().unwrap(),
+    };
+    submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+    assert!(network.reasons().is_empty());
 }

@@ -147,6 +147,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => move_pickup(connection, change, &policy),
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
+        CirculationCommand::DesignateHolds { instances, at } => {
+            crate::hold_designations::apply(connection, instances, at, &policy)
+                .map_err(CommandFailed::from)
+        }
         CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)

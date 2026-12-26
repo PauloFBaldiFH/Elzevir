@@ -8,7 +8,8 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-pub use elzevir_domain::holds_to_pull::{PullFilter, PullLoss};
+pub use elzevir_domain::hold_designation::Reason;
+pub use elzevir_domain::holds_to_pull::{PullBy, PullFilter, PullLoss};
 
 /// An Item of a row, with what the person at the shelf reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +70,9 @@ pub struct PullListRow {
     pub patrons: u32,
     /// The first hold.
     pub first_hold: PullListHold,
+    /// The name of the branch designated for the first hold, and what chose it; `None` when
+    /// every branch pulls, or none was chosen yet (item 19).
+    pub pulled_by: Option<(String, Reason)>,
     /// The Items that can fill the holds, in shelf order.
     pub items: Vec<PullListItem>,
 }

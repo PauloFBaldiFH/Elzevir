@@ -2151,6 +2151,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ChangeShelfRule(_)
         | CirculationCommand::ChangeNoRenewal(_)
+        | CirculationCommand::DesignateHolds { .. }
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::FollowRequests { .. }
         | CirculationCommand::ChargeOverdues { .. }

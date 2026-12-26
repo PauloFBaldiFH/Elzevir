@@ -782,7 +782,7 @@ pub(crate) fn patron_holds(
 
 /// The Instance's holds, as `hold_for_item` reads them, those that start after `until` still
 /// not counting (holds.md, item 3b).
-fn instance_queue(
+pub(crate) fn instance_queue(
     connection: &Connection,
     instance: i64,
     (until, policy): (Date, &CirculationPolicy),

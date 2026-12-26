@@ -136,7 +136,12 @@ fn the_reason_of_no_branch_is_told() {
             order: &[A, B, C],
             left_out,
         };
-        designate(holds, &items, |hold, _| hold.pickup != C, branches)
+        designate(
+            holds,
+            &items,
+            |hold, _| holds.get(hold).unwrap().pickup != C,
+            branches,
+        )
     };
     let open = BTreeSet::new();
     assert_eq!(answer(&[waiting(A)], &closed), [Err(Undesignated::Closed)]);
@@ -215,7 +220,7 @@ proptest! {
     #[test]
     fn no_item_counts_for_two_holds((holds, items, answers, closed) in title()) {
         let branches = Branches { order: &[C, A], left_out: &closed };
-        let chosen = designate(&holds, &items, |h, i| allowed(&answers, h, i), branches);
+        let chosen = designate(&holds, &items, |h, i| allowed(&answers, holds.get(h).unwrap(), items.get(i).unwrap()), branches);
         prop_assert_eq!(chosen.len(), holds.len());
         let mut counted = BTreeSet::new();
         for (hold, given) in holds.iter().zip(&chosen) {
@@ -234,7 +239,7 @@ proptest! {
     fn an_answer_is_kept_when_asked_again((mut holds, items, answers, closed) in title()) {
         let branches = Branches { order: &[C, A], left_out: &closed };
         let ask = |holds: &[WaitingHold]| {
-            designate(holds, &items, |h, i| allowed(&answers, h, i), branches)
+            designate(holds, &items, |h, i| allowed(&answers, holds.get(h).unwrap(), items.get(i).unwrap()), branches)
                 .into_iter()
                 .map(|given| given.map(|given| given.branch))
                 .collect::<Vec<_>>()
@@ -251,7 +256,7 @@ proptest! {
     fn keeping_costs_nobody_a_copy((holds, items, answers, closed) in title()) {
         let branches = Branches { order: &[C, A], left_out: &closed };
         let ask = |holds: &[WaitingHold]| {
-            designate(holds, &items, |h, i| allowed(&answers, h, i), branches)
+            designate(holds, &items, |h, i| allowed(&answers, holds.get(h).unwrap(), items.get(i).unwrap()), branches)
         };
         let anew: Vec<_> = holds.iter().map(|h| WaitingHold { designated: None, ..*h }).collect();
         for (kept, anew) in ask(&holds).iter().zip(ask(&anew)) {

@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds_to_pull::{
     NotOnShelf, NotOnShelfDone, PullFilter, PullListItem, PullListRow, PullLoss, PullOrder,
-    PullPage, PullPart, ROWS_PER_PAGE,
+    PullPage, PullPart, ROWS_PER_PAGE, Reason,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, ItemId};
@@ -143,6 +143,16 @@ fn item_view(t: &I18n, item: PullListItem) -> PullItemView {
     }
 }
 
+/// Why the branch of a row is the one that pulls (item 19).
+const fn pulled_by_key(reason: Reason) -> &'static str {
+    match reason {
+        Reason::AskedItem => "pull-by-asked-item",
+        Reason::Pickup => "pull-by-pickup",
+        Reason::GoesHome => "pull-by-goes-home",
+        Reason::Kept | Reason::Order => "pull-by-order",
+    }
+}
+
 fn row_view(t: &I18n, elsewhere: &Elsewhere, row: PullListRow) -> PullRowView {
     let hold = row.first_hold;
     let (patron, patron_url) = elsewhere.person(
@@ -176,6 +186,9 @@ fn row_view(t: &I18n, elsewhere: &Elsewhere, row: PullListRow) -> PullRowView {
                 ("pickup", &hold.pickup),
             ],
         ),
+        pulled_by: row
+            .pulled_by
+            .map(|(branch, reason)| t.get_with(pulled_by_key(reason), "branch", &branch)),
         only_item: hold
             .only_item
             .map(|barcode| t.get_with("pull-only-item", "barcode", &barcode)),

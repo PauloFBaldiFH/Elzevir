@@ -404,6 +404,52 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
     drop(server);
 }
 
+/// The server designates by itself a hold placed before the library chose it, says why on the
+/// page, and writes nothing more while nothing changes.
+#[test]
+fn where_one_branch_pulls_the_others_do_not_list_the_hold() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.busy_timeout(Duration::from_secs(10)).unwrap();
+    db.execute_batch(
+        "INSERT INTO branches (id, name) VALUES (77, 'Anexo');
+         UPDATE items SET holding_branch = 77, home_branch = 77 WHERE barcode = '0001';
+         UPDATE circulation_settings SET pull_by = 'one_branch';",
+    )
+    .unwrap();
+    let designated = || -> i64 {
+        db.query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'circ.designate_holds'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    let (_server, address) = start(data.path());
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while designated() == 0 {
+        assert!(Instant::now() < deadline, "nothing was designated");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let cir = sign_in(address, "cir");
+    let list = "/equipe/circulacao/separar?de=2026-11-18&ate=2026-11-20";
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("Central pulls: the patron picks it up there."),
+        "{page}"
+    );
+    assert!(page.contains("1 patron waiting, 1 on the shelf"), "{page}");
+    let elsewhere = request(address, "GET", &format!("{list}&biblioteca=77"), &cir, "");
+    assert!(
+        elsewhere.contains("No Item on the shelves fills a hold"),
+        "{elsewhere}"
+    );
+    // Two more looks of the server, at least.
+    std::thread::sleep(Duration::from_secs(7));
+    assert_eq!(designated(), 1);
+}
+
 #[test]
 fn an_item_not_on_the_shelf_is_lost_and_ends_only_the_hold_that_asked_for_it_alone() {
     let data = tempfile::tempdir().unwrap();

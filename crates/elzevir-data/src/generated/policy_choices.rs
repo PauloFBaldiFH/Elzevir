@@ -2950,6 +2950,29 @@ const PRINT_SLIP_WHEN_SET_ASIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.pull_by`.
+const PULL_BY: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pull_by",
+    domain: ChoiceDomain::Circulation,
+    column: "pull_by",
+    value: ChoiceType::Options {
+        values: &["every_branch", "one_branch"],
+        koha_default: "every_branch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-pull-by-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pull-by",
+    search_words: "choice-pull-by-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.renew_when_copies_fill_holds`.
 const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.renew_when_copies_fill_holds",
@@ -5057,6 +5080,8 @@ pub enum ChoiceKey {
     PickupWhereOnShelf,
     /// `circulation.holds.print_slip_when_set_aside`.
     PrintSlipWhenSetAside,
+    /// `circulation.holds.pull_by`.
+    PullBy,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -5229,7 +5254,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 203] = [
+    pub const ALL: [Self; 204] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5349,6 +5374,7 @@ impl ChoiceKey {
         Self::PatronsSuspendHolds,
         Self::PickupWhereOnShelf,
         Self::PrintSlipWhenSetAside,
+        Self::PullBy,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::SeveralItems,
@@ -5561,6 +5587,7 @@ impl ChoiceKey {
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
+            Self::PullBy => &PULL_BY,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::SeveralItems => &SEVERAL_ITEMS,

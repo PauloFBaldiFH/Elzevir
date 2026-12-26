@@ -645,3 +645,16 @@ date: 2026-12-26
 ```
 
 Koha compares the call number as a Perl number, and one that starts with a letter counts as zero, so a novel labelled by its author falls in the bin of the lowest class numbers. In Elzevir it has no class number and meets no rule that asks for a range; it falls in the bin of another rule or in none, and then the machine is told no bin. This is 1 of the 20 recorded returns; the others fall in the same bin as in Koha ([SIP2](specs/circulation/sip2.md), items 50 and 51).
+
+## DEV-0048: Where one branch pulls for a hold, a copy already at the pickup branch comes first
+
+```deviation
+id: DEV-0048
+area: reservas
+koha: C4::HoldsQueue::MapItemsToHoldRequests, C4::Reserves::_Findgroupreserve
+scenarios: crates/elzevir-domain/tests/data/koha-holds-queue-branches-oracle.tsv
+decided_by: Paulo
+date: 2026-12-23
+```
+
+[ADR 0033](adr/0033-which-branch-pulls-a-hold.md) replaces Koha's computed queue, which names one Item for each hold, by one branch for each hold, for a network that chooses so. Three things differ from Koha. First, a copy already at the pickup branch is pulled before one that belongs to that branch and stands elsewhere, so the patron waits for no transport; in 66 of the 600 recorded titles this changes the answer, and the other 534 are the same. Second, reading an Item fills the first hold of the queue it can: in Koha a hold that the computed queue names passes ahead of an earlier one. Third, a branch outside the order of the network is asked last, where Koha never asks a branch missing from `StaticHoldsQueueWeight`. Where every branch pulls, which is the starting value, the list is Koha's ([holds to pull](specs/circulation/holds-to-pull.md), items 11 to 20).

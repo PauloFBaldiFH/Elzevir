@@ -167,6 +167,14 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Chooses again the branch that pulls for each hold of some titles
+    /// (docs/specs/circulation/holds-to-pull.md, item 18).
+    DesignateHolds {
+        /// The titles.
+        instances: Vec<elzevir_domain::catalog::InstanceId>,
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Brings the fine of every overdue loan to what it is worth at `at`: the daily run
     /// (docs/specs/circulation/account.md).
     ChargeOverdues {
@@ -424,6 +432,7 @@ impl CirculationCommand {
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
             Self::FollowRequests { .. } => "circ.follow_requests",
+            Self::DesignateHolds { .. } => "circ.designate_holds",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
@@ -701,6 +710,11 @@ pub enum CirculationOutput {
     LoanNotesMarked {
         /// The Item of each note marked.
         items: Vec<elzevir_domain::catalog::ItemId>,
+    },
+    /// The branches that pull were chosen again.
+    HoldsDesignated {
+        /// The holds whose branch, or the reason of having none, is another now.
+        moved: Vec<elzevir_domain::hold::HoldId>,
     },
     /// How many suspended holds came back to the queue because their day came.
     SuspendedHoldsResumed {

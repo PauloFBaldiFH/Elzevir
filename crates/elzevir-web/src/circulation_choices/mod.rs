@@ -591,6 +591,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
         ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
+        ChoiceKey::PullBy => row.pull_by.is_some(),
         ChoiceKey::HoldOtherBranches => row.hold_other_branches.is_some(),
         ChoiceKey::ReturnRulesOf => row.return_rules_of.is_some(),
         ChoiceKey::ReturnAt => row.return_at.is_some(),

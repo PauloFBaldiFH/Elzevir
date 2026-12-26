@@ -93,6 +93,9 @@ impl CommandHandler for ElzevirHandler {
         // Whatever the command, an Item whose availability moved has its Instance
         // reindexed with it (docs/specs/catalog/advanced-search.md, item 33).
         crate::availability::announce(tx)?;
+        // And the title of a hold or of an Item that changed has the branches that pull
+        // chosen again (docs/specs/circulation/holds-to-pull.md, item 18).
+        crate::hold_designations::announce(tx)?;
         // And a purchase suggestion that changed is reindexed in the acquisitions' index
         // (docs/specs/acquisitions/suggestions.md, item 25).
         crate::suggestion_index::announce(tx)?;

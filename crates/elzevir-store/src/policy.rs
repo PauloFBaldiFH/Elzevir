@@ -26,7 +26,7 @@ use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_fee::HoldFeeMoment;
 use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
-use elzevir_domain::holds_to_pull::PullLoss;
+use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
 use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
@@ -320,7 +320,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     loss_rules_of, refund_rules_of,
                     opac_renewals_for, api_renewals_for,
                     course_end_notice_days,
-                    hold_other_branches
+                    hold_other_branches,
+                    pull_by
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -507,6 +508,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     api_renewals_for: named(row, 162, RenewalCounted::from_koha)?,
                     course_end_notice_days: whole(row, 163)?,
                     hold_other_branches: flag(row, 164)?,
+                    pull_by: named(row, 165, PullBy::from_name)?,
                 })
             },
         )

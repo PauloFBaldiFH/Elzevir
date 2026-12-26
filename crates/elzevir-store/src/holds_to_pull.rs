@@ -14,7 +14,7 @@ use elzevir_app::search::year_of;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::hold::{HoldId, QueueState, RequestId};
 use elzevir_domain::holds_to_pull::{
-    PullEntry, PullHold, PullItem, PullRequest, Shelf, holds_to_pull,
+    PullBy, PullEntry, PullHold, PullItem, PullRequest, Shelf, holds_to_pull, holds_to_pull_by_one,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
@@ -23,6 +23,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
 use crate::course_rules::{current_policy, places_today};
+use crate::hold_designations::{designated, pulled_by};
 use crate::hold_requests::other_set_aside;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
@@ -231,6 +232,7 @@ fn shelf_key(item: &PullListItem) -> (String, String, String, String) {
 fn row(
     connection: &Connection,
     (entry, items): (PullEntry, Vec<PullListItem>),
+    pulls: PullBy,
 ) -> rusqlite::Result<PullListRow> {
     let mut statement = connection.prepare_cached(
         "SELECT n.title,
@@ -251,7 +253,28 @@ fn row(
         to_pull: entry.to_pull,
         patrons: entry.patrons,
         first_hold: first_hold(connection, entry.first_hold)?,
+        pulled_by: match pulls {
+            PullBy::EveryBranch => None,
+            PullBy::OneBranch => pulled_by(connection, entry.first_hold)?,
+        },
         items,
+    })
+}
+
+/// The entries of the list, by whom the library has pull for a hold (item 16).
+fn entries(
+    connection: &Connection,
+    filter: PullFilter,
+    (today, policy): (Date, &CirculationPolicy),
+) -> rusqlite::Result<Vec<PullEntry>> {
+    let rules = read_rules(connection)?;
+    let holds = queued_holds(connection)?;
+    let items = items_of_held_instances(connection, (today, policy))?;
+    Ok(match policy.pull_by().value {
+        PullBy::EveryBranch => holds_to_pull(&holds, &items, &rules, filter),
+        PullBy::OneBranch => {
+            holds_to_pull_by_one(&holds, &items, &rules, filter, &designated(connection)?)
+        }
     })
 }
 
@@ -262,10 +285,7 @@ pub(crate) fn pull_count(
     filter: PullFilter,
     (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<usize> {
-    let rules = read_rules(connection)?;
-    let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection, (today, policy))?;
-    Ok(holds_to_pull(&holds, &items, &rules, filter).len())
+    Ok(entries(connection, filter, (today, policy))?.len())
 }
 
 /// `part` of the list of holds to pull, in `order`. Every row is ordered, and only those of
@@ -277,10 +297,7 @@ pub(crate) fn pull_list(
     order: PullOrder,
     part: PullPart,
 ) -> rusqlite::Result<PullPage> {
-    let rules = read_rules(connection)?;
-    let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection, (today, policy))?;
-    let entries = holds_to_pull(&holds, &items, &rules, filter);
+    let entries = entries(connection, filter, (today, policy))?;
     let mut on_shelf = shelf_items(connection, today)?;
     let titles = sorting_titles(connection)?;
     let mut rows: Vec<(PullEntry, Vec<PullListItem>)> = entries
@@ -316,7 +333,7 @@ pub(crate) fn pull_list(
         .into_iter()
         .skip(skipped)
         .take(taken)
-        .map(|listed| row(connection, listed))
+        .map(|listed| row(connection, listed, policy.pull_by().value))
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(PullPage {
         titles,

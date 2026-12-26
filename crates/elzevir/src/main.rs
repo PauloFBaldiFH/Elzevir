@@ -26,6 +26,7 @@ mod config;
 mod cover_finder;
 mod cover_run;
 mod covers_config;
+mod designation_run;
 mod desk_day_cli;
 mod desktop;
 mod diagnostic_logs;
@@ -1475,6 +1476,12 @@ impl Background {
             data_dir.to_owned(),
             self.time_zone.clone(),
             control.receiver(),
+        )));
+        runs.push(runtime.spawn(designation_run::run(
+            Arc::clone(store),
+            self.time_zone.clone(),
+            control.receiver(),
+            instance.to_owned(),
         )));
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(

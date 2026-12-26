@@ -63,6 +63,8 @@ pub struct StaffHoldsToPull<'a> {
 /// One title to pull.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullRowView {
+    /// Which branch pulls and why, where one does.
+    pub pulled_by: Option<String>,
     /// The first hold.
     pub hold: i64,
     /// The title.
