@@ -15,10 +15,17 @@ A library pays for databases whose address and password only its own people may 
 
 No cache keeps a restricted page or its pictures (`no-store`).
 
+### The computers of the library
+
+7. **The choice.** `opac.portal.library_networks` (Koha: `RestrictedPageLocalIPs`, none), in the group "OPAC" and of the permission system: the addresses of the computers that read the restricted pages without signing in, written as those of a [branch's network](../operations/staff-profiles.md): one address, a network with its fixed bits, or the first numbers. At most 16; an empty text is none. A text that is not a list of addresses is refused, and stays in the form. It applies to the next request.
+8. **Which address counts.** The one the server sees. Visits that another server passes on (`X-Forwarded-For`, `X-Real-IP`, `Forwarded` or `Via`) come from that server's address, which could be on the library's network and would let everyone in, so none of them is taken for being in the library: their readers sign in. Through Elzevir's own [publishing](../operations/publishing.md) the visitor's own address is known, and counts.
+9. **What it opens.** From those computers a visitor reads the restricted pages of every branch's audience and their pictures, and sees their names in the lists, as a signed-in patron of no branch does. It opens nothing else: with the [catalog closed](closed-catalog.md), those computers read the restricted pages and the rest still asks for the sign-in. The account and the staff interface are as before, so nobody can lock themselves out with it. The preview says how many pages are restricted.
+
 ### The Koha switch
 
-7. Koha has one such page, in two preferences: `RestrictedPageTitle` and `RestrictedPageContent`. With a text, it comes as a published page only for who signed in, linked nowhere, as in Koha. Without a title it takes "Restricted page" in the library's language. A text that cannot be kept is listed with its reason, as for the other pages. Another switch replaces it.
-8. `GET /cgi-bin/koha/opac-restrictedpage.pl` answers `301` to that page for who may read it, and the sign-in for anyone else; 404 when Koha had none.
+10. Koha has one such page, in two preferences: `RestrictedPageTitle` and `RestrictedPageContent`. With a text, it comes as a published page only for who signed in, linked nowhere, as in Koha. Without a title it takes "Restricted page" in the library's language. A text that cannot be kept is listed with its reason, as for the other pages. Another switch replaces it.
+11. `GET /cgi-bin/koha/opac-restrictedpage.pl` answers `301` to that page for who may read it, and the sign-in for anyone else; 404 when Koha had none.
+12. `RestrictedPageLocalIPs` comes when each of its parts is an address or the first numbers of one. Any other pattern is listed as not brought, and nobody is let in by it.
 
 ## 2. Koha origins
 
@@ -31,9 +38,10 @@ Not a parity area.
 ## 4. Deviations
 
 - Koha has one page, written as HTML in a preference. Here any page may be restricted, with the editor, the days, the branch and the history of the others.
+- Koha compares the start of the address as text, so `10.1` also lets `10.10.0.1` in. Here a number is whole.
+- Koha takes the address of a server in front of it for the visitor's, unless it is set up otherwise. Here such visits sign in (item 8).
 - Koha gives the page's pictures to anyone who knows their address. Here they follow the page.
 
 ## 5. Out of scope
 
-- Reading the page without signing in from the computers of the library, by network address (`RestrictedPageLocalIPs`): the next part of this group.
 - A page only for some categories of patron.

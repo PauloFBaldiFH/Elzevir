@@ -314,7 +314,7 @@ pub fn no_results_block(html: &str, read: &mut ContentsRead) -> Option<KohaConte
 pub const RESTRICTED_PAGE: u64 = 1 << 32;
 
 /// Koha's restricted page, from `RestrictedPageTitle` and `RestrictedPageContent`, as a page
-/// only for who signed in (docs/specs/opac/restricted-pages.md, item 7); `None` when it has no
+/// only for who signed in (docs/specs/opac/restricted-pages.md, item 10); `None` when it has no
 /// text or cannot be kept, which `read` then counts. No list shows it, since Koha links it
 /// nowhere, and without a title it takes `untitled`.
 ///

@@ -1665,6 +1665,8 @@ choice-savings-search = opac, portal, conta, economia, economizou, preço, custo
 choice-savings-user = Na conta
 choice-savings-checkouthistory = No histórico de leitura
 choice-savings-summary = Na página inicial, depois de entrar
+choice-library-networks = Quais computadores leem sem entrar na conta as páginas só para quem entrou?
+choice-library-networks-search = opac, portal, página, restrita, entrar, computadores da biblioteca, rede, endereço, IP, bases de dados, RestrictedPageLocalIPs
 choice-sign-in-with = O que o leitor digita para entrar no OPAC?
 choice-sign-in-with-search = opac, portal, conta, entrar, login, e-mail, CPF, número do cartão, OPACLoginLabelTextContent
 choice-sign-in-with-cardnumber = O número do cartão
@@ -2169,6 +2171,16 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] Um leitor tem senha e passaria a reservar só no balcão.
    *[other] { $patrons } leitores têm senha e passariam a reservar só no balcão.
 } As reservas já feitas ficam, e os leitores continuam a vê-las e a cancelá-las.
+choice-preview-networks = { $pages ->
+    [0] Ainda não há página só para quem entrou na conta. Esses computadores leriam as que a biblioteca escrever.
+    [one] Esses computadores leriam, sem entrar na conta, a página que é só para quem entrou.
+   *[other] Esses computadores leriam, sem entrar na conta, as { $pages } páginas que são só para quem entrou.
+}
+choice-preview-networks-none = { $pages ->
+    [0] Ainda não há página só para quem entrou na conta, e nenhum computador leria uma sem entrar.
+    [one] A página só para quem entrou na conta pediria a todos para entrar, também na biblioteca.
+   *[other] As { $pages } páginas só para quem entrou na conta pediriam a todos para entrar, também na biblioteca.
+}
 choice-preview-sign-in-email = { $own ->
     [one] Um leitor tem um e-mail só dele e poderia entrar com ele.
    *[other] { $own } leitores têm um e-mail só deles e poderiam entrar com ele.
@@ -2320,6 +2332,8 @@ choice-enrolment-renewal-base-combination = Do que vier depois
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
+choice-networks = Endereços dos computadores
+choice-networks-hint = Até 16, separados por espaços: um computador (10.0.0.7) ou o começo dos endereços de uma rede (10.0.0.*). Deixe vazio para nenhum.
 choice-none = Nenhum
 choice-reason = Justificativa da mudança
 choice-reason-hint = Obrigatória: esta escolha mexe com dinheiro ou impede leitores. A justificativa fica no Histórico.
@@ -2399,6 +2413,7 @@ choices-error-stale = Alguém salvou as escolhas depois que você abriu esta pá
 choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no máximo duas casas decimais, como 5,00. Um limite de 0,00 para em qualquer dívida; para nenhum, escolha "Sem limite".
 choices-error-number = "{ $choice }": digite um número inteiro de zero ou mais, como 3.
+choices-error-networks = "{ $choice }": digite endereços de computadores, como 10.0.0.7 ou 10.0.0.*, no máximo 16, separados por espaços.
 choices-error-reason = "{ $choice }" mexe com dinheiro ou impede leitores: diga o motivo em "Justificativa da mudança" (até 500 caracteres) e salve de novo.
 choices-exception-reasons-link = Motivos de exceção no balcão
 exception-reasons-title = Motivos de exceção no balcão
@@ -11421,7 +11436,7 @@ contents-links-standalone = Sem nenhuma marcada, a página só abre pelo seu end
 contents-field-readers = Quem a lê no OPAC
 contents-restricted = Só quem entrou na conta
 contents-restricted-hint = Quem abre o endereço entra antes na sua conta. As listas, a busca e as imagens da página também ficam só para essas pessoas. Ela não pode ir nos links do rodapé, que são iguais para todos.
-contents-reach-restricted = Só os leitores que entraram na conta, e a equipe, a leem.
+contents-reach-restricted = Só a leem os leitores que entraram na conta, a equipe e os computadores da biblioteca escolhidos em Escolhas de política.
 contents-save-draft = Salvar rascunho
 contents-publish = Publicar
 contents-unpublish = Voltar para rascunho

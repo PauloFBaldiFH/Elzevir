@@ -274,7 +274,7 @@ pub struct PrefsReport {
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
     /// Koha's page for who signed in or is in the library, when it has a text
-    /// (docs/specs/opac/restricted-pages.md, item 7).
+    /// (docs/specs/opac/restricted-pages.md, item 10).
     pub restricted_page: Option<crate::koha_migration::KohaRestrictedPage>,
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
@@ -1573,6 +1573,11 @@ fn koha_choice_value(
             .then(|| text.parse().ok())
             .flatten()
             .map(ChoiceValue::WholeNumber),
+        // Koha compares starts of addresses as text, so `10.1` also takes `10.10.0.1`; here
+        // a number is whole. A pattern that is no start of an address is not brought.
+        ChoiceType::Text { format, .. } => {
+            crate::circulation_settings::text_value(format, text).map(ChoiceValue::Text)
+        }
         // Koha keeps the names joined by commas; a name the choice does not list is not
         // brought.
         ChoiceType::OptionSet { values, .. } => {
@@ -2205,6 +2210,32 @@ mod tests {
 
     /// policy-choices.md, item 23: an amount preference is read as Perl compares it;
     /// a value the type cannot take is not brought, and the report says so.
+    /// The computers of the library come as whole numbers of an address; a pattern that is
+    /// no start of one lets nobody in (docs/specs/opac/restricted-pages.md, item 12).
+    #[test]
+    fn the_library_computers_come_only_as_addresses() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (koha, kept) in [
+            ("", Some("")),
+            ("192.0.2.", Some("192.0.2.0/24")),
+            ("192.0.2.7,198.51.100", Some("192.0.2.7 198.51.100.0/24")),
+            (".*", None),
+            ("192.0.2.7,^10", None),
+        ] {
+            let config = prefs_config(&preferences(&[("RestrictedPageLocalIPs", koha)]));
+            let expected: Vec<_> = kept
+                .map(|text| {
+                    (
+                        Choice(ChoiceKey::LibraryNetworks),
+                        ChoiceValue::Text(text.to_owned()),
+                    )
+                })
+                .into_iter()
+                .collect();
+            assert_eq!(config.report.policy_choices, expected, "{koha:?}");
+        }
+    }
+
     #[test]
     fn a_money_choice_reads_koha_amounts_and_refuses_what_is_not_one() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, MoneyLimit};
@@ -2284,7 +2315,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.patron_folded_fields")
-                .map(|(_, value)| *value);
+                .map(|(_, value)| value.clone());
             match found {
                 Some(ChoiceValue::OptionSet(set)) => {
                     let mut names = set.names();
@@ -2443,7 +2474,7 @@ mod tests {
                 .policy_choices
                 .iter()
                 .find(|(choice, _)| choice.0.key() == "circulation.enrolment.notice_email")
-                .map(|(_, value)| *value)
+                .map(|(_, value)| value.clone())
         };
         let named = |name| {
             Some(crate::circulation_settings::ChoiceValue::Option(

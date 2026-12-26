@@ -248,9 +248,13 @@ fn factory_text(t: &I18n, info: &ChoiceInfo) -> String {
         } => crate::circulation::money(t, Money(cents)),
         ChoiceType::WholeNumber { koha_default } => koha_default.to_string(),
         ChoiceType::Options { koha_default, .. } => label(koha_default),
-        ChoiceType::OptionSet {
+        ChoiceType::Text {
+            koha_default: "", ..
+        }
+        | ChoiceType::OptionSet {
             koha_default: [], ..
         } => t.get("choice-none"),
+        ChoiceType::Text { koha_default, .. } => koha_default.to_owned(),
         ChoiceType::OptionSet { koha_default, .. } => {
             let labels: Vec<_> = koha_default.iter().map(|name| label(name)).collect();
             labels.join(", ")

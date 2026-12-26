@@ -1782,6 +1782,19 @@ pub(crate) fn add_receipt_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &RECEIPT_COLUMNS)
 }
 
+/// Migration 422: adds the computers of the library that read the pages only for who signed in
+/// (docs/specs/opac/restricted-pages.md, item 7), empty at first.
+pub(crate) fn add_library_networks_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "library_networks",
+            "ALTER TABLE opac_account_settings ADD COLUMN library_networks TEXT",
+        )],
+    )
+}
+
 /// Migration 406: what patrons type to sign in on the OPAC, empty at first
 /// (docs/specs/opac/patron-account.md, item 5a).
 pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {

@@ -2713,7 +2713,7 @@ fn content_routes() -> Router<AppState> {
         .route("/page/{address}", get(contents_shown::opac_page))
         .route("/cgi-bin/koha/opac-page.pl", get(contents_shown::koha_page))
         .route(
-            "/cgi-bin/koha/opac-restrictedpage.pl",
+            opac_closed::KOHA_RESTRICTED_PAGE,
             get(contents_shown::koha_restricted_page),
         )
         .route("/cgi-bin/koha/opac-main.pl", get(contents_shown::koha_news))

@@ -1286,7 +1286,6 @@
     a key in the file, nothing of them comes in the switch from Koha, and they
     have no preview, since no record or patron on file changes. Their effect is
     in [course reserves](../circulation/course-reserves.md), item 26c.
-
 102. **Whose rules charge a lost Item and give the charge back, in the same
     group** (evolution roadmap item `R-03`, fourth part). Migration 420 adds
     two columns to `circulation_settings`, empty at first:
@@ -1295,6 +1294,16 @@
     `RefundLostOnReturnControl`, the branch where it is found). They have no
     key in the file, and are saved by the switch from Koha. Their effect is in
     [which branch supplies the rule](../circulation/branch-rules.md), item 9.
+103. **The computers of the library, in the group "OPAC"** (evolution roadmap
+    item `W4-18`, group 1). Migration 422 adds one column to
+    `opac_account_settings`, empty at first: `opac.portal.library_networks`
+    (Koha: `RestrictedPageLocalIPs`, none), of the permission system. It is
+    the first choice of type `text`: a text with a `format`, which says how it
+    is read and is written back in one way. The only format is `networks`, the
+    addresses of a branch's network. The page shows one field with how to fill
+    it, refuses a text that cannot be read, and keeps what was typed. Its
+    effect is in [restricted pages](../opac/restricted-pages.md), items 7 to
+    9.
 
 ## 2. Koha origins
 

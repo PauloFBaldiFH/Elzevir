@@ -34,7 +34,7 @@ pub(crate) fn library(lang: &str) -> Language {
 /// is the library's day, which decides the blocks Koha shows. `preferences` is what Koha's
 /// preferences say, when they were read: the text of a search that found nothing
 /// (docs/specs/opac/searches-without-result.md, item 26) and the page only for who signed in
-/// (docs/specs/opac/restricted-pages.md, item 7).
+/// (docs/specs/opac/restricted-pages.md, item 10).
 pub(crate) fn migrate(
     store: &ElzevirStore,
     plan: &KohaPlan,

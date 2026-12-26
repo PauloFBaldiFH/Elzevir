@@ -251,6 +251,8 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
             ChoiceValue::WholeNumber(number) => number.to_string(),
             ChoiceValue::OptionSet(set) if set.names().is_empty() => "none".to_owned(),
             ChoiceValue::OptionSet(set) => set.names().join(", "),
+            ChoiceValue::Text(text) if text.is_empty() => "none".to_owned(),
+            ChoiceValue::Text(text) => text.clone(),
         };
         text.push_str("policy choices: ");
         text.push_str(info.key);

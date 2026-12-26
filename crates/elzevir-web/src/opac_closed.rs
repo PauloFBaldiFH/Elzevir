@@ -2,10 +2,13 @@
 //! The catalog only for who signed in, and the OPAC without patron accounts
 //! (docs/specs/opac/closed-catalog.md).
 
-use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use std::net::SocketAddr;
+
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use elzevir_domain::opac_policy::LibraryNetworks;
 use elzevir_web_templates::{NotOffered, OpacNotOffered, PortalOffers};
 
 use crate::patron_login::{current_patron, no_store, sign_in_then};
@@ -160,9 +163,15 @@ fn keep_from_others(mut response: Response) -> Response {
 /// OPAC does not have. A choice that cannot be read lets nobody into the catalog.
 ///
 /// Koha: `C4::Auth::get_template_and_user`, with `authnotrequired` from `OpacPublic`
-pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
+pub(crate) async fn gate(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    // Only the gate says who is in the library.
+    request.headers_mut().remove(IN_LIBRARY);
     let path = request.uri().path();
-    if within(path, &["/static", "/media"]) {
+    if within(path, &["/static"]) {
         return next.run(request).await;
     }
     let policy = match crate::policy_in_force::read_opac(&state).await {
@@ -180,6 +189,15 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
         reading_list_instructors: policy.reading_list_instructors().value,
     };
     state.inner.i18n.set_portal(offers);
+    let in_library = comes_from(&policy.library_networks().value, &request);
+    if in_library {
+        let mark = HeaderValue::from_static("1");
+        request.headers_mut().insert(IN_LIBRARY, mark);
+    }
+    let path = request.uri().path();
+    if within(path, &["/media"]) {
+        return next.run(request).await;
+    }
     if !offers.accounts && within(path, &ACCOUNTS) {
         return no_accounts(&state, path);
     }
@@ -193,10 +211,49 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
     if open || within(path, &OPEN) || is_policy(&state, path) {
         return next.run(request).await;
     }
-    if signed_in(&state, request.headers(), path) {
+    // The page only for who signed in is read there too; any other page is still closed,
+    // which the page itself answers.
+    let restricted = in_library && within(path, &["/page", KOHA_RESTRICTED_PAGE]);
+    if restricted || signed_in(&state, request.headers(), path) {
         return keep_from_others(next.run(request).await);
     }
     refused(&request)
+}
+
+/// Marks, inside the server only, a request from a computer of the library.
+const IN_LIBRARY: HeaderName = HeaderName::from_static("x-elzevir-in-library");
+
+/// Koha's address of its page for who signed in or is in the library.
+pub(crate) const KOHA_RESTRICTED_PAGE: &str = "/cgi-bin/koha/opac-restrictedpage.pl";
+
+/// Whether this request comes from a computer of the library
+/// (docs/specs/opac/restricted-pages.md, item 7).
+pub(crate) fn in_library(headers: &HeaderMap) -> bool {
+    headers.contains_key(IN_LIBRARY)
+}
+
+/// Whether the catalog is closed to this reader: only for who signed in, and nobody did.
+pub(crate) fn closed_to(state: &AppState, headers: &HeaderMap) -> bool {
+    !state.inner.i18n.portal().public_catalog && !signed_in(state, headers, "/")
+}
+
+/// Whether the computer that sent `request` is on one of `networks`. Behind another server
+/// that passes the visits on, the address is that server's and not the visitor's, so nobody
+/// is taken for being in the library (item 10).
+///
+/// Koha: `opac/opac-restrictedpage.pl`, which compares `REMOTE_ADDR`
+fn comes_from(networks: &LibraryNetworks, request: &Request) -> bool {
+    let headers = request.headers();
+    let passed_on = [header::FORWARDED, header::VIA]
+        .iter()
+        .any(|name| headers.contains_key(name))
+        || headers.contains_key("x-forwarded-for")
+        || headers.contains_key("x-real-ip");
+    !passed_on
+        && request
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .is_some_and(|peer| networks.has(peer.0.ip()))
 }
 
 impl AppState {

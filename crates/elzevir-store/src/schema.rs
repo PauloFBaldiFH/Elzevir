@@ -1640,6 +1640,9 @@ const MIGRATIONS: &[&str] = &[
     // 421: the cancelled and wrong ISBNs and ISSNs of the stored source records, as statements
     // (cancelled-numbers.md, item 4), by `backfill_from_source`.
     "SELECT 1;",
+    // 422: the computers of the library that read them without signing in (item 9 of the
+    // same), a column added by `circulation_columns::add_library_networks_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1986,6 +1989,9 @@ const RESTRICTED_PAGES_VERSION: i64 = 418;
 const READING_LISTS_VERSION: i64 = 419;
 /// The migration that reads the cancelled and wrong numbers (W4-12).
 const CANCELLED_VERSION: i64 = 421;
+/// The migration that adds the computers of the library that read those pages.
+const LIBRARY_NETWORKS_VERSION: i64 = 422;
+
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2480,6 +2486,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == RESTRICTED_PAGES_VERSION {
         crate::contents::add_restricted_column(connection)?;
+    }
+    if version == LIBRARY_NETWORKS_VERSION {
+        crate::circulation_columns::add_library_networks_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }
