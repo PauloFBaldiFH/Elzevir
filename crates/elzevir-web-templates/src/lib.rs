@@ -16,12 +16,14 @@ mod report_kept;
 mod report_run;
 mod report_schedules;
 mod report_statement;
+mod search_feed;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
 pub use opac_discharges::{
     DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
 };
+pub use search_feed::{FeedItem, SearchFeed};
 pub use staff_discharge_class::{
     DischargeClassLine, DischargeClassPatron, DischargeClassPreview, DischargeClassStatement,
     StaffDischargeClass, StaffDischargeClassNew,
@@ -1609,6 +1611,14 @@ impl OpacResults<'_> {
         // An order alone lists the catalog (page-builder.md, item 33): results without
         // words or chips are such a listing.
         !self.query.is_empty() || !self.chips.is_empty() || self.total > 0
+    }
+
+    /// The address of the search as a feed (docs/specs/opac/search-feed.md, item 1); a
+    /// browse of headings has none.
+    #[must_use]
+    pub fn feed(&self) -> Option<String> {
+        (self.searched() && self.headings.is_none())
+            .then(|| SearchFeed::address_of(&self.page_base))
     }
 
     /// How many records matched, as a sentence.

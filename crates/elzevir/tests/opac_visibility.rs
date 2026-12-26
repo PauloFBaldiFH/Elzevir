@@ -501,3 +501,47 @@ fn a_copy_a_rule_hides_is_found_and_counted_by_the_staff_alone() {
         assert_eq!(counted(scope).0, staff_before.0);
     }
 }
+
+/// docs/specs/opac/search-feed.md, items 1, 2, 3 and 5.
+#[test]
+fn a_search_is_followed_as_a_feed_that_leaves_out_what_the_public_does_not_see() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let index = following(&store);
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    let app = app(&store, &index);
+    let hidden = yearbook(&index);
+    let asked = "/search/rss?q=anuario%20estatistico";
+    let feed = |uri: &str| {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let request = Request::get(uri).header("host", "biblioteca.example");
+            let answer = (app.clone())
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(answer.status(), StatusCode::OK);
+            let kind = answer.headers()["content-type"].to_str().unwrap();
+            assert!(kind.starts_with("application/rss+xml"), "{kind}");
+            let bytes = answer.into_body().collect().await.unwrap().to_bytes();
+            String::from_utf8(bytes.to_vec()).unwrap()
+        })
+    };
+    let (_, page) = get(&app, "/search?q=anuario+estatistico");
+    assert!(page.contains(&format!("href=\"{asked}\"")), "{page}");
+    let record = format!("https://biblioteca.example/record/{}</guid>", hidden.0);
+    let found = feed(asked);
+    assert!(found.contains(&record), "{found}");
+    assert!(found.contains(": anuario estatistico</title>"), "{found}");
+
+    let whole = feed("/search/rss");
+    assert_eq!(whole.matches("<item>").count(), 50);
+    assert!(whole.contains(": new titles</title>"), "{whole}");
+
+    set_hidden(&store, hidden, true);
+    assert_eq!(feed(asked).matches("<item>").count(), 0);
+    let (_, page) = get(&app, "/search?q=anuario+estatistico");
+    assert!(page.contains(&format!("href=\"{asked}\"")), "{page}");
+}

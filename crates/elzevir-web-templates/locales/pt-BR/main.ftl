@@ -809,6 +809,9 @@ opac-results-none-asked = Nada corresponde a esta busca.
 opac-results-pages = Páginas de resultados
 opac-results-previous = Anterior
 opac-results-next = Próxima
+opac-feed-description = Os títulos desta busca, os últimos catalogados primeiro.
+opac-feed-follow = Acompanhar esta busca (RSS)
+opac-feed-new-titles = { $name }: novos títulos
 
 ## Leitores (docs/specs/circulacao/leitores.md)
 patrons-title = Leitores
