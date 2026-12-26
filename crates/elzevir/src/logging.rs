@@ -183,6 +183,12 @@ pub(crate) fn sip2_message(instance: &str, terminal: &str, message: &str, outcom
     tracing::info!(target: TARGET, institution = "local", instance, event = "sip2.message", terminal, message, outcome, "SIP2 message");
 }
 
+/// Records a connection that did not become secure (docs/specs/circulation/sip2.md, item 43):
+/// the machine does not speak TLS, or refused the certificate.
+pub(crate) fn sip2_not_secure(instance: &str, problem: &std::io::Error) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "sip2.not_secure", %problem, "a SIP2 connection did not become secure and was closed");
+}
+
 /// Records an OAI-PMH request (docs/specs/opac/oai-pmh.md, item 19): no client address.
 pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     let verb = event.verb.unwrap_or_default();

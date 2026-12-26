@@ -140,6 +140,7 @@ mod server_config;
 mod service;
 mod shutdown;
 mod sip2_server;
+mod sip2_tls;
 mod source_directory;
 mod sru_config;
 mod starting_servers_cli;
