@@ -1,0 +1,2 @@
+<label>{{ t.get("reading-list-edition") }} <select name="edicao"><option value="">{{ t.get("reading-list-any") }}</option><option value="esta"{% if !typed.any_edition %} selected{% endif %}>{{ t.get("reading-list-this") }}</option></select></label>
+<label>{{ t.get("reading-list-kind") }} <select name="tipo"><option value="basic">{{ t.get("reading-list-basic") }}</option><option value="complementary"{% if typed.complementary %} selected{% endif %}>{{ t.get("reading-list-complementary") }}</option></select></label>

@@ -7,6 +7,7 @@ use elzevir_app::courses::{
     MAX_PLACES, Offering, OfferingDetails,
 };
 use elzevir_app::items::{GridItem, ItemCourse};
+use elzevir_app::reading_lists::{ListChange, MAX_ENTRIES, Wanted};
 use elzevir_domain::course_rule::{ChangedValue, CourseChange, CourseDays};
 use elzevir_web_templates::{I18n, Notice};
 use jiff::civil::Date;
@@ -102,6 +103,19 @@ pub(super) fn said(t: &I18n, refusal: &CourseRefusal) -> Notice {
             &[("item", item), ("value", &value(t, *which)), ("home", home)],
         ),
         CourseRefusal::KeptApart(item) => t.get_with("courses-refused-kept-apart", "item", item),
+        CourseRefusal::BadTitle => t.get("reading-list-refused-title"),
+        CourseRefusal::NotInCatalog(typed) => {
+            t.get_with("reading-list-refused-not-found", "typed", typed)
+        }
+        CourseRefusal::SeveralRecords(typed) => {
+            t.get_with("reading-list-refused-several", "typed", typed)
+        }
+        CourseRefusal::AlreadyInList(title) => {
+            t.get_with("reading-list-refused-already", "title", title)
+        }
+        CourseRefusal::FullList => most("reading-list-refused-full", MAX_ENTRIES),
+        CourseRefusal::UnknownEntry => t.get("reading-list-refused-unknown"),
+        CourseRefusal::WhichEdition => t.get("reading-list-refused-which"),
         CourseRefusal::Disagrees(conflict) => t.get_texts(
             "courses-refused-disagrees",
             &[
@@ -207,6 +221,33 @@ pub(crate) fn logged(t: &I18n, command: &CourseCommand, course: Option<&str>) ->
             "trail-courses-taken-out",
             &[("item", &item.0.to_string()), ("course", &course)],
         ),
+        CourseCommand::List { change, .. } => listed(t, change, &course),
+    }
+}
+
+/// What was done to a reading list, for the History.
+fn listed(t: &I18n, change: &ListChange, course: &str) -> String {
+    let of = |key: &str, entry: i64| {
+        t.get_texts(key, &[("entry", &entry.to_string()), ("course", course)])
+    };
+    match change {
+        ListChange::Add { wanted, .. } => {
+            let title = match wanted {
+                Wanted::Typed { typed: title, .. } | Wanted::Text(title) => title.trim().to_owned(),
+                Wanted::Record { instance, .. } => t.get_with(
+                    "trail-courses-list-record",
+                    "number",
+                    &instance.0.to_string(),
+                ),
+            };
+            let said = [("course", course), ("title", title.as_str())];
+            t.get_texts("trail-courses-list-added", &said)
+        }
+        ListChange::Change { entry, .. } | ListChange::AnyEdition { entry, .. } => {
+            of("trail-courses-list-changed", entry.0)
+        }
+        ListChange::Move { entry, .. } => of("trail-courses-list-moved", entry.0),
+        ListChange::Remove { entry } => of("trail-courses-list-removed", entry.0),
     }
 }
 

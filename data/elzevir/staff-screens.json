@@ -29,6 +29,8 @@
     { "route": "/equipe/circulacao/cursos/ofertas/{offering}", "hub": "circulation", "kind": "record", "from": "/equipe/circulacao/cursos", "access": "courses::opens", "name": "courses-period" },
     { "route": "/equipe/circulacao/cursos/ofertas/{offering}/editar", "hub": "circulation", "kind": "operation", "from": "/equipe/circulacao/cursos", "access": "courses::keeps", "name": "courses-period-edit" },
     { "route": "/equipe/circulacao/cursos/ofertas/{offering}/historico", "hub": "circulation", "kind": "record", "from": "/equipe/circulacao/cursos", "access": "courses::opens", "name": "trail-patron-title" },
+    { "route": "/equipe/circulacao/cursos/ofertas/{offering}/lista", "hub": "circulation", "kind": "record", "from": "/equipe/circulacao/cursos", "access": "courses::opens", "name": "reading-list-title" },
+    { "route": "/equipe/circulacao/cursos/registro/{instance}", "hub": "circulation", "kind": "operation", "from": "/equipe/acervo", "access": "courses::keeps", "name": "reading-list-choose" },
     { "route": "/equipe/circulacao/offline", "patron_data": true, "hub": "circulation", "kind": "worklist", "access": "offline::sends", "name": "offline-title", "words": ["offline", "koc", "outage", "connection", "file", "conexão", "queda", "arquivo", "planilha"] },
     { "route": "/equipe/circulacao/offline/conferir", "hub": "circulation", "kind": "operation", "from": "/equipe/circulacao/offline", "access": "offline::sends", "name": "offline-preview-title" },
     { "route": "/equipe/circulacao/offline/arquivos/{file}", "hub": "circulation", "kind": "record", "from": "/equipe/circulacao/offline", "access": "offline::sends", "name": "offline-files" },

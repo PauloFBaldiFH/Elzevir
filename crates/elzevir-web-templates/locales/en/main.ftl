@@ -6580,6 +6580,106 @@ courses-refused-unknown-value = { $value }: the one chosen is not in the library
 courses-refused-other-branch = { $item } belongs to { $home }, and the one chosen for "{ $value }" is of another branch. Choose one of { $home }.
 courses-refused-kept-apart = { $item } is of another branch, and in this library each person cares only for the Items of their own branch (Administration, Circulation policy). Ask somebody of that branch to set it aside.
 courses-refused-disagrees = { $item } is already aside for { $course } ({ $days }), which sets "{ $value }" to { $says }. On days they share, two courses cannot say different things. Choose the same, or change the days of one of them (Circulation, Courses).
+reading-list-title = Reading list
+reading-list-hint = The titles the course asks for, as patrons see them in the public catalog while the period is on.
+reading-list-go = Reading list
+reading-list-go-items = Items set aside
+reading-list-edition = Which edition
+reading-list-any = Any edition
+reading-list-this = Only this edition
+reading-list-kind = Kind
+reading-list-basic = Basic
+reading-list-complementary = Complementary
+reading-list-code = Barcode, ISBN or record number
+reading-list-add = Add
+reading-list-add-text = Add a title that is not in the catalog
+reading-list-text = Title, as the course writes it
+reading-list-text-hint = Author, title, edition, publisher and year, up to 1,000 characters. When the book arrives, use Change to tie it to its record.
+reading-list-none = No title yet.
+reading-list-asks = What it asks for
+reading-list-asks-any = { $editions ->
+    [one] Any edition: { $editions } edition here
+   *[other] Any edition: { $editions } editions here
+}
+reading-list-asks-this = This edition
+reading-list-asks-text = Not in the catalog
+reading-list-asks-gone = No longer in the catalog: its record was deleted
+reading-list-copies = { $count ->
+    [0] no Item
+    [one] { $count } Item
+   *[other] { $count } Items
+}
+reading-list-repeated = Twice in this list
+reading-list-up = Move up
+reading-list-down = Move down
+reading-list-change = Change
+reading-list-changing = Change { $title }
+reading-list-another = Another record: barcode, ISBN or number
+reading-list-another-hint = Leave it empty to keep the title as it is.
+reading-list-remove = Remove
+reading-list-missing = Add to the reading list
+reading-list-added = Added to the reading list.
+reading-list-saved = Saved.
+reading-list-moved = Moved.
+reading-list-removed = Removed from the reading list.
+reading-list-total = { $count ->
+    [0] No title
+    [one] { $count } title
+   *[other] { $count } titles
+}
+reading-list-choose = Add to a reading list
+reading-list-choose-hint = Only the periods that did not end are here.
+reading-list-choose-none = No course has a period that did not end. Add one under Circulation, Course reserves.
+reading-list-choose-period = Course and period
+reading-list-refused-title = A title has from 1 to 1,000 characters. Correct it and add it again.
+reading-list-refused-not-found = Nothing in the catalog has { $typed } as a barcode, an ISBN or a record number. Check it, or add the title by hand below.
+reading-list-refused-several = More than one record has the ISBN { $typed }. Scan the barcode of the right copy, type the number of its record, or choose any edition.
+reading-list-refused-already = { $title } is already in this reading list, asked for in the same way.
+reading-list-refused-full = { $count ->
+    [one] A reading list has at most { $count } title, and this one is full. Remove one first.
+   *[other] A reading list has at most { $count } titles, and this one is full. Remove one first.
+}
+reading-list-refused-unknown = This title is not in the reading list any more. Nothing was changed.
+reading-list-refused-which = The library has several editions of it, and nothing says which one the course asks for. Type the barcode or the ISBN of that edition.
+trail-courses-list-added = Added to the reading list of { $course }: { $title }
+trail-courses-list-changed = Title number { $entry } of the reading list of { $course } changed
+trail-courses-list-moved = Title number { $entry } of the reading list of { $course } moved
+trail-courses-list-removed = Title number { $entry } removed from the reading list of { $course }
+trail-courses-list-record = record number { $number }
+opac-reading-lists = Reading lists
+opac-reading-lists-hint = What each course asks its students to read, with what the library has of it now.
+opac-reading-lists-search = Search by course, teacher, department or term
+opac-reading-lists-search-plain = Search by course, department or term
+opac-reading-lists-button = Search
+opac-reading-lists-total = { $count ->
+    [0] No reading list
+    [one] { $count } reading list
+   *[other] { $count } reading lists
+}
+opac-reading-lists-none = No reading list has these words.
+opac-reading-lists-empty = No course has a reading list now.
+opac-reading-lists-pages = Pages of the reading lists
+opac-reading-lists-all = All reading lists
+opac-reading-list-teachers = Teachers: { $names }
+opac-reading-list-starts = Starts on { $date }
+opac-reading-list-until = Until { $date }
+opac-reading-list-basic = Basic reading
+opac-reading-list-complementary = Complementary reading
+opac-reading-list-any = Any edition serves
+opac-reading-list-not-here = Not in the catalog. Ask the library about it.
+opac-reading-list-more = { $count ->
+    [one] See { $count } more edition
+   *[other] See { $count } more editions
+}
+opac-reading-list-pages = Pages of the reading list
+opac-record-reading-lists = In the reading list of
+choice-group-reading-lists = Reading lists
+choice-public-reading-lists = May anyone see the reading lists of the courses, without signing in?
+choice-public-reading-lists-search = opac, reading list, course, syllabus, public, sign in, university, school, course reserves, UseCourseReserves
+choice-public-reading-lists-no-origin = Koha has no preference for this: anyone sees them there.
+choice-reading-list-instructors = Do the reading lists say who teaches the course?
+choice-reading-list-instructors-search = opac, reading list, course, teacher, instructor, professor, name, privacy
+choice-reading-list-instructors-no-origin = Koha has no preference for this: the names always show there.
 cash-refused-amount = Write an amount, such as 20.00.
 cash-refused-below-zero = The amount cannot be below zero.
 cash-refused-not-positive = Write an amount above zero.

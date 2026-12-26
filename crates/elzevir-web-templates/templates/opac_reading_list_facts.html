@@ -1,0 +1,2 @@
+{# What is said of a reading list below its name. #}
+{% if !list.department.is_empty() %}<div class="muted">{{ list.department }}</div>{% endif %}{% if !list.teachers.is_empty() %}<div class="muted">{{ list.teachers }}</div>{% endif %}{% if !list.when.is_empty() %}<div class="muted">{{ list.when }}</div>{% endif %}

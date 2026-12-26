@@ -34,11 +34,20 @@ pub(super) fn works(tx: &WriteTx<'_>, merge: &Merge) -> Checked<CatalogOutput> {
         related,
         named,
         lists,
+        reading_entries,
         ..
     } = manifest;
     close(tx, merge.batch)?;
     let restored = bring_back(tx, merge.deletion)?;
     let mut unfit = restored.unfit.clone();
+    for entry in reading_entries {
+        connection
+            .execute_cached(
+                "UPDATE course_entries SET work_id = ?2 WHERE id = ?3 AND work_id = ?1",
+                params![kept.0, absorbed.0, entry],
+            )
+            .map_err(StoreError::from)?;
+    }
     for instance in instances {
         connection
             .execute_cached(

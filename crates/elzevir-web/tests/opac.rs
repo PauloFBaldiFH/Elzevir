@@ -154,7 +154,11 @@ fn app(catalog: Arc<Catalog>, hits: Vec<SearchHit>) -> Router {
 }
 
 fn app_with(catalog: Arc<Catalog>, hits: Vec<SearchHit>, families: Vec<Family>) -> Router {
-    router(AppState::new(
+    router(state_with(catalog, hits, families))
+}
+
+fn state_with(catalog: Arc<Catalog>, hits: Vec<SearchHit>, families: Vec<Family>) -> AppState {
+    AppState::new(
         Arc::new(NoStaff),
         Arc::new(NoCounters),
         OpacPorts {
@@ -174,7 +178,7 @@ fn app_with(catalog: Arc<Catalog>, hits: Vec<SearchHit>, families: Vec<Family>) 
         },
         I18n::english().unwrap(),
         WebConfig::default(),
-    ))
+    )
 }
 
 fn catalog() -> Catalog {
@@ -677,7 +681,11 @@ async fn checked(app: &Router, uri: &str, path: &str) -> (StatusCode, serde_json
 
 #[tokio::test]
 async fn the_api_publishes_its_contract() {
-    let app = app(Arc::new(catalog()), Vec::new());
+    let state = state_with(Arc::new(catalog()), Vec::new(), Vec::new());
+    // A module that is off has no routes, so the one with operations of the API is on.
+    let switches = state.module_switches();
+    switches.set(elzevir_data::module::Module::CourseReserves, true);
+    let app = router(state);
     let (status, content_type, document) = call(&app, "GET", "/api/v1/openapi.json").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
@@ -692,10 +700,12 @@ async fn the_api_publishes_its_contract() {
             let uri = path.replace("{id}", "1").replace("{item}", "1");
             let (status, _, body) = call(&app, &method.to_uppercase(), &uri).await;
             assert_ne!(status, StatusCode::METHOD_NOT_ALLOWED, "{method} {uri}");
-            // This server has no patrons and no reports, so there a route may find nothing.
+            // This server has no patrons, no reports and no courses, so there a route may find
+            // nothing.
             assert!(
                 status != StatusCode::NOT_FOUND
                     || path.contains("/patron/")
+                    || path.starts_with("/api/v1/reading-lists")
                     || path == "/api/v1/reports/{id}",
                 "{method} {uri}: {body}"
             );

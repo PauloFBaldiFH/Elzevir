@@ -692,11 +692,8 @@ pub(crate) async fn catalog(
         can_subscribe: state.subscriptions.is_some()
             && session.identity.can(Permission::CreateSubscriptions),
         title_holding,
-        list_adding: if crate::library_lists::keeps_library_lists(&state, &session) {
-            ListAdding::Offered
-        } else {
-            ListAdding::Hidden
-        },
+        list_adding: adding(crate::library_lists::keeps_library_lists(&state, &session)),
+        reading_lists: adding(crate::courses::keeps(&state, &session)),
         photo_subjects: if crate::capture_station::suggests_subjects(&state, &session) {
             PhotoSubjects::Offered
         } else {
@@ -718,6 +715,15 @@ pub(crate) async fn catalog(
         lone: decor.lone.map(|found| crate::lone_works::line(t, found)),
     };
     respond(&page, rows_only)
+}
+
+/// Offers adding to lists only to who keeps them.
+const fn adding(keeps: bool) -> ListAdding {
+    if keeps {
+        ListAdding::Offered
+    } else {
+        ListAdding::Hidden
+    }
 }
 
 /// What the listing shows of the page read.

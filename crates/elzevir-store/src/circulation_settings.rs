@@ -146,6 +146,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PasswordChange => "password_change",
         ChoiceKey::Maintenance => "maintenance",
         ChoiceKey::PublicCatalog => "public_catalog",
+        ChoiceKey::PublicReadingLists => "public_reading_lists",
+        ChoiceKey::ReadingListInstructors => "reading_list_instructors",
         ChoiceKey::PatronAccounts => "patron_accounts",
         ChoiceKey::Renewals => "renewals",
         ChoiceKey::HoldRequests => "hold_requests",

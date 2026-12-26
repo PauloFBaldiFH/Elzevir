@@ -2,16 +2,18 @@
 //! The Items aside for a period, set aside by their barcode
 //! (docs/specs/circulation/course-reserves.md, items 15, 16 and 21).
 
+use std::collections::HashSet;
+
 use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{CodeLists, Place};
-use elzevir_app::courses::{
-    CourseCommand, CourseError, CourseOutput, ITEMS_PAGE_SIZE, ItemAside, Offering,
-};
+use elzevir_app::courses::{CourseCommand, CourseError, ITEMS_PAGE_SIZE, ItemAside, Offering};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::{BranchId, CollectionId, ItemId, PolicyId, SublocationId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId,
+};
 use elzevir_domain::course_rule::{CourseChange, OfferingId};
 use elzevir_web_templates::{
     AsideRow, CashFact, ChangingItem, CourseChoice, CourseChoices, I18n, Notice, OfferingPage,
@@ -136,6 +138,29 @@ async fn read(port: &Port, id: OfferingId, offset: usize) -> Result<Read, Box<Re
     there(read.await)
 }
 
+/// The records the reading list of the period asks for, for who keeps it. None for the
+/// others, and when it cannot be read: the page is about the Items.
+async fn listed(
+    state: &AppState,
+    session: &ActiveSession,
+    offering: OfferingId,
+) -> Option<HashSet<InstanceId>> {
+    let lists = state.modules.reading_lists().cloned()?;
+    if !keeps(state, session) {
+        return None;
+    }
+    let entries = tokio::task::spawn_blocking(move || lists.entries(offering))
+        .await
+        .ok()?
+        .ok()?;
+    Some(
+        entries
+            .into_iter()
+            .flat_map(|entry| entry.editions)
+            .collect(),
+    )
+}
+
 async fn page(
     state: &AppState,
     (session, port): (&ActiveSession, &Port),
@@ -153,6 +178,7 @@ async fn page(
     let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let listed = listed(state, session, id).await;
     let t = &state.inner.i18n;
     let sets_aside = session.identity.can(Permission::CourseItemsAdd);
     let refused = notice.as_ref().is_some_and(|notice| notice.refused);
@@ -186,7 +212,13 @@ async fn page(
         rows: items
             .items
             .iter()
-            .map(|one| row(t, &codes, one, (&url, page)))
+            .map(|one| AsideRow {
+                unlisted: listed
+                    .as_ref()
+                    .filter(|listed| !listed.contains(&one.instance))
+                    .map(|_| one.instance.0),
+                ..row(t, &codes, one, (&url, page))
+            })
             .collect(),
         page,
         previous,
@@ -264,6 +296,7 @@ fn row(t: &I18n, codes: &CodeLists, one: &ItemAside, (url, page): (&str, usize))
         branch: codes.branch(BranchId(one.home.0)).to_owned(),
         changes,
         edit: format!("{url}?pagina={page}&exemplar={}", one.item.0),
+        unlisted: None,
     }
 }
 
@@ -345,9 +378,7 @@ pub(super) async fn act(
     let changes_rule = matches!(command, CourseCommand::ChangeRule { .. });
     let actor = session.identity.id;
     match with(&port, move |port| port.change_course(actor, command)).await {
-        Ok(CourseOutput::Item(..) | CourseOutput::Course(_) | CourseOutput::Offering(..)) => {
-            go(&state, (&headers, &session), &done.1, ok(done.0))
-        }
+        Ok(_) => go(&state, (&headers, &session), &done.1, ok(done.0)),
         Err(CourseError::Refused(refusal)) => {
             let notice = said(t, &refusal);
             if is_gone(&refusal) {

@@ -84,7 +84,8 @@
       "starts_on": false,
       "hub": null,
       "sources": [
-        "courses/"
+        "courses/",
+        "api/reading_lists.rs"
       ],
       "routes": [
         "/equipe/circulacao/cursos",
@@ -94,12 +95,18 @@
         "/equipe/circulacao/cursos/{course}/ofertas/nova",
         "/equipe/circulacao/cursos/ofertas/{offering}",
         "/equipe/circulacao/cursos/ofertas/{offering}/editar",
-        "/equipe/circulacao/cursos/ofertas/{offering}/historico"
+        "/equipe/circulacao/cursos/ofertas/{offering}/historico",
+        "/equipe/circulacao/cursos/ofertas/{offering}/lista",
+        "/equipe/circulacao/cursos/registro/{instance}",
+        "/bibliografias",
+        "/bibliografias/{offering}",
+        "/api/v1/reading-lists",
+        "/api/v1/reading-lists/{id}"
       ],
       "commands": [
         "courses."
       ],
-      "choices": [],
+      "choices": ["opac.reading_lists."],
       "permissions": [
         "course_items_add",
         "course_items_remove",

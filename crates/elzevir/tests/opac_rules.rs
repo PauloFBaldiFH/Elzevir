@@ -217,6 +217,23 @@ fn library(data: &Path) {
         published: true,
     });
     store.shutdown().unwrap();
+    // A course that asks for both, in the edition and in any edition; the record nobody
+    // sees goes by the name the course gives it.
+    let database = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "INSERT INTO module_settings (module, is_on, row_version)
+                 VALUES ('course_reserves', 1, 1)
+                 ON CONFLICT (module) DO UPDATE SET is_on = 1;
+             INSERT INTO courses (id, name) VALUES (1, 'Leituras fictícias');
+             INSERT INTO course_offerings (id, course_id, first_day) VALUES (1, 1, '2026-01-01');
+             INSERT INTO course_entries
+                 (offering_id, position, instance_id, work_id, title, had_record)
+                 SELECT 1, 2 * id, id, NULL, 'Pedido ' || id, 1 FROM instances
+                 UNION ALL
+                 SELECT 1, 2 * id + 1, NULL, work_id, 'Qualquer ' || id, 1 FROM instances;",
+        )
+        .unwrap();
 }
 
 /// Every public address, for each of the two records, asked in each way the public asks.

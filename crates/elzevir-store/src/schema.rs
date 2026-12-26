@@ -1630,6 +1630,9 @@ const MIGRATIONS: &[&str] = &[
     // 418: the pages only for who signed in (docs/specs/opac/restricted-pages.md, item 1), a
     // column added by `contents::add_restricted_column`.
     "",
+    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25); who sees them is two columns
+    // that `circulation_columns::add_reading_list_columns` adds when missing.
+    include_str!("reading_lists.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1970,6 +1973,8 @@ const PICKUP_CHOICE_VERSION: i64 = 416;
 /// The migration that adds the pages only for who signed in.
 const RESTRICTED_PAGES_VERSION: i64 = 418;
 
+/// The migration of the reading lists (W6-01).
+const READING_LISTS_VERSION: i64 = 419;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2507,6 +2512,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == COURSES_VERSION {
         crate::courses::add_columns(connection)?;
+    }
+    if version == READING_LISTS_VERSION {
+        crate::circulation_columns::add_reading_list_columns(connection)?;
     }
     Ok(())
 }

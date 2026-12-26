@@ -3,6 +3,8 @@
 //! (docs/specs/circulation/course-reserves.md, items 11 to 24; evolution roadmap item W6-01).
 //! Every course, person and Item is fictional.
 
+mod lists;
+
 use std::path::Path;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};

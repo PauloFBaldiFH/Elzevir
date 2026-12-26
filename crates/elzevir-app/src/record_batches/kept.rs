@@ -64,6 +64,7 @@ fn only_work(property: Option<BatchProperty>, mut work: WorkImage) -> WorkImage 
         relations: work.relations,
         description: only_described(property, work.description),
         saved_lists: Vec::new(),
+        reading_entries: Vec::new(),
     }
 }
 
@@ -90,6 +91,7 @@ fn only_instance(property: Option<BatchProperty>, instance: InstanceImage) -> In
         cover_search: None,
         lists: Vec::new(),
         suggestions: Vec::new(),
+        reading_entries: Vec::new(),
         ..instance
     }
 }

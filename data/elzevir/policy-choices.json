@@ -2669,6 +2669,38 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.reading_lists.public_reading_lists",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-public-reading-lists-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-reading-lists",
+      "question": "choice-public-reading-lists",
+      "search_words": "choice-public-reading-lists-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.reading_lists.reading_list_instructors",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-reading-list-instructors-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-reading-lists",
+      "question": "choice-reading-list-instructors",
+      "search_words": "choice-reading-list-instructors-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "staff.accounts.protect_system_accounts",
       "type": "boolean",
       "koha_default": true,
