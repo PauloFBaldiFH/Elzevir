@@ -4864,6 +4864,44 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
+/// `staff.catalog.part_order`.
+const PART_ORDER: ChoiceInfo = ChoiceInfo {
+    key: "staff.catalog.part_order",
+    domain: ChoiceDomain::Staff,
+    column: "part_order",
+    value: ChoiceType::Options {
+        values: &[
+            "title",
+            "title-desc",
+            "place",
+            "place-desc",
+            "author",
+            "author-desc",
+            "date",
+            "date-asc",
+            "call-number",
+            "call-number-desc",
+            "acquired",
+            "acquired-desc",
+            "newest",
+            "oldest",
+        ],
+        koha_default: "title",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ComponentSortField", "ComponentSortOrder"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-catalog",
+    question: "choice-part-order",
+    search_words: "choice-part-order-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Catalog],
+};
+
 /// `staff.catalog.staff_search_order`.
 const STAFF_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
     key: "staff.catalog.staff_search_order",
@@ -5440,6 +5478,8 @@ pub enum ChoiceKey {
     TransfersNeedEveryBranch,
     /// `staff.accounts.wrong_passwords_before_wait`.
     WrongPasswordsBeforeWait,
+    /// `staff.catalog.part_order`.
+    PartOrder,
     /// `staff.catalog.staff_search_order`.
     StaffSearchOrder,
     /// `staff.interface.desk_sounds`.
@@ -5458,7 +5498,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 211] = [
+    pub const ALL: [Self; 212] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5663,6 +5703,7 @@ impl ChoiceKey {
         Self::SessionMinutes,
         Self::TransfersNeedEveryBranch,
         Self::WrongPasswordsBeforeWait,
+        Self::PartOrder,
         Self::StaffSearchOrder,
         Self::DeskSounds,
         Self::FirstWeekday,
@@ -5883,6 +5924,7 @@ impl ChoiceKey {
             Self::SessionMinutes => &SESSION_MINUTES,
             Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
+            Self::PartOrder => &PART_ORDER,
             Self::StaffSearchOrder => &STAFF_SEARCH_ORDER,
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,

@@ -101,6 +101,7 @@ impl HostReader for Hosts {
             host: linked(20, "Livro 002", None),
             total: 302,
             hidden: 1,
+            order: elzevir_domain::part_order::PartOrder::Title,
             parts: vec![
                 PartEntry {
                     part: linked(10, "Dom Casmurro", None),

@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
+use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::statement::{Resource, Statement, Value};
 
 use crate::catalog::CatalogReadError;
@@ -82,7 +83,7 @@ pub struct PartEntry {
     pub place: Option<String>,
 }
 
-/// A host and its parts by title (item 20).
+/// A host and its parts in the library's order (items 20 and 20a).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostParts {
     /// The host.
@@ -91,7 +92,9 @@ pub struct HostParts {
     pub total: usize,
     /// How many of them are hidden from the OPAC, listed or not.
     pub hidden: usize,
-    /// Up to [`MAX_SHOWN_PARTS`] of them, by title as the listing sorts titles.
+    /// The order they are listed in.
+    pub order: PartOrder,
+    /// Up to [`MAX_SHOWN_PARTS`] of them, in that order.
     pub parts: Vec<PartEntry>,
 }
 

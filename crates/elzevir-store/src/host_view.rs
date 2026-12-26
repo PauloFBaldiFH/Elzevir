@@ -9,7 +9,12 @@ use elzevir_app::host_view::{
     EntryText, HostEntry, HostParts, HostReader, InstanceHosts, LinkedInstance, MAX_SHOWN_PARTS,
     PartEntry, ShownHost, host_entries, part_entries,
 };
+use elzevir_app::listing::sort_key;
+use elzevir_app::search::{acquisition_day, year_of};
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
+use elzevir_domain::inventory::shelf_key;
+use elzevir_domain::part_order::{OrderedPart, PartOrder, place_key};
+use elzevir_domain::staff_policy::StaffPolicy;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -101,7 +106,7 @@ pub(crate) fn hosts(c: &Connection, instance: InstanceId) -> Result<InstanceHost
     })
 }
 
-/// The parts of `host` by title, with their places (item 20).
+/// The parts of `host` in the library's order, with their places (items 20 and 20a).
 fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreError> {
     let Some(shown) = linked(c, host)? else {
         return Ok(None);
@@ -129,23 +134,22 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
         let own = host_entries(&statements(c, InstanceId(part))?);
         places.insert(part, place_of(&own, entry));
     }
-    let mut titled: Vec<(String, i64)> = Vec::with_capacity(places.len());
     let mut hidden = 0;
     for &part in places.keys() {
         let opac_hidden: bool = c
             .prepare_cached("SELECT EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = ?1)")?
             .query_row(params![part], |row| row.get(0))?;
         hidden += usize::from(opac_hidden);
-        titled.push((instance_key(c, InstanceId(part))?, part));
     }
-    titled.sort_unstable();
-    let total = titled.len();
+    let total = places.len();
+    let order = chosen_order(c)?;
+    let arranged = arranged(c, order, &places)?;
     let mut parts = Vec::new();
-    for (_, part) in titled.into_iter().take(MAX_SHOWN_PARTS) {
-        if let Some(linked) = linked(c, InstanceId(part))? {
+    for part in arranged.into_iter().take(MAX_SHOWN_PARTS) {
+        if let Some(linked) = linked(c, part)? {
             parts.push(PartEntry {
                 part: linked,
-                place: places.remove(&part).flatten(),
+                place: places.remove(&part.0).flatten(),
             });
         }
     }
@@ -153,25 +157,107 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
         host: shown,
         total,
         hidden,
+        order,
         parts,
     }))
 }
 
-/// The parts of `host` by title, as [`parts`] orders them, for the list of cords
+/// The parts of `host` as [`parts`] orders them, for the list of cords
 /// (docs/specs/catalog/cord-list.md, item 2).
-pub(crate) fn parts_by_title(
+pub(crate) fn parts_in_order(
     c: &Connection,
     host: InstanceId,
 ) -> Result<Vec<InstanceId>, StoreError> {
-    let mut titled: Vec<(String, i64)> = Vec::new();
+    let order = chosen_order(c)?;
+    let mut places = BTreeMap::new();
     for part in part_ids(c, host)? {
-        titled.push((instance_key(c, InstanceId(part))?, part));
+        let place = match order {
+            PartOrder::Place | PartOrder::PlaceDesc => place_in(c, host, InstanceId(part))?,
+            _ => None,
+        };
+        places.insert(part, place);
     }
-    titled.sort_unstable();
-    Ok(titled
-        .into_iter()
-        .map(|(_, part)| InstanceId(part))
-        .collect())
+    arranged(c, order, &places)
+}
+
+/// The order the library chose for the parts of a host (item 20a).
+fn chosen_order(c: &Connection) -> Result<PartOrder, StoreError> {
+    let row = crate::policy::staff_row(c)?;
+    Ok(StaffPolicy::resolve(&row).part_order().value)
+}
+
+/// The parts of `places`, each with its place in the host, in `order`.
+fn arranged(
+    c: &Connection,
+    order: PartOrder,
+    places: &BTreeMap<i64, Option<String>>,
+) -> Result<Vec<InstanceId>, StoreError> {
+    let mut parts = Vec::with_capacity(places.len());
+    for (&part, place) in places {
+        let part = InstanceId(part);
+        parts.push(OrderedPart {
+            part,
+            title: instance_key(c, part)?,
+            key: part_key(c, order, part, place.as_deref())?,
+        });
+    }
+    order.arrange(&mut parts);
+    Ok(parts.into_iter().map(|part| part.part).collect())
+}
+
+/// What `order` compares `part` by, read as the search reads the same order
+/// (docs/specs/catalog/advanced-search.md, items 10 and 49).
+fn part_key(
+    c: &Connection,
+    order: PartOrder,
+    part: InstanceId,
+    place: Option<&str>,
+) -> Result<Option<String>, StoreError> {
+    let text = |sql: &str| {
+        c.prepare_cached(sql)?
+            .query_row(params![part.0], |row| row.get::<_, Option<String>>(0))
+            .optional()
+            .map(Option::flatten)
+    };
+    Ok(match order {
+        PartOrder::Title | PartOrder::TitleDesc | PartOrder::Newest | PartOrder::Oldest => None,
+        PartOrder::Place | PartOrder::PlaceDesc => place.and_then(place_key),
+        PartOrder::Author | PartOrder::AuthorDesc => text(
+            "SELECT agents.heading FROM instances
+             JOIN contributions ON contributions.work_id = instances.work_id
+             JOIN agents ON agents.id = contributions.agent_id
+             WHERE instances.id = ?1
+             ORDER BY contributions.is_primary DESC, contributions.position LIMIT 1",
+        )?
+        .map(|heading| sort_key(&heading))
+        .filter(|key| !key.is_empty()),
+        PartOrder::Date | PartOrder::DateAsc => {
+            text("SELECT date FROM instances WHERE id = ?1")?.and_then(|date| year_of(&date))
+        }
+        PartOrder::CallNumber | PartOrder::CallNumberDesc => text(
+            "SELECT call_number FROM items
+             WHERE instance_id = ?1 AND trim(coalesce(call_number, '')) <> ''
+             ORDER BY id LIMIT 1",
+        )?
+        .map(|call_number| shelf_key(&call_number)),
+        PartOrder::Acquired | PartOrder::AcquiredDesc => {
+            let days = c
+                .prepare_cached(
+                    "SELECT acquired_on FROM items
+                     WHERE instance_id = ?1 AND acquired_on IS NOT NULL",
+                )?
+                .query_map(params![part.0], |row| row.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            let days = days.iter().filter_map(|day| acquisition_day(day));
+            let day = if order == PartOrder::Acquired {
+                days.min()
+            } else {
+                days.max()
+            };
+            // A day is a `yyyymmdd` number, so its text sorts as the number.
+            day.map(|day| day.to_string())
+        }
+    })
 }
 
 /// The place of `part` in `host`: the one its own entry gives, else the one of the host's

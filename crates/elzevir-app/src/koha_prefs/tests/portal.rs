@@ -81,6 +81,34 @@ fn the_order_a_search_starts_in_reads_field_and_direction_together() {
 }
 
 #[test]
+fn the_order_of_parts_reads_field_and_direction_together() {
+    for (field, direction, order) in [
+        ("title", "asc", Some("title")),
+        ("title", "za", Some("title-desc")),
+        ("author", "az", Some("author")),
+        ("pubdate", "dsc", Some("date")),
+        ("call_number", "asc", Some("call-number")),
+        ("acqdate", "dsc", Some("acquired-desc")),
+        ("biblionumber", "asc", Some("oldest")),
+        ("biblionumber", "dsc", Some("newest")),
+        ("title", "sideways", None),
+    ] {
+        let config = prefs_config(&preferences(&[
+            ("ComponentSortField", field),
+            ("ComponentSortOrder", direction),
+        ]));
+        let saved = config.report.policy_choices.iter();
+        let found = saved
+            .filter(|(choice, _)| *choice == Choice(ChoiceKey::PartOrder))
+            .find_map(|(_, value)| match value {
+                ChoiceValue::Option(name) => Some(name.0),
+                _ => None,
+            });
+        assert_eq!(found, order, "{field} {direction}");
+    }
+}
+
+#[test]
 fn shared_lists_come_with_the_address_their_links_need() {
     let config = prefs_config(&preferences(&[
         ("OpacAllowSharingPrivateLists", "1"),

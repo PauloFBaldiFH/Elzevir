@@ -33,6 +33,7 @@ use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::patron_form::{FormField, FormFields};
@@ -993,6 +994,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::HidePatronContacts => boolean(policies.staff.hide_patron_contacts()),
         ChoiceKey::StaffSeeHistory => boolean(policies.staff.staff_see_history()),
+        ChoiceKey::PartOrder => named_by(policies.staff.part_order(), PartOrder::name),
         ChoiceKey::StaffSearchOrder => named_by(policies.staff.staff_search_order(), Sort::name),
         ChoiceKey::OpacSearchOrder => named_by(policies.opac.opac_search_order(), Sort::name),
         ChoiceKey::FirstWeekday => {

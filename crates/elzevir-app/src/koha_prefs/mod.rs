@@ -1417,6 +1417,11 @@ fn choice_value(
         return crate::koha_addresses::koha_starting_order(read(field), read(direction), staff)
             .map(|order| ChoiceValue::Option(OptionName(order.name())));
     }
+    if choice == ChoiceKey::PartOrder {
+        let (field, direction) = (read("ComponentSortField"), read("ComponentSortOrder"));
+        return crate::koha_addresses::koha_part_order(field, direction)
+            .map(|order| ChoiceValue::Option(OptionName(order.name())));
+    }
     if choice == ChoiceKey::NoticeEmail {
         return koha_notice_email(
             read("EmailFieldPrimary"),

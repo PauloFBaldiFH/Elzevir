@@ -1195,14 +1195,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "title",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ComponentSortOrder",
         default: "asc",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ConfirmFutureHolds",
