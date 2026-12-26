@@ -6489,6 +6489,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-interlibrary-requests = Livros e cópias que a biblioteca pede a outras bibliotecas para você
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-page-problems = Problemas que você avisou nas páginas do site
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
