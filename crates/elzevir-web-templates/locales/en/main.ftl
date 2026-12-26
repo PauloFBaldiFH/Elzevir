@@ -8332,6 +8332,7 @@ opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-interlibrary-requests = Books and copies the library asks from other libraries for you
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
 opac-privacy-kept-page-problems = Problems you reported in the pages of the site
 opac-privacy-kept-lists = Lists you keep or that are shared with you
