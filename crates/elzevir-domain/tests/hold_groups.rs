@@ -15,6 +15,7 @@ use elzevir_domain::hold::{
 };
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
+use elzevir_domain::rule_branch::HoldRules;
 use jiff::civil::Date;
 
 const RECORDED: &str = include_str!("data/koha-hold-groups-oracle.tsv");
@@ -72,11 +73,13 @@ fn third_title(limited: RuleKind, request: Option<RequestId>) -> &'static str {
         instance: InstanceId(instance),
         item: None,
         policy: None,
+        home: None,
         placed_on: today,
         request,
     });
     let patron = HoldPatron {
         branch: HOME,
+        rules_of: HoldRules::Patron,
         category: PatronCategoryId(1),
         expired: false,
         suspended: false,
@@ -133,6 +136,7 @@ fn answered(found: Option<Found>, other_set_aside: bool, ended: bool) -> &'stati
     let hold = |id: i64, priority: u32, state: QueueState| QueuedHold {
         id: HoldId(id),
         patron_branch: HOME,
+        rules_of: HoldRules::Patron,
         pickup: HOME,
         priority,
         state,

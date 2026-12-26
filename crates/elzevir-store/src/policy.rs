@@ -282,7 +282,6 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     difference_closed_alone, require_cash_session,
                     ask_previous_loan, previous_loan_days,
                     receipt_numbering, numbered_credits, open_receipt_after_payment,
-                    loan_rules_of, item_branch,
                     loan_rules_of, item_branch, hold_rules_of
                FROM circulation_settings WHERE id = 1",
             [],
