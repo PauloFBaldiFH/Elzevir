@@ -642,9 +642,19 @@ pub struct ItemListChange {
     /// a loss makes (part a2). Older commands have none and change no status.
     #[serde(default)]
     pub at: Option<Zoned>,
+    /// The branch of who changes it, whose rules charge or give back where the network chose
+    /// so (docs/specs/circulation/branch-rules.md, item 9). `None` when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<BranchId>,
 }
 
 impl ItemListChange {
+    /// This change, made by somebody at `desk`.
+    #[must_use]
+    pub fn made_at(self, desk: Option<BranchId>) -> Self {
+        Self { desk, ..self }
+    }
+
     /// A change of `items`, with its rules checked: some Items, at most [`MAX_LIST`],
     /// each once; some fields, each once; texts not empty (an empty text clears) and up
     /// to [`MAX_FIELD_CHARS`]; status numbers from 0 to [`MAX_STATUS_NUMBER`].
@@ -691,6 +701,7 @@ impl ItemListChange {
             self.loans,
             self.at.clone(),
         )
+        .map(|change| change.made_at(self.desk))
     }
 
     fn checked(
@@ -756,6 +767,7 @@ impl ItemListChange {
             set: checked,
             loans,
             at,
+            desk: None,
         })
     }
 

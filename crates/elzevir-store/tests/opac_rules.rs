@@ -246,6 +246,7 @@ impl Library {
     fn set_lost(&self, barcode: &str, from: i64, to: i64) {
         self.run(WriteCommand::Circulation(
             CirculationCommand::SetItemStatus(ItemStatusChange {
+                desk: None,
                 item: self.item(barcode),
                 kind: StatusKind::Lost,
                 from,

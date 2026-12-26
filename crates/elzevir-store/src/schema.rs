@@ -1633,6 +1633,9 @@ const MIGRATIONS: &[&str] = &[
     // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25); who sees them is two columns
     // that `circulation_columns::add_reading_list_columns` adds when missing.
     include_str!("reading_lists.sql"),
+    // 420: whose rules charge a lost Item and give the charge back (policy-choices.md, item
+    // 102), columns added by `circulation_columns::add_loss_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1783,6 +1786,8 @@ const LOAN_BRANCH_VERSION: i64 = 405;
 const HOLD_BRANCH_VERSION: i64 = 409;
 /// The migration of where an Item is returned and where it goes then (R-03).
 const RETURN_BRANCH_VERSION: i64 = 414;
+/// The migration of whose rules charge a lost Item and give the charge back (R-03).
+const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2429,6 +2434,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RETURN_BRANCH_VERSION => {
             crate::circulation_columns::add_return_branch_columns(connection)?;
         }
+        LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)

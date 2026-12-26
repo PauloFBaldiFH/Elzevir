@@ -116,6 +116,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ItemBranch => "item_branch",
         ChoiceKey::HoldRulesOf => "hold_rules_of",
         ChoiceKey::ReturnRulesOf => "return_rules_of",
+        ChoiceKey::LossRulesOf => "loss_rules_of",
+        ChoiceKey::RefundRulesOf => "refund_rules_of",
         ChoiceKey::ReturnAt => "return_at",
         ChoiceKey::SendBackAtOnce => "send_back_at_once",
         ChoiceKey::PatronsChoosePickup => "patrons_choose_pickup",

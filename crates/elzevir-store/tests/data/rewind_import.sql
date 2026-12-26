@@ -1,3 +1,6 @@
+-- Undo migration 420 (whose rules charge a lost Item and give the charge back).
+ALTER TABLE circulation_settings DROP COLUMN refund_rules_of;
+ALTER TABLE circulation_settings DROP COLUMN loss_rules_of;
 -- Undo migration 419 (the reading lists of the courses).
 ALTER TABLE opac_account_settings DROP COLUMN reading_list_instructors;
 ALTER TABLE opac_account_settings DROP COLUMN public_reading_lists;

@@ -365,6 +365,52 @@ const LOAN_RULES_OF: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.branches.loss_rules_of`.
+const LOSS_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.loss_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "loss_rules_of",
+    value: ChoiceType::Options {
+        values: &["ItemHomeLibrary", "PatronLibrary", "PickupLibrary"],
+        koha_default: "ItemHomeLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["LostChargesControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-loss-rules-of",
+    search_words: "choice-loss-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
+/// `circulation.branches.refund_rules_of`.
+const REFUND_RULES_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.refund_rules_of",
+    domain: ChoiceDomain::Circulation,
+    column: "refund_rules_of",
+    value: ChoiceType::Options {
+        values: &["CheckinLibrary", "ItemHomeBranch", "ItemHoldingBranch"],
+        koha_default: "CheckinLibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RefundLostOnReturnControl"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-refund-rules-of",
+    search_words: "choice-refund-rules-of-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.branches.return_at`.
 const RETURN_AT: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.return_at",
@@ -4495,6 +4541,10 @@ pub enum ChoiceKey {
     ItemBranch,
     /// `circulation.branches.loan_rules_of`.
     LoanRulesOf,
+    /// `circulation.branches.loss_rules_of`.
+    LossRulesOf,
+    /// `circulation.branches.refund_rules_of`.
+    RefundRulesOf,
     /// `circulation.branches.return_at`.
     ReturnAt,
     /// `circulation.branches.return_rules_of`.
@@ -4865,13 +4915,15 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 189] = [
+    pub const ALL: [Self; 191] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
         Self::HoldRulesOf,
         Self::ItemBranch,
         Self::LoanRulesOf,
+        Self::LossRulesOf,
+        Self::RefundRulesOf,
         Self::ReturnAt,
         Self::ReturnRulesOf,
         Self::SendBackAtOnce,
@@ -5068,6 +5120,8 @@ impl ChoiceKey {
             Self::HoldRulesOf => &HOLD_RULES_OF,
             Self::ItemBranch => &ITEM_BRANCH,
             Self::LoanRulesOf => &LOAN_RULES_OF,
+            Self::LossRulesOf => &LOSS_RULES_OF,
+            Self::RefundRulesOf => &REFUND_RULES_OF,
             Self::ReturnAt => &RETURN_AT,
             Self::ReturnRulesOf => &RETURN_RULES_OF,
             Self::SendBackAtOnce => &SEND_BACK_AT_ONCE,

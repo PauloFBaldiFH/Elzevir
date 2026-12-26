@@ -263,7 +263,7 @@ pub(crate) async fn change(
     };
     let at = crate::circulation::now(&state);
     let change = match ItemListChange::with_loans(items, sets, loans_of(&pairs), at) {
-        Ok(change) => change,
+        Ok(change) => change.made_at(crate::active_branch::active(&state, &session).await),
         Err(refusal) => return refused(refusal_text(t, refusal)).await,
     };
     let editor = Arc::clone(&state.inner.staff_ports.editor);

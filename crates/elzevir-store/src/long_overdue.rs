@@ -11,6 +11,7 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective
 use elzevir_domain::long_overdue::{LongOverdueSettings, is_long_overdue, lost_charges};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::{ItemPlaces, Places};
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
@@ -23,9 +24,11 @@ use crate::{CommandFailed, StoreError};
 
 /// A loan whose Item may be declared lost.
 struct LoanOut {
-    /// What the debits are about: the loan, the patron, the Item, and the branch it is
-    /// held at, whose rules apply.
+    /// The loan, the patron, the Item, and the branch whose rules charge it, a job having
+    /// no desk.
     about: OverdueLoan,
+    /// The branch the Item is held at, where the loan ends.
+    holding: BranchId,
     /// The Item's circulation policy.
     policy: PolicyId,
     /// The Item's replacement price.
@@ -41,10 +44,11 @@ struct LoanOut {
 fn loans_out(
     connection: &Connection,
     settings: &LongOverdueSettings,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Vec<LoanOut>> {
     let mut statement = connection.prepare(
         "SELECT l.id, l.patron_id, l.item_id, i.holding_branch, i.policy_id,
-                i.replacement_price_cents, l.due
+                i.replacement_price_cents, l.due, i.home_branch, p.branch_id
          FROM loans l JOIN items i ON i.id = l.item_id
               JOIN patrons p ON p.id = l.patron_id
               JOIN patron_categories c ON c.id = p.category_id
@@ -61,13 +65,23 @@ fn loans_out(
             let due = due.parse().map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Text, error.into())
             })?;
+            let holding = BranchId(row.get(3)?);
+            let places = Places {
+                item: ItemPlaces {
+                    home: BranchId(row.get(7)?),
+                    holding,
+                },
+                patron: BranchId(row.get(8)?),
+                desk: None,
+            };
             Ok(LoanOut {
                 about: OverdueLoan {
                     loan: row.get(0)?,
                     patron: PatronId(row.get(1)?),
                     item: row.get(2)?,
-                    branch: BranchId(row.get(3)?),
+                    branch: policy.loss_branch(&places),
                 },
+                holding,
                 policy: PolicyId(row.get(4)?),
                 replacement_price: row.get::<_, Option<i64>>(5)?.map(Money),
                 due,
@@ -78,8 +92,8 @@ fn loans_out(
 
 /// Charges the patron for the lost Item, once per loan, and returns what was charged.
 ///
-/// Koha: `C4::Accounts::chargelostitem`, with the branch of `LostChargesControl`
-/// `ItemHomeLibrary` and `HomeOrHoldingBranch` `holdingbranch`.
+/// Koha: `C4::Accounts::chargelostitem`; the branch of `about` is the one of
+/// `LostChargesControl` ([`crate::loan_branch::of_loss`]).
 pub(crate) fn charge_lost(
     connection: &Connection,
     rules: &[CirculationRule],
@@ -107,14 +121,15 @@ pub(crate) fn charged_for_loss(connection: &Connection, loan: i64) -> rusqlite::
     )
 }
 
-/// The lost item processing fee of the branch and policy.
+/// The lost item processing fee of the branch and policy; without a branch, the one for
+/// every branch.
 pub(crate) fn processing_fee(
     rules: &[CirculationRule],
-    branch: BranchId,
+    branch: Option<BranchId>,
     policy: PolicyId,
 ) -> Option<Money> {
     let scope = RuleScopeKey {
-        branch: Some(branch),
+        branch,
         category: None,
         policy: Some(policy),
     };
@@ -160,7 +175,7 @@ pub(crate) fn mark_long_overdue(
     let rules = read_rules(connection).map_err(storage)?;
     let when = at.to_string();
     let mut marked = LongOverdueMarked::default();
-    for loan in loans_out(connection, settings).map_err(storage)? {
+    for loan in loans_out(connection, settings, policy).map_err(storage)? {
         if !is_long_overdue(&loan.due, at, settings) {
             continue;
         }
@@ -175,7 +190,7 @@ pub(crate) fn mark_long_overdue(
         marked.lost += 1;
         if settings.charge {
             if policy.lost_items().forgives_fine {
-                forgive_growing_fine(connection, &loan.about, &when).map_err(storage)?;
+                forgive_growing_fine(connection, &loan.about, None, &when).map_err(storage)?;
             }
             close_overdue(
                 connection,
@@ -206,7 +221,7 @@ pub(crate) fn mark_long_overdue(
             let end = LoanEnd {
                 returned: at,
                 now: at,
-                branch: loan.about.branch,
+                branch: loan.holding,
                 policy,
             };
             close_loan(connection, loan.about.loan, &end).map_err(storage)?;

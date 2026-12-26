@@ -168,11 +168,10 @@ pub(crate) fn set_status(
     if change.kind == StatusKind::Lost {
         lose(connection, change, &item, (&at, policy), &mut done).map_err(storage)?;
         if change.to == 0 {
-            // Found at the item page: the rules of the Item's home branch (item 10).
             done.found = found_by_rules(
                 connection,
                 change.item.0,
-                FoundAt::elsewhere(lost_on),
+                FoundAt::away(change.desk, lost_on),
                 (&change.at, policy),
             )
             .map_err(storage)?;
@@ -208,12 +207,12 @@ pub(crate) fn kept_from_withdrawal(
 /// (docs/specs/catalog/item-batches.md, item 16). Koha's `batch_update` calls `LostItem`
 /// with `batchmod` only when the Item goes from 0 to lost, so a change from one lost
 /// number to another does nothing more; going back to 0 finds the Item by the rules of
-/// its branch, as `Koha::Item::store` does.
+/// its branch, as `Koha::Item::store` does. `desk` is the branch of who changes the Items.
 pub(crate) fn lost_in_batch(
     connection: &Connection,
     item: ItemId,
     (from, to): (i64, i64),
-    lost_on: Option<Date>,
+    (desk, lost_on): (Option<BranchId>, Option<Date>),
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<ItemStatusChanged> {
     let mut done = ItemStatusChanged::default();
@@ -226,6 +225,7 @@ pub(crate) fn lost_in_batch(
             kind: StatusKind::Lost,
             from,
             to,
+            desk,
             at: at.clone(),
         };
         lose(
@@ -239,7 +239,7 @@ pub(crate) fn lost_in_batch(
         done.found = found_by_rules(
             connection,
             item.0,
-            FoundAt::elsewhere(lost_on),
+            FoundAt::away(desk, lost_on),
             (at, policy),
         )?;
     }
@@ -251,6 +251,7 @@ pub(crate) fn lost_in_batch(
 pub(crate) fn declare_lost(
     connection: &Connection,
     item: ItemId,
+    desk: Option<BranchId>,
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<ItemStatusChanged> {
     let mut done = ItemStatusChanged::default();
@@ -260,6 +261,7 @@ pub(crate) fn declare_lost(
             kind: StatusKind::Lost,
             from: found.current,
             to: found.current,
+            desk,
             at: at.clone(),
         };
         lose(
@@ -291,15 +293,16 @@ fn lose(
         )
         .optional()?;
     if let Some((loan, patron)) = loan.filter(|_| change.to > 0) {
+        let of = (change.item.0, patron);
         let about = OverdueLoan {
             loan,
             patron,
             item: change.item.0,
-            branch: item.holding,
+            branch: crate::loan_branch::of_loss(connection, of, change.desk, policy)?,
         };
         let choices = policy.lost_items();
         if choices.forgives_fine {
-            done.forgiven = forgive_growing_fine(connection, &about, at)?;
+            done.forgiven = forgive_growing_fine(connection, &about, change.desk, at)?;
         }
         close_overdue(connection, patron, change.item.0, OverdueStatus::Lost, at)?;
         if choices.charges {

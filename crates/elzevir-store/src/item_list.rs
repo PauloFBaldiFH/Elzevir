@@ -221,7 +221,7 @@ fn apply(
                 connection,
                 item,
                 (before.status.lost, after.status.lost),
-                lost_on,
+                (change.desk, lost_on),
                 (moment, policy),
             )?;
         }

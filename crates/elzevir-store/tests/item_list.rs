@@ -358,6 +358,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
     };
     assert_eq!(
         refused(ItemListChange {
+            desk: None,
             items: vec![first],
             set: Vec::new(),
             loans: ListLoans::Kept,
@@ -367,6 +368,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
     );
     assert_eq!(
         refused(ItemListChange {
+            desk: None,
             items: vec![first],
             set: vec![ListSet::Price(None), ListSet::Price(Some(Money(1)))],
             loans: ListLoans::Kept,
@@ -376,6 +378,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
     );
     assert_eq!(
         refused(ItemListChange {
+            desk: None,
             items: (1..=1_001).map(ItemId).collect(),
             set: vec![ListSet::Price(None)],
             loans: ListLoans::Kept,
@@ -389,6 +392,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
     // A status with no moment comes only from a command made by hand.
     assert_eq!(
         refused(ItemListChange {
+            desk: None,
             items: vec![first],
             set: vec![ListSet::Lost(1)],
             loans: ListLoans::Kept,
@@ -399,6 +403,7 @@ fn a_change_that_breaks_its_rules_is_refused_whole() {
     // So does marking loans returned with no moment.
     assert_eq!(
         refused(ItemListChange {
+            desk: None,
             items: vec![first],
             set: Vec::new(),
             loans: ListLoans::MarkedReturned,

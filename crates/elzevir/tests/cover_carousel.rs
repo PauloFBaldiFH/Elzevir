@@ -194,6 +194,7 @@ fn a_cover_or_an_item_that_changes_moves_its_title_after_the_index_commits() {
     assert_eq!(read(), [7, 4, 3, 2, 1]);
     // Edge case 2: the last usable copy lost takes it out.
     let lost = ItemStatusChange {
+        desk: None,
         item: ItemId(1),
         kind: StatusKind::Lost,
         from: 0,

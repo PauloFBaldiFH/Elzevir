@@ -366,7 +366,8 @@ pub(crate) fn not_on_shelf(
     let at = asked.at.to_string();
     let done = (|| {
         crate::return_claims::set_lost(connection, asked.item, status, &at)?;
-        crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))?;
+        // An Item of this list is on no loan, so no branch has anything to charge.
+        crate::item_status::declare_lost(connection, asked.item, None, (&asked.at, policy))?;
         let mut done = NotOnShelfDone::default();
         if only {
             let reason = notifies.then_some(asked.reason.as_str());
