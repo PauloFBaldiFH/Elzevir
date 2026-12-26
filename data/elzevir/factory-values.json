@@ -30,6 +30,7 @@
     "circulation.closed_days.pickup_skips_closed_days": false,
     "circulation.closed_days.rental_skips_closed_days": true,
     "circulation.closed_days.suspensions_calendar": "noSuspensionsWhenClosed",
+    "circulation.courses.course_end_notice_days": "14",
     "circulation.debt.auto_use_credits": false,
     "circulation.debt.charge_lost_items": true,
     "circulation.debt.checkout_debt_limit": "5",

@@ -4735,6 +4735,72 @@ courses-item-change = Mudar
 courses-item-changing = Mudar { $item }
 courses-item-take-out = Tirar
 courses-item-pages = Páginas dos exemplares
+courses-ending = Terminam em breve
+courses-ending-last = último dia { $date }
+courses-back-title = Exemplares para devolver ao lugar
+courses-back-hint = O curso terminou, e estes exemplares ainda estão onde ele os pôs. Leve cada um ao lugar dele e leia o código de barras, ou use o botão da linha. O exemplar devolvido no balcão sai da lista sozinho.
+courses-back-do = Devolver ao lugar
+courses-back-all = Todas as unidades
+courses-back-show = Mostrar
+courses-back-none = Nada para devolver ao lugar aqui.
+courses-back-stands = Está em
+courses-back-goes = Vai para
+courses-back-on-loan = Emprestado
+courses-back-general = as estantes do acervo geral
+courses-back-next = { $course } volta a usar em { $date }
+courses-back-done = Devolvido ao lugar. Ele vai para: { $place }.
+courses-back-done-plain = Devolvido ao lugar.
+courses-copy = Copiar para um novo período
+courses-copy-along = O que vai junto
+courses-copy-no-titles = A bibliografia está vazia; não há o que levar.
+courses-copy-no-items = Nenhum exemplar está separado para este período; não há o que levar.
+courses-copy-not-items = Os exemplares ficam: para levar é preciso a permissão "Reserva de curso: separar exemplares".
+courses-copy-hint = Cada um com a mesma regra. O que outro curso já tiver nesses dias fica de fora, e a resposta diz quais.
+courses-copies-title = Exemplares e alunos
+courses-copies-on = Contado em { $date }.
+courses-copies-copies = Exemplares
+courses-copies-aside = Separados
+courses-copies-online = Online
+courses-copies-each = Alunos para cada exemplar
+courses-copies-yes = sim
+courses-copies-no = não
+courses-copies-missing = Sem exemplar e sem acesso online
+courses-copies-note = Os exemplares são de todas as unidades, e só os que podem ser emprestados. Um título que pede qualquer edição soma todas elas. Não se sabe quantas pessoas um acesso online atende; por isso ele não conta como exemplar.
+courses-refused-nowhere = { $item } não tem para onde voltar: nenhum curso que terminou o deixou fora do lugar. Guarde como de costume.
+checkin-course-ended = { $course } terminou. Este exemplar volta para: { $place }.
+checkin-course = Está separado para { $course }. O lugar dele: { $place }.
+checkin-course-until = Está separado para { $course } até { $date }. O lugar dele: { $place }.
+reading-list-suggest = Sugerir a compra
+courses-back-total = { $count ->
+    [one] { $count } exemplar para devolver ao lugar
+   *[other] { $count } exemplares para devolver ao lugar
+}
+courses-copy-titles = { $count ->
+    [one] A bibliografia, com { $count } título
+   *[other] A bibliografia, com { $count } títulos
+}
+courses-copy-items = { $count ->
+    [one] O exemplar separado ({ $count })
+   *[other] Os { $count } exemplares separados
+}
+courses-copied = Período adicionado. Títulos da bibliografia que foram junto: { $titles }. Exemplares: { $items }.
+courses-copied-left = Estes exemplares ficaram de fora, porque outro curso os tem com outra regra nesses dias ou porque são de uma unidade onde você não trabalha: { $items }.
+courses-copied-more = { $count ->
+    [one] e mais { $count }
+   *[other] e mais { $count }
+}
+courses-copies-places = { $count ->
+    [one] { $count } aluno.
+   *[other] { $count } alunos.
+}
+courses-copies-missing-total = { $count ->
+    [one] { $count } sem exemplar e sem acesso online
+   *[other] { $count } sem exemplar e sem acesso online
+}
+courses-copies-apart = { $count ->
+    [one] e { $count } que não é emprestado
+   *[other] e { $count } que não são emprestados
+}
 courses-refused-unknown-course = Este curso não existe mais. Escolha um da lista.
 courses-refused-unknown-period = Este período não existe mais. Escolha um curso da lista para ver os que ele tem.
 courses-refused-name = { $count ->
@@ -4864,6 +4930,10 @@ opac-reading-list-more = { $count ->
 }
 opac-reading-list-pages = Páginas da bibliografia
 opac-record-reading-lists = Na bibliografia de
+choice-group-courses = Cursos
+choice-course-end-notice-days = Quantos dias antes do último o sistema avisa que o período de um curso está acabando? No máximo 365, e 0 não avisa.
+choice-course-end-notice-days-search = curso, período, fim, último dia, aviso, dias, reserva, devolver ao lugar, semestre
+choice-course-end-notice-days-no-origin = O Koha não tem preferência para isto: lá um curso não tem último dia.
 choice-group-reading-lists = Bibliografias
 choice-public-reading-lists = Qualquer pessoa pode ver as bibliografias dos cursos, sem entrar com uma conta?
 choice-public-reading-lists-search = opac, portal, bibliografia, disciplina, curso, ementa, público, entrar, faculdade, escola, reserva de curso, UseCourseReserves
@@ -5230,6 +5300,9 @@ trail-courses-period-added = Período cadastrado: { $name } ({ $days })
 trail-courses-period-changed = Período salvo: { $name } ({ $days })
 trail-courses-period-off = Período desligado à mão: { $name } ({ $days })
 trail-courses-period-deleted = Período apagado; os exemplares voltaram à própria política e ao próprio lugar
+trail-courses-copied = Período adicionado com o que outro tinha: { $name } ({ $days })
+trail-courses-put-back = { $item } devolvido ao lugar depois do curso
+trail-courses-item-number = Exemplar de número { $number }
 trail-courses-aside = { $barcode } separado para { $course }. Muda: { $values }
 trail-courses-rule = Outra regra para o exemplar de número { $item } em { $course }. Muda: { $values }
 trail-courses-taken-out = Exemplar de número { $item } tirado de { $course }
@@ -6489,6 +6562,14 @@ offline-decided-closed = Encerrada sem lançar: { $line }.
 hub-pending-cash-counts = { $count ->
     [one] { $count } contagem de caixa espera um motivo
    *[other] { $count } contagens de caixa esperam um motivo
+}
+hub-pending-periods-ending = { $count ->
+    [one] { $count } período de curso termina em breve
+   *[other] { $count } períodos de curso terminam em breve
+}
+hub-pending-items-to-put-back = { $count ->
+    [one] { $count } exemplar para devolver ao lugar depois de um curso
+   *[other] { $count } exemplares para devolver ao lugar depois de cursos
 }
 hub-pending-offline-lines = { $count ->
     [one] 1 operação feita sem o servidor espera por uma pessoa

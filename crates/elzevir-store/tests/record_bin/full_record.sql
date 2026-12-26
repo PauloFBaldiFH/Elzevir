@@ -87,8 +87,9 @@ INSERT INTO item_origins (origin, system, external_id, item_id)
 INSERT INTO courses (id, name) VALUES (1, 'Disciplina fictícia');
 INSERT INTO course_offerings (id, course_id, first_day, last_day)
     VALUES (1, 1, '2026-03-01', '2026-07-12');
-INSERT INTO course_item_rules (item_id, offering_id, policy_id, sublocation_id, collection_id)
-    SELECT id, 1, policy_id, 5, 4 FROM items WHERE id = {item};
+INSERT INTO course_item_rules (item_id, offering_id, policy_id, sublocation_id, collection_id,
+                               put_back_on)
+    SELECT id, 1, policy_id, 5, 4, '2026-07-13' FROM items WHERE id = {item};
 INSERT INTO course_entries (id, offering_id, complementary, position, instance_id, work_id, title,
                             had_record, staff_note, public_note)
     VALUES (1, 1, 0, 1, {instance}, NULL, 'O registro inteiro', 1, 'Pedir mais um', 'Capítulo 2'),

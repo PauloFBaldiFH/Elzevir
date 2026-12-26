@@ -1,3 +1,6 @@
+-- Undo migration 420 (the end of a period of a course).
+ALTER TABLE course_item_rules DROP COLUMN put_back_on;
+ALTER TABLE circulation_settings DROP COLUMN course_end_notice_days;
 -- Undo migration 419 (the reading lists of the courses).
 ALTER TABLE opac_account_settings DROP COLUMN reading_list_instructors;
 ALTER TABLE opac_account_settings DROP COLUMN public_reading_lists;

@@ -14,7 +14,7 @@ use crate::cached::CachedStatements;
 use crate::{WriteTx, course_rules, items_apart};
 
 /// The Item as the refusals name it: by its barcode, or by its number.
-fn label(connection: &Connection, item: ItemId) -> rusqlite::Result<String> {
+pub(super) fn label(connection: &Connection, item: ItemId) -> rusqlite::Result<String> {
     connection
         .prepare_cached("SELECT coalesce(barcode, CAST(id AS TEXT)) FROM items WHERE id = ?1")?
         .query_row([item.0], |row| row.get(0))
@@ -23,7 +23,7 @@ fn label(connection: &Connection, item: ItemId) -> rusqlite::Result<String> {
 }
 
 /// Refuses an Item of another branch, where the library keeps them apart.
-fn of_reach(tx: &WriteTx<'_>, item: ItemId) -> Result<(), Failed> {
+pub(super) fn of_reach(tx: &WriteTx<'_>, item: ItemId) -> Result<(), Failed> {
     let reach = items_apart::kept_to(tx)?;
     if items_apart::outside(tx.connection(), &reach, item).map_err(storage)? {
         let item = label(tx.connection(), item).map_err(storage)?;
@@ -170,7 +170,7 @@ pub(super) fn none_disagrees(
 }
 
 /// Whether what the offering says about the Item may be written.
-fn fits(
+pub(super) fn fits(
     connection: &Connection,
     at: &Offering,
     item: ItemId,

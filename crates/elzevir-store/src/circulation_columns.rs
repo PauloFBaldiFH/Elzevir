@@ -1932,3 +1932,24 @@ const READING_LIST_COLUMNS: [(&str, &str); 2] = [
 pub(crate) fn add_reading_list_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "opac_account_settings", &READING_LIST_COLUMNS)
 }
+
+/// How many days before its last one a period of a course is said to end (migration 420;
+/// policy-choices.md, item 102), empty at first.
+const COURSE_END_COLUMNS: [(&str, &str); 1] = [(
+    "course_end_notice_days",
+    "ALTER TABLE circulation_settings ADD COLUMN course_end_notice_days INTEGER
+         CHECK (course_end_notice_days BETWEEN 0 AND 4294967295)",
+)];
+
+/// Migration 420: adds the column of the choice above, and the day an Item was put back.
+pub(crate) fn add_course_end_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &COURSE_END_COLUMNS)?;
+    add_missing_to(
+        connection,
+        "course_item_rules",
+        &[(
+            "put_back_on",
+            "ALTER TABLE course_item_rules ADD COLUMN put_back_on TEXT",
+        )],
+    )
+}

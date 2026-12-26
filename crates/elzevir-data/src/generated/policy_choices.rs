@@ -680,6 +680,26 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.courses.course_end_notice_days`.
+const COURSE_END_NOTICE_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.courses.course_end_notice_days",
+    domain: ChoiceDomain::Circulation,
+    column: "course_end_notice_days",
+    value: ChoiceType::WholeNumber { koha_default: 14 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-course-end-notice-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-courses",
+    question: "choice-course-end-notice-days",
+    search_words: "choice-course-end-notice-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.debt.auto_use_credits`.
 const AUTO_USE_CREDITS: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.auto_use_credits",
@@ -4523,6 +4543,8 @@ pub enum ChoiceKey {
     RentalSkipsClosedDays,
     /// `circulation.closed_days.suspensions_calendar`.
     SuspensionsCalendar,
+    /// `circulation.courses.course_end_notice_days`.
+    CourseEndNoticeDays,
     /// `circulation.debt.auto_use_credits`.
     AutoUseCredits,
     /// `circulation.debt.charge_lost_items`.
@@ -4865,7 +4887,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 189] = [
+    pub const ALL: [Self; 190] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4886,6 +4908,7 @@ impl ChoiceKey {
         Self::PickupSkipsClosedDays,
         Self::RentalSkipsClosedDays,
         Self::SuspensionsCalendar,
+        Self::CourseEndNoticeDays,
         Self::AutoUseCredits,
         Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
@@ -5082,6 +5105,7 @@ impl ChoiceKey {
             Self::PickupSkipsClosedDays => &PICKUP_SKIPS_CLOSED_DAYS,
             Self::RentalSkipsClosedDays => &RENTAL_SKIPS_CLOSED_DAYS,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
+            Self::CourseEndNoticeDays => &COURSE_END_NOTICE_DAYS,
             Self::AutoUseCredits => &AUTO_USE_CREDITS,
             Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,

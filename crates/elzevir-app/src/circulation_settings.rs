@@ -913,6 +913,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ReturnAt => named_by(policy.return_at(), ReturnAt::koha_name),
         ChoiceKey::SendBackAtOnce => boolean(policy.send_back_at_once()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
+        ChoiceKey::CourseEndNoticeDays => whole(policy.course_end_notice_days()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),

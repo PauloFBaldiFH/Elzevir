@@ -7,6 +7,8 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "courses_end/mod.rs"]
+mod end;
 #[path = "courses_lists/mod.rs"]
 mod lists;
 

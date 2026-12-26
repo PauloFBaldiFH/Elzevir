@@ -18,6 +18,10 @@ impl ReadingLists for Lists {
         Ok(Vec::new())
     }
 
+    fn copies(&self, _: OfferingId) -> Result<BTreeMap<EntryId, Copies>, CourseError> {
+        Ok(BTreeMap::new())
+    }
+
     fn open_courses(&self, _: Date) -> Result<Vec<Course>, CourseError> {
         Ok(self.0.clone())
     }

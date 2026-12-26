@@ -75,7 +75,10 @@ pub(crate) fn kept(
 
 /// The same, for whoever lends: none while the module is off (item 10). The first condition
 /// is asked last, so an Item without a rule costs one search of the index.
-fn of_item(connection: &Connection, ItemId(item): ItemId) -> rusqlite::Result<Vec<CourseRule>> {
+pub(crate) fn of_item(
+    connection: &Connection,
+    ItemId(item): ItemId,
+) -> rusqlite::Result<Vec<CourseRule>> {
     connection
         .prepare_cached(
             "SELECT r.offering_id, o.first_day, o.last_day, r.policy_id, r.sublocation_id,
@@ -118,6 +121,19 @@ pub(crate) fn keep_home(
                AND (r.sublocation_id IS NOT NULL OR r.collection_id IS NOT NULL)",
         )?
         .exists([item, home])
+}
+
+/// Whether some course gave the Item a place, while the module is on; the answer for an Item
+/// of no course is one search of the index.
+pub(crate) fn moved_by_any(connection: &Connection, item: ItemId) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached(
+            "SELECT 1 FROM course_item_rules
+             WHERE item_id = ?1 AND (sublocation_id IS NOT NULL OR collection_id IS NOT NULL)
+               AND EXISTS (
+                   SELECT 1 FROM module_settings WHERE module = 'course_reserves' AND is_on = 1)",
+        )?
+        .exists([item.0])
 }
 
 /// The current values of the Item on `today`, given its `own` ones.
@@ -217,12 +233,13 @@ pub(crate) fn named_of(connection: &Connection, item: ItemId) -> rusqlite::Resul
 }
 
 /// Sets an Item that left the bin aside for the offering again, unless the offering is gone
-/// or another course says otherwise on its days now. Says whether it did.
+/// or another course says otherwise on its days now. Says whether it did. One that was put
+/// back on `put_back` stays so.
 pub(crate) fn restore(
     connection: &Connection,
     item: ItemId,
     offering: i64,
-    change: CourseChange,
+    (change, put_back): (CourseChange, Option<Date>),
 ) -> rusqlite::Result<bool> {
     let found = connection
         .prepare_cached("SELECT first_day, last_day, is_on FROM course_offerings WHERE id = ?1")?
@@ -242,6 +259,14 @@ pub(crate) fn restore(
         return Ok(false);
     }
     write(connection, item, &rule)?;
+    if let Some(day) = put_back {
+        connection
+            .prepare_cached(
+                "UPDATE course_item_rules SET put_back_on = ?3
+                 WHERE item_id = ?1 AND offering_id = ?2",
+            )?
+            .execute(params![item.0, offering, day.to_string()])?;
+    }
     Ok(true)
 }
 

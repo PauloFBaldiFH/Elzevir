@@ -2746,6 +2746,22 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.courses.course_end_notice_days",
+      "type": "whole_number",
+      "koha_default": "14",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-course-end-notice-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-courses",
+      "question": "choice-course-end-notice-days",
+      "search_words": "choice-course-end-notice-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.offline.offline_oldest_days",
       "type": "whole_number",
       "koha_default": "30",

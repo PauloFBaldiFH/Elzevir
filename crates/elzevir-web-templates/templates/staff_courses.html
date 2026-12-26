@@ -7,6 +7,9 @@
 <h1>{{ t.get("courses-title") }}</h1>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
 <p class="form-hint">{{ t.get("courses-hint") }}</p>
+<p><a href="/equipe/circulacao/cursos/devolver">{{ t.get("courses-back-title") }}</a></p>
+{% if !ending.is_empty() %}<section aria-labelledby="courses-ending"><h2 id="courses-ending">{{ t.get("courses-ending") }}</h2>
+<ul>{% for one in ending %}<li><a href="{{ one.href }}">{{ one.name }}</a>: {{ t.get_with("courses-ending-last", "date", one.last) }} <span class="muted">({{ one.items }})</span></li>{% endfor %}</ul></section>{% endif %}
 <form method="get" action="/equipe/circulacao/cursos" class="checkout-box" role="search">
   <label for="courses-query">{{ t.get("courses-search") }}</label>
   <input type="search" id="courses-query" name="q" value="{{ asked }}" maxlength="200" autocomplete="off" aria-describedby="courses-search-hint"{% if !starts %} autofocus{% endif %}>

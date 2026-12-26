@@ -640,7 +640,7 @@ fn course_rules(connection: &Connection, id: i64) -> rusqlite::Result<Vec<Course
     rows(
         connection,
         "SELECT r.offering_id, r.policy_id, p.name, r.sublocation_id, s.name, r.collection_id,
-                c.name
+                c.name, r.put_back_on
          FROM course_item_rules r
          LEFT JOIN circulation_policies p ON p.id = r.policy_id
          LEFT JOIN sublocations s ON s.id = r.sublocation_id
@@ -653,6 +653,9 @@ fn course_rules(connection: &Connection, id: i64) -> rusqlite::Result<Vec<Course
                 policy: named(row, 1, PolicyId)?,
                 sublocation: named(row, 3, SublocationId)?,
                 collection: named(row, 5, CollectionId)?,
+                put_back: row
+                    .get::<_, Option<String>>(7)?
+                    .and_then(|day| day.parse().ok()),
             })
         },
     )

@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use elzevir_app::courses::{Course, CourseError, CourseOutput, CourseRefusal};
 use elzevir_app::reading_lists::{
-    Asks, Entry, EntryDetails, EntryId, EntryKind, ListChange, MAX_ENTRIES, ReadingLists, Wanted,
+    Asks, Copies, Entry, EntryDetails, EntryId, EntryKind, ListChange, MAX_ENTRIES, ReadingLists,
+    Wanted,
 };
 use elzevir_domain::catalog::{InstanceId, MatchRule, WorkId, isbn13};
 use elzevir_domain::course_rule::OfferingId;
@@ -406,6 +407,40 @@ fn entries(connection: &Connection, of: OfferingId) -> rusqlite::Result<Vec<Entr
     Ok(entries)
 }
 
+/// The copies of each title of a list, of every branch (item 26g). An Item that is lost,
+/// withdrawn, damaged or not for loan serves nobody.
+fn copies(connection: &Connection, of: OfferingId) -> rusqlite::Result<BTreeMap<EntryId, Copies>> {
+    connection
+        .prepare_cached(
+            "SELECT entry, sum(serves), sum(1 - serves), sum(serves AND aside) FROM (
+                 SELECT e.id AS entry,
+                        c.lost = 0 AND c.withdrawn = 0 AND c.damaged = 0 AND c.not_for_loan = 0
+                            AS serves,
+                        EXISTS (SELECT 1 FROM course_item_rules r
+                                WHERE r.item_id = c.id AND r.offering_id = e.offering_id) AS aside
+                 FROM course_entries e
+                 JOIN instances i ON i.id = e.instance_id OR i.work_id = e.work_id
+                 JOIN items c ON c.instance_id = i.id
+                 WHERE e.offering_id = ?1)
+             GROUP BY entry",
+        )?
+        .query_map([of.0], |row| {
+            let count = |column| {
+                row.get::<_, i64>(column)
+                    .map(|count| u64::try_from(count).unwrap_or(0))
+            };
+            Ok((
+                EntryId(row.get(0)?),
+                Copies {
+                    lendable: count(1)?,
+                    apart: count(2)?,
+                    aside: count(3)?,
+                },
+            ))
+        })?
+        .collect()
+}
+
 /// The entries of a record, by number: those of an Instance, or those of any edition of a
 /// Work.
 pub(crate) enum Of {
@@ -488,6 +523,12 @@ impl ReadingLists for ElzevirStore {
     fn entries(&self, offering: OfferingId) -> Result<Vec<Entry>, CourseError> {
         self.readers()
             .read(|connection| entries(connection, offering))
+            .map_err(unavailable)
+    }
+
+    fn copies(&self, offering: OfferingId) -> Result<BTreeMap<EntryId, Copies>, CourseError> {
+        self.readers()
+            .read(|connection| copies(connection, offering))
             .map_err(unavailable)
     }
 

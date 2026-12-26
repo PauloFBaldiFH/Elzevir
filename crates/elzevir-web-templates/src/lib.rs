@@ -424,9 +424,10 @@ pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
 pub use staff_courses::{
-    AsideRow, ChangingEntry, ChangingItem, CourseChoice, CourseChoices, CoursePage, CourseRow,
-    CourseTyped, CoursesPage, EntryRow, JoinListPage, ListTyped, OfferingFormPage, OfferingPage,
-    OfferingRow, OfferingTyped, ReadingListPage,
+    AsideRow, BackRow, ChangingEntry, ChangingItem, CopiesPage, CopiesRow, CopyTyped, CourseChoice,
+    CourseChoices, CoursePage, CourseRow, CourseTyped, CoursesPage, EndingPeriod, EntryRow,
+    ItemsBackPage, JoinListPage, ListTyped, OfferingFormPage, OfferingPage, OfferingRow,
+    OfferingTyped, ReadingListPage,
 };
 pub use staff_cover_receiving::{
     CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,

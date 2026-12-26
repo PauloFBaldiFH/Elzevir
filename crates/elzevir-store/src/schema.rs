@@ -1630,9 +1630,13 @@ const MIGRATIONS: &[&str] = &[
     // 418: the pages only for who signed in (docs/specs/opac/restricted-pages.md, item 1), a
     // column added by `contents::add_restricted_column`.
     "",
-    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25); who sees them is two columns
-    // that `circulation_columns::add_reading_list_columns` adds when missing.
+    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25);
+    // who sees them is two columns that `circulation_columns::add_reading_list_columns` adds
+    // when missing.
     include_str!("reading_lists.sql"),
+    // 420: the end of a period (same file, item 26), columns added by
+    // `circulation_columns::add_course_end_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1975,6 +1979,8 @@ const RESTRICTED_PAGES_VERSION: i64 = 418;
 
 /// The migration of the reading lists (W6-01).
 const READING_LISTS_VERSION: i64 = 419;
+/// The migration of the end of a period (W6-01).
+const COURSE_END_VERSION: i64 = 420;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2515,6 +2521,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == READING_LISTS_VERSION {
         crate::circulation_columns::add_reading_list_columns(connection)?;
+    }
+    if version == COURSE_END_VERSION {
+        crate::circulation_columns::add_course_end_columns(connection)?;
     }
     Ok(())
 }

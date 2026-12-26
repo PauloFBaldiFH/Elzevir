@@ -1,0 +1,21 @@
+{# The copies of a reading list against the places of its course, to print
+   (docs/specs/circulation/course-reserves.md, item 26g). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("courses-copies-title") }}: {{ title }}{% endblock %}
+{% block content %}
+<div class="registries courses">
+<p class="print-hide"><a href="{{ back }}">{{ t.get("reading-list-title") }}</a> · {{ t.get("slip-print-hint") }}</p>
+<h1 tabindex="-1" autofocus>{{ t.get("courses-copies-title") }}: {{ title }}</h1>
+<p>{{ days }}.{% if let Some(places) = places %} {{ places }}{% endif %} {{ on }}</p>
+<dl class="card-summary">{% for fact in summary %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>
+{% for (kind, rows) in kinds %}{% if !rows.is_empty() %}
+<h2>{{ kind }}</h2>
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("courses-item-title") }}</th><th scope="col">{{ t.get("courses-copies-copies") }}</th><th scope="col">{{ t.get("courses-copies-aside") }}</th><th scope="col">{{ t.get("courses-copies-online") }}</th>{% if places.is_some() %}<th scope="col">{{ t.get("courses-copies-each") }}</th>{% endif %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row">{{ row.title }}{% if row.missing %} <strong>{{ t.get("courses-copies-missing") }}</strong>{% endif %}</th><td>{{ row.copies }}{% if let Some(apart) = row.apart %}<div class="muted">{{ apart }}</div>{% endif %}</td><td>{{ row.aside }}</td><td>{% if row.online %}{{ t.get("courses-copies-yes") }}{% else %}{{ t.get("courses-copies-no") }}{% endif %}</td>{% if places.is_some() %}<td>{% if let Some(each) = row.each %}{{ each }}{% else %}{{ t.get("courses-item-no-value") }}{% endif %}</td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% endfor %}
+<p class="form-hint">{{ t.get("courses-copies-note") }}</p>
+</div>
+{% endblock %}

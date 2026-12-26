@@ -3,15 +3,17 @@
 //! (docs/specs/circulation/course-reserves.md, section 2).
 
 mod aside;
+pub(crate) mod end;
 pub(crate) mod lists;
 mod read;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::courses::{
-    AsidePage, Course, CourseCommand, CourseDesk, CourseDetails, CourseError, CourseId,
+    AsidePage, BackPage, Course, CourseCommand, CourseDesk, CourseDetails, CourseError, CourseId,
     CourseOutput, CoursePage, CourseRefusal, CourseWords, Offering, OfferingDetails, page_of,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::course_rule::{CourseDays, OfferingId};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -65,7 +67,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CourseCommand) -> Result<WriteOu
             row_version,
         } => delete(connection, (course, row_version))?,
         CourseCommand::AddOffering { course, details } => {
-            add_offering(connection, course, &details)?
+            CourseOutput::Offering(course, add_offering(connection, course, &details)?)
         }
         CourseCommand::ChangeOffering {
             offering,
@@ -88,6 +90,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CourseCommand) -> Result<WriteOu
         } => aside::change_rule(tx, (offering, item), change)?,
         CourseCommand::TakeOut { offering, item } => aside::take_out(tx, (offering, item))?,
         CourseCommand::List { offering, change } => lists::apply(connection, offering, &change)?,
+        CourseCommand::CopyOffering {
+            from,
+            details,
+            list,
+            items,
+        } => end::copy(tx, from, &details, (list, items))?,
+        CourseCommand::PutBack { which, today } => end::put_back(tx, &which, today)?,
     };
     Ok(WriteOutput::Courses(output))
 }
@@ -209,7 +218,7 @@ fn add_offering(
     connection: &Connection,
     course: CourseId,
     details: &OfferingDetails,
-) -> Result<CourseOutput, Failed> {
+) -> Result<OfferingId, Failed> {
     let known = connection
         .prepare_cached("SELECT 1 FROM courses WHERE id = ?1")
         .and_then(|mut query| query.exists([course.0]))
@@ -239,7 +248,7 @@ fn add_offering(
         write_instructors(connection, id, &details.instructors)?;
         Ok(id)
     };
-    Ok(CourseOutput::Offering(course, write().map_err(storage)?))
+    write().map_err(storage)
 }
 
 fn change_offering(
@@ -269,6 +278,9 @@ fn change_offering(
                 details.is_on
             ],
         )?;
+        // Whether the days are over is asked where they are read; those of one that ended
+        // again are marked again.
+        end::forget(connection, kept.id)?;
         write_instructors(connection, kept.id, &details.instructors)
     };
     write().map_err(storage)?;
@@ -326,6 +338,31 @@ impl CourseDesk for ElzevirStore {
         courses.retain(|course| !course.offerings.is_empty());
         courses.sort_by_cached_key(|course| (course.details.name.to_lowercase(), course.id));
         Ok(courses)
+    }
+
+    fn ending(&self, today: Date) -> Result<Vec<(String, Offering)>, CourseError> {
+        self.readers()
+            .read(|connection| {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let days = policy.course_end_notice_days().value;
+                if days == 0 {
+                    return Ok(Vec::new());
+                }
+                let courses = read::courses(connection)?;
+                Ok::<_, rusqlite::Error>(elzevir_app::courses::ending_soon(&courses, today, days))
+            })
+            .map_err(unavailable)
+    }
+
+    fn to_put_back(
+        &self,
+        today: Date,
+        branch: Option<BranchId>,
+        offset: usize,
+    ) -> Result<BackPage, CourseError> {
+        self.readers()
+            .read(|connection| end::to_put_back(connection, today, branch, offset))
+            .map_err(unavailable)
     }
 
     fn course_words(&self) -> Result<CourseWords, CourseError> {

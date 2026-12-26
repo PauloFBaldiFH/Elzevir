@@ -1,0 +1,31 @@
+{# The Items a course left out of their place (docs/specs/circulation/course-reserves.md, items 26b and 26c). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("courses-back-title") }}{% endblock %}
+{% block content %}
+<div class="registries courses">
+<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a></p>
+<h1 tabindex="-1"{% if !puts_back %} autofocus{% endif %}>{{ t.get("courses-back-title") }}</h1>
+<p class="form-hint">{{ t.get("courses-back-hint") }}</p>
+{% if puts_back %}<form method="post" action="{{ url }}" class="checkout-box">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="biblioteca" value="{{ branch }}">
+  <input type="hidden" name="pagina" value="{{ page }}">
+  <label for="back-barcode">{{ t.get("checkout-barcode") }}</label>
+  <input type="text" id="back-barcode" name="codigo" maxlength="64" autocomplete="off" autofocus data-scan>
+  <button type="submit">{{ t.get("courses-back-do") }}</button>
+</form>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if branches.len() > 1 %}<form method="get" action="{{ url }}" class="pull-filter">
+  <label>{{ t.get("courses-item-branch") }} <select name="biblioteca">{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}<option value="todas"{% if all %} selected{% endif %}>{{ t.get("courses-back-all") }}</option></select></label>
+  <button type="submit">{{ t.get("courses-back-show") }}</button>
+</form>{% endif %}
+<p class="muted">{{ total }}</p>
+{% if rows.is_empty() %}<p>{{ t.get("courses-back-none") }}</p>
+{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("courses-back-stands") }}</th><th scope="col">{{ t.get("checkout-barcode") }}</th><th scope="col">{{ t.get("courses-item-title") }}</th><th scope="col">{{ t.get("courses-back-goes") }}</th><th scope="col">{{ t.get("courses-course") }}</th>{% if puts_back %}<th scope="col">{{ t.get("courses-item-actions") }}</th>{% endif %}</tr></thead>
+  <tbody>{% for row in rows %}<tr><td>{{ row.stands }}{% if all %}<div class="muted">{{ row.branch }}</div>{% endif %}</td><th scope="row"><a href="{{ row.href }}">{{ row.barcode }}</a>{% if row.on_loan %} <strong>{{ t.get("courses-back-on-loan") }}</strong>{% endif %}</th><td>{{ row.title }}{% if !row.call_number.is_empty() %}<div class="muted">{{ row.call_number }}</div>{% endif %}</td><td><strong>{{ row.goes }}</strong>{% if let Some(next) = row.next %}<div>{{ next }}</div>{% endif %}</td><td><a href="{{ row.course_url }}">{{ row.course }}</a><div class="muted">{{ row.ended }}</div></td>{% if puts_back %}<td><form method="post" action="{{ url }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="biblioteca" value="{{ branch }}"><input type="hidden" name="pagina" value="{{ page }}"><button type="submit" name="exemplar" value="{{ row.id }}" class="quiet" aria-label="{{ t.get("courses-back-do") }}: {{ row.barcode }}">{{ t.get("courses-back-do") }}</button></form></td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("courses-item-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

@@ -558,6 +558,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ReturnAt => row.return_at.is_some(),
         ChoiceKey::SendBackAtOnce => row.send_back_at_once.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
+        ChoiceKey::CourseEndNoticeDays => row.course_end_notice_days.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
         ChoiceKey::DifferenceClosedAlone => row.difference_closed_alone.is_some(),

@@ -14,7 +14,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::course_rule::OfferingId;
 use elzevir_web_templates::{
-    ChangingEntry, EntryRow, I18n, JoinListPage, ListTyped, Notice, ReadingListPage,
+    ChangingEntry, EntryRow, I18n, JoinListPage, ListTyped, Notice, ReadingListPage, url_encode,
 };
 use serde::Deserialize;
 
@@ -117,6 +117,7 @@ async fn page(
                 }
             },
         });
+    let suggests = crate::staff_bar::works_suggestions(state, session);
     let of = |kind: EntryKind| {
         let of_kind: Vec<&Entry> = entries
             .iter()
@@ -124,8 +125,11 @@ async fn page(
             .collect();
         let last = of_kind.len().saturating_sub(1);
         let rows = of_kind.iter().enumerate();
-        rows.map(|(place, one)| row(t, &url, one, (place > 0, place < last)))
-            .collect::<Vec<_>>()
+        rows.map(|(place, one)| EntryRow {
+            suggest: suggests.then(|| suggestion(one)).flatten(),
+            ..row(t, &url, one, (place > 0, place < last))
+        })
+        .collect::<Vec<_>>()
     };
     let page = ReadingListPage {
         t,
@@ -182,7 +186,18 @@ fn row(t: &I18n, url: &str, one: &Entry, (up, down): (bool, bool)) -> EntryRow {
         up,
         down,
         edit: format!("{url}?titulo={}", one.id.0),
+        suggest: None,
     }
+}
+
+/// Where the purchase of a title with no copy is suggested, with the title typed (item 26h).
+fn suggestion(one: &Entry) -> Option<String> {
+    (one.items == 0).then(|| {
+        format!(
+            "/equipe/aquisicao/sugestoes/nova?titulo={}",
+            url_encode(&one.title)
+        )
+    })
 }
 
 /// What a person sent.

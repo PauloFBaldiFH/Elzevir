@@ -144,6 +144,7 @@ pub(crate) fn facts(
             notices.push(refused(t.get_with("checkin-hold-note", "note", note)));
         }
     }
+    notices.extend((done.course.as_deref()).map(|course| crate::courses::at_the_desk(t, course)));
     if done.set_aside.is_some() {
         notices.push(ok(t.get("hold-set-aside-done")));
     }

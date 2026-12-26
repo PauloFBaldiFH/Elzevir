@@ -120,6 +120,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SendBackAtOnce => "send_back_at_once",
         ChoiceKey::PatronsChoosePickup => "patrons_choose_pickup",
         ChoiceKey::SeveralItems => "several_items",
+        ChoiceKey::CourseEndNoticeDays => "course_end_notice_days",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::DifferenceClosedAlone => "difference_closed_alone",

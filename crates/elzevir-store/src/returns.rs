@@ -581,6 +581,7 @@ pub(crate) fn checkin_with(
         .transpose()
         .map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
+    let course = course_place(connection, item.id, request).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -602,6 +603,7 @@ pub(crate) fn checkin_with(
             repeats: repeats.map(|done| done.datetime()),
             status,
             place,
+            course: course.map(Box::new),
         },
     )))
 }
@@ -619,6 +621,20 @@ fn not_on_loan(
         note_local_use(connection, item, request)?;
     }
     Ok((repeats, local_use))
+}
+
+/// Where a course says the Item goes, told to the staff only: a terminal has nobody to shelve
+/// it, and then the Item goes on in the list of those to put back.
+fn course_place(
+    connection: &Connection,
+    item: i64,
+    request: &CheckinRequest,
+) -> rusqlite::Result<Option<elzevir_app::courses::CourseReturn>> {
+    if request.at_desk {
+        crate::courses::end::at_return(connection, ItemId(item), request.at.date())
+    } else {
+        Ok(None)
+    }
 }
 
 /// The staff read the Item, so the hold it passed to by itself leaves the list of those to see

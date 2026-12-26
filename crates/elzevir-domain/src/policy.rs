@@ -302,6 +302,8 @@ pub struct CirculationRow {
     pub holds_per_item: Option<u32>,
     /// `circulation.offline.offline_oldest_days`, which Koha does not have.
     pub offline_oldest_days: Option<u32>,
+    /// `circulation.courses.course_end_notice_days`, which Koha does not have.
+    pub course_end_notice_days: Option<u32>,
     /// `circulation.offline.offline_payments`, which Koha does not have.
     pub offline_payments: Option<bool>,
     /// `circulation.cash.difference_closed_alone`, which Koha does not have.
@@ -613,6 +615,7 @@ impl CirculationRow {
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
+        course_end_notice_days: None,
         offline_payments: None,
         difference_closed_alone: None,
         require_cash_session: None,
@@ -826,6 +829,7 @@ pub struct CirculationPolicy {
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
+    course_end_notice_days: Resolved<u32>,
     offline_payments: Resolved<bool>,
     difference_closed_alone: Resolved<MoneyLimit>,
     require_cash_session: Resolved<bool>,
@@ -1256,6 +1260,10 @@ impl CirculationPolicy {
             holds_per_item: saved_or_koha(
                 row.saved(row.holds_per_item),
                 koha_whole_number(ChoiceKey::HoldsPerItem),
+            ),
+            course_end_notice_days: saved_or_koha(
+                row.saved(row.course_end_notice_days),
+                koha_whole_number(ChoiceKey::CourseEndNoticeDays),
             ),
             offline_oldest_days: saved_or_koha(
                 row.saved(row.offline_oldest_days),
@@ -2506,6 +2514,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn offline_oldest_days(&self) -> Resolved<u32> {
         self.offline_oldest_days
+    }
+
+    /// How many days before its last one a period of a course is said to end, 0 for never
+    /// (docs/specs/circulation/course-reserves.md, item 26a).
+    #[must_use]
+    pub const fn course_end_notice_days(&self) -> Resolved<u32> {
+        self.course_end_notice_days
     }
 
     /// The largest difference between the count and what was expected that who counted a cash

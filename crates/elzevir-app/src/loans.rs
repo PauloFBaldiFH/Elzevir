@@ -255,6 +255,9 @@ pub struct CheckedIn {
     pub status: Option<crate::desk_statuses::StatusMove>,
     /// What it did to the location (docs/specs/circulation/lost-items.md, item 2b).
     pub place: Option<crate::shelf_rules::ShelfMove>,
+    /// Where a course says the Item goes, read at the staff's desk
+    /// (docs/specs/circulation/course-reserves.md, item 26d).
+    pub course: Option<Box<crate::courses::CourseReturn>>,
 }
 
 /// Why a checkin did not happen.

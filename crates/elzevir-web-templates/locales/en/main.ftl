@@ -6541,6 +6541,72 @@ courses-item-change = Change
 courses-item-changing = Change { $item }
 courses-item-take-out = Take out
 courses-item-pages = Pages of the Items
+courses-ending = Ending soon
+courses-ending-last = last day { $date }
+courses-back-title = Items to put back
+courses-back-hint = The course ended, and these Items still stand where it put them. Carry each one to its place and scan it, or use the button of its line. An Item returned at the desk leaves the list by itself.
+courses-back-do = Put back
+courses-back-all = All branches
+courses-back-show = Show
+courses-back-none = Nothing to put back here.
+courses-back-stands = Stands at
+courses-back-goes = Goes to
+courses-back-on-loan = On loan
+courses-back-general = the general shelves
+courses-back-next = { $course } takes it again on { $date }
+courses-back-done = Put back. It goes to: { $place }.
+courses-back-done-plain = Put back.
+courses-copy = Copy to a new period
+courses-copy-along = What goes along
+courses-copy-no-titles = The reading list is empty, so there is none to take along.
+courses-copy-no-items = No Item is aside for this period, so there is none to take along.
+courses-copy-not-items = The Items stay: taking them along needs the permission "Course reserves: set Items aside".
+courses-copy-hint = Each with the same rule. One that another course already has on those days stays out, and the answer says which.
+courses-copies-title = Copies and students
+courses-copies-on = Counted on { $date }.
+courses-copies-copies = Copies
+courses-copies-aside = Set aside
+courses-copies-online = Online
+courses-copies-each = Students for each copy
+courses-copies-yes = yes
+courses-copies-no = no
+courses-copies-missing = No copy and not online
+courses-copies-note = The copies are of every branch, and only those that may be lent. A title that asks for any edition adds up all of them. How many people an online access serves is not known, so it is not counted as copies.
+courses-refused-nowhere = { $item } has nowhere to go back to: no course that ended left it out of its place. Shelve it as usual.
+checkin-course-ended = { $course } ended. This Item goes back to: { $place }.
+checkin-course = It is aside for { $course }. Its place: { $place }.
+checkin-course-until = It is aside for { $course } until { $date }. Its place: { $place }.
+reading-list-suggest = Suggest its purchase
+courses-back-total = { $count ->
+    [one] { $count } Item to put back
+   *[other] { $count } Items to put back
+}
+courses-copy-titles = { $count ->
+    [one] The reading list, with { $count } title
+   *[other] The reading list, with { $count } titles
+}
+courses-copy-items = { $count ->
+    [one] The { $count } Item set aside
+   *[other] The { $count } Items set aside
+}
+courses-copied = Period added. Titles of the reading list taken along: { $titles }. Items: { $items }.
+courses-copied-left = These Items stayed out, because another course has them under another rule on those days or they are of a branch where you do not work: { $items }.
+courses-copied-more = { $count ->
+    [one] and { $count } more
+   *[other] and { $count } more
+}
+courses-copies-places = { $count ->
+    [one] { $count } student.
+   *[other] { $count } students.
+}
+courses-copies-missing-total = { $count ->
+    [one] { $count } with no copy and not online
+   *[other] { $count } with no copy and not online
+}
+courses-copies-apart = { $count ->
+    [one] and { $count } that is not lent
+   *[other] and { $count } that are not lent
+}
 courses-refused-unknown-course = There is no such course any more. Choose one from the list.
 courses-refused-unknown-period = There is no such period any more. Choose a course from the list to see the ones it has.
 courses-refused-name = { $count ->
@@ -6670,6 +6736,10 @@ opac-reading-list-more = { $count ->
 }
 opac-reading-list-pages = Pages of the reading list
 opac-record-reading-lists = In the reading list of
+choice-group-courses = Courses
+choice-course-end-notice-days = How many days before its last one is a course's period said to be ending? At most 365, and 0 says nothing.
+choice-course-end-notice-days-search = course, period, end, last day, notice, days, reserve, put back, term
+choice-course-end-notice-days-no-origin = Koha has no preference for this: a course has no last day there.
 choice-group-reading-lists = Reading lists
 choice-public-reading-lists = May anyone see the reading lists of the courses, without signing in?
 choice-public-reading-lists-search = opac, reading list, course, syllabus, public, sign in, university, school, course reserves, UseCourseReserves
@@ -7038,6 +7108,9 @@ trail-courses-period-added = Period added: { $name } ({ $days })
 trail-courses-period-changed = Period saved: { $name } ({ $days })
 trail-courses-period-off = Period switched off by hand: { $name } ({ $days })
 trail-courses-period-deleted = Period deleted, and its Items back to their own policy and place
+trail-courses-copied = Period added with what another one had: { $name } ({ $days })
+trail-courses-put-back = { $item } put back in its place after the course
+trail-courses-item-number = Item number { $number }
 trail-courses-aside = { $barcode } set aside for { $course }. Changes: { $values }
 trail-courses-rule = Another rule for Item number { $item } in { $course }. Changes: { $values }
 trail-courses-taken-out = Item number { $item } taken out of { $course }
@@ -8294,6 +8367,14 @@ offline-decided-closed = Closed without recording: { $line }.
 hub-pending-cash-counts = { $count ->
     [one] { $count } count of a cash register waits for a reason
    *[other] { $count } counts of cash registers wait for a reason
+}
+hub-pending-periods-ending = { $count ->
+    [one] { $count } period of a course ends soon
+   *[other] { $count } periods of courses end soon
+}
+hub-pending-items-to-put-back = { $count ->
+    [one] { $count } Item to put back after a course
+   *[other] { $count } Items to put back after a course
 }
 hub-pending-offline-lines = { $count ->
     [one] 1 operation done without the server waits for a person

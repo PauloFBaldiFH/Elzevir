@@ -230,6 +230,17 @@ pub struct Entry {
     pub items: u64,
 }
 
+/// The copies of a title, counted against the places of its course (item 26g).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Copies {
+    /// Those that may be lent.
+    pub lendable: u64,
+    /// Those that may not: lost, withdrawn, damaged, or not for loan.
+    pub apart: u64,
+    /// Those that may be lent and are aside for the offering.
+    pub aside: u64,
+}
+
 /// Port: the reading lists. The store implements it; they are changed by
 /// [`crate::courses::CourseCommand::List`].
 pub trait ReadingLists: Send + Sync {
@@ -240,6 +251,13 @@ pub trait ReadingLists: Send + Sync {
     ///
     /// [`CourseError::Unavailable`] when storage fails.
     fn entries(&self, offering: OfferingId) -> Result<Vec<Entry>, CourseError>;
+
+    /// The copies of each title of the list of an offering (item 26g).
+    ///
+    /// # Errors
+    ///
+    /// [`CourseError::Unavailable`] when storage fails.
+    fn copies(&self, offering: OfferingId) -> Result<BTreeMap<EntryId, Copies>, CourseError>;
 
     /// The courses, each with only its offerings that are on, did not end by `today`, and
     /// have a list (item 26a).

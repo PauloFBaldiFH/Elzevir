@@ -923,10 +923,13 @@ fn course(output: &WriteOutput) -> Touched {
     let (course, offering, item) = match as_variant!(output, WriteOutput::Courses) {
         None => (None, None, None),
         Some(CourseOutput::Course(course)) => (Some(course), None, None),
-        Some(CourseOutput::Offering(course, offering)) => (Some(course), Some(offering), None),
+        Some(
+            CourseOutput::Offering(course, offering) | CourseOutput::Copied(course, offering, _),
+        ) => (Some(course), Some(offering), None),
         // The course is not said to have changed for each book of a pile.
         Some(CourseOutput::Item(_, offering, item)) => (None, Some(offering), Some(item)),
         Some(CourseOutput::Entry(_, offering, _)) => (None, Some(offering), None),
+        Some(CourseOutput::PutBack(item, _)) => (None, None, Some(item)),
     };
     Touches::default()
         .maybe(AuditEntity::Course, course.map(|course| course.0))

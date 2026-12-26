@@ -211,6 +211,26 @@ pub fn place_on(
     )
 }
 
+/// Whether an Item that stands where `ended`, the rule of a course that ended, put it goes
+/// somewhere else on `today` (item 26b): the same place given by its `own` values or by
+/// another of its `rules` leaves nothing to carry.
+#[must_use]
+pub fn goes_back(
+    own: (Option<SublocationId>, Option<CollectionId>),
+    ended: &CourseChange,
+    rules: &[CourseRule],
+    today: Date,
+) -> bool {
+    let stands = (ended.location.or(own.0), ended.collection.or(own.1));
+    stands != place_on(own, rules, today)
+}
+
+/// How many places each copy serves, rounded up; `None` without a copy (item 26g).
+#[must_use]
+pub fn places_for_each(places: u32, copies: u64) -> Option<u64> {
+    (copies > 0).then(|| u64::from(places).div_ceil(copies))
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::ToSpan as _;
@@ -364,5 +384,32 @@ mod tests {
                 prop_assert_eq!(values, OWN);
             }
         }
+    }
+
+    #[test]
+    fn a_book_goes_back_when_the_place_of_today_is_another() {
+        let shelf = CourseChange {
+            location: Some(SublocationId(20)),
+            ..CourseChange::default()
+        };
+        let policy = CourseChange {
+            policy: Some(PolicyId(2)),
+            ..CourseChange::default()
+        };
+        let own = (OWN.location, OWN.collection);
+        let today = date(2026, 7, 13);
+        let next = |first| rule(2, (first, None), shelf);
+        assert!(goes_back(own, &shelf, &[], today));
+        assert!(goes_back(own, &shelf, &[next(date(2026, 8, 1))], today));
+        // Another course keeps it on the same shelf, and one that moved nothing.
+        assert!(!goes_back(own, &shelf, &[next(today)], today));
+        assert!(!goes_back(own, &policy, &[], today));
+    }
+
+    #[test]
+    fn the_places_of_a_copy_are_rounded_up() {
+        assert_eq!(places_for_each(40, 3), Some(14));
+        assert_eq!(places_for_each(40, 40), Some(1));
+        assert_eq!(places_for_each(40, 0), None);
     }
 }

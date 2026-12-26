@@ -259,6 +259,17 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::courses::keeps,
     },
     Screen {
+        route: "/equipe/circulacao/cursos/devolver",
+        name_key: "courses-back-title",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "course", "shelve", "ended", "curso", "guardar", "estante", "terminou", "lugar",
+        ],
+        allowed: crate::courses::opens,
+    },
+    Screen {
         route: "/equipe/circulacao/cursos/{course}",
         name_key: "courses-course",
         hub: "circulation",
@@ -302,6 +313,24 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: Some("/equipe/circulacao/cursos"),
         words: &[],
         allowed: crate::courses::keeps,
+    },
+    Screen {
+        route: "/equipe/circulacao/cursos/ofertas/{offering}/copiar",
+        name_key: "courses-copy",
+        hub: "circulation",
+        kind: "operation",
+        from: Some("/equipe/circulacao/cursos"),
+        words: &[],
+        allowed: crate::courses::keeps,
+    },
+    Screen {
+        route: "/equipe/circulacao/cursos/ofertas/{offering}/vagas",
+        name_key: "courses-copies-title",
+        hub: "circulation",
+        kind: "print",
+        from: Some("/equipe/circulacao/cursos"),
+        words: &[],
+        allowed: crate::courses::opens,
     },
     Screen {
         route: "/equipe/circulacao/cursos/ofertas/{offering}/historico",
@@ -4392,6 +4421,20 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "circulation",
         count: Count::CashCounts,
         allowed: crate::cash::operates,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/cursos",
+        text_key: "hub-pending-periods-ending",
+        hub: "circulation",
+        count: Count::PeriodsEnding,
+        allowed: crate::courses::opens,
+    },
+    PendingEntry {
+        route: "/equipe/circulacao/cursos/devolver",
+        text_key: "hub-pending-items-to-put-back",
+        hub: "circulation",
+        count: Count::ItemsToPutBack,
+        allowed: crate::courses::opens,
     },
     PendingEntry {
         route: "/equipe/circulacao/offline",
