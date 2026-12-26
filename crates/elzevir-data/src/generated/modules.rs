@@ -12,6 +12,8 @@ pub enum Module {
     Repository,
     /// `offline`.
     Offline,
+    /// `cash`.
+    Cash,
 }
 
 impl Module {
@@ -55,9 +57,28 @@ impl Module {
                 choices: &["circulation.offline."],
                 permissions: &["offline_operations"],
             },
+            Self::Cash => &ModuleInfo {
+                module: Self::Cash,
+                key: "cash",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/admin/caixas",
+                    "/equipe/circulacao/caixa",
+                    "/equipe/circulacao/caixa/sessoes/{session}",
+                    "/equipe/circulacao/caixa/{register}",
+                ],
+                commands: &["cash."],
+                choices: &["circulation.cash."],
+                permissions: &["cash_registers", "cash_sessions", "close_cash_of_others"],
+            },
         }
     }
 }
 
 /// Every module, in the order of the registry.
-pub static MODULES: &[ModuleInfo] = &[*Module::Repository.info(), *Module::Offline.info()];
+pub static MODULES: &[ModuleInfo] = &[
+    *Module::Repository.info(),
+    *Module::Offline.info(),
+    *Module::Cash.info(),
+];

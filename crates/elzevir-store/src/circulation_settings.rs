@@ -1613,6 +1613,26 @@ pub(crate) fn add_closed_catalog_columns(connection: &Connection) -> rusqlite::R
     add_missing_to(connection, "opac_account_settings", &CLOSED_CATALOG_COLUMNS)
 }
 
+/// The choices about the cash register (migration 398; policy-choices.md, items 86 and 87),
+/// empty at first.
+const CASH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "difference_closed_alone",
+        "ALTER TABLE circulation_settings ADD COLUMN difference_closed_alone INTEGER
+             CHECK (difference_closed_alone >= -1)",
+    ),
+    (
+        "require_cash_session",
+        "ALTER TABLE circulation_settings ADD COLUMN require_cash_session INTEGER
+             CHECK (require_cash_session IN (0, 1))",
+    ),
+];
+
+/// Migration 398: adds the columns of the choices above.
+pub(crate) fn add_cash_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CASH_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1760,6 +1780,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
+        ChoiceKey::DifferenceClosedAlone => "difference_closed_alone",
+        ChoiceKey::RequireCashSession => "require_cash_session",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",

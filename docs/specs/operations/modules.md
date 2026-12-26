@@ -143,7 +143,10 @@
     off and says how many and where. The repository has none: a draft waits for
     nobody outside. The offline desks were the first to have one: a line that
     waits for a person, or that was not looked at yet. The writer counts again
-    when it switches, so a line that arrives after the preview counts too.
+    when it switches, so a line that arrives after the preview counts too. The
+    [cash register](../circulation/cash-register.md) is the second: a session
+    that takes money, or that was counted and waits for the reason of a
+    difference, keeps it on.
 
 ## 9. The portal and the harvesters
 

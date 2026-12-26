@@ -1160,6 +1160,18 @@
     marker refuses, and a marker with the override asks. Its effect is in
     [checkout](../circulation/checkout.md), items 23d to 23f, and it is a row of
     the [block matrix](../circulation/desk-exceptions.md).
+86. **The largest difference closed alone, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 398 adds
+    `circulation.cash.difference_closed_alone`, empty at first, which means no
+    limit. It is an amount, moves no money by itself, and Koha has no such
+    choice. It is on the page only while the module `cash` is on
+    ([modules](modules.md), item 19). Its effect is in [cash
+    register](../circulation/cash-register.md), item 33.
+87. **An open register for every payment, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 398 also adds
+    `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
+    off), empty at first and with the module too. The switch from Koha saves it.
+    Its effect is in [cash register](../circulation/cash-register.md), item 34.
 
 ## 2. Koha origins
 

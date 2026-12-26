@@ -455,6 +455,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CheckExpiry
         | Permission::DeskException
         | Permission::OfflineOperations
+        // Their module is off here; the tests of the cash register ask for them.
+        | Permission::CashSessions
+        | Permission::CloseCashOfOthers
+        | Permission::CashRegisters
         | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }

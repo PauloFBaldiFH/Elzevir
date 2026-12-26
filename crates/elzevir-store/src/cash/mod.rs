@@ -8,14 +8,17 @@ mod read;
 use elzevir_app::cash::{
     ByAt, CashCommand, CashDesk, CashError, CashOutput, CashRefusal, CashRegister, CashRegisterId,
     CashSession, CashSessionId, MovementWay, RegisterChange, RegisterDetails, SessionState,
+    closes_alone,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::cash::{CountOutcome, compare};
 use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::policy::MoneyLimit;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::cached::CachedStatements;
+use crate::staff_profiles::{Standing, standing};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
@@ -306,13 +309,27 @@ fn move_money(
     Ok(CashOutput::Moved(session))
 }
 
-/// A session that somebody counts or explains: not closed, and with as many counts as the
-/// person had read.
+/// Whether the account behind the command closes what others opened. A person at the server
+/// itself, with no staff account, may do everything (staff-profiles.md, item 10).
+fn closes_others(tx: &WriteTx<'_>) -> Result<bool, Failed> {
+    let Some(actor) = tx.actor() else {
+        return Ok(true);
+    };
+    Ok(match standing(tx.connection(), actor)? {
+        Standing::NoAccount => true,
+        Standing::Active(granted) => granted.contains(&Permission::CloseCashOfOthers),
+        Standing::Disabled => false,
+    })
+}
+
+/// A session that somebody counts or explains: not closed, with as many counts as the person
+/// had read, and opened by them unless they close others' (item 32).
 fn being_closed(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     at: (BranchId, CashSessionId),
     after: u32,
 ) -> Result<SessionState, Failed> {
+    let connection = tx.connection();
     let (state, counts) = session_at(connection, at)?;
     if state == SessionState::Closed {
         return Err(refused(CashRefusal::Closed));
@@ -320,7 +337,41 @@ fn being_closed(
     if counts != after {
         return Err(refused(CashRefusal::CountedMeanwhile));
     }
+    let own = connection
+        .prepare_cached("SELECT 1 FROM cash_sessions WHERE id = ?1 AND opened_by = ?2")
+        .and_then(|mut query| query.exists(params![at.1.0, tx.actor()]))
+        .map_err(storage)?;
+    if !own && !closes_others(tx)? {
+        let opened = read::opened(connection, at.1).map_err(storage)?;
+        return Err(refused(CashRefusal::OpenedByOther(Box::new(opened))));
+    }
     Ok(state)
+}
+
+/// Refuses the reason of a difference that who counted does not close alone (item 33).
+fn second_person(tx: &WriteTx<'_>, session: CashSessionId) -> Result<(), Failed> {
+    let connection = tx.connection();
+    let limit = tx.circulation_policy()?.difference_closed_alone();
+    let (difference, counted_by): (i64, Option<i64>) = connection
+        .prepare_cached(
+            "SELECT c.counted - s.expected, c.counted_by
+             FROM cash_counts c JOIN cash_sessions s ON s.id = c.session_id
+             WHERE c.session_id = ?1 ORDER BY c.number DESC LIMIT 1",
+        )
+        .and_then(|mut query| query.query_row([session.0], |row| Ok((row.get(0)?, row.get(1)?))))
+        .map_err(storage)?;
+    let difference = Money(difference);
+    let MoneyLimit::Above(most) = limit.value else {
+        return Ok(());
+    };
+    if closes_alone(difference, limit.value) || (counted_by != tx.actor() && closes_others(tx)?) {
+        return Ok(());
+    }
+    Err(refused(CashRefusal::SecondPerson {
+        difference,
+        limit: most,
+        origin: limit.source,
+    }))
 }
 
 fn count(
@@ -330,7 +381,7 @@ fn count(
     after: u32,
 ) -> Result<CashOutput, Failed> {
     let connection = tx.connection();
-    being_closed(connection, at, after)?;
+    being_closed(tx, at, after)?;
     let session = at.1;
     let expected = read::expected(connection, session).map_err(storage)?;
     let now = tx.at()?.to_string();
@@ -365,9 +416,10 @@ fn explain(
     reason: &str,
     after: u32,
 ) -> Result<CashOutput, Failed> {
-    if being_closed(tx.connection(), at, after)? == SessionState::Open {
+    if being_closed(tx, at, after)? == SessionState::Open {
         return Err(refused(CashRefusal::NotCounted));
     }
+    second_person(tx, at.1)?;
     close(tx, at.1, reason, &tx.at()?.to_string()).map_err(storage)?;
     Ok(CashOutput::Closed(at.1))
 }

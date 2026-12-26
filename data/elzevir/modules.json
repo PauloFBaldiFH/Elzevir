@@ -49,6 +49,31 @@
       "permissions": [
         "offline_operations"
       ]
+    },
+    {
+      "key": "cash",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "cash/"
+      ],
+      "routes": [
+        "/equipe/admin/caixas",
+        "/equipe/circulacao/caixa",
+        "/equipe/circulacao/caixa/sessoes/{session}",
+        "/equipe/circulacao/caixa/{register}"
+      ],
+      "commands": [
+        "cash."
+      ],
+      "choices": [
+        "circulation.cash."
+      ],
+      "permissions": [
+        "cash_registers",
+        "cash_sessions",
+        "close_cash_of_others"
+      ]
     }
   ]
 }

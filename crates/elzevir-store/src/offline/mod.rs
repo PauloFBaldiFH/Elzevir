@@ -519,7 +519,12 @@ fn pay(
         value: false,
         source: required.source,
     };
-    let paid = crate::accounts::receive_payment(connection, &request, policy, not_required)?;
+    let paid = crate::accounts::receive_payment(
+        connection,
+        &request,
+        policy,
+        (not_required, crate::cash::lines::Demand::Nothing),
+    )?;
     let WriteOutput::Circulation(CirculationOutput::Paid(paid)) = paid else {
         return Ok(Verdict::Waits(vec![WaitReason::Refused]));
     };

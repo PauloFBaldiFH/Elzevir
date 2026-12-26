@@ -93,7 +93,8 @@ fn pay(
         desk: session.terminal.unit,
         at: now.clone(),
         method: None,
-        // A terminal has no register yet: its money belongs to no session (cash-register.md, item 25).
+        // A terminal has no register yet: while the library has cash registers, money in cash
+        // is refused here and by card belongs to no session (cash-register.md, item 46).
         register: None,
         send: send_id(session, asked, patron, amount),
         terminal: Some(AtTerminal {

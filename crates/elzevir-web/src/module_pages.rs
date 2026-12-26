@@ -10,8 +10,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse, OfflineUse,
-    RepositoryUse,
+    CashUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse,
+    OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -65,6 +65,7 @@ const fn name_key(module: Module) -> &'static str {
     match module {
         Module::Repository => "module-repository",
         Module::Offline => "module-offline",
+        Module::Cash => "module-cash",
     }
 }
 
@@ -73,6 +74,7 @@ const fn about_key(module: Module) -> &'static str {
     match module {
         Module::Repository => "module-repository-about",
         Module::Offline => "module-offline-about",
+        Module::Cash => "module-cash-about",
     }
 }
 
@@ -86,6 +88,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
     } = match *kept {
         ModuleUse::Repository(kept) => kept,
         ModuleUse::Offline(kept) => return offline_changes(t, kept, on),
+        ModuleUse::Cash(kept) => return cash_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -128,13 +131,32 @@ fn open_lines(t: &I18n, waiting: u64, received: u64) -> Option<String> {
     })
 }
 
+/// The same for the cash registers (docs/specs/circulation/cash-register.md, item 31).
+fn cash_changes(t: &I18n, kept: CashUse, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-cash-on")];
+    }
+    let mut lines = vec![t.get_numbers("module-cash-off", &[("registers", kept.registers)])];
+    lines.extend(open_sessions(t, kept.open, kept.waiting));
+    lines
+}
+
+/// The sessions that keep the module from being switched off; `None` when there is none.
+fn open_sessions(t: &I18n, open: u64, waiting: u64) -> Option<String> {
+    (open + waiting > 0)
+        .then(|| t.get_numbers("module-cash-open", &[("open", open), ("waiting", waiting)]))
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
         ModuleUse::Offline(kept) if kept.waiting + kept.received > 0 => {
             Some((crate::offline::PATH, t.get("module-offline-way")))
         }
-        ModuleUse::Offline(_) | ModuleUse::Repository(_) => None,
+        ModuleUse::Cash(kept) if kept.open + kept.waiting > 0 => {
+            Some((crate::cash::PATH, t.get("module-cash-way")))
+        }
+        ModuleUse::Offline(_) | ModuleUse::Repository(_) | ModuleUse::Cash(_) => None,
     }
 }
 
@@ -283,6 +305,9 @@ async fn change(
                 ModuleRefusal::Already { on: false } => t.get("modules-error-already-off"),
                 ModuleRefusal::OfflineLines { waiting, received } => {
                     open_lines(t, waiting, received).unwrap_or_default()
+                }
+                ModuleRefusal::CashSessions { open, waiting } => {
+                    open_sessions(t, open, waiting).unwrap_or_default()
                 }
             };
             page(&state, &session, port, Some(module), None, Some(said)).await

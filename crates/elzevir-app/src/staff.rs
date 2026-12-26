@@ -208,6 +208,20 @@ pub enum Permission {
     ///
     /// Koha: the `updatecharges.refund` permission, whose page pays the money out too.
     Refund,
+    /// May open a cash register, put money in and take it out, and count it
+    /// (docs/specs/circulation/cash-register.md, item 32).
+    ///
+    /// Koha: the `cash_management.cashup` permission.
+    CashSessions,
+    /// May close a cash session that somebody else opened, and give the reason of a
+    /// difference larger than one person closes alone (items 32 and 33 there).
+    ///
+    /// Koha: the `cash_management.cashup` permission.
+    CloseCashOfOthers,
+    /// May keep the list of cash registers (item 37 there).
+    ///
+    /// Koha: the `parameters.manage_cash_registers` permission.
+    CashRegisters,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -379,7 +393,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 73] = [
+    pub const ALL: [Self; 76] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -434,6 +448,9 @@ impl Permission {
         Self::ManualCharges,
         Self::Discount,
         Self::Refund,
+        Self::CashSessions,
+        Self::CloseCashOfOthers,
+        Self::CashRegisters,
         Self::SeePatrons,
         Self::SeeOtherBranchPatrons,
         Self::EditPatrons,
@@ -507,6 +524,9 @@ impl Permission {
             Self::ManualCharges => "manual_charges",
             Self::Discount => "discount",
             Self::Refund => "refund",
+            Self::CashSessions => "cash_sessions",
+            Self::CloseCashOfOthers => "close_cash_of_others",
+            Self::CashRegisters => "cash_registers",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -587,6 +607,9 @@ impl Permission {
             "manual_charges" => Some(Self::ManualCharges),
             "discount" => Some(Self::Discount),
             "refund" => Some(Self::Refund),
+            "cash_sessions" => Some(Self::CashSessions),
+            "close_cash_of_others" => Some(Self::CloseCashOfOthers),
+            "cash_registers" => Some(Self::CashRegisters),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -649,6 +672,7 @@ impl Permission {
                 Self::ManualCharges,
                 Self::Discount,
                 Self::Refund,
+                Self::CashSessions,
                 Self::DeskException,
                 Self::OfflineOperations,
                 Self::ChooseDueDate,
@@ -675,6 +699,8 @@ impl Permission {
                 Self::Assistant,
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
+                Self::CloseCashOfOthers,
+                Self::CashRegisters,
                 Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,

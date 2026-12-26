@@ -8,25 +8,36 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, ManualEntry, PayRefusal, PaymentRequest, ReduceCharge, SendId, VoidRefusal,
-    VoidRequest,
+    AccountLineId, AtTerminal, ManualEntry, PayRefusal, PaymentRequest, ReduceCharge, SendId,
+    VoidRefusal, VoidRequest,
 };
 use elzevir_app::cash::{
-    CashCommand, CashDesk, CashOutput, CashRefusal, CashRegister, CashRegisterId, CashSession,
-    CashSessionId, MovementWay, NoCashSession, RegisterChange, RegisterDetails, SessionState,
+    CashCommand, CashDesk, CashError, CashOutput, CashRefusal, CashRegister, CashRegisterId,
+    CashSession, CashSessionId, MovementWay, NoCashSession, RegisterChange, RegisterDetails,
+    SessionState,
 };
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
-use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::modules::{
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
+};
 use elzevir_app::patron_payment_methods::{PaymentMethodChange, PaymentMethodId};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_data::module::Module;
+use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::account::{ManualKind, PaymentKind, Reduction, RefundTo};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::policy::{MoneyLimit, Source};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
@@ -45,6 +56,20 @@ fn now() -> Zoned {
 
 fn send(number: u32) -> SendId {
     SendId::parse(&format!("{number:064x}")).unwrap()
+}
+
+/// Switches the module of the cash register, which starts off.
+fn switch(store: &ElzevirStore, on: bool) -> Result<(), ModuleError> {
+    let state = |state: &ModuleState| state.module == Module::Cash;
+    let row_version = (store.modules().unwrap().into_iter().find(state))
+        .unwrap()
+        .row_version;
+    let command = ModuleCommand::Switch {
+        module: Module::Cash,
+        on,
+        row_version,
+    };
+    store.change_module(StaffId(0), command)
 }
 
 struct Library {
@@ -129,6 +154,7 @@ fn library() -> Library {
         )
         .unwrap();
     }
+    switch(&store, true).unwrap();
     let codes = store.codes().unwrap();
     let branch = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id;
     let (central, annex) = (branch("Central"), branch("Anexo"));
@@ -255,6 +281,36 @@ impl Library {
 
     fn session(&self, session: CashSessionId) -> CashSession {
         self.store.session(session).unwrap().unwrap()
+    }
+
+    /// Another account with the desk's permissions and those of `more`.
+    fn account(&self, login: &str, more: &[Permission]) -> StaffId {
+        let permissions = [Permission::StaffInterface, Permission::OperateDesk]
+            .into_iter()
+            .chain(more.iter().copied())
+            .collect();
+        let created = submit(
+            &self.store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: String::new(),
+                permissions,
+            }),
+        );
+        match created {
+            Ok(WriteOutput::StaffCreated(id)) => id,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn choose(&self, choice: ChoiceKey, value: ChoiceValue) {
+        let command = CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value,
+            row_version: self.store.circulation_row().unwrap().row_version,
+            reason: Some("prestação de contas".to_owned()),
+        };
+        submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
     }
 
     fn set_cash(&self, id: PaymentMethodId, is_cash: bool) {
@@ -571,7 +627,7 @@ fn a_void_is_in_the_session_of_its_payment_while_it_takes_money_and_then_in_toda
     );
 }
 
-/// Items 15, 16, 19, 20 and 26, and edge case 3.
+/// Items 15, 16, 19 and 20, and edge case 3.
 #[test]
 fn only_money_enters_a_session_and_the_account_is_the_same() {
     let library = library();
@@ -712,6 +768,180 @@ fn registers_have_one_name_one_default_and_are_archived_only_when_closed() {
                WHERE entity_kind IN (30, 31) ORDER BY 1, 2)",
     );
     assert_eq!(touched, "30:1 30:2 31:1");
+}
+
+/// Item 26: with the module off no line looks for a session, whatever an old form says, and
+/// item 31: it is not switched off while a session is not closed.
+#[test]
+fn with_the_module_off_no_line_looks_for_a_session() {
+    let library = library();
+    let session = library.open(0).unwrap();
+    let open = ModuleError::Refused(ModuleRefusal::CashSessions {
+        open: 1,
+        waiting: 0,
+    });
+    assert_eq!(switch(&library.store, false), Err(open));
+    library.count(session, 10, 0).unwrap();
+    let waits = ModuleError::Refused(ModuleRefusal::CashSessions {
+        open: 0,
+        waiting: 1,
+    });
+    assert_eq!(switch(&library.store, false), Err(waits));
+    assert_eq!(library.found(library.register).waiting, [session]);
+    library.explain(session, "Troco a mais", 1).unwrap();
+    assert!(library.found(library.register).waiting.is_empty());
+    switch(&library.store, false).unwrap();
+
+    let line = library.pay(library.asked(100, Some(library.cash))).unwrap();
+    assert_eq!(library.place(line), None);
+    let void = library.void(line).unwrap();
+    assert_eq!(library.place(void), None);
+    let opening = CashCommand::Open {
+        desk: library.central,
+        register: library.register,
+        float: Money(0),
+    };
+    assert!(matches!(
+        submit(&library.store, WriteCommand::Cash(opening)),
+        Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(
+            Module::Cash
+        )))
+    ));
+}
+
+/// Items 24, 25 and 34.
+#[test]
+fn money_in_cash_needs_a_register_and_the_library_may_ask_it_of_every_payment() {
+    let library = library();
+    let nowhere = |method| PaymentRequest {
+        register: None,
+        ..library.asked(100, method)
+    };
+    let refused = |request| match library.pay(request) {
+        Err(PayRefusal::NoSession(refusal)) => refusal,
+        other => panic!("{other:?}"),
+    };
+    let cash = Some(library.cash);
+    assert_eq!(refused(nowhere(cash)), NoCashSession::NoRegister);
+    assert_eq!(refused(library.asked(100, cash)), NoCashSession::NotOpen);
+    for passes in [Some(library.card), None] {
+        let line = library.pay(nowhere(passes)).unwrap();
+        assert_eq!(library.place(line), None);
+    }
+    // A self-check terminal says no register (item 46).
+    let at_terminal = |paid_by: &str| PaymentRequest {
+        terminal: Some(AtTerminal {
+            paid_by: paid_by.to_owned(),
+            keeps_excess: true,
+        }),
+        ..nowhere(None)
+    };
+    assert_eq!(refused(at_terminal("00")), NoCashSession::NoRegister);
+    let line = library.pay(at_terminal("02")).unwrap();
+    assert_eq!(library.place(line), None);
+
+    library.choose(ChoiceKey::RequireCashSession, ChoiceValue::Boolean(true));
+    let required = NoCashSession::Required(Source::Institution { row_version: 2 });
+    for method in [cash, Some(library.card), None] {
+        assert_eq!(refused(nowhere(method)), required);
+        assert_eq!(refused(library.asked(100, method)), required);
+    }
+    let session = library.open(0).unwrap();
+    let line = library.pay(library.asked(100, Some(library.card))).unwrap();
+    assert_eq!(library.place(line), Some((session.0, false)));
+}
+
+/// Items 32 and 33.
+#[test]
+fn closing_what_another_opened_and_a_large_difference_ask_for_who_may() {
+    let library = library();
+    let desk = library.account("ana", &[Permission::CashSessions]);
+    let also = library.account("bia", &[Permission::CashSessions]);
+    let head = library.account(
+        "carla",
+        &[Permission::CashSessions, Permission::CloseCashOfOthers],
+    );
+    let none = library.account("davi", &[Permission::ReceivePayments]);
+    let (central, register) = (library.central, library.register);
+    let open = |who| {
+        let command = CashCommand::Open {
+            desk: central,
+            register,
+            float: Money(1_000),
+        };
+        let opened = library.store.change_cash(who, command)?;
+        Ok::<_, CashError>(opened.session().unwrap())
+    };
+    let count = |who, session, cents, after| {
+        let command = CashCommand::Count {
+            desk: central,
+            session,
+            counted: Money(cents),
+            after,
+        };
+        library.store.change_cash(who, command)
+    };
+    let explain = |who, session, after| {
+        let command = CashCommand::Explain {
+            desk: central,
+            session,
+            reason: "Troco errado".to_owned(),
+            after,
+        };
+        library.store.change_cash(who, command)
+    };
+    assert_eq!(open(none), Err(CashError::Denied));
+    let adding = CashCommand::AddRegister {
+        desk: central,
+        register: details("Outro"),
+    };
+    assert_eq!(
+        library.store.change_cash(head, adding),
+        Err(CashError::Denied)
+    );
+
+    let session = open(desk).unwrap();
+    let Err(CashError::Refused(CashRefusal::OpenedByOther(opened))) =
+        count(also, session, 1_000, 0)
+    else {
+        panic!("somebody else counted");
+    };
+    assert_eq!(opened.by.as_deref(), Some("ana"));
+    assert_eq!(library.session(session).state, SessionState::Open);
+    // With no limit, who counted gives the reason of any difference.
+    count(desk, session, 1, 0).unwrap();
+    assert!(explain(also, session, 1).is_err());
+    explain(desk, session, 1).unwrap();
+
+    library.choose(
+        ChoiceKey::DifferenceClosedAlone,
+        ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(200))),
+    );
+    let small = open(desk).unwrap();
+    count(desk, small, 800, 0).unwrap();
+    explain(desk, small, 1).unwrap();
+
+    let large = open(desk).unwrap();
+    count(desk, large, 799, 0).unwrap();
+    let second = CashError::Refused(CashRefusal::SecondPerson {
+        difference: Money(-201),
+        limit: Money(200),
+        origin: Source::Institution { row_version: 2 },
+    });
+    assert_eq!(explain(desk, large, 1), Err(second.clone()));
+    // Who closes others' sessions is not a second person to their own count.
+    count(head, large, 1_201, 1).unwrap();
+    let over = CashError::Refused(CashRefusal::SecondPerson {
+        difference: Money(201),
+        limit: Money(200),
+        origin: Source::Institution { row_version: 2 },
+    });
+    assert_eq!(explain(head, large, 2), Err(over));
+    count(desk, large, 799, 2).unwrap();
+    assert_eq!(explain(desk, large, 3), Err(second));
+    explain(head, large, 3).unwrap();
+    let closed = library.session(large);
+    assert_eq!(closed.closed.unwrap().by.as_deref(), Some("carla"));
 }
 
 /// The day recorded on Koha, step by step: the lines of the session add up to what

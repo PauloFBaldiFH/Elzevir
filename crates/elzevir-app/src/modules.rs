@@ -112,6 +112,15 @@ pub enum ModuleRefusal {
         /// Those that nobody looked at yet.
         received: u64,
     },
+    /// Cash sessions take money, or wait for the reason of a difference, and only the module
+    /// closes them (docs/specs/circulation/cash-register.md, item 31).
+    #[error("{open} cash sessions take money and {waiting} wait for a reason")]
+    CashSessions {
+        /// Those that take money.
+        open: u64,
+        /// Those that wait for a reason.
+        waiting: u64,
+    },
 }
 
 /// A module could not be read or switched.
@@ -149,6 +158,19 @@ pub enum ModuleUse {
     Repository(RepositoryUse),
     /// The offline desks.
     Offline(OfflineUse),
+    /// The cash register.
+    Cash(CashUse),
+}
+
+/// What the library keeps of its cash registers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CashUse {
+    /// Registers, but for the archived ones.
+    pub registers: u64,
+    /// Sessions that take money.
+    pub open: u64,
+    /// Sessions that wait for the reason of a difference.
+    pub waiting: u64,
 }
 
 /// What the library keeps of its offline desks.

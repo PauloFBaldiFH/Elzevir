@@ -17,6 +17,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, CashRegisterId, RegisterDetails};
 use elzevir_app::catalog::CatalogReader as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
@@ -25,6 +26,7 @@ use elzevir_app::offline::{OfflineDesk as _, SentFile, file_digest};
 use elzevir_app::repository as r;
 use elzevir_app::staff::{Permission, StaffDirectory as _, StaffId, StaffIdentity, hash_password};
 use elzevir_data::module::{MODULES, Module};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::offline::{OfflineAct, OfflineLine, identified};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
@@ -143,6 +145,8 @@ fn built() -> Site {
     let modules = store.module_switches();
     modules.set(Module::Offline, true);
     receive_offline(&store, account.id);
+    modules.set(Module::Cash, true);
+    open_register(&store, account.id);
     let state = AppState::new(
         Arc::clone(&store) as _,
         Arc::new(NoCounters),
@@ -176,7 +180,8 @@ fn built() -> Site {
     .with_trail(Arc::clone(&store) as _)
     .with_module_settings(Arc::clone(&store) as _)
     .with_circulation_settings(Arc::clone(&store) as _)
-    .with_offline_desk(Arc::clone(&store) as _);
+    .with_offline_desk(Arc::clone(&store) as _)
+    .with_cash_desk(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
         app: router(state),
@@ -186,6 +191,26 @@ fn built() -> Site {
         instance,
         _dir: dir,
     }
+}
+
+/// Opens a cash register, so that it and its session have an address.
+fn open_register(store: &ElzevirStore, actor: StaffId) {
+    let desk = store.codes().unwrap().branches.first().unwrap().id;
+    let register = RegisterDetails {
+        name: "Fictional drawer".to_owned(),
+        description: String::new(),
+        float: Money(0),
+    };
+    let added = store.change_cash(actor, CashCommand::AddRegister { desk, register });
+    let register = CashRegisterId(1);
+    assert_eq!(added.unwrap(), CashOutput::Register(register));
+    let float = Money(0);
+    let open = CashCommand::Open {
+        desk,
+        register,
+        float,
+    };
+    store.change_cash(actor, open).unwrap();
 }
 
 /// Receives a file of an offline desk with one line, so that both have an address.
@@ -282,6 +307,9 @@ impl Site {
     fn address(&self, route: &str) -> String {
         if route.starts_with("/equipe/circulacao/offline") {
             return route.replace("{file}", "1").replace("{line}", "1");
+        }
+        if route.starts_with("/equipe/circulacao/caixa") {
+            return route.replace("{register}", "1").replace("{session}", "1");
         }
         let hex = |id: u128| format!("{id:032x}");
         let address = route

@@ -281,6 +281,10 @@ pub struct CirculationRow {
     pub offline_oldest_days: Option<u32>,
     /// `circulation.offline.offline_payments`, which Koha does not have.
     pub offline_payments: Option<bool>,
+    /// `circulation.cash.difference_closed_alone`, which Koha does not have.
+    pub difference_closed_alone: Option<MoneyLimit>,
+    /// `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`).
+    pub require_cash_session: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -556,6 +560,8 @@ impl CirculationRow {
         holds_per_item: None,
         offline_oldest_days: None,
         offline_payments: None,
+        difference_closed_alone: None,
+        require_cash_session: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -748,6 +754,8 @@ pub struct CirculationPolicy {
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
     offline_payments: Resolved<bool>,
+    difference_closed_alone: Resolved<MoneyLimit>,
+    require_cash_session: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1278,6 +1286,14 @@ impl CirculationPolicy {
             offline_payments: saved_or_koha(
                 row.saved(row.offline_payments),
                 koha_boolean(ChoiceKey::OfflinePayments),
+            ),
+            difference_closed_alone: saved_or_koha(
+                row.saved(row.difference_closed_alone),
+                koha_money(ChoiceKey::DifferenceClosedAlone),
+            ),
+            require_cash_session: saved_or_koha(
+                row.saved(row.require_cash_session),
+                koha_boolean(ChoiceKey::RequireCashSession),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -2441,6 +2457,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn offline_oldest_days(&self) -> Resolved<u32> {
         self.offline_oldest_days
+    }
+
+    /// The largest difference between the count and what was expected that who counted a cash
+    /// session closes alone (docs/specs/circulation/cash-register.md, item 33).
+    #[must_use]
+    pub const fn difference_closed_alone(&self) -> Resolved<MoneyLimit> {
+        self.difference_closed_alone
+    }
+
+    /// Whether every payment, and not only one in cash, needs an open cash session (item 34
+    /// there).
+    #[must_use]
+    pub const fn require_cash_session(&self) -> Resolved<bool> {
+        self.require_cash_session
     }
 
     /// Whether the file of an offline desk may bring payments (item 36 there).

@@ -22,7 +22,16 @@
   {% if refund %}<fieldset><legend>{{ t.get("account-refund-to") }}</legend>
     <label><input type="radio" name="to" value="patron"{% if !typed.credit %} checked{% endif %}> {{ t.get("account-refund-to-patron") }}</label>
     <label><input type="radio" name="to" value="credit"{% if typed.credit %} checked{% endif %}> {{ t.get("account-refund-to-credit") }}</label>
-  </fieldset>{% endif %}
+  </fieldset>
+  {% if !cash.registers.is_empty() %}{% if !payment_methods.is_empty() %}<p><label for="reduction-method">{{ t.get("cash-refund-method") }}</label>
+    <select id="reduction-method" name="method">
+      <option value="">{{ t.get("account-method-none") }}</option>
+      {% for (method, name) in payment_methods %}<option value="{{ method }}"{% if typed.method == Some(**method) %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></p>{% endif %}
+  <p><label for="reduction-register">{{ t.get("cash-pay-at") }}</label>
+    <select id="reduction-register" name="register">
+      {% if cash.unchosen %}<option value="">{{ t.get("cash-pay-choose") }}</option>{% endif %}{% for register in cash.registers %}<option value="{{ register.id }}"{% if register.selected %} selected{% endif %}>{{ register.name }}</option>{% endfor %}
+    </select></p>{% endif %}{% endif %}
   <p><label for="reduction-reason">{{ t.get("account-manual-reason") }}</label>
   <textarea id="reduction-reason" name="reason" rows="2" maxlength="500" required aria-describedby="reduction-reason-hint">{{ typed.reason }}</textarea></p>
   <p class="form-hint" id="reduction-reason-hint">{{ t.get("account-manual-reason-hint") }}</p>

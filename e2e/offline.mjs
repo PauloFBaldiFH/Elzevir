@@ -143,6 +143,7 @@ async function walk(name, browser, base) {
 
   // The first that waits is in focus, and its page starts at what is wrong.
   await page.goto(base + PAGE);
+  assert.equal((await focused(page)).tag, "A", `${name}: the first that waits is in focus`);
   await enter(`${base}${PAGE}/linhas/2`);
   let at = await focused(page);
   assert.deepEqual([at.name, at.value], ["cartao", "900399"], `${name}: the wrong card is in focus`);

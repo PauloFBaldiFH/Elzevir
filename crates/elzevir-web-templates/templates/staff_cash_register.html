@@ -1,0 +1,59 @@
+{# The day at one cash register (docs/specs/circulation/cash-register.md, item 36). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/circulacao/caixa">{{ t.get("cash-title") }}</a></p>
+<h1 tabindex="-1"{% if session.is_some() || !opens %} autofocus{% endif %}>{{ name }}</h1>
+{% if !description.is_empty() %}<p class="muted">{{ description }}</p>{% endif %}
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(url) = waiting_url %}<p><a href="{{ url }}">{{ t.get("cash-last-waiting") }}</a></p>{% endif %}
+{% if session.is_some() %}
+<dl class="card-summary">{% for fact in facts %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>
+<p class="form-hint">{{ t.get("cash-expected-later") }}</p>
+<section aria-labelledby="cash-movements">
+<h2 id="cash-movements">{{ t.get("cash-movements") }}</h2>
+{% if movements.is_empty() %}<p class="muted">{{ t.get("cash-movements-none") }}</p>
+{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-when") }}</th><th scope="col">{{ t.get("cash-way") }}</th><th scope="col">{{ t.get("cash-amount") }}</th><th scope="col">{{ t.get("cash-reason") }}</th><th scope="col">{{ t.get("cash-who") }}</th></tr></thead>
+  <tbody>{% for row in movements %}<tr><th scope="row">{{ row.when }}</th><td>{{ row.way }}</td><td class="account-money">{{ row.amount }}</td><td>{{ row.reason }}</td><td>{{ row.who }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+</section>
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="send" value="{{ send }}">
+  <input type="hidden" name="acao" value="mover">
+  {% if let Some(session) = session %}<input type="hidden" name="sessao" value="{{ session }}">{% endif %}
+  <h2>{{ t.get("cash-move-title") }}</h2>
+  <p class="form-hint" id="cash-move-hint">{{ t.get("cash-move-hint") }}</p>
+  <fieldset><legend>{{ t.get("cash-way") }}</legend>
+    <label><input type="radio" name="sentido" value="retirada"{% if typed.out %} checked{% endif %} required> {{ t.get("cash-way-out") }}</label>
+    <label><input type="radio" name="sentido" value="entrada"{% if !typed.out && !typed.amount.is_empty() %} checked{% endif %}> {{ t.get("cash-way-in") }}</label>
+  </fieldset>
+  <label>{{ t.get("cash-amount") }} <input type="text" name="valor" value="{{ typed.amount }}" inputmode="decimal" maxlength="12" required></label>
+  <label>{{ t.get("cash-reason") }} <textarea name="motivo" rows="2" maxlength="500" required aria-describedby="cash-move-hint">{{ typed.reason }}</textarea></label>
+  <div class="form-actions"><button type="submit">{{ t.get("cash-move") }}</button></div>
+</form>
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="contar">
+  {% if let Some(session) = session %}<input type="hidden" name="sessao" value="{{ session }}">{% endif %}
+  <h2>{{ t.get("cash-count-title") }}</h2>
+  <p class="form-hint" id="cash-count-hint">{{ t.get("cash-count-hint") }}</p>
+  <label>{{ t.get("cash-counted") }} <input type="text" name="contado" value="{{ typed.counted }}" inputmode="decimal" maxlength="12" required aria-describedby="cash-count-hint"></label>
+  <div class="form-actions"><button type="submit">{{ t.get("cash-count") }}</button></div>
+</form>
+{% else if opens %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="abrir">
+  <h2>{{ t.get("cash-open-title") }}</h2>
+  <p class="form-hint" id="cash-open-hint">{{ t.get("cash-open-hint") }}</p>
+  <label>{{ t.get("cash-open-amount") }} <input type="text" name="troco" value="{{ typed.float }}" inputmode="decimal" maxlength="12" required autofocus aria-describedby="cash-open-hint"></label>
+  <div class="form-actions"><button type="submit">{{ t.get("cash-open") }}</button></div>
+</form>
+{% else %}<p>{{ t.get("cash-refused-archived") }}</p>
+{% endif %}
+</div>
+{% endblock %}

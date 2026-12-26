@@ -12,21 +12,28 @@
 {% else %}
 <table class="registry-table">
   <caption>{{ total }}</caption>
-  <thead><tr><th scope="col">{{ t.get("patron-methods-name") }}</th><th scope="col"></th></tr></thead>
+  <thead><tr><th scope="col">{{ t.get("patron-methods-name") }}</th>{% if cash %}<th scope="col">{{ t.get("patron-methods-drawer") }}</th>{% endif %}<th scope="col"></th></tr></thead>
   <tbody>
-  {% for (id, name) in methods %}
+  {% for method in methods %}
   <tr>
     <td><form method="post" action="/equipe/circulacao/formas-de-pagamento" class="registry-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="id" value="{{ id }}">
-      <input type="text" name="name" value="{{ name }}" maxlength="100" required aria-label="{{ t.get("patron-methods-name") }}">
+      <input type="hidden" name="id" value="{{ method.id }}">
+      <input type="text" name="name" value="{{ method.name }}" maxlength="100" required aria-label="{{ t.get("patron-methods-name") }}">
       <button type="submit">{{ t.get("registries-save") }}</button>
     </form></td>
+    {% if cash %}<td>{% if method.is_cash %}{{ t.get("patron-methods-cash") }}{% else %}{{ t.get("patron-methods-not-cash") }}{% endif %}
+    <form method="post" action="/equipe/circulacao/formas-de-pagamento">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ method.id }}">
+      <input type="hidden" name="cash" value="{% if method.is_cash %}no{% else %}yes{% endif %}">
+      <button type="submit" class="quiet" aria-label="{% if method.is_cash %}{{ t.get("patron-methods-unmark-cash") }}{% else %}{{ t.get("patron-methods-mark-cash") }}{% endif %}: {{ method.name }}">{% if method.is_cash %}{{ t.get("patron-methods-unmark-cash") }}{% else %}{{ t.get("patron-methods-mark-cash") }}{% endif %}</button>
+    </form></td>{% endif %}
     <td><form method="post" action="/equipe/circulacao/formas-de-pagamento">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="id" value="{{ id }}">
+      <input type="hidden" name="id" value="{{ method.id }}">
       <input type="hidden" name="remove" value="1">
-      <input type="hidden" name="name" value="{{ name }}">
+      <input type="hidden" name="name" value="{{ method.name }}">
       <button type="submit" class="quiet">{{ t.get("patron-methods-remove") }}</button>
     </form></td>
   </tr>

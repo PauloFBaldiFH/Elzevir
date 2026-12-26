@@ -57,6 +57,7 @@
     "opac-rules": "node opac-rules.mjs",
     "modules": "node modules.mjs",
     "offline": "node offline.mjs",
+    "cash": "node cash.mjs",
     "quality-marks": "node quality-marks.mjs",
     "record-defaults": "node record-defaults.mjs",
     "desk-record": "node desk-record.mjs",

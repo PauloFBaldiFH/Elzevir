@@ -12,6 +12,8 @@
     "circulation.account_messages.password_change_email": true,
     "circulation.account_messages.payment_receipt_email": false,
     "circulation.account_messages.welcome_email": false,
+    "circulation.cash.difference_closed_alone": "",
+    "circulation.cash.require_cash_session": false,
     "circulation.closed_days.charge_fines_on_closed_days": false,
     "circulation.closed_days.cumulative_restriction_periods": false,
     "circulation.closed_days.expire_holds_on_closed_days": true,

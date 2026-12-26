@@ -109,6 +109,8 @@ pub(crate) enum Count {
     ClaimedItems,
     /// Circulation: lines of the offline desks that wait for a person.
     OfflineLines,
+    /// Circulation: counts of the cash registers that wait for a reason.
+    CashCounts,
     /// Patrons: registrations made on the OPAC that wait for the staff.
     SelfRegistrations,
     /// Patrons: requests to change details.

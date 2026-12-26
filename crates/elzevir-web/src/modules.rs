@@ -8,6 +8,7 @@ use axum::extract::{MatchedPath, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
+use elzevir_app::cash::CashDesk;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
@@ -22,6 +23,7 @@ pub(crate) struct Modules {
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
     offline: Option<crate::offline::Desks>,
+    cash: Option<crate::cash::Drawers>,
     /// Where the library switches them.
     pub(crate) settings: Option<Arc<dyn ModuleSettings>>,
 }
@@ -41,6 +43,12 @@ impl Modules {
     pub(crate) fn offline(&self) -> Option<&crate::offline::Desks> {
         let on = self.switches.is_on(Module::Offline);
         self.offline.as_ref().filter(|_| on)
+    }
+
+    /// The cash registers.
+    pub(crate) fn cash(&self) -> Option<&crate::cash::Drawers> {
+        let on = self.switches.is_on(Module::Cash);
+        self.cash.as_ref().filter(|_| on)
     }
 
     fn repository_is_on(&self) -> bool {
@@ -101,6 +109,14 @@ impl AppState {
     #[must_use]
     pub fn with_offline_desk(mut self, port: Arc<dyn OfflineDesk>) -> Self {
         self.modules.offline = Some(crate::offline::Desks::new(port));
+        self
+    }
+
+    /// Gives the desks their cash registers
+    /// (docs/specs/circulation/cash-register.md, item 31).
+    #[must_use]
+    pub fn with_cash_desk(mut self, port: Arc<dyn CashDesk>) -> Self {
+        self.modules.cash = Some(crate::cash::Drawers::new(port));
         self
     }
 

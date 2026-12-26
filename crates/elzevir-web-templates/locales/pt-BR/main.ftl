@@ -1949,6 +1949,12 @@ choice-offline-oldest-days-no-origin = O Koha não tem preferência para isto: l
 choice-offline-payments = O arquivo de um balcão sem conexão pode trazer pagamentos?
 choice-offline-payments-search = sem conexão, offline, arquivo, planilha, koc, pagamento, dinheiro
 choice-offline-payments-no-origin = O Koha não tem preferência para isto: lá os pagamentos do arquivo são sempre aceitos.
+choice-group-cash = Caixa
+choice-difference-closed-alone = Até que diferença quem contou o caixa pode fechá-lo sem outra pessoa? Acima dela, quem dá o motivo tem de ser outra pessoa. Deixe vazio para não haver limite.
+choice-difference-closed-alone-search = caixa, gaveta, contagem, diferença, segunda pessoa, fechar
+choice-difference-closed-alone-no-origin = O Koha não tem preferência para isto: ele nunca pergunta quanto havia na gaveta.
+choice-require-cash-session = Todo pagamento precisa de um caixa aberto, e não só o pagamento em dinheiro?
+choice-require-cash-session-search = caixa, gaveta, aberto, pagamento, cartão, pix, obrigatório
 choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
 choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
@@ -4124,6 +4130,11 @@ patron-methods-new = Nova forma
 patron-methods-add = Incluir
 patron-methods-remove = Retirar da lista
 patron-methods-saved = Formas de pagamento salvas.
+patron-methods-mark-cash = Marcar como dinheiro
+patron-methods-unmark-cash = Não é dinheiro
+patron-methods-cash = Dinheiro, entra na gaveta
+patron-methods-not-cash = Não entra na gaveta
+patron-methods-drawer = Caixa
 patron-method-error-name = A forma de pagamento precisa de um nome de 1 a 100 caracteres.
 patron-method-error-taken = Já existe uma forma de pagamento com esse nome.
 patron-method-error-unknown = Essa forma de pagamento não existe mais; recarregue a página.
@@ -4310,6 +4321,122 @@ account-error-method-required-none = Nada foi registrado: a biblioteca exige a f
 account-error-nothing-received = Só um pagamento tem forma de pagamento, e nada foi registrado. Limpe a forma e tente de novo.
 cash-error-unknown-register = Este balcão não tem esse caixa, ou ele está arquivado. Nada foi registrado. Escolha outro caixa e tente de novo.
 cash-error-not-open = O caixa não está aberto, e dinheiro em espécie precisa de um caixa aberto. Nada foi registrado. Abra o caixa e tente de novo.
+cash-error-no-register = Dinheiro em espécie entra em um caixa, e nenhum foi escolhido. Nada foi registrado. Escolha o caixa e tente de novo; se esta unidade não tem caixa, cadastre um em Administração, Caixas.
+cash-error-required = A biblioteca pede um caixa aberto para todo pagamento ({ $source }). Nada foi registrado. Abra o caixa em Circulação, Caixa, e tente de novo.
+cash-title = Caixa
+cash-hint = Cada caixa é uma gaveta. Abra com o dinheiro do troco, receba os pagamentos do dia e conte no fim.
+cash-branch = Unidade
+cash-show = Mostrar
+cash-total = { $count ->
+        [0] Esta unidade não tem caixa.
+        [one] { $count } caixa
+       *[other] { $count } caixas
+    }
+cash-none-keep = Cadastrar um caixa
+cash-none-ask = Quem cuida dos caixas cadastra um em Administração.
+cash-register = Caixa
+cash-state = Situação
+cash-state-open = Aberto desde { $when }, por { $who }
+cash-state-shut = Fechado
+cash-state-waiting = { $count ->
+        [one] { $count } contagem espera o motivo da diferença
+       *[other] { $count } contagens esperam o motivo da diferença
+    }
+cash-default = padrão da unidade
+cash-somebody = alguém sem conta da equipe
+cash-open-title = Abrir o caixa
+cash-open-amount = Dinheiro na gaveta agora
+cash-open-hint = Conte o troco que está na gaveta e escreva quanto há. O valor de costume já vem preenchido.
+cash-open = Abrir
+cash-opened = O caixa está aberto com { $amount }.
+cash-started-with = Aberto com
+cash-opened-by = Abertura
+cash-expected-later = Quanto deveria haver na gaveta só aparece depois da contagem.
+cash-movements = Dinheiro posto e retirado
+cash-movements-none = Nada desde a abertura.
+cash-when = Quando
+cash-who = Por
+cash-amount = Valor
+cash-reason = Motivo
+cash-way = Sentido
+cash-way-in = Posto na gaveta
+cash-way-out = Retirado da gaveta
+cash-move-title = Pôr ou retirar dinheiro
+cash-move-hint = Para o troco trazido do cofre ou o dinheiro levado ao banco. Os pagamentos dos leitores são recebidos no cadastro de cada um.
+cash-move = Registrar
+cash-moved-in = { $amount } postos na gaveta.
+cash-moved-out = { $amount } retirados da gaveta.
+cash-count-title = Contar e fechar
+cash-count-hint = Conte todo o dinheiro da gaveta. A partir deste momento o caixa não recebe mais pagamentos, até ser aberto de novo.
+cash-counted = Dinheiro contado
+cash-count = Contar
+cash-count-again-title = Contar de novo
+cash-closed-even = A contagem bate com o esperado, e o caixa está fechado.
+cash-count-off = A contagem não bate com o esperado. Conte de novo ou dê o motivo da diferença para fechar.
+cash-closed-reason = O motivo foi registrado, e o caixa está fechado.
+cash-session = Uso { $number } de { $register }
+cash-session-state = Situação
+cash-session-open = Aberto: recebe pagamentos
+cash-session-counted = Contado: espera o motivo da diferença
+cash-session-closed = Fechado em { $when }, por { $who }
+cash-expected = Esperado na gaveta
+cash-difference = Diferença
+cash-difference-missing = Faltam { $amount }
+cash-difference-over = Sobram { $amount }
+cash-difference-none = Nenhuma
+cash-takings = Recebido e devolvido
+cash-takings-none = Nenhum pagamento.
+cash-method = Forma
+cash-method-none = Não informada
+cash-in-drawer = Na gaveta
+cash-in-drawer-yes = Sim
+cash-in-drawer-no = Não
+cash-received = Recebido
+cash-given-back = Devolvido
+cash-counts = Contagens
+cash-explain-title = Fechar com a diferença
+cash-explain-hint = Escreva o que se sabe da diferença. O motivo fica guardado com este uso do caixa e não muda.
+cash-explain = Fechar
+cash-go-register = Ver o caixa
+cash-last-waiting = Ver a contagem que espera
+cash-registers-title = Caixas
+cash-registers-hint = Um para cada gaveta. O caixa que não se usa mais é arquivado, e o que ele registrou continua guardado.
+cash-registers-new = Novo caixa
+cash-registers-name = Nome
+cash-registers-description = Descrição
+cash-registers-float = Troco de costume
+cash-registers-add = Incluir
+cash-registers-save = Salvar
+cash-registers-saved = Caixas salvos.
+cash-registers-make-default = Tornar padrão
+cash-registers-drop-default = Deixar de ser padrão
+cash-registers-archive = Arquivar
+cash-registers-restore = Trazer de volta
+cash-registers-archived = arquivado
+cash-pay-at = Caixa
+cash-pay-choose = Escolha o caixa
+cash-pay-open = { $name } (aberto)
+cash-pay-shut = { $name } (fechado)
+cash-refund-method = Como o dinheiro é devolvido
+cash-refused-unknown-branch = Essa unidade não existe. Escolha uma da lista.
+cash-refused-unknown-register = Esta unidade não tem esse caixa. Volte à lista e escolha um.
+cash-refused-unknown-session = Esse uso do caixa não existe nesta unidade.
+cash-refused-bad-name = Escreva um nome de 1 a 100 caracteres.
+cash-refused-name-taken = Outro caixa desta unidade já tem esse nome. Escreva outro.
+cash-refused-long-description = A descrição vai até 500 caracteres.
+cash-refused-stale = Alguém mudou este caixa enquanto isso. Nada foi salvo. Veja como ele está agora e tente de novo.
+cash-refused-archived = Este caixa está arquivado. Traga-o de volta primeiro.
+cash-refused-already-open = Este caixa já está aberto, desde { $when }, por { $who }. Nada mudou.
+cash-refused-not-open = O caixa já foi contado e não recebe mais dinheiro. Abra-o de novo para continuar.
+cash-refused-closed = Este uso do caixa está fechado e não muda.
+cash-refused-not-counted = Conte o dinheiro primeiro. Só depois há uma diferença a explicar.
+cash-refused-counted-meanwhile = Alguém contou enquanto isso. Nada foi registrado. Veja a última contagem e continue a partir dela.
+cash-refused-amount = Escreva um valor, como 20,00.
+cash-refused-below-zero = O valor não pode ser menor que zero.
+cash-refused-not-positive = Escreva um valor maior que zero.
+cash-refused-reason = Escreva um motivo de 1 a 500 caracteres.
+cash-refused-opened-by-other = { $who } abriu este caixa em { $when }. Fechar o que outra pessoa abriu precisa da permissão "Fechar o caixa de outra pessoa". Peça a quem a tem, ou a { $who }.
+cash-refused-second-person = A diferença é de { $difference }, e quem contou fecha sem outra pessoa até { $limit } ({ $source }). Peça a outra pessoa com a permissão "Fechar o caixa de outra pessoa" que dê o motivo, na conta dela.
 account-pay = Pagar
 account-write-off = Abonar
 account-replace = Quitar por reposição
@@ -5864,6 +5991,10 @@ offline-decided-before = Outra pessoa já decidiu esta linha.
 offline-decided-applied = Lançada: { $line }.
 offline-decided-known = A biblioteca já tinha, e nada se repetiu: { $line }.
 offline-decided-closed = Encerrada sem lançar: { $line }.
+hub-pending-cash-counts = { $count ->
+    [one] { $count } contagem de caixa espera um motivo
+   *[other] { $count } contagens de caixa esperam um motivo
+}
 hub-pending-offline-lines = { $count ->
     [one] 1 operação feita sem o servidor espera por uma pessoa
    *[other] { $count } operações feitas sem o servidor esperam por uma pessoa
@@ -11013,6 +11144,9 @@ staff-permission-write_off = Abonar débitos e estornar créditos
 staff-permission-manual_charges = Cobranças e créditos manuais: lançar na conta de um leitor, com um motivo
 staff-permission-discount = Desconto: tirar parte ou toda uma cobrança, com um motivo
 staff-permission-refund = Reembolso: devolver o que foi pago de uma cobrança, com um motivo
+staff-permission-cash_sessions = Caixa: abrir, pôr e retirar dinheiro e contar
+staff-permission-close_cash_of_others = Fechar o caixa de outra pessoa: contar o que outra pessoa abriu e dar o motivo de uma diferença grande
+staff-permission-cash_registers = Cuidar da lista de caixas
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos
@@ -11086,6 +11220,9 @@ staff-permission-about-write_off = Na conta do leitor, abona um débito ou estor
 staff-permission-about-manual_charges = No cadastro do leitor, lança na conta uma dívida ou um valor a favor dele. Anda junto com o balcão.
 staff-permission-about-discount = No cadastro do leitor, diminui uma cobrança que ainda deve. Anda junto com o balcão.
 staff-permission-about-refund = No cadastro do leitor, devolve o que foi pago, na mão do leitor ou como crédito. Anda junto com o balcão.
+staff-permission-about-cash_sessions = Abre Caixa, na Circulação. Receber pagamentos é outra permissão.
+staff-permission-about-close_cash_of_others = Anda junto com o caixa. Para quem responde pelo dinheiro do balcão.
+staff-permission-about-cash_registers = Abre Caixas, na Administração: nomes, troco de costume, o padrão de cada unidade e o arquivamento.
 staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
 staff-permission-about-news_and_pages = Abre Notícias e páginas: escreve, publica e apaga o que o portal e a interface da equipe mostram.
 staff-permission-about-serial_settings = Abre Frequências de periódicos e Padrões de numeração de periódicos, que todas as assinaturas usam.
@@ -13226,6 +13363,16 @@ module-offline-off = { $files ->
     }
 module-offline-open = Ainda não dá para desligar. Linhas que esperam por uma pessoa: { $waiting }. Linhas ainda não examinadas: { $received }. Dê um fim a cada uma antes.
 module-offline-way = Ver o que espera
+module-cash = Caixa
+module-cash-about = Diz quanto deveria haver na gaveta no fim do dia: o caixa é aberto com o troco, recebe os pagamentos e é contado.
+module-cash-on = A Circulação ganha a página dos caixas, e a Administração, a lista deles. Vêm junto duas escolhas da política e três permissões. A partir daí, pagamento em dinheiro precisa de um caixa aberto: cadastre logo um para cada gaveta.
+module-cash-off = { $registers ->
+        [0] Nenhum caixa foi cadastrado. Saem as páginas, as duas escolhas da política e as três permissões.
+        [one] Saem as páginas do único caixa, junto com as duas escolhas da política e as três permissões. O que ele registrou fica guardado, e os pagamentos seguem sem caixa.
+       *[other] Saem as páginas dos { $registers } caixas, junto com as duas escolhas da política e as três permissões. O que eles registraram fica guardado, e os pagamentos seguem sem caixa.
+    }
+module-cash-open = Ainda não dá para desligar. Caixas abertos: { $open }. Contagens que esperam um motivo: { $waiting }. Feche cada um antes.
+module-cash-way = Ver os caixas
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos

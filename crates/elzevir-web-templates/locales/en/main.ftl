@@ -3755,6 +3755,12 @@ choice-offline-oldest-days-no-origin = Koha has no preference for this: it appli
 choice-offline-payments = Can the file of an offline desk bring payments?
 choice-offline-payments-search = offline, file, spreadsheet, koc, payment, money, no connection
 choice-offline-payments-no-origin = Koha has no preference for this: it always takes the payments of a file.
+choice-group-cash = Cash register
+choice-difference-closed-alone = Up to what difference may the person who counted a cash register close it alone? Above it, somebody else has to give the reason. Leave it empty for no limit.
+choice-difference-closed-alone-search = cash register, drawer, count, difference, second person, close
+choice-difference-closed-alone-no-origin = Koha has no preference for this: it never asks how much was in the drawer.
+choice-require-cash-session = Does every payment need an open cash register, and not only a payment in cash?
+choice-require-cash-session-search = cash register, drawer, open, payment, card, pix, required
 choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
 choice-several-titles-search = hold, several titles, results, list, catalog, one step, class, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
@@ -5925,6 +5931,11 @@ patron-methods-new = New method
 patron-methods-add = Add
 patron-methods-remove = Remove
 patron-methods-saved = Payment methods saved.
+patron-methods-mark-cash = Mark as cash
+patron-methods-unmark-cash = Not cash
+patron-methods-cash = Cash, goes into the drawer
+patron-methods-not-cash = Does not go into the drawer
+patron-methods-drawer = Cash register
 patron-method-error-name = A payment method needs a name of 1 to 100 characters.
 patron-method-error-taken = Another payment method has this name.
 patron-method-error-unknown = That payment method no longer exists; reload the page.
@@ -6111,6 +6122,122 @@ account-error-method-required-none = Nothing was recorded: the library requires 
 account-error-nothing-received = Only a payment has a payment method, and nothing was recorded. Clear the method and try again.
 cash-error-unknown-register = This desk has no such cash register, or it is archived. Nothing was recorded. Choose another register and try again.
 cash-error-not-open = The cash register is not open, and money in cash needs an open one. Nothing was recorded. Open the register and try again.
+cash-error-no-register = Money in cash goes into a cash register, and none was chosen. Nothing was recorded. Choose the register and try again; if this branch has none, add one in Administration, Cash registers.
+cash-error-required = The library asks for an open cash register for every payment ({ $source }). Nothing was recorded. Open the register in Circulation, Cash register, and try again.
+cash-title = Cash register
+cash-hint = A register is a drawer. Open it with the money for change, receive the day's payments, and count it at the end.
+cash-branch = Branch
+cash-show = Show
+cash-total = { $count ->
+        [0] This branch has no cash register.
+        [one] { $count } cash register
+       *[other] { $count } cash registers
+    }
+cash-none-keep = Add a cash register
+cash-none-ask = Whoever keeps the cash registers adds one in Administration.
+cash-register = Register
+cash-state = State
+cash-state-open = Open since { $when }, by { $who }
+cash-state-shut = Shut
+cash-state-waiting = { $count ->
+        [one] { $count } count waits for the reason of its difference
+       *[other] { $count } counts wait for the reason of their differences
+    }
+cash-default = default of the branch
+cash-somebody = somebody with no staff account
+cash-open-title = Open the register
+cash-open-amount = Money in the drawer now
+cash-open-hint = Count the change in the drawer and write how much there is. The usual amount is already filled in.
+cash-open = Open
+cash-opened = The register is open with { $amount }.
+cash-started-with = Opened with
+cash-opened-by = Opened
+cash-expected-later = What should be in the drawer is shown only after the count.
+cash-movements = Money put in and taken out
+cash-movements-none = None since it was opened.
+cash-when = When
+cash-who = By
+cash-amount = Amount
+cash-reason = Reason
+cash-way = Direction
+cash-way-in = Put in
+cash-way-out = Taken out
+cash-move-title = Put money in or take it out
+cash-move-hint = For change brought from the safe or money taken to the bank. Payments from patrons are received on their records.
+cash-move = Record
+cash-moved-in = { $amount } put in the drawer.
+cash-moved-out = { $amount } taken out of the drawer.
+cash-count-title = Count and close
+cash-count-hint = Count all the money in the drawer. From this moment the register takes no more payments, until it is opened again.
+cash-counted = Money counted
+cash-count = Count
+cash-count-again-title = Count again
+cash-closed-even = The count agrees with what was expected, and the register is closed.
+cash-count-off = The count does not agree with what was expected. Count again, or give the reason for the difference to close.
+cash-closed-reason = The reason was recorded, and the register is closed.
+cash-session = Use { $number } of { $register }
+cash-session-state = State
+cash-session-open = Open: it takes payments
+cash-session-counted = Counted: it waits for the reason of the difference
+cash-session-closed = Closed on { $when }, by { $who }
+cash-expected = Expected in the drawer
+cash-difference = Difference
+cash-difference-missing = { $amount } missing
+cash-difference-over = { $amount } too much
+cash-difference-none = None
+cash-takings = Received and given back
+cash-takings-none = No payment.
+cash-method = Method
+cash-method-none = Not stated
+cash-in-drawer = In the drawer
+cash-in-drawer-yes = Yes
+cash-in-drawer-no = No
+cash-received = Received
+cash-given-back = Given back
+cash-counts = Counts
+cash-explain-title = Close with the difference
+cash-explain-hint = Write what is known of the difference. The reason stays with this use of the register and does not change.
+cash-explain = Close
+cash-go-register = See the register
+cash-last-waiting = See the count that waits
+cash-registers-title = Cash registers
+cash-registers-hint = One for each drawer. A register that is no longer used is archived, and what it recorded stays.
+cash-registers-new = New register
+cash-registers-name = Name
+cash-registers-description = Description
+cash-registers-float = Usual change
+cash-registers-add = Add
+cash-registers-save = Save
+cash-registers-saved = Cash registers saved.
+cash-registers-make-default = Make it the default
+cash-registers-drop-default = Not the default
+cash-registers-archive = Archive
+cash-registers-restore = Bring back
+cash-registers-archived = archived
+cash-pay-at = Cash register
+cash-pay-choose = Choose the register
+cash-pay-open = { $name } (open)
+cash-pay-shut = { $name } (shut)
+cash-refund-method = How the money is given back
+cash-refused-unknown-branch = There is no such branch. Choose one from the list.
+cash-refused-unknown-register = This branch has no such cash register. Go back to the list and choose one.
+cash-refused-unknown-session = There is no such use of a register at this branch.
+cash-refused-bad-name = Write a name of 1 to 100 characters.
+cash-refused-name-taken = Another cash register of this branch has this name. Write another one.
+cash-refused-long-description = The description goes up to 500 characters.
+cash-refused-stale = Somebody changed this cash register meanwhile. Nothing was saved. See how it is now and try again.
+cash-refused-archived = This cash register is archived. Bring it back first.
+cash-refused-already-open = This cash register is already open, since { $when }, by { $who }. Nothing was changed.
+cash-refused-not-open = The register was already counted and takes no more money. Open it again to go on.
+cash-refused-closed = This use of the register is closed and does not change.
+cash-refused-not-counted = Count the money first. Only then is there a difference to explain.
+cash-refused-counted-meanwhile = Somebody counted meanwhile. Nothing was recorded. See the last count and go on from it.
+cash-refused-amount = Write an amount, such as 20.00.
+cash-refused-below-zero = The amount cannot be below zero.
+cash-refused-not-positive = Write an amount above zero.
+cash-refused-reason = Write a reason of 1 to 500 characters.
+cash-refused-opened-by-other = { $who } opened this register on { $when }. Closing what somebody else opened needs the permission "Close the cash register of others". Ask whoever has it, or { $who }.
+cash-refused-second-person = The difference is { $difference }, and who counted closes alone up to { $limit } ({ $source }). Ask somebody else with the permission "Close the cash register of others" to give the reason, from their own account.
 account-pay = Pay
 account-write-off = Write off
 account-replace = Settle by replacement
@@ -7664,6 +7791,10 @@ offline-decided-before = Another person already decided this line.
 offline-decided-applied = Recorded: { $line }.
 offline-decided-known = The library already had it, and nothing was repeated: { $line }.
 offline-decided-closed = Closed without recording: { $line }.
+hub-pending-cash-counts = { $count ->
+    [one] { $count } count of a cash register waits for a reason
+   *[other] { $count } counts of cash registers wait for a reason
+}
 hub-pending-offline-lines = { $count ->
     [one] 1 operation done without the server waits for a person
    *[other] { $count } operations done without the server wait for a person
@@ -11019,6 +11150,9 @@ staff-permission-write_off = Write off debts and void credits
 staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
 staff-permission-discount = Discount: take part or all of a charge off it, with a reason
 staff-permission-refund = Refund: give back what was paid of a charge, with a reason
+staff-permission-cash_sessions = Cash register: open it, put money in, take it out, and count it
+staff-permission-close_cash_of_others = Close the cash register of others: count what somebody else opened, and give the reason of a large difference
+staff-permission-cash_registers = Keep the list of cash registers
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -11092,6 +11226,9 @@ staff-permission-about-write_off = On the patron's account, forgives a debt or v
 staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.
 staff-permission-about-discount = On the patron's record, lowers a charge that still owes. Goes together with the desk.
 staff-permission-about-refund = On the patron's record, gives back what was paid, in the patron's hand or as credit. Goes together with the desk.
+staff-permission-about-cash_sessions = Opens Cash register, in Circulation. Receiving payments is another permission.
+staff-permission-about-close_cash_of_others = Goes together with the cash register. For whoever answers for the money of the desk.
+staff-permission-about-cash_registers = Opens Cash registers, in Administration: names, usual change, the default of each branch, and archiving.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
@@ -13225,6 +13362,16 @@ module-offline-off = { $files ->
     }
 module-offline-open = It cannot be switched off yet. Lines that wait for a person: { $waiting }. Lines not looked at: { $received }. Give each of them an end first.
 module-offline-way = See what waits
+module-cash = Cash register
+module-cash-about = Says how much should be in the drawer at the end of the day: the register is opened with the change, takes the payments, and is counted.
+module-cash-on = The Circulation hub gains the page of the cash registers, and Administration the list of them. Two policy choices and three permissions come with it. From then on a payment in cash needs an open register: add one for each drawer first thing.
+module-cash-off = { $registers ->
+        [0] No register was added. The pages, the two policy choices and the three permissions leave.
+        [one] The pages of the one register leave, with the two policy choices and the three permissions. What it recorded is kept, and payments go on without a register.
+       *[other] The pages of the { $registers } registers leave, with the two policy choices and the three permissions. What they recorded is kept, and payments go on without a register.
+    }
+module-cash-open = It cannot be switched off yet. Registers open: { $open }. Counts that wait for a reason: { $waiting }. Close each of them first.
+module-cash-way = See the cash registers
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs

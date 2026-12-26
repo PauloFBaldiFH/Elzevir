@@ -13,6 +13,7 @@ use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
+use crate::cash::lines::demand;
 use crate::catalog::exists;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::item_status::set_status;
@@ -76,11 +77,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             renewals::renew(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::RehearseRenewals(asked) => rehearse(connection, asked, &policy),
-        CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
-        CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
+        CirculationCommand::Pay(request) => {
+            accounts::pay(connection, request, &policy, demand(tx.modules(), &policy))
+        }
+        CirculationCommand::VoidCredit(request) => {
+            accounts::void(connection, request, demand(tx.modules(), &policy))
+        }
         CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry, &policy),
         CirculationCommand::ReduceCharge(change) => {
-            account_reductions::reduce(connection, change, &policy)
+            account_reductions::reduce(connection, change, &policy, demand(tx.modules(), &policy))
         }
         CirculationCommand::UseCredits(request) => {
             accounts::use_credits(connection, request, &policy)
