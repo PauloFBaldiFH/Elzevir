@@ -53,6 +53,7 @@
     "see-references": "node see-references.mjs",
     "notice-preview": "node notice-preview.mjs",
     "opac-cite": "node opac-cite.mjs",
+    "results-walk": "node results-walk.mjs",
     "visitor-language": "node visitor-language.mjs",
     "opac-rules": "node opac-rules.mjs",
     "modules": "node modules.mjs",

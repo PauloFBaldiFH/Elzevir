@@ -629,6 +629,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             loans: 2,
             holds: 4,
             already_migrated: 0,
+            groups: 0,
             loans_left: vec![
                 (3, CirculationLeftover::Patron),
                 (4, CirculationLeftover::Item),
@@ -1083,4 +1084,72 @@ fn anonymizing_keeps_the_history_without_the_patron(store: &ElzevirStore, dir: &
             PatronRefusal::UnknownPatron
         )))
     ));
+}
+
+/// The dump with `hold_groups`, of which holds 1 and 5 of one patron are the members, and
+/// hold 2 the only one of another; hold 5 is on record 11 here.
+fn with_hold_groups() -> Vec<u8> {
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    let (before, rest) = dump.split_once("CREATE TABLE `reserves`").unwrap();
+    let (reserves, after) = rest.split_once("UNLOCK TABLES").unwrap();
+    let mut reserves = reserves
+        .replace(
+            "  PRIMARY KEY (`reserve_id`)",
+            "  `hold_group_id` int(10) unsigned DEFAULT NULL,\n  PRIMARY KEY (`reserve_id`)",
+        )
+        .replace("(5,2,'2026-11-15',99", "(5,2,'2026-11-15',11");
+    for (hold, group) in [
+        (1, "7"),
+        (2, "8"),
+        (3, "NULL"),
+        (4, "NULL"),
+        (5, "7"),
+        (6, "NULL"),
+    ] {
+        let (earlier, row) = reserves.split_once(&format!("({hold},")).unwrap();
+        let (values, later) = row.split_once(')').unwrap();
+        reserves = format!("{earlier}({hold},{values},{group}){later}");
+    }
+    format!("{before}CREATE TABLE `reserves`{reserves}UNLOCK TABLES{after}").into_bytes()
+}
+
+/// docs/specs/circulation/any-edition.md, item 16.
+#[test]
+fn a_group_of_holds_comes_as_one_request_and_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let plan = plan(&with_hold_groups()[..], date(2026, 11, 26), &zone).unwrap();
+    migrate(&store, &plan);
+    // The Items come only when their type is known.
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+            NamedCode {
+                table: CodeTable::ItemType,
+                code: "LIVRO".to_owned(),
+                name: "Livro".to_owned(),
+            },
+        ])))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let options = ImportOptions {
+        origin: Some("koha".into()),
+        matching: Some(Matching::new(MatchRule::KohaBiblionumber)),
+        ..ImportOptions::default()
+    };
+    import_marc_text(CATALOG.as_bytes(), &store, &options).unwrap();
+    let done = circulate(&store, &plan);
+    assert_eq!((done.holds, done.groups), (5, 1), "{done:?}");
+    let requests = "SELECT p.cardnumber || '|' || r.placed_on || '|' || count(*) || '|'
+             || coalesce(r.work_id, 'no work')
+         FROM hold_requests r JOIN holds h ON h.request_id = r.id
+         JOIN patrons p ON p.id = h.patron_id GROUP BY r.id";
+    let joined = rows(&store, requests);
+    assert_eq!(joined.len(), 1, "{joined:?}");
+    assert!(joined[0].ends_with("|2026-11-10|2|no work"), "{joined:?}");
+
+    let again = circulate(&store, &plan);
+    assert_eq!((again.holds, again.groups), (0, 0), "{again:?}");
+    assert_eq!(rows(&store, requests), joined);
 }

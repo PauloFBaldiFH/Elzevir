@@ -12,6 +12,9 @@ const REQUEST: &str = "/api/v1/patron/holds/{id}/request";
 const FORM: &str = "/conta/reservar/1";
 const PAGE: &str = "/conta/reservar/1/qualquer-edicao";
 
+/// Both editions offered by the page, and both marked.
+const BOTH: &str = "offered=1&offered=2&edition=1&edition=2";
+
 /// Two editions of one Work, the records 1 and 2, in a library that takes requests for any
 /// edition when `on`, and the running server.
 fn editions(data: &Path, on: bool) -> (Server, SocketAddr) {
@@ -100,13 +103,19 @@ fn the_patron_asks_once_for_any_edition_and_may_take_one_out() {
     let page = request(address, "GET", PAGE, &ana, "");
     assert_status(&page, 200);
     assert!(
-        page.contains("<li>Dom Casmurro anotado (2019): nobody waiting</li>")
-            && page.contains("<option value=\"1\""),
+        page.contains(
+            "name=\"edition\" value=\"2\" checked> Dom Casmurro anotado (2019): nobody waiting"
+        ) && page.contains("<option value=\"1\""),
         "{page}"
     );
     let token = csrf(&page);
     assert_status(&post(address, &ana, PAGE, "csrf=forged&pickup=1"), 403);
-    let refused = post(address, &ana, PAGE, &format!("csrf={token}&pickup=99"));
+    let refused = post(
+        address,
+        &ana,
+        PAGE,
+        &format!("csrf={token}&pickup=99&{BOTH}"),
+    );
     assert_status(&refused, 422);
     assert!(
         refused.contains("The item cannot be picked up at that library; choose another."),
@@ -114,14 +123,19 @@ fn the_patron_asks_once_for_any_edition_and_may_take_one_out() {
     );
 
     // The days are asked and refused as in the hold form, and what was typed stays.
-    let late = format!("csrf={token}&pickup=1&last_day=2000-01-01");
+    let late = format!("csrf={token}&pickup=1&{BOTH}&last_day=2000-01-01");
     let refused = post(address, &ana, PAGE, &late);
     assert_status(&refused, 422);
     assert!(refused.contains("value=\"2000-01-01\""), "{refused}");
-    let odd = format!("csrf={token}&pickup=1&last_day=soon");
+    let odd = format!("csrf={token}&pickup=1&{BOTH}&last_day=soon");
     assert_status(&post(address, &ana, PAGE, &odd), 400);
 
-    let asked = post(address, &ana, PAGE, &format!("csrf={token}&pickup=1"));
+    let asked = post(
+        address,
+        &ana,
+        PAGE,
+        &format!("csrf={token}&pickup=1&{BOTH}"),
+    );
     let account = follow(address, &ana, &asked);
     assert!(
         account.contains("Request made.")
@@ -151,6 +165,68 @@ fn the_patron_asks_once_for_any_edition_and_may_take_one_out() {
         account.contains("Edition taken out.") && !account.contains("request-editions"),
         "{account}"
     );
+}
+
+#[test]
+fn an_edition_left_unmarked_stays_out_of_the_request() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = editions(data.path(), true);
+    let ana = patron_sign_in(address);
+    let page = request(address, "GET", PAGE, &ana, "");
+    let token = csrf(&page);
+    // One edition alone is no request for any: the page comes back as it was marked.
+    let one = format!("csrf={token}&pickup=1&offered=1&offered=2&edition=1");
+    let refused = post(address, &ana, PAGE, &one);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("name=\"edition\" value=\"1\" checked>")
+            && refused.contains("name=\"edition\" value=\"2\">"),
+        "{refused}"
+    );
+    let account = request(address, "GET", "/conta", &ana, "");
+    assert!(!account.contains(">1 hold<"), "{account}");
+    let unknown = format!("csrf={token}&pickup=1&edition=x");
+    assert_status(&post(address, &ana, PAGE, &unknown), 400);
+}
+
+#[test]
+fn the_desk_asks_for_any_edition_by_the_barcode_of_one() {
+    for on in [true, false] {
+        let data = tempfile::tempdir().unwrap();
+        let (_server, address) = editions(data.path(), on);
+        let staff = sign_in(address, "cir");
+        let record = request(address, "GET", "/equipe/leitores/1", &staff, "");
+        assert_status(&record, 200);
+        assert_eq!(
+            record.contains("name=\"level\" value=\"any\""),
+            on,
+            "{record}"
+        );
+        if !on {
+            continue;
+        }
+        let (token, desk) = (csrf(&record), selected_desk(&record));
+        let send = |body: &str| {
+            let body = format!("csrf={token}&desk={desk}&{body}");
+            post(address, &staff, "/equipe/leitores/1/reservas", &body)
+        };
+        let any = format!("level=any&pickup={desk}&op=place");
+        assert_status(&send(&format!("barcode=nothing&{any}")), 422);
+        let placed = send(&format!("barcode=0099&{any}"));
+        assert_status(&placed, 200);
+        assert!(
+            placed.contains("Request placed on 2 editions: the first item to come free meets it."),
+            "{placed}"
+        );
+        let hold = placed
+            .split_once("value=\"take_out:")
+            .and_then(|(_, rest)| rest.split_once('"'))
+            .unwrap()
+            .0;
+        let out = send(&format!("op=take_out:{hold}"));
+        assert_status(&out, 200);
+        assert!(out.contains("Edition taken out of the request."), "{out}");
+    }
 }
 
 #[test]

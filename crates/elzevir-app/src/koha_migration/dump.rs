@@ -59,6 +59,7 @@ const RESERVES: &[&str] = &[
     "suspend_until",
     "item_level_hold",
     "timestamp",
+    "hold_group_id",
 ];
 
 /// The columns kept of `old_reserves` (koha-circulation.md, item 18).

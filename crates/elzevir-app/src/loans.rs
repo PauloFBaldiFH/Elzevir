@@ -887,6 +887,16 @@ pub trait LoanDesk: Send + Sync {
         today: Date,
     ) -> Result<Option<elzevir_domain::hold_fee::HoldFees>, CirculationDeskError>;
 
+    /// The Work of the Item with this barcode.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn work_of(
+        &self,
+        barcode: &str,
+    ) -> Result<Option<elzevir_domain::catalog::WorkId>, CirculationDeskError>;
+
     /// What the page of a request for any edition offers the patron, at `at`, for the Work of
     /// `instance` (docs/specs/circulation/any-edition.md, item 2), or why it is not offered.
     ///

@@ -113,6 +113,16 @@ pub struct KohaHold {
     pub note: Option<String>,
 }
 
+/// Holds of one patron that any one of them meets (`hold_groups`): a request with no Work
+/// (docs/specs/circulation/any-edition.md, item 16).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaHoldGroup {
+    /// `borrowernumber`.
+    pub borrowernumber: u64,
+    /// The `biblionumber` of each hold, two or more.
+    pub records: Vec<u64>,
+}
+
 /// One write of loans and holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaCirculationBatch {
@@ -126,6 +136,9 @@ pub struct KohaCirculationBatch {
     /// Open return claims to add, after the loans (return-claims.md, item 30).
     #[serde(default)]
     pub claims: Vec<KohaClaim>,
+    /// Groups of holds to join, after every hold they name.
+    #[serde(default)]
+    pub groups: Vec<KohaHoldGroup>,
 }
 
 /// Why a loan or a hold does not come.
@@ -172,6 +185,8 @@ pub struct KohaCirculationMigrated {
     pub claims_existing: usize,
     /// Open return claims left out, by `return_claims.id`.
     pub claims_left: Vec<(u64, CirculationLeftover)>,
+    /// Groups of holds that came as requests.
+    pub groups: usize,
 }
 
 impl KohaCirculationMigrated {
@@ -179,6 +194,7 @@ impl KohaCirculationMigrated {
     pub fn add(&mut self, other: Self) {
         self.loans += other.loans;
         self.holds += other.holds;
+        self.groups += other.groups;
         self.already_migrated += other.already_migrated;
         self.loans_left.extend(other.loans_left);
         self.holds_left.extend(other.holds_left);
@@ -275,10 +291,15 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     }
     let requests = cancellation_requests(tables, zone);
     let mut holds = Vec::new();
+    let mut groups: BTreeMap<(u64, u64), Vec<u64>> = BTreeMap::new();
     for row in rows(Table::Reserves) {
         let reserve_id = number(text(row, "reserve_id").as_deref()).unwrap_or(0);
         match hold(row, reserve_id, item(row), zone, plan) {
             Some(hold) => {
+                if let Some(group) = number(text(row, "hold_group_id").as_deref()) {
+                    let members = groups.entry((group, hold.borrowernumber)).or_default();
+                    members.push(hold.biblionumber);
+                }
                 let asked = requests.get(&reserve_id);
                 if let Some((_, times)) = asked {
                     plan.holds_with_cancellation_request += 1;
@@ -294,6 +315,15 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                 .push((reserve_id, CirculationLeftover::Incomplete)),
         }
     }
+    // A group of which one hold is left says nothing more than that hold.
+    plan.hold_groups = groups
+        .into_iter()
+        .filter(|(_, records)| records.len() > 1)
+        .map(|((_, borrowernumber), records)| KohaHoldGroup {
+            borrowernumber,
+            records,
+        })
+        .collect();
     // The queue in Koha's order: set aside first, then by place, then by age.
     holds.sort_by_key(|hold| {
         let place = match hold.state {
@@ -408,6 +438,7 @@ impl KohaPlan {
                 holds: holds.next().map(<[_]>::to_vec).unwrap_or_default(),
                 transfers: transfers.next().map(<[_]>::to_vec).unwrap_or_default(),
                 claims: Vec::new(),
+                groups: Vec::new(),
             };
             if batch.loans.is_empty() && batch.holds.is_empty() && batch.transfers.is_empty() {
                 break;
@@ -420,6 +451,12 @@ impl KohaPlan {
                 claims: claims.to_vec(),
                 ..KohaCirculationBatch::default()
             }
+        }));
+        // A group needs every hold it names.
+        let groups = self.hold_groups.chunks(CIRCULATION_PER_COMMAND);
+        batches.extend(groups.map(|groups| KohaCirculationBatch {
+            groups: groups.to_vec(),
+            ..KohaCirculationBatch::default()
         }));
         batches
     }
