@@ -760,6 +760,7 @@ pub(crate) fn patron_holds(
                 suspended,
                 note: row.get(18)?,
                 giving_up: giving_up((connection, row), rules, 9, today)?,
+                asked_to_cancel: row.get(10)?,
                 pickup_may_change: movable.lets(found, suspended.is_some()),
                 date: row.get(19)?,
                 request: row.get::<_, Option<i64>>(20)?.map(RequestId),

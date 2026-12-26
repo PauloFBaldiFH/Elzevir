@@ -68,6 +68,8 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             day: shown(t, hold.placed_on),
             status: if hold.giving_up == GivingUp::Asked {
                 format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
+            } else if hold.asked_to_cancel && hold.found.is_none() {
+                format!("{} · {}", status(t, hold), t.get("holds-asked-in-queue"))
             } else {
                 status(t, hold)
             },
@@ -665,6 +667,7 @@ mod tests {
             suspended: None,
             note: None,
             giving_up: GivingUp::Ask,
+            asked_to_cancel: false,
             pickup_may_change: false,
             date: None,
             request: None,
@@ -685,6 +688,7 @@ mod tests {
             hold("Norte", waiting, None),
             PatronHold {
                 giving_up: GivingUp::Asked,
+                asked_to_cancel: true,
                 pickup_may_change: false,
                 ..hold("Central", waiting, Some("2026-12-22"))
             },

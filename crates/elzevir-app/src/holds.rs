@@ -620,6 +620,8 @@ pub struct PatronHold {
     pub note: Option<String>,
     /// What the patron may do to give it up.
     pub giving_up: GivingUp,
+    /// The patron asked the staff to cancel it, wherever it stands now.
+    pub asked_to_cancel: bool,
     /// Whether the patron may move it to another pickup branch.
     pub pickup_may_change: bool,
     /// The date of the edition, as recorded.

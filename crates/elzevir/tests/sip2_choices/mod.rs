@@ -274,3 +274,32 @@ fn the_choices_of_the_desk_are_not_the_terminals() {
     assert!(ask("held_1-1").starts_with("121N"));
     assert!(left(&database, "held_1-1", patron).starts_with("lent me"));
 }
+
+/// Koha never asks about a hold in the queue; a library may choose that the staff confirm
+/// every cancellation (item 46).
+#[test]
+fn the_staff_may_confirm_the_cancellation_of_a_hold_in_the_queue_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorded = recorded(
+        include_str!("../data/koha-sip2-choices-oracle.tsv"),
+        &["held_1"],
+    );
+    let setup = setup(&dir, &recorded);
+    let patron = add_patron((&setup.store, setup.patron), "FICTRA1");
+    place(&setup, patron, "held_1-1", "");
+    let every = ChoiceValue::Option(OptionName::declared("every").unwrap());
+    choose(&setup, ChoiceKey::TerminalAsksToCancel, every);
+    let cancel = "15-20261126    143005AOCentral|AAFICTRA1|ABheld_1-1|";
+    for _ in 0..2 {
+        let (answers, _) = converse_at(&setup, ASKED, &[LOGIN, "9900302.00", cancel]);
+        assert!(answers[2].starts_with("161"), "{}", answers[2]);
+        assert!(
+            answers[2].contains("AFHold Cancellation Requested.|"),
+            "{}",
+            answers[2]
+        );
+    }
+    let holds = setup.store.holds(patron, date(2026, 11, 26)).unwrap();
+    assert!(holds[0].asked_to_cancel && holds[0].found.is_none());
+    assert_eq!(setup.store.queued_requests(None).unwrap().len(), 1);
+}

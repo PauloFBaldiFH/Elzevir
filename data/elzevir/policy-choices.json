@@ -1558,7 +1558,7 @@
     {
       "key": "circulation.terminals.terminal_asks_to_cancel",
       "type": "options",
-      "options": ["no", "set_aside"],
+      "options": ["no", "set_aside", "every"],
       "koha_default": "no",
       "koha_off": "no",
       "exceptions": [],
