@@ -32,7 +32,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
-fn refused(refusal: SubscriptionRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: SubscriptionRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Subscriptions(refusal))
 }
 

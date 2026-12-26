@@ -103,6 +103,7 @@ fn a_damaged_item_and_a_title_on_loan_are_held_as_in_koha() {
                 item: Some(ItemId(1)),
                 policy: Some(PolicyId(1)),
                 placed_on: jiff::civil::date(2026, 12, 21),
+                request: None,
             }]
         } else {
             Vec::new()
