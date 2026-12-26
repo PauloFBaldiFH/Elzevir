@@ -98,6 +98,7 @@ const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
 const CASH_MANAGEMENT: u32 = 25;
+const SIP2: u32 = 31;
 
 /// The `borrowers` sub-permission to see the patrons of every library.
 const ANY_LIBRARY: &str = "view_borrower_infos_from_any_libraries";
@@ -144,6 +145,7 @@ pub fn koha_permissions(
             }
             Permission::CatalogPolicy => settings() && sub(PARAMETERS, "manage_classifications"),
             Permission::CatalogServers => sub(PARAMETERS, "manage_search_targets"),
+            Permission::SelfCheckTerminals => module(SIP2),
             Permission::OpacAppearance | Permission::PrivacyPolicy => settings(),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
             Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),

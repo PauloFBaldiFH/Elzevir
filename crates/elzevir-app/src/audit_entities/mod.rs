@@ -131,6 +131,8 @@ pub const MODULES: i64 = 9;
 pub const RECORD_DEFAULTS: i64 = 7;
 /// The id of the sets offered for harvest as an [`AuditEntity::Settings`] entity.
 pub const OAI_SETS: i64 = 8;
+/// The id of the self-check terminals as an [`AuditEntity::Settings`] entity.
+pub const SIP_TERMINALS: i64 = 10;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -501,6 +503,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
+        WriteCommand::SipTerminals(command) => families::sip_terminal(command, output),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),

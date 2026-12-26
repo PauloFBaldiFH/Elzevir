@@ -41,6 +41,7 @@ use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::record_reports::{RecordReportCommand, ReportRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
+use crate::sip_terminals::{TerminalCommand, TerminalOutput, TerminalRefusal};
 use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
@@ -217,6 +218,8 @@ pub enum WriteCommand {
     /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
     /// items 11 to 11h).
     OaiSets(OaiSetCommand),
+    /// Changes the self-check terminals (docs/specs/circulation/sip2.md, items 35 to 39).
+    SipTerminals(TerminalCommand),
     /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
     Modules(ModuleCommand),
     /// Receives or settles what a desk did without the server
@@ -675,6 +678,8 @@ pub enum WriteOutput {
     OpacRules,
     /// A set offered for harvest was kept, deleted or read again.
     OaiSets(OaiSetId),
+    /// The self-check terminals changed.
+    SipTerminals(TerminalOutput),
     /// A module was switched on or off.
     Modules,
     /// A file or a line of an offline desk was dealt with.
@@ -859,6 +864,9 @@ pub enum WriteRefusal {
     /// A change to the sets offered for harvest was refused.
     #[error(transparent)]
     OaiSets(#[from] OaiSetRefusal),
+    /// A change to the self-check terminals was refused.
+    #[error(transparent)]
+    SipTerminals(#[from] TerminalRefusal),
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
@@ -1418,6 +1426,7 @@ impl WriteCommand {
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
+            Self::SipTerminals(command) => command.kind(),
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
             Self::Cash(command) => command.kind(),
@@ -1550,20 +1559,7 @@ impl WriteCommand {
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
-            // Koha: any staff member changes the library of their own session
-            // (`changelibrary`); the account sends it for itself.
-            // An account's own navigation is its own too (personal-navigation.md, item 1),
-            // and so are its preferences (account-preferences.md, item 1).
-            Self::Staff(
-                StaffCommand::ActiveBranch(_)
-                | StaffCommand::SignedIn(_)
-                | StaffCommand::Navigation(_)
-                | StaffCommand::Preferences(_)
-                | StaffCommand::ChangesSeen(_)
-                | StaffCommand::ListView(_),
-            ) => Permission::StaffInterface,
-            // Koha: `permissions` and `staffaccess`.
-            Self::Staff(_) => Permission::StaffAccounts,
+            Self::Staff(command) => staff_permission(command),
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
             Self::AuthorTable(_)
@@ -1583,6 +1579,8 @@ impl WriteCommand {
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
+            // Koha: the `sip2` module.
+            Self::SipTerminals(_) => Permission::SelfCheckTerminals,
             Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters.manage_background_jobs` (tasks.md, item 20).
             Self::Tasks(_) => Permission::Tasks,
@@ -1975,6 +1973,24 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     AuditPayload::Suggestion {
         patron: new.patron,
         instance: new.instance,
+    }
+}
+
+/// What a staff member needs to change accounts, their own or another's.
+const fn staff_permission(command: &StaffCommand) -> Permission {
+    match command {
+        // Koha: any staff member changes the library of their own session
+        // (`changelibrary`); the account sends it for itself.
+        // An account's own navigation is its own too (personal-navigation.md, item 1),
+        // and so are its preferences (account-preferences.md, item 1).
+        StaffCommand::ActiveBranch(_)
+        | StaffCommand::SignedIn(_)
+        | StaffCommand::Navigation(_)
+        | StaffCommand::Preferences(_)
+        | StaffCommand::ChangesSeen(_)
+        | StaffCommand::ListView(_) => Permission::StaffInterface,
+        // Koha: `permissions` and `staffaccess`.
+        _ => Permission::StaffAccounts,
     }
 }
 

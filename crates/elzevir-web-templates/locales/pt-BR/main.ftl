@@ -11182,6 +11182,7 @@ staff-permission-privacy_policy = Política de privacidade: quanto tempo um aten
 staff-permission-notices_policy = Avisos: seus textos e quando são enviados
 staff-permission-catalog_policy = Política do catálogo: códigos de barras automáticos, perfis de número de chamada e tabelas de autor
 staff-permission-catalog_servers = Servidores de catálogos: a lista de catálogos de outras bibliotecas de onde se copiam registros
+staff-permission-self_check_terminals = Terminais de autoatendimento: as máquinas em que os leitores emprestam, devolvem e pagam sozinhos
 staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
 staff-permission-cataloguing = Catalogação
 staff-permission-fast_cataloging = Registros mínimos no balcão
@@ -11258,6 +11259,7 @@ staff-permission-about-privacy_policy = Em Escolhas de política, muda as escolh
 staff-permission-about-notices_policy = Abre Avisos, em Administração. Risco: os textos chegam aos leitores como estão escritos ali.
 staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações. Também define o que o público não vê.
 staff-permission-about-catalog_servers = Inclui, altera e retira os catálogos consultados ao procurar um registro novo. A mudança vale na hora para toda a equipe.
+staff-permission-about-self_check_terminals = Inclui, altera, desliga e retira os terminais de autoatendimento, cada um com sua conta e sua biblioteca. O terminal faz o que a conta dele pode fazer. Uma mudança encerra a conexão do terminal, que entra de novo.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
 staff-permission-about-fast_cataloging = No balcão, cria um registro mínimo para um livro da biblioteca que ninguém catalogou, para que possa ser emprestado. O registro fica oculto do público até quem cataloga revisar. Quem tem Catalogação não precisa dela.
@@ -12854,6 +12856,10 @@ trail-sources-set-server-state-hidden = Ocultado
 trail-sources-move-server-up = Subiu na ordem
 trail-sources-move-server-down = Desceu na ordem
 trail-sources-remove-server = Servidor apagado
+trail-sip-terminals-add = Terminal de autoatendimento “{ $name }” incluído
+trail-sip-terminals-change = Terminal de autoatendimento “{ $name }” salvo
+trail-sip-terminals-remove = Terminal de autoatendimento “{ $name }” apagado
+trail-sip-terminals-enter = Terminais de autoatendimento lidos do arquivo elzevir.toml
 
 
 # O assistente (docs/specs/interface/assistant.md)
