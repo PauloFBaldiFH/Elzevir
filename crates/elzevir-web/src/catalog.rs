@@ -107,12 +107,24 @@ pub(crate) struct CatalogParams {
     advanced: Option<FieldQuery>,
     /// The order asked for (advanced-search.md, item 10).
     sort: Option<Sort>,
+    /// The one the library chose to start in, while none is asked for (item 10a).
+    starts: Option<Sort>,
     /// Whether the advanced search panel opens shown (advanced-search.md, item 13).
     advanced_open: bool,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
     /// The field row 1 browses and where its page starts (advanced-search.md, item 58).
     browse: Option<(BrowseField, BrowseFrom)>,
+}
+
+/// The order `kept` says a search starts in; `None` for the default
+/// (docs/specs/catalog/advanced-search.md, item 10a).
+pub(crate) fn starting_order(kept: &std::sync::atomic::AtomicU8) -> Option<Sort> {
+    let place = kept.load(std::sync::atomic::Ordering::Relaxed);
+    Sort::ALL
+        .into_iter()
+        .find(|order| *order as u8 == place)?
+        .starting()
 }
 
 impl CatalogParams {
@@ -154,6 +166,7 @@ impl CatalogParams {
             sort: last(facets::SORT_PARAM)
                 .as_deref()
                 .and_then(Sort::from_name),
+            starts: None,
             advanced_open: last("advanced").as_deref() == Some("1"),
             list: last(facets::LIST_PARAM)
                 .as_deref()
@@ -182,9 +195,17 @@ impl CatalogParams {
             rows: self.advanced.as_ref(),
             filters: &self.filters,
             years: self.years,
-            sort: self.sort,
+            sort: self.sort.or(self.starts),
             acquired: self.acquired,
             within: self.within.as_deref(),
+        }
+    }
+
+    /// The same, listed in `order` while the address asks for none.
+    pub(crate) fn starting_in(self, order: Option<Sort>) -> Self {
+        Self {
+            starts: order,
+            ..self
         }
     }
 
@@ -259,9 +280,14 @@ impl Read {
     fn searches_words(&self) -> Option<&str> {
         let params = &self.params;
         let alone = SearchQuery::words(params.words());
+        // The order the library starts in asks nothing (advanced-search.md, item 10a).
+        let asked = SearchQuery {
+            sort: params.sort,
+            ..params.asked()
+        };
         (matches!(self.page, Page::Search(_, Scan::Text))
             && params.from.is_none()
-            && params.asked() == alone)
+            && asked == alone)
             .then(|| params.words())
     }
 }
@@ -525,8 +551,7 @@ fn read_rows(
             // The Item in the reader's hand shows, whatever branch it is of.
             Scan::Known(owner) => listing::scanned_page(whole, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
-                listing::search(index, listing, &SearchQuery::words(params.words()), 0)
-                    .map_err(drop)
+                listing::search(index, listing, &params.asked(), 0).map_err(drop)
             }
         }
         .map(|page| Page::Search(page, scan))
@@ -630,7 +655,8 @@ pub(crate) async fn catalog(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let params = CatalogParams::from_pairs(&pairs, state.has_repository());
+    let params = CatalogParams::from_pairs(&pairs, state.has_repository())
+        .starting_in(starting_order(&state.inner.staff_search_order));
     let Some(list) = params.list.map_or(Some(None), |list| {
         list_query(list, session.identity.id, &state.inner.config.time_zone).map(Some)
     }) else {

@@ -944,14 +944,12 @@
       "nota": "They belong to editors of raw MARC, and Elzevir has none: a record is described in BIBFRAME and MARC exists at the boundary (ADR 0003)."
     },
     "defaultSortField": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`staff.catalog.staff_search_order` of data/elzevir/policy-choices.json (docs/specs/catalog/advanced-search.md, item 10a), set under Administration > Policy > Catalog and search. Field and direction are one choice."
     },
     "defaultSortOrder": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`staff.catalog.staff_search_order` of data/elzevir/policy-choices.json (docs/specs/catalog/advanced-search.md, item 10a), set under Administration > Policy > Catalog and search. Field and direction are one choice."
     },
     "DefaultToLoggedInLibraryCircRules": {
       "destino": "escolha",
@@ -2209,14 +2207,12 @@
       "nota": "Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load."
     },
     "OPACdefaultSortField": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`opac.catalog.opac_search_order` of data/elzevir/policy-choices.json (docs/specs/catalog/advanced-search.md, item 10a), set under Administration > Policy > Catalog and search. Field and direction are one choice."
     },
     "OPACdefaultSortOrder": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
+      "destino": "escolha",
+      "nota": "`opac.catalog.opac_search_order` of data/elzevir/policy-choices.json (docs/specs/catalog/advanced-search.md, item 10a), set under Administration > Policy > Catalog and search. Field and direction are one choice."
     },
     "OPACDetailQRCode": {
       "destino": "fixo",

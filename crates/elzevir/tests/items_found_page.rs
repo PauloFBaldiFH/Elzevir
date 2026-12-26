@@ -159,6 +159,7 @@ fn records() -> Vec<u8> {
                 tag: Tag::new(*b"001"),
                 value: number.as_bytes().to_vec(),
             },
+            data(*b"100", &[(b'a', "Pessoa Inventada")]),
             data(*b"245", &[(b'a', title)]),
             data(*b"999", &[(b'c', number)]),
         ];
@@ -361,4 +362,35 @@ fn a_search_is_seen_as_items_with_their_own_filters_order_and_pages() {
     assert_status(&request(address, "GET", items, &desk, ""), 403);
     let titles = request(address, "GET", "/equipe/acervo", &desk, "");
     assert!(!titles.contains(items), "{titles}");
+}
+
+/// The first page of a search by words follows the order asked, as the other pages do
+/// (advanced-search.md, item 10a).
+#[test]
+fn a_search_by_words_starts_in_the_order_asked() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let cataloguer = sign_in(address, "cataloguer");
+    let get = |order: &str| {
+        let path = format!("/equipe/acervo?q=inventada&sort={order}");
+        let page = request(address, "GET", &path, &cataloguer, "");
+        assert_status(&page, 200);
+        page
+    };
+    // The server answers before its indexer has read the library.
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while !["Entradas", "Outro"]
+        .iter()
+        .all(|t| get("title").contains(t))
+    {
+        assert!(Instant::now() < deadline, "the index never caught up");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let entradas_first = |page: &str| {
+        let place = |title: &str| page.find(title).unwrap();
+        place("Entradas fictícias") < place("Outro título")
+    };
+    assert!(entradas_first(&get("title")));
+    assert!(!entradas_first(&get("title-desc")));
 }

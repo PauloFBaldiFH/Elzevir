@@ -2173,6 +2173,46 @@
       "consumers": ["opac", "periodic_run"]
     },
     {
+      "key": "opac.catalog.opac_search_order",
+      "type": "options",
+      "options": ["relevance", "title", "title-desc", "author", "author-desc", "date", "date-asc", "newest"],
+      "koha_default": "relevance",
+      "exceptions": [],
+      "koha_origin": ["OPACdefaultSortField", "OPACdefaultSortOrder"],
+      "koha_defaults": {
+        "OPACdefaultSortField": "relevance",
+        "OPACdefaultSortOrder": "dsc"
+      },
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-catalog",
+      "question": "choice-opac-search-order",
+      "search_words": "choice-opac-search-order-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
+      "key": "staff.catalog.staff_search_order",
+      "type": "options",
+      "options": ["relevance", "title", "title-desc", "author", "author-desc", "date", "date-asc", "newest", "call-number", "call-number-desc", "acquired", "acquired-desc"],
+      "koha_default": "relevance",
+      "exceptions": [],
+      "koha_origin": ["defaultSortField", "defaultSortOrder"],
+      "koha_defaults": {
+        "defaultSortField": "relevance",
+        "defaultSortOrder": "dsc"
+      },
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-catalog",
+      "question": "choice-staff-search-order",
+      "search_words": "choice-staff-search-order-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "circulation.privacy.patron_activity",
       "type": "option_set",
       "options": ["creation", "login", "connection", "check_out", "renewal", "check_in", "hold", "api_verify"],

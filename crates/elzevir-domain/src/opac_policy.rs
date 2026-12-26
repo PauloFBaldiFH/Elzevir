@@ -8,6 +8,7 @@ use std::net::IpAddr;
 use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
+use crate::search_order::Sort;
 use crate::symbology::CardCode;
 use crate::work_network::WorkNetwork;
 
@@ -173,6 +174,9 @@ pub struct OpacRow {
     pub library_networks: Option<LibraryNetworks>,
     /// `opac.account.password_reset` (Koha: `OpacResetPassword`).
     pub password_reset: Option<bool>,
+    /// `opac.catalog.opac_search_order` (Koha: `OPACdefaultSortField`,
+    /// `OPACdefaultSortOrder`).
+    pub opac_search_order: Option<Sort>,
     /// `opac.account.list_sharing` (Koha: `OpacAllowSharingPrivateLists`).
     pub list_sharing: Option<bool>,
     /// `opac.account.self_registration` (Koha: `PatronSelfRegistration`).
@@ -208,6 +212,7 @@ impl OpacRow {
         reading_list_instructors: None,
         library_networks: None,
         password_reset: None,
+        opac_search_order: None,
         list_sharing: None,
         self_registration: None,
         self_registration_verify: None,
@@ -288,6 +293,7 @@ pub struct OpacPolicy {
     reading_list_instructors: Resolved<bool>,
     library_networks: Resolved<LibraryNetworks>,
     password_reset: Resolved<bool>,
+    opac_search_order: Resolved<Sort>,
     list_sharing: Resolved<bool>,
     self_registration: Resolved<bool>,
     self_registration_verify: Resolved<bool>,
@@ -364,6 +370,15 @@ impl OpacPolicy {
                 row.reading_list_instructors,
                 ChoiceKey::ReadingListInstructors,
             ),
+            opac_search_order: match row.opac_search_order {
+                Some(value) => Resolved {
+                    value,
+                    source: Source::Institution {
+                        row_version: row.row_version,
+                    },
+                },
+                None => Resolved::koha_default(Sort::Relevance),
+            },
             sign_in_with: match row.sign_in_with {
                 Some(value) => Resolved {
                     value,
@@ -526,6 +541,13 @@ impl OpacPolicy {
     #[must_use]
     pub const fn sign_in_with(&self) -> Resolved<SignInWith> {
         self.sign_in_with
+    }
+
+    /// The order a search on the OPAC starts in (docs/specs/catalog/advanced-search.md, item
+    /// 10a; Koha: `OPACdefaultSortField` and `OPACdefaultSortOrder`, relevance).
+    #[must_use]
+    pub const fn opac_search_order(&self) -> Resolved<Sort> {
+        self.opac_search_order
     }
 
     /// Whether the account shows the patron's card with its code (Koha: `OPACVirtualCard`,

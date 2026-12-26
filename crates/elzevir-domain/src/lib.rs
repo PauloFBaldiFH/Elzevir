@@ -83,6 +83,7 @@ pub mod rental_fee;
 pub mod repeated_reading;
 pub mod return_claim;
 pub mod rule_branch;
+pub mod search_order;
 pub mod self_renewal;
 pub mod serial;
 pub mod service_idle;

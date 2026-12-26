@@ -3533,14 +3533,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "relevance",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACdefaultSortOrder",
         default: "dsc",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACdidyoumean",
@@ -6011,14 +6011,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "relevance",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "defaultSortOrder",
         default: "dsc",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "displayFacetCount",

@@ -789,6 +789,11 @@ struct Shared {
     desk_sounds: std::sync::atomic::AtomicBool,
     /// The day their weeks start on, 0 for Sunday.
     first_weekday: std::sync::atomic::AtomicU8,
+    /// The order a search starts in, by its place in `Sort::ALL`, for the staff and on the
+    /// OPAC (docs/specs/catalog/advanced-search.md, item 10a).
+    staff_search_order: std::sync::atomic::AtomicU8,
+    /// The same on the OPAC.
+    opac_search_order: std::sync::atomic::AtomicU8,
     /// Whether they see in the catalog only the Items of their branch.
     own_branch_items: std::sync::atomic::AtomicBool,
     /// Whether the search of patrons suggests while someone types.
@@ -856,6 +861,8 @@ impl Shared {
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),
+            staff_search_order: std::sync::atomic::AtomicU8::new(0),
+            opac_search_order: std::sync::atomic::AtomicU8::new(0),
             own_branch_items: std::sync::atomic::AtomicBool::new(false),
             patron_suggestions: std::sync::atomic::AtomicBool::new(true),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),

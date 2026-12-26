@@ -196,6 +196,9 @@ pub(crate) struct SearchParams {
     searched: Vec<Filter>,
     years: Option<YearRange>,
     sort: Option<Sort>,
+    /// The one the library chose to start in, while none is asked for
+    /// (advanced-search.md, item 10a).
+    starts: Option<Sort>,
     /// Whether the advanced search panel opens shown (`advanced=1`, item 38).
     advanced_open: bool,
     /// The field row 1 browses and where its page starts, in the Catalog scope
@@ -269,6 +272,7 @@ impl SearchParams {
             sort: last(facets::SORT_PARAM)
                 .and_then(Sort::from_name)
                 .filter(|sort| !sort.is_staff_only()),
+            starts: None,
             advanced_open: last("advanced") == Some("1"),
             browse,
         }
@@ -312,6 +316,7 @@ impl SearchParams {
                 filters: &[],
                 years: None,
                 sort: None,
+                starts: None,
             };
         }
         Refined {
@@ -319,6 +324,17 @@ impl SearchParams {
             filters: &self.filters,
             years: self.years,
             sort: self.sort,
+            starts: self.starts,
+        }
+    }
+
+    /// The same, listed in the order the library chose to start in, while the address asks
+    /// for none.
+    pub(crate) fn starting(self, state: &AppState) -> Self {
+        let order = crate::catalog::starting_order(&state.inner.opac_search_order);
+        Self {
+            starts: order.filter(|order| !order.is_staff_only()),
+            ..self
         }
     }
 
@@ -451,7 +467,8 @@ pub(crate) async fn search(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let params = SearchParams::from_pairs(&pairs, state.modules.repository().is_some());
+    let params =
+        SearchParams::from_pairs(&pairs, state.modules.repository().is_some()).starting(&state);
     let ports = state.inner.opac.clone();
     let repository = state
         .modules

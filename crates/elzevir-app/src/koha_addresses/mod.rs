@@ -237,6 +237,19 @@ fn limit_filters(limit: &str, places: &KohaPlaces) -> Vec<(&'static str, String)
     }
 }
 
+/// The order Koha's searches start in, by its two preferences, for the staff or on the OPAC
+/// (docs/specs/catalog/advanced-search.md, item 10a). The date added, the staff's on the
+/// OPAC, is there the order of cataloging, newest first; the oldest first, the call number
+/// and the number of checkouts have no public order and give `None`.
+#[must_use]
+pub fn koha_starting_order(field: &str, direction: &str, staff: bool) -> Option<Sort> {
+    let order = koha_sort(&format!("{}_{}", field.trim(), direction.trim()))?;
+    match order {
+        Sort::AcquiredDesc if !staff => Some(Sort::Newest),
+        order => Some(order).filter(|order| staff || !order.is_staff_only()),
+    }
+}
+
 /// The order of a Koha `sort_by` value; `None` for one Elzevir does not have (popularity).
 fn koha_sort(name: &str) -> Option<Sort> {
     Some(match name.trim() {

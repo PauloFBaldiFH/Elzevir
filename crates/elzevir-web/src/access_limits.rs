@@ -20,6 +20,11 @@ pub(crate) fn set(state: &AppState, policy: &StaffPolicy) {
     state.inner.desk_sounds.store(sounds, Ordering::Relaxed);
     let weekday = policy.first_weekday().value as u8;
     state.inner.first_weekday.store(weekday, Ordering::Relaxed);
+    let order = policy.staff_search_order().value;
+    state
+        .inner
+        .staff_search_order
+        .store(order as u8, Ordering::Relaxed);
     let own = policy.own_branch_items().value;
     state.inner.own_branch_items.store(own, Ordering::Relaxed);
     let patrons = policy.patron_suggestions().value;

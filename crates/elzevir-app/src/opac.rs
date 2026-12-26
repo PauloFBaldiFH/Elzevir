@@ -119,6 +119,9 @@ pub struct Refined<'a> {
     pub years: Option<YearRange>,
     /// The order asked for.
     pub sort: Option<Sort>,
+    /// The order the library chose to start in, while none is asked for; it lists nothing
+    /// by itself (docs/specs/catalog/advanced-search.md, item 10a).
+    pub starts: Option<Sort>,
 }
 
 impl Refined<'_> {
@@ -272,7 +275,7 @@ where
         rows: refined.rows,
         filters: &filters,
         years: refined.years,
-        sort: refined.sort,
+        sort: refined.sort.or(refined.starts),
         acquired: None,
         within: None,
     };
