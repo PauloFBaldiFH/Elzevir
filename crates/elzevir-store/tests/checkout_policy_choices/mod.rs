@@ -32,6 +32,7 @@ mod exception_reasons;
 mod expired_hold_next;
 mod expired_patron;
 mod file_values;
+mod fixed_pickup;
 mod held_items;
 mod high_holds;
 mod hold_closed_days;

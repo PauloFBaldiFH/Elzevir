@@ -22,7 +22,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::hold_fees::{charge, title_queue};
 use crate::holds::{
-    EditionFees, NewHold, branches, day_and_note, fix_priority, insert, rules_answer,
+    EditionFees, NewHold, branches, day_and_note, fix_priority, hold_patron, insert, rules_answer,
 };
 use crate::{CommandFailed, StoreError};
 
@@ -232,11 +232,20 @@ pub(crate) fn hold_any_edition(
     } else {
         (HoldPlacer::Staff, HoldChannel::Staff)
     };
+    let pickup = if asked.by_patron && !policy.patrons_choose_pickup().value {
+        // The library chooses, and no Item was asked for: the patron's own branch.
+        hold_patron(connection, asked.patron, (asked.at.date(), policy))
+            .map_err(storage)?
+            .ok_or_else(|| refused(HoldRefused::UnknownPatron))?
+            .branch
+    } else {
+        asked.pickup
+    };
     let on = |instance| NewHold {
         patron: asked.patron,
         instance,
         target: HoldTarget::Record,
-        pickup: asked.pickup,
+        pickup,
         placer,
         days: Some((asked.from, asked.until)),
         note: asked.note.as_deref(),

@@ -31,7 +31,9 @@ use crate::circulation::now;
 pub(super) struct Body {
     /// Any edition of the Work.
     instance: i64,
-    pickup: i64,
+    /// The pickup branch; not read where the library chooses it (holds.md, item 5a).
+    #[serde(default)]
+    pickup: Option<i64>,
     /// The day it enters the queues (holds.md, item 3b).
     #[serde(default)]
     first_day: Option<Date>,
@@ -110,6 +112,13 @@ pub(super) async fn place(
     let Ok(Json(body)) = body else {
         return bad_request();
     };
+    let library_chooses = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => !policy.patrons_choose_pickup().value,
+        Err(_) => return unavailable(),
+    };
+    if body.pickup.is_none() && !library_chooses {
+        return bad_request();
+    }
     let at = now(&state);
     let placed = tokio::task::spawn_blocking(move || {
         let catalog = &*state.inner.opac.catalog;
@@ -127,10 +136,15 @@ pub(super) async fn place(
             Err(AnyEditionRefusal::Off) => return Ok(None),
             Err(refusal) => return Ok(Some(Err(hold_reason(&HoldRefused::AnyEdition(refusal))))),
         };
+        let pickup = if library_chooses {
+            crate::opac_holds::own_branch(&state, patron)?.id
+        } else {
+            BranchId(body.pickup.ok_or(())?)
+        };
         let command = CirculationCommand::HoldAnyEdition(AnyEditionHold {
             patron,
             work,
-            pickup: BranchId(body.pickup),
+            pickup,
             from: body.first_day,
             until: body.last_day,
             note: body.note,

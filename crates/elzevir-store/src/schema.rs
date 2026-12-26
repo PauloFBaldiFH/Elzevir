@@ -1622,6 +1622,9 @@ const MIGRATIONS: &[&str] = &[
     // (any-edition.md, items 1 and 5b), columns that
     // `circulation_columns::add_any_edition_column` adds when missing.
     "SELECT 1;",
+    // 416: whether patrons say where they pick a hold up (docs/specs/circulation/holds.md, item
+    // 5a), a column added by `circulation_columns::add_pickup_choice_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1955,6 +1958,9 @@ const CARD_AND_SAVINGS_VERSION: i64 = 412;
 const COURSES_VERSION: i64 = 413;
 /// The migration of the choice to hold any edition of a Work (W4-13).
 const ANY_EDITION_VERSION: i64 = 415;
+
+/// The migration that adds whether patrons say where they pick a hold up.
+const PICKUP_CHOICE_VERSION: i64 = 416;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2441,6 +2447,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == CARD_AND_SAVINGS_VERSION {
         crate::circulation_columns::add_card_and_savings_columns(connection)?;
+    }
+    if version == PICKUP_CHOICE_VERSION {
+        crate::circulation_columns::add_pickup_choice_column(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

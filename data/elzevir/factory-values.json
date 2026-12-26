@@ -119,6 +119,7 @@
     "circulation.holds.patron_changes_pickup": "",
     "circulation.holds.patron_notes": false,
     "circulation.holds.patrons_choose_later_day": false,
+    "circulation.holds.patrons_choose_pickup": true,
     "circulation.holds.patrons_suspend_holds": true,
     "circulation.holds.pickup_where_on_shelf": true,
     "circulation.holds.print_slip_when_set_aside": false,

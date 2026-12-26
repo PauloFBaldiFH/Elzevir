@@ -622,6 +622,15 @@ pub enum Impact {
         /// With ID number: how many patrons have one.
         id_numbers: Option<u64>,
     },
+    /// The library choosing the pickup branch of the holds patrons place: how many they have
+    /// placed that are not over yet, and how many of them for a branch other than their own
+    /// (docs/specs/circulation/holds.md, item 5a).
+    HoldsPickedUpElsewhere {
+        /// How many holds.
+        holds: u64,
+        /// How many are for another branch.
+        elsewhere: u64,
+    },
     /// Ending the accounts of the OPAC, or the renewals or the holds in them: the patrons who
     /// can sign in now and would lose it (docs/specs/opac/closed-catalog.md, item 11).
     PatronsWithPassword {
@@ -915,6 +924,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::OpenReceiptAfterPayment => boolean(policy.open_receipt_after_payment()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
+        ChoiceKey::PatronsChoosePickup => boolean(policy.patrons_choose_pickup()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),

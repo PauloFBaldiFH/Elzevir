@@ -1434,6 +1434,21 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.holds.patrons_choose_pickup",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OPACAllowUserToChooseBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-patrons-choose-pickup",
+      "search_words": "choice-patrons-choose-pickup-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
       "key": "circulation.holds.holds_per_item",
       "type": "whole_number",
       "koha_default": "3",

@@ -1680,6 +1680,19 @@ pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
 
+/// Whether patrons say where they pick a hold up (migration 416; policy-choices.md, item 100),
+/// empty at first.
+const PICKUP_CHOICE_COLUMNS: [(&str, &str); 1] = [(
+    "patrons_choose_pickup",
+    "ALTER TABLE circulation_settings ADD COLUMN patrons_choose_pickup INTEGER
+         CHECK (patrons_choose_pickup IN (0, 1))",
+)];
+
+/// Migration 416: adds the column of the choice above.
+pub(crate) fn add_pickup_choice_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PICKUP_CHOICE_COLUMNS)
+}
+
 /// Whether anyone reads the catalog and whether patrons have accounts (migration 395;
 /// docs/specs/opac/closed-catalog.md, items 1 and 9), empty at first.
 const CLOSED_CATALOG_COLUMNS: [(&str, &str); 2] = [

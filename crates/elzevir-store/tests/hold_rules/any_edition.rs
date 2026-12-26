@@ -970,3 +970,31 @@ fn the_library_may_charge_each_edition_as_koha_does() {
     assert_eq!(told, Some((HoldFeeDue::AtPickup, Money(250))));
     assert!(lines.is_empty());
 }
+
+#[test]
+fn the_library_chooses_where_a_patron_picks_any_edition_up() {
+    let family = family();
+    let library = &family.library;
+    let (ana, bento) = (library.patron("1"), library.patron("2"));
+    let db = library.database();
+    db.execute("INSERT INTO branches (name) VALUES ('Annex')", [])
+        .unwrap();
+    let annex = BranchId(db.last_insert_rowid());
+    library.choose(ChoiceKey::PatronsChoosePickup, ChoiceValue::Boolean(false));
+    let kept = |patron: PatronId, by_patron| {
+        let mut asked = family.asked(patron, by_patron);
+        asked.pickup = annex;
+        family.place(asked).unwrap();
+        library
+            .database()
+            .query_row(
+                "SELECT min(pickup_id), max(pickup_id) FROM holds WHERE patron_id = ?1",
+                [patron.0],
+                |row| Ok((BranchId(row.get(0)?), BranchId(row.get(1)?))),
+            )
+            .unwrap()
+    };
+    // The patron's own branch, whatever was asked; the desk still chooses.
+    assert_eq!(kept(ana, true), (library.central, library.central));
+    assert_eq!(kept(bento, false), (annex, annex));
+}

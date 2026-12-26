@@ -300,6 +300,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let texts: Vec<_> = emails.into_iter().chain(id_numbers).collect();
             return texts.join(" ");
         }
+        Impact::HoldsPickedUpElsewhere { holds, elsewhere } => {
+            let numbers = [("holds", holds), ("elsewhere", elsewhere)];
+            return t.get_numbers("choice-preview-holds-elsewhere", &numbers);
+        }
         Impact::PatronsWithPassword { patrons } => {
             let key = match choice {
                 ChoiceKey::Renewals => "choice-preview-renewals-at-desk",
@@ -560,6 +564,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::NumberedCredits => row.numbered_credits.is_some(),
         ChoiceKey::OpenReceiptAfterPayment => row.open_receipt_after_payment.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
+        ChoiceKey::PatronsChoosePickup => row.patrons_choose_pickup.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
         ChoiceKey::CountDaysAhead => row.count_holds_days_ahead.is_some(),

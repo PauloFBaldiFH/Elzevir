@@ -26,7 +26,9 @@ use serde::Deserialize;
 
 use crate::circulation::now;
 use crate::hold_fee_texts::{Reader, before};
-use crate::opac_holds::{Typed, patron_takes, refusal_key, row};
+use crate::opac_holds::{
+    LibraryPickup, Typed, own_branch, patron_takes, read_pickup, refusal_key, row,
+};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -135,6 +137,8 @@ struct Asked {
     title: String,
     offer: Result<AnyEditionOffer, AnyEditionRefusal>,
     pickups: Vec<PickupChoice>,
+    /// The patron's own branch, when the library chooses where holds are picked up.
+    library_pickup: Option<LibraryPickup>,
     /// What the library lets and makes the patron say about the days.
     days: HoldDaysRules,
     /// Whether the library lets the patron write a note.
@@ -188,6 +192,7 @@ fn read(
         title: page.instance.title,
         offer,
         pickups,
+        library_pickup: None,
         days,
         notes,
     }))
@@ -199,7 +204,14 @@ async fn opened(state: &AppState, patron: &PatronIdentity, id: i64) -> Result<As
         .map_err(IntoResponse::into_response)?;
     let takes = patron_takes(&policy);
     let (worker, patron) = (state.clone(), patron.clone());
-    let read = move || read(&worker, &patron, InstanceId(id), takes);
+    let chooses = policy.patrons_choose_pickup().value;
+    let read = move || {
+        let mut asked = read(&worker, &patron, InstanceId(id), takes)?;
+        if let Some(asked) = asked.as_mut().filter(|_| !chooses) {
+            asked.library_pickup = Some(own_branch(&worker, patron.id)?);
+        }
+        Ok::<_, ()>(asked)
+    };
     match tokio::task::spawn_blocking(read).await {
         Ok(Ok(Some(asked))) => Ok(asked),
         Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
@@ -271,6 +283,7 @@ fn page(
         serving,
         left_out,
         fee: fee.map(|fee| before(t, Reader::Patron, fee)),
+        library_pickup: asked.library_pickup.map(|own| own.name),
         pickups: asked.pickups,
         error: error.map(|key| t.get(key)),
         today: now(state).date().to_string(),
@@ -304,7 +317,9 @@ async fn form(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
 #[derive(Deserialize)]
 struct Fields {
     csrf: String,
-    pickup: i64,
+    /// The branch asked for; none where the library chooses it.
+    #[serde(default)]
+    pickup: String,
     /// The days and the note, as in the hold form; empty or absent for none.
     #[serde(default)]
     first_day: String,
@@ -338,6 +353,13 @@ async fn place(
     let Some((from, until)) = typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
+    let Ok(chosen) = read_pickup(&form.pickup) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    // The library's branch, whatever a form left open says. The writer decides it again.
+    let Some(pickup) = asked.library_pickup.as_ref().map(|own| own.id).or(chosen) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
     let work = match &asked.offer {
         Ok(offer) => offer.work,
         Err(AnyEditionRefusal::Off) => return StatusCode::NOT_FOUND.into_response(),
@@ -346,7 +368,7 @@ async fn place(
     let command = CirculationCommand::HoldAnyEdition(AnyEditionHold {
         patron: session.identity.id,
         work,
-        pickup: BranchId(form.pickup),
+        pickup,
         from,
         until,
         note: Some(typed.note.clone()),

@@ -201,3 +201,64 @@ fn an_application_asks_for_any_edition_and_takes_one_out() {
     let holds = api(address, "GET", HOLDS, HOLDS, Some(&token), "").2;
     assert!(holds.pointer("/0/request").unwrap().is_null());
 }
+
+/// The library chooses where patrons pick holds up (holds.md, item 5a).
+fn library_chooses_pickup(data: &Path) {
+    let store = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let changed = store
+        .execute(
+            "UPDATE circulation_settings SET patrons_choose_pickup = 0",
+            [],
+        )
+        .unwrap();
+    assert_eq!(changed, 1);
+}
+
+#[test]
+fn a_library_that_chooses_the_branch_does_not_ask_for_it() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, address) = editions(data.path(), true);
+    let token = api_token(address);
+    let body = "{\"instance\": 1}";
+    let without = api(address, "POST", REQUESTS, REQUESTS, Some(&token), body);
+    assert_eq!(without.0, 400, "patrons choose, so a branch is needed");
+    let ana = patron_sign_in(address);
+    let page = request(address, "GET", PAGE, &ana, "");
+    let unsaid = post(address, &ana, PAGE, &format!("csrf={}", csrf(&page)));
+    assert_status(&unsaid, 422);
+    drop(server);
+
+    library_chooses_pickup(data.path());
+    let (_server, address) = start(data.path());
+    let ana = patron_sign_in(address);
+    let page = request(address, "GET", PAGE, &ana, "");
+    assert!(
+        page.contains("You pick it up at Biblioteca Central.") && !page.contains("name=\"pickup\""),
+        "{page}"
+    );
+    // A form left open still names another branch: the request goes to the patron's own.
+    let body = format!("csrf={}&pickup=2", csrf(&page));
+    assert_status(&post(address, &ana, PAGE, &body), 303);
+    let account = request(address, "GET", "/conta", &ana, "");
+    assert!(
+        account.contains("pick up at Biblioteca Central") && !account.contains("pick up at Anexo"),
+        "{account}"
+    );
+
+    let token = api_token(address);
+    let holds = api(address, "GET", HOLDS, HOLDS, Some(&token), "").2;
+    let first = holds.pointer("/0/hold").unwrap();
+    let path = format!("{HOLDS}/{first}");
+    let gone = api(
+        address,
+        "DELETE",
+        &path,
+        "/api/v1/patron/holds/{id}",
+        Some(&token),
+        "",
+    );
+    assert_eq!(gone.0, 204);
+    let body = "{\"instance\": 1}";
+    let asked = api(address, "POST", REQUESTS, REQUESTS, Some(&token), body);
+    assert_eq!(asked.0, 201, "{}", asked.2);
+}

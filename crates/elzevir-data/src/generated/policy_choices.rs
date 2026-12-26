@@ -2705,6 +2705,26 @@ const PATRONS_CHOOSE_LATER_DAY: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.patrons_choose_pickup`.
+const PATRONS_CHOOSE_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patrons_choose_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "patrons_choose_pickup",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAllowUserToChooseBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patrons-choose-pickup",
+    search_words: "choice-patrons-choose-pickup-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patrons_suspend_holds`.
 const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_suspend_holds",
@@ -4641,6 +4661,8 @@ pub enum ChoiceKey {
     PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
     PatronsChooseLaterDay,
+    /// `circulation.holds.patrons_choose_pickup`.
+    PatronsChoosePickup,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
     /// `circulation.holds.pickup_where_on_shelf`.
@@ -4799,7 +4821,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 186] = [
+    pub const ALL: [Self; 187] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4909,6 +4931,7 @@ impl ChoiceKey {
         Self::PatronChangesPickup,
         Self::PatronNotes,
         Self::PatronsChooseLaterDay,
+        Self::PatronsChoosePickup,
         Self::PatronsSuspendHolds,
         Self::PickupWhereOnShelf,
         Self::PrintSlipWhenSetAside,
@@ -5104,6 +5127,7 @@ impl ChoiceKey {
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
+            Self::PatronsChoosePickup => &PATRONS_CHOOSE_PICKUP,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,

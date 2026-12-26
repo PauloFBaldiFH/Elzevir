@@ -118,6 +118,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ReturnRulesOf => "return_rules_of",
         ChoiceKey::ReturnAt => "return_at",
         ChoiceKey::SendBackAtOnce => "send_back_at_once",
+        ChoiceKey::PatronsChoosePickup => "patrons_choose_pickup",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
@@ -540,6 +541,9 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let in_force = policy.patron_changes_pickup().value;
                 crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::PatronsChoosePickup, ChoiceValue::Boolean(false)) => {
+                crate::hold_pickup::elsewhere(connection).map(Some)
             }
             (ChoiceKey::HoldsPerItem, ChoiceValue::WholeNumber(after)) => {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;

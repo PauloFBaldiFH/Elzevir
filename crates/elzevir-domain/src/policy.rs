@@ -256,6 +256,8 @@ pub struct CirculationRow {
     pub holds_for_later_day: Option<bool>,
     /// `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`).
     pub patron_hold_notes: Option<bool>,
+    /// `circulation.holds.patrons_choose_pickup` (Koha: `OPACAllowUserToChooseBranch`).
+    pub patrons_choose_pickup: Option<bool>,
     /// `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`).
     pub terminal_holds_wait: Option<bool>,
     /// `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`).
@@ -588,6 +590,7 @@ impl CirculationRow {
         default_hold_end_unit: None,
         holds_for_later_day: None,
         patron_hold_notes: None,
+        patrons_choose_pickup: None,
         terminal_holds_wait: None,
         pass_expired_hold_on: None,
         print_slip_when_set_aside: None,
@@ -800,6 +803,7 @@ pub struct CirculationPolicy {
     default_hold_end_unit: Resolved<HoldEndUnit>,
     holds_for_later_day: Resolved<bool>,
     patron_hold_notes: Resolved<bool>,
+    patrons_choose_pickup: Resolved<bool>,
     terminal_holds_wait: Resolved<bool>,
     pass_expired_hold_on: Resolved<bool>,
     print_slip_when_set_aside: Resolved<bool>,
@@ -1185,6 +1189,10 @@ impl CirculationPolicy {
             patron_hold_notes: saved_or_koha(
                 row.saved(row.patron_hold_notes),
                 koha_boolean(ChoiceKey::PatronNotes),
+            ),
+            patrons_choose_pickup: saved_or_koha(
+                row.saved(row.patrons_choose_pickup),
+                koha_boolean(ChoiceKey::PatronsChoosePickup),
             ),
             terminal_holds_wait: saved_or_koha(
                 row.saved(row.terminal_holds_wait),
@@ -2358,6 +2366,14 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_hold_notes(&self) -> Resolved<bool> {
         self.patron_hold_notes
+    }
+
+    /// Whether the patrons say where they pick a hold up, in the OPAC and through the API
+    /// (Koha: `OPACAllowUserToChooseBranch`, on). Off, [`crate::hold::fixed_pickup`] says it.
+    /// The staff always may.
+    #[must_use]
+    pub const fn patrons_choose_pickup(&self) -> Resolved<bool> {
+        self.patrons_choose_pickup
     }
 
     /// Whether an Item a hold is waiting for, returned at a self-service terminal, is set

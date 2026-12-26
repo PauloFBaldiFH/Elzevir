@@ -1,0 +1,26 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/fixed_pickup.pl
+# chooses	hold_fulfillment_policy	level	branch
+0	-	title	patron
+0	-	item	patron
+1	-	title	asked
+1	-	item	asked
+0	any	title	patron
+0	any	item	patron
+1	any	title	asked
+1	any	item	asked
+0	patrongroup	title	patron
+0	patrongroup	item	patron
+1	patrongroup	title	asked
+1	patrongroup	item	asked
+0	holdgroup	title	patron
+0	holdgroup	item	home
+1	holdgroup	title	asked
+1	holdgroup	item	asked
+0	homebranch	title	patron
+0	homebranch	item	home
+1	homebranch	title	asked
+1	homebranch	item	asked
+0	holdingbranch	title	patron
+0	holdingbranch	item	holding
+1	holdingbranch	title	asked
+1	holdingbranch	item	asked

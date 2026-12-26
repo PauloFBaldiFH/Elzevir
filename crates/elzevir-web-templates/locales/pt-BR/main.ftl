@@ -1939,6 +1939,18 @@ choice-patron-changes-pickup-search = reserva, retirada, unidade, biblioteca, mu
 choice-patron-changes-pickup-pending = Na fila
 choice-patron-changes-pickup-intransit = A caminho da unidade de retirada
 choice-patron-changes-pickup-suspended = Suspensa
+choice-preview-holds-elsewhere = { $holds ->
+    [0] Não há agora reserva feita por leitor.
+    [one] Há agora 1 reserva feita por leitor, { $elsewhere ->
+        [0] para retirada na biblioteca dele.
+       *[other] para retirada em outra biblioteca que não a dele. Ela fica como está.
+    }
+   *[other] Das { $holds } reservas feitas por leitores que há agora, { $elsewhere ->
+        [0] nenhuma é para retirada em outra biblioteca que não a do leitor.
+        [one] 1 é para retirada em outra biblioteca que não a do leitor. Ela fica como está.
+       *[other] { $elsewhere } são para retirada em outra biblioteca que não a do leitor. Elas ficam como estão.
+    }
+}
 choice-preview-holds-that-may-move = { $holds ->
     [0] Não há reserva agora.
     [one] Da única reserva que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
@@ -2037,6 +2049,8 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-patrons-choose-pickup = O leitor pode escolher onde retira a reserva que faz no OPAC e na API? Se não, ela vai para a biblioteca dele, ou para a do exemplar escolhido quando as regras de reserva só o entregam ali. A equipe sempre pode escolher.
+choice-patrons-choose-pickup-search = reserva, retirada, retirar, filial, biblioteca, escolher, leitor, OPAC, OPACAllowUserToChooseBranch
 choice-holds-per-item = Quantas reservas por exemplar em circulação uma fila pode ter antes de ser longa e pedir a compra de mais? Zero vale como um.
 choice-holds-per-item-search = reserva, fila, longa, exemplares, comprar, compra, sugestão, proporção, HoldRatioDefault
 choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
@@ -6141,8 +6155,10 @@ opac-cite-left-out = { $count ->
     [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
    *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
 }
-opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
-opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
+opac-hold-library-chooses = A retirada é em { $branch }.
+opac-hold-library-chooses-item = Se você escolher um exemplar, pode ser em outra biblioteca: a sua conta mostra qual depois da reserva.
+opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca de retirada; avisamos quando estiver à sua espera.
+opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca de retirada quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-fee-now = Esta reserva custa { $amount }, lançados na sua conta ao confirmar.
 opac-hold-fee-at-pickup = Esta reserva custa { $amount }, lançados na sua conta quando você pegar o exemplar emprestado.
 opac-hold-which = Qual exemplar
@@ -6497,7 +6513,7 @@ opac-hold-item-not-allowed = As regras da biblioteca aceitam reserva deste regis
 opac-hold-item-required = As regras da biblioteca pedem que você escolha o exemplar; escolha um da lista.
 opac-holds-selected = Reservar os selecionados
 opac-holds-several = Reservar vários títulos
-opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando ele estiver esperando.
+opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca de retirada; avisamos quando ele estiver esperando.
 opac-holds-confirm = Confirmar as reservas
 opac-holds-none-picked = Marque ao menos um título antes.
 opac-holds-all-placed = Reservas feitas. Avisamos quando cada exemplar estiver esperando.

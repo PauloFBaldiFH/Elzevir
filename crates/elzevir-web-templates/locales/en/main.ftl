@@ -3752,6 +3752,18 @@ choice-patron-changes-pickup-search = hold, pickup, branch, library, change, mov
 choice-patron-changes-pickup-pending = In the queue
 choice-patron-changes-pickup-intransit = On the way to the pickup branch
 choice-patron-changes-pickup-suspended = Suspended
+choice-preview-holds-elsewhere = { $holds ->
+    [0] There is no hold placed by a patron now.
+    [one] There is 1 hold placed by a patron now, and { $elsewhere ->
+        [0] it is for pickup at their own library.
+       *[other] it is for pickup at a library other than their own. It stays as it is.
+    }
+   *[other] Of the { $holds } holds placed by patrons that there are now, { $elsewhere ->
+        [0] none is for pickup at a library other than their own.
+        [one] 1 is for pickup at a library other than the patron's own. It stays as it is.
+       *[other] { $elsewhere } are for pickup at a library other than the patron's own. They stay as they are.
+    }
+}
 choice-preview-holds-that-may-move = { $holds ->
     [0] There is no hold now.
     [one] Of the 1 hold there is now, patrons may move { $now } now and { $after } with this value. An item already waiting for its patron never moves.
@@ -3848,6 +3860,8 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-patrons-choose-pickup = May patrons choose where they pick up a hold they place in the OPAC and the API? If not, it goes to their own library, or to the item's when the hold rules deliver a chosen item only there. Staff may always choose.
+choice-patrons-choose-pickup-search = hold, pickup, branch, library, choose, patron, OPAC, OPACAllowUserToChooseBranch
 choice-holds-per-item = How many holds for each item in circulation may a queue have before it is long and calls for buying more? Zero counts as one.
 choice-holds-per-item-search = hold, queue, long, items, copies, buy, purchase, suggestion, ratio, HoldRatioDefault
 choice-several-items = Can holds be placed on several items of a title in one step?
@@ -7946,8 +7960,10 @@ opac-cite-left-out = { $count ->
     [one] 1 title of the list has no reference, because its record is incomplete.
    *[other] { $count } titles of the list have no reference, because their records are incomplete.
 }
-opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
-opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
+opac-hold-library-chooses = You pick it up at { $branch }.
+opac-hold-library-chooses-item = If you choose an item, it may be another library: your account shows it after you place the hold.
+opac-hold-hint = The first copy to come free is set aside for you at the pickup library; we let you know when it is waiting.
+opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the pickup library when it comes free; we let you know when it is waiting.
 opac-hold-fee-now = This hold costs { $amount }, added to your account when you place it.
 opac-hold-fee-at-pickup = This hold costs { $amount }, added to your account when you borrow the item.
 opac-hold-which = Which item
@@ -8302,7 +8318,7 @@ opac-hold-item-not-allowed = The library’s rules take holds on this record for
 opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
 opac-holds-selected = Place holds on the selected
 opac-holds-several = Place holds on several titles
-opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-holds-hint = On each title, the first copy to come free is set aside for you at the pickup library; we let you know when it is waiting.
 opac-holds-confirm = Confirm holds
 opac-holds-none-picked = Select at least one title first.
 opac-holds-all-placed = Holds placed. You will be told when each item is waiting.

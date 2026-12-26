@@ -142,7 +142,8 @@ pub struct HoldRequest {
     pub barcode: String,
     /// This Item or any of its Instance.
     pub level: HoldLevel,
-    /// Where it is picked up.
+    /// Where it is picked up. A patron's hold goes where the library decides while patrons do
+    /// not choose (docs/specs/circulation/holds.md, item 5a).
     pub pickup: BranchId,
     /// The day it enters the queue, when one was given (holds.md, item 3b).
     #[serde(default)]
@@ -362,6 +363,8 @@ pub struct HoldPlaced {
     pub hold: HoldId,
     /// Its place in the queue.
     pub priority: u32,
+    /// Where it is picked up.
+    pub pickup: BranchId,
     /// What it costs, and when the patron pays (hold-fees.md, item 5).
     pub fee: Option<(HoldFeeDue, Money)>,
 }

@@ -514,7 +514,9 @@ pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> 
 #[derive(Deserialize)]
 pub(crate) struct HoldBody {
     instance: i64,
-    pickup: i64,
+    /// The pickup branch; not read where the library chooses it (holds.md, item 5a).
+    #[serde(default)]
+    pickup: Option<i64>,
     /// The Item chosen; absent for the next Item available (`opacitemholds`).
     #[serde(default)]
     item: Option<i64>,
@@ -533,6 +535,8 @@ pub(crate) struct HoldBody {
 struct Placed {
     hold: i64,
     position: u32,
+    /// The name of the pickup branch.
+    pickup: String,
     /// Absent when the hold has none (docs/specs/circulation/hold-fees.md, item 12).
     #[serde(skip_serializing_if = "Option::is_none")]
     fee: Option<PlacedFee>,
@@ -624,6 +628,16 @@ pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
     }
 }
 
+/// The name of a branch.
+fn branch_name(
+    catalog: &dyn elzevir_app::catalog::CatalogReader,
+    branch: BranchId,
+) -> Result<String, ()> {
+    let codes = catalog.codes().map_err(drop)?;
+    let named = codes.branches.into_iter().find(|named| named.id == branch);
+    named.map(|named| named.name).ok_or(())
+}
+
 /// `POST /api/v1/patron/holds` (item 16).
 pub(crate) async fn place_hold(
     State(state): State<AppState>,
@@ -643,6 +657,13 @@ pub(crate) async fn place_hold(
     let Ok(Json(body)) = body else {
         return bad_request();
     };
+    let library_chooses = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => !policy.patrons_choose_pickup().value,
+        Err(_) => return unavailable(),
+    };
+    if body.pickup.is_none() && !library_chooses {
+        return bad_request();
+    }
     let at = now(&state);
     let placed = tokio::task::spawn_blocking(move || {
         let catalog = &*state.inner.opac.catalog;
@@ -669,12 +690,17 @@ pub(crate) async fn place_hold(
         let Some((barcode, level)) = asked else {
             return Ok(Some(Err("unavailable")));
         };
+        let pickup = if library_chooses {
+            crate::opac_holds::own_branch(&state, patron)?.id
+        } else {
+            BranchId(body.pickup.ok_or(())?)
+        };
         let command = CirculationCommand::PlaceHold(HoldRequest {
             exception: None,
             patron,
             barcode,
             level,
-            pickup: BranchId(body.pickup),
+            pickup,
             from: body.first_day,
             until: body.last_day,
             note: body.note,
@@ -682,7 +708,10 @@ pub(crate) async fn place_hold(
             by_patron: true,
         });
         Ok::<_, ()>(Some(match desk.patron_hold(command) {
-            Ok(CirculationOutput::HoldPlaced(placed)) => Ok(placed),
+            Ok(CirculationOutput::HoldPlaced(placed)) => {
+                let pickup = branch_name(catalog, placed.pickup)?;
+                Ok((placed, pickup))
+            }
             Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal))) => {
                 Err(hold_reason(&refusal))
             }
@@ -691,11 +720,12 @@ pub(crate) async fn place_hold(
     })
     .await;
     match placed {
-        Ok(Ok(Some(Ok(placed)))) => private(
+        Ok(Ok(Some(Ok((placed, pickup))))) => private(
             StatusCode::CREATED,
             &Placed {
                 hold: placed.hold.0,
                 position: placed.priority,
+                pickup,
                 fee: placed.fee.map(PlacedFee::from),
             },
         ),

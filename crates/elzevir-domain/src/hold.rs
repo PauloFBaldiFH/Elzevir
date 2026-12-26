@@ -971,6 +971,28 @@ fn branch_item_rule<'a>(
     )
 }
 
+/// Where a patron picks up the hold they place while the library does not let them choose the
+/// branch (docs/specs/circulation/holds.md, item 5a): their own, unless they hold an Item
+/// that the rules of their branch deliver only at a branch of its own. `item` is the one
+/// held, `None` for the next available.
+///
+/// Koha: `opac/opac-reserve.pl` with `OPACAllowUserToChooseBranch` off
+#[must_use]
+pub fn fixed_pickup(
+    rules: &[CirculationRule],
+    patron: &HoldPatron,
+    item: Option<&HoldItem>,
+) -> BranchId {
+    let Some(item) = item else {
+        return patron.branch;
+    };
+    match branch_item_rule(rules, patron, item).1 {
+        "holdgroup" | "homebranch" => item.home,
+        "holdingbranch" => item.holding,
+        _ => patron.branch,
+    }
+}
+
 /// The refusal `holdallowed` makes, if any. Without hold groups, a local hold group is
 /// the Item's home branch alone.
 fn hold_allowed_refusal(

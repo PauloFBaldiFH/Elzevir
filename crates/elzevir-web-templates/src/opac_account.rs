@@ -553,6 +553,9 @@ pub struct OpacHoldForm<'a> {
     pub record_url: String,
     /// The Instance's title.
     pub title: String,
+    /// The patron's own branch, where the library chooses the pickup branch
+    /// (docs/specs/circulation/holds.md, item 5a).
+    pub library_pickup: Option<String>,
     /// The pickup branches.
     pub pickups: Vec<PickupChoice>,
     /// Whether "the next item available" is offered; when not, the patron must choose an
@@ -608,6 +611,9 @@ pub struct OpacSeveralHolds<'a> {
     pub placed: Option<String>,
     /// Why nothing could be asked, as shown.
     pub error: Option<String>,
+    /// The patron's own branch, where the library chooses the pickup branch
+    /// (docs/specs/circulation/holds.md, item 5a).
+    pub library_pickup: Option<String>,
     /// The pickup branches.
     pub pickups: Vec<PickupChoice>,
     /// The earliest day the form takes.
@@ -692,6 +698,9 @@ pub struct OpacAnyEditionForm<'a> {
     pub left_out: Vec<String>,
     /// What the request costs, as shown, when it has a fee.
     pub fee: Option<String>,
+    /// The patron's own branch, where the library chooses the pickup branch
+    /// (docs/specs/circulation/holds.md, item 5a).
+    pub library_pickup: Option<String>,
     /// The pickup branches that serve; none when the request is not offered.
     pub pickups: Vec<PickupChoice>,
     /// Why it is not offered, or was refused, as shown.

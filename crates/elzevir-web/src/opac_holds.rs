@@ -192,9 +192,44 @@ struct Record {
     notes: bool,
     /// The request for any edition of its Work, when it is offered.
     any_edition: Option<OpacAnyEditionLink>,
+    /// The patron's own branch, when the library chooses where the hold is picked up.
+    library_pickup: Option<LibraryPickup>,
+}
+
+/// The patron's own branch, where a hold goes when the library chooses the pickup branch
+/// (docs/specs/circulation/holds.md, item 5a). An Item held by itself may go elsewhere.
+#[derive(Clone)]
+pub(crate) struct LibraryPickup {
+    pub(crate) id: BranchId,
+    pub(crate) name: String,
+}
+
+/// The own branch of `patron`, by the name their account gives it.
+pub(crate) fn own_branch(state: &AppState, patron: PatronId) -> Result<LibraryPickup, ()> {
+    let accounts = state.accounts.as_ref().ok_or(())?;
+    let account = accounts.account(patron).map_err(drop)?.ok_or(())?;
+    let codes = state.inner.opac.catalog.codes().map_err(drop)?;
+    codes
+        .branches
+        .into_iter()
+        .find(|branch| branch.name == account.branch_name)
+        .map(|branch| LibraryPickup {
+            id: branch.id,
+            name: branch.name,
+        })
+        .ok_or(())
 }
 
 impl Record {
+    /// Where the hold is asked for: the branch the patron chose, or their own where the library
+    /// chooses, whatever a form left open says. The writer decides it again.
+    fn pickup(&self, asked: Option<BranchId>) -> Option<BranchId> {
+        match &self.library_pickup {
+            Some(own) => Some(own.id),
+            None => asked,
+        }
+    }
+
     /// The barcode an Item of the record is held by.
     fn barcode_of(&self, wanted: ItemId) -> Option<String> {
         self.barcodes
@@ -275,6 +310,7 @@ fn read_record(
             .collect(),
         days,
         notes,
+        library_pickup: None,
     }))
 }
 
@@ -362,6 +398,7 @@ fn form_page(
         action: format!("/conta/reservar/{}", id.0),
         record_url: format!("/record/{}", id.0),
         title: record.title,
+        library_pickup: record.library_pickup.map(|branch| branch.name),
         pickups: record.pickups,
         any_item: record.any_item,
         items: record.items,
@@ -396,11 +433,19 @@ async fn opened(
     let takes = patron_takes(&policy);
     let worker = state.clone();
     let identity = session.identity.clone();
+    let chooses = policy.patrons_choose_pickup().value;
     let read = move || {
         let id = InstanceId(id);
-        let record = read_record(&worker, &identity, id, takes)?;
-        Ok(record.map(|record| Record {
+        let Some(record) = read_record(&worker, &identity, id, takes)? else {
+            return Ok::<_, ()>(None);
+        };
+        Ok(Some(Record {
             any_edition: crate::opac_any_edition::link(&worker, &identity, id),
+            library_pickup: if chooses {
+                None
+            } else {
+                Some(own_branch(&worker, identity.id)?)
+            },
             ..record
         }))
     };
@@ -435,7 +480,8 @@ async fn hold_form(
 /// Fields of the hold form.
 struct HoldFields {
     csrf: String,
-    pickup: BranchId,
+    /// The branch asked for; none where the library chooses it.
+    pickup: Option<BranchId>,
     /// The Items chosen, once each and in order; none for the next Item available.
     items: Vec<ItemId>,
     /// The day the hold enters the queue (holds.md, item 3b), the last day the patron still
@@ -465,7 +511,7 @@ impl HoldFields {
         }
         Some(Self {
             csrf: field("csrf").to_owned(),
-            pickup: BranchId(field("pickup").parse().ok()?),
+            pickup: read_pickup(field("pickup")).ok()?,
             items,
             typed: Typed {
                 first: field("first_day").trim().to_owned(),
@@ -474,6 +520,15 @@ impl HoldFields {
             },
         })
     }
+}
+
+/// The pickup branch of a posted form, none where the page asks for none; an error for a
+/// value no page sends.
+pub(crate) fn read_pickup(typed: &str) -> Result<Option<BranchId>, std::num::ParseIntError> {
+    if typed.is_empty() {
+        return Ok(None);
+    }
+    typed.parse().map(|id| Some(BranchId(id)))
 }
 
 /// The days and the note as typed, kept when the hold was refused.
@@ -543,8 +598,12 @@ async fn place_hold(
     let Some((from, until)) = form.typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
+    let Some(pickup) = record.pickup(form.pickup) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
     if form.items.len() > 1 {
-        return place_on_items(&state, &session, (id, record), form, (from, until)).await;
+        let asked = (pickup, from, until);
+        return place_on_items(&state, &session, (id, record), form, asked).await;
     }
     let (chosen, typed) = (form.items.first(), form.typed);
     let t = &state.inner.i18n;
@@ -570,7 +629,7 @@ async fn place_hold(
         patron: session.identity.id,
         barcode,
         level,
-        pickup: form.pickup,
+        pickup,
         from,
         until,
         note: Some(typed.note.clone()),
@@ -597,7 +656,7 @@ async fn place_on_items(
     session: &Live<PatronIdentity>,
     (id, record): (i64, Record),
     form: HoldFields,
-    (from, until): (Option<Date>, Option<Date>),
+    (pickup, from, until): (BranchId, Option<Date>, Option<Date>),
 ) -> Response {
     if !record.several_items {
         return StatusCode::BAD_REQUEST.into_response();
@@ -610,7 +669,7 @@ async fn place_on_items(
             patron: session.identity.id,
             barcode,
             level: HoldLevel::Item,
-            pickup: form.pickup,
+            pickup,
             from,
             until,
             note: Some(form.typed.note.clone()),

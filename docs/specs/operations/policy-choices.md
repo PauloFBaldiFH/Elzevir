@@ -1253,7 +1253,6 @@
     ([virtual card](../opac/virtual-card.md)); and `opac.account.savings` (Koha:
     `OPACShowSavings`, nowhere), the pages that tell patrons what their loans
     would have cost ([patron account](../opac/patron-account.md), item 72a).
-
 99. **Where an Item is returned and where it goes then, in the same group**
     (evolution roadmap item `R-03`, fourth part). Migration 414 adds three
     columns to `circulation_settings`, empty at first:
@@ -1265,6 +1264,15 @@
     Their effect is in
     [which branch supplies the rule](../circulation/branch-rules.md), items 7
     and 8.
+100. **Where patrons pick their holds up, in the group "Holds"** (evolution roadmap
+    item `W4-18`,
+    fifth part). Migration 416 adds
+    `circulation.holds.patrons_choose_pickup` (Koha:
+    `OPACAllowUserToChooseBranch`, yes) to `circulation_settings`, empty at
+    first. Turning it off shows in the preview how many holds patrons have
+    placed, and how many of them are for a branch other than their own: these
+    stay as they are. Its effect is in [holds](../circulation/holds.md), item
+    5a.
 
 ## 2. Koha origins
 

@@ -3016,8 +3016,7 @@
       "HoldRequest": {
         "type": "object",
         "required": [
-          "instance",
-          "pickup"
+          "instance"
         ],
         "properties": {
           "instance": {
@@ -3025,7 +3024,8 @@
           },
           "pickup": {
             "type": "integer",
-            "description": "The pickup branch."
+            "nullable": true,
+            "description": "The pickup branch. Required while the library lets patrons choose it; not read where the library chooses."
           },
           "item": {
             "type": "integer",
@@ -3056,8 +3056,7 @@
       "EditionRequest": {
         "type": "object",
         "required": [
-          "instance",
-          "pickup"
+          "instance"
         ],
         "properties": {
           "instance": {
@@ -3066,7 +3065,8 @@
           },
           "pickup": {
             "type": "integer",
-            "description": "The pickup branch, whichever edition comes."
+            "nullable": true,
+            "description": "The pickup branch, whichever edition comes. Required while the library lets patrons choose it; not read where the library chooses."
           },
           "first_day": {
             "type": "string",
@@ -3176,7 +3176,8 @@
         "type": "object",
         "required": [
           "hold",
-          "position"
+          "position",
+          "pickup"
         ],
         "properties": {
           "hold": {
@@ -3185,6 +3186,10 @@
           "position": {
             "type": "integer",
             "minimum": 0
+          },
+          "pickup": {
+            "type": "string",
+            "description": "The name of the branch where the hold is picked up."
           },
           "fee": {
             "type": "object",

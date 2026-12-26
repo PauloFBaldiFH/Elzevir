@@ -43,7 +43,7 @@ Someone wants to read a novel, and any edition will do. The library has the 2005
 ## 5. On the OPAC and in the API
 
 18. **The offer.** The hold form of a record ([patron account](../opac/patron-account.md), item 21) says how many editions of the Work serve, and opens `/conta/reservar/{id}/qualquer-edicao`. It is not on the record page, which is kept in memory for every visitor: which editions serve depends on the patron. The offer shows only when the patron may place the request now.
-19. **The page** lists the editions that serve, each with its date and how many people wait for it, and those left out, each with why. It offers the branches where the most editions may be picked up, the patron's own chosen when it is among them, and asks for the days and the note as the hold form does. When the Work does not take a request, the page says why and offers no form.
+19. **The page** lists the editions that serve, each with its date and how many people wait for it, and those left out, each with why. It offers the branches where the most editions may be picked up, the patron's own chosen when it is among them, and asks for the days and the note as the hold form does. While the library chooses the pickup branch ([holds](holds.md), item 5a), the page has no list of branches and says the patron's own. When the Work does not take a request, the page says why and offers no form.
 20. **The account** shows the request as one row, with the place in each queue and a button to take one edition out. From the moment an Item is set aside, the row is that of the edition that came.
 21. **The API** does the same ([API](../opac/api.md), item 16c).
 
