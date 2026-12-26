@@ -1214,6 +1214,9 @@ pub enum TerminalCancellation {
     No,
     /// Those with an Item set aside, which someone takes off the shelf (`1`).
     SetAside,
+    /// Those still in the queue too, for a library that wants to talk to the patron first;
+    /// Koha has no such value.
+    Every,
 }
 
 impl TerminalCancellation {
@@ -1223,6 +1226,7 @@ impl TerminalCancellation {
         match self {
             Self::No => "no",
             Self::SetAside => "set_aside",
+            Self::Every => "every",
         }
     }
 
@@ -1233,6 +1237,7 @@ impl TerminalCancellation {
         match name.as_bytes() {
             b"no" => Some(Self::No),
             b"set_aside" => Some(Self::SetAside),
+            b"every" => Some(Self::Every),
             _ => None,
         }
     }
@@ -1265,6 +1270,7 @@ impl TerminalCancellation {
         match self {
             Self::No => false,
             Self::SetAside => found.is_some(),
+            Self::Every => true,
         }
     }
 }
