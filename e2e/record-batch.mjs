@@ -192,6 +192,8 @@ async function check(name, browser, base, dir) {
   await page.locator("a.selection-record-batch").click();
   await page.selectOption("#batch-template", { label: "Viagens" });
   await page.locator(".record-batch-template button").click();
+  // The page comes back with the template in the form; the one before has the same button.
+  await page.waitForURL(/[?&]modelo=\d+/);
   await page.getByRole("button", { name: "See what changes" }).focus();
   await page.keyboard.press("Enter");
   await seen(answer, "No record will change", "the template used");
