@@ -2089,6 +2089,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChangeShelfRule(_)
         | CirculationCommand::ChangeNoRenewal(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
+        | CirculationCommand::FollowRequests { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }

@@ -669,3 +669,205 @@ fn a_request_nobody_waits_before_or_paid_with_the_loan_charges_nothing_yet() {
     assert_eq!(told, Some((HoldFeeDue::AtPickup, Money(250))));
     assert!(lines.is_empty());
 }
+
+impl Library {
+    /// The hourly run: how many holds joined a request and how many left one.
+    fn follow(&self) -> (usize, usize) {
+        let at = AT.parse().unwrap();
+        match self.circulation(CirculationCommand::FollowRequests { at }) {
+            Ok(CirculationOutput::RequestsFollowed { joined, left }) => (joined, left),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The records a patron holds, with the place in each queue.
+    fn places(&self, patron: PatronId) -> Vec<(i64, i64)> {
+        self.database()
+            .prepare(
+                "SELECT instance_id, priority FROM holds WHERE patron_id = ?1 ORDER BY instance_id",
+            )
+            .unwrap()
+            .query_map([patron.0], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+}
+
+#[test]
+fn an_edition_that_comes_later_joins_and_one_of_another_work_leaves() {
+    let mut family = family();
+    let ana = family.library.patron("1");
+    let bia = family.library.patron("2");
+    let [one, two, three] = family.editions;
+    let held = family.ask(ana, true).unwrap();
+    assert_eq!(family.library.follow(), (0, 0));
+
+    // The one the patron took out does not come back.
+    family
+        .library
+        .circulation(CirculationCommand::TakeEditionOut(EditionRemoval {
+            patron: ana,
+            hold: held.holds.first().unwrap().hold,
+        }))
+        .unwrap();
+    assert_eq!(family.library.follow(), (0, 0));
+
+    // A new edition: at the end of the queue it already has.
+    let fourth = record(&family.library.store, "Dom Casmurro, 2024");
+    let other_work: i64 = family
+        .library
+        .database()
+        .query_row(
+            "SELECT work_id FROM instances WHERE id = ?1",
+            [fourth.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    family.library.instance = fourth;
+    family.library.item("E4", ItemStatus::default());
+    let borrower = family.library.patron("9");
+    family.library.lend(borrower, "E4");
+    family
+        .library
+        .hold(bia, "E4", HoldLevel::Record, false)
+        .unwrap();
+    let to_work = |instance: InstanceId, work: i64| {
+        family
+            .library
+            .database()
+            .execute(
+                "UPDATE instances SET work_id = ?2 WHERE id = ?1",
+                [instance.0, work],
+            )
+            .unwrap();
+    };
+    to_work(fourth, family.work.0);
+    assert_eq!(family.library.follow(), (1, 0));
+    assert_eq!(
+        family.library.places(ana),
+        [(two.0, 1), (three.0, 1), (fourth.0, 2)]
+    );
+
+    // An edition that was of another Work after all.
+    to_work(three, other_work);
+    assert_eq!(family.library.follow(), (0, 1));
+    assert_eq!(family.library.places(ana), [(two.0, 1), (fourth.0, 2)]);
+    assert_eq!(family.library.requests(), 1);
+
+    // Both moved together: the request goes with them, and takes the one that is there.
+    to_work(two, other_work);
+    to_work(fourth, other_work);
+    assert_eq!(family.library.follow(), (1, 0));
+    assert_eq!(
+        family.library.places(ana),
+        [(two.0, 1), (three.0, 1), (fourth.0, 2)]
+    );
+    assert_eq!(family.library.places(bia), [(fourth.0, 1)]);
+    assert!(!family.library.places(ana).contains(&(one.0, 1)));
+    assert!(family.library.ended().is_empty());
+}
+
+#[test]
+fn an_edition_joins_only_when_the_rules_take_it_without_counting_the_request_again() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let until = Some(date(2026, 12, 20));
+    let held = family
+        .place(AnyEditionHold {
+            until,
+            note: Some("Not the pocket edition".to_owned()),
+            ..family.asked(ana, false)
+        })
+        .unwrap();
+    let [_, _, three] = family.editions;
+    let hide = |hidden: i64| {
+        library
+            .database()
+            .execute(
+                "UPDATE instances SET opac_hidden = ?2 WHERE id = ?1",
+                [three.0, hidden],
+            )
+            .unwrap();
+    };
+    // Its hold ended by other means, with no word of the patron against it.
+    library
+        .database()
+        .execute(
+            "DELETE FROM holds WHERE id = ?1",
+            [held.holds.get(2).unwrap().hold.0],
+        )
+        .unwrap();
+    hide(1);
+    assert_eq!(library.follow(), (0, 0));
+    hide(0);
+    // A limit of one hold in all: the request is that one.
+    library
+        .circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey {
+                category: Some(library.category),
+                ..RuleScopeKey::default()
+            },
+            values: vec![("max_holds".to_owned(), Some("1".to_owned()))],
+        }))
+        .unwrap();
+    assert_eq!(library.follow(), (1, 0));
+    let holds = library.store.holds(ana, date(2026, 11, 20)).unwrap();
+    assert_eq!(holds.len(), 3);
+    // The days and the note of the request are those of the edition that joined.
+    for hold in &holds {
+        assert_eq!(hold.expires_on, until);
+        assert_eq!(hold.note.as_deref(), Some("Not the pocket edition"));
+    }
+}
+
+#[test]
+fn two_editions_made_one_leave_one_hold_and_the_one_set_aside_stays() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, true).unwrap();
+    let [one, two, three] = family.editions;
+    let last = held.holds.get(2).unwrap().hold;
+    library.returned("E3");
+    library.set_aside(last, "E3").unwrap();
+    // What the merge of the three records does to their holds.
+    library
+        .database()
+        .execute(
+            "UPDATE holds SET instance_id = ?1 WHERE instance_id IN (?2, ?3)",
+            [one.0, two.0, three.0],
+        )
+        .unwrap();
+    assert_eq!(library.follow().1, 2);
+    let left = library.store.holds(ana, date(2026, 11, 20)).unwrap();
+    assert!(left.iter().any(|hold| hold.id == last));
+    assert_eq!(left.iter().filter(|hold| hold.instance == one).count(), 1);
+}
+
+#[test]
+fn two_requests_of_one_patron_for_one_work_become_one_with_the_older_day() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let bia = library.patron("2");
+    family.ask(ana, true).unwrap();
+    family.ask(bia, true).unwrap();
+    // What the merge of two patrons does to their holds.
+    library
+        .database()
+        .execute_batch(&format!(
+            "UPDATE holds SET patron_id = {} WHERE patron_id = {};
+             UPDATE hold_requests SET placed_on = '2026-01-02' WHERE id = 2;",
+            ana.0, bia.0
+        ))
+        .unwrap();
+    assert_eq!(library.follow(), (0, 3));
+    assert_eq!(library.places(ana).len(), 3);
+    let day: String = library
+        .database()
+        .query_row("SELECT placed_on FROM hold_requests", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(day, "2026-01-02");
+}

@@ -62,7 +62,7 @@ pub(crate) fn add_column(connection: &Connection) -> rusqlite::Result<()> {
 
 /// The editions of `work`, the most recent last, with whether each is a serial or comes in
 /// parts (item 2). Whether the patron may hold each is asked apart.
-fn editions(connection: &Connection, work: WorkId) -> rusqlite::Result<Vec<Edition>> {
+pub(crate) fn editions(connection: &Connection, work: WorkId) -> rusqlite::Result<Vec<Edition>> {
     connection
         .prepare_cached(
             "SELECT n.id, n.opac_hidden = 0,
@@ -130,7 +130,7 @@ pub(crate) fn hold_any_edition(
     let mut editions = editions(connection, asked.work).map_err(storage)?;
     let mut fees = HashMap::new();
     for edition in editions.iter_mut().filter(|edition| edition.seen) {
-        let (answer, of_items) = rules_answer(connection, &on(edition.instance), policy)?;
+        let (answer, of_items) = rules_answer(connection, &on(edition.instance), policy, None)?;
         edition.holdable = answer;
         fees.insert(edition.instance.0, of_items);
     }
@@ -316,16 +316,29 @@ pub(crate) fn take_out(connection: &Connection, hold: HoldId) -> rusqlite::Resul
     let instance: i64 = connection
         .prepare_cached("SELECT instance_id FROM holds WHERE id = ?1")?
         .query_row([hold.0], |row| row.get(0))?;
-    delete_hold(connection, hold.0)?;
-    fix_priority(connection, instance)?;
-    if others(connection, request, hold.0)?.len() < 2 {
-        dissolve(connection, request)?;
-    }
+    drop_hold(connection, hold, InstanceId(instance))?;
+    dissolve_small(connection, request)?;
     Ok(true)
 }
 
-/// Lets go the holds of `request`: each is an ordinary hold from now on.
-fn dissolve(connection: &Connection, request: RequestId) -> rusqlite::Result<()> {
+/// Deletes a hold of `instance` with no line among the ended holds; its queue closes up.
+pub(crate) fn drop_hold(
+    connection: &Connection,
+    hold: HoldId,
+    instance: InstanceId,
+) -> rusqlite::Result<()> {
+    delete_hold(connection, hold.0)?;
+    fix_priority(connection, instance.0)
+}
+
+/// Lets go the hold of a `request` with fewer than two: it is an ordinary hold from now on.
+pub(crate) fn dissolve_small(connection: &Connection, request: RequestId) -> rusqlite::Result<()> {
+    let editions: i64 = connection
+        .prepare_cached("SELECT count(*) FROM holds WHERE request_id = ?1")?
+        .query_row([request.0], |row| row.get(0))?;
+    if editions > 1 {
+        return Ok(());
+    }
     connection
         .prepare_cached("UPDATE holds SET request_id = NULL WHERE request_id = ?1")?
         .execute([request.0])?;

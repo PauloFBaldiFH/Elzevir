@@ -258,6 +258,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::FollowRequests { .. }
         | CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::SetShortNoticeText { .. }

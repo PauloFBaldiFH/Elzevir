@@ -50,6 +50,9 @@ pub(crate) enum Event {
         resumed: u64,
     },
     SuspendedHoldsFailed,
+    /// The holds that joined and left the requests for any edition, or `None` when the run
+    /// failed (docs/specs/circulation/any-edition.md, item 10).
+    HoldRequestsFollowed(Option<(u64, u64)>),
     OverdueNoticesQueued {
         queued: u64,
     },
@@ -502,6 +505,18 @@ fn expired_holds(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// The holds that joined and left the requests for any edition; `None` when the run failed.
+fn hold_requests(instance: &str, followed: Option<(u64, u64)>) {
+    match followed {
+        Some((joined, left)) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.requests_followed", joined, left, "requests for any edition followed their works");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.requests_failed", "requests for any edition not followed; retried next hour");
+        }
+    }
+}
+
 /// The suspended holds whose day came and were resumed; `None` when the run failed.
 fn suspended_holds(instance: &str, resumed: Option<u64>) {
     if let Some(resumed) = resumed {
@@ -576,6 +591,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::HoldsExpiryFailed => expired_holds(instance, None),
         Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
         Event::SuspendedHoldsFailed => suspended_holds(instance, None),
+        Event::HoldRequestsFollowed(done) => hold_requests(instance, done),
         Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
         Event::OverdueNoticesFailed => overdue_notices(instance, None),
         Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),
