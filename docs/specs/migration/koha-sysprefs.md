@@ -31,9 +31,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AccountAutoReconcile` | `0` | Policy choice: `circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/account.md, item 40), set under Administration. |
-| `AutoCreditNumber` | (empty) | Planned choice (`W7-02`): A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with the cash register. |
+| `AutoCreditNumber` | (empty) | Policy choice: `circulation.debt.receipt_numbering` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/receipts.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `EnablePointOfSale` | `0` | Planned choice (`W7-03`): The point of sale is a module of its own, off by default, over the cash register (ADR 0043). |
-| `FinePaymentAutoPopup` | `0` | Planned choice (`W7-02`): The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment. |
+| `FinePaymentAutoPopup` | `0` | Policy choice: `circulation.debt.open_receipt_after_payment` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/receipts.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RequireCashRegister` | `0` | Policy choice: `circulation.cash.require_cash_session` of data/elzevir/policy-choices.json, in the group "Cash register" (docs/specs/circulation/cash-register.md, item 34), set under Administration > Policy choices while the module is on; the switch saves the value Koha had. |
 | `RequirePaymentType` | `0` | Policy choice: `circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RoundFinesAtPayment` | `0` | Fixed behavior: Nothing to round: every amount is a whole number of cents, so no debt ever has a fraction left (account.md). |

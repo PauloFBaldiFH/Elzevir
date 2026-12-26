@@ -300,6 +300,30 @@ pub struct PrefsReport {
     )>,
 }
 
+impl PrefsReport {
+    /// Adds the types of credit Koha numbered, a mark of each type and no preference, when
+    /// that Koha numbered credits at all (docs/specs/circulation/receipts.md, item 12). One
+    /// that numbered none leaves the types to be chosen with the way.
+    pub fn number_credits(&mut self, marked: Option<&[elzevir_domain::account::CreditType]>) {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionSet};
+        use elzevir_domain::receipt_number::ReceiptNumbering;
+        let numbers = self.policy_choices.iter().any(|(choice, value)| {
+            choice.0 == ChoiceKey::ReceiptNumbering
+                && matches!(value, ChoiceValue::Option(way)
+                            if way.0 != ReceiptNumbering::Line.koha_name())
+        });
+        let set = marked
+            .filter(|_| numbers)
+            .and_then(|marked| OptionSet::of(marked.iter().map(|kind| kind.code())));
+        if let Some(set) = set {
+            self.policy_choices.push((
+                Choice(ChoiceKey::NumberedCredits),
+                ChoiceValue::OptionSet(set),
+            ));
+        }
+    }
+}
+
 /// A Koha list preference the switch reports without writing a setting
 /// (docs/specs/opac/lists.md, item 37).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

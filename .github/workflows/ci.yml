@@ -237,6 +237,9 @@ jobs:
       - name: Check that the slip of a hold is printed once, in the order of the readings, in Chromium
         working-directory: e2e
         run: npm run hold-slip-print -- ../target/debug/elzevir chromium
+      - name: Check that the receipt of a payment goes to the printer once in Chromium
+        working-directory: e2e
+        run: npm run receipt-print -- ../target/debug/elzevir
       - name: Check that a variant form in the OPAC search names the heading in Chromium and Firefox
         working-directory: e2e
         run: npm run see-references -- ../target/debug/elzevir chromium firefox

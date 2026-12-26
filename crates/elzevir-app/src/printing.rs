@@ -179,8 +179,8 @@ pub struct Receipt {
     pub branch: Option<String>,
     /// The day of the credit.
     pub day: String,
-    /// The credit's number.
-    pub number: i64,
+    /// The credit's number, or that of its line in the account.
+    pub number: String,
     /// Who it was for, and whether money was received.
     pub patron: String,
     /// The patron's card number.

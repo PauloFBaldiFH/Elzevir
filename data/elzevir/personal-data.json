@@ -80,7 +80,7 @@
       "table": "account_lines",
       "links": ["patron_id"],
       "personal": ["note"],
-      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id", "payment_method"],
+      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id", "payment_method", "receipt_number"],
       "export": ["account_lines"],
       "movement": {"patron_id": "account"},
       "anonymize": "clear",

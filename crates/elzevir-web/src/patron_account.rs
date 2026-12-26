@@ -75,6 +75,7 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                 refundable: line.refundable.0 > 0,
                 voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
                 receipt: matches!(line.kind, LineKind::Credit(_)),
+                receipt_number: line.receipt_number.clone(),
             }
         })
         .collect()
@@ -445,6 +446,10 @@ async fn recorded(
                 ],
             )));
             outcome.receipt = Some(paid.credit.0);
+            outcome.print_receipt = kind == PaymentKind::Payment
+                && crate::policy_in_force::read(state)
+                    .await
+                    .is_ok_and(|policy| policy.open_receipt_after_payment().value);
             let renewed = paid_renewals(state, session, paid.renewals).await;
             outcome.notices.extend(renewed);
         }

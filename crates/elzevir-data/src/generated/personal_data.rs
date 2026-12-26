@@ -231,6 +231,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "updated_at",
             "send_id",
             "payment_method",
+            "receipt_number",
         ],
         export: &["account_lines"],
         anonymized: Anonymized::Cleared,

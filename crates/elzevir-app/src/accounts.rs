@@ -678,6 +678,9 @@ pub struct AccountLine {
     pub reason: Option<String>,
     /// The method a payment was received in, when it was said (item 51).
     pub method: Option<String>,
+    /// The number its receipt was given (receipts.md, item 7); none when the library numbers
+    /// no receipts of its type, and on every charge.
+    pub receipt_number: Option<String>,
     /// How much of a charge may be given back (item 47); zero on any other line.
     pub refundable: Money,
     /// Whether the line has the status `VOID`: a credit voided (item 32).

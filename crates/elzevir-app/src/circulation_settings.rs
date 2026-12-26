@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::account::CreditType;
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
@@ -33,6 +34,7 @@ pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
+use elzevir_domain::receipt_number::ReceiptNumbering;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
@@ -859,6 +861,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),
         ChoiceKey::RequireCashSession => boolean(policy.require_cash_session()),
+        ChoiceKey::ReceiptNumbering => {
+            named_by(policy.receipt_numbering(), ReceiptNumbering::koha_name)
+        }
+        ChoiceKey::NumberedCredits => {
+            let resolved = policy.numbered_credits();
+            set_of(resolved.value.iter().map(CreditType::code), resolved.source)
+        }
+        ChoiceKey::OpenReceiptAfterPayment => boolean(policy.open_receipt_after_payment()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),

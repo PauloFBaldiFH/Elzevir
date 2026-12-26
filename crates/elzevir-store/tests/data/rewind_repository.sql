@@ -1,3 +1,14 @@
+-- Undo migration 403 (the numbers of the receipts).
+ALTER TABLE circulation_settings DROP COLUMN open_receipt_after_payment;
+ALTER TABLE circulation_settings DROP COLUMN numbered_credits;
+ALTER TABLE circulation_settings DROP COLUMN receipt_numbering;
+DROP TABLE receipt_series;
+ALTER TABLE account_lines DROP COLUMN receipt_number;
+-- Undo migration 402 (the self-check terminals).
+DROP TABLE sip_terminal_entry;
+DROP TABLE sip_terminals;
+DELETE FROM staff_permissions WHERE permission = 'self_check_terminals';
+DELETE FROM staff_profile_permissions WHERE permission = 'self_check_terminals';
 -- Undo migration 401 (the other catalogs, whose column goes with `appearance` below).
 -- Undo migration 400 (the question of a title the patron had before).
 ALTER TABLE circulation_settings DROP COLUMN previous_loan_days;

@@ -40,6 +40,9 @@ pub struct KohaAccountLine {
     /// The name of its `payment_type`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
+    /// `credit_number`, the number Koha gave the credit (receipts.md, item 12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_number: Option<String>,
     /// The session of a cash register it belongs to (cash-register.md, item 44).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cash: Option<super::KohaCashPlace>,
@@ -196,6 +199,27 @@ fn payment_methods(rows: &[Row]) -> Vec<(String, String)> {
         .collect()
 }
 
+const fn credit_line(kind: LineKind) -> bool {
+    matches!(kind, LineKind::Credit(_))
+}
+
+/// The types of credit Koha marked to take a number (`credit_number_enabled`), or `None`
+/// when the dump has no table of credit types. The mark of a type the library made brings
+/// nothing, as its lines do not come.
+fn numbered_credits(rows: Option<&Vec<Row>>) -> Option<Vec<CreditType>> {
+    let marked: Vec<String> = rows?
+        .iter()
+        .filter(|row| text(row, "credit_number_enabled").is_some_and(|mark| mark != "0"))
+        .filter_map(|row| text(row, "code"))
+        .collect();
+    let kinds = CreditType::ALL.into_iter();
+    Some(
+        kinds
+            .filter(|kind| kind.installed_by_koha() && marked.iter().any(|c| c == kind.code()))
+            .collect(),
+    )
+}
+
 /// Reads `accountlines` and `account_offsets` into the plan, by patron.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
@@ -215,6 +239,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
         .filter(|(code, _)| super::cash::is_cash(code))
         .map(|(_, name)| name.clone())
         .collect();
+    plan.numbered_credits = numbered_credits(tables.get(&Table::CreditTypes));
     let methods: BTreeMap<String, String> = methods.into_iter().collect();
     let read = &mut plan.accounts_read;
     let mut accounts: BTreeMap<u64, KohaAccount> = BTreeMap::new();
@@ -296,6 +321,8 @@ fn line(
                 .and_then(|issue| loans.get(&issue).cloned()),
             branch: text(row, "branchcode"),
             method: None,
+            receipt_number: text(row, "credit_number")
+                .filter(|number| !number.trim().is_empty() && credit_line(kind)),
             cash: None,
             updated_at: updated_at.unwrap_or_else(|| created_at.clone()),
             created_at,

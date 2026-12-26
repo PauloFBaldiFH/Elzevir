@@ -13,6 +13,7 @@ mod oracle;
 mod sip2_holds;
 mod sip2_payments;
 mod sip2_renew_all;
+mod sip2_sessions;
 
 use std::collections::BTreeSet;
 use std::io::{self, Cursor, Read, Write};
@@ -35,14 +36,15 @@ use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_app::staff::{Permission, hash_password, with_split_out};
+use elzevir_app::sip_terminals::{SipTerminals as _, TerminalCommand, TerminalEntry, TerminalWays};
+use elzevir_app::staff::{Permission, StaffDirectory as _, StaffId, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
 use elzevir_domain::hold::{Found, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
-use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
+use elzevir_sip2::{Desk, Encoding, SipEvent, Terminator, serve};
 use elzevir_store::ElzevirStore;
 use jiff::Zoned;
 use jiff::civil::date;
@@ -200,6 +202,66 @@ fn converse_at(setup: &Setup, now: &str, messages: &[&str]) -> (Vec<String>, Vec
     converse_with(setup, now, (true, None), messages)
 }
 
+/// The account that keeps the terminals of the tests.
+fn keeper(setup: &Setup) -> StaffId {
+    let store = &setup.store;
+    if store.by_login("keeper").unwrap().is_none() {
+        let account = StaffCommand::Create {
+            login: "keeper".to_owned(),
+            password_hash: "x".to_owned(),
+            permissions: [Permission::StaffInterface, Permission::SelfCheckTerminals].into(),
+        };
+        submit(store, WriteCommand::Staff(account)).unwrap();
+    }
+    store.by_login("keeper").unwrap().unwrap().id
+}
+
+/// Puts the terminal of `login` in the register, or has it answered as `ways` say; nothing
+/// when no account has the login.
+fn keep_terminal(setup: &Setup, login: &str, ways: &TerminalWays) {
+    let store = &setup.store;
+    let Some(account) = store.by_login(login).unwrap() else {
+        return;
+    };
+    let entry = TerminalEntry {
+        name: login.to_owned(),
+        staff: account.id,
+        branch: setup.unit,
+        ways: ways.clone(),
+        active: true,
+    };
+    let command = match store.terminal_of(login).unwrap() {
+        None => TerminalCommand::Add(entry),
+        Some(kept) if kept.entry == entry => return,
+        Some(kept) => TerminalCommand::Change {
+            id: kept.id,
+            row_version: kept.row_version,
+            entry,
+        },
+    };
+    store
+        .change_terminals(Some(keeper(setup)), command)
+        .unwrap();
+}
+
+/// The server's desk on the store of `setup`, at the moment `now`.
+fn desk(setup: &Setup, now: &str, log: &Arc<Mutex<Vec<SipEvent>>>) -> Desk {
+    let (now, log) = (zoned(now), Arc::clone(log));
+    let store = &setup.store;
+    Desk {
+        staff: Arc::clone(store) as _,
+        patrons: Arc::clone(store) as _,
+        accounts: Arc::clone(store) as _,
+        loans: Arc::clone(store) as _,
+        self_check: Arc::clone(store) as _,
+        policy: Arc::clone(store) as _,
+        currency: Some("BRL".to_owned()),
+        terminals: Arc::clone(store) as _,
+        clock: Arc::new(move || now.clone()),
+        log: Arc::new(move |event| log.lock().unwrap().push(event)),
+    }
+}
+
 /// Runs one connection at the moment `now`, at a terminal that keeps what is paid in excess
 /// or not and forgives with a way of paying, if any.
 fn converse_with(
@@ -208,35 +270,17 @@ fn converse_with(
     (keeps_excess, writeoff_type): (bool, Option<&str>),
     messages: &[&str],
 ) -> (Vec<String>, Vec<SipEvent>) {
-    let now = zoned(now);
-    let log = Arc::new(Mutex::new(Vec::new()));
-    let store = &setup.store;
-    let desk = Desk {
-        staff: Arc::clone(store) as _,
-        patrons: Arc::clone(store) as _,
-        accounts: Arc::clone(store) as _,
-        loans: Arc::clone(store) as _,
-        self_check: Arc::clone(store) as _,
-        policy: Arc::clone(store) as _,
-        currency: Some("BRL".to_owned()),
-        terminals: ["term1", "term2", "reader"]
-            .into_iter()
-            .map(|login| Terminal {
-                login: login.to_owned(),
-                unit: setup.unit,
-                institution: "Central".to_owned(),
-                terminator: Terminator::Cr,
-                encoding: Encoding::Utf8,
-                keeps_excess,
-                writeoff_type: writeoff_type.map(str::to_owned),
-            })
-            .collect(),
-        clock: Arc::new(move || now.clone()),
-        log: {
-            let log = Arc::clone(&log);
-            Arc::new(move |event| log.lock().unwrap().push(event))
-        },
+    let ways = TerminalWays {
+        terminator: Terminator::Cr,
+        encoding: Encoding::Utf8,
+        keeps_excess,
+        writeoff_type: writeoff_type.map(str::to_owned),
     };
+    for login in ["term1", "term2", "reader"] {
+        keep_terminal(setup, login, &ways);
+    }
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let desk = desk(setup, now, &log);
     let mut sent = Vec::new();
     for message in messages {
         sent.extend_from_slice(message.as_bytes());

@@ -2,7 +2,7 @@
 //! The declarations of the smaller command families: covers, serials, acquisitions, staff
 //! profiles, patron categories, password recovery, enrolment and detail requests.
 
-use super::{AuditEntity as E, Touched, Touches, Untouched, one};
+use super::{AuditEntity as E, SIP_TERMINALS, Touched, Touches, Untouched, one};
 use crate::basket_groups::GroupCommand;
 use crate::baskets::{BasketCommand, BasketOutput};
 use crate::budgets::{BudgetCommand, BudgetOutput};
@@ -24,6 +24,7 @@ use crate::purchase_files::{PurchaseFileCommand, PurchaseOwner};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
+use crate::sip_terminals::{TerminalCommand, TerminalOutput};
 use crate::source_servers::{Brought, ServerCommand, ServerOutput};
 use crate::staff_profiles::ProfileCommand;
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput};
@@ -164,6 +165,27 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
         ServerCommand::Heard(_) | ServerCommand::Discovery(_) => Touched::Nothing(Untouched::Run),
     }
+}
+
+/// The register of self-check terminals and the account of the terminal. What the file brings
+/// is in the register's History alone.
+pub(super) fn sip_terminal(command: &TerminalCommand, output: &WriteOutput) -> Touched {
+    let staff = match command {
+        TerminalCommand::Add(entry) | TerminalCommand::Change { entry, .. } => Some(entry.staff.0),
+        TerminalCommand::Remove { staff, .. } => Some(staff.0),
+        TerminalCommand::EnterFromFile(_) => {
+            let done = as_variant!(output, WriteOutput::SipTerminals);
+            if !matches!(done, Some(TerminalOutput::Entered(Some(_)))) {
+                // They had entered before.
+                return Touched::Nothing(Untouched::Run);
+            }
+            None
+        }
+    };
+    Touches::default()
+        .id(E::Settings, SIP_TERMINALS)
+        .maybe(E::StaffAccount, staff)
+        .or(Untouched::Run)
 }
 
 /// A donor; the number of a new one comes with the answer.

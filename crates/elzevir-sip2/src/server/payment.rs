@@ -72,7 +72,8 @@ fn pay(
             Err(_) => return Ok(Err(None)),
         },
     };
-    let forgives = session.terminal.writeoff_type.as_deref() == Some(asked.payment_type.as_str());
+    let forgives =
+        session.terminal.ways.writeoff_type.as_deref() == Some(asked.payment_type.as_str());
     let needed = if forgives {
         Permission::WriteOff
     } else {
@@ -101,7 +102,7 @@ fn pay(
             paid_by: (asked.payment_type.chars())
                 .filter(char::is_ascii_alphanumeric)
                 .collect(),
-            keeps_excess: session.terminal.keeps_excess,
+            keeps_excess: session.terminal.ways.keeps_excess,
         }),
     });
     Ok(match circulate(session, command)? {

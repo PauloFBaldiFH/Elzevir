@@ -719,6 +719,65 @@ const LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.debt.numbered_credits`.
+const NUMBERED_CREDITS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.numbered_credits",
+    domain: ChoiceDomain::Circulation,
+    column: "numbered_credits",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "PAYMENT",
+            "COMPENSATION",
+            "REPLACEMENT",
+            "WRITEOFF",
+            "FORGIVEN",
+            "DISCOUNT",
+            "REFUND",
+            "CANCELLATION",
+            "CREDIT",
+            "LOST_FOUND",
+            "PROCESSING_FOUND",
+            "OVERPAYMENT",
+            "PURCHASE",
+        ],
+        koha_default: &["PAYMENT"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-numbered-credits-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-numbered-credits",
+    search_words: "choice-numbered-credits-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.open_receipt_after_payment`.
+const OPEN_RECEIPT_AFTER_PAYMENT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.open_receipt_after_payment",
+    domain: ChoiceDomain::Circulation,
+    column: "open_receipt_after_payment",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FinePaymentAutoPopup"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-open-receipt-after-payment",
+    search_words: "choice-open-receipt-after-payment-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.debt.overdue_fine_cap`.
 const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     key: "circulation.debt.overdue_fine_cap",
@@ -756,6 +815,29 @@ const PAID_LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-debt-and-fines",
     question: "choice-paid-lost-refund-days",
     search_words: "choice-paid-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.receipt_numbering`.
+const RECEIPT_NUMBERING: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.receipt_numbering",
+    domain: ChoiceDomain::Circulation,
+    column: "receipt_numbering",
+    value: ChoiceType::Options {
+        values: &["line", "incremental", "annual", "branchyyyymmincr"],
+        koha_default: "line",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoCreditNumber"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-receipt-numbering",
+    search_words: "choice-receipt-numbering-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2],
@@ -3945,10 +4027,16 @@ pub enum ChoiceKey {
     ListAsksDebtOnce,
     /// `circulation.debt.lost_refund_days`.
     LostRefundDays,
+    /// `circulation.debt.numbered_credits`.
+    NumberedCredits,
+    /// `circulation.debt.open_receipt_after_payment`.
+    OpenReceiptAfterPayment,
     /// `circulation.debt.overdue_fine_cap`.
     OverdueFineCap,
     /// `circulation.debt.paid_lost_refund_days`.
     PaidLostRefundDays,
+    /// `circulation.debt.receipt_numbering`.
+    ReceiptNumbering,
     /// `circulation.debt.renewal_debt_limit`.
     RenewalDebtLimit,
     /// `circulation.debt.require_payment_method`.
@@ -4233,7 +4321,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 166] = [
+    pub const ALL: [Self; 169] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4258,8 +4346,11 @@ impl ChoiceKey {
         Self::HoldDebtLimit,
         Self::ListAsksDebtOnce,
         Self::LostRefundDays,
+        Self::NumberedCredits,
+        Self::OpenReceiptAfterPayment,
         Self::OverdueFineCap,
         Self::PaidLostRefundDays,
+        Self::ReceiptNumbering,
         Self::RenewalDebtLimit,
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
@@ -4431,8 +4522,11 @@ impl ChoiceKey {
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::ListAsksDebtOnce => &LIST_ASKS_DEBT_ONCE,
             Self::LostRefundDays => &LOST_REFUND_DAYS,
+            Self::NumberedCredits => &NUMBERED_CREDITS,
+            Self::OpenReceiptAfterPayment => &OPEN_RECEIPT_AFTER_PAYMENT,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
             Self::PaidLostRefundDays => &PAID_LOST_REFUND_DAYS,
+            Self::ReceiptNumbering => &RECEIPT_NUMBERING,
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,

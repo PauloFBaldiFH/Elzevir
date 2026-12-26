@@ -87,6 +87,7 @@ const ACCOUNT_LINES: &[&str] = &[
     "debit_type_code",
     "status",
     "payment_type",
+    "credit_number",
     "amountoutstanding",
     "timestamp",
     "branchcode",
@@ -308,6 +309,8 @@ pub(super) enum Table {
     HoldCancellationRequests,
     AccountLines,
     AccountOffsets,
+    /// `account_credit_types`.
+    CreditTypes,
     /// `cash_registers` (cash-register.md, item 44).
     CashRegisters,
     /// `cash_register_actions`, the cash-ups.
@@ -931,6 +934,7 @@ impl Table {
             Self::Reserves => RESERVES,
             Self::HoldCancellationRequests => &["hold_id", "creation_date"],
             Self::AccountLines => ACCOUNT_LINES,
+            Self::CreditTypes => &["code", "credit_number_enabled"],
             Self::CashRegisters => CASH_REGISTERS,
             Self::CashRegisterActions => &[
                 "id",
@@ -1220,7 +1224,7 @@ impl Table {
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
-            Self::AttributeTypes | Self::RestrictionTypes => "code",
+            Self::AttributeTypes | Self::RestrictionTypes | Self::CreditTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
@@ -1451,6 +1455,7 @@ impl Target for KohaTables {
             "hold_cancellation_requests" => Some(Table::HoldCancellationRequests),
             "accountlines" => Some(Table::AccountLines),
             "account_offsets" => Some(Table::AccountOffsets),
+            "account_credit_types" => Some(Table::CreditTypes),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),
             "old_issues" => Some(Table::OldIssues),
