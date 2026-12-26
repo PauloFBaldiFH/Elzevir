@@ -257,6 +257,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::SetLossCharge(_)
         | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ChangeCancellationReason(_)
+        | CirculationCommand::DesignateHolds { .. }
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }

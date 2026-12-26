@@ -1679,6 +1679,9 @@ const MIGRATIONS: &[&str] = &[
     // 434: what of a patron the staff see (docs/specs/operations/policy-choices.md, item 114),
     // columns added by `circulation_columns::add_patron_sight_columns`.
     "",
+    // 435: the branch that pulls for each hold (holds-to-pull.md, items 16 to 20); the choice
+    // is a column that `circulation_columns::add_pull_by_column` adds when missing.
+    include_str!("hold_designations.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1833,6 +1836,8 @@ const RETURN_BRANCH_VERSION: i64 = 414;
 const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the branch a renewal is counted for (R-03).
 const RENEWAL_BRANCH_VERSION: i64 = 423;
+/// The migration of the branch that pulls for each hold (R-04).
+const DESIGNATIONS_VERSION: i64 = 435;
 /// The migration of holds between branches kept apart (R-03).
 const OTHER_BRANCH_HOLDS_VERSION: i64 = 427;
 /// The migration of the library's patron form (W2-24).
@@ -2508,6 +2513,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         }
         LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
+        DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         OTHER_BRANCH_HOLDS_VERSION => {
             crate::circulation_columns::add_other_branch_holds_column(connection)?;
         }

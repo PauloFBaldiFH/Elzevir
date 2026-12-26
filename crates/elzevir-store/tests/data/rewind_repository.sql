@@ -1,3 +1,19 @@
+-- Undo migration 435 (the branch that pulls for each hold).
+DROP TRIGGER designation_ends;
+DROP TRIGGER designation_hold_added;
+DROP TRIGGER designation_hold_changed;
+DROP TRIGGER designation_hold_removed;
+DROP TRIGGER designation_item_added;
+DROP TRIGGER designation_item_changed;
+DROP TRIGGER designation_item_removed;
+DROP TRIGGER designation_loan_added;
+DROP TRIGGER designation_loan_removed;
+DROP TRIGGER designation_transfer_added;
+DROP TRIGGER designation_transfer_changed;
+DROP TRIGGER designation_transfer_removed;
+DROP TABLE designation_changes;
+DROP TABLE hold_designations;
+ALTER TABLE circulation_settings DROP COLUMN pull_by;
 -- Undo migration 434 (what of a patron the staff see).
 ALTER TABLE staff_settings DROP COLUMN staff_see_history;
 ALTER TABLE staff_settings DROP COLUMN hide_patron_contacts;

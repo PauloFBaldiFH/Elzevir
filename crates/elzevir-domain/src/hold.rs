@@ -208,11 +208,19 @@ pub fn hold_for_item(
     candidates
         .into_iter()
         .filter(|hold| hold.state == QueueState::Queued && hold.priority > 0)
-        .find(|hold| {
-            may_fill(rules, hold, item)
-                && may_travel(limits, item.policy, item.holding, hold.pickup)
-        })
+        .find(|hold| serves(rules, limits, hold, item))
         .map(|hold| HoldMatch::Reserved(hold.id))
+}
+
+/// Whether the Item fills the hold by its rules, and may travel to its pickup branch.
+#[must_use]
+pub fn serves(
+    rules: &[CirculationRule],
+    limits: &[TransferLimit],
+    hold: &QueuedHold,
+    item: &HoldItem,
+) -> bool {
+    may_fill(rules, hold, item) && may_travel(limits, item.policy, item.holding, hold.pickup)
 }
 
 /// Whether the rules let the Item fill the hold. Without hold groups, no Item fills a hold

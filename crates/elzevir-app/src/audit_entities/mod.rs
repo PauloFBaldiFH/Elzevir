@@ -882,6 +882,15 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
 
 /// The holds that took the Item of an expired one, with their patrons and Items (holds.md,
 /// item 18b). The run alone touches nobody.
+fn designated(output: &CirculationOutput) -> Touched {
+    let CirculationOutput::HoldsDesignated { moved } = output else {
+        return Touched::Nothing(Untouched::Run);
+    };
+    Touches::default()
+        .ids(AuditEntity::Hold, moved.iter().map(|hold| hold.0))
+        .or(Untouched::Run)
+}
+
 fn passed_on(output: &CirculationOutput) -> Touched {
     let CirculationOutput::HoldsExpired { passed_on, .. } = output else {
         return Touched::Nothing(Untouched::Run);
@@ -1203,6 +1212,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
         CirculationCommand::ExpireHolds { .. } => passed_on(output),
+        CirculationCommand::DesignateHolds { .. } => designated(output),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::FollowRequests { .. }

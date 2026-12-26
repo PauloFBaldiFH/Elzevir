@@ -337,6 +337,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("the cataloger's list, which a record back from the bin does not enter"),
     ),
     (
+        "designation_changes",
+        Elsewhere("titles whose holds the command assigns again, emptied when it ends"),
+    ),
+    (
         "opac_copy_changes",
         Elsewhere("records waiting for the index, emptied by it"),
     ),

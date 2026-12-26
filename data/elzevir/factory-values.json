@@ -130,6 +130,7 @@
     "circulation.holds.patrons_suspend_holds": true,
     "circulation.holds.pickup_where_on_shelf": true,
     "circulation.holds.print_slip_when_set_aside": false,
+    "circulation.holds.pull_by": "every_branch",
     "circulation.holds.renew_when_copies_fill_holds": false,
     "circulation.holds.required_days": "OFF",
     "circulation.holds.several_items": false,

@@ -243,4 +243,4 @@ Items 52 to 61: `crates/elzevir-store/tests/hold_rules/move_hold.rs` replays `cr
 - Overriding the rules (`AllowHoldPolicyOverride`), including item 4.8: Koha's desk form offers an item on the shelf to staff who may override.
 - Cancelling or requeueing another patron's hold when confirming checkout (`cancelreserve`), patron-requested hold expiry, and expiry deferred on closed days.
 - A reason for a cancellation by the patron or by the expiry run (`cancel_expired_holds.pl --reason`), and the hold history in the OPAC (Koha: `OPACHoldsHistory`, off by default).
-- Computed hold queue (`RealTimeHoldsQueue`), pick list, pickup desk (`desk_id`), and patron notices (task 3.9).
+- Koha's computed queue, with one Item for each hold (`RealTimeHoldsQueue`, `tmp_holdsqueue`): a network may have one branch pull for each hold instead ([holds to pull](holds-to-pull.md), items 11 to 20). Pick list, pickup desk (`desk_id`), and patron notices (task 3.9).

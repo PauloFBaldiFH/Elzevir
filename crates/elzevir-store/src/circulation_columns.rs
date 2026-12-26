@@ -2023,6 +2023,19 @@ pub(crate) fn add_other_branch_holds_column(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 435: which branches pull for a hold (policy-choices.md, item 115), empty at
+/// first, which is Koha's list.
+pub(crate) fn add_pull_by_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "pull_by",
+            "ALTER TABLE circulation_settings ADD COLUMN pull_by TEXT
+                 CHECK (pull_by IN ('every_branch', 'one_branch'))",
+        )],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

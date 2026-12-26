@@ -1445,6 +1445,13 @@
     saved by the switch from Koha, which brings the value the library had
     there. Their effect is in [patrons](../circulation/patrons.md), item 8a,
     and in [LGPD](../circulation/lgpd.md), item 55.
+115. **Who pulls for a hold.** `circulation.holds.pull_by` has two values: every
+    branch with a copy, the starting one, or one branch for each hold
+    ([holds to pull](../circulation/holds-to-pull.md), items 11 to 20). It has
+    no Koha preference, because Koha keeps a page for each and no choice. The
+    lists follow it from the next reading; the branches are chosen in the
+    seconds after, and until then every branch shows the hold. Going back
+    needs nothing else.
 
 ## 2. Koha origins
 

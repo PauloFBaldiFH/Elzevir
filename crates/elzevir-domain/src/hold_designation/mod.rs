@@ -50,6 +50,34 @@ pub enum Reason {
     Order,
 }
 
+impl Reason {
+    const ALL: [Self; 5] = [
+        Self::AskedItem,
+        Self::Kept,
+        Self::Pickup,
+        Self::GoesHome,
+        Self::Order,
+    ];
+
+    /// The name it is kept by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::AskedItem => "asked_item",
+            Self::Kept => "kept",
+            Self::Pickup => "pickup",
+            Self::GoesHome => "goes_home",
+            Self::Order => "order",
+        }
+    }
+
+    /// The one of a name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|one| one.name() == name)
+    }
+}
+
 /// The branch that pulls for a hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Designation {
@@ -73,9 +101,36 @@ pub enum Undesignated {
     Taken,
 }
 
+impl Undesignated {
+    /// The name it is kept by.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::NoCopy => "no_copy",
+            Self::Closed => "closed",
+            Self::Taken => "taken",
+        }
+    }
+}
+
+/// The kept name of what chose a branch, or of why there is none.
+#[must_use]
+pub fn reason_from_name(name: &str) -> Option<&'static str> {
+    let none = [
+        Undesignated::NoCopy,
+        Undesignated::Closed,
+        Undesignated::Taken,
+    ];
+    Reason::from_name(name).map(Reason::name).or_else(|| {
+        none.into_iter()
+            .map(Undesignated::name)
+            .find(|one| *one == name)
+    })
+}
+
 /// The branch that pulls for each hold, in the order given: the queue of one title, with the
 /// Items on the shelf and whether an Item serves a hold (its rules, and the limits of
-/// transfer to the pickup branch).
+/// transfer to the pickup branch), both by their indexes.
 ///
 /// The holds that ask for one Item take it first, when enough copies are left for the holds
 /// before them. The others go in queue order: the branch designated before, the pickup
@@ -90,7 +145,7 @@ pub enum Undesignated {
 pub fn designate(
     holds: &[WaitingHold],
     items: &[ItemPlaces],
-    serves: impl Fn(&WaitingHold, &ItemPlaces) -> bool,
+    serves: impl Fn(usize, usize) -> bool,
     branches: Branches<'_>,
 ) -> Vec<Result<Designation, Undesignated>> {
     let shelf = Shelf {
@@ -107,6 +162,7 @@ pub fn designate(
     let chosen = if nobody_loses { kept } else { anew };
     holds
         .iter()
+        .enumerate()
         .zip(chosen)
         .map(|(hold, chosen)| chosen.ok_or_else(|| shelf.why_none(hold)))
         .collect()
@@ -119,11 +175,11 @@ struct Shelf<'a, S> {
     branches: Branches<'a>,
 }
 
-impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
+impl<S: Fn(usize, usize) -> bool> Shelf<'_, S> {
     /// The Items that serve `hold` today, by index, the ones in `taken` left out.
     fn free<'t>(
         &'t self,
-        hold: &'t WaitingHold,
+        (n, hold): (usize, &'t WaitingHold),
         taken: &'t BTreeSet<usize>,
     ) -> impl Iterator<Item = (usize, ItemPlaces)> + 't {
         self.items
@@ -134,7 +190,7 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
                 hold.item.is_none_or(|asked| asked == *index)
                     && !taken.contains(index)
                     && !self.branches.left_out.contains(&item.holding)
-                    && (self.serves)(hold, item)
+                    && (self.serves)(n, *index)
             })
     }
 
@@ -147,7 +203,7 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
         if keeping {
             for (n, hold) in any() {
                 let kept = hold.designated.and_then(|branch| {
-                    self.best_at(hold, &taken, branch)
+                    self.best_at((n, hold), &taken, branch)
                         .map(|item| designation(branch, item, Reason::Kept))
                 });
                 settle(&mut chosen, &mut taken, n, kept);
@@ -155,7 +211,7 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
         }
         for (n, hold) in any() {
             if chosen.get(n).is_some_and(Option::is_none) {
-                let found = self.first_branch(hold, &taken);
+                let found = self.first_branch((n, hold), &taken);
                 settle(&mut chosen, &mut taken, n, found);
             }
         }
@@ -180,7 +236,7 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
                 continue;
             }
             let found = self
-                .free(hold, taken)
+                .free((n, hold), taken)
                 .next()
                 .map(|(item, places)| designation(places.holding, item, Reason::AskedItem));
             if found.is_some() {
@@ -194,11 +250,11 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
     /// with the patron, or one of the pickup branch, or the first.
     fn best_at(
         &self,
-        hold: &WaitingHold,
+        (n, hold): (usize, &WaitingHold),
         taken: &BTreeSet<usize>,
         branch: BranchId,
     ) -> Option<usize> {
-        self.free(hold, taken)
+        self.free((n, hold), taken)
             .filter(|(_, item)| item.holding == branch)
             .min_by_key(|(index, item)| {
                 let rank = if item.home == hold.patron {
@@ -214,12 +270,16 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
     }
 
     /// The branch of a hold that has none: ADR 0033, item 3, steps 2 to 4.
-    fn first_branch(&self, hold: &WaitingHold, taken: &BTreeSet<usize>) -> Option<Designation> {
-        if let Some(item) = self.best_at(hold, taken, hold.pickup) {
+    fn first_branch(
+        &self,
+        (n, hold): (usize, &WaitingHold),
+        taken: &BTreeSet<usize>,
+    ) -> Option<Designation> {
+        if let Some(item) = self.best_at((n, hold), taken, hold.pickup) {
             return Some(designation(hold.pickup, item, Reason::Pickup));
         }
         let first = |home: bool| {
-            self.free(hold, taken)
+            self.free((n, hold), taken)
                 .filter(|(_, item)| !home || item.home == hold.pickup)
                 .min_by_key(|(index, item)| (self.place(item.holding), *index))
         };
@@ -237,13 +297,13 @@ impl<S: Fn(&WaitingHold, &ItemPlaces) -> bool> Shelf<'_, S> {
     }
 
     /// Why `hold` has no branch.
-    fn why_none(&self, hold: &WaitingHold) -> Undesignated {
+    fn why_none(&self, (n, hold): (usize, &WaitingHold)) -> Undesignated {
         let mut serve = self
             .items
             .iter()
             .enumerate()
-            .filter(|(index, item)| {
-                hold.item.is_none_or(|asked| asked == *index) && (self.serves)(hold, item)
+            .filter(|(index, _)| {
+                hold.item.is_none_or(|asked| asked == *index) && (self.serves)(n, *index)
             })
             .peekable();
         if serve.peek().is_none() {

@@ -103,6 +103,10 @@ const FATES: &[(&str, Merging)] = &[
         Keeps("records waiting for the index, emptied by it"),
     ),
     (
+        "designation_changes",
+        Keeps("titles whose holds the command assigns again, emptied when it ends"),
+    ),
+    (
         "opac_copy_changes",
         Keeps("records waiting for the index, emptied by it"),
     ),

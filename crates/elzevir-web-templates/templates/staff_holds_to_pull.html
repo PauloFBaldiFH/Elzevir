@@ -31,6 +31,7 @@
     <h2 class="pull-title">{{ row.title }}</h2>
     {% if let Some(byline) = row.byline %}<p class="pull-byline">{{ byline }}</p>{% endif %}
     <p class="pull-hold">{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %}, {{ row.hold_line }}{% if let Some(only) = row.only_item %}, <strong>{{ only }}</strong>{% endif %}</p>
+    {% if let Some(by) = row.pulled_by %}<p class="pull-hold">{{ by }}</p>{% endif %}
     {% if let Some(note) = row.note %}<p class="pull-hold">{{ note }}</p>{% endif %}
     <p class="pull-counts">{{ row.counts }}</p>
     <table class="pull-items">
