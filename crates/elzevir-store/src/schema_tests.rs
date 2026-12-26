@@ -2064,7 +2064,7 @@ fn the_migration_of_the_other_catalogs_keeps_what_was_chosen_when_it_runs_again(
 }
 
 #[test]
-fn migration_402_keeps_the_receipts_as_they_are_and_runs_again() {
+fn migration_403_keeps_the_receipts_as_they_are_and_runs_again() {
     let before = RECEIPT_NUMBERS_VERSION - 1;
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

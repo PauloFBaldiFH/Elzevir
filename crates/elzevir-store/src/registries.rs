@@ -48,6 +48,7 @@ const BRANCHES: Table = Table {
                  + (SELECT count(*) FROM call_number_profiles
                     WHERE json_extract(profile, '$.scope') = CAST(?1 AS TEXT))
                  + (SELECT count(*) FROM patrons WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM sip_terminals WHERE branch_id = ?1)
                  + (SELECT count(*) FROM circulation_rules WHERE branch_id = ?1)
                  + (SELECT count(*) FROM overdue_notice_rules WHERE branch_id = ?1)",
     delete: "DELETE FROM branches WHERE id = ?1",

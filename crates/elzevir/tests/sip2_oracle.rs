@@ -30,8 +30,9 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
+use elzevir_app::sip_terminals::{FiledTerminal, SipTerminals as _, TerminalCommand, TerminalWays};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_sip2::{Desk, Encoding, Terminal, Terminator, checksum, serve, verify_checksum};
+use elzevir_sip2::{Desk, Terminator, checksum, serve, verify_checksum};
 use jiff::Zoned;
 use jiff::civil::date;
 use oracle::{Library, RecordedRules, submit};
@@ -274,6 +275,17 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir, &recording.institution);
     let store = Arc::new(library.store);
+    let terminal = FiledTerminal {
+        login: "LOGIN".to_owned(),
+        branch: recording.institution.clone(),
+        ways: TerminalWays {
+            terminator: Terminator::Cr,
+            ..TerminalWays::default()
+        },
+    };
+    store
+        .change_terminals(None, TerminalCommand::EnterFromFile(vec![terminal]))
+        .unwrap();
     let desk = Desk {
         staff: Arc::clone(&store) as _,
         patrons: Arc::clone(&store) as _,
@@ -282,15 +294,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
         self_check: Arc::clone(&store) as _,
         policy: Arc::clone(&store) as _,
         currency: Some("REA".to_owned()),
-        terminals: vec![Terminal {
-            login: "LOGIN".to_owned(),
-            unit: library.branches[&recording.institution],
-            institution: recording.institution.clone(),
-            terminator: Terminator::Cr,
-            encoding: Encoding::Latin1,
-            keeps_excess: true,
-            writeoff_type: None,
-        }],
+        terminals: Arc::clone(&store) as _,
         clock: Arc::new(|| {
             "2026-12-19T20:37:36-03:00[America/Sao_Paulo]"
                 .parse::<Zoned>()

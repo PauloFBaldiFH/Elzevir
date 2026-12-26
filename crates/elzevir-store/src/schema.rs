@@ -1584,7 +1584,9 @@ const MIGRATIONS: &[&str] = &[
     // 401: the other catalogs a record leads to (title-elsewhere.md, item 5), a column that
     // `elsewhere::add_column` adds when missing.
     "SELECT 1;",
-    // 402: the numbers of the receipts (circulation/receipts.md, section 2); the column of the
+    // 402: the self-check terminals and who keeps them (circulation/sip2.md, items 35 to 39).
+    include_str!("sip_terminals.sql"),
+    // 403: the numbers of the receipts (circulation/receipts.md, section 2); the column of the
     // number and the three choices are added when missing.
     include_str!("receipt_numbers.sql"),
 ];
@@ -1894,7 +1896,7 @@ const PREVIOUS_LOAN_VERSION: i64 = 400;
 /// The migration of the other catalogs (W4-11).
 const ELSEWHERE_VERSION: i64 = 401;
 /// The migration of the numbers of the receipts.
-const RECEIPT_NUMBERS_VERSION: i64 = 402;
+const RECEIPT_NUMBERS_VERSION: i64 = 403;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

@@ -70,10 +70,10 @@ The task has two parts, each in its own PR:
     - `listen`: address and port (Koha uses 6001);
     - `timeout_seconds`: inactivity that closes the connection (default 300, Koha's `client_timeout`);
     - `currency`: currency for `BH` (up to three letters. Without it, omit the field);
-    - `[[sip2.terminals]]`, one per terminal: `login` (a staff account), `unit` (branch name, used as both transaction desk and response `AO`), `terminator` (`crlf` by default or `cr`), `encoding` (`latin-1` by default or `utf-8`), and, for payments (item 32), `overpayment` (`true` by default; `false` is Koha's `disallow_overpayment`) and `writeoff_type` (the way of paying, two digits, that forgives the debt; Koha's `payment_type_writeoff`).
+    - `[[sip2.terminals]]`: the terminals as versions before the register kept them. They enter the register once (item 36).
 16a. **Response encoding.** Without `encoding`, responses are written as Koha writes them when the `SIPconfig.xml` login has no `encoding`. Perl prints text in Latin-1, one byte per character, and the checksum sums those bytes. If a character does not fit Latin-1 (for example `€`), Perl prints the entire response in UTF-8 but still sums the low byte of each character, so the checksum does not match the transmitted bytes. Elzevir does the same. With `encoding = "utf-8"` (Koha's `encoding="utf8"`), the response is sent in UTF-8 and the checksum uses the UTF-8 bytes. Paulo's choice, 2026-11-27: the default follows Koha so a terminal that works with Koha keeps working after cutover.
 17. Up to 64 simultaneous connections. The next one is closed without a response.
-18. **Login** (`93`): the connection's first message must be `93`. Another closes the connection without response (Koha `raw_transport`). `CN` and `CO` are the login and password of a staff account with `circulation` permission, and the login must be in `[[sip2.terminals]]`. On rejection or an encryption algorithm other than `0`, return `940` and wait for another `93`.
+18. **Login** (`93`): the connection's first message must be `93`. Another closes the connection without response (Koha `raw_transport`). `CN` and `CO` are the login and password of a staff account with `circulation` permission, and the account must be of a terminal of the register, turned on (item 35). On rejection or an encryption algorithm other than `0`, return `940` and wait for another `93`.
 19. **SC Status** (`99`): reply `98` with Koha's example policy (`SIPconfig.xml`): check-in, checkout, and renewal yes, item update and offline mode no, timeout `100` and retries `005`, time, version, and, in 2.00, the `BX` from item 13.
 
 ### Patron (4.5b)
@@ -154,6 +154,21 @@ These items say what Koha does, recorded before the code. `tools/koha-parity/sip
     - **A pickup branch that does not exist** is refused with `No such pickup location.`, and the connection goes on. `BS` has the name of the branch.
 34. **Blocking a card** (`01`), **enabling** (`25`) and **changing an Item** (`19`) change nothing. `01` answers `24` with the four denial flags and `Block feature not implemented`; the next `23` shows the patron as before. `25` answers `26` with the flags blank and `Enable feature not implemented.`, also to a restricted patron; with a wrong password it answers the patron as they are. `19` answers `20`, `1` and the properties that came. An unknown card in `01` and an unknown barcode in `19` end the connection; Elzevir answers that nobody has the card, as in `23`, and `20` with `0`. `98` says in `BX` that `01`, `15`, `25` and `37` are there and `19` is not.
 
+### The terminals (`W4-16`)
+
+35. **The register.** The terminals are data of the library, as the servers records are copied from are ([ADR 0032](../../adr/0032-copying-records-from-other-catalogs.md)): `listen`, `timeout_seconds` and `currency` stay in `elzevir.toml`, because they belong to the installation. A terminal has:
+    - a **name** of 1 to 80 characters, unique whatever the case of the letters A to Z;
+    - its **account**, a staff account, which gives it its login, its password and its permissions. An account is of one terminal, as in Koha (`sip_accounts.login_id`), so that the log and the History say which one did what. Two machines may still connect with it at the same time;
+    - its **branch**, used as both transaction desk and response `AO`. A branch with a terminal is in use and is not deleted;
+    - how its responses end (CR LF, or CR alone) and how their text becomes bytes (Latin-1 or UTF-8, item 16a);
+    - whether what is paid in excess stays as credit (Koha: `disallow_overpayment`, the other way around), and the way of paying that forgives the debt (item 32; Koha: `payment_type_writeoff`);
+    - whether it is **turned on**. One turned off does not sign in and keeps what was said of it. Koha has no such switch: there the account is deleted.
+    The library keeps up to 200. There is no password in the register, in the History or in a log: it is the account's.
+36. **The file enters once.** The first start after the update brings the terminals of `[[sip2.terminals]]` (`login`, `unit`, the name of the branch, `terminator`, `encoding`, `overpayment` and `writeoff_type`), each with its login as its name, and says how many entered. One whose login or branch does not exist is left out and named, and the server starts. After that the file is not read for terminals, so one the library takes away does not come back, and nothing erases the file.
+37. **Who keeps them.** Adding, changing and taking away need the permission `self_check_terminals` ([staff profiles](../operations/staff-profiles.md), item 43p; Koha: the `sip2` module). Each change is in the History of the register and of the terminal's account. A change made over an older version of the terminal is refused.
+38. **A change holds at once**, with no restart: a terminal added signs in, and the others go on.
+39. **What a connection stands on is looked at again at each message.** The connection is closed, without a response and with nothing done, when since the login the password of the account changed, the account was disabled or lost the permission to operate the desk, or the terminal was changed, turned off or taken away. The terminal signs in again, as after any dropped connection, with what holds now. A permission the account gained or lost otherwise holds from the next message. Koha reads the account once, at the login, and keeps the connection until it drops.
+
 **Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, payments that would go wrong in item 32a, holds in item 33a, the messages of item 34 that end Koha's connection, no comment on a restriction a rule made (item 21a), a return date that cannot be right in item 27, and offline transactions in item 29.
 
 ## 2. Origin in Koha
@@ -170,6 +185,6 @@ Required (doc 04, §2). Codec tests use messages from Koha's tests and the stand
 
 ## 4. Outside this task
 
-- SIP over TLS and Koha's telnet transport.
+- SIP over TLS (it comes with part 6 of `W4-16`) and Koha's telnet transport.
 - Blocking a card for real when a terminal asks (item 34): Koha does not, and the staff restrict a patron at the desk.
 - Output encodings other than Latin-1 and UTF-8 (Koha `encoding` accepts any Perl encoding). Input is still read as UTF-8 (item 3).

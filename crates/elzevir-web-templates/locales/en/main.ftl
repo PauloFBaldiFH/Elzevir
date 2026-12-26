@@ -11214,6 +11214,7 @@ staff-permission-privacy_policy = Privacy policy: how long a service in progress
 staff-permission-notices_policy = Notices: their texts and when they go out
 staff-permission-catalog_policy = Catalog policy: automatic barcodes, call number profiles and author tables
 staff-permission-catalog_servers = Catalog servers: the list of catalogs of other libraries that records are copied from
+staff-permission-self_check_terminals = Self-check terminals: the machines where patrons borrow, return and pay by themselves
 staff-permission-opac_appearance = Portal and appearance: how the portal looks, public notes and the capture station
 staff-permission-cataloguing = Cataloging
 staff-permission-fast_cataloging = Minimal records at the desk
@@ -11290,6 +11291,7 @@ staff-permission-about-privacy_policy = In Policy choices, changes the privacy c
 staff-permission-about-notices_policy = Opens Notices, under Administration. Risk: the texts go to patrons as they are written there.
 staff-permission-about-catalog_policy = Opens Catalog settings. The barcodes and call numbers of new Items follow them. Also says what the public does not see.
 staff-permission-about-catalog_servers = Adds, changes and removes the catalogs that a search for a new record asks. The change holds for the whole team at once.
+staff-permission-about-self_check_terminals = Adds, changes, turns off and removes the self-check terminals, each with its account and its branch. A terminal does what its account may do. A change ends the terminal's connection, and it signs in again.
 staff-permission-about-opac_appearance = Opens Appearance and AI for cataloging, and writes public notes. Whoever visits the portal sees the change at once.
 staff-permission-about-cataloguing = Add, edit and import records, Items and authorities; the inventory; branches and policies; label batches. Deleting Items is a permission of its own.
 staff-permission-about-fast_cataloging = On the desk, creates a minimal record for a book of the library that nobody cataloged, so that it can be lent. The record stays hidden from the public until whoever catalogs reviews it. Whoever has Cataloging does not need it.
@@ -12880,6 +12882,10 @@ trail-sources-set-server-state-hidden = Hidden
 trail-sources-move-server-up = Moved up in the order
 trail-sources-move-server-down = Moved down in the order
 trail-sources-remove-server = Server deleted
+trail-sip-terminals-add = Self-check terminal “{ $name }” added
+trail-sip-terminals-change = Self-check terminal “{ $name }” saved
+trail-sip-terminals-remove = Self-check terminal “{ $name }” deleted
+trail-sip-terminals-enter = Self-check terminals read from the elzevir.toml file
 
 
 # The assistant (docs/specs/interface/assistant.md)

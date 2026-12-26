@@ -282,6 +282,7 @@ mod serial_item_making;
 mod serial_settings;
 mod server_discovery;
 mod shelf_inventory;
+mod sip_terminals;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;
