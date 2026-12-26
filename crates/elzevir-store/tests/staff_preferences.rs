@@ -9,6 +9,7 @@
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::search_combination::{CombinationUsed, SearchCombination};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_preferences::{
     Density, ListView, ListViewSaved, ListViews, OpeningView, Preferences, PreferencesError,
@@ -174,4 +175,38 @@ fn each_list_is_kept_by_account_and_forgotten_when_it_is_as_everyone_sees_it() {
     let saved = history.entries.iter();
     let saved = saved.filter(|entry| entry.kind == "staff.list_view");
     assert_eq!(saved.count(), 5);
+}
+
+#[test]
+fn the_fields_of_the_last_search_are_the_accounts_own_and_no_act_of_its_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let (ana, rui) = (account(&store, "ana"), account(&store, "rui"));
+    let used = |written: &str| {
+        let combination = SearchCombination::parse(written).unwrap();
+        store
+            .keep_combination(CombinationUsed {
+                staff: ana,
+                combination: combination.clone(),
+            })
+            .unwrap();
+        combination
+    };
+    assert_eq!(store.last_combination(ana).unwrap(), None);
+    used("and:title:all|");
+    let last = used("and:author:start or:subject:all|date");
+    assert_eq!(store.last_combination(ana).unwrap(), Some(last.clone()));
+    assert_eq!(store.last_combination(rui).unwrap(), None);
+    // A form of preferences drawn before the search is still good (item 64), and saving
+    // it leaves the fields alone.
+    save(&store, ana, 0, &chosen()).unwrap();
+    assert_eq!(store.last_combination(ana).unwrap(), Some(last));
+    let told = store
+        .trail(AuditEntity::StaffAccount, ana.0, 0, 10)
+        .unwrap()
+        .entries;
+    assert!(told.iter().all(|entry| !entry.kind.contains("search")));
+
+    save(&store, ana, 1, &Preferences::default()).unwrap();
+    assert_eq!(store.last_combination(ana).unwrap(), None);
 }

@@ -10,6 +10,7 @@ use elzevir_domain::language::Language;
 use elzevir_domain::staff_policy::FirstWeekday;
 use serde::{Deserialize, Serialize};
 
+use crate::search_combination::{CombinationUsed, SearchCombination};
 use crate::staff::{StaffDirectoryError, StaffId};
 
 /// The space above and below the lines of tables (item 10).
@@ -227,6 +228,25 @@ pub trait StaffPreferences: Send + Sync {
     ///
     /// Storage failures.
     fn save_list_view(&self, saved: ListViewSaved) -> Result<(), StaffDirectoryError>;
+
+    /// The combination of fields `staff` last searched the catalog by
+    /// (docs/specs/catalog/advanced-search.md, item 64); `None` before the first, and when
+    /// this version cannot read it.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn last_combination(
+        &self,
+        staff: StaffId,
+    ) -> Result<Option<SearchCombination>, StaffDirectoryError>;
+
+    /// Stores the combination in place of the earlier one.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn keep_combination(&self, used: CombinationUsed) -> Result<(), StaffDirectoryError>;
 }
 
 #[cfg(test)]

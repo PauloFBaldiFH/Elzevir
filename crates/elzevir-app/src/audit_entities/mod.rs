@@ -574,6 +574,8 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
         StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
         StaffCommand::ListView(saved) => one(E::StaffAccount, saved.staff.0),
+        // Kept by itself at a search, so it is no act of the account to tell.
+        StaffCommand::SearchCombination(_) => Touched::Nothing(Untouched::Internal),
     }
 }
 

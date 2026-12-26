@@ -1231,6 +1231,7 @@ advanced-deposit-state = Deposit state
 advanced-keys = Alt+K opens and closes · Esc closes and keeps it · Enter searches
 advanced-filters = Filters
 advanced-add-row = Add row
+advanced-last-fields = Use the fields of my last search: { $fields }
 advanced-remove-row = Remove row
 advanced-stale = The list shows the previous search.
 search-mode-all = All words

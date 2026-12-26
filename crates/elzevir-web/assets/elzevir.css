@@ -712,6 +712,7 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-rows-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .advanced-add-row { padding: 0; background: none; border: 0; color: var(--work-accent); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
 .advanced-add-row[hidden] { display: none; }
+.advanced-last-fields { font-size: 0.8125rem; overflow-wrap: anywhere; }
 .advanced-preview { flex: 1 1 16rem; margin: 0; color: var(--text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.75rem; text-align: right; overflow-wrap: anywhere; }
 /* The filters: one line of pills that wraps, each opening its list below it. */
 .advanced-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--elzevir-color-border); font-size: 0.82rem; }

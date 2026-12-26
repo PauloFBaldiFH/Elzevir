@@ -1,3 +1,5 @@
+-- Undo migration 429 (the fields each staff account last searched by).
+DROP TABLE staff_search_combinations;
 -- Undo migration 428 (accounts people create themselves: the columns go with
 -- `opac_account_settings`, below).
 -- Undo migration 427 (holds between branches kept apart).

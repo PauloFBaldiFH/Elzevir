@@ -312,6 +312,9 @@ fn staff(
             Ok(WriteOutput::ChangesSeen)
         }
         StaffCommand::ListView(saved) => crate::staff_preferences::save_list(tx, saved),
+        StaffCommand::SearchCombination(used) => {
+            crate::staff_preferences::keep_combination(tx, used)
+        }
     }
 }
 

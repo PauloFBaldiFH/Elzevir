@@ -29,6 +29,7 @@
       <div class="advanced-rows-foot">
         <button type="button" class="advanced-add-row" hidden>+ {{ t.get("advanced-add-row") }}</button>
         <p class="advanced-preview" aria-live="polite" hidden></p>
+        {% if let Some(last) = panel.last_fields %}<a class="advanced-last-fields" href="{{ last.url }}" data-no-prefetch>{{ t.get_with("advanced-last-fields", "fields", last.names) }}</a>{% endif %}
       </div>
     </fieldset>
     <div class="advanced-filters">

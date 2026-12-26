@@ -1664,6 +1664,8 @@ const MIGRATIONS: &[&str] = &[
     // long they may wait (item 90 of the same), columns added by
     // `circulation_columns::add_self_registration_columns`.
     "",
+    // 429: the fields each staff account last searched by (advanced-search.md, item 64).
+    include_str!("staff_search_combinations.sql"),
 ];
 
 /// The migration that creates `match_keys`.
