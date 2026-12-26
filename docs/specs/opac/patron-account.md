@@ -35,7 +35,7 @@
 
 12. `GET /conta` shows the patron's own name, card number, branch, category, and enrollment expiry. With no patron session, redirect to `/conta/entrar`.
 12a. **Messages.** The library's messages to the patron that they have not read come first, with "I have read it" ([patron messages](../circulation/patron-messages.md), item 4).
-13. **Loans (part b).** The page lists the patron's loans, earliest due first, with title, due date (time only when it is not end of day), "overdue" marker, renewal count, and item barcode, as in Koha (`opac-user.pl`).
+13. **Loans (part b).** The page lists the patron's loans, earliest due first, with title, due date (time only when it is not end of day), "overdue" marker, renewal count, and item barcode, as in Koha (`opac-user.pl`). The title leads to its record, which has the reference and the same title in other places ([title elsewhere](title-elsewhere.md)).
 14. **Restrictions.** An effective suspension shows when it ends, or a notice to contact the library when only staff can lift it. An overdue restriction appears as a block for overdue items. Each says why and since when ([suspension](../circulation/suspension.md), item 29). A patron cannot lift a restriction.
 15. **Debts.** The page shows the total owed when applicable and account lines, newest first: date, type (overdue fine, lost item, fee, payment, write-off, with item barcode for a line tied to an item), amount, and balance. Payment is at the desk only.
 16. The data comes from the same queries as the staff patron record. Opening one's own account does not write to `audit_log`. The open event is for staff viewing someone else's data.

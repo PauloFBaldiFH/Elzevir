@@ -1,9 +1,13 @@
--- Undo migration 400 (the numbers of the receipts).
+-- Undo migration 402 (the numbers of the receipts).
 ALTER TABLE circulation_settings DROP COLUMN open_receipt_after_payment;
 ALTER TABLE circulation_settings DROP COLUMN numbered_credits;
 ALTER TABLE circulation_settings DROP COLUMN receipt_numbering;
 DROP TABLE receipt_series;
 ALTER TABLE account_lines DROP COLUMN receipt_number;
+-- Undo migration 401 (the other catalogs, whose column goes with `appearance` below).
+-- Undo migration 400 (the question of a title the patron had before).
+ALTER TABLE circulation_settings DROP COLUMN previous_loan_days;
+ALTER TABLE circulation_settings DROP COLUMN ask_previous_loan;
 -- Undo migration 399 (the renewals and the holds of the OPAC: the columns go with
 -- `opac_account_settings`, below).
 -- Undo migration 398 (the permissions and the choices of the cash register).

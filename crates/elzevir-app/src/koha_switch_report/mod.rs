@@ -85,6 +85,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("OPACShowOpenURL", SwitchStep::Appearance),
     ("OpenURLResolverURL", SwitchStep::Appearance),
     ("OpenURLText", SwitchStep::Appearance),
+    ("OPACSearchForTitleIn", SwitchStep::Appearance),
     ("OPACLanguages", SwitchStep::Languages),
     ("opaclanguagesdisplay", SwitchStep::Languages),
     ("OpacLangSelectorMode", SwitchStep::Languages),

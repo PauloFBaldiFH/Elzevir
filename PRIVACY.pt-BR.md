@@ -27,7 +27,7 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | --- | --- |
 | Cadastro do leitor | Nome, número do cartão, CPF, data de nascimento, e-mail, telefone, celular, endereço, responsável, observação da equipe e os campos adicionais que a biblioteca criar. A maioria é opcional. |
 | Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, declarações de que o leitor nada devia, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
-| Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. |
+| Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. Se a biblioteca ligar essa opção, o balcão é avisado de que esse leitor já levou o título que está pegando, sem datas nem outros títulos. |
 | Doadores | De quem doou livros à biblioteca: nome e, se a biblioteca preencher, endereço, e-mail, telefone e observações. O doador que é leitor fica como uma ligação com o cadastro de leitor, sem cópia de nada. |
 | Documentos das compras | Os arquivos que a equipe anexa a um pedido ou a uma nota fiscal, como a própria nota ou um contrato. Eles podem citar pessoas do fornecedor, com números de documentos e assinaturas. O Elzevir não lê o que há dentro, e só a equipe de aquisições os abre. |
 | Mensagens | A língua em que o leitor pediu os avisos, se pediu, os avisos enviados a ele, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |

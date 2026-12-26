@@ -1578,7 +1578,13 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/opac/patron-account.md, items 20a and 23d), columns added by
     // `circulation_settings::add_account_services_columns`.
     "",
-    // 400: the numbers of the receipts (circulation/receipts.md, section 2); the column of the
+    // 400: the question of a title the patron had before (policy-choices.md, items 89 and
+    // 90), columns added by `circulation_settings::add_previous_loan_columns`.
+    "",
+    // 401: the other catalogs a record leads to (title-elsewhere.md, item 5), a column that
+    // `elsewhere::add_column` adds when missing.
+    "SELECT 1;",
+    // 402: the numbers of the receipts (circulation/receipts.md, section 2); the column of the
     // number and the three choices are added when missing.
     include_str!("receipt_numbers.sql"),
 ];
@@ -1881,11 +1887,14 @@ const CLOSED_CATALOG_VERSION: i64 = 395;
 const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 /// The migration of the choices about the cash register.
 const CASH_CHOICES_VERSION: i64 = 398;
-
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
+/// The migration of the question of a title the patron had before (W2-29).
+const PREVIOUS_LOAN_VERSION: i64 = 400;
+/// The migration of the other catalogs (W4-11).
+const ELSEWHERE_VERSION: i64 = 401;
 /// The migration of the numbers of the receipts.
-const RECEIPT_NUMBERS_VERSION: i64 = 400;
+const RECEIPT_NUMBERS_VERSION: i64 = 402;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2345,6 +2354,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         POPULAR_VERSION => crate::popular::add_choice(connection)?,
         NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
         FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
+        ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {
@@ -2375,6 +2385,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         ON_SITE_USE_VERSION => crate::circulation_settings::add_on_site_use_columns(connection)?,
         YOUNGER_THAN_AUDIENCE_VERSION => {
             crate::circulation_settings::add_younger_than_audience_column(connection)?;
+        }
+        PREVIOUS_LOAN_VERSION => {
+            crate::circulation_settings::add_previous_loan_columns(connection)?;
         }
         _ => {}
     }

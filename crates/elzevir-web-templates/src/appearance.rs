@@ -39,6 +39,8 @@ pub struct StaffAppearance<'a> {
     pub discovery: DiscoveryGroup,
     /// The ways to the full text (docs/specs/opac/full-text.md, item 10).
     pub full_text: FullTextGroup,
+    /// The other catalogs a record may lead to (docs/specs/opac/title-elsewhere.md, item 5).
+    pub elsewhere: Vec<ContentChoice>,
     /// The version the form edits.
     pub row_version: i64,
     /// What the last change did, as shown.

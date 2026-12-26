@@ -2041,7 +2041,30 @@ fn migration_398_gives_the_cash_register_to_who_took_the_money_and_runs_again() 
 }
 
 #[test]
-fn migration_400_keeps_the_receipts_as_they_are_and_runs_again() {
+fn the_migration_of_the_other_catalogs_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (ELSEWHERE_VERSION - 1, ELSEWHERE_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> String {
+        connection
+            .query_row("SELECT elsewhere FROM appearance WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    };
+    let start = elzevir_domain::elsewhere::Place::START;
+    assert_eq!(crate::elsewhere::read(&kept(&connection)), start);
+    connection
+        .execute("UPDATE appearance SET elsewhere = ''", [])
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(kept(&connection), "");
+}
+
+#[test]
+fn migration_402_keeps_the_receipts_as_they_are_and_runs_again() {
     let before = RECEIPT_NUMBERS_VERSION - 1;
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

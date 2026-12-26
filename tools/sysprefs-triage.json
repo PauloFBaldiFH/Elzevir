@@ -697,14 +697,12 @@
       "nota": "`circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CheckPrevCheckout": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.ask_previous_loan` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, items 23g to 23i), set under Administration. Asked only of patrons who keep a reading history, in place of the exceptions by Item type, category and patron."
     },
     "CheckPrevCheckoutDelay": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.previous_loan_days` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, items 23g to 23i), set under Administration."
     },
     "ChildNeedsGuarantor": {
       "destino": "regra",
@@ -2244,9 +2242,8 @@
       "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "OPACDetailQRCode": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The page of a record has a short address of its own. The code that takes it to a telephone comes with the ready reference, among the ways to carry a record away."
+      "destino": "fixo",
+      "nota": "Always on: the page \"Cite\" of every record has the code of its address (docs/specs/catalog/citation-and-interchange.md, item 19). Elzevir draws it, and nothing is asked of another site."
     },
     "OPACdidyoumean": {
       "destino": "interface",
@@ -2388,9 +2385,8 @@
       "nota": "Whether search engines may show the OPAC is chosen on the page Appearance (docs/specs/opac/found-by-search-engines.md, items 10 to 12). The switch brings a text that the library wrote; Koha's own, which hides every catalog, brings nothing (item 19)."
     },
     "OPACMySummaryHTML": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML."
+      "destino": "interface",
+      "nota": "HTML of links beside each loan of the account. Each title there leads to its record, which has \"Search elsewhere\" with the places chosen on the page Appearance (docs/specs/opac/title-elsewhere.md, items 1 and 5, and section 3)."
     },
     "OpacNewsLibrarySelect": {
       "destino": "planejada",
@@ -2497,9 +2493,8 @@
       "nota": "Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record."
     },
     "OPACSearchForTitleIn": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML."
+      "destino": "interface",
+      "nota": "The other catalogs a record leads to are chosen from a list on the page Appearance (docs/specs/opac/title-elsewhere.md, item 5), and the library writes no HTML. The switch brings the places of the list that Koha's links had, and counts the others in its report (items 7 and 8)."
     },
     "OpacSeparateHoldings": {
       "destino": "interface",

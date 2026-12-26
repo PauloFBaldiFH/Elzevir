@@ -107,6 +107,7 @@ pub fn situation(facts: &SituationFacts, settings: &SituationSettings) -> Vec<Si
             held_for_another: None,
             title_on_loan: false,
             younger_than: None,
+            previous_loan: None,
         },
         &settings.checkout,
     );

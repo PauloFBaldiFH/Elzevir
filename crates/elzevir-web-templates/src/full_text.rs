@@ -33,3 +33,12 @@ pub struct ResolverLink {
     /// Its words.
     pub label: String,
 }
+
+/// A link that looks for the title of a record in another catalog
+/// (docs/specs/opac/title-elsewhere.md, item 1).
+pub struct ElsewhereLink {
+    /// The name of the place.
+    pub name: &'static str,
+    /// Where it goes.
+    pub address: String,
+}

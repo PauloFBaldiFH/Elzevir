@@ -377,6 +377,7 @@ mod suspension_reason;
 mod system_health;
 mod system_map;
 mod tasks;
+mod title_elsewhere;
 mod title_holds;
 mod titles_to_catalog;
 mod trail_lines;
@@ -792,6 +793,8 @@ struct Shared {
     shelves: OnceLock<Arc<dyn elzevir_app::next_shelf::PublicShelves>>,
     /// The ways to the full text (docs/specs/opac/full-text.md).
     full_text: std::sync::RwLock<Arc<elzevir_app::full_text::FullText>>,
+    /// The other catalogs a record leads to (docs/specs/opac/title-elsewhere.md).
+    elsewhere: std::sync::RwLock<Arc<[elzevir_domain::elsewhere::Place]>>,
     /// The mistakes the public reports in the records, when they are connected.
     record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
@@ -845,6 +848,7 @@ impl Shared {
             popular: OnceLock::new(),
             shelves: OnceLock::new(),
             full_text: std::sync::RwLock::default(),
+            elsewhere: std::sync::RwLock::default(),
             record_reports: OnceLock::new(),
             config,
         }
@@ -2626,6 +2630,7 @@ fn content_routes() -> Router<AppState> {
         .merge(popular::routes())
         .merge(next_shelf::routes())
         .merge(full_text::routes())
+        .merge(title_elsewhere::routes())
         .merge(search_feed::routes())
         .merge(cite_page::routes())
         .route(

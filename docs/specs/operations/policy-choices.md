@@ -1179,16 +1179,30 @@
     `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
     off), empty at first and with the module too. The switch from Koha saves it.
     Its effect is in [cash register](../circulation/cash-register.md), item 34.
-89. **How receipts are numbered, in the group "Debt and fines"** (evolution
-    roadmap item `W7-02`). Migration 400 adds
+89. **The question of a title the patron already borrowed, in the group "Desk
+    blocks and exceptions"** (evolution roadmap item `W2-29`). Migration 400
+    adds `circulation.desk_blocks.ask_previous_loan` (Koha: `CheckPrevCheckout`,
+    `hardno`), empty at first: no, or yes of the patrons who keep a reading
+    history. It has no key in the file. The switch from Koha brings `hardyes`
+    and `softyes` as yes and `hardno` as no; `softno` stays in the report for
+    the library to choose. Its effect is in
+    [checkout](../circulation/checkout.md), items 23g to 23i, and it is a row of
+    the [block matrix](../circulation/desk-exceptions.md).
+90. **How far back that question looks, in the same group** (evolution roadmap
+    item `W2-29`). Migration 400 also adds
+    `circulation.desk_blocks.previous_loan_days` (Koha:
+    `CheckPrevCheckoutDelay`, 0), empty at first, with no key in the file; the
+    switch from Koha saves it. 0 looks at the whole history kept.
+91. **How receipts are numbered, in the group "Debt and fines"** (evolution
+    roadmap item `W7-02`). Migration 402 adds
     `circulation.debt.receipt_numbering` (Koha: `AutoCreditNumber`), with the
     four ways of [receipts](../circulation/receipts.md), item 7. Koha's empty
     preference is the first one, by the line of the account.
-90. **Which credits take a number.** Migration 400 also adds
+92. **Which credits take a number.** Migration 402 also adds
     `circulation.debt.numbered_credits`, a set of the thirteen credit types,
     with payments alone at first. Koha has no preference for it: the switch
     reads the mark of each type (receipts, items 8 and 12).
-91. **The receipt printed by itself after a payment.** Migration 400 also adds
+93. **The receipt printed by itself after a payment.** Migration 402 also adds
     `circulation.debt.open_receipt_after_payment` (Koha:
     `FinePaymentAutoPopup`, off). Its effect is in receipts, item 13.
 

@@ -16,6 +16,17 @@ pub struct CitedReference {
     pub after: String,
 }
 
+/// The address of a record as a QR code
+/// (docs/specs/catalog/citation-and-interchange.md, item 19).
+pub struct AddressCode {
+    /// Modules on each side, the quiet zone included.
+    pub side: u32,
+    /// The dark modules, as the path of an SVG with one unit for each.
+    pub path: String,
+    /// The address it says.
+    pub address: String,
+}
+
 /// The page with the reference of a record, or with those of a list.
 #[derive(Template)]
 #[template(path = "opac_cite.html")]
@@ -31,6 +42,8 @@ pub struct OpacCite<'a> {
     pub list: Option<String>,
     /// The references, in the order shown.
     pub references: Vec<CitedReference>,
+    /// The code that takes the record to a telephone.
+    pub code: Option<AddressCode>,
     /// How many titles of the list have no reference.
     pub left_out: usize,
 }

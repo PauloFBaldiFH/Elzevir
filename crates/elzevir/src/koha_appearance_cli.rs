@@ -109,6 +109,16 @@ fn set_public_pages(store: &ElzevirStore, koha: &KohaPublicPages) -> Result<(), 
             },
         )?;
     }
+    if let Some(places) = koha.elsewhere.clone() {
+        let row_version = row_version(store)?;
+        save(
+            store,
+            AppearanceCommand::Elsewhere {
+                places,
+                row_version,
+            },
+        )?;
+    }
     if let Some(full_text) = koha.full_text.clone() {
         let row_version = row_version(store)?;
         save(
