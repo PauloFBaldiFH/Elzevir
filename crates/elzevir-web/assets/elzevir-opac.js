@@ -540,6 +540,7 @@ document.addEventListener("elzevir:navigate", bindResultsWalk);
 // are never sent: the library does not learn what anybody searched for.
 const SEARCHES = "elzevir-searches";
 const MOST_SEARCHES = 50;
+const ON_ACCOUNT = "elzevir-searches-on-account";
 const otherTabs = "BroadcastChannel" in window ? new BroadcastChannel(SEARCHES) : null;
 
 // Only addresses of a search of this OPAC, whatever the storage holds.
@@ -559,9 +560,13 @@ function keepSearches(searches) {
   } catch { /* Without storage there is no list. */ }
 }
 
+function onAccount() {
+  try { return sessionStorage.getItem(ON_ACCOUNT) !== null; } catch { return false; }
+}
+
 function forgetVisit() {
   keepSearches([]);
-  try { sessionStorage.removeItem(WALK); } catch { /* Nothing was kept either. */ }
+  try { sessionStorage.removeItem(WALK); sessionStorage.removeItem(ON_ACCOUNT); } catch { /* Nothing was kept either. */ }
   // Neither is the search still on this page kept again.
   delete document.getElementById("results")?.dataset.ownSearch;
   bindOwnSearches();
@@ -569,8 +574,16 @@ function forgetVisit() {
 
 // The search on the page goes to the top of the list, once whatever its pages.
 function keepOwnSearch() {
-  const { ownSearch: said, ownAddress: address, ownFound: found } = document.getElementById("results")?.dataset ?? {};
+  const shown = document.getElementById("results")?.dataset ?? {};
+  const { ownSearch: said, ownAddress: address, ownFound: found, ownToken: csrf } = shown;
   if (!said || !address) return;
+  // A patron who asked for it has them on the account, and the link leads there in this visit.
+  if (csrf) {
+    navigator.sendBeacon("/my-searches/keep", new URLSearchParams({ csrf, address, said, found: shown.ownTotal }));
+    delete shown.ownSearch;
+    try { sessionStorage.setItem(ON_ACCOUNT, "1"); } catch { /* The Privacy page leads there too. */ }
+    return;
+  }
   const others = readSearches().filter((search) => search.address !== address);
   keepSearches([{ said, address, found }, ...others].slice(0, MOST_SEARCHES));
 }
@@ -592,6 +605,8 @@ function drawOwnSearches(root) {
   list.hidden = searches.length === 0;
   root.querySelector("[data-forget-all]").hidden = searches.length === 0;
   root.querySelector("[data-own-searches-none]").hidden = searches.length > 0;
+  // Beside the searches of the account, an empty list of the visit says nothing.
+  if ("hideEmpty" in root.dataset) root.hidden = searches.length === 0;
 }
 
 function bindOwnSearches() {
@@ -603,7 +618,7 @@ function bindOwnSearches() {
     return;
   }
   keepOwnSearch();
-  link.hidden = readSearches().length === 0;
+  link.hidden = readSearches().length === 0 && !onAccount();
   const root = document.querySelector("[data-own-searches-list]");
   if (root) drawOwnSearches(root);
 }
@@ -626,7 +641,7 @@ document.addEventListener("click", (event) => {
   bindOwnSearches();
   // The focus goes to the line that took the place, or to the text of the empty list.
   const left = root.querySelectorAll("[data-forget]");
-  (left[Math.min(at, left.length - 1)] ?? root.querySelector("[data-own-searches-none]")).focus();
+  (left[Math.min(at, left.length - 1)] ?? (root.hidden ? document.querySelector("h1") : root.querySelector("[data-own-searches-none]"))).focus();
 });
 
 // Whoever signs in or out may be somebody else: the visit ends, in every tab.

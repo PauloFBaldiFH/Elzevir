@@ -48,6 +48,7 @@ mod desk_exceptions;
 mod desk_statuses;
 mod joint_catalog;
 mod kept_numbers;
+mod kept_searches;
 mod koha_authorities;
 pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,

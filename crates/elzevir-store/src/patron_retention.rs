@@ -67,6 +67,9 @@ pub(crate) fn apply(
     crate::offline::forget_identities(connection, today).map_err(StoreError::from)?;
     applied.report_results = crate::reports::library::kept::purge(connection, policy, today)
         .map_err(StoreError::from)?;
+    // The searches of the accounts, whatever period the library set
+    // (docs/specs/opac/own-searches.md, item 11).
+    crate::kept_searches::purge(connection, today).map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten
         // characters compare as dates.

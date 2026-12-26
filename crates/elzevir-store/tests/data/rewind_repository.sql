@@ -1,3 +1,6 @@
+-- Undo migration 432 (the searches patrons keep on their accounts).
+DROP TABLE patron_searches;
+DROP TABLE patron_search_keepers;
 -- Undo migration 431 (where who enrols on the OPAC waits, and the branches they choose).
 DROP INDEX patron_categories_registration;
 ALTER TABLE patron_categories DROP COLUMN registration_waits;

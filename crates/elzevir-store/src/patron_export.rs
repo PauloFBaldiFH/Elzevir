@@ -267,6 +267,16 @@ const LISTS: &[(&str, &str)] = &[
         "SELECT accepted, answered_at, policy_url, closed_at FROM patron_policy_answers
          WHERE patron_id = ?1",
     ),
+    // That they asked to keep their searches, and the searches (own-searches.md, item 15).
+    (
+        "kept_searches_since",
+        "SELECT since FROM patron_search_keepers WHERE patron_id = ?1",
+    ),
+    (
+        "kept_searches",
+        "SELECT address, said, found, made_at FROM patron_searches WHERE keeper_id = ?1
+         ORDER BY made_at DESC, address",
+    ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
     (

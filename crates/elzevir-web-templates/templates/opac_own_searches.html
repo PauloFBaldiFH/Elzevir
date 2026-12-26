@@ -1,15 +1,42 @@
-{# docs/specs/opac/own-searches.md, items 5 and 6. The script writes the searches here: the server never has them. #}
+{# docs/specs/opac/own-searches.md, items 5, 6, 9 and 12. The script writes the searches of the visit here: the server never has them. A patron who asked for it sees those of the account too. #}
 {% extends "base.html" %}
 {% block title %}{{ t.get("own-searches-title") }}{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<h1>{{ t.get("own-searches-title") }}</h1>
-<p class="muted">{{ t.get("own-searches-where") }}</p>
-<noscript><p>{{ t.get("own-searches-script") }}</p></noscript>
-<div data-own-searches-list>
+<h1 tabindex="-1">{{ t.get("own-searches-title") }}</h1>
+{% if let Some(account) = account %}{% if let Some(done) = account.done %}<p class="codes-alert codes-saved" role="status">{{ t.get(done) }}</p>{% endif %}
+{% if let Some(kept) = account.kept %}
+<section aria-labelledby="kept-searches-title">
+  <h2 id="kept-searches-title">{{ t.get("kept-searches-title") }}</h2>
+  <p class="muted">{{ account.how_long }}</p>
+  {% if !account.offered %}<p>{{ t.get("kept-searches-closed") }}</p>{% endif %}
+  {% if kept.is_empty() %}<p>{{ t.get("kept-searches-none") }}</p>{% else %}
+  <ol class="own-searches">
+    {% for search in kept %}<li><a href="{{ search.address }}">{{ search.said }}</a> <span class="muted">{{ search.found }}</span>
+      <form method="post" action="/my-searches/forget"><input type="hidden" name="csrf" value="{{ account.csrf }}"><button type="submit" class="quiet" name="address" value="{{ search.address }}" aria-label="{{ t.get_with("own-searches-forget-one", "search", search.said) }}">{{ t.get("own-searches-forget") }}</button></form></li>{% endfor %}
+  </ol>
+  <form method="post" action="/my-searches/forget"><input type="hidden" name="csrf" value="{{ account.csrf }}"><button type="submit">{{ t.get("own-searches-forget-all") }}</button></form>{% endif %}
+  <form method="post" action="/my-searches/account"><input type="hidden" name="csrf" value="{{ account.csrf }}"><button type="submit" name="keep" value="no" aria-describedby="kept-searches-stop">{{ t.get("kept-searches-stop") }}</button>
+    <p class="muted" id="kept-searches-stop">{{ t.get("kept-searches-stop-hint") }}</p></form>
+</section>
+{% endif %}{% endif %}
+{% if t.own_searches() %}{% let keeps = account_keeps() %}
+<section data-own-searches-list{% if keeps %} data-hide-empty hidden{% endif %}>
+  {% if keeps %}<h2>{{ t.get("own-searches-visit") }}</h2>{% endif %}
+  <p class="muted">{{ t.get("own-searches-where") }}</p>
+  {% if !keeps %}<noscript><p>{{ t.get("own-searches-script") }}</p></noscript>{% endif %}
   <p data-own-searches-none hidden tabindex="-1">{{ t.get("own-searches-none") }}</p>
   <ol class="own-searches" hidden></ol>
   <template><li><a></a> <span class="muted" data-found></span> <button type="button" class="quiet" data-forget="{{ t.get_with("own-searches-forget-one", "search", "{search}") }}">{{ t.get("own-searches-forget") }}</button></li></template>
   <button type="button" data-forget-all hidden>{{ t.get("own-searches-forget-all") }}</button>
-</div>
+</section>
+{% endif %}
+{% if let Some(account) = account %}{% if account.kept.is_none() %}
+<section aria-labelledby="keep-searches-title">
+  <h2 id="keep-searches-title">{{ t.get("keep-searches-title") }}</h2>
+  <p>{{ t.get("keep-searches-hint") }}</p>
+  <p class="muted">{{ account.how_long }}</p>
+  <form method="post" action="/my-searches/account"><input type="hidden" name="csrf" value="{{ account.csrf }}"><button type="submit" name="keep" value="yes">{{ t.get("keep-searches-start") }}</button></form>
+</section>
+{% endif %}{% endif %}
 {% endblock %}

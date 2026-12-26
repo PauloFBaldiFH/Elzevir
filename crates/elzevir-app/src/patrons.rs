@@ -240,6 +240,9 @@ pub enum PatronCommand {
     /// The patron answers the library's privacy policy
     /// (docs/specs/opac/privacy-policy-consent.md, item 4).
     AnswerPolicy(crate::policy_answers::PolicyAnswer),
+    /// What the patron does with the searches of their account
+    /// (docs/specs/opac/own-searches.md, section 1a).
+    KeptSearches(crate::kept_searches::KeptSearchCommand),
     /// The daily run closes the account of a patron who did not change their mind
     /// (docs/specs/opac/privacy-policy-consent.md, item 15).
     CloseAccount(crate::account_closing::CloseAccount),
@@ -617,6 +620,8 @@ pub enum PatronOutput {
     Erasure(crate::patron_erasure::ErasureOutput),
     /// The answer to the privacy policy is kept; `false` when it was the same as before.
     PolicyAnswered(bool),
+    /// The searches of the patron's account changed.
+    KeptSearchesChanged(PatronId),
     /// The account was closed.
     AccountClosed(crate::account_closing::AccountClosed),
     /// What one slice of a batch did.

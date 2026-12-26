@@ -2,6 +2,8 @@
 //! The library's privacy policy and the patron's answer to it, on the OPAC and through the
 //! API (docs/specs/opac/privacy-policy-consent.md).
 
+use std::sync::Arc;
+
 use axum::Form;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, Method, StatusCode};
@@ -20,6 +22,15 @@ use crate::security::tokens_match;
 use crate::session::Live;
 use crate::{AppState, render};
 
+/// Where what a patron agreed to is kept, beyond what the library does by itself.
+#[derive(Clone, Default)]
+pub(crate) struct ConsentPorts {
+    /// The answers to the library's privacy policy.
+    pub(crate) policy: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
+    /// The searches kept on the accounts (docs/specs/opac/own-searches.md, section 1a).
+    pub(crate) searches: Option<Arc<dyn elzevir_app::kept_searches::KeptSearches>>,
+}
+
 /// Where the patron answers.
 pub(crate) const PAGE: &str = "/conta/politica";
 
@@ -37,7 +48,7 @@ async fn asked(
 ) -> Result<Option<(String, PolicyStanding)>, Response> {
     let (Some(url), Some(answers)) = (
         state.inner.config.policy_url.clone(),
-        state.policy_answers.clone(),
+        state.consents.policy.clone(),
     ) else {
         return Ok(None);
     };
@@ -53,7 +64,7 @@ async fn asked(
 pub(crate) async fn asked_of_new_patrons(state: &AppState) -> Result<Option<String>, Response> {
     let (Some(url), Some(answers)) = (
         state.inner.config.policy_url.clone(),
-        state.policy_answers.clone(),
+        state.consents.policy.clone(),
     ) else {
         return Ok(None);
     };
@@ -275,7 +286,7 @@ async fn answer(
             return response;
         }
     };
-    let Some(answers) = state.policy_answers.clone() else {
+    let Some(answers) = state.consents.policy.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let answer = PolicyAnswer {
