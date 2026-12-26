@@ -72,6 +72,7 @@ impl RehearsedRenewal {
             at: at.clone(),
             by_patron: None,
             as_shown: Some(shown.clone()),
+            self_check: false,
         })
     }
 }

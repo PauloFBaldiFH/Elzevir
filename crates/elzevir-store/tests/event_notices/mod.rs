@@ -58,6 +58,7 @@ impl Library {
             at: at(DAY),
             by_patron,
             as_shown: None,
+            self_check: false,
         }))
         .is_ok()
     }

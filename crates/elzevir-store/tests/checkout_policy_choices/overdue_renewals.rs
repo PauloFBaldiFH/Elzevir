@@ -62,6 +62,7 @@ fn renew_as(
         at: format!("{AT}[America/Sao_Paulo]").parse().unwrap(),
         by_patron: None,
         as_shown: None,
+        self_check: false,
     }));
     match library.store.submit_as(actor, command).unwrap().wait() {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),

@@ -85,6 +85,7 @@ impl Library {
             at,
             by_patron: None,
             as_shown: None,
+            self_check: false,
         }));
         match submit(&self.store, command) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => done,

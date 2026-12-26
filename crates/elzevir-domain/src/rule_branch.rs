@@ -27,6 +27,25 @@ pub enum ItemBranch {
     Holding,
 }
 
+impl ItemBranch {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Home => "homebranch",
+            Self::Holding => "holdingbranch",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::Home, Self::Holding]
+            .into_iter()
+            .find(|branch| branch.koha_name() == name)
+    }
+}
+
 impl ItemPlaces {
     /// The branch that stands for the Item.
     #[must_use]
@@ -49,6 +68,26 @@ pub enum LoanRules {
     Patron,
     /// Those of the branch of the desk (Koha: `PickupLibrary`).
     Desk,
+}
+
+impl LoanRules {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Item => "ItemHomeLibrary",
+            Self::Patron => "PatronLibrary",
+            Self::Desk => "PickupLibrary",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::Item, Self::Patron, Self::Desk]
+            .into_iter()
+            .find(|rules| rules.koha_name() == name)
+    }
 }
 
 /// Whose rules decide a hold (Koha: `ReservesControlBranch`).
@@ -241,6 +280,54 @@ impl RenewalCounted {
             Self::Patron => Some(patron),
             Self::Loan => Some(lent_at),
             Self::Account => account,
+        }
+    }
+}
+
+/// The network's two choices about loans, as one: whose rules decide, and which branch
+/// stands for an Item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LoanBranches {
+    /// Whose rules decide.
+    pub rules: LoanRules,
+    /// Which branch stands for the Item.
+    pub item: ItemBranch,
+}
+
+impl LoanBranches {
+    /// [`LoanRules::now`].
+    #[must_use]
+    pub const fn now(self, at: &Places) -> BranchId {
+        self.rules.now(self.item, at)
+    }
+
+    /// [`LoanRules::of_loan`].
+    #[must_use]
+    pub const fn of_loan(self, loan: &LoanPlaces) -> BranchId {
+        self.rules
+            .of_loan(self.item, loan.item, loan.patron, loan.lent_at)
+    }
+}
+
+/// The branches of a loan in progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoanPlaces {
+    /// The Item's.
+    pub item: ItemPlaces,
+    /// The patron's.
+    pub patron: BranchId,
+    /// The one that lent the Item.
+    pub lent_at: BranchId,
+}
+
+impl LoanPlaces {
+    /// The places of what is about to happen to the loan at `desk`.
+    #[must_use]
+    pub const fn at(&self, desk: Option<BranchId>) -> Places {
+        Places {
+            item: self.item,
+            patron: self.patron,
+            desk,
         }
     }
 }

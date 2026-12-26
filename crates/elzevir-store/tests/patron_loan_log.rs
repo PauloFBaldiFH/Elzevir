@@ -229,6 +229,7 @@ impl Library {
             at: day(on),
             by_patron,
             as_shown: None,
+            self_check: false,
         }));
     }
 

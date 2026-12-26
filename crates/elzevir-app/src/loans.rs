@@ -309,9 +309,10 @@ pub struct RenewRequest {
     pub exception: Option<crate::desk_exceptions::DeskException>,
     /// The branch the renewal was made at: the session's active branch at a staff desk
     /// or the terminal's (Koha: the `branch` of `AddRenewal`, which its statistics keep). It
-    /// records where the renewal happened and gives the discount of its fee
-    /// (docs/specs/circulation/rental-fees.md, item 3): the other rules stay those of the
-    /// Item's holding branch. `None` on the OPAC and in the API.
+    /// records where the renewal happened, gives the discount of its fee
+    /// (docs/specs/circulation/rental-fees.md, item 3) and, when the network chose the
+    /// rules of the desk, supplies them (docs/specs/circulation/branch-rules.md, item 3).
+    /// `None` on the OPAC and in the API.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub desk: Option<BranchId>,
     /// When, in the library's time zone.
@@ -325,6 +326,9 @@ pub struct RenewRequest {
     /// directly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub as_shown: Option<crate::renewal_rehearsal::ShownRenewal>,
+    /// Whether a self-check machine asks for it, at the branch in `desk` (item 6c there).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_check: bool,
 }
 
 /// Who renewed a loan (docs/specs/circulation/renewal.md, item 6c).
@@ -666,12 +670,17 @@ pub trait LoanDesk: Send + Sync {
         now: &Zoned,
     ) -> Result<Option<RecentLoan>, CirculationDeskError>;
 
-    /// The patron's loans, the first due first.
+    /// The patron's loans, the first due first, with the renewals each one has left: at the
+    /// `desk`, or in the portal without one.
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError>;
+    fn loans(
+        &self,
+        patron: PatronId,
+        desk: Option<BranchId>,
+    ) -> Result<Vec<PatronLoan>, CirculationDeskError>;
 
     /// The same loans with what renewing each one would cost, while it has a renewal left:
     /// at the `desk`, or in the portal without one.
@@ -685,7 +694,7 @@ pub trait LoanDesk: Send + Sync {
         desk: Option<BranchId>,
         now: &Zoned,
     ) -> Result<Vec<PatronLoan>, CirculationDeskError> {
-        let mut loans = self.loans(patron)?;
+        let mut loans = self.loans(patron, desk)?;
         for (item, fee) in self.renewal_fees(patron, desk, now)? {
             for loan in &mut loans {
                 if loan.item == item && loan.renewals_left > 0 {
@@ -1025,12 +1034,18 @@ pub trait LoanDesk: Send + Sync {
         request: &CheckoutRequest,
     ) -> Result<(), CirculationDeskError>;
 
-    /// Whether the desk would renew the loan of the Item at `now`, writing nothing.
+    /// Whether the desk of the branch `desk` would renew the loan of the Item at `now`, writing
+    /// nothing.
     ///
     /// # Errors
     ///
     /// [`CirculationDeskError::Refused`] with the refusal it would give, or why storage failed.
-    fn would_renew(&self, item: ItemId, now: &Zoned) -> Result<(), CirculationDeskError>;
+    fn would_renew(
+        &self,
+        item: ItemId,
+        desk: BranchId,
+        now: &Zoned,
+    ) -> Result<(), CirculationDeskError>;
 
     /// The patron renews their own loan on the OPAC; no staff member acts
     /// (docs/specs/opac/patron-account.md).
