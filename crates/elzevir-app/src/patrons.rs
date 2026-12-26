@@ -515,7 +515,8 @@ pub struct WaitingPatrons {
 pub struct RetentionApplied {
     /// Whether it ran: it runs once a day, and a later run on the same day does nothing.
     pub ran: bool,
-    /// Returned loans and ended holds that lost their patron.
+    /// Returned loans and ended holds that lost their patron, and names of who returned an
+    /// Item last that went (docs/specs/circulation/lgpd.md, item 58).
     pub history: usize,
     /// Lines of the audit log about ended loans and holds that lost their patron
     /// (docs/specs/circulation/lgpd.md, items 35 to 39).

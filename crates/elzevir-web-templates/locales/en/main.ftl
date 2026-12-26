@@ -3854,6 +3854,10 @@ choice-pull-by-search = network, branch, library, hold, pull, shelf, queue, desi
 choice-pull-by-every_branch = Every branch with a copy
 choice-pull-by-one_branch = One branch for each hold
 choice-pull-by-no-origin = Koha has two pages and no choice between them: the holds to pull, which show a hold at every branch with a copy, and the holds queue, which names one item for each hold.
+choice-pull-shuffled = With one branch pulling for each hold, is the order of the branches shuffled for each title, so that the work spreads? If not, it is the order the network registered.
+choice-pull-shuffled-search = network, branch, library, hold, pull, order, random, shuffle, RandomizeHoldsQueueWeight
+choice-pull-skips-closed = With one branch pulling for each hold, is a branch closed today left out? A hold that only closed branches can send waits until one opens.
+choice-pull-skips-closed-search = network, branch, library, hold, pull, closed, holiday, calendar, HoldsQueueSkipClosed
 choice-pull-not-found = May the list of holds to pull mark as lost an item that is not on the shelf?
 choice-pull-not-found-search = hold, pull, shelf, missing, lost, not found, notify, CanMarkHoldsToPullAsLost
 choice-pull-not-found-do_not_allow = No
@@ -4166,6 +4170,15 @@ choice-preview-patrons-to-accept = { $patrons ->
 }
 choice-unsubscribe-reflection-days = How many days does a patron have to change their mind after not accepting the privacy policy, or after asking to have their data erased? Then their account is closed: the enrolment ends and the holds are cancelled. Zero never closes one.
 choice-unsubscribe-reflection-days-search = privacy, policy, refuse, not accept, erase, days, reflection, close, account, enrolment, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-last-borrowers = How many of the last patrons who returned an item are noted on it, for damage found after the return? Zero notes none. They are noted even when the patron keeps no reading history, and the privacy page of the patron's account says so.
+choice-last-borrowers-search = privacy, last borrower, patron, return, damaged, item, who returned, StoreLastBorrower
+choice-last-borrowers-days = After how many days are those names erased from the item? Zero keeps each one until later returns take its place. An item that is damaged, lost or withdrawn keeps them.
+choice-last-borrowers-days-search = privacy, last borrower, patron, return, erase, anonymize, days, period, AnonymizeLastBorrower, AnonymizeLastBorrowerDays
+choice-preview-last-borrowers = { $names ->
+        [0] No name noted on an item is erased at the next daily run.
+        [one] 1 name noted on an item is erased at the next daily run, for good.
+       *[other] { $names } names noted on items are erased at the next daily run, for good.
+    }
 choice-preview-accounts-to-close = { $accounts ->
     [0] No account would be closed on the next run.
     [one] One account would be closed on the next run, within the hour.
@@ -6401,6 +6414,17 @@ transfer-error-withdrawn = The item is withdrawn, so its loan cannot end.
 transfer-error-none = That transfer is no longer open.
 transfer-error-not-allowed = A transfer limit keeps items of this policy from going between these branches.
 transfer-error-only-every-branch = This library lets only an account that works at every branch send an Item to another branch (Policy choices, Staff and access). Record the return at this branch, or ask someone with such an account to send it.
+pull-order-title = Order of the branches that pull
+pull-order-hint = When one branch pulls for each hold, the pickup branch is asked first, and then one with an item of the pickup branch. The others follow this order: number 1 is asked first. A branch left without a number goes to the end.
+pull-order-place = Place of { $branch }
+pull-order-column-place = Place
+pull-order-column-branch = Branch
+pull-order-save = Save the order
+pull-order-saved = Order saved. It decides from the next choice on; a hold a branch already pulls for stays with that branch.
+pull-order-unused = Today every branch with a copy pulls, so this order decides nothing.
+pull-order-shuffled = Today the order is shuffled for each title, so this one decides nothing.
+pull-order-choices = Policy choices
+pull-order-error-branch = Nothing changed: the list has a branch twice or one that is not registered. Source: the registry of branches. Next: open this page again and set the order.
 transfer-limits-title = Transfer limits
 transfer-limits-hint = For each circulation policy, untick the branches its items may not travel between. With no limits, items go anywhere.
 transfer-limits-policy = Circulation policy
@@ -6636,6 +6660,129 @@ partners-refused-text = Not saved: the field "{ $field }" takes at most { $most 
 partners-refused-email = Not saved: "{ $email }" is not an e-mail address. Correct it or leave the field empty.
 partners-refused-days = Not saved: the days it lends for go from 1 to { $most }. Correct them or leave the field empty.
 partners-refused-repeated = Not saved: the partner library "{ $name }" already has this name or this code. Open it instead, or tell the two apart.
+partners-refused-requests = { $requests ->
+    [one] Not deleted: { $requests } request between libraries names this partner library, and it would lose who was asked. Untick "In use" instead.
+   *[other] Not deleted: { $requests } requests between libraries name this partner library, and they would lose who was asked. Untick "In use" instead.
+}
+ill-title = Requests between libraries
+ill-hint = Books and copies you ask other libraries for, and what they ask you for. Each request waits in one step until somebody takes it to the next.
+ill-new = New request
+ill-new-ours = New request for a patron
+ill-new-theirs = New request from a partner library
+ill-request = Request between libraries
+ill-change = Change the request
+ill-back = See the request
+ill-tabs = Steps
+ill-tab-open = All open
+ill-tab-decide = To decide
+ill-tab-ask = To ask a partner
+ill-tab-answer = Waiting for the partner
+ill-tab-arrival = Waiting to arrive
+ill-tab-supply = To send to a partner
+ill-tab-finished = Finished
+ill-search = Search the requests
+ill-search-hint = By title, author, journal, ISBN, number of the request or card of the patron.
+ill-search-button = Search
+ill-branch = Branch
+ill-branch-all = All branches
+ill-total = { $count ->
+    [one] { $count } request
+   *[other] { $count } requests
+}
+ill-none = There is no request here.
+ill-none-found = No request here has these words. Look in the other steps, finished ones included, or search with fewer words.
+ill-pages = Pages of requests
+ill-what = What was asked for
+ill-asker = Who asked
+ill-asker-hidden = A patron
+ill-asker-elsewhere = A patron of another branch
+ill-asker-forgotten = A patron no longer kept
+ill-partner = Partner library
+ill-partner-asked = Asked of
+ill-asking-partner = Library that asks
+ill-days = Days
+ill-state = State
+ill-asked-on = Asked on
+ill-finished-on = Finished on
+ill-needed-by = Of use until
+ill-needed-by-hint = Leave it empty when there is no hurry. A request with a day comes first in the queue.
+ill-needed-until = Of use until { $day }
+ill-needed-late = Was of use until { $day }
+ill-late = The day until which it was of use has passed. Ask whether it is still wanted before going on.
+ill-forgotten-hint = The patron of this request is no longer kept, so there is nobody to give it to. It can only be cancelled.
+ill-kind = What is asked for
+ill-kind-loan = Loan of a book
+ill-kind-copy = Copy of an article or chapter
+ill-card = Card of the patron
+ill-work-title = Title of the book, article or chapter
+ill-author = Author
+ill-publisher = Publisher
+ill-year = Year
+ill-edition = Edition
+ill-number = ISBN or ISSN
+ill-volume = Volume
+ill-within = For a copy: where the article or chapter is
+ill-container = Journal or book it is in
+ill-issue = Number of the journal
+ill-pages-asked = Pages
+ill-branch-pickup = Branch where the patron picks it up
+ill-branch-answers = Branch that answers the partner
+ill-note = Note for the staff
+ill-note-hint = The patron and the partner library do not see it.
+ill-save = Save
+ill-choose = Choose
+ill-no-partner = No partner library is in use, so none can ask. Add it to the partner libraries first.
+ill-no-branch = The library has no branch your account works at, so nobody could pick this up. Create one in "Branches and policies", under Administration, or ask who manages the staff accounts.
+ill-no-supplier = No partner library in use sends this. Tick what each one sends in the partner libraries, or add one.
+ill-about = Request number { $number } · { $kind }
+ill-state-asked = Waiting for the library to decide
+ill-state-approved = Approved, still to be asked of a partner
+ill-state-to-send = Approved, still to be sent to the partner
+ill-state-sent = Asked, waiting for the answer of the partner
+ill-state-promised = The partner will send it
+ill-state-delivered = Delivered
+ill-state-refused = Refused
+ill-state-cancelled = Cancelled
+ill-steps = What to do now
+ill-do-approve = Approve
+ill-do-refuse = Refuse
+ill-do-ask = Write down that it was asked
+ill-do-accepts = The partner will send it
+ill-do-refuses = The partner cannot
+ill-do-deliver = The copy was delivered
+ill-do-cancel = Cancel the request
+ill-do-reopen = Take it up again
+ill-reference = Number the partner gave it
+ill-reason = Reason
+ill-facts = The request
+ill-asks = Partners already asked
+ill-answer = Answer
+ill-answer-none = None yet
+ill-answer-yes = Will send it, said on { $day }
+ill-answer-no = Cannot, said on { $day }: { $reason }
+ill-comments = Comments
+ill-comment = New comment
+ill-comment-add = Add the comment
+ill-created = Request saved.
+ill-saved = Changes saved.
+ill-commented = Comment added.
+ill-done = Done. Now: { $state }.
+ill-refused-unknown = Not done: this request does not exist.
+ill-refused-stale = Not saved: somebody changed this request after you opened it. The page now shows how it is; compare it with the History and do it again if it still holds.
+ill-refused-now = Not done: "{ $step }" does not fit this request now. It is at: { $state }. The page shows the steps that fit.
+ill-refused-ended = Not saved: this request is finished ({ $state }) and no longer changes. Take it up again first, if the page offers it.
+ill-refused-missing = Not saved: the field "{ $field }" is empty. Fill it in.
+ill-refused-text = Not saved: the field "{ $field }" takes at most { $most } characters of plain text. Shorten it and save again.
+ill-refused-day = Not saved: { $day } has already passed. Choose today or a later day, or leave the field empty.
+ill-refused-no-day = Not saved: the day until which it is of use is not a day of the calendar. Choose it again or leave the field empty.
+ill-refused-patron = Not saved: no patron you can see has this card. Check the number of the card.
+ill-refused-no-patron = Not done: the patron of this request is no longer kept, so there is nobody to give it to. Cancel the request.
+ill-refused-partner = Not done: this partner library does not exist. Choose one from the list.
+ill-refused-out-of-use = Not done: the partner library "{ $name }" is out of use. Choose another, or put it back in use on its page.
+ill-refused-no-books = Not done: the partner library "{ $name }" does not lend books, as its page says. Choose another, or correct its page.
+ill-refused-no-copies = Not done: the partner library "{ $name }" does not send copies, as its page says. Choose another, or correct its page.
+ill-refused-branch = Not saved: this branch does not exist. Choose one from the list.
+ill-refused-other-branch = Not done: your account does not work at the branch of this request. Ask somebody who works there.
 
 courses-title = Course reserves
 courses-hint = Set books aside for a course. While the period lasts, they follow the loan policy and stand where the course says; afterwards they go back to their own by themselves.
@@ -7291,6 +7438,20 @@ trail-partner-added = Added as { $name }
 trail-partner-changed = Saved as { $name }
 trail-partner-out-of-use = Saved as { $name }, out of use
 trail-partner-deleted = Deleted
+trail-ill-about = Request between libraries { $name }
+trail-ill-gone = Request between libraries number { $number }, which no longer exists
+trail-ill-asked-ours = Asked for by the staff for a patron: { $title }
+trail-ill-asked-theirs = Asked for by a partner library: { $title }
+trail-ill-changed = Changed: { $title }
+trail-ill-approved = Approved
+trail-ill-refused = Refused: { $reason }
+trail-ill-sent = Asked of a partner library: { $partner }
+trail-ill-promised = The partner library said it will send it
+trail-ill-partner-refused = The partner library cannot: { $reason }
+trail-ill-delivered = The copy was delivered
+trail-ill-cancelled = Cancelled: { $reason }
+trail-ill-reopened = Taken up again
+trail-ill-commented = A comment was added
 trail-course-about = Course { $name }
 trail-course-gone = Course number { $number }, which no longer exists
 trail-course-period-about = Period { $name }
@@ -7460,6 +7621,7 @@ trail-catalog-change-registry-no-new-item-place = Location of new items removed
 trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
+trail-circ-set-pull-order = Order of the branches that pull changed
 trail-circ-set-transfer-limits = Transfer limits changed
 trail-circ-set-loss-charge = Charge for lost Items changed
 trail-circ-change-desk-status = Status at the desk changed
@@ -8164,6 +8326,7 @@ opac-privacy-kept-loans = Loans now open
 opac-privacy-kept-loan-notes = Your notes about loans now open
 opac-privacy-kept-notice-loan-notes = Your notes about loans in messages to the library
 opac-privacy-kept-returned-loans = Returned loans linked to you
+opac-privacy-kept-last-borrower-of = Items on which you are noted as one of the last to return them
 opac-privacy-kept-holds = Holds now open
 opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
@@ -8185,6 +8348,7 @@ opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-interlibrary-requests = Books and copies the library asks from other libraries for you
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
 opac-privacy-kept-page-problems = Problems you reported in the pages of the site
 opac-privacy-kept-lists = Lists you keep or that are shared with you
@@ -8205,6 +8369,11 @@ opac-privacy-kept-kept-searches-since = Your choice to keep your searches
 opac-privacy-kept-kept-searches = Searches you asked to keep
 opac-privacy-kept-other = Other records ({ $key })
 opac-privacy-periods-title = For how long
+opac-privacy-last-borrowers = Whoever returned an item last is noted on it, for damage found after the return. This holds even if you keep no reading history. Your name stays until later returns take its place.
+opac-privacy-last-borrowers-days = Whoever returned an item last is noted on it, for damage found after the return. This holds even if you keep no reading history. Your name is erased after { $days ->
+    [one] 1 day
+   *[other] { $days } days
+}, except from an item that is damaged, lost or withdrawn.
 opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
     [one] 1 day
    *[other] { $days } days
@@ -9145,6 +9314,8 @@ item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item
 item-status-call-number = Call number
 item-status-where = At
 item-status-loan = Loan
+item-status-last-borrowers = Last returned by
+item-status-returned-on = returned on { $date }
 item-status-none = None
 item-status-since = since { $date }
 item-status-not-found = No item has the barcode { $barcode }.
@@ -12032,6 +12203,8 @@ staff-permission-course_reserves = Course reserves: keep courses and periods
 staff-permission-course_items_add = Course reserves: set Items aside
 staff-permission-course_items_remove = Course reserves: take Items out
 staff-permission-interlibrary_partners = Interlibrary loan: keep the partner libraries
+staff-permission-interlibrary_view = Interlibrary loan: see the requests
+staff-permission-interlibrary_requests = Interlibrary loan: handle the requests
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -12113,6 +12286,8 @@ staff-permission-about-course_reserves = Opens Courses, in Circulation: names, d
 staff-permission-about-course_items_add = Sets Items aside for a course, and chooses which policy and place they have meanwhile.
 staff-permission-about-course_items_remove = Takes Items out of a course before its last day.
 staff-permission-about-interlibrary_partners = Adds, changes and deletes the libraries outside this one that books are exchanged with.
+staff-permission-about-interlibrary_view = Shows the requests for books and copies between libraries, without changing any. The name of the patron who asked needs a permission of the desk.
+staff-permission-about-interlibrary_requests = Writes, approves, refuses and cancels requests between libraries, and writes down what the partners answer. It includes seeing them.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.
@@ -14268,13 +14443,18 @@ module-cash-off = { $registers ->
 module-cash-open = It cannot be switched off yet. Registers open: { $open }. Counts that wait for a reason: { $waiting }. Close each of them first.
 module-cash-way = See the cash registers
 module-interlibrary-loan = Interlibrary loan
-module-interlibrary-loan-about = Keeps the libraries outside this one that books and copies are exchanged with. The branches of your own library do not need it.
-module-interlibrary-loan-on = Circulation gains the page of the partner libraries, with one permission. Nothing changes for patrons or for any book.
+module-interlibrary-loan-about = Keeps the requests for books and copies between this library and others outside it, and the libraries they are exchanged with. The branches of your own library do not need it.
+module-interlibrary-loan-on = Circulation gains the pages of the requests between libraries and of the partner libraries, with three permissions. Nothing changes for patrons or for any book.
 module-interlibrary-loan-off = { $partners ->
-    [0] The page of the partner libraries leaves Circulation. No library is kept there.
-    [one] The page of the partner libraries leaves Circulation. The { $partners } library kept there is not deleted and comes back with the module.
-   *[other] The page of the partner libraries leaves Circulation. The { $partners } libraries kept there are not deleted and come back with the module.
+    [0] The pages of the requests between libraries and of the partner libraries leave Circulation. No library is kept there.
+    [one] The pages of the requests between libraries and of the partner libraries leave Circulation. The { $partners } library kept there and the finished requests are not deleted, and come back with the module.
+   *[other] The pages of the requests between libraries and of the partner libraries leave Circulation. The { $partners } libraries kept there and the finished requests are not deleted, and come back with the module.
 }
+module-interlibrary-loan-open = { $open ->
+    [one] It cannot be switched off yet: { $open } request between libraries is open, and nobody would see it. Finish or cancel it first.
+   *[other] It cannot be switched off yet: { $open } requests between libraries are open, and nobody would see them. Finish or cancel them first.
+}
+module-interlibrary-loan-way = See the requests
 module-course-reserves = Course reserves
 module-course-reserves-about = Sets books aside for a course: while the period lasts they follow another circulation policy or stand elsewhere, and afterwards they go back by themselves.
 module-course-reserves-on = Circulation gains the page of the courses, with three permissions. Nothing changes for any book until somebody sets it aside for a course.

@@ -15,15 +15,17 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 23] = [
+const MOVED: [&str; 25] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE returned_loans SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE item_last_borrowers SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE ended_holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE interlibrary_requests SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE record_reports SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE page_problems SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",

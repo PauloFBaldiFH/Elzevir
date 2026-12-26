@@ -1682,6 +1682,18 @@ const MIGRATIONS: &[&str] = &[
     // 435: the branch that pulls for each hold (holds-to-pull.md, items 16 to 20); the choice
     // is a column that `circulation_columns::add_pull_by_column` adds when missing.
     include_str!("hold_designations.sql"),
+    // 436: the requests between libraries (circulation/interlibrary-loan.md, section 3).
+    include_str!("interlibrary_requests.sql"),
+    // 437: who returned each Item last (docs/specs/circulation/lgpd.md, items 56 to 60); the
+    // choices are columns added by `circulation_columns::add_last_borrowers_columns`.
+    include_str!("last_borrowers.sql"),
+    // 438: the order in which the branches are asked for the copy of a hold (holds-to-pull.md,
+    // items 21 to 23); its two choices are columns that
+    // `circulation_columns::add_pull_order_columns` adds when missing.
+    "CREATE TABLE IF NOT EXISTS hold_pull_order (
+         branch_id INTEGER PRIMARY KEY REFERENCES branches (id) ON DELETE CASCADE,
+         place INTEGER NOT NULL
+     ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1836,6 +1848,8 @@ const RETURN_BRANCH_VERSION: i64 = 414;
 const LOSS_BRANCH_VERSION: i64 = 420;
 /// The migration of the branch a renewal is counted for (R-03).
 const RENEWAL_BRANCH_VERSION: i64 = 423;
+/// The migration of the order of the branches that pull (R-04).
+const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
 const DESIGNATIONS_VERSION: i64 = 435;
 /// The migration of holds between branches kept apart (R-03).
@@ -2046,6 +2060,9 @@ const COURSE_END_VERSION: i64 = 426;
 /// The migration of the partner libraries (W6-03).
 #[cfg(test)]
 const PARTNERS_VERSION: i64 = 433;
+/// The migration of the requests between libraries (W6-03).
+#[cfg(test)]
+const REQUESTS_VERSION: i64 = 436;
 
 /// The migration that adds the choices of accounts people create themselves.
 const SELF_REGISTRATION_VERSION: i64 = 428;
@@ -2055,6 +2072,9 @@ const REGISTRATION_MARKS_VERSION: i64 = 431;
 
 /// The migration that adds what of a patron the staff see.
 const PATRON_SIGHT_VERSION: i64 = 434;
+
+/// The migration that adds who returned each Item last.
+const LAST_BORROWERS_VERSION: i64 = 437;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2514,6 +2534,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
+        PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
         OTHER_BRANCH_HOLDS_VERSION => {
             crate::circulation_columns::add_other_branch_holds_column(connection)?;
         }
@@ -2571,6 +2592,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PATRON_SIGHT_VERSION {
         crate::circulation_columns::add_patron_sight_columns(connection)?;
+    }
+    if version == LAST_BORROWERS_VERSION {
+        crate::circulation_columns::add_last_borrowers_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

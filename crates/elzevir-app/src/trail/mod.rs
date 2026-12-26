@@ -380,8 +380,8 @@ pub enum What {
     /// What was done to a course, to an offering, or to an Item set aside for one
     /// (docs/specs/circulation/course-reserves.md, item 22).
     Courses(crate::courses::CourseCommand),
-    /// What was done to a partner library (docs/specs/circulation/interlibrary-loan.md, item
-    /// 13).
+    /// What was done to a partner library, or to a request
+    /// (docs/specs/circulation/interlibrary-loan.md, items 13 and 29).
     Interlibrary(crate::interlibrary::InterlibraryCommand),
     /// A row named `name` was added or renamed (a branch, a circulation policy): the
     /// sentence of `kind` with `$name`.

@@ -2014,6 +2014,10 @@ choice-pull-by-search = rede, unidade, biblioteca, reserva, separar, estante, fi
 choice-pull-by-every_branch = Toda unidade que tem exemplar
 choice-pull-by-one_branch = Uma unidade para cada reserva
 choice-pull-by-no-origin = O Koha tem duas páginas e nenhuma escolha entre elas: as reservas a separar, que mostram a reserva em toda unidade com exemplar, e a fila de reservas, que indica um exemplar para cada reserva.
+choice-pull-shuffled = Com uma unidade separando cada reserva, a ordem das unidades é sorteada para cada título, para dividir o trabalho? Se não, vale a ordem que a rede cadastrou.
+choice-pull-shuffled-search = rede, unidade, biblioteca, reserva, separar, ordem, sorteio, aleatório, RandomizeHoldsQueueWeight
+choice-pull-skips-closed = Com uma unidade separando cada reserva, a unidade fechada hoje fica de fora? A reserva que só unidades fechadas podem atender espera até uma delas abrir.
+choice-pull-skips-closed-search = rede, unidade, biblioteca, reserva, separar, fechada, feriado, calendário, HoldsQueueSkipClosed
 choice-pull-not-found = A lista de reservas a separar pode marcar como perdido um exemplar que não está na estante?
 choice-pull-not-found-search = reserva, separar, estante, sumido, perdido, não encontrado, avisar, CanMarkHoldsToPullAsLost
 choice-pull-not-found-do_not_allow = Não
@@ -2327,6 +2331,15 @@ choice-preview-patrons-to-accept = { $patrons ->
 }
 choice-unsubscribe-reflection-days = Quantos dias o leitor tem para voltar atrás depois de não aceitar a política de privacidade, ou de pedir que os seus dados sejam apagados? Passado o prazo, a conta é encerrada: a inscrição termina e as reservas são canceladas. Zero nunca encerra.
 choice-unsubscribe-reflection-days-search = privacidade, política, recusar, não aceitar, apagar, dias, prazo, reflexão, encerrar, conta, inscrição, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-last-borrowers = Quantos dos últimos leitores que devolveram um exemplar ficam anotados nele, para danos descobertos depois da devolução? Zero não anota nenhum. A anotação vale mesmo para quem não guarda histórico de leitura, e a página de privacidade da conta do leitor avisa.
+choice-last-borrowers-search = privacidade, último leitor, devolução, danificado, exemplar, quem devolveu, StoreLastBorrower
+choice-last-borrowers-days = Depois de quantos dias esses nomes são apagados do exemplar? Zero guarda cada um até que devoluções mais novas tomem o lugar. Um exemplar danificado, perdido ou retirado de circulação mantém os nomes.
+choice-last-borrowers-days-search = privacidade, último leitor, devolução, apagar, anonimizar, dias, prazo, AnonymizeLastBorrower, AnonymizeLastBorrowerDays
+choice-preview-last-borrowers = { $names ->
+        [0] Nenhum nome anotado em exemplar será apagado na próxima execução diária.
+        [one] 1 nome anotado em exemplar será apagado na próxima execução diária, de vez.
+       *[other] { $names } nomes anotados em exemplares serão apagados na próxima execução diária, de vez.
+    }
 choice-preview-accounts-to-close = { $accounts ->
     [0] Nenhuma conta seria encerrada na próxima execução.
     [one] Uma conta seria encerrada na próxima execução, em até uma hora.
@@ -4567,6 +4580,17 @@ transfer-error-withdrawn = O exemplar está retirado, então o empréstimo não 
 transfer-error-none = Essa transferência não está mais aberta.
 transfer-error-not-allowed = Um limite de transferência impede que exemplares desta política circulem entre essas bibliotecas.
 transfer-error-only-every-branch = Esta biblioteca só deixa enviar exemplares a outra unidade quem tem uma conta que trabalha em todas as unidades (Escolhas da política, Equipe e acesso). Registre a devolução nesta unidade ou peça o envio a alguém com uma conta assim.
+pull-order-title = Ordem das unidades que separam
+pull-order-hint = Quando uma unidade separa cada reserva, a de retirada é a primeira, e depois aquela onde está um exemplar da unidade de retirada. As outras seguem esta ordem: a de número 1 vem primeiro. A unidade sem número vai para o fim.
+pull-order-place = Lugar de { $branch }
+pull-order-column-place = Lugar
+pull-order-column-branch = Unidade
+pull-order-save = Salvar a ordem
+pull-order-saved = Ordem salva. Ela decide da próxima escolha em diante; a reserva que uma unidade já separa continua com essa unidade.
+pull-order-unused = Hoje toda unidade que tem exemplar separa, e esta ordem não decide nada.
+pull-order-shuffled = Hoje a ordem é sorteada para cada título, e esta não decide nada.
+pull-order-choices = Escolhas de política
+pull-order-error-branch = Nada mudou: a lista tem uma unidade repetida ou que não está cadastrada. Origem: o cadastro de unidades. Próximo passo: abra esta página de novo e defina a ordem.
 transfer-limits-title = Limites de transferência
 transfer-limits-hint = Para cada política de circulação, desmarque as bibliotecas entre as quais os exemplares não podem circular. Sem limites, os exemplares vão a qualquer lugar.
 transfer-limits-policy = Política de circulação
@@ -4802,6 +4826,129 @@ partners-refused-text = Não foi salvo: o campo "{ $field }" aceita no máximo {
 partners-refused-email = Não foi salvo: "{ $email }" não é um endereço de e-mail. Corrija ou deixe o campo vazio.
 partners-refused-days = Não foi salvo: os dias de empréstimo vão de 1 a { $most }. Corrija ou deixe o campo vazio.
 partners-refused-repeated = Não foi salvo: a biblioteca parceira "{ $name }" já tem este nome ou este código. Abra essa, ou diferencie as duas.
+partners-refused-requests = { $requests ->
+    [one] Não foi apagada: { $requests } pedido entre bibliotecas cita esta biblioteca parceira e perderia com quem foi tratado. Em vez disso, desmarque "Em uso".
+   *[other] Não foi apagada: { $requests } pedidos entre bibliotecas citam esta biblioteca parceira e perderiam com quem foram tratados. Em vez disso, desmarque "Em uso".
+}
+ill-title = Pedidos entre bibliotecas
+ill-hint = Livros e cópias que você pede a outras bibliotecas, e o que elas pedem a você. Cada pedido espera numa etapa até alguém levá-lo à seguinte.
+ill-new = Novo pedido
+ill-new-ours = Novo pedido para um leitor
+ill-new-theirs = Novo pedido de uma biblioteca parceira
+ill-request = Pedido entre bibliotecas
+ill-change = Mudar o pedido
+ill-back = Ver o pedido
+ill-tabs = Etapas
+ill-tab-open = Todos em aberto
+ill-tab-decide = Para decidir
+ill-tab-ask = Para pedir a uma parceira
+ill-tab-answer = Esperando a parceira
+ill-tab-arrival = Esperando chegar
+ill-tab-supply = Para mandar a uma parceira
+ill-tab-finished = Encerrados
+ill-search = Buscar nos pedidos
+ill-search-hint = Por título, autor, revista, ISBN, número do pedido ou cartão do leitor.
+ill-search-button = Buscar
+ill-branch = Unidade
+ill-branch-all = Todas as unidades
+ill-total = { $count ->
+    [one] { $count } pedido
+   *[other] { $count } pedidos
+}
+ill-none = Não há pedido aqui.
+ill-none-found = Nenhum pedido daqui tem estas palavras. Olhe nas outras etapas, inclusive nos encerrados, ou busque com menos palavras.
+ill-pages = Páginas dos pedidos
+ill-what = O que foi pedido
+ill-asker = Quem pediu
+ill-asker-hidden = Um leitor
+ill-asker-elsewhere = Um leitor de outra unidade
+ill-asker-forgotten = Um leitor que não está mais guardado
+ill-partner = Biblioteca parceira
+ill-partner-asked = Pedido a
+ill-asking-partner = Biblioteca que pede
+ill-days = Datas
+ill-state = Situação
+ill-asked-on = Pedido em
+ill-finished-on = Encerrado em
+ill-needed-by = Serve até
+ill-needed-by-hint = Deixe vazio quando não há pressa. Um pedido com data vem primeiro na fila.
+ill-needed-until = Serve até { $day }
+ill-needed-late = Servia até { $day }
+ill-late = A data até quando servia já passou. Pergunte se ainda interessa antes de continuar.
+ill-forgotten-hint = O leitor deste pedido não está mais guardado, então não há a quem entregar. Só dá para cancelar.
+ill-kind = O que se pede
+ill-kind-loan = Empréstimo de um livro
+ill-kind-copy = Cópia de um artigo ou capítulo
+ill-card = Cartão do leitor
+ill-work-title = Título do livro, artigo ou capítulo
+ill-author = Autor
+ill-publisher = Editora
+ill-year = Ano
+ill-edition = Edição
+ill-number = ISBN ou ISSN
+ill-volume = Volume
+ill-within = Para uma cópia: onde está o artigo ou capítulo
+ill-container = Revista ou livro em que está
+ill-issue = Número da revista
+ill-pages-asked = Páginas
+ill-branch-pickup = Unidade em que o leitor retira
+ill-branch-answers = Unidade que atende a parceira
+ill-note = Nota para a equipe
+ill-note-hint = O leitor e a biblioteca parceira não a veem.
+ill-save = Salvar
+ill-choose = Escolha
+ill-no-partner = Nenhuma biblioteca parceira está em uso, então nenhuma pode pedir. Cadastre-a primeiro nas bibliotecas parceiras.
+ill-no-branch = A biblioteca não tem unidade em que a sua conta trabalhe, então ninguém poderia retirar isto. Crie uma em "Unidades e políticas", na Administração, ou fale com quem cuida das contas da equipe.
+ill-no-supplier = Nenhuma biblioteca parceira em uso manda isto. Marque o que cada uma manda no cadastro das bibliotecas parceiras, ou cadastre uma.
+ill-about = Pedido número { $number } · { $kind }
+ill-state-asked = Esperando a biblioteca decidir
+ill-state-approved = Aprovado, falta pedir a uma parceira
+ill-state-to-send = Aprovado, falta mandar à parceira
+ill-state-sent = Pedido feito, esperando a resposta da parceira
+ill-state-promised = A parceira vai mandar
+ill-state-delivered = Entregue
+ill-state-refused = Recusado
+ill-state-cancelled = Cancelado
+ill-steps = O que fazer agora
+ill-do-approve = Aprovar
+ill-do-refuse = Recusar
+ill-do-ask = Anotar que foi pedido
+ill-do-accepts = A parceira vai mandar
+ill-do-refuses = A parceira não pode
+ill-do-deliver = A cópia foi entregue
+ill-do-cancel = Cancelar o pedido
+ill-do-reopen = Retomar o pedido
+ill-reference = Número que a parceira deu
+ill-reason = Motivo
+ill-facts = O pedido
+ill-asks = Parceiras já consultadas
+ill-answer = Resposta
+ill-answer-none = Ainda sem resposta
+ill-answer-yes = Vai mandar, disse em { $day }
+ill-answer-no = Não pode, disse em { $day }: { $reason }
+ill-comments = Comentários
+ill-comment = Novo comentário
+ill-comment-add = Acrescentar o comentário
+ill-created = Pedido salvo.
+ill-saved = Mudanças salvas.
+ill-commented = Comentário acrescentado.
+ill-done = Feito. Agora: { $state }.
+ill-refused-unknown = Não foi feito: este pedido não existe.
+ill-refused-stale = Não foi salvo: alguém mudou este pedido depois que você o abriu. A página agora mostra como ele está; compare com o Histórico e faça de novo se ainda valer.
+ill-refused-now = Não foi feito: "{ $step }" não cabe neste pedido agora. Ele está em: { $state }. A página mostra as etapas que cabem.
+ill-refused-ended = Não foi salvo: este pedido está encerrado ({ $state }) e não muda mais. Retome-o primeiro, se a página oferecer.
+ill-refused-missing = Não foi salvo: o campo "{ $field }" está vazio. Preencha.
+ill-refused-text = Não foi salvo: o campo "{ $field }" aceita no máximo { $most } caracteres de texto simples. Encurte e salve de novo.
+ill-refused-day = Não foi salvo: { $day } já passou. Escolha hoje ou um dia depois, ou deixe o campo vazio.
+ill-refused-no-day = Não foi salvo: a data até quando serve não existe no calendário. Escolha de novo ou deixe o campo vazio.
+ill-refused-patron = Não foi salvo: nenhum leitor que você pode ver tem este cartão. Confira o número do cartão.
+ill-refused-no-patron = Não foi feito: o leitor deste pedido não está mais guardado, então não há a quem entregar. Cancele o pedido.
+ill-refused-partner = Não foi feito: esta biblioteca parceira não existe. Escolha uma da lista.
+ill-refused-out-of-use = Não foi feito: a biblioteca parceira "{ $name }" está fora de uso. Escolha outra, ou volte a pôr esta em uso na página dela.
+ill-refused-no-books = Não foi feito: a biblioteca parceira "{ $name }" não empresta livros, segundo a página dela. Escolha outra, ou corrija a página.
+ill-refused-no-copies = Não foi feito: a biblioteca parceira "{ $name }" não manda cópias, segundo a página dela. Escolha outra, ou corrija a página.
+ill-refused-branch = Não foi salvo: esta unidade não existe. Escolha uma da lista.
+ill-refused-other-branch = Não foi feito: a sua conta não trabalha na unidade deste pedido. Peça a alguém que trabalhe lá.
 
 courses-title = Reserva de curso
 courses-hint = Separe livros para um curso ou disciplina. Enquanto o período durar, eles seguem a política de empréstimo e ficam no lugar que o curso diz; depois voltam sozinhos ao que eram.
@@ -5455,6 +5602,20 @@ trail-partner-added = Cadastrada como { $name }
 trail-partner-changed = Salva como { $name }
 trail-partner-out-of-use = Salva como { $name }, fora de uso
 trail-partner-deleted = Apagada
+trail-ill-about = Pedido entre bibliotecas { $name }
+trail-ill-gone = Pedido entre bibliotecas de número { $number }, que não existe mais
+trail-ill-asked-ours = Pedido pela equipe para um leitor: { $title }
+trail-ill-asked-theirs = Pedido por uma biblioteca parceira: { $title }
+trail-ill-changed = Mudado: { $title }
+trail-ill-approved = Aprovado
+trail-ill-refused = Recusado: { $reason }
+trail-ill-sent = Pedido a uma biblioteca parceira: { $partner }
+trail-ill-promised = A biblioteca parceira disse que vai mandar
+trail-ill-partner-refused = A biblioteca parceira não pode: { $reason }
+trail-ill-delivered = A cópia foi entregue
+trail-ill-cancelled = Cancelado: { $reason }
+trail-ill-reopened = Retomado
+trail-ill-commented = Um comentário foi acrescentado
 trail-course-about = Curso { $name }
 trail-course-gone = Curso de número { $number }, que não existe mais
 trail-course-period-about = Período { $name }
@@ -5624,6 +5785,7 @@ trail-catalog-change-registry-no-new-item-place = Localização dos exemplares n
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
+trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
 trail-circ-change-desk-status = Situação ao passar no balcão alterada
@@ -6331,6 +6493,7 @@ opac-privacy-kept-loans = Empréstimos em aberto
 opac-privacy-kept-loan-notes = Suas notas sobre empréstimos em aberto
 opac-privacy-kept-notice-loan-notes = Suas notas sobre empréstimos nas mensagens para a biblioteca
 opac-privacy-kept-returned-loans = Empréstimos devolvidos ligados a você
+opac-privacy-kept-last-borrower-of = Exemplares em que você está anotado entre os últimos que os devolveram
 opac-privacy-kept-holds = Reservas em aberto
 opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
@@ -6352,6 +6515,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-interlibrary-requests = Livros e cópias que a biblioteca pede a outras bibliotecas para você
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-page-problems = Problemas que você avisou nas páginas do site
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -6372,6 +6536,11 @@ opac-privacy-kept-kept-searches-since = Sua escolha de guardar as buscas
 opac-privacy-kept-kept-searches = Buscas que você pediu para guardar
 opac-privacy-kept-other = Outros registros ({ $key })
 opac-privacy-periods-title = Por quanto tempo
+opac-privacy-last-borrowers = Quem devolveu um exemplar por último fica anotado nele, para danos descobertos depois da devolução. Isso vale mesmo que você não guarde histórico de leitura. O seu nome fica até que devoluções mais novas tomem o lugar.
+opac-privacy-last-borrowers-days = Quem devolveu um exemplar por último fica anotado nele, para danos descobertos depois da devolução. Isso vale mesmo que você não guarde histórico de leitura. O seu nome é apagado depois de { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+}, exceto de um exemplar danificado, perdido ou retirado de circulação.
 opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você por { $days ->
     [one] 1 dia
    *[other] { $days } dias
@@ -7462,6 +7631,8 @@ item-status-hint = Marque um exemplar como perdido, danificado ou retirado. Marc
 item-status-call-number = Número de chamada
 item-status-where = Em
 item-status-loan = Empréstimo
+item-status-last-borrowers = Últimos leitores que devolveram
+item-status-returned-on = devolvido em { $date }
 item-status-none = Nenhuma
 item-status-since = desde { $date }
 item-status-not-found = Nenhum exemplar tem o código { $barcode }.
@@ -12026,6 +12197,8 @@ staff-permission-course_reserves = Reserva de curso: cuidar dos cursos e períod
 staff-permission-course_items_add = Reserva de curso: separar exemplares
 staff-permission-course_items_remove = Reserva de curso: tirar exemplares
 staff-permission-interlibrary_partners = Empréstimo entre bibliotecas: cuidar das bibliotecas parceiras
+staff-permission-interlibrary_view = Empréstimo entre bibliotecas: ver os pedidos
+staff-permission-interlibrary_requests = Empréstimo entre bibliotecas: cuidar dos pedidos
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos
@@ -12107,6 +12280,8 @@ staff-permission-about-course_reserves = Abre Cursos, na Circulação: nomes, di
 staff-permission-about-course_items_add = Separa exemplares para um curso e escolhe que política e que lugar eles têm nesse tempo.
 staff-permission-about-course_items_remove = Tira exemplares de um curso antes do último dia.
 staff-permission-about-interlibrary_partners = Cadastra, muda e apaga as bibliotecas de fora com que se trocam livros.
+staff-permission-about-interlibrary_view = Mostra os pedidos de livros e cópias entre bibliotecas, sem mudar nenhum. O nome do leitor que pediu precisa de uma permissão do balcão.
+staff-permission-about-interlibrary_requests = Registra, aprova, recusa e cancela pedidos entre bibliotecas, e anota o que as parceiras respondem. Inclui ver os pedidos.
 staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
 staff-permission-about-news_and_pages = Abre Notícias e páginas: escreve, publica e apaga o que o portal e a interface da equipe mostram.
 staff-permission-about-serial_settings = Abre Frequências de periódicos e Padrões de numeração de periódicos, que todas as assinaturas usam.
@@ -14269,13 +14444,18 @@ module-cash-off = { $registers ->
 module-cash-open = Ainda não dá para desligar. Caixas abertos: { $open }. Contagens que esperam um motivo: { $waiting }. Feche cada um antes.
 module-cash-way = Ver os caixas
 module-interlibrary-loan = Empréstimo entre bibliotecas
-module-interlibrary-loan-about = Guarda as bibliotecas de fora com que se trocam livros e cópias. As unidades da sua própria biblioteca não precisam dele.
-module-interlibrary-loan-on = A Circulação ganha a página das bibliotecas parceiras, com uma permissão. Nada muda para os leitores nem em nenhum livro.
+module-interlibrary-loan-about = Guarda os pedidos de livros e cópias entre esta biblioteca e outras de fora, e as bibliotecas com que se fazem as trocas. As unidades da sua própria biblioteca não precisam dele.
+module-interlibrary-loan-on = A Circulação ganha as páginas dos pedidos entre bibliotecas e das bibliotecas parceiras, com três permissões. Nada muda para os leitores nem em nenhum livro.
 module-interlibrary-loan-off = { $partners ->
-    [0] A página das bibliotecas parceiras sai da Circulação. Nenhuma biblioteca está guardada ali.
-    [one] A página das bibliotecas parceiras sai da Circulação. A { $partners } biblioteca guardada ali não é apagada e volta com o módulo.
-   *[other] A página das bibliotecas parceiras sai da Circulação. As { $partners } bibliotecas guardadas ali não são apagadas e voltam com o módulo.
+    [0] As páginas dos pedidos entre bibliotecas e das bibliotecas parceiras saem da Circulação. Nenhuma biblioteca está guardada ali.
+    [one] As páginas dos pedidos entre bibliotecas e das bibliotecas parceiras saem da Circulação. A { $partners } biblioteca guardada ali e os pedidos encerrados não são apagados e voltam com o módulo.
+   *[other] As páginas dos pedidos entre bibliotecas e das bibliotecas parceiras saem da Circulação. As { $partners } bibliotecas guardadas ali e os pedidos encerrados não são apagados e voltam com o módulo.
 }
+module-interlibrary-loan-open = { $open ->
+    [one] Ainda não dá para desligar: { $open } pedido entre bibliotecas está em aberto, e ninguém o veria. Encerre ou cancele esse pedido antes.
+   *[other] Ainda não dá para desligar: { $open } pedidos entre bibliotecas estão em aberto, e ninguém os veria. Encerre ou cancele cada um antes.
+}
+module-interlibrary-loan-way = Ver os pedidos
 module-course-reserves = Reserva de curso
 module-course-reserves-about = Separa livros para um curso ou disciplina: enquanto o período durar, eles seguem outra política de circulação ou ficam em outro lugar, e depois voltam sozinhos.
 module-course-reserves-on = A Circulação ganha a página dos cursos, com três permissões. Nada muda em nenhum livro até alguém separá-lo para um curso.

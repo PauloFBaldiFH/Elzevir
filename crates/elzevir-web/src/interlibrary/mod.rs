@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Interlibrary loan at the staff side: for now, the partner libraries
-//! (docs/specs/circulation/interlibrary-loan.md, section 2).
+//! Interlibrary loan at the staff side: the partner libraries and the requests
+//! (docs/specs/circulation/interlibrary-loan.md, sections 2 and 3).
 
 use axum::Router;
 use axum::routing::get;
@@ -12,9 +12,14 @@ use crate::AppState;
 use crate::session::ActiveSession;
 
 mod partners;
+mod requests;
+mod words;
 
 /// The list of partners; the others are under it.
 pub(crate) const PARTNERS: &str = "/equipe/circulacao/parceiras";
+
+/// The queue of the requests; the others are under it.
+pub(crate) const REQUESTS: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas";
 
 /// The addresses of the interlibrary loans.
 pub(crate) fn routes() -> Router<AppState> {
@@ -32,6 +37,26 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/circulacao/parceiras/{partner}/historico",
             get(partners::history),
         )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas",
+            get(requests::queue),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/nova",
+            get(requests::new).post(requests::create),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}",
+            get(requests::show).post(requests::act),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar",
+            get(requests::edit).post(requests::change),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
+            get(requests::history),
+        )
 }
 
 /// Whether the operator keeps the partner libraries.
@@ -39,9 +64,23 @@ pub(crate) fn keeps_partners(state: &AppState, session: &ActiveSession) -> bool 
     state.modules.partners().is_some() && session.identity.can(Permission::InterlibraryPartners)
 }
 
-/// What a command did, for the History (item 13).
-pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand) -> String {
+/// Whether the operator handles the requests (item 26).
+pub(crate) fn handles_requests(state: &AppState, session: &ActiveSession) -> bool {
+    state.modules.requests().is_some() && session.identity.can(Permission::InterlibraryRequests)
+}
+
+/// Whether the operator sees them; who handles them does.
+pub(crate) fn sees_requests(state: &AppState, session: &ActiveSession) -> bool {
+    handles_requests(state, session)
+        || (state.modules.requests().is_some()
+            && session.identity.can(Permission::InterlibraryView))
+}
+
+/// What a command did, for the History (items 13 and 29); `asked` is the name of the partner
+/// it asked.
+pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str>) -> String {
     match command {
         InterlibraryCommand::Partner(command) => partners::logged(t, command),
+        InterlibraryCommand::Request(command) => words::logged(t, command, asked),
     }
 }

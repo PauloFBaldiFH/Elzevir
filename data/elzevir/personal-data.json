@@ -59,6 +59,15 @@
       "anonymize": "unlink"
     },
     {
+      "table": "item_last_borrowers",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["id", "item_id", "returned_at"],
+      "export": ["last_borrower_of"],
+      "movement": {"patron_id": "loans"},
+      "anonymize": "delete"
+    },
+    {
       "table": "offline_lines",
       "links": ["patron_id"],
       "personal": ["card"],
@@ -359,6 +368,25 @@
       "export": ["origins"],
       "movement": {},
       "anonymize": "delete"
+    },
+    {
+      "table": "interlibrary_requests",
+      "links": ["patron_id"],
+      "personal": ["note"],
+      "other": ["id", "direction", "kind", "state", "partner_id", "branch_id", "title", "author", "publisher", "year", "edition", "number", "container", "volume", "issue", "pages", "searched", "needed_by", "reference", "reason", "asked_on", "finished_on", "row_version"],
+      "export": ["interlibrary_requests"],
+      "movement": {"patron_id": "requests"},
+      "anonymize": "custom",
+      "why": "Every request loses the patron and the note, here and in the audit log (interlibrary-loan.md, item 28)."
+    },
+    {
+      "table": "interlibrary_comments",
+      "through": "interlibrary_requests",
+      "personal": ["text"],
+      "other": ["id", "request_id", "said_on", "said_by"],
+      "export": ["interlibrary_requests"],
+      "anonymize": "custom",
+      "why": "What the staff wrote on the requests of a person goes with the person (interlibrary-loan.md, item 28)."
     },
     {
       "table": "suggestions",

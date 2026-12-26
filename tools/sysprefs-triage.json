@@ -286,14 +286,12 @@
       "nota": "Only who signed in may suggest (suggestions.md, item 5). Hearing people who are not patrons yet becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "AnonymizeLastBorrower": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group \"Privacy and retention\"."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.last_borrowers_days` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, item 58), set under Administration > Policy choices. The switch and its days are one number, where zero is never."
     },
     "AnonymizeLastBorrowerDays": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group \"Privacy and retention\"."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.last_borrowers_days` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, item 58), set under Administration > Policy choices. The switch and its days are one number, where zero is never."
     },
     "AnonymousPatron": {
       "destino": "plataforma",
@@ -1453,9 +1451,8 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsQueueSkipClosed": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pull_skips_closed` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 23), set under Administration."
     },
     "HoldsSplitQueue": {
       "destino": "interface",
@@ -2952,9 +2949,8 @@
       "nota": "The library writes a note or a news item on the home page with the days it starts and ends (news-and-pages.md), which holds a quote or anything else."
     },
     "RandomizeHoldsQueueWeight": {
-      "destino": "planejada",
-      "item": "R-04",
-      "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pull_shuffled` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 22), set under Administration."
     },
     "RealTimeHoldsQueue": {
       "destino": "interface",
@@ -3447,9 +3443,8 @@
       "nota": "Rotation among branches and the limit of a floating collection answer the same question, where a book should stand, and come in one card, over the transfers of `R-04`."
     },
     "StoreLastBorrower": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "After a return, the item keeps the patron only when the patron keeps the reading history (patrons.md, section 5). A library that needs the last borrower to charge for damage found later chooses for how long, in the group \"Privacy and retention\"."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.last_borrowers` of data/elzevir/policy-choices.json (docs/specs/circulation/lgpd.md, items 56 to 60), set under Administration > Policy choices."
     },
     "StripWhitespaceChars": {
       "destino": "fixo",

@@ -44,13 +44,49 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 14. **The module** `interlibrary_loan` ([modules](../operations/modules.md)) starts off, and with it off none of these addresses answers. Its page says how many partners are kept.
 15. **Personal data.** The contact is a person of another library, by the name and the address the library itself wrote. It appears on the page of the partner and in no export, protocol, or public page.
 
-## 3. What comes next
+## 3. Requests (pull request 2)
+
+16. **A request** is one book or one copy asked across the border of the library, in one of two **directions**: *we ask*, for a patron of ours, or *a partner asks us*. It is of a **kind**: the loan of a book, or a copy of an article or chapter. Neither changes afterwards; a request made in the wrong direction is cancelled.
+17. **What is asked** is what somebody described, and not a record of the catalog: title (required, at most 500 characters), author, publisher, year, edition, and ISBN or ISSN; for a copy also the journal or book it is in, the volume, the number, and the pages. It enters neither the catalog nor its index. Koha keeps the same as free attributes of a name and a value.
+18. **Who asks.** When we ask, a patron, by the card number, and the branch where they pick it up. When a partner asks, the partner, and the branch that answers; it names no person, and none of ours. Both may say until which day it is of use.
+19. **States and steps.** Only these exist, and one that does not fit the state is refused with the state it is in:
+
+    | Step | We ask | A partner asks us |
+    |---|---|---|
+    | Approve | asked → approved | asked → approved |
+    | Refuse, with the reason | asked → refused | asked, approved → refused |
+    | Ask a partner | approved → sent | not there |
+    | The partner will send it | sent → promised | not there |
+    | The partner cannot, with the reason | sent, promised → approved, to ask another | not there |
+    | The copy was delivered (copies only) | sent, promised → delivered | approved → delivered |
+    | Cancel, with the reason | any open → cancelled | any open → cancelled |
+    | Take up again | refused, cancelled → approved | refused, cancelled → asked |
+
+    The arrival of the book, its loan, and its way back come with pull request 3; a book of ours that goes to a partner, with pull request 4. Koha lets a request be marked as completed from almost any state, and deletes one; here nothing that was asked disappears, and a cancelled one says why.
+20. **A request the staff writes for a patron starts approved**, for whoever writes it is who decides. One a partner makes starts as asked. The request of a patron in the portal, in pull request 5, starts as asked too.
+21. **Asking a partner** takes one in use that supplies that kind, and may say the number the partner gave the request. **Each time is kept**, with its day, its answer and the reason, so the page says who was already asked and how long each took. The same partner may be asked again.
+22. **Changing** what was described, the branch, the day and the note is possible while the request is open. The patron, the partner that asks, the direction and the kind stay.
+23. **Comments** are lines the staff adds, each with its day and who wrote it, in any state (Koha: `illcomments`). They are not changed or deleted by hand.
+24. **A partner that has a request, or was asked for one, is not deleted**; the refusal says how many requests, and to put it out of use instead (item 9).
+25. **The queue**, `/equipe/circulacao/emprestimo-entre-bibliotecas`, is ordered by what the staff has to do next, each step with its count: decide; ask a partner; wait for the partner; wait for the book or copy; answer a partner; finished. It starts at all that are open: first those with a day until which they are of use, the nearest first, then the oldest. One whose day has passed says so. It is searched by the words of the title, author, journal and number, by the number of the request, and by the card of the patron, narrowed by branch, and paged by 50. `/nova` has the form, `/{request}` the page with only the steps that fit, and `/{request}/alterar` the change.
+26. **Permissions.** `interlibrary_view` sees the queue and the requests; `interlibrary_requests` handles them, and so sees them too. The migration gives both to who has the back office of circulation, and the switch from Koha to who has `ill`.
+27. **Branches kept apart** ([staff profiles](../operations/staff-profiles.md), items 42b and 42e): an account that works at some branches only sees, and changes, the requests of those, and a patron out of its sight is named by nothing but "a patron of another branch".
+28. **Personal data.** A request says what a person wants to read, so it follows the reading history ([lgpd.md](lgpd.md)):
+    - it is in the export of the patron's data, and moves with the patron in a merge; a record with requests is not deleted as made by mistake;
+    - anonymizing the patron takes them off every request, and takes off its note and comments. An open request stays, without a patron, for somebody to cancel. Koha does the same (`ON DELETE SET NULL`);
+    - after the period the library chose for the reading history, a finished request loses its patron, note and comments, and so does the audit log;
+    - the partner never receives who asked. No page of a request a partner sees exists.
+29. **History.** Each request has its own: who wrote it, each step with its partner and reason, each change, and each comment. It names no patron.
+30. **Switching the module off** with open requests is refused, and says how many, for nobody would see them.
+
+**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. Statuses named by the library, batches, and the cost come with pull requests 5 and 6.
+
+## 4. What comes next
 
 | Pull request | What it brings |
 |---|---|
-| 2 | The request, its states in both directions, and the queue of the staff |
 | 3 | The temporary Item: received, lent up to the partner's date, returned, and sent back |
 | 4 | Lending ours to a partner |
-| 5 | The request in the portal, the notices, and the cost |
-| 6 | The switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
+| 5 | The request in the portal with who may ask and how many, what the library already has, the notices, and the cost |
+| 6 | Batches, statuses named by the library, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |
 | 7 | ISO 18626, the side that asks |

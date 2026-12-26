@@ -371,6 +371,12 @@ fn morning() -> jiff::Zoned {
         .unwrap()
 }
 
+fn branch_command(author: StaffId) -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::CreateBranch {
+        name: format!("Unidade {}", author.0),
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at = morning();
@@ -391,9 +397,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::PrivacyPolicy => privacy_choice(),
         Permission::NoticesPolicy => notice_text_command(),
         Permission::StaffAccounts => profile_command(author),
-        Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
-            name: format!("Unidade {}", author.0),
-        }),
+        Permission::Cataloguing => branch_command(author),
         Permission::FastCataloging => desk_record_command(at.date()),
         Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
             change: LibraryListChange::Delete { list: ListId(1) },
@@ -479,6 +483,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CourseItemsAdd
         | Permission::CourseItemsRemove
         | Permission::InterlibraryPartners
+        | Permission::InterlibraryView
+        | Permission::InterlibraryRequests
         | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }

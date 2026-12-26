@@ -432,11 +432,11 @@ pub(crate) fn close_loan(
     loan: i64,
     end: &LoanEnd<'_>,
 ) -> rusqlite::Result<()> {
-    let ended: (i64, i64, i64) = connection.query_row(
-        "SELECT l.patron_id, p.category_id, l.branch_id
+    let (ended, item): ((i64, i64, i64), i64) = connection.query_row(
+        "SELECT l.patron_id, p.category_id, l.branch_id, l.item_id
          FROM loans l JOIN patrons p ON p.id = l.patron_id WHERE l.id = ?1",
         [loan],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        |row| Ok(((row.get(0)?, row.get(1)?, row.get(2)?), row.get(3)?)),
     )?;
     connection.execute(
         "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
@@ -450,6 +450,7 @@ pub(crate) fn close_loan(
          WHERE l.id = ?1",
         params![loan, end.returned.to_string(), end.branch.0],
     )?;
+    crate::last_borrowers::note(connection, (item, ended.0), end.returned, end.policy)?;
     crate::loan_notes::close(connection, loan)?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [loan])?;
     end_overdue_restriction(connection, ended, end.now, end.policy)

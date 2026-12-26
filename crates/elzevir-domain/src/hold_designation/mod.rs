@@ -9,7 +9,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::catalog::BranchId;
+use crate::catalog::{BranchId, InstanceId};
 use crate::rule_branch::ItemPlaces;
 
 /// A hold in the queue, with what the choice of the branch reads.
@@ -48,6 +48,27 @@ pub enum Reason {
     GoesHome,
     /// It comes first in the order of the network.
     Order,
+}
+
+/// `order` shuffled for `title`: always the same for a title, so that asking again changes
+/// nothing, and spread among the titles, so that the work is too.
+///
+/// Koha: `RandomizeHoldsQueueWeight`, which draws another order each time.
+#[must_use]
+pub fn shuffled_for(order: &[BranchId], title: InstanceId) -> Vec<BranchId> {
+    let mut shuffled = order.to_vec();
+    shuffled.sort_by_key(|branch| {
+        // The finalizer of SplitMix64, of the two numbers together.
+        let mut mixed = title
+            .0
+            .cast_unsigned()
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add(branch.0.cast_unsigned());
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        (mixed ^ (mixed >> 31), *branch)
+    });
+    shuffled
 }
 
 impl Reason {

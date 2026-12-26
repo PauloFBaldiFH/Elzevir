@@ -333,6 +333,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::AccountsToClose { accounts: n } => {
             return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
+        Impact::LastBorrowersToForget { names } => {
+            return t.get_numbers("choice-preview-last-borrowers", &[("names", names)]);
+        }
         Impact::ClaimsToGiveUp { claims: n } => {
             return t.get_numbers("choice-preview-claims-to-give-up", &[("claims", n)]);
         }
@@ -591,6 +594,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
         ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
+        ChoiceKey::PullShuffled => row.pull_shuffled.is_some(),
+        ChoiceKey::PullSkipsClosed => row.pull_skips_closed.is_some(),
         ChoiceKey::PullBy => row.pull_by.is_some(),
         ChoiceKey::HoldOtherBranches => row.hold_other_branches.is_some(),
         ChoiceKey::ReturnRulesOf => row.return_rules_of.is_some(),
@@ -703,6 +708,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::KeptPatronReports => row.kept_patron_reports.is_some(),
         ChoiceKey::KeptReports => row.kept_reports.is_some(),
         ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
+        ChoiceKey::LastBorrowers => row.last_borrowers.is_some(),
+        ChoiceKey::LastBorrowersDays => row.last_borrowers_days.is_some(),
         ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
         ChoiceKey::LoanCountFields => row.loan_count_fields.is_some(),
         ChoiceKey::RenewalBase => row.renewal_base.is_some(),

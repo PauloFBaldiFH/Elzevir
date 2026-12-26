@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The requests between libraries (docs/specs/circulation/interlibrary-loan.md, section 3).
+
+use askama::Template;
+
+use crate::{I18n, Notice};
+
+/// A tab of the queue: what the staff has to do next.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllTab {
+    /// Its address.
+    pub url: String,
+    /// What it is.
+    pub label: String,
+    /// How many wait there.
+    pub count: u64,
+    /// Whether it is the one shown.
+    pub current: bool,
+}
+
+/// Something to choose from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllChoice {
+    /// Its number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether it is chosen.
+    pub selected: bool,
+}
+
+/// A request in the queue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllRow {
+    /// Its page.
+    pub href: String,
+    /// Its number.
+    pub number: i64,
+    /// The title asked for.
+    pub title: String,
+    /// The author.
+    pub author: String,
+    /// Loan or copy, in words.
+    pub kind: String,
+    /// Who asked.
+    pub asker: String,
+    /// The partner that was asked.
+    pub partner: String,
+    /// The branch.
+    pub branch: String,
+    /// The day it was asked.
+    pub asked_on: String,
+    /// Until which day it is of use.
+    pub needed_by: String,
+    /// Whether that day has passed.
+    pub late: bool,
+    /// Where it is, in words.
+    pub state: String,
+}
+
+/// The queue.
+#[derive(Template)]
+#[template(path = "staff_ill_queue.html")]
+pub struct IllQueuePage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What was just done.
+    pub notice: Option<Notice>,
+    /// Whether the person may write a request.
+    pub handles: bool,
+    /// The tabs.
+    pub tabs: Vec<IllTab>,
+    /// The tab shown, as the address says it.
+    pub step: String,
+    /// The words asked for.
+    pub asked: String,
+    /// The branches, to show one alone.
+    pub branches: Vec<IllChoice>,
+    /// How many there are.
+    pub total: String,
+    /// Those of the page.
+    pub rows: Vec<IllRow>,
+    /// Whether words or a branch were asked for.
+    pub filtered: bool,
+    /// The page before.
+    pub previous: Option<String>,
+    /// The page after.
+    pub next: Option<String>,
+}
+
+/// What is typed of a request.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IllTyped {
+    /// Whether it is a copy.
+    pub copy: bool,
+    /// The card number of the patron.
+    pub card: String,
+    /// The title.
+    pub title: String,
+    /// The author.
+    pub author: String,
+    /// The publisher.
+    pub publisher: String,
+    /// The year.
+    pub year: String,
+    /// The edition.
+    pub edition: String,
+    /// The ISBN or ISSN.
+    pub number: String,
+    /// The journal or book it is in.
+    pub container: String,
+    /// The volume.
+    pub volume: String,
+    /// The number of the issue.
+    pub issue: String,
+    /// The pages.
+    pub pages: String,
+    /// Until which day it is of use.
+    pub needed_by: String,
+    /// The note for the staff.
+    pub note: String,
+}
+
+/// The form of a request, new or not.
+#[derive(Template)]
+#[template(path = "staff_ill_form.html")]
+pub struct IllFormPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the form.
+    pub url: String,
+    /// The page to go back to.
+    pub back: String,
+    /// Why it was not saved.
+    pub notice: Option<Notice>,
+    /// The heading.
+    pub heading: String,
+    /// Whether it is a new one, which says who asks and what kind it is.
+    pub is_new: bool,
+    /// Whether a partner asks.
+    pub theirs: bool,
+    /// The version read.
+    pub row_version: i64,
+    /// The form.
+    pub typed: IllTyped,
+    /// The partners that may ask.
+    pub partners: Vec<IllChoice>,
+    /// The branches.
+    pub branches: Vec<IllChoice>,
+    /// Whether the form holds what was typed and not saved.
+    pub warns: bool,
+}
+
+/// Something the page says of a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllFact {
+    /// What it is.
+    pub label: String,
+    /// What it says.
+    pub value: String,
+    /// Where it leads.
+    pub href: Option<String>,
+}
+
+/// What a step asks the person for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IllAsks {
+    /// Nothing.
+    Nothing,
+    /// The partner, and the number it gave the request.
+    Partner,
+    /// The number the partner gave it.
+    Reference,
+    /// Why.
+    Reason,
+}
+
+/// A step that fits a request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllStep {
+    /// What the form sends.
+    pub act: &'static str,
+    /// The text of the button.
+    pub label: String,
+    /// What it asks for.
+    pub asks: IllAsks,
+    /// Whether it leads the request to what was asked for.
+    pub forward: bool,
+}
+
+/// A time a partner was asked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllAsk {
+    /// The partner.
+    pub partner: String,
+    /// The day.
+    pub asked_on: String,
+    /// What it answered, and when.
+    pub answer: String,
+}
+
+/// A comment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllComment {
+    /// When, and by whom.
+    pub when: String,
+    /// What it says.
+    pub text: String,
+}
+
+/// The page of a request.
+#[derive(Template)]
+#[template(path = "staff_ill_request.html")]
+pub struct IllRequestPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// What was just done, or why not.
+    pub notice: Option<Notice>,
+    /// The title asked for.
+    pub title: String,
+    /// Its number and kind.
+    pub about: String,
+    /// Where it is, in words.
+    pub state: String,
+    /// Whether its day has passed while it waits.
+    pub late: bool,
+    /// Whether the patron who asked is no longer there.
+    pub forgotten: bool,
+    /// The version read.
+    pub row_version: i64,
+    /// What it says.
+    pub facts: Vec<IllFact>,
+    /// The note for the staff.
+    pub note: String,
+    /// The steps that fit; none for who only sees.
+    pub steps: Vec<IllStep>,
+    /// The partners that can be asked.
+    pub partners: Vec<IllChoice>,
+    /// Whether the person handles requests.
+    pub handles: bool,
+    /// Where what was described is changed, while it may be.
+    pub change: Option<String>,
+    /// What was typed in a step that was refused.
+    pub typed: String,
+    /// The partners that were asked.
+    pub asks: Vec<IllAsk>,
+    /// The comments.
+    pub comments: Vec<IllComment>,
+}

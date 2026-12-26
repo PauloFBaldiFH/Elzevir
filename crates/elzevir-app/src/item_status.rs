@@ -289,6 +289,16 @@ pub struct ItemAtTheDesk {
     pub statuses: Vec<ItemStatusLine>,
 }
 
+/// Who returned an Item, among the last ones the library keeps
+/// (docs/specs/circulation/lgpd.md, item 57).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LastBorrower {
+    /// The patron.
+    pub patron: elzevir_domain::patron::PatronId,
+    /// The day of the return.
+    pub returned: jiff::civil::Date,
+}
+
 /// Reads for the status pages.
 pub trait ItemStatusDesk: Send + Sync {
     /// Every status name, by kind and number.
@@ -321,6 +331,17 @@ pub trait ItemStatusDesk: Send + Sync {
     fn statuses_without_holds(
         &self,
     ) -> Result<Vec<i64>, crate::circulation_rules::CirculationDeskError>;
+
+    /// Who returned the Item last, the latest first, as many as the library keeps now: none
+    /// where it keeps none (docs/specs/circulation/lgpd.md, item 57).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn last_borrowers(
+        &self,
+        item: ItemId,
+    ) -> Result<Vec<LastBorrower>, crate::circulation_rules::CirculationDeskError>;
 
     /// What an Item has when its loan is not renewed (docs/specs/circulation/renewal.md,
     /// item 9b).

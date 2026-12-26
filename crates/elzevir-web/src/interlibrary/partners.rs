@@ -437,6 +437,9 @@ fn said(t: &I18n, refusal: &PartnerRefusal) -> Notice {
             t.get_with("partners-refused-days", "most", &MAX_LOAN_DAYS.to_string())
         }
         PartnerRefusal::Repeated(name) => t.get_with("partners-refused-repeated", "name", name),
+        PartnerRefusal::HasRequests(requests) => {
+            t.get_numbers("partners-refused-requests", &[("requests", *requests)])
+        }
     })
 }
 

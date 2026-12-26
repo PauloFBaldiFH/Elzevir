@@ -18,8 +18,8 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
 use elzevir_app::holds_to_pull::{
-    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow, PullOrder, PullPart,
-    Reason,
+    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow, PullOrder,
+    PullOrderChange, PullPart, Reason,
 };
 use elzevir_app::loans::{CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
@@ -48,6 +48,35 @@ struct Library {
     annex: BranchId,
     category: PatronCategoryId,
     instance: InstanceId,
+}
+
+/// A title with no Items.
+fn record(store: &ElzevirStore, title: &str) -> InstanceId {
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: title.to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: title.to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    instance
 }
 
 fn library(dir: &tempfile::TempDir) -> Library {
@@ -83,30 +112,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
     ) else {
         panic!("no category");
     };
-    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
-        &store,
-        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
-            work_title: "Dom Casmurro".to_owned(),
-            work_description: elzevir_domain::statement::Description::default(),
-            hub: None,
-            relations: Vec::new(),
-            classification: None,
-            classification_scheme: None,
-            summary: None,
-            audience: None,
-            languages: Vec::new(),
-            contributions: Vec::new(),
-            subjects: Vec::new(),
-            items: RecordItems::default(),
-            source: None,
-            instance: NewInstance {
-                title: "Dom Casmurro".to_owned(),
-                ..NewInstance::default()
-            },
-        }))),
-    ) else {
-        panic!("no record");
-    };
+    let instance = record(&store, "Dom Casmurro");
     let library = Library {
         central: branch("Central"),
         annex: branch("Anexo"),
@@ -695,4 +701,99 @@ fn nothing_is_designated_where_every_branch_pulls() {
     };
     submit(&library.store, WriteCommand::Circulation(command)).unwrap();
     assert!(network.reasons().is_empty());
+}
+
+/// The network's order says which of the other branches is asked, a branch closed today is
+/// left out when the library chose so, and the order is refused whole when one is unknown.
+#[test]
+fn the_network_orders_the_branches_and_may_leave_out_the_closed_ones() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    let (central, annex, third) = (library.central, library.annex, network.third);
+    let order = |order: Vec<BranchId>| {
+        let change = CirculationCommand::SetPullOrder(PullOrderChange { order });
+        submit(&library.store, WriteCommand::Circulation(change))
+    };
+    assert_eq!(library.store.pull_order().unwrap(), [central, annex, third]);
+    // One left without a place goes to the end.
+    order(vec![third, annex]).unwrap();
+    assert_eq!(library.store.pull_order().unwrap(), [third, annex, central]);
+    for wrong in [vec![annex, annex], vec![annex, BranchId(999)]] {
+        let refused = order(wrong).unwrap_err();
+        assert!(
+            refused.to_string().contains("order names a branch"),
+            "{refused}"
+        );
+    }
+    assert_eq!(library.store.pull_order().unwrap(), [third, annex, central]);
+
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B3", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    library.hold(silva, "0002", HoldLevel::Record);
+    network.answer();
+    assert_eq!(barcodes(&network.at(third)[0]), [("0003", "Bairro")]);
+
+    // Bairro and then Anexo close on the day: the hold goes on, and then waits.
+    let close = |branch: BranchId| {
+        let closed = "INSERT INTO calendar_dates VALUES (?1, '2026-11-20', 0, 'Obra', NULL)";
+        network.db.execute(closed, [branch.0]).unwrap();
+        // The whole reading of the hour.
+        let store = &library.store;
+        let titles = store.titles_with_holds().unwrap();
+        store
+            .titles_to_designate(&titles, date(2026, 11, 20))
+            .unwrap()
+    };
+    let answer = |instances| {
+        let at = AT.parse().unwrap();
+        let command = CirculationCommand::DesignateHolds { instances, at };
+        submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+    };
+    // Koha's default: a closed branch goes on being asked.
+    assert_eq!(close(third), []);
+    let skip = "UPDATE circulation_settings SET pull_skips_closed = 1";
+    network.db.execute(skip, []).unwrap();
+    let titles = library.store.titles_with_holds().unwrap();
+    answer(titles);
+    assert!(network.at(third).is_empty());
+    assert_eq!(network.at(annex).len(), 1);
+    answer(close(annex));
+    assert_eq!(network.reasons(), ["closed"]);
+    // The next day the hold has a branch again.
+    let titles = library.store.titles_with_holds().unwrap();
+    let next = library
+        .store
+        .titles_to_designate(&titles, date(2026, 11, 21));
+    assert_eq!(next.unwrap(), titles);
+}
+
+/// Shuffled, the work of many titles is spread among the branches, and asking again moves
+/// nothing.
+#[test]
+fn a_shuffled_order_spreads_the_titles() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut network = Network::open(&dir);
+    let shuffle = "UPDATE circulation_settings SET pull_shuffled = 1";
+    network.db.execute(shuffle, []).unwrap();
+    let silva = network.library.patron("1", "Silva");
+    for n in 0..5 {
+        network.library.instance = record(&network.library.store, &format!("Volume {n}"));
+        let library = &network.library;
+        let (annex, third) = (format!("a{n}"), format!("b{n}"));
+        library.item(&annex, "B2", &format!("869 A{n}"), ItemStatus::default());
+        library.item(&third, "B3", &format!("869 A{n}"), ItemStatus::default());
+        library.hold(silva, &annex, HoldLevel::Record);
+    }
+    network.answer();
+    let library = &network.library;
+    let (annex, third) = (network.at(library.annex), network.at(network.third));
+    assert!(!annex.is_empty() && !third.is_empty());
+    let titles = library.store.titles_with_holds().unwrap();
+    let today = date(2026, 11, 20);
+    assert_eq!(
+        library.store.titles_to_designate(&titles, today).unwrap(),
+        []
+    );
 }

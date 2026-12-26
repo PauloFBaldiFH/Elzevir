@@ -48,6 +48,36 @@ pub struct IncomingRow {
     pub late: bool,
 }
 
+/// The order in which the branches are asked for the copy of a hold
+/// (docs/specs/circulation/holds-to-pull.md, item 21).
+#[derive(Template)]
+#[template(path = "staff_pull_order.html")]
+pub struct StaffPullOrder<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why the order decides nothing today, when it does not.
+    pub unused: Option<String>,
+    /// The branches, in their order.
+    pub rows: Vec<PullOrderRow>,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+}
+
+/// A branch and its place.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullOrderRow {
+    /// The branch.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Its place, from 1.
+    pub place: usize,
+    /// What the field is called.
+    pub label: String,
+}
+
 /// The branch transfer limits of one policy (docs/specs/circulation/transfers.md,
 /// item 10).
 #[derive(Template)]

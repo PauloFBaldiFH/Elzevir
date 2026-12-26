@@ -18,6 +18,7 @@ mod report_schedules;
 mod report_statement;
 mod search_feed;
 mod self_renewal;
+mod staff_interlibrary;
 mod staff_invoices;
 mod staff_repository;
 pub use opac_discharges::{
@@ -479,6 +480,10 @@ pub use staff_import::{
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
 pub use staff_instance_subscriptions::{InstanceSubscriptionView, InstanceSubscriptionsDialog};
+pub use staff_interlibrary::{
+    IllAsk, IllAsks, IllChoice, IllComment, IllFact, IllFormPage, IllQueuePage, IllRequestPage,
+    IllRow, IllStep, IllTab, IllTyped,
+};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
@@ -491,8 +496,9 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    DeskStatusLine, DeskStatusPart, ItemStatusView, NoRenewalPart, ShelfRuleLine, ShelfRulePart,
-    StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, LastBorrowerLine, NoRenewalPart, ShelfRuleLine,
+    ShelfRulePart, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
+    StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
@@ -653,7 +659,10 @@ pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
-pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_transfers::{
+    IncomingRow, LimitCell, LimitRow, PullOrderRow, StaffPullOrder, StaffTransferLimits,
+    StaffTransfers,
+};
 pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
     ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,

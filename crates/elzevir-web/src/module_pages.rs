@@ -173,10 +173,17 @@ fn interlibrary_changes(t: &I18n, kept: InterlibraryUse, on: bool) -> Vec<String
     if on {
         return vec![t.get("module-interlibrary-loan-on")];
     }
-    vec![t.get_numbers(
+    let mut lines = vec![t.get_numbers(
         "module-interlibrary-loan-off",
         &[("partners", kept.partners)],
-    )]
+    )];
+    lines.extend(open_requests(t, kept.open));
+    lines
+}
+
+/// The requests that keep the module from being switched off; `None` when there is none.
+fn open_requests(t: &I18n, open: u64) -> Option<String> {
+    (open > 0).then(|| t.get_numbers("module-interlibrary-loan-open", &[("open", open)]))
 }
 
 /// The page where what keeps a module from being switched off is settled.
@@ -191,6 +198,10 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Courses(kept) if kept.in_force > 0 => {
             Some((crate::courses::PATH, t.get("module-course-reserves-way")))
         }
+        ModuleUse::Interlibrary(kept) if kept.open > 0 => Some((
+            crate::interlibrary::REQUESTS,
+            t.get("module-interlibrary-loan-way"),
+        )),
         ModuleUse::Offline(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
@@ -349,6 +360,7 @@ async fn change(
                 ModuleRefusal::CashSessions { open, waiting } => {
                     open_sessions(t, open, waiting).unwrap_or_default()
                 }
+                ModuleRefusal::OpenRequests(open) => open_requests(t, open).unwrap_or_default(),
                 ModuleRefusal::CourseRules(items) => rules_in_force(t, items).unwrap_or_default(),
             };
             page(&state, &session, port, Some(module), None, Some(said)).await

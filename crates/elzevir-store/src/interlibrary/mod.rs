@@ -2,10 +2,14 @@
 //! The interlibrary loans, on `SQLite` (docs/specs/circulation/interlibrary-loan.md).
 
 mod partners;
+pub(crate) mod privacy;
+mod request_reads;
+mod requests;
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput};
-use rusqlite::Connection;
+use elzevir_app::modules::InterlibraryUse;
+use rusqlite::{Connection, Row};
 
 use crate::{CommandFailed, WriteTx};
 
@@ -18,15 +22,29 @@ pub(crate) fn apply(
         InterlibraryCommand::Partner(command) => {
             InterlibraryOutput::Partner(partners::apply(tx.connection(), command)?)
         }
+        InterlibraryCommand::Request(command) => {
+            InterlibraryOutput::Request(requests::apply(tx, command)?)
+        }
     };
     Ok(WriteOutput::Interlibrary(output))
 }
 
-/// How many partners the library keeps.
-pub(crate) fn partner_count(connection: &Connection) -> rusqlite::Result<u64> {
-    connection
-        .query_row("SELECT count(*) FROM partner_libraries", [], |row| {
-            row.get::<_, i64>(0)
-        })
-        .map(|count| u64::try_from(count).unwrap_or(0))
+/// A count, which is never negative.
+fn count_at(row: &Row<'_>, column: usize) -> rusqlite::Result<u64> {
+    Ok(row.get::<_, i64>(column)?.unsigned_abs())
+}
+
+/// What the library keeps in the module (item 30).
+pub(crate) fn in_use(connection: &Connection) -> rusqlite::Result<InterlibraryUse> {
+    connection.query_row(
+        "SELECT (SELECT count(*) FROM partner_libraries),
+                (SELECT count(*) FROM interlibrary_requests WHERE finished_on IS NULL)",
+        [],
+        |row| {
+            Ok(InterlibraryUse {
+                partners: count_at(row, 0)?,
+                open: count_at(row, 1)?,
+            })
+        },
+    )
 }

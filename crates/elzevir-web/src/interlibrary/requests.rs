@@ -1,0 +1,875 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `/equipe/circulacao/emprestimo-entre-bibliotecas`: the requests between libraries
+//! (docs/specs/circulation/interlibrary-loan.md, items 16 to 30).
+
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::interlibrary::partners::PartnerId;
+use elzevir_app::interlibrary::requests::{
+    Act, AskMade, Asker, AskerSeen, CommentMade, Next, QueueQuery, REQUESTS_PAGE_SIZE, Request,
+    RequestCommand, RequestDetails, RequestError, RequestId, RequestRefusal, RequestRow, Requests,
+    WorkAsked,
+};
+use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step, steps};
+use elzevir_web_templates::{
+    I18n, IllAsk, IllAsks, IllChoice, IllComment, IllFact, IllFormPage, IllQueuePage,
+    IllRequestPage, IllRow, IllStep, IllTab, IllTyped, Notice, url_encode,
+};
+use jiff::civil::Date;
+use serde::Deserialize;
+
+use super::{REQUESTS, words};
+use crate::after_post::{self, Kept};
+use crate::circulation::{ok, refused};
+use crate::patron_trail::TrailQuery;
+use crate::patrons::{sees_patrons, shown, today};
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
+use crate::staff::current_session;
+use crate::{AppState, render};
+
+/// Who sees the requests: whoever handles them, too (item 26).
+const SEES: [Permission; 2] = [
+    Permission::InterlibraryView,
+    Permission::InterlibraryRequests,
+];
+const HANDLES: [Permission; 1] = [Permission::InterlibraryRequests];
+
+type Port = Arc<dyn Requests>;
+
+fn address(request: RequestId) -> String {
+    format!("{REQUESTS}/{}", request.0)
+}
+
+/// The session and the requests, for who has one of `needed`; else the answer to who has
+/// none.
+fn opened(
+    state: &AppState,
+    headers: &HeaderMap,
+    needed: &[Permission],
+) -> Result<(ActiveSession, Port), Box<Response>> {
+    let Some(session) = current_session(state, headers) else {
+        return Err(Box::new(Redirect::to("/equipe/login").into_response()));
+    };
+    let Some(port) = state.modules.requests().cloned() else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    if needed.iter().any(|one| session.identity.can(*one)) {
+        Ok((session, port))
+    } else {
+        Err(Box::new(crate::refusal::lacks(needed)))
+    }
+}
+
+/// Does `what` with the port away from the async threads.
+async fn with<T: Send + 'static>(
+    port: &Port,
+    what: impl FnOnce(&dyn Requests) -> Result<T, RequestError> + Send + 'static,
+) -> Result<T, RequestError> {
+    let port = Arc::clone(port);
+    tokio::task::spawn_blocking(move || what(&*port))
+        .await
+        .unwrap_or_else(|error| Err(RequestError::Unavailable(error.to_string())))
+}
+
+/// The request, or the answer when it is not there, or not for this account (item 27).
+async fn there(
+    port: &Port,
+    session: &ActiveSession,
+    request: RequestId,
+) -> Result<Request, Box<Response>> {
+    let actor = session.identity.id;
+    match with(port, move |port| port.request(actor, request)).await {
+        Ok(Some(found)) => Ok(found),
+        Ok(None) => Err(Box::new(StatusCode::NOT_FOUND.into_response())),
+        Err(error) => Err(Box::new(failed(&error))),
+    }
+}
+
+/// The answer to what the person did not get wrong.
+fn failed(error: &RequestError) -> Response {
+    match error {
+        RequestError::Denied => crate::refusal::lacks(&HANDLES),
+        RequestError::Refused(_) | RequestError::Busy | RequestError::Unavailable(_) => {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
+}
+
+/// What the last operation left for `page`.
+fn notice(
+    state: &AppState,
+    headers: &HeaderMap,
+    session: &ActiveSession,
+    page: &str,
+) -> Option<Notice> {
+    match after_post::take(state, headers, session, page) {
+        Some(Kept::Notices(notices)) => notices.into_iter().next(),
+        _ => None,
+    }
+}
+
+/// Leaves `said` for the page at `address` and goes there.
+fn go(
+    state: &AppState,
+    (headers, session): (&HeaderMap, &ActiveSession),
+    address: &str,
+    said: Notice,
+) -> Response {
+    let kept = Kept::Notices(vec![said]);
+    // The session may end meanwhile; what was done stays done, and the page asks to sign in.
+    after_post::see_other(state, (headers, session), (address, address), kept)
+        .unwrap_or_else(|_| Redirect::to(address).into_response())
+}
+
+/// The page, with the status of a refusal when it says one.
+fn answered(page: &impl askama::Template, refused: bool) -> Response {
+    let mut response = render(page);
+    if refused && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    response
+}
+
+/// The branches the account works at, with `chosen`, or the one it is at, selected.
+async fn branches(
+    state: &AppState,
+    session: &ActiveSession,
+    chosen: Option<BranchId>,
+    at_active: bool,
+) -> Vec<IllChoice> {
+    crate::active_branch::branches(state, session)
+        .await
+        .into_iter()
+        .map(|one| IllChoice {
+            selected: chosen.map_or(at_active && one.selected, |chosen| chosen.0 == one.id),
+            id: one.id,
+            name: one.name,
+        })
+        .collect()
+}
+
+/// What the address of the queue asks for.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Asked {
+    passo: String,
+    q: String,
+    unidade: String,
+    pagina: Option<usize>,
+}
+
+/// `GET /equipe/circulacao/emprestimo-entre-bibliotecas`.
+pub(super) async fn queue(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(asked): Query<Asked>,
+) -> Response {
+    let (session, port) = match opened(&state, &headers, &SEES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let next = Next::ALL
+        .into_iter()
+        .find(|next| words::tab(*next).0 == asked.passo);
+    let typed: String = asked.q.trim().chars().take(200).collect();
+    let branch = asked.unidade.parse().ok().map(BranchId);
+    let page = asked.pagina.unwrap_or(1).max(1);
+    let query = QueueQuery {
+        asked_by: session.identity.id,
+        next,
+        words: typed.clone(),
+        branch,
+        offset: (page - 1).saturating_mul(REQUESTS_PAGE_SIZE),
+    };
+    let read = match with(&port, move |port| port.queue(&query)).await {
+        Ok(read) => read,
+        Err(error) => return failed(&error),
+    };
+    let t = &state.inner.i18n;
+    let place = branch.map_or_else(String::new, |branch| branch.0.to_string());
+    let step = next.map_or("", |next| words::tab(next).0);
+    let at = |step: &str, page: usize| {
+        let words = url_encode(&typed);
+        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&pagina={page}")
+    };
+    let mut tabs = vec![IllTab {
+        url: at("", 1),
+        label: t.get("ill-tab-open"),
+        count: read.total(None),
+        current: next.is_none(),
+    }];
+    tabs.extend(Next::ALL.into_iter().map(|of| {
+        let (step, label) = words::tab(of);
+        IllTab {
+            url: at(step, 1),
+            label: t.get(label),
+            count: read.total(Some(of)),
+            current: next == Some(of),
+        }
+    }));
+    let total = read.total(next);
+    let shown_so_far = page.saturating_mul(REQUESTS_PAGE_SIZE);
+    let more = u64::try_from(shown_so_far).is_ok_and(|shown| shown < total);
+    let (names, day) = (sees_patrons(&session), today(&state));
+    render(&IllQueuePage {
+        t,
+        notice: notice(&state, &headers, &session, REQUESTS),
+        handles: super::handles_requests(&state, &session),
+        tabs,
+        step: step.to_owned(),
+        filtered: !typed.is_empty() || branch.is_some(),
+        branches: branches(&state, &session, branch, false).await,
+        total: t.get_numbers("ill-total", &[("count", total)]),
+        rows: read
+            .rows
+            .iter()
+            .map(|one| row(t, one, names, day))
+            .collect(),
+        previous: (page > 1).then(|| at(step, page - 1)),
+        next: more.then(|| at(step, page + 1)),
+        asked: typed,
+    })
+}
+
+/// Whether what was asked for is no longer of use, and still waits.
+fn late(row: &RequestRow, day: Date) -> bool {
+    row.state.is_open() && row.needed_by.is_some_and(|needed| needed < day)
+}
+
+fn needed_by(t: &I18n, row: &RequestRow, day: Date) -> String {
+    row.needed_by.map_or_else(String::new, |needed| {
+        let key = if late(row, day) {
+            "ill-needed-late"
+        } else {
+            "ill-needed-until"
+        };
+        t.get_with(key, "day", &shown(t, needed))
+    })
+}
+
+fn row(t: &I18n, row: &RequestRow, names: bool, day: Date) -> IllRow {
+    IllRow {
+        href: address(row.id),
+        number: row.id.0,
+        title: row.title.clone(),
+        author: row.author.clone(),
+        kind: words::kind(t, row.kind),
+        asker: words::asker(t, &row.asker, names),
+        partner: row.partner.clone().unwrap_or_default(),
+        branch: row.branch.clone(),
+        asked_on: shown(t, row.asked_on),
+        needed_by: needed_by(t, row, day),
+        late: late(row, day),
+        state: words::state(t, row.direction, row.state),
+    }
+}
+
+/// Which form a new request has.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(super) struct From {
+    de: String,
+}
+
+/// `GET /equipe/circulacao/emprestimo-entre-bibliotecas/nova`.
+pub(super) async fn new(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(from): Query<From>,
+) -> Response {
+    match opened(&state, &headers, &HANDLES) {
+        Ok((session, port)) => {
+            let sent = Sent {
+                de: from.de,
+                ..Sent::default()
+            };
+            form(&state, (&session, &port), None, (sent, None)).await
+        }
+        Err(response) => *response,
+    }
+}
+
+/// `GET /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar`.
+pub(super) async fn edit(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+) -> Response {
+    let (session, port) = match opened(&state, &headers, &HANDLES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let kept = match there(&port, &session, RequestId(number)).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let sent = Sent::of(&kept);
+    form(&state, (&session, &port), Some(&kept), (sent, None)).await
+}
+
+/// The form with what was typed, or with what the request says; `why` it was refused.
+async fn form(
+    state: &AppState,
+    (session, port): (&ActiveSession, &Port),
+    kept: Option<&Request>,
+    (sent, why): (Sent, Option<String>),
+) -> Response {
+    let t = &state.inner.i18n;
+    let theirs = kept.map_or(sent.de == "parceira", |kept| {
+        kept.row.direction == Direction::Theirs
+    });
+    let partners = if theirs && kept.is_none() {
+        match with(port, |port| port.partners_for(None)).await {
+            Ok(partners) => choices(partners, sent.parceira.trim()),
+            Err(error) => return failed(&error),
+        }
+    } else {
+        Vec::new()
+    };
+    let (chosen, warns) = (sent.unidade.parse().ok().map(BranchId), why.is_some());
+    let page = IllFormPage {
+        t,
+        csrf: &session.csrf,
+        url: kept.map_or_else(
+            || format!("{REQUESTS}/nova"),
+            |kept| format!("{}/alterar", address(kept.row.id)),
+        ),
+        back: kept.map_or_else(|| REQUESTS.to_owned(), |kept| address(kept.row.id)),
+        notice: why.map(refused),
+        heading: t.get(match (kept, theirs) {
+            (Some(_), _) => "ill-change",
+            (None, false) => "ill-new-ours",
+            (None, true) => "ill-new-theirs",
+        }),
+        is_new: kept.is_none(),
+        theirs,
+        row_version: kept.map_or(0, |kept| kept.row_version),
+        typed: sent.typed(kept.map(|kept| kept.row.kind)),
+        partners,
+        branches: branches(state, session, chosen, true).await,
+        warns,
+    };
+    answered(&page, warns)
+}
+
+fn choices(partners: Vec<(PartnerId, String)>, chosen: &str) -> Vec<IllChoice> {
+    partners
+        .into_iter()
+        .map(|(id, name)| IllChoice {
+            id: id.0,
+            name,
+            selected: id.0.to_string() == chosen,
+        })
+        .collect()
+}
+
+/// What a person sent of a request.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Sent {
+    csrf: String,
+    versao: i64,
+    /// `parceira` when a partner asks.
+    de: String,
+    cartao: String,
+    parceira: String,
+    /// `livro` or `copia`.
+    tipo: String,
+    titulo: String,
+    autor: String,
+    editora: String,
+    ano: String,
+    edicao: String,
+    numero: String,
+    volume: String,
+    em: String,
+    fasciculo: String,
+    paginas: String,
+    unidade: String,
+    ate: String,
+    nota: String,
+}
+
+impl Sent {
+    /// What the form shows of a request that is there.
+    fn of(kept: &Request) -> Self {
+        let RequestDetails {
+            work,
+            branch,
+            needed_by,
+            note,
+        } = kept.details.clone();
+        Self {
+            titulo: work.title,
+            autor: work.author,
+            editora: work.publisher,
+            ano: work.year,
+            edicao: work.edition,
+            numero: work.number,
+            volume: work.volume,
+            em: work.container,
+            fasciculo: work.issue,
+            paginas: work.pages,
+            unidade: branch.0.to_string(),
+            ate: needed_by.map_or_else(String::new, |day| day.to_string()),
+            nota: note,
+            ..Self::default()
+        }
+    }
+
+    fn kind(&self) -> RequestKind {
+        if self.tipo == "copia" {
+            RequestKind::Copy
+        } else {
+            RequestKind::Loan
+        }
+    }
+
+    fn typed(self, kept: Option<RequestKind>) -> IllTyped {
+        IllTyped {
+            copy: kept.unwrap_or_else(|| self.kind()) == RequestKind::Copy,
+            card: self.cartao,
+            title: self.titulo,
+            author: self.autor,
+            publisher: self.editora,
+            year: self.ano,
+            edition: self.edicao,
+            number: self.numero,
+            container: self.em,
+            volume: self.volume,
+            issue: self.fasciculo,
+            pages: self.paginas,
+            needed_by: self.ate,
+            note: self.nota,
+        }
+    }
+
+    /// What it says; `None` when the day is not one, which the field of a browser never
+    /// sends.
+    fn details(&self) -> Option<RequestDetails> {
+        let day = self.ate.trim();
+        let needed_by = if day.is_empty() {
+            None
+        } else {
+            Some(day.parse().ok()?)
+        };
+        Some(RequestDetails {
+            work: WorkAsked {
+                title: self.titulo.clone(),
+                author: self.autor.clone(),
+                publisher: self.editora.clone(),
+                year: self.ano.clone(),
+                edition: self.edicao.clone(),
+                number: self.numero.clone(),
+                container: self.em.clone(),
+                volume: self.volume.clone(),
+                issue: self.fasciculo.clone(),
+                pages: self.paginas.clone(),
+            },
+            // One that is no number is a branch that is not there.
+            branch: BranchId(self.unidade.parse().unwrap_or(0)),
+            needed_by,
+            note: self.nota.clone(),
+        })
+    }
+}
+
+/// `POST /equipe/circulacao/emprestimo-entre-bibliotecas/nova`.
+pub(super) async fn create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(sent): Form<Sent>,
+) -> Response {
+    let (session, port) = match opened(&state, &headers, &HANDLES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &sent.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let t = &state.inner.i18n;
+    let Some(details) = sent.details() else {
+        let why = t.get("ill-refused-no-day");
+        return form(&state, (&session, &port), None, (sent, Some(why))).await;
+    };
+    let (actor, kind, on) = (session.identity.id, sent.kind(), today(&state));
+    let partner =
+        (sent.de == "parceira").then(|| PartnerId(sent.parceira.trim().parse().unwrap_or(0)));
+    let direction = partner.map_or(Direction::Ours, |_| Direction::Theirs);
+    let card = sent.cartao.trim().to_owned();
+    let done = with(&port, move |port| {
+        let asker = match partner {
+            Some(partner) => Asker::Partner(partner),
+            None => Asker::Patron(port.patron_of_card(actor, &card)?),
+        };
+        port.write_request(
+            actor,
+            RequestCommand::Create {
+                asker,
+                kind,
+                details,
+                on,
+            },
+        )
+    });
+    match done.await {
+        Ok(request) => {
+            let said = ok(t.get("ill-created"));
+            go(&state, (&headers, &session), &address(request), said)
+        }
+        Err(RequestError::Refused(refusal)) => {
+            let why = words::refusal(t, direction, &refusal);
+            form(&state, (&session, &port), None, (sent, Some(why))).await
+        }
+        Err(error) => failed(&error),
+    }
+}
+
+/// `POST /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar`.
+pub(super) async fn change(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+    Form(sent): Form<Sent>,
+) -> Response {
+    let request = RequestId(number);
+    let (session, port) = match opened(&state, &headers, &HANDLES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &sent.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let t = &state.inner.i18n;
+    let (actor, row_version) = (session.identity.id, sent.versao);
+    let done = match sent.details() {
+        Some(details) => {
+            let command = RequestCommand::Change {
+                request,
+                row_version,
+                details,
+            };
+            with(&port, move |port| port.write_request(actor, command))
+                .await
+                .map_err(|error| (Some(error), String::new()))
+        }
+        None => Err((None, t.get("ill-refused-no-day"))),
+    };
+    let why = match done {
+        Ok(_) => {
+            let said = ok(t.get("ill-saved"));
+            return go(&state, (&headers, &session), &address(request), said);
+        }
+        Err((Some(RequestError::Refused(refusal)), _)) => Err(refusal),
+        Err((Some(error), _)) => return failed(&error),
+        Err((None, why)) => Ok(why),
+    };
+    // Read again, with the version of now: somebody may have changed it meanwhile.
+    let kept = match there(&port, &session, request).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let why = why.unwrap_or_else(|refusal| words::refusal(t, kept.row.direction, &refusal));
+    form(&state, (&session, &port), Some(&kept), (sent, Some(why))).await
+}
+
+/// `GET /equipe/circulacao/emprestimo-entre-bibliotecas/{request}`.
+pub(super) async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+) -> Response {
+    let (session, port) = match opened(&state, &headers, &SEES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let kept = match there(&port, &session, RequestId(number)).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let notice = notice(&state, &headers, &session, &address(kept.row.id));
+    page(&state, (&session, &port), &kept, (notice, String::new())).await
+}
+
+/// `GET /equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico`.
+pub(super) async fn history(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+    Query(query): Query<TrailQuery>,
+) -> Response {
+    let (session, port) = match opened(&state, &headers, &SEES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    // One of a branch where the account does not work is not there for it (item 27).
+    match there(&port, &session, RequestId(number)).await {
+        Ok(_) => crate::entity_trail::of_request(&state, &headers, number, &query).await,
+        Err(response) => *response,
+    }
+}
+
+/// What a step asks for, and whether it leads to what was asked for.
+const fn asks(step: Step) -> (IllAsks, bool) {
+    match step {
+        Step::Approve | Step::Deliver => (IllAsks::Nothing, true),
+        Step::Ask => (IllAsks::Partner, true),
+        Step::PartnerAccepts => (IllAsks::Reference, true),
+        Step::PartnerRefuses | Step::Refuse | Step::Cancel => (IllAsks::Reason, false),
+        Step::Reopen => (IllAsks::Nothing, false),
+    }
+}
+
+/// The steps that fit; with no patron left, only giving it up does (item 28).
+fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
+    let forgotten = row.asker == AskerSeen::Forgotten;
+    steps((row.direction, row.kind), row.state)
+        .filter(|step| !forgotten || *step == Step::Cancel)
+        .map(|step| {
+            let ((act, label), (asks, forward)) = (words::step(step), asks(step));
+            IllStep {
+                act,
+                label: t.get(label),
+                asks,
+                forward,
+            }
+        })
+        .collect()
+}
+
+async fn page(
+    state: &AppState,
+    (session, port): (&ActiveSession, &Port),
+    kept: &Request,
+    (notice, typed): (Option<Notice>, String),
+) -> Response {
+    let t = &state.inner.i18n;
+    let (row, day) = (&kept.row, today(state));
+    let handles = super::handles_requests(state, session);
+    let steps = if handles { fitting(t, row) } else { Vec::new() };
+    let kind = row.kind;
+    let partners = if steps.iter().any(|step| step.asks == IllAsks::Partner) {
+        match with(port, move |port| port.partners_for(Some(kind))).await {
+            Ok(partners) => choices(partners, ""),
+            Err(error) => return failed(&error),
+        }
+    } else {
+        Vec::new()
+    };
+    let refused = notice.as_ref().is_some_and(|notice| notice.refused);
+    let page = IllRequestPage {
+        t,
+        csrf: &session.csrf,
+        url: address(row.id),
+        notice,
+        title: row.title.clone(),
+        about: t.get_texts(
+            "ill-about",
+            &[
+                ("number", &row.id.0.to_string()),
+                ("kind", &words::kind(t, kind)),
+            ],
+        ),
+        state: words::state(t, row.direction, row.state),
+        late: late(row, day),
+        forgotten: row.asker == AskerSeen::Forgotten && row.state.is_open(),
+        row_version: kept.row_version,
+        facts: facts(t, session, kept, day),
+        note: kept.details.note.clone(),
+        steps,
+        partners,
+        handles,
+        change: (handles && row.state.is_open()).then(|| format!("{}/alterar", address(row.id))),
+        typed,
+        asks: kept.asks.iter().map(|ask| ask_made(t, ask)).collect(),
+        comments: kept.comments.iter().map(|one| comment(t, one)).collect(),
+    };
+    answered(&page, refused)
+}
+
+/// What the page says of a request; what nobody said is left out.
+fn facts(t: &I18n, session: &ActiveSession, kept: &Request, day: Date) -> Vec<IllFact> {
+    let (row, work, names) = (&kept.row, &kept.details.work, sees_patrons(session));
+    let ours = row.direction == Direction::Ours;
+    let to_patron = match &row.asker {
+        AskerSeen::Patron { id, .. } if names => Some(format!("/equipe/leitores/{}", id.0)),
+        _ => None,
+    };
+    let plain = |label: &str, value: String| IllFact {
+        label: t.get(label),
+        value,
+        href: None,
+    };
+    let mut facts = vec![IllFact {
+        href: to_patron,
+        ..plain("ill-asker", words::asker(t, &row.asker, names))
+    }];
+    let branch = if ours {
+        "ill-branch-pickup"
+    } else {
+        "ill-branch-answers"
+    };
+    let said = [
+        ("ill-partner-asked", row.partner.clone().unwrap_or_default()),
+        ("ill-reference", kept.reference.clone()),
+        ("ill-author", work.author.clone()),
+        ("ill-publisher", work.publisher.clone()),
+        ("ill-year", work.year.clone()),
+        ("ill-edition", work.edition.clone()),
+        ("ill-number", work.number.clone()),
+        ("ill-container", work.container.clone()),
+        ("ill-volume", work.volume.clone()),
+        ("ill-issue", work.issue.clone()),
+        ("ill-pages-asked", work.pages.clone()),
+        (branch, row.branch.clone()),
+        ("ill-asked-on", shown(t, row.asked_on)),
+        ("ill-needed-by", needed_by(t, row, day)),
+        (
+            "ill-finished-on",
+            kept.finished_on.map_or_else(String::new, |on| shown(t, on)),
+        ),
+        ("ill-reason", kept.reason.clone()),
+    ];
+    facts.extend(
+        said.into_iter()
+            .filter(|(_, value)| !value.is_empty())
+            .map(|(label, value)| plain(label, value)),
+    );
+    facts
+}
+
+fn ask_made(t: &I18n, ask: &AskMade) -> IllAsk {
+    IllAsk {
+        partner: ask.partner.clone(),
+        asked_on: shown(t, ask.asked_on),
+        answer: match ask.answer {
+            None => t.get("ill-answer-none"),
+            Some((on, true)) => t.get_with("ill-answer-yes", "day", &shown(t, on)),
+            Some((on, false)) => t.get_texts(
+                "ill-answer-no",
+                &[("day", &shown(t, on)), ("reason", &ask.reason)],
+            ),
+        },
+    }
+}
+
+fn comment(t: &I18n, one: &CommentMade) -> IllComment {
+    let day = shown(t, one.on);
+    IllComment {
+        when: match &one.by {
+            Some(by) => format!("{day} · {by}"),
+            None => day,
+        },
+        text: one.text.clone(),
+    }
+}
+
+/// A step, or a comment.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Done {
+    csrf: String,
+    versao: i64,
+    acao: String,
+    parceira: String,
+    referencia: String,
+    motivo: String,
+    texto: String,
+}
+
+impl Done {
+    /// The act it asks for; `None` for one that is not there.
+    fn act(&self) -> Option<Act> {
+        let step = Step::ALL
+            .into_iter()
+            .find(|step| words::step(*step).0 == self.acao)?;
+        let reason = || self.motivo.clone();
+        let reference = || self.referencia.clone();
+        Some(match step {
+            Step::Approve => Act::Approve,
+            Step::Refuse => Act::Refuse { reason: reason() },
+            Step::Ask => Act::Ask {
+                partner: PartnerId(self.parceira.trim().parse().unwrap_or(0)),
+                reference: reference(),
+            },
+            Step::PartnerAccepts => Act::PartnerAccepts {
+                reference: reference(),
+            },
+            Step::PartnerRefuses => Act::PartnerRefuses { reason: reason() },
+            Step::Deliver => Act::Deliver,
+            Step::Cancel => Act::Cancel { reason: reason() },
+            Step::Reopen => Act::Reopen,
+        })
+    }
+}
+
+/// `POST /equipe/circulacao/emprestimo-entre-bibliotecas/{request}`.
+pub(super) async fn act(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+    Form(done): Form<Done>,
+) -> Response {
+    let request = RequestId(number);
+    let (session, port) = match opened(&state, &headers, &HANDLES) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &done.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let (actor, on) = (session.identity.id, today(&state));
+    let command = if done.acao == "comentar" {
+        RequestCommand::Comment {
+            request,
+            text: done.texto.clone(),
+            on,
+        }
+    } else if let Some(act) = done.act() {
+        RequestCommand::Act {
+            request,
+            row_version: done.versao,
+            act,
+            on,
+        }
+    } else {
+        return (StatusCode::BAD_REQUEST, "unknown action").into_response();
+    };
+    let written = with(&port, move |port| port.write_request(actor, command)).await;
+    let refusal = match written {
+        Ok(_) => None,
+        Err(RequestError::Refused(RequestRefusal::Unknown)) => {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        Err(RequestError::Refused(refusal)) => Some(refusal),
+        Err(error) => return failed(&error),
+    };
+    // Read again: the page says where it is now, whoever took it there.
+    let kept = match there(&port, &session, request).await {
+        Ok(kept) => kept,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let Some(refusal) = refusal else {
+        let said = said(t, &done, &kept.row);
+        return go(&state, (&headers, &session), &address(request), ok(said));
+    };
+    let why = refused(words::refusal(t, kept.row.direction, &refusal));
+    page(&state, (&session, &port), &kept, (Some(why), done.motivo)).await
+}
+
+/// What was just done: a comment, or where the request is now.
+fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
+    if done.acao == "comentar" {
+        return t.get("ill-commented");
+    }
+    let state: RequestState = row.state;
+    t.get_with("ill-done", "state", &words::state(t, row.direction, state))
+}

@@ -1052,9 +1052,46 @@ fn the_limits_page_keeps_items_of_a_policy_between_branches() {
         refused.contains("A transfer limit keeps items of this policy"),
         "{refused}"
     );
+    the_order_of_the_network(data.path(), address, (&cir, &adm), (central, north));
     assert_status(
         &request(address, "POST", path, &form, "csrf=x&policy=1&nonsense=1"),
         400,
     );
     drop(server);
+}
+
+/// The page of the order of the branches: who opens it, what it says while it decides
+/// nothing, and what it keeps.
+fn the_order_of_the_network(
+    data: &Path,
+    address: SocketAddr,
+    (cir, adm): (&str, &str),
+    (central, north): (i64, i64),
+) {
+    let path = "/equipe/circulacao/ordem-de-separacao";
+    assert_status(&request(address, "GET", path, cir, ""), 403);
+    let page = request(address, "GET", path, adm, "");
+    assert_status(&page, 200);
+    assert!(
+        page.contains("Today every branch with a copy pulls"),
+        "{page}"
+    );
+    let place = |branch: i64, place: u8| format!("name=\"place-{branch}\" value=\"{place}\"");
+    assert!(page.contains(&place(central, 1)) && page.contains(&place(north, 2)));
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE circulation_settings SET pull_by = 'one_branch'", [])
+        .unwrap();
+    let form = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page).to_owned();
+    let send = |body: &str| request(address, "POST", path, &form, body);
+    let saved = send(&format!("csrf={token}&place-{central}=2&place-{north}=1"));
+    assert!(saved.contains("Order saved."), "{saved}");
+    assert!(!saved.contains("decides nothing"), "{saved}");
+    assert!(saved.contains(&place(central, 2)) && saved.contains(&place(north, 1)));
+    let refused = send(&format!("csrf={token}&place-{central}=1&place-99999=2"));
+    assert_status(&refused, 422);
+    assert!(refused.contains(&place(north, 1)), "{refused}");
+    assert_status(&send(&format!("csrf=x&place-{central}=1")), 403);
+    assert_status(&send(&format!("csrf={token}&place-{central}=first")), 400);
 }

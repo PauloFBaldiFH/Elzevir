@@ -574,6 +574,26 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
+/// How many patrons who returned an Item last it keeps, and for how many days (migration
+/// 437; policy-choices.md, item 116), empty at first.
+const LAST_BORROWERS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "last_borrowers",
+        "ALTER TABLE circulation_settings ADD COLUMN last_borrowers INTEGER
+         CHECK (last_borrowers BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "last_borrowers_days",
+        "ALTER TABLE circulation_settings ADD COLUMN last_borrowers_days INTEGER
+         CHECK (last_borrowers_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 437: adds the columns of the choices above.
+pub(crate) fn add_last_borrowers_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LAST_BORROWERS_COLUMNS)
+}
+
 /// For how long the results of reports are kept (reports.md, "Kept results", item 5), by the
 /// choices' own names; empty means the default.
 const KEPT_REPORT_COLUMNS: [(&str, &str); 2] = [
@@ -2033,6 +2053,26 @@ pub(crate) fn add_pull_by_column(connection: &Connection) -> rusqlite::Result<()
             "ALTER TABLE circulation_settings ADD COLUMN pull_by TEXT
                  CHECK (pull_by IN ('every_branch', 'one_branch'))",
         )],
+    )
+}
+
+/// Migration 438: how the branch that pulls is chosen (policy-choices.md, item 117), empty at
+/// first, which is Koha's default.
+pub(crate) fn add_pull_order_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[
+            (
+                "pull_shuffled",
+                "ALTER TABLE circulation_settings ADD COLUMN pull_shuffled INTEGER
+                     CHECK (pull_shuffled IN (0, 1))",
+            ),
+            (
+                "pull_skips_closed",
+                "ALTER TABLE circulation_settings ADD COLUMN pull_skips_closed INTEGER
+                     CHECK (pull_skips_closed IN (0, 1))",
+            ),
+        ],
     )
 }
 

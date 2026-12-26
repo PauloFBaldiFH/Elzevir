@@ -9,13 +9,14 @@
 
 use std::collections::BTreeSet;
 
-use elzevir_app::circulation_rules::CirculationOutput;
-use elzevir_app::commands::WriteOutput;
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds_to_pull::{PullOrderChange, PullOrderRefusal};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::hold::{HoldId, HoldItem, QueueState, QueuedHold, serves};
 use elzevir_domain::hold_designation::{
-    Branches, Reason, WaitingHold, designate, reason_from_name,
+    Branches, Reason, WaitingHold, designate, reason_from_name, shuffled_for,
 };
 use elzevir_domain::holds_to_pull::{Designated, PullBy, policy_fills_holds};
 use elzevir_domain::policy::CirculationPolicy;
@@ -28,7 +29,7 @@ use crate::cached::CachedStatements;
 use crate::circulation_rules::read_rules;
 use crate::course_rules::current_policy;
 use crate::writer::WriteTx;
-use crate::{ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError};
 
 /// The effect that asks for the branches of the holds of an Instance.
 pub(crate) const DESIGNATE_HOLDS: &str = "circ.designate_holds";
@@ -73,17 +74,73 @@ struct Answer {
     moved: bool,
 }
 
+/// Every branch, in the order in which they are asked: the ones without a place come last, as
+/// they were registered.
+pub(crate) fn order(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
+    connection
+        .prepare_cached(
+            "SELECT b.id FROM branches b LEFT JOIN hold_pull_order o ON o.branch_id = b.id
+             ORDER BY o.place IS NULL, o.place, b.id",
+        )?
+        .query_map([], |row| row.get(0).map(BranchId))?
+        .collect()
+}
+
+fn store_order(connection: &Connection, order: &[BranchId]) -> rusqlite::Result<()> {
+    connection.execute("DELETE FROM hold_pull_order", [])?;
+    let mut insert = connection
+        .prepare_cached("INSERT INTO hold_pull_order (place, branch_id) VALUES (?1, ?2)")?;
+    for (place, branch) in (1_i64..).zip(order) {
+        insert.execute([place, branch.0])?;
+    }
+    Ok(())
+}
+
+/// Applies `circ.set_pull_order`.
+pub(crate) fn set_order(
+    connection: &Connection,
+    change: &PullOrderChange,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let known: BTreeSet<BranchId> = crate::holds::branches(connection)
+        .map_err(StoreError::from)?
+        .into_iter()
+        .collect();
+    let asked: BTreeSet<BranchId> = change.order.iter().copied().collect();
+    if asked.len() != change.order.len() || !asked.is_subset(&known) {
+        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::PullOrder(PullOrderRefusal::UnknownBranch),
+        )));
+    }
+    store_order(connection, &change.order).map_err(StoreError::from)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::PullOrderSet))
+}
+
 /// What every title is answered with, read once.
 struct Network {
     rules: Vec<CirculationRule>,
     order: Vec<BranchId>,
+    /// The branches left out for being closed today.
+    closed: BTreeSet<BranchId>,
 }
 
 impl Network {
-    fn read(connection: &Connection) -> rusqlite::Result<Self> {
+    fn read(
+        connection: &Connection,
+        (today, policy): (Date, &CirculationPolicy),
+    ) -> rusqlite::Result<Self> {
+        let order = order(connection)?;
+        let mut closed = BTreeSet::new();
+        if policy.pull_skips_closed().value {
+            for branch in &order {
+                if crate::calendar::read_calendar(connection, branch.0)?.is_closed(today) {
+                    closed.insert(*branch);
+                }
+            }
+        }
         Ok(Self {
             rules: read_rules(connection)?,
-            order: crate::holds::branches(connection)?,
+            order,
+            closed,
         })
     }
 }
@@ -185,9 +242,14 @@ fn answers(
             holding: item.holding,
         })
         .collect();
+    let order = if policy.pull_shuffled().value {
+        shuffled_for(&network.order, instance)
+    } else {
+        network.order.clone()
+    };
     let branches = Branches {
-        order: &network.order,
-        left_out: &BTreeSet::new(),
+        order: &order,
+        left_out: &network.closed,
     };
     let chosen = designate(&waiting, &places, serve, branches);
     Ok(queue
@@ -222,7 +284,7 @@ pub(crate) fn apply(
 ) -> Result<WriteOutput, StoreError> {
     let mut moved = Vec::new();
     if policy.pull_by().value == PullBy::OneBranch {
-        let network = Network::read(connection)?;
+        let network = Network::read(connection, (at.date(), policy))?;
         for instance in instances {
             for answer in answers(connection, *instance, &network, (at.date(), policy))? {
                 if !answer.moved {
@@ -365,7 +427,7 @@ impl ElzevirStore {
     ) -> Result<Vec<InstanceId>, StoreError> {
         let policy = policy_of(self)?;
         self.readers().read(|connection| {
-            let network = Network::read(connection)?;
+            let network = Network::read(connection, (today, &policy))?;
             let mut stale = Vec::new();
             for title in titles {
                 let answers = answers(connection, *title, &network, (today, &policy))?;

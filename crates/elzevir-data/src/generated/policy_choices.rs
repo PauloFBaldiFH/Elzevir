@@ -2973,6 +2973,50 @@ const PULL_BY: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.pull_shuffled`.
+const PULL_SHUFFLED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pull_shuffled",
+    domain: ChoiceDomain::Circulation,
+    column: "pull_shuffled",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RandomizeHoldsQueueWeight"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pull-shuffled",
+    search_words: "choice-pull-shuffled-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.holds.pull_skips_closed`.
+const PULL_SKIPS_CLOSED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pull_skips_closed",
+    domain: ChoiceDomain::Circulation,
+    column: "pull_skips_closed",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsQueueSkipClosed"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pull-skips-closed",
+    search_words: "choice-pull-skips-closed-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.renew_when_copies_fill_holds`.
 const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.renew_when_copies_fill_holds",
@@ -3650,6 +3694,46 @@ const KEPT_REPORTS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::PrivacyPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
+/// `circulation.privacy.last_borrowers`.
+const LAST_BORROWERS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.last_borrowers",
+    domain: ChoiceDomain::Circulation,
+    column: "last_borrowers",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StoreLastBorrower"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-last-borrowers",
+    search_words: "choice-last-borrowers-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
+/// `circulation.privacy.last_borrowers_days`.
+const LAST_BORROWERS_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.last_borrowers_days",
+    domain: ChoiceDomain::Circulation,
+    column: "last_borrowers_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AnonymizeLastBorrower", "AnonymizeLastBorrowerDays"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-last-borrowers-days",
+    search_words: "choice-last-borrowers-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::PeriodicRun],
 };
 
 /// `circulation.privacy.policy_consent`.
@@ -5082,6 +5166,10 @@ pub enum ChoiceKey {
     PrintSlipWhenSetAside,
     /// `circulation.holds.pull_by`.
     PullBy,
+    /// `circulation.holds.pull_shuffled`.
+    PullShuffled,
+    /// `circulation.holds.pull_skips_closed`.
+    PullSkipsClosed,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -5144,6 +5232,10 @@ pub enum ChoiceKey {
     KeptPatronReports,
     /// `circulation.privacy.kept_reports`.
     KeptReports,
+    /// `circulation.privacy.last_borrowers`.
+    LastBorrowers,
+    /// `circulation.privacy.last_borrowers_days`.
+    LastBorrowersDays,
     /// `circulation.privacy.policy_consent`.
     PolicyConsent,
     /// `circulation.privacy.unsubscribe_reflection_days`.
@@ -5254,7 +5346,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 204] = [
+    pub const ALL: [Self; 208] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5375,6 +5467,8 @@ impl ChoiceKey {
         Self::PickupWhereOnShelf,
         Self::PrintSlipWhenSetAside,
         Self::PullBy,
+        Self::PullShuffled,
+        Self::PullSkipsClosed,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::SeveralItems,
@@ -5406,6 +5500,8 @@ impl ChoiceKey {
         Self::PrintNoticesMaxLines,
         Self::KeptPatronReports,
         Self::KeptReports,
+        Self::LastBorrowers,
+        Self::LastBorrowersDays,
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
@@ -5588,6 +5684,8 @@ impl ChoiceKey {
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::PullBy => &PULL_BY,
+            Self::PullShuffled => &PULL_SHUFFLED,
+            Self::PullSkipsClosed => &PULL_SKIPS_CLOSED,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::SeveralItems => &SEVERAL_ITEMS,
@@ -5619,6 +5717,8 @@ impl ChoiceKey {
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::KeptPatronReports => &KEPT_PATRON_REPORTS,
             Self::KeptReports => &KEPT_REPORTS,
+            Self::LastBorrowers => &LAST_BORROWERS,
+            Self::LastBorrowersDays => &LAST_BORROWERS_DAYS,
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,

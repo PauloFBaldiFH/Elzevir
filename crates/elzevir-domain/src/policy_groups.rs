@@ -154,3 +154,59 @@ impl LostItemChoices {
         }
     }
 }
+
+/// The group "Messages about the account", resolved: the institution row's values, else
+/// Koha's (docs/specs/circulation/account-messages.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct AccountMessageChoices {
+    pub(super) welcome: Resolved<bool>,
+    pub(super) password_change: Resolved<bool>,
+    pub(super) payment_receipt: Resolved<bool>,
+}
+
+impl AccountMessageChoices {
+    pub(super) const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            welcome: saved_or_koha(
+                row.saved(row.welcome_email),
+                koha_boolean(ChoiceKey::WelcomeEmail),
+            ),
+            password_change: saved_or_koha(
+                row.saved(row.password_change_email),
+                koha_boolean(ChoiceKey::PasswordChangeEmail),
+            ),
+            payment_receipt: saved_or_koha(
+                row.saved(row.payment_receipt_email),
+                koha_boolean(ChoiceKey::PaymentReceiptEmail),
+            ),
+        }
+    }
+}
+
+/// The notices of a renewal and of a hold placed, resolved: the institution row's values,
+/// else Koha's (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct EventNoticeChoices {
+    pub(super) renewal: Resolved<bool>,
+    pub(super) hold_placed_patron: Resolved<bool>,
+    pub(super) hold_placed_library: Resolved<bool>,
+}
+
+impl EventNoticeChoices {
+    pub(super) const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            renewal: saved_or_koha(
+                row.saved(row.renewal_notice),
+                koha_boolean(ChoiceKey::RenewalNotice),
+            ),
+            hold_placed_patron: saved_or_koha(
+                row.saved(row.hold_placed_patron_email),
+                koha_boolean(ChoiceKey::HoldPlacedPatronEmail),
+            ),
+            hold_placed_library: saved_or_koha(
+                row.saved(row.hold_placed_library_email),
+                koha_boolean(ChoiceKey::HoldPlacedLibraryEmail),
+            ),
+        }
+    }
+}

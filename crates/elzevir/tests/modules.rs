@@ -24,6 +24,9 @@ use elzevir_app::courses::{
     CourseCommand, CourseDesk as _, CourseDetails, CourseId, OfferingDetails,
 };
 use elzevir_app::interlibrary::partners::{PartnerCommand, PartnerDetails, Partners as _};
+use elzevir_app::interlibrary::requests::{
+    Asker, RequestCommand, RequestDetails, Requests as _, WorkAsked,
+};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::modules::ModuleSwitches;
 use elzevir_app::offline::{OfflineDesk as _, SentFile, file_digest};
@@ -31,6 +34,7 @@ use elzevir_app::repository as r;
 use elzevir_app::staff::{Permission, StaffDirectory as _, StaffId, StaffIdentity, hash_password};
 use elzevir_data::module::{MODULES, Module};
 use elzevir_domain::catalog::Money;
+use elzevir_domain::interlibrary::RequestKind;
 use elzevir_domain::offline::{OfflineAct, OfflineLine, identified};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
@@ -192,6 +196,7 @@ fn built() -> Site {
     .with_cash_desk(Arc::clone(&store) as _)
     .with_course_desk(Arc::clone(&store) as _)
     .with_partners(Arc::clone(&store) as _)
+    .with_interlibrary_requests(Arc::clone(&store) as _)
     .with_reading_lists(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
     Site {
@@ -249,15 +254,32 @@ fn keep_course(store: &ElzevirStore, actor: StaffId) {
     added.unwrap();
 }
 
-/// Keeps a partner library, so that it has an address.
+/// Keeps a partner library and what it asks for, so that both have an address.
 fn keep_partner(store: &ElzevirStore, actor: StaffId) {
     let details = PartnerDetails {
         name: "Fictional partner".to_owned(),
+        in_use: true,
         ..PartnerDetails::default()
     };
-    store
+    let partner = store
         .change_partner(actor, PartnerCommand::Add(details))
         .unwrap();
+    let details = RequestDetails {
+        work: WorkAsked {
+            title: "Fictional book".to_owned(),
+            ..WorkAsked::default()
+        },
+        branch: store.codes().unwrap().branches.first().unwrap().id,
+        needed_by: None,
+        note: String::new(),
+    };
+    let asked = RequestCommand::Create {
+        asker: Asker::Partner(partner),
+        kind: RequestKind::Loan,
+        details,
+        on: jiff::civil::date(2026, 12, 1),
+    };
+    store.write_request(actor, asked).unwrap();
 }
 
 /// Receives a file of an offline desk with one line, so that both have an address.
@@ -360,6 +382,9 @@ impl Site {
         }
         if route.starts_with("/equipe/circulacao/parceiras") {
             return route.replace("{partner}", "1");
+        }
+        if route.starts_with("/equipe/circulacao/emprestimo-entre-bibliotecas") {
+            return route.replace("{request}", "1");
         }
         let of_courses = [
             "/equipe/circulacao/cursos",

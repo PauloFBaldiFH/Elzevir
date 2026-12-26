@@ -225,6 +225,7 @@ mod label_batch_reads;
 mod label_batches;
 mod label_designs;
 mod label_reading;
+mod last_borrowers;
 mod late_orders;
 mod linking_entries;
 mod links;

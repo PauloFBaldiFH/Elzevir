@@ -167,6 +167,9 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Sets the order in which the branches are asked for the copy of a hold
+    /// (docs/specs/circulation/holds-to-pull.md, item 21).
+    SetPullOrder(crate::holds_to_pull::PullOrderChange),
     /// Chooses again the branch that pulls for each hold of some titles
     /// (docs/specs/circulation/holds-to-pull.md, item 18).
     DesignateHolds {
@@ -432,6 +435,7 @@ impl CirculationCommand {
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
             Self::FollowRequests { .. } => "circ.follow_requests",
+            Self::SetPullOrder(_) => "circ.set_pull_order",
             Self::DesignateHolds { .. } => "circ.designate_holds",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
@@ -711,6 +715,8 @@ pub enum CirculationOutput {
         /// The Item of each note marked.
         items: Vec<elzevir_domain::catalog::ItemId>,
     },
+    /// The order of the branches that pull was stored.
+    PullOrderSet,
     /// The branches that pull were chosen again.
     HoldsDesignated {
         /// The holds whose branch, or the reason of having none, is another now.
@@ -927,6 +933,9 @@ pub enum CirculationRefusal {
     /// Saying that an Item is not on the shelf was refused.
     #[error(transparent)]
     NotOnShelf(#[from] crate::holds_to_pull::NotOnShelfRefusal),
+    /// The order of the branches that pull was refused.
+    #[error(transparent)]
+    PullOrder(#[from] crate::holds_to_pull::PullOrderRefusal),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -1004,6 +1013,7 @@ impl CirculationRefusal {
             Self::ReturnClaim(refusal) => refusal.message_key(),
             Self::Discharge(refusal) => refusal.message_key(),
             Self::NotOnShelf(refusal) => refusal.message_key(),
+            Self::PullOrder(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),
         }

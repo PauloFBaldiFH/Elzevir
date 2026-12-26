@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of holds to pull, as the desk shows it (docs/specs/circulation/holds-to-pull.md).
 
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -110,6 +110,24 @@ pub enum NotOnShelfRefusal {
     Stale,
 }
 
+/// Why the order of the branches was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PullOrderRefusal {
+    /// A branch comes twice, or is not registered.
+    #[error("the order names a branch twice or one that is not registered")]
+    UnknownBranch,
+}
+
+impl PullOrderRefusal {
+    /// The Fluent key of the refusal.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::UnknownBranch => "pull-order-error-branch",
+        }
+    }
+}
+
 impl NotOnShelfRefusal {
     /// Fluent key of the message.
     #[must_use]
@@ -119,6 +137,16 @@ impl NotOnShelfRefusal {
             Self::Stale => "pull-lost-error-stale",
         }
     }
+}
+
+/// The order in which the branches are asked for the copy of a hold, the first one first; a
+/// branch left out is asked after them (item 21).
+///
+/// Koha: `StaticHoldsQueueWeight`, where a branch left out is never asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullOrderChange {
+    /// The branches.
+    pub order: Vec<BranchId>,
 }
 
 /// Titles a page of the list shows.

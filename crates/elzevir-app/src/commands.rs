@@ -2148,6 +2148,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::ChangeCalendar(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::SetPullOrder(_)
         | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ChangeShelfRule(_)
         | CirculationCommand::ChangeNoRenewal(_)
@@ -2211,9 +2212,9 @@ const fn patron_permission(command: &PatronCommand) -> Permission {
         | PatronCommand::ApplyRetention { .. }
         | PatronCommand::Erasure(_) => Permission::AnonymizePatrons,
         // Koha: `borrowers.view_checkout_history`, the data the export carries.
-        PatronCommand::Export(_)
-        // Koha: `borrowers.view_checkout_history` (lgpd.md, item 55).
-        | PatronCommand::ViewReadingHistory(_) => Permission::PatronPrivacy,
+        PatronCommand::Export(_) | PatronCommand::ViewReadingHistory(_) => {
+            Permission::PatronPrivacy
+        }
         // Koha: `borrowers.edit_borrowers`.
         _ => Permission::EditPatrons,
     }

@@ -381,6 +381,18 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn last_borrowers(
+        &self,
+        item: ItemId,
+    ) -> Result<Vec<elzevir_app::item_status::LastBorrower>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::last_borrowers::of_item(c, item, &policy)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn desk_statuses(&self) -> Result<Vec<DeskStatusRule>, CirculationDeskError> {
         self.readers()
             .read(crate::desk_statuses::read)

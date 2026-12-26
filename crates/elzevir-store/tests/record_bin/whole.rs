@@ -283,6 +283,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("history, which keeps the number"),
     ),
     (
+        "item_last_borrowers",
+        Elsewhere("names of patrons, which an image never holds, and which go with the Item"),
+    ),
+    (
         "loan_renewals",
         Elsewhere("history, which keeps the number"),
     ),

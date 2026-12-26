@@ -124,6 +124,11 @@
         "interlibrary/"
       ],
       "routes": [
+        "/equipe/circulacao/emprestimo-entre-bibliotecas",
+        "/equipe/circulacao/emprestimo-entre-bibliotecas/nova",
+        "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}",
+        "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/alterar",
+        "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
         "/equipe/circulacao/parceiras",
         "/equipe/circulacao/parceiras/nova",
         "/equipe/circulacao/parceiras/{partner}",
@@ -134,7 +139,9 @@
       ],
       "choices": [],
       "permissions": [
-        "interlibrary_partners"
+        "interlibrary_partners",
+        "interlibrary_view",
+        "interlibrary_requests"
       ]
     }
   ]

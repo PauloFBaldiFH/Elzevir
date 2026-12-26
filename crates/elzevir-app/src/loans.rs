@@ -955,6 +955,13 @@ pub trait LoanDesk: Send + Sync {
         part: crate::holds_to_pull::PullPart,
     ) -> Result<crate::holds_to_pull::PullPage, CirculationDeskError>;
 
+    /// Every branch, in the order in which they are asked for the copy of a hold (item 21).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pull_order(&self) -> Result<Vec<BranchId>, CirculationDeskError>;
+
     /// Whether that list marks an Item as lost, by the library's choice (item 10).
     ///
     /// # Errors

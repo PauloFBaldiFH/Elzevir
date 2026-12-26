@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the pages call the parts of a request between libraries
+//! (docs/specs/circulation/interlibrary-loan.md, section 3).
+
+use elzevir_app::interlibrary::requests::{
+    Act, Asker, AskerSeen, Next, RequestCommand, RequestField, RequestRefusal,
+};
+use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
+use elzevir_web_templates::I18n;
+
+use crate::patrons::shown;
+
+pub(super) fn kind(t: &I18n, kind: RequestKind) -> String {
+    t.get(match kind {
+        RequestKind::Loan => "ill-kind-loan",
+        RequestKind::Copy => "ill-kind-copy",
+    })
+}
+
+/// Where a request is, by what the staff waits for.
+pub(super) fn state(t: &I18n, direction: Direction, state: RequestState) -> String {
+    t.get(match (state, direction) {
+        (RequestState::Asked, _) => "ill-state-asked",
+        (RequestState::Approved, Direction::Ours) => "ill-state-approved",
+        (RequestState::Approved, Direction::Theirs) => "ill-state-to-send",
+        (RequestState::Sent, _) => "ill-state-sent",
+        (RequestState::Promised, _) => "ill-state-promised",
+        (RequestState::Delivered, _) => "ill-state-delivered",
+        (RequestState::Refused, _) => "ill-state-refused",
+        (RequestState::Cancelled, _) => "ill-state-cancelled",
+    })
+}
+
+/// The name of a tab, and what the address calls it.
+pub(super) const fn tab(next: Next) -> (&'static str, &'static str) {
+    match next {
+        Next::Decide => ("decidir", "ill-tab-decide"),
+        Next::Ask => ("pedir", "ill-tab-ask"),
+        Next::Answer => ("resposta", "ill-tab-answer"),
+        Next::Arrival => ("chegada", "ill-tab-arrival"),
+        Next::Supply => ("atender", "ill-tab-supply"),
+        Next::Finished => ("encerrados", "ill-tab-finished"),
+    }
+}
+
+/// What the form of a step sends, and the text of its button.
+pub(super) const fn step(step: Step) -> (&'static str, &'static str) {
+    match step {
+        Step::Approve => ("aprovar", "ill-do-approve"),
+        Step::Refuse => ("recusar", "ill-do-refuse"),
+        Step::Ask => ("pedir", "ill-do-ask"),
+        Step::PartnerAccepts => ("vai-enviar", "ill-do-accepts"),
+        Step::PartnerRefuses => ("nao-pode", "ill-do-refuses"),
+        Step::Deliver => ("entregue", "ill-do-deliver"),
+        Step::Cancel => ("cancelar", "ill-do-cancel"),
+        Step::Reopen => ("retomar", "ill-do-reopen"),
+    }
+}
+
+/// Who asked; `names` when the account may read who a patron is.
+pub(super) fn asker(t: &I18n, asker: &AskerSeen, names: bool) -> String {
+    match asker {
+        AskerSeen::Patron { name, card, .. } if names => format!("{name} · {card}"),
+        AskerSeen::Patron { .. } => t.get("ill-asker-hidden"),
+        AskerSeen::Elsewhere => t.get("ill-asker-elsewhere"),
+        AskerSeen::Forgotten => t.get("ill-asker-forgotten"),
+        AskerSeen::Partner { name, .. } => name.clone(),
+    }
+}
+
+/// The label of a field.
+pub(super) const fn field(field: RequestField) -> &'static str {
+    match field {
+        RequestField::Title => "ill-work-title",
+        RequestField::Author => "ill-author",
+        RequestField::Publisher => "ill-publisher",
+        RequestField::Year => "ill-year",
+        RequestField::Edition => "ill-edition",
+        RequestField::Number => "ill-number",
+        RequestField::Container => "ill-container",
+        RequestField::Volume => "ill-volume",
+        RequestField::Issue => "ill-issue",
+        RequestField::Pages => "ill-pages-asked",
+        RequestField::Note => "ill-note",
+        RequestField::Reference => "ill-reference",
+        RequestField::Reason => "ill-reason",
+        RequestField::Comment => "ill-comment",
+    }
+}
+
+/// Why nothing was written, and what to do about it.
+pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) -> String {
+    match refusal {
+        RequestRefusal::Unknown => t.get("ill-refused-unknown"),
+        RequestRefusal::Stale => t.get("ill-refused-stale"),
+        RequestRefusal::NotNow {
+            step: tried,
+            state: at,
+        } => t.get_texts(
+            "ill-refused-now",
+            &[
+                ("step", &t.get(step(*tried).1)),
+                ("state", &state(t, direction, *at)),
+            ],
+        ),
+        RequestRefusal::Ended(at) => {
+            t.get_with("ill-refused-ended", "state", &state(t, direction, *at))
+        }
+        RequestRefusal::Missing(missing) => {
+            t.get_with("ill-refused-missing", "field", &t.get(field(*missing)))
+        }
+        RequestRefusal::BadText(long) => t.get_texts(
+            "ill-refused-text",
+            &[
+                ("field", &t.get(field(*long))),
+                ("most", &long.most().to_string()),
+            ],
+        ),
+        RequestRefusal::PastDay(day) => t.get_with("ill-refused-day", "day", &shown(t, *day)),
+        RequestRefusal::UnknownPatron => t.get("ill-refused-patron"),
+        RequestRefusal::NoPatron => t.get("ill-refused-no-patron"),
+        RequestRefusal::UnknownPartner => t.get("ill-refused-partner"),
+        RequestRefusal::PartnerOutOfUse(name) => t.get_with("ill-refused-out-of-use", "name", name),
+        RequestRefusal::PartnerDoesNot { name, kind } => t.get_with(
+            match kind {
+                RequestKind::Loan => "ill-refused-no-books",
+                RequestKind::Copy => "ill-refused-no-copies",
+            },
+            "name",
+            name,
+        ),
+        RequestRefusal::UnknownBranch => t.get("ill-refused-branch"),
+        RequestRefusal::OtherBranch => t.get("ill-refused-other-branch"),
+    }
+}
+
+/// What a command did, for the History, which names no patron (item 29).
+pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) -> String {
+    match command {
+        RequestCommand::Create { asker, details, .. } => {
+            let key = match asker {
+                Asker::Patron(_) => "trail-ill-asked-ours",
+                Asker::Partner(_) => "trail-ill-asked-theirs",
+            };
+            t.get_with(key, "title", details.work.title.trim())
+        }
+        RequestCommand::Change { details, .. } => {
+            t.get_with("trail-ill-changed", "title", details.work.title.trim())
+        }
+        RequestCommand::Act { act, .. } => {
+            let why = |key: &str, reason: &str| t.get_with(key, "reason", reason.trim());
+            match act {
+                Act::Approve => t.get("trail-ill-approved"),
+                Act::Refuse { reason } => why("trail-ill-refused", reason),
+                Act::Ask { partner, .. } => {
+                    let number = partner.0.to_string();
+                    t.get_with("trail-ill-sent", "partner", asked.unwrap_or(&number))
+                }
+                Act::PartnerAccepts { .. } => t.get("trail-ill-promised"),
+                Act::PartnerRefuses { reason } => why("trail-ill-partner-refused", reason),
+                Act::Deliver => t.get("trail-ill-delivered"),
+                Act::Cancel { reason } => why("trail-ill-cancelled", reason),
+                Act::Reopen => t.get("trail-ill-reopened"),
+            }
+        }
+        RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
+    }
+}

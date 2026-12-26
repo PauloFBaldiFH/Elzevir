@@ -486,6 +486,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(restriction_routes())
         .merge(account_routes())
         .merge(status_routes())
+        .merge(network_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route("/equipe/leitores/{id}/contatos", post(reveal_contacts))
@@ -562,6 +563,15 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/circulacao/exemplar/{id}",
             get(crate::pill_loans::to_patron),
         )
+}
+
+/// What the branches of a network keep together.
+fn network_routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new().route(
+        crate::pull_order::PATH,
+        get(crate::pull_order::show).post(crate::pull_order::change),
+    )
 }
 
 /// The restrictions of a patron, and the types the library keeps.

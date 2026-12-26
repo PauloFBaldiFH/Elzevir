@@ -1,3 +1,17 @@
+-- Undo migration 438 (the order of the branches that pull).
+DROP TABLE hold_pull_order;
+ALTER TABLE circulation_settings DROP COLUMN pull_skips_closed;
+ALTER TABLE circulation_settings DROP COLUMN pull_shuffled;
+-- Undo migration 437 (who returned each Item last).
+DROP TABLE item_last_borrowers;
+ALTER TABLE circulation_settings DROP COLUMN last_borrowers_days;
+ALTER TABLE circulation_settings DROP COLUMN last_borrowers;
+-- Undo migration 436 (the requests between libraries).
+DELETE FROM staff_permissions WHERE permission IN ('interlibrary_view', 'interlibrary_requests');
+DELETE FROM staff_profile_permissions WHERE permission IN ('interlibrary_view', 'interlibrary_requests');
+DROP TABLE interlibrary_comments;
+DROP TABLE interlibrary_asks;
+DROP TABLE interlibrary_requests;
 -- Undo migration 435 (the branch that pulls for each hold).
 DROP TRIGGER designation_ends;
 DROP TRIGGER designation_hold_added;

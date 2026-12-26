@@ -115,6 +115,8 @@ pub enum AuditEntity {
     CourseOffering,
     /// A partner library (docs/specs/circulation/interlibrary-loan.md, item 13).
     PartnerLibrary,
+    /// A request between libraries (item 29 of the same).
+    InterlibraryRequest,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -142,7 +144,7 @@ pub const SIP_TERMINALS: i64 = 10;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -177,6 +179,7 @@ impl AuditEntity {
         Self::Course,
         Self::CourseOffering,
         Self::PartnerLibrary,
+        Self::InterlibraryRequest,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -218,6 +221,7 @@ impl AuditEntity {
             Self::Course => 32,
             Self::CourseOffering => 33,
             Self::PartnerLibrary => 34,
+            Self::InterlibraryRequest => 35,
         }
     }
 
@@ -961,13 +965,18 @@ fn course(output: &WriteOutput) -> Touched {
         .or(Untouched::Internal)
 }
 
-/// The partner library.
+/// The partner library, or the request. No line of a request touches its patron: it would say
+/// what they want to read (docs/specs/circulation/interlibrary-loan.md, item 29).
 fn interlibrary(output: &WriteOutput) -> Touched {
     use crate::interlibrary::InterlibraryOutput;
-    let partner = as_variant!(output, WriteOutput::Interlibrary)
-        .map(|InterlibraryOutput::Partner(partner)| partner.0);
+    let (partner, request) = match as_variant!(output, WriteOutput::Interlibrary) {
+        Some(InterlibraryOutput::Partner(partner)) => (Some(partner.0), None),
+        Some(InterlibraryOutput::Request(request)) => (None, Some(request.0)),
+        None => (None, None),
+    };
     Touches::default()
         .maybe(AuditEntity::PartnerLibrary, partner)
+        .maybe(AuditEntity::InterlibraryRequest, request)
         .or(Untouched::Internal)
 }
 
@@ -1212,6 +1221,9 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
         CirculationCommand::ExpireHolds { .. } => passed_on(output),
+        CirculationCommand::SetPullOrder(change) => Touches::default()
+            .ids(E::Branch, change.order.iter().map(|branch| branch.0))
+            .or(Untouched::Run),
         CirculationCommand::DesignateHolds { .. } => designated(output),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }

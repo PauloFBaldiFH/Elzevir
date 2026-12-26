@@ -6,8 +6,8 @@ use std::sync::PoisonError;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::modules::{
-    CashUse, CourseUse, InterlibraryUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings,
-    ModuleState, ModuleSwitches, ModuleUse, OfflineUse, RepositoryUse,
+    CashUse, CourseUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
+    ModuleSwitches, ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_data::module::{MODULES, Module};
@@ -87,6 +87,12 @@ pub(crate) fn apply(
         let in_force = in_force.map_err(StoreError::from)?;
         if in_force > 0 {
             return refused(ModuleRefusal::CourseRules(in_force));
+        }
+    }
+    if module == Module::InterlibraryLoan && !on {
+        let kept = crate::interlibrary::in_use(connection).map_err(StoreError::from)?;
+        if kept.open > 0 {
+            return refused(ModuleRefusal::OpenRequests(kept.open));
         }
     }
     let write = || {
@@ -214,8 +220,9 @@ impl ModuleSettings for ElzevirStore {
                 Module::Offline => offline(connection).map(ModuleUse::Offline),
                 Module::Cash => cash(connection).map(ModuleUse::Cash),
                 Module::CourseReserves => courses(connection, today).map(ModuleUse::Courses),
-                Module::InterlibraryLoan => crate::interlibrary::partner_count(connection)
-                    .map(|partners| ModuleUse::Interlibrary(InterlibraryUse { partners })),
+                Module::InterlibraryLoan => {
+                    crate::interlibrary::in_use(connection).map(ModuleUse::Interlibrary)
+                }
             })
             .map_err(|e| unavailable(&e))
     }

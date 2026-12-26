@@ -64,12 +64,19 @@ pub(crate) fn apply(
     // Items 35 to 38: the log, whether or not the library set a period.
     applied.log_lines = crate::patron_loan_log::apply(connection, kept_from.as_deref())?;
     crate::patron_loan_log::count_switched(connection)?;
+    // Requests between libraries follow the reading history (interlibrary-loan.md, item 28).
+    applied.history += crate::interlibrary::privacy::retain(connection, kept_from.as_deref())
+        .map_err(StoreError::from)?;
     crate::offline::forget_identities(connection, today).map_err(StoreError::from)?;
     applied.report_results = crate::reports::library::kept::purge(connection, policy, today)
         .map_err(StoreError::from)?;
     // The searches of the accounts, whatever period the library set
     // (docs/specs/opac/own-searches.md, item 11).
     crate::kept_searches::purge(connection, today).map_err(StoreError::from)?;
+    // Item 58: the names of who returned each Item last.
+    applied.history +=
+        crate::last_borrowers::retain(connection, policy, (today, kept_from.as_deref()))
+            .map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten
         // characters compare as dates.

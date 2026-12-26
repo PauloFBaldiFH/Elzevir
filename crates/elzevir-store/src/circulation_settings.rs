@@ -117,6 +117,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LoanRulesOf => "loan_rules_of",
         ChoiceKey::ItemBranch => "item_branch",
         ChoiceKey::HoldRulesOf => "hold_rules_of",
+        ChoiceKey::PullShuffled => "pull_shuffled",
+        ChoiceKey::PullSkipsClosed => "pull_skips_closed",
         ChoiceKey::PullBy => "pull_by",
         ChoiceKey::HoldOtherBranches => "hold_other_branches",
         ChoiceKey::ReturnRulesOf => "return_rules_of",
@@ -263,6 +265,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports => kept_column(choice),
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
+        ChoiceKey::LastBorrowers => "last_borrowers",
+        ChoiceKey::LastBorrowersDays => "last_borrowers_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::LoanCountFields => "loan_count_fields",
         ChoiceKey::RenewalBase => "renewal_base",
@@ -597,6 +601,12 @@ impl ElzevirStore {
             }
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
                 departure_impact(connection, &self.circulation, at.date(), days).map(Some)
+            }
+            (ChoiceKey::LastBorrowers, ChoiceValue::WholeNumber(kept)) => {
+                crate::last_borrowers::number_impact(connection, kept).map(Some)
+            }
+            (ChoiceKey::LastBorrowersDays, ChoiceValue::WholeNumber(days)) => {
+                crate::last_borrowers::period_impact(connection, at.date(), days).map(Some)
             }
             (ChoiceKey::UnsubscribeReflectionDays, ChoiceValue::WholeNumber(days)) => {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
