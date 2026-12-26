@@ -35,14 +35,17 @@ pub(crate) async fn view(
     session: &ActiveSession,
     page: usize,
 ) -> Result<Option<RegistrationsView>, Response> {
-    let (Some(registration), Some(desk)) = (
-        state.registration.clone().filter(|_| manages(session)),
+    if !manages(session) {
+        return Ok(None);
+    }
+    let (Some(registration), Some(desk), Some(waiting)) = (
+        state.registration.clone(),
         state.patrons.clone(),
+        crate::patron_registration::waiting_category(state).await,
     ) else {
         return Ok(None);
     };
     let actor = session.identity.id;
-    let waiting = registration.offer.category;
     let read = tokio::task::spawn_blocking(move || {
         let first = registration
             .patrons
@@ -148,16 +151,12 @@ fn page_url(page: usize) -> String {
 /// the library does not take them (item 40b).
 pub(crate) async fn opening_count(state: &AppState, session: &ActiveSession) -> Option<u64> {
     let registration = state.registration.clone()?;
+    let waiting = crate::patron_registration::waiting_category(state).await?;
     let actor = session.identity.id;
-    tokio::task::spawn_blocking(move || {
-        registration
-            .patrons
-            .waiting_count(actor, registration.offer.category)
-            .ok()
-    })
-    .await
-    .ok()
-    .flatten()
+    tokio::task::spawn_blocking(move || registration.patrons.waiting_count(actor, waiting).ok())
+        .await
+        .ok()
+        .flatten()
 }
 
 /// The counts of the list on the Patrons card of the staff home, for those who may open it
@@ -227,7 +226,7 @@ pub(crate) async fn accept(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(registration) = state.registration.clone() else {
+    let Some(waiting) = crate::patron_registration::waiting_category(&state).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Some(category) = form.category else {
@@ -236,7 +235,7 @@ pub(crate) async fn accept(
     let patron = PatronId(id);
     let command = EnrolmentCommand::AcceptRegistration {
         patron,
-        waiting: registration.offer.category,
+        waiting,
         category: PatronCategoryId(category),
     };
     let actor = session.identity.id;

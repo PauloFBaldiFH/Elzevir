@@ -278,6 +278,60 @@ fn a_long_list_is_paged_and_says_its_total() {
     assert!(past.contains("Registrations 51 to 52 of 52"), "{past}");
 }
 
+/// The category is marked on its own form, and the list, the portal and the History follow
+/// without the server's file and without a restart (patron-account.md, item 35).
+#[test]
+fn a_category_marked_on_its_form_is_where_new_patrons_wait() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path(), 1);
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[opac]\nself_registration = true\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let (ana, csrf) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str, session: &str| request(address, "GET", path, session, "");
+    assert_eq!(status(&get("/conta/cadastro", "")), "404");
+    let save = |category: PatronCategoryId, name: &str, more: &str| {
+        let saved = request(
+            address,
+            "POST",
+            "/equipe/leitores/categorias",
+            &format!("{ana}{FORM}"),
+            &format!(
+                "csrf={csrf}&action=update&id={}&name={name}&months=12&until=&guarantee=never{more}",
+                category.0
+            ),
+        );
+        assert_eq!(status(&saved), "303", "{saved}");
+    };
+    save(library.waiting, "Portal", "&registration_waits=1");
+    let page = get("/equipe/leitores/categorias", &ana);
+    let ticked = "name=\"registration_waits\" value=\"1\" checked>";
+    assert_eq!(page.matches(ticked).count(), 1, "{page}");
+    assert!(get(LIST, &ana).contains("Registrations from the public catalog"));
+    let form = get("/conta/cadastro", "");
+    assert_eq!(status(&form), "200", "{form}");
+    let history = get(
+        &format!(
+            "/equipe/leitores/categorias/{}/historico",
+            library.waiting.0
+        ),
+        &ana,
+    );
+    assert!(
+        history.contains("Whether who enrols on the OPAC waits in this category changed"),
+        "{history}"
+    );
+    // The mark goes to another category and leaves this one.
+    save(library.adults, "Adulto", "&registration_waits=1");
+    let page = get("/equipe/leitores/categorias", &ana);
+    assert_eq!(page.matches(ticked).count(), 1, "{page}");
+    save(library.adults, "Adulto", "");
+    assert_eq!(status(&get("/conta/cadastro", "")), "404");
+}
+
 #[test]
 fn without_self_registration_the_list_has_only_the_requests() {
     let data = tempfile::tempdir().unwrap();

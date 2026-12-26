@@ -1,3 +1,7 @@
+-- Undo migration 431 (where who enrols on the OPAC waits, and the branches they choose).
+DROP INDEX patron_categories_registration;
+ALTER TABLE patron_categories DROP COLUMN registration_waits;
+ALTER TABLE branches DROP COLUMN registration_offered;
 -- Undo migration 430 (the exceptions of a choice by branch or patron category).
 DROP TABLE circulation_exceptions;
 -- Undo migration 429 (the fields each staff account last searched by).

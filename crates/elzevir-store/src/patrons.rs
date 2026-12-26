@@ -430,6 +430,9 @@ fn change_category(
         CategoryChange::SetShelfPickup { category, allowed } => {
             allow(connection, category, allowed)
         }
+        CategoryChange::SetWaiting { category, waits } => {
+            crate::self_registration::mark_category(connection, category, waits)
+        }
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }

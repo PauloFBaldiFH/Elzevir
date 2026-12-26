@@ -2797,7 +2797,7 @@
     "PatronSelfRegistrationDefaultCategory": {
       "destino": "config",
       "campo": "[opac] self_registration_category",
-      "nota": "Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35."
+      "nota": "The switch marks the category, only while Koha took registrations; the file keeps its name for a library that brings only the preferences. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationEmailMustBeUnique": {
       "destino": "planejada",
@@ -2811,7 +2811,7 @@
     "PatronSelfRegistrationLibraryList": {
       "destino": "config",
       "campo": "[opac] self_registration_branches",
-      "nota": "Koha's codes, split on |, become the branches' names. See docs/specs/opac/patron-account.md, item 35."
+      "nota": "The switch marks the branches listed, only while Koha took registrations; none marked is every branch, as Koha's empty list. The file keeps their names for a library that brings only the preferences. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationPrefillForm": {
       "destino": "fixo",

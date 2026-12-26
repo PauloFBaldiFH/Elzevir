@@ -191,6 +191,7 @@ pub(crate) async fn gate(
         list_sharing: policy.list_sharing().value,
         self_registration: policy.self_registration().value,
         verify_registration: policy.self_registration_verify().value,
+        registration_category: policy.registration_category_marked(),
     };
     state.inner.i18n.set_portal(offers);
     let in_library = comes_from(&policy.library_networks().value, &request);

@@ -183,7 +183,7 @@ fn sign_in_panel(
                 error,
                 back,
                 recovery: crate::patron_recovery::recovery(state).is_some(),
-                registration: crate::patron_registration::in_force(state).is_some(),
+                registration: crate::patron_registration::offered(state),
             },
             Some(csrf),
         ),

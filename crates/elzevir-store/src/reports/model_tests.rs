@@ -73,6 +73,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "tells apart equal headings when linking",
     ),
     ("branches", "row_version", "edit control"),
+    (
+        "branches",
+        "registration_offered",
+        "a rule of who enrols on the OPAC, not of what is reported",
+    ),
     ("patron_categories", "row_version", "edit control"),
     (
         "patron_categories",
@@ -127,6 +132,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     (
         "patron_categories",
         "shelf_pickup_allowed",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
+        "registration_waits",
         "a rule of the category, not of what is reported",
     ),
     (

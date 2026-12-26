@@ -334,6 +334,10 @@ pub(crate) struct CategoryForm {
     /// (docs/specs/circulation/holds.md, item 4.10).
     #[serde(default)]
     shelf_pickup_allowed: Option<String>,
+    /// Ticked when who enrols on the OPAC waits in the category
+    /// (docs/specs/opac/patron-account.md, item 35).
+    #[serde(default)]
+    registration_waits: Option<String>,
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
@@ -414,6 +418,10 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
                 allowed: form.shelf_pickup_allowed.is_some(),
             },
         ));
+        commands.push(PatronCommand::ChangeCategory(CategoryChange::SetWaiting {
+            category: PatronCategoryId(id),
+            waits: form.registration_waits.is_some(),
+        }));
     }
     Ok(commands)
 }
@@ -554,6 +562,7 @@ async fn categories_page(
                     expiry_notice: category.expiry_notice,
                     long_overdue_spared: category.long_overdue_spared,
                     shelf_pickup_allowed: category.shelf_pickup_allowed,
+                    registration_waits: category.registration_waits,
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
                     fee: category.fee.map(|fee| {

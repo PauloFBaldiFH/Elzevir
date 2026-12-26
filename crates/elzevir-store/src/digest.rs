@@ -57,9 +57,11 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
             .into_iter()
             // When a command ran is not content: two runs of the same import differ in it.
             // Nor is when an Item was last seen on the shelf (catalogo/inventario.md), or
-            // when its statuses last changed (circulacao/lost-items.md).
+            // when its statuses last changed (circulacao/lost-items.md), or whether a branch is
+            // offered to who registers on the OPAC (opac/patron-account.md, item 41).
             .filter(|column| {
                 !(table == "audit_log" && column == "at"
+                    || table == "branches" && column == "registration_offered"
                     || table == "items"
                         && matches!(
                             column.as_str(),

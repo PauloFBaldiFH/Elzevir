@@ -318,10 +318,7 @@ fn new_page(
 async fn library<'a>(state: &AppState, names: &'a Names) -> Library<'a> {
     Library {
         names,
-        waiting: state
-            .registration
-            .as_ref()
-            .map(|registration| registration.offer.category),
+        waiting: crate::patron_registration::waiting_category(state).await,
         moves: category_move(state).await,
         today: today(state),
     }
