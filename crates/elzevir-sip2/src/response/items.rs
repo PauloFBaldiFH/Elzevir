@@ -10,7 +10,8 @@ use crate::codes::{
     ALERT_TYPE, CALL_NUMBER, COLLECTION_CODE, CURRENCY, CURRENT_LOCATION, DESTINATION_LOCATION,
     DUE_DATE, FEE_AMOUNT, HOLD_PATRON_ID, HOLD_PATRON_NAME, HOLD_PICKUP_DATE, HOLD_QUEUE_LENGTH,
     INSTITUTION_ID, ITEM_ID, ITEM_PROPERTIES, MEDIA_TYPE, OWNER, PATRON_ID, PERMANENT_LOCATION,
-    PRINT_LINE, RENEWED_ITEMS, SCREEN_MESSAGE, SORT_BIN, TITLE_ID, UNRENEWED_ITEMS, VALID_PATRON,
+    PRINT_LINE, RENEWED_ITEMS, SCREEN_MESSAGE, SORT_BIN, TITLE_ID, TRANSACTION_ID, UNRENEWED_ITEMS,
+    VALID_PATRON,
 };
 use crate::text::{Writer, day, timestamp};
 
@@ -451,6 +452,37 @@ impl RenewAllResponse {
             .each(UNRENEWED_ITEMS, &loans.unrenewed)
             .maybe(SCREEN_MESSAGE, self.screen_message.as_deref())
             .maybe(PRINT_LINE, self.print_line.as_deref())
+            .finish()
+    }
+}
+
+/// `38`: whether the payment was taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeePaidResponse {
+    /// Whether it is on the patron's account.
+    pub accepted: bool,
+    /// Now, in the library's time zone.
+    pub now: DateTime,
+    /// The institution the terminal sent.
+    pub institution: String,
+    /// The card the terminal sent.
+    pub patron_id: String,
+    /// `BK`: the number the terminal sent.
+    pub transaction: Option<String>,
+    /// `AF`.
+    pub screen_message: Option<String>,
+}
+
+impl FeePaidResponse {
+    /// Koha: `C4::SIP::Sip::MsgType::handle_fee_paid`.
+    pub(super) fn encode(&self) -> String {
+        Writer::new("38")
+            .yes_no(self.accepted)
+            .timestamp(self.now)
+            .field(INSTITUTION_ID, &self.institution)
+            .field(PATRON_ID, &self.patron_id)
+            .maybe(TRANSACTION_ID, self.transaction.as_deref())
+            .maybe(SCREEN_MESSAGE, self.screen_message.as_deref())
             .finish()
     }
 }

@@ -159,6 +159,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 method: None,
                 send: None,
                 register: None,
+                terminal: None,
             }))
         }
         Permission::ManualCharges => {

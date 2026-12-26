@@ -57,7 +57,7 @@ def as_recorded_latin_1(text):
 def with_deviations(response):
     """Koha's response as the Elzevir answers it by an approved deviation."""
     return (response.replace("Greetings from Koha.", "Greetings from Elzevir.")
-            .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYNYNNNYY|"))
+            .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYYYNNNYY|"))
 
 
 def pairs(text):

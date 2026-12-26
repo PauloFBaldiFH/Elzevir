@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>{{ title }}</title>
+<link>{{ search }}</link>
+<description>{{ description }}</description>
+<language>{{ language }}</language>
+<ttl>60</ttl>
+<atom:link rel="self" type="application/rss+xml" href="{{ this }}"/>
+{% for item in items %}<item>
+<title>{{ item.title }}</title>
+<link>{{ item.address }}</link>
+<guid isPermaLink="true">{{ item.address }}</guid>
+{% if !item.about.is_empty() %}<description>{{ item.about }}</description>
+{% endif %}</item>
+{% endfor %}</channel>
+</rss>

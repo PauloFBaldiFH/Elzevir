@@ -10,8 +10,8 @@ use elzevir_app::loans::PatronLoan;
 use elzevir_app::patron_account;
 use elzevir_app::patrons::Patron;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
-use elzevir_app::self_check::{OverLimit, Standing, perl_number, two_decimals};
-use elzevir_domain::account::DebtSettings;
+use elzevir_app::self_check::{OpenCharge, OverLimit, Standing, perl_number, two_decimals};
+use elzevir_domain::account::{DebitType, DebtSettings};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold::Found;
 use elzevir_domain::patron::{PatronId, terminal_tells_enrolment_end};
@@ -36,6 +36,8 @@ pub(crate) struct FoundPatron {
     pub(crate) holds: Vec<PatronHold>,
     pub(crate) owed: Money,
     pub(crate) balance: Money,
+    /// What is still to pay, oldest first.
+    pub(crate) charges: Vec<OpenCharge>,
     pub(crate) standing: Standing,
     /// What the staff wrote for the patron with each restriction that holds today.
     pub(crate) restriction_texts: Vec<String>,
@@ -127,6 +129,7 @@ pub(crate) fn find(
         .map_err(|_| Unavailable)?
         .iter()
         .fold(Money(0), |sum, line| Money(sum.0 + line.outstanding.0));
+    let charges = desk.self_check.open_charges(id).map_err(|_| Unavailable)?;
     let loans = desk.loans.loans(id).map_err(|_| Unavailable)?;
     let holds = desk.loans.holds(id).map_err(|_| Unavailable)?;
     let expires = patron.fields.expires.unwrap_or(patron.fields.enrolled);
@@ -148,6 +151,7 @@ pub(crate) fn find(
         holds,
         owed,
         balance,
+        charges,
         standing,
         restriction_texts: texts_for_patron(restrictions),
         debt,
@@ -289,6 +293,38 @@ pub(crate) fn information(
     }))
 }
 
+/// A charge as the summary lists it: what it is for and what is left to pay.
+///
+/// Koha: `C4::SIP::ILS::Patron::fine_items`, with the description of the account line.
+fn charge(charge: &OpenCharge) -> String {
+    let name = (charge.reason.as_deref())
+        .or(charge.title.as_deref())
+        .unwrap_or_else(|| charge_name(charge.kind));
+    format!("{name} {}", two_decimals(charge.outstanding))
+}
+
+/// What a charge with neither a reason nor an Item is called.
+const fn charge_name(kind: DebitType) -> &'static str {
+    match kind {
+        DebitType::Account => "Account creation fee",
+        DebitType::AccountRenew => "Account renewal fee",
+        DebitType::ArticleRequest => "Article request fee",
+        DebitType::Lost => "Lost item",
+        DebitType::Manual => "Manual fee",
+        DebitType::NewCard => "New card fee",
+        DebitType::Overdue => "Overdue fine",
+        DebitType::Payout => "Payout",
+        DebitType::Processing => "Lost item processing fee",
+        DebitType::Rent => "Rental fee",
+        DebitType::RentDaily => "Daily rental fee",
+        DebitType::RentDailyRenew => "Renewal of daily rental item",
+        DebitType::RentRenew => "Renewal of rental item",
+        DebitType::Reserve => "Hold fee",
+        DebitType::ReserveExpired => "Hold waiting too long",
+        DebitType::Void => "Voided credit",
+    }
+}
+
 fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> PatronDetails {
     let overdue: Vec<String> = found
         .loans
@@ -313,7 +349,7 @@ fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> Patro
         holds: holds.len(),
         overdue: overdue.len(),
         charged: charged.len(),
-        fines: 0,
+        fines: found.charges.len(),
         recalls: 0,
         unavailable_holds: unavailable.len(),
     };
@@ -323,7 +359,8 @@ fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> Patro
             SummaryKind::Overdue => overdue,
             SummaryKind::Charged => charged,
             SummaryKind::UnavailableHolds => unavailable,
-            SummaryKind::Fines | SummaryKind::Recalls => Vec::new(),
+            SummaryKind::Fines => found.charges.iter().map(charge).collect(),
+            SummaryKind::Recalls => Vec::new(),
         };
         Summary {
             kind,

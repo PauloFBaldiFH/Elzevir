@@ -295,6 +295,7 @@ impl Library {
             method,
             register: Some(self.register),
             send: None,
+            terminal: None,
         }
     }
 

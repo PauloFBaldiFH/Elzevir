@@ -3,8 +3,9 @@
 //! (docs/specs/circulation/sip2.md, items 25 and 27).
 
 use elzevir_app::circulation_rules::CirculationDeskError;
-use elzevir_app::self_check::{HoldPatron, SelfCheck, SelfCheckItem};
-use elzevir_domain::catalog::{BranchId, ItemId};
+use elzevir_app::self_check::{HoldPatron, OpenCharge, SelfCheck, SelfCheckItem};
+use elzevir_domain::account::DebitType;
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -39,6 +40,16 @@ const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, ho
      LEFT JOIN loans l ON l.item_id = i.id
      WHERE i.barcode = ?1";
 
+/// The reason is the patron's to read only on a charge the staff made (account.md, item 39).
+const OPEN_CHARGES: &str = "SELECT a.debit_type,
+        CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING') THEN a.note END,
+        n.title, a.outstanding
+     FROM account_lines a
+     LEFT JOIN items i ON i.id = a.item_id
+     LEFT JOIN instances n ON n.id = i.instance_id
+     WHERE a.patron_id = ?1 AND a.debit_type IS NOT NULL AND a.outstanding > 0
+     ORDER BY a.created_at, a.id";
+
 fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
     let due = row
         .get::<_, Option<String>>(6)?
@@ -64,6 +75,27 @@ fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
         set_aside: row.get(12)?,
         waiting_until,
     })
+}
+
+fn open_charges(
+    connection: &rusqlite::Connection,
+    patron: PatronId,
+) -> rusqlite::Result<Vec<OpenCharge>> {
+    let mut statement = connection.prepare_cached(OPEN_CHARGES)?;
+    let mut rows = statement.query([patron.0])?;
+    let mut charges = Vec::new();
+    while let Some(row) = rows.next()? {
+        // As in the account, a type this version does not know is left out.
+        if let Some(kind) = DebitType::from_code(&row.get::<_, String>(0)?) {
+            charges.push(OpenCharge {
+                kind,
+                reason: row.get(1)?,
+                title: row.get(2)?,
+                outstanding: Money(row.get(3)?),
+            });
+        }
+    }
+    Ok(charges)
 }
 
 impl SelfCheck for ElzevirStore {
@@ -103,6 +135,12 @@ impl SelfCheck for ElzevirStore {
                 )
                 .optional()
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn open_charges(&self, patron: PatronId) -> Result<Vec<OpenCharge>, CirculationDeskError> {
+        self.readers()
+            .read(|c| open_charges(c, patron))
             .map_err(|error| unavailable(&error))
     }
 
