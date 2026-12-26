@@ -536,7 +536,22 @@ pub struct CashSession {
     pub reason: String,
 }
 
+impl CashUse {
+    /// Whether it is a cash-up of Koha, which nobody counted (item 44).
+    #[must_use]
+    pub fn never_counted(&self) -> bool {
+        self.state == SessionState::Closed && self.counted.is_none()
+    }
+}
+
 impl CashSession {
+    /// Whether it is a cash-up of Koha, which nobody counted (item 44). What is expected is
+    /// then the amount Koha wrote, of every method.
+    #[must_use]
+    pub fn never_counted(&self) -> bool {
+        self.state == SessionState::Closed && self.counts.is_empty()
+    }
+
     /// The last count less what was expected; `None` before the first count.
     #[must_use]
     pub fn difference(&self) -> Option<Money> {

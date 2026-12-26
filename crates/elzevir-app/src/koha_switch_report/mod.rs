@@ -52,6 +52,8 @@ pub enum SwitchStep {
     Languages,
     /// The language of the notices of each patron (language.md, items 26 and 27).
     NoticeLanguages,
+    /// The module of the cash registers (cash-register.md, item 45).
+    CashRegisters,
     /// Where the new Items of each branch start (items.md, item 47).
     NewItems,
     /// The fine values of the circulation rules (koha-cutover.md, item 7c).
@@ -90,6 +92,7 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("TimeFormat", SwitchStep::Languages),
     ("CurrencyFormat", SwitchStep::Languages),
     ("TranslateNotices", SwitchStep::NoticeLanguages),
+    ("UseCashRegisters", SwitchStep::CashRegisters),
     ("NewItemsDefaultLocation", SwitchStep::NewItems),
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),

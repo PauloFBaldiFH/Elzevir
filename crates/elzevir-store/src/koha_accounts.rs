@@ -124,5 +124,9 @@ fn add_line(
             line.method
         ],
     )?;
-    Ok(connection.last_insert_rowid())
+    let id = connection.last_insert_rowid();
+    if let Some(place) = &line.cash {
+        crate::koha_cash::keep(connection, id, place)?;
+    }
+    Ok(id)
 }

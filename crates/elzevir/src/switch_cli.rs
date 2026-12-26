@@ -127,6 +127,11 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let staff = crate::koha_staff_cli::migrate(store, &read.plan)
         .map_err(|e| format!("staff accounts: {e}"))?;
     report.push(crate::koha_staff_cli::report(&read.plan, &staff));
+    // Before the accounts, whose lines go to the sessions.
+    report.push(
+        crate::koha_cash_cli::migrate(store, &read.plan)
+            .map_err(|e| format!("cash registers: {e}"))?,
+    );
     let attributes = crate::koha_attributes_cli::migrate(store, &read.plan)
         .map_err(|e| format!("patron attributes: {e}"))?;
     report.push(crate::koha_attributes_cli::report(&read.plan, &attributes));
