@@ -814,6 +814,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
     let policy = &policies.circulation;
     match choice {
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
+        ChoiceKey::PasswordReset => boolean(policies.opac.password_reset()),
+        ChoiceKey::ListSharing => boolean(policies.opac.list_sharing()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),

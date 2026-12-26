@@ -135,7 +135,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
                     public_catalog, patron_accounts, renewals, hold_requests,
                     sign_in_with, virtual_card, virtual_card_code, savings,
-                    library_networks,
+                    library_networks, password_reset, list_sharing,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -154,10 +154,12 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 14)?,
-                    reading_list_instructors: flag(row, 15)?,
+                    public_reading_lists: flag(row, 16)?,
+                    reading_list_instructors: flag(row, 17)?,
                     // The writer keeps only what is read; another text is no network.
                     library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
+                    password_reset: flag(row, 14)?,
+                    list_sharing: flag(row, 15)?,
                 })
             },
         )

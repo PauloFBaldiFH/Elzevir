@@ -1649,6 +1649,10 @@ const MIGRATIONS: &[&str] = &[
     // 424: whether the OPAC lists a visitor's searches (own-searches.md, item 1), a column
     // that `catalog_settings::add_own_searches` adds when missing.
     "SELECT 1;",
+    // 425: whether patrons choose a new password from an e-mailed link and share their lists
+    // (docs/specs/operations/policy-choices.md, item 105), columns added by
+    // `circulation_columns::add_password_reset_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2002,6 +2006,9 @@ const LIBRARY_NETWORKS_VERSION: i64 = 422;
 
 /// The migration of the choice to list a visitor's searches (W4-12).
 const OWN_SEARCHES_VERSION: i64 = 424;
+/// The migration that adds the choices of new passwords by e-mail and of shared lists.
+const PASSWORD_RESET_VERSION: i64 = 425;
+
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2501,6 +2508,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == LIBRARY_NETWORKS_VERSION {
         crate::circulation_columns::add_library_networks_column(connection)?;
+    }
+    if version == PASSWORD_RESET_VERSION {
+        crate::circulation_columns::add_password_reset_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

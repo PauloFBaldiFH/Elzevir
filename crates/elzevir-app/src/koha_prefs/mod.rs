@@ -338,7 +338,7 @@ impl PrefsReport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListReview {
     /// `OpacAllowSharingPrivateLists` was on, but `OPACBaseURL` is no address invitation
-    /// links can point at, so `list_sharing` stays off.
+    /// links can point at, so the OPAC does not offer it yet.
     SharingWithoutAddress,
     /// `OpacAllowPublicListCreation` was on: patron lists are private here (item 16).
     PatronPublicLists,
@@ -588,7 +588,7 @@ struct Opac {
     mail: bool,
     /// A category or branch written as Koha's code.
     codes: bool,
-    /// Whether `list_sharing` is written, which needs `address`.
+    /// Whether patrons share their lists, which needs `address`.
     sharing: bool,
 }
 
@@ -654,24 +654,19 @@ fn self_registration(values: &mut Values, dump: &PrefsDump, opac: &mut Opac) {
     }
 }
 
-/// `[opac]`: password recovery written turned off, since it needs the mail server, and
-/// self-registration (patron-account.md, items 28 and 35 to 46).
+/// `[opac]`: the address of the links that change a password and share a list, and
+/// self-registration (patron-account.md, items 28 and 35 to 46; lists.md, item 21).
 fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
-    let mut opac = Opac::default();
-    if is_on(values.get("OpacResetPassword")) {
-        values.place("OpacResetPassword");
-        opac.settings
-            .push(("password_reset", Setting::Boolean(false)));
-        opac.mail = true;
-    }
+    // Both are choices the switch saves; the file has what they need.
+    let mut opac = Opac {
+        mail: is_on(values.get("OpacResetPassword")),
+        ..Opac::default()
+    };
     self_registration(values, dump, &mut opac);
     if let Some(count) = issue_count(values, "OPACSerialIssueDisplayCount") {
         opac.settings.push(("serial_issue_count", count));
     }
     opac.sharing = list_sharing(values);
-    if opac.sharing {
-        opac.settings.push(("list_sharing", Setting::Boolean(true)));
-    }
     if (opac.mail || opac.sharing)
         && let Some(base) = values.take("OPACBaseURL")
     {
@@ -686,13 +681,9 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
 ///
 /// Koha: `OpacAllowSharingPrivateLists`, whose e-mailed link is built on `OPACBaseURL`
 /// (`opac-shareshelf.pl`).
-fn list_sharing(values: &mut Values) -> bool {
-    let sharing = is_on(values.get("OpacAllowSharingPrivateLists"))
-        && crate::opac::public_address(values.get("OPACBaseURL")).is_some();
-    if sharing {
-        values.place("OpacAllowSharingPrivateLists");
-    }
-    sharing
+fn list_sharing(values: &Values) -> bool {
+    is_on(values.get("OpacAllowSharingPrivateLists"))
+        && crate::opac::public_address(values.get("OPACBaseURL")).is_some()
 }
 
 /// Koha's list preferences that Elzevir does not follow, by what the library should
@@ -995,7 +986,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if !opac.settings.is_empty() {
         let note = opac.mail.then_some(
             "Koha sent e-mail for these. Set the mail server of [notices.email], then \
-             turn password_reset or self_registration on.",
+             turn self_registration on if it is here.",
         );
         sections.push(Section {
             name: "opac",

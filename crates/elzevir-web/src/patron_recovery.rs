@@ -35,10 +35,12 @@ pub(crate) struct Recovery {
     pub(crate) address: String,
 }
 
-/// The recovery, when the library turned it on and patrons have accounts (item 28).
-fn recovery(state: &AppState) -> Option<Arc<Recovery>> {
+/// The recovery, when the library turned it on, the server has what it needs, and patrons
+/// have accounts (item 28).
+pub(crate) fn recovery(state: &AppState) -> Option<Arc<Recovery>> {
     state.accounts.as_ref()?;
-    state.recovery.clone()
+    let chosen = state.inner.i18n.portal().password_reset;
+    chosen.then(|| state.recovery.clone()).flatten()
 }
 
 fn ask_page(state: &AppState, sent: bool) -> Response {

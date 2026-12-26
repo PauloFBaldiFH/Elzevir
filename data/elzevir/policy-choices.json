@@ -2533,6 +2533,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.account.password_reset",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacResetPassword"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-password-reset",
+      "search_words": "choice-password-reset-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.account.list_sharing",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacAllowSharingPrivateLists"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-patron-account",
+      "question": "choice-list-sharing",
+      "search_words": "choice-list-sharing-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.account.virtual_card",
       "type": "boolean",
       "koha_default": false,

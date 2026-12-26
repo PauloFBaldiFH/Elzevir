@@ -1,3 +1,5 @@
+-- Undo migration 425 (new passwords by e-mail and shared lists: the columns go with
+-- `opac_account_settings`, below).
 -- Undo migration 424 (whether the OPAC lists a visitor's searches, whose column goes with
 -- `catalog_settings` below).
 -- Undo migration 423 (the branch a renewal is counted for).

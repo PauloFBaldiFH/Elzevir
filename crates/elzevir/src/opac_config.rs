@@ -15,8 +15,7 @@ pub(crate) struct OpacSection {
     address: Option<String>,
     /// Whether patrons choose a new password from an e-mailed link (Koha:
     /// `OpacResetPassword`, off by default).
-    #[serde(default)]
-    password_reset: bool,
+    password_reset: Option<bool>,
     /// Whether people create their own accounts (Koha: `PatronSelfRegistration`, off by
     /// default).
     #[serde(default)]
@@ -67,8 +66,9 @@ pub(crate) struct SelfRegistrationNames {
     pub(crate) waiting_days: Option<u32>,
 }
 
-/// Password recovery's address, self-registration's names and the address of links to
-/// share lists, each when on.
+/// The address of the links that change a password, which need a mail server too,
+/// self-registration's names when it is on, and the address of the links that share lists.
+/// The library chooses whether patrons have those links (policy-choices.md, item 105).
 type OpacSettings = (
     Option<String>,
     Option<SelfRegistrationNames>,
@@ -98,6 +98,8 @@ impl OpacSection {
             patron_details: self.patron_details,
             approve_details: self.approve_details,
             password_change: self.password_change,
+            password_reset: self.password_reset,
+            list_sharing: self.list_sharing,
         }
     }
 
@@ -132,23 +134,29 @@ impl OpacSection {
         }))
     }
 
-    /// The address links point to when password recovery is on, or what is wrong: it
-    /// needs the address and a mail server (`has_mail`).
+    /// The address the links that change a password point to, when the server can send them,
+    /// or what is wrong when the file turns them on: they need the address and a mail server
+    /// (`has_mail`).
     pub(crate) fn password_reset(&self, has_mail: bool) -> Result<Option<String>, String> {
-        if !self.password_reset {
-            return Ok(None);
+        if self.password_reset == Some(true) {
+            return self.public_address("password_reset", has_mail).map(Some);
         }
-        self.public_address("password_reset", has_mail).map(Some)
+        Ok(self.known_address().filter(|_| has_mail))
     }
 
-    /// The address invitation links point to when patrons share their lists, or what is
-    /// wrong: it needs the address, and no mail server, since Elzevir sends no invitation
+    /// The address invitation links point to, or what is wrong when the file turns sharing
+    /// on: they need the address, and no mail server, since Elzevir sends no invitation
     /// (docs/specs/opac/lists.md, items 21 and 22).
     pub(crate) fn list_sharing(&self) -> Result<Option<String>, String> {
-        if !self.list_sharing.unwrap_or(false) {
-            return Ok(None);
+        if self.list_sharing == Some(true) {
+            return self.address("list_sharing").map(Some);
         }
-        self.address("list_sharing").map(Some)
+        Ok(self.known_address())
+    }
+
+    /// The OPAC's public address, when the file has one that can be used.
+    fn known_address(&self) -> Option<String> {
+        self.address("address").ok()
     }
 
     /// The OPAC's public address, which `option` needs with a mail server (`has_mail`).
@@ -184,14 +192,18 @@ mod tests {
     #[test]
     fn the_choices_of_the_patrons_account_are_as_written_or_absent() {
         assert_eq!(OpacSection::default().choices(), OpacFile::default());
-        let written =
-            section("patron_details = false\napprove_details = true\npassword_change = false");
+        let written = section(
+            "patron_details = false\napprove_details = true\npassword_change = false\n\
+             password_reset = false\nlist_sharing = true",
+        );
         assert_eq!(
             written.choices(),
             OpacFile {
                 patron_details: Some(false),
                 approve_details: Some(true),
                 password_change: Some(false),
+                password_reset: Some(false),
+                list_sharing: Some(true),
             }
         );
     }
@@ -199,6 +211,12 @@ mod tests {
     #[test]
     fn recovery_is_off_by_default_and_needs_an_address_and_mail() {
         assert_eq!(OpacSection::default().password_reset(true), Ok(None));
+        // With the address, and for the passwords the mail server, the choice decides.
+        let known = section("address = \"https://opac.example.org/\"\n");
+        let address = Some("https://opac.example.org".to_owned());
+        assert_eq!(known.password_reset(true), Ok(address.clone()));
+        assert_eq!(known.password_reset(false), Ok(None));
+        assert_eq!(known.list_sharing(), Ok(address));
         let on = section("password_reset = true\naddress = \"https://opac.example.org/\"\n");
         assert_eq!(
             on.password_reset(true),

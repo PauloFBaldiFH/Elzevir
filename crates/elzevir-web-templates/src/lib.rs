@@ -733,6 +733,10 @@ pub struct PortalOffers {
     pub reading_lists: bool,
     /// Whether those lists name who teaches.
     pub reading_list_instructors: bool,
+    /// Whether they choose a new password from an e-mailed link (item 28 of the same).
+    pub password_reset: bool,
+    /// Whether they share their lists (docs/specs/opac/lists.md, item 21).
+    pub list_sharing: bool,
 }
 
 impl PortalOffers {
@@ -770,6 +774,8 @@ impl Default for PortalOffers {
             sign_in_with: SignInWith::CardNumber,
             reading_lists: true,
             reading_list_instructors: true,
+            password_reset: false,
+            list_sharing: false,
         }
     }
 }
