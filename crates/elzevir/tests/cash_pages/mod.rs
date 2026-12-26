@@ -16,6 +16,25 @@ const DESK: &str = "/equipe/circulacao/caixa";
 const KEPT: &str = "/equipe/admin/caixas";
 const METHODS: &str = "/equipe/circulacao/formas-de-pagamento";
 const MODULES: &str = "/equipe/admin/modulos";
+const REPORT: &str = "/equipe/relatorios?relatorio=caixas&de=2020-01-01&ate=2099-12-31";
+
+/// A register of Koha with one cash-up, whose payments did not come.
+const KOHA: &str = "\
+CREATE TABLE `branches` (`branchcode` varchar(10), `branchname` text);
+INSERT INTO `branches` VALUES ('CTR','Central');
+CREATE TABLE `categories` (`categorycode` varchar(10), `description` text);
+INSERT INTO `categories` VALUES ('ADU','Adult');
+CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), `surname` text,
+  `branchcode` varchar(10), `categorycode` varchar(10));
+INSERT INTO `borrowers` VALUES (1,'X1','Fictional','CTR','ADU');
+CREATE TABLE `cash_registers` (`id` int, `name` varchar(24), `description` longtext,
+  `branch` varchar(10), `branch_default` tinyint(1), `starting_float` decimal(28,6),
+  `archived` tinyint(1));
+INSERT INTO `cash_registers` VALUES (1,'Desk','','CTR',1,20.000000,0);
+CREATE TABLE `cash_register_actions` (`id` int, `code` varchar(24), `register_id` int,
+  `manager_id` int, `amount` decimal(28,6), `timestamp` timestamp);
+INSERT INTO `cash_register_actions` VALUES (1,'CASHUP',1,1,-12.500000,'2026-10-01 15:00:00');
+";
 
 /// Who uses the pages, with the session.
 struct Person {
@@ -352,7 +371,7 @@ fn told_afterwards(desk: &Person, (register, session): (&str, &str)) {
 #[test]
 fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
     let data = tempfile::tempdir().unwrap();
-    let (_server, [all, desk, _], ana) = served(data.path());
+    let (_server, [all, desk, lends], ana) = served(data.path());
     with_a_register(&all);
     charge(&all, ana, "30");
     let register = "/equipe/circulacao/caixa/1";
@@ -456,9 +475,99 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
     says(&page, &["What the money was for", "Manual"]);
 
     told_afterwards(&desk, (register, session));
+    reported(&desk, &lends);
+    gone_with_the_module(&all, session);
+}
+
+/// Without the module nothing of it is there, nor its report.
+#[track_caller]
+fn gone_with_the_module(all: &Person, session: &str) {
     assert_status(&all.switch(false), 303);
     assert_status(&all.get(&format!("{session}/resumo")), 404);
     assert_status(&all.get(DESK), 404);
+    let gone = all.get(REPORT);
+    assert_status(&gone, 422);
+    says(&gone, &["There is no such report."]);
+    never(&gone, &["value=\"caixas\""]);
+}
+
+/// The report of the uses, on the page and to download, for who operates the register.
+#[track_caller]
+fn reported(desk: &Person, lends: &Person) {
+    let page = desk.get(REPORT);
+    assert_status(&page, 200);
+    says(
+        &page,
+        &[
+            "Received by use of the cash register",
+            "<td>10.00</td><td>0.00</td><td>0.00</td><td>25.00</td><td>24.00</td><td>1.00</td><td></td>",
+        ],
+    );
+    let sheet = desk.get(&format!("{REPORT}&formato=csv"));
+    says(
+        &sheet,
+        &[
+            "relatorio-caixas.csv",
+            ",Balcão,1,",
+            "10.00,0.00,0.00,25.00,24.00,1.00,",
+        ],
+    );
+    let refused = lends.get(REPORT);
+    assert_status(&refused, 403);
+    says(
+        &refused,
+        &["Only an account that operates the cash register"],
+    );
+    never(&refused, &["value=\"caixas\"", "24.00"]);
+}
+
+#[test]
+fn a_cash_up_of_koha_says_that_nobody_counted() {
+    let data = tempfile::tempdir().unwrap();
+    let (server, _, _) = served(data.path());
+    drop(server);
+    let store = open(data.path());
+    let zone = jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap();
+    let day = jiff::civil::date(2026, 12, 1);
+    let plan = elzevir_app::koha_migration::plan(KOHA.as_bytes(), day, &zone).unwrap();
+    for batch in plan.batches() {
+        let command = elzevir_app::patrons::PatronCommand::MigrateKoha(Box::new(batch));
+        submit(&store, WriteCommand::Patrons(command));
+    }
+    for register in plan.cash_batches() {
+        submit(&store, WriteCommand::BringKohaCash(Box::new(register)));
+    }
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let all = Person {
+        address,
+        session: sign_in(address, "all"),
+    };
+    assert_status(&all.switch(true), 303);
+    let session = "/equipe/circulacao/caixa/sessoes/1";
+    for path in [session.to_owned(), format!("{session}/resumo")] {
+        let page = all.get(&path);
+        assert_status(&page, 200);
+        says(
+            &page,
+            &[
+                "Closed in Koha on",
+                "not counted",
+                "Written by Koha, with every payment method",
+                "12.50",
+            ],
+        );
+        never(
+            &page,
+            &["Expected in the drawer", "Difference", "Opened with"],
+        );
+    }
+    let uses = all.get("/equipe/circulacao/caixa/1/usos");
+    says(&uses, &["Closed in Koha on", session]);
+    says(
+        &all.get(REPORT),
+        &["<td>0.00</td><td>0.00</td><td>0.00</td><td></td><td></td><td></td><td></td>"],
+    );
 }
 
 #[test]

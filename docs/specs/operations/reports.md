@@ -30,6 +30,12 @@
 9c. Rows go by branch name (no branch last), then by method ("Not stated", then the refunds, last), then the total. The totals equal the sums of the account entries they come from. It has no patron data.
 9d. It is read by staff who receive payments. Another account does not see the form, and gets the reason with a 403 when it asks for the address. Koha: `reports/cash_register_stats.pl`.
 
+### Uses of the cash registers
+
+9h. **Received by use of the cash register** ([cash register](../circulation/cash-register.md), item 43). For a period, one line for each use of a register that stopped taking money, by branch, register and time. Its day is that of the first count, so a reason given the next morning moves no money to another day. A cash-up of Koha has the day Koha made it.
+9i. Each line has what was received in the drawer, what was received by other methods, what was handed back, what was expected, the last count, and what was missing or too much, each in a column of its own so that no figure needs a sign. A total row follows. A cash-up of Koha has no expected amount, count or difference, because nobody counted.
+9j. Unlike the other fixed reports, it has only the branches the account works at, as the pages of the registers do. It is read by who operates the register (`cash_sessions`); another account does not see the form, and gets the reason with a 403. While the module is off there is no such report (422). It names no patron.
+
 ### Entries without a purchase
 
 9e. **What came without a purchase.** For each gift or exchange ([gifts](../acquisitions/gifts.md)) received in the period, one line with its number, the day it came and the branch that received it, the first received first.
@@ -38,9 +44,9 @@
 
 ### Screen
 
-10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member, except the payments (item 9d), and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
-11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). Payments and entries without a purchase ask for a period, as circulation does. The requested report appears in a table below the forms.
-12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, `relatorio-recebido.csv`, or `relatorio-entradas.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
+10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member, except the payments (item 9d) and the uses of the cash registers (item 9j), and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
+11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). Payments, uses of the cash registers and entries without a purchase ask for a period, as circulation does. The requested report appears in a table below the forms.
+12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, `relatorio-recebido.csv`, `relatorio-caixas.csv`, or `relatorio-entradas.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
 13. An invalid date, reversed period, or unknown report returns to the page with a message (422).
 
 ### Institutional scope

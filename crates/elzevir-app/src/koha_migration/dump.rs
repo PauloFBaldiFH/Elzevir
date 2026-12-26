@@ -90,6 +90,18 @@ const ACCOUNT_LINES: &[&str] = &[
     "amountoutstanding",
     "timestamp",
     "branchcode",
+    "register_id",
+];
+
+/// The columns kept of `cash_registers`.
+const CASH_REGISTERS: &[&str] = &[
+    "id",
+    "name",
+    "description",
+    "branch",
+    "branch_default",
+    "starting_float",
+    "archived",
 ];
 
 /// The columns kept of `old_issues`.
@@ -296,6 +308,10 @@ pub(super) enum Table {
     HoldCancellationRequests,
     AccountLines,
     AccountOffsets,
+    /// `cash_registers` (cash-register.md, item 44).
+    CashRegisters,
+    /// `cash_register_actions`, the cash-ups.
+    CashRegisterActions,
     OldIssues,
     /// `old_reserves` (koha-circulation.md, item 18).
     OldReserves,
@@ -826,6 +842,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "useDaysMode",
     "ReservesMaxPickUpDelay",
     "TranslateNotices",
+    "UseCashRegisters",
     "ExpireReservesMaxPickUpDelayCharge",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
@@ -914,6 +931,15 @@ impl Table {
             Self::Reserves => RESERVES,
             Self::HoldCancellationRequests => &["hold_id", "creation_date"],
             Self::AccountLines => ACCOUNT_LINES,
+            Self::CashRegisters => CASH_REGISTERS,
+            Self::CashRegisterActions => &[
+                "id",
+                "code",
+                "register_id",
+                "manager_id",
+                "amount",
+                "timestamp",
+            ],
             Self::OldIssues => OLD_ISSUES,
             Self::OldReserves => OLD_RESERVES,
             Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
@@ -1230,6 +1256,8 @@ impl Table {
             Self::Lists | Self::ListEntries => "shelfnumber",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
+            | Self::CashRegisters
+            | Self::CashRegisterActions
             | Self::Attributes
             | Self::Relationships
             | Self::Contents
@@ -1423,6 +1451,8 @@ impl Target for KohaTables {
             "hold_cancellation_requests" => Some(Table::HoldCancellationRequests),
             "accountlines" => Some(Table::AccountLines),
             "account_offsets" => Some(Table::AccountOffsets),
+            "cash_registers" => Some(Table::CashRegisters),
+            "cash_register_actions" => Some(Table::CashRegisterActions),
             "old_issues" => Some(Table::OldIssues),
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),

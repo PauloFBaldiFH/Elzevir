@@ -24,12 +24,14 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 mod before;
+mod ended;
 mod keep;
 mod register;
 mod use_of;
 mod words;
 
 pub(crate) use before::Logged;
+pub(crate) use ended::table as ended_table;
 pub(crate) use words::{logged, needs_register};
 
 /// The registers of a branch; the others are under it.

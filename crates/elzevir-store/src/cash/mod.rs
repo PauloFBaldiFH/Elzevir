@@ -7,10 +7,11 @@ mod read;
 
 use elzevir_app::cash::{
     ByAt, CashCommand, CashDesk, CashError, CashOutput, CashRefusal, CashRegister, CashRegisterId,
-    CashSession, CashSessionId, CashUses, MovementWay, RegisterChange, RegisterDetails,
+    CashSession, CashSessionId, CashUses, EndedUse, MovementWay, RegisterChange, RegisterDetails,
     SessionState, closes_alone,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::reports::Period;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::cash::{CountOutcome, compare};
 use elzevir_domain::catalog::{BranchId, Money};
@@ -457,6 +458,12 @@ impl CashDesk for ElzevirStore {
     fn uses(&self, register: CashRegisterId, offset: usize) -> Result<CashUses, CashError> {
         self.readers()
             .read(|connection| read::uses(connection, register, offset))
+            .map_err(unavailable)
+    }
+
+    fn ended(&self, period: Period) -> Result<Vec<EndedUse>, CashError> {
+        self.readers()
+            .read(|connection| read::ended(connection, period))
             .map_err(unavailable)
     }
 

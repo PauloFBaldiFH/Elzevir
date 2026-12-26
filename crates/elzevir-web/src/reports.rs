@@ -50,6 +50,13 @@ pub(crate) struct ReportParams {
 
 /// What was asked, once read.
 enum Asked {
+    /// One of the reports of [`ReportReader`].
+    Fixed(Fixed),
+    /// The uses of the cash registers, which belong to their module.
+    CashUses(Period),
+}
+
+enum Fixed {
     Circulation(Period),
     Collection,
     Patrons(Date),
@@ -84,7 +91,7 @@ pub(crate) async fn page(
     headers: HeaderMap,
     Query(params): Query<ReportParams>,
 ) -> Response {
-    let (_, account) = match staff_access(&state, &headers).await {
+    let (session, account) = match staff_access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
@@ -92,6 +99,7 @@ pub(crate) async fn page(
     let studio = account.permissions.contains(&Permission::ReportStudio);
     let runs = may_run(&account.permissions);
     let payments = account.permissions.contains(&Permission::ReceivePayments);
+    let cash = crate::cash::operates(&state, &session);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -101,8 +109,15 @@ pub(crate) async fn page(
     let since = or_default(&params.desde, today.saturating_sub(1.year()));
     let t = &state.inner.i18n;
     let asked = match asked(&params) {
-        Ok(Some(Asked::Payments(_))) if !payments => {
+        Ok(Some(Asked::Fixed(Fixed::Payments(_)))) if !payments => {
             Err((StatusCode::FORBIDDEN, Some("reports-payments-refused")))
+        }
+        // While the module is off there is no such report.
+        Ok(Some(Asked::CashUses(_))) if state.modules.cash().is_none() => {
+            Err((StatusCode::UNPROCESSABLE_ENTITY, Some("reports-unknown")))
+        }
+        Ok(Some(Asked::CashUses(_))) if !cash => {
+            Err((StatusCode::FORBIDDEN, Some("reports-cash-refused")))
         }
         Ok(asked) => Ok(asked),
         Err(refused) => Err((StatusCode::UNPROCESSABLE_ENTITY, refused)),
@@ -113,6 +128,7 @@ pub(crate) async fn page(
             let page = StaffReports {
                 circulation,
                 payments,
+                cash,
                 studio,
                 runs,
                 t,
@@ -129,7 +145,13 @@ pub(crate) async fn page(
     };
     let table = match asked {
         None => None,
-        Some(asked) => match read(reader, asked).await {
+        Some(Asked::CashUses(period)) => {
+            match crate::cash::ended_table(&state, &session, period).await {
+                Ok(table) => table,
+                Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }
+        }
+        Some(Asked::Fixed(asked)) => match read(reader, asked).await {
             Ok(lines) => Some(table(t, &lines)),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         },
@@ -144,6 +166,7 @@ pub(crate) async fn page(
     render(&StaffReports {
         circulation,
         payments,
+        cash,
         studio,
         runs,
         t,
@@ -332,11 +355,12 @@ fn asked(params: &ReportParams) -> Result<Option<Asked>, Option<&'static str>> {
         || Period::new(day(&params.de)?, day(&params.ate)?).ok_or(Some("reports-bad-period"));
     Ok(Some(match params.relatorio.as_str() {
         "" => return Ok(None),
-        "circulacao" => Asked::Circulation(period()?),
-        "recebido" => Asked::Payments(period()?),
-        "entradas" => Asked::Gifts(period()?),
-        "acervo" => Asked::Collection,
-        "leitores" => Asked::Patrons(day(&params.desde)?),
+        "circulacao" => Asked::Fixed(Fixed::Circulation(period()?)),
+        "recebido" => Asked::Fixed(Fixed::Payments(period()?)),
+        "caixas" => Asked::CashUses(period()?),
+        "entradas" => Asked::Fixed(Fixed::Gifts(period()?)),
+        "acervo" => Asked::Fixed(Fixed::Collection),
+        "leitores" => Asked::Fixed(Fixed::Patrons(day(&params.desde)?)),
         _ => return Err(Some("reports-unknown")),
     }))
 }
@@ -350,13 +374,13 @@ enum Lines {
     Gifts(Vec<GiftLine>),
 }
 
-async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, ReportError> {
+async fn read(reader: Arc<dyn ReportReader>, asked: Fixed) -> Result<Lines, ReportError> {
     tokio::task::spawn_blocking(move || match asked {
-        Asked::Circulation(period) => reader.circulation(period).map(Lines::Circulation),
-        Asked::Collection => reader.collection().map(Lines::Collection),
-        Asked::Patrons(since) => reader.patrons(since).map(Lines::Patrons),
-        Asked::Payments(period) => reader.payments(period).map(Lines::Payments),
-        Asked::Gifts(period) => reader.gifts(period).map(Lines::Gifts),
+        Fixed::Circulation(period) => reader.circulation(period).map(Lines::Circulation),
+        Fixed::Collection => reader.collection().map(Lines::Collection),
+        Fixed::Patrons(since) => reader.patrons(since).map(Lines::Patrons),
+        Fixed::Payments(period) => reader.payments(period).map(Lines::Payments),
+        Fixed::Gifts(period) => reader.gifts(period).map(Lines::Gifts),
     })
     .await
     .map_err(|error| ReportError(error.to_string()))?
@@ -629,6 +653,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
         "recebido" => "recebido",
+        "caixas" => "caixas",
         "entradas" => "entradas",
         "pedidos-por-fundo" => "pedidos-por-fundo",
         "leitores-unidades" => "leitores-unidades",

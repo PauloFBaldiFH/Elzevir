@@ -3859,9 +3859,8 @@
       "nota": "The library registers the pairs of branches an item may not go between; with none registered, items go anywhere (transfers.md). The switch brings the limits only when Koha enforced them."
     },
     "UseCashRegisters": {
-      "destino": "planejada",
-      "item": "W7-02",
-      "nota": "The cash register is a module of its own, off by default, with sessions that open and close by counting (ADR 0043)."
+      "destino": "interface",
+      "nota": "The module of the cash registers is turned on under Administration > Modules (docs/specs/circulation/cash-register.md, items 31 and 45). The switch reads the preference, brings the registers and the cash-ups, and turns the module on when Koha had it on."
     },
     "UseCirculationDesks": {
       "destino": "regra",

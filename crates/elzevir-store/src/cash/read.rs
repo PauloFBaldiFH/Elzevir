@@ -3,8 +3,10 @@
 
 use elzevir_app::cash::{
     ByAt, CashCount, CashMovement, CashRegister, CashRegisterId, CashSession, CashSessionId,
-    CashUse, CashUses, KindTakings, MethodTakings, RegisterDetails, SessionState, USES_PAGE_SIZE,
+    CashUse, CashUses, EndedUse, KindTakings, MethodTakings, RegisterDetails, SessionState,
+    USES_PAGE_SIZE,
 };
+use elzevir_app::reports::Period;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::cash::{CashEntry, expected as should_have};
 use elzevir_domain::catalog::{BranchId, Money};
@@ -253,6 +255,46 @@ pub(super) fn uses(
         uses,
         total: usize::try_from(total).unwrap_or(0),
     })
+}
+
+/// The uses that ended in `period` (item 43). The day is that of the first count, so that a
+/// reason given the next morning moves no money to another day.
+pub(super) fn ended(connection: &Connection, period: Period) -> rusqlite::Result<Vec<EndedUse>> {
+    connection
+        .prepare_cached(
+            "WITH ended AS MATERIALIZED (
+                 SELECT s.id, s.register_id, s.expected,
+                        coalesce((SELECT n.counted_at FROM cash_counts n
+                                  WHERE n.session_id = s.id AND n.number = 1), s.closed_at) AS at,
+                        (SELECT n.counted FROM cash_counts n WHERE n.session_id = s.id
+                         ORDER BY n.number DESC LIMIT 1) AS counted
+                 FROM cash_sessions s WHERE s.state <> 'open')
+             SELECT e.id, r.branch_id, r.name, e.at,
+                    coalesce(sum(CASE WHEN c.in_drawer = 1 THEN -min(l.amount, 0) END), 0),
+                    coalesce(sum(CASE WHEN c.in_drawer = 0 THEN -min(l.amount, 0) END), 0),
+                    coalesce(sum(max(l.amount, 0)), 0), e.expected, e.counted
+             FROM ended e JOIN cash_registers r ON r.id = e.register_id
+             JOIN branches b ON b.id = r.branch_id
+             LEFT JOIN cash_session_lines c ON c.session_id = e.id
+             LEFT JOIN account_lines l ON l.id = c.line_id
+             WHERE substr(e.at, 1, 10) BETWEEN ?1 AND ?2
+             GROUP BY e.id ORDER BY b.name, b.id, r.name, r.id, e.id",
+        )?
+        .query_map([period.from.to_string(), period.to.to_string()], |row| {
+            let expected: Option<i64> = row.get(7)?;
+            let counted: Option<i64> = row.get(8)?;
+            Ok(EndedUse {
+                id: CashSessionId(row.get(0)?),
+                branch: BranchId(row.get(1)?),
+                register: row.get(2)?,
+                ended_at: row.get(3)?,
+                in_drawer: Money(row.get(4)?),
+                other: Money(row.get(5)?),
+                given_back: Money(row.get(6)?),
+                counted: expected.map(Money).zip(counted.map(Money)),
+            })
+        })?
+        .collect()
 }
 
 /// The state stored; the table's own check allows no other name.
