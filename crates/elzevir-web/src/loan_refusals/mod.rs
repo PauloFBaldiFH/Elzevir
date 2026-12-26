@@ -12,7 +12,7 @@ use elzevir_app::loans::{CheckinRefusal, CheckoutRefusal, RenewRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_domain::catalog::Money;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{
     Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany, TooYoung,
 };
@@ -230,6 +230,14 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
                 &sources.names.branch(t, Some(*return_to)),
             ),
         ),
+        Impossible::OtherBranchItem { branch, origin } => {
+            let branch = sources.names.branch(t, Some(*branch));
+            line(
+                t.get_with("checkout-impossible-other-branch", "branch", &branch),
+                setting_source(t, Setting::Choice(ChoiceKey::BranchesKeptApart), *origin),
+                t.get_with("loan-next-lend-at", "branch", &branch),
+            )
+        }
         Impossible::Held { held, origin } => line(
             t.get(held_key(*held)),
             setting_source(
@@ -309,6 +317,24 @@ fn had_before(t: &I18n, loan: PreviousLoan, origin: Source, sources: &Sources<'_
     )
 }
 
+/// A patron of another branch, in a network that keeps its branches apart.
+fn other_branch_patron(
+    t: &I18n,
+    branch: BranchId,
+    origin: Source,
+    sources: &Sources<'_>,
+) -> Explained {
+    line(
+        t.get_with(
+            "checkout-confirm-other-branch",
+            "branch",
+            &sources.names.branch(t, Some(branch)),
+        ),
+        setting_source(t, Setting::Choice(ChoiceKey::BranchesKeptApart), origin),
+        t.get("loan-next-confirm"),
+    )
+}
+
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
     match reason {
@@ -374,6 +400,9 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         ),
         Confirm::TooYoung(young) => too_young(t, *young, "loan-next-confirm-too-young", sources),
         Confirm::PreviousLoan { loan, origin } => had_before(t, *loan, *origin, sources),
+        Confirm::OtherBranchPatron { branch, origin } => {
+            other_branch_patron(t, *branch, *origin, sources)
+        }
         Confirm::TitleOnLoan { origin } => line(
             t.get("checkout-confirm-title-on-loan"),
             setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),

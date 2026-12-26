@@ -3163,6 +3163,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.branches.hold_other_branches",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["canreservefromotherbranches"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-hold-other-branches",
+      "search_words": "choice-hold-other-branches-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.branches.return_rules_of",
       "type": "options",
       "options": ["ItemHomeLibrary", "ItemHoldingLibrary", "CheckInLibrary"],

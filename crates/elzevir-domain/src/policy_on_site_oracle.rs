@@ -90,6 +90,7 @@ fn check(fields: &[&str]) -> CheckoutCheck {
         title_on_loan: false,
         younger_than: None,
         previous_loan: None,
+        apart: None,
     };
     check_checkout(&facts, &policy.checkout())
 }

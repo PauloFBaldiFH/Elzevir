@@ -88,6 +88,7 @@ pub(crate) fn hold_patron(
     Ok(Some(HoldPatron {
         branch,
         rules_of: policy.hold_rules_of().value,
+        apart: crate::items_apart::holds(connection, policy)?,
         category,
         expired: expired(connection, patron, today)?,
         suspended,
@@ -289,9 +290,12 @@ pub(crate) fn with_facts<T>(
     (today, policy): (Date, &CirculationPolicy),
     answer: impl FnOnce(&HoldRequestFacts<'_>) -> T,
 ) -> rusqlite::Result<Option<T>> {
-    let Some(holder) = hold_patron(connection, patron, (today, policy))? else {
+    let Some(mut holder) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(None);
     };
+    if placer == HoldPlacer::Patron {
+        holder.apart = holder.apart.for_the_patron();
+    }
     let items = instance_items(connection, instance.0, (today, policy))?;
     if items.is_empty() {
         return Ok(None);
@@ -517,9 +521,16 @@ fn with_hold_facts<T>(
     answer: impl FnOnce(&HoldRequestFacts<'_>) -> Result<T, CommandFailed<WriteRefusal>>,
 ) -> Result<(StartAndNote, T), CommandFailed<WriteRefusal>> {
     let today = hold.at.date();
-    let patron = hold_patron(connection, hold.patron, (today, policy))
+    let mut patron = hold_patron(connection, hold.patron, (today, policy))
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownPatron))?;
+    patron.apart = match (hold.placer, hold.exception) {
+        (HoldPlacer::Patron, _) => patron.apart.for_the_patron(),
+        (HoldPlacer::Staff, Some((Some(actor), _))) => {
+            crate::items_apart::holds_by(connection, patron.apart, (actor, patron.branch))?
+        }
+        (HoldPlacer::Staff, _) => patron.apart,
+    };
     let branches = branches(connection).map_err(storage)?;
     if !branches.contains(&hold.pickup) {
         return Err(refused(HoldRefused::UnknownBranch));

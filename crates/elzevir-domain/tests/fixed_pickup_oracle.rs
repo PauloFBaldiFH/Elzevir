@@ -16,6 +16,7 @@ const ORACLE: &str = include_str!("data/koha-fixed-pickup-oracle.tsv");
 fn the_library_chooses_the_branch_koha_chooses() {
     let [own, home, holding, asked] = [1, 2, 3, 4].map(BranchId);
     let patron = HoldPatron {
+        apart: elzevir_domain::hold::HoldsApart::No,
         branch: own,
         category: PatronCategoryId(1),
         expired: false,

@@ -14,6 +14,7 @@ use crate::checkout::{
     too_many,
 };
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
+use crate::hold::HoldsApart;
 use crate::patron::PatronCategoryId;
 use crate::policy::{Resolved, Source};
 use crate::renewal::{OverduesBlockRenewing, RenewalFacts, can_renew};
@@ -26,6 +27,7 @@ fn hold_patron(suspended: bool, balance: Money) -> HoldPatron {
         expired: false,
         branch: BranchId(1),
         rules_of: HoldRules::Patron,
+        apart: HoldsApart::No,
         category: CATEGORY,
         suspended,
         balance,
@@ -303,6 +305,7 @@ proptest! {
                 title_on_loan: false,
                 younger_than: None,
                 previous_loan: None,
+                apart: None,
             },
             &settings,
         );

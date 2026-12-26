@@ -188,6 +188,7 @@ async fn page(
             borrower,
             lent,
             desk,
+            by: Some(session.identity.id),
             at: at.clone(),
         };
         let read = move || {

@@ -637,9 +637,8 @@
       "nota": "`circulation.holds.can_mark_holds_to_pull_as_lost` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "canreservefromotherbranches": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "Koha reads it only with separate branches. The rule \"holds allowed from\" already limits holds by branch and policy (holds.md, item 4.6)."
+      "destino": "escolha",
+      "nota": "`circulation.branches.hold_other_branches` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 11), set under Administration. As in Koha, it decides only when the branches are kept apart."
     },
     "CardnumberLength": {
       "destino": "escolha",

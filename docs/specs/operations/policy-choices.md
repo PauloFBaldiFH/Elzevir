@@ -1339,6 +1339,17 @@
     preview: it changes what a list says, and no loan or Item. Its effect is in
     [course reserves](../circulation/course-reserves.md), item 26a.
 
+107. **Holds between branches kept apart, in the same group** (evolution
+    roadmap item `R-03`, fourth part). Migration 427 adds a column to
+    `circulation_settings`, empty at first:
+    `circulation.branches.hold_other_branches` (Koha:
+    `canreservefromotherbranches`, yes). As in Koha, it decides only while
+    `staff.accounts.branches_kept_apart`, of the group "Staff and access", is
+    on. It has no key in the file, and is saved by the
+    switch from Koha. Its effect is in
+    [which branch supplies the rule](../circulation/branch-rules.md), item 11,
+    where that other choice also keeps lending to each branch.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

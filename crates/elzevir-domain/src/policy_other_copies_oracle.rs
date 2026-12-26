@@ -9,6 +9,7 @@ use elzevir_data::RuleKind;
 use super::*;
 use crate::catalog::{BranchId, ItemId, PolicyId};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
+use crate::hold::HoldsApart;
 use crate::hold::{
     HoldItem, HoldPatron, HoldShelf, ShelvedItem, WaitingPatron, kept_from_holds, others_fill_queue,
 };
@@ -48,6 +49,7 @@ fn a_loan_renews_when_the_other_copies_fill_the_queue_as_in_koha() {
             expired: false,
             branch: HERE,
             rules_of: HoldRules::Patron,
+            apart: HoldsApart::No,
             category: PatronCategoryId(1),
             suspended: false,
             balance: Money(0),

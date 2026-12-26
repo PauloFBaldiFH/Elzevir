@@ -948,6 +948,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanRulesOf => named_by(policy.loan_rules_of(), LoanRules::koha_name),
         ChoiceKey::ItemBranch => named_by(policy.item_branch(), ItemBranch::koha_name),
         ChoiceKey::HoldRulesOf => named_by(policy.hold_rules_of(), HoldRules::koha_name),
+        ChoiceKey::HoldOtherBranches => boolean(policy.hold_other_branches()),
         ChoiceKey::ReturnRulesOf => named_by(policy.return_rules_of(), ReturnRules::koha_name),
         ChoiceKey::ReturnAt => named_by(policy.return_at(), ReturnAt::koha_name),
         ChoiceKey::SendBackAtOnce => boolean(policy.send_back_at_once()),

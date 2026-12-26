@@ -99,6 +99,10 @@ fn impossible_reasons() -> Vec<Impossible> {
             return_to: BranchId(2),
             origin: Source::Institution { row_version: 3 },
         },
+        Impossible::OtherBranchItem {
+            branch: BranchId(2),
+            origin: Source::Institution { row_version: 3 },
+        },
         Impossible::Held {
             held: HeldFor::Waiting,
             origin: Source::Institution { row_version: 3 },
@@ -127,6 +131,10 @@ fn confirm_reasons() -> Vec<Confirm> {
         Confirm::Lost {
             lost: 1,
             origin: Source::KohaDefault,
+        },
+        Confirm::OtherBranchPatron {
+            branch: BranchId(2),
+            origin: Source::Institution { row_version: 3 },
         },
         Confirm::Held(HeldFor::Waiting),
         Confirm::Held(HeldFor::InTransit),

@@ -8,6 +8,7 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 
 use crate::circulation_rules::CirculationRefusal;
+use crate::staff::StaffId;
 
 /// Who would borrow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +37,9 @@ pub struct SimulatedLoan {
     pub lent: Lent,
     /// The branch of the desk.
     pub desk: BranchId,
+    /// The account that would lend, whose reach counts where the branches are kept apart; none
+    /// for a loan nobody in particular makes.
+    pub by: Option<StaffId>,
     /// When, in the library's time zone.
     pub at: Zoned,
 }

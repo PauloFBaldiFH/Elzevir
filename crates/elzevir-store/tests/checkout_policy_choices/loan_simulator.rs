@@ -25,6 +25,7 @@ fn simulate(
             borrower,
             lent,
             desk: library.annex,
+            by: None,
             at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
         })
         .unwrap()

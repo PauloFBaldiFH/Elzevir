@@ -160,6 +160,10 @@ stored! {
         Restricted = "restricted",
         /// The network takes the Item back only at other branches.
         ReturnElsewhere = "return_elsewhere",
+        /// The Item was of another branch, and the network keeps its branches apart.
+        OtherBranchItem = "other_branch_item",
+        /// The patron was of another branch, and the network keeps its branches apart.
+        OtherBranchPatron = "other_branch_patron",
         /// The Item was lost.
         Lost = "lost",
         /// Somebody was in the queue for the Item.

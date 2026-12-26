@@ -292,6 +292,8 @@ pub struct CirculationRow {
     pub item_branch: Option<ItemBranch>,
     /// `circulation.branches.hold_rules_of` (Koha: `ReservesControlBranch`).
     pub hold_rules_of: Option<HoldRules>,
+    /// `circulation.branches.hold_other_branches` (Koha: `canreservefromotherbranches`).
+    pub hold_other_branches: Option<bool>,
     /// `circulation.branches.return_rules_of` (Koha: `CircControlReturnsBranch`).
     pub return_rules_of: Option<ReturnRules>,
     /// `circulation.branches.return_at` (Koha: `AllowReturnToBranch`).
@@ -619,6 +621,7 @@ impl CirculationRow {
         loan_rules_of: None,
         item_branch: None,
         hold_rules_of: None,
+        hold_other_branches: None,
         return_rules_of: None,
         return_at: None,
         send_back_at_once: None,
@@ -837,6 +840,7 @@ pub struct CirculationPolicy {
     loan_rules_of: Resolved<LoanRules>,
     item_branch: Resolved<ItemBranch>,
     hold_rules_of: Resolved<HoldRules>,
+    hold_other_branches: Resolved<bool>,
     return_rules_of: Resolved<ReturnRules>,
     return_at: Resolved<ReturnAt>,
     send_back_at_once: Resolved<bool>,
@@ -1265,6 +1269,10 @@ impl CirculationPolicy {
             loan_rules_of: saved_or_koha(row.saved(row.loan_rules_of), LoanRules::Item),
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
+            hold_other_branches: saved_or_koha(
+                row.saved(row.hold_other_branches),
+                koha_boolean(ChoiceKey::HoldOtherBranches),
+            ),
             return_rules_of: saved_or_koha(row.saved(row.return_rules_of), ReturnRules::ItemHome),
             return_at: saved_or_koha(row.saved(row.return_at), ReturnAt::Anywhere),
             send_back_at_once: saved_or_koha(

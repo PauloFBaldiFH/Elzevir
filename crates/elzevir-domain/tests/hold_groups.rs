@@ -80,6 +80,7 @@ fn third_title(limited: RuleKind, request: Option<RequestId>) -> &'static str {
     let patron = HoldPatron {
         branch: HOME,
         rules_of: HoldRules::Patron,
+        apart: elzevir_domain::hold::HoldsApart::No,
         category: PatronCategoryId(1),
         expired: false,
         suspended: false,
