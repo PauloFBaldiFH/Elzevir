@@ -3,6 +3,7 @@
 //! (docs/specs/interface/account-preferences.md, items 2, 3 and 20).
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::search_combination::{CombinationUsed, SearchCombination};
 use elzevir_app::staff::{StaffDirectoryError, StaffId};
 use elzevir_app::staff_preferences::{
     Density, ListView, ListViewSaved, ListViews, OpeningView, Preferences, PreferencesError,
@@ -81,6 +82,15 @@ pub(crate) fn save(
             ],
         )
         .map_err(StoreError::from)?;
+    // "Back to the standard" forgets the fields of the last search too.
+    if *chosen == Preferences::default() {
+        connection
+            .execute(
+                "DELETE FROM staff_search_combinations WHERE staff_id = ?1",
+                [saved.staff.0],
+            )
+            .map_err(StoreError::from)?;
+    }
     Ok(WriteOutput::PreferencesSaved)
 }
 
@@ -133,6 +143,21 @@ fn lists(connection: &Connection, staff: i64) -> Result<ListViews, rusqlite::Err
         view.hidden.extend(row.get::<_, Option<String>>(2)?);
     }
     Ok(views)
+}
+
+/// Stores the combination of fields the account last searched by.
+pub(crate) fn keep_combination(
+    tx: &WriteTx<'_>,
+    used: &CombinationUsed,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    tx.connection()
+        .execute(
+            "INSERT INTO staff_search_combinations (staff_id, combination) VALUES (?1, ?2)
+             ON CONFLICT (staff_id) DO UPDATE SET combination = excluded.combination",
+            params![used.staff.0, used.combination.written()],
+        )
+        .map_err(StoreError::from)?;
+    Ok(WriteOutput::SearchCombinationKept)
 }
 
 /// The account's row; the default when it never saved one.
@@ -204,5 +229,36 @@ impl StaffPreferences for ElzevirStore {
         .wait()
         .map(|_recorded| ())
         .map_err(|error| failed(error.to_string()))
+    }
+
+    fn last_combination(
+        &self,
+        staff: StaffId,
+    ) -> Result<Option<SearchCombination>, StaffDirectoryError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .query_row_cached(
+                        "SELECT combination FROM staff_search_combinations WHERE staff_id = ?1",
+                        [staff.0],
+                        |row| row.get::<_, String>(0),
+                    )
+                    .optional()
+                    .map_err(StoreError::from)
+            })
+            // One that a later version wrote is as good as none.
+            .map(|written| written.and_then(|written| SearchCombination::parse(&written).ok()))
+            .map_err(|error| StaffDirectoryError(error.to_string()))
+    }
+
+    fn keep_combination(&self, used: CombinationUsed) -> Result<(), StaffDirectoryError> {
+        self.submit_as(
+            used.staff.0,
+            WriteCommand::Staff(StaffCommand::SearchCombination(used)),
+        )
+        .map_err(|error| StaffDirectoryError(error.to_string()))?
+        .wait()
+        .map(drop)
+        .map_err(|error| StaffDirectoryError(error.to_string()))
     }
 }

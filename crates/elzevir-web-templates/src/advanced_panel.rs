@@ -65,6 +65,18 @@ pub struct AdvancedPanel {
     /// "Save search" for a cataloguer on the staff listing; `None` elsewhere
     /// (docs/specs/catalog/advanced-search.md, items 54 and 55).
     pub saving: Option<PanelSaving>,
+    /// The fields the staff account last searched by, offered while the panel searches
+    /// nothing; `None` elsewhere (docs/specs/catalog/advanced-search.md, item 66).
+    pub last_fields: Option<LastFields>,
+}
+
+/// The link that brings the fields of an account's last search into the empty panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastFields {
+    /// The panel with those fields, waiting for their text.
+    pub url: String,
+    /// The fields' names, in the order of the rows.
+    pub names: String,
 }
 
 /// The panel's "Save search" menu and its form.

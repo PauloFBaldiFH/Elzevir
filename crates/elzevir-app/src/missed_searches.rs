@@ -18,7 +18,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::authority_duplicates::folded;
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// How many different terms one day keeps (item 8): a robot that searches at random fills
 /// a day, and never the database.
@@ -179,6 +179,15 @@ impl MissedSearchCommand {
             Self::Keep(_) => "opac.keep_missed_searches",
             Self::MarkNoise { .. } => "opac.mark_missed_noise",
             Self::CountAgain { .. } => "opac.count_missed_again",
+        }
+    }
+
+    /// Who keeps the portal marks the noise (item 12); the server keeps the counts itself.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Keep(_) => Permission::System,
+            Self::MarkNoise { .. } | Self::CountAgain { .. } => Permission::NewsAndPages,
         }
     }
 }

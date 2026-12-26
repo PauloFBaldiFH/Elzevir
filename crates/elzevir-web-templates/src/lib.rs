@@ -240,7 +240,8 @@ mod staff_what_changed;
 mod subscription_batches;
 
 pub use advanced_panel::{
-    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
+    AdvancedPanel, KeptFilter, LastFields, PanelChoice, PanelGroup, PanelOption, PanelRow,
+    PanelSaving,
 };
 pub use ai_settings::{
     AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiTokens, AiUsageLine,

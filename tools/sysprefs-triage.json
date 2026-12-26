@@ -1178,9 +1178,8 @@
       "nota": "The point of sale is a module of its own, off by default, over the cash register (ADR 0043)."
     },
     "EnableSearchHistory": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "No search is kept today; staff save the ones they want by name (advanced-search.md, item 54). The card keeps the last combination of each account, and never gives a visitor's searches to the next person who signs in."
+      "destino": "interface",
+      "nota": "Each staff account keeps the fields of its last search, never the words, and may start from them (advanced-search.md, items 64 to 67). Searches to repeat are saved by name (item 54)."
     },
     "EnableZotero": {
       "destino": "interface",

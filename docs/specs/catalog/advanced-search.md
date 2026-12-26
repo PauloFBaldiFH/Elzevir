@@ -263,6 +263,17 @@ Evidence for step c8, the proof (item 62):
   - By call number, the 73 records with one come in exactly Koha's order both ways (Koha's `cn_sort` for Dewey and Elzevir's shelf key agree). Koha lists the 7 records without a call number first going up and last going down, as an empty key; Elzevir lists them last both ways, in Instance order.
 - How Koha was asked: the acquisition range as `limit=acqdate,ge,st-date-normalized:YYYY-MM-DD` (and `le`), the orders as `sort_by=acqdate_asc`, `acqdate_dsc`, `call_number_asc` and `call_number_dsc`, all within `limit=branch:FICB`. The oracle copy was backed up first and left as it was: the records, the branch, the item type and their queue rows were removed and the counters set back. Koha's own log keeps 188 entries of the import and deletion.
 
+#### The fields of the last search (evolution roadmap, `W4-12`)
+
+64. **Each staff account keeps the last combination of fields it searched by**: the operator, the field and the mode of each row that had text, and the order asked for. **The words, the filters and the ranges are never kept**, so nothing tells what a person looked for. The plain search box and the mode `browse` combine nothing and leave what is stored alone. The table is `staff_search_combinations`, one row for each account, apart from `staff_preferences`: that row carries the revision that guards a form, and a search must not make an open form stale.
+65. It is stored when a search answers and the combination differs from the stored one. A search opened by its saved name, a later page, and a page fetched ahead of a click store nothing. The answer does not wait for the writing, and a failed writing does not fail the search. The change is in `audit_log` by its kind and belongs to no History, because nobody asked for it as an act.
+66. **It is offered, not imposed.** When the panel searches nothing yet, its foot has the link "Use the fields of my last search: Title, Author". It opens the panel with those rows, waiting for their text, and that order. Without it the panel starts as it always did, so the box never searches in a field nobody chose. The link works without script.
+67. The combination belongs to the account and follows it to any computer. After the sign-out nothing of it stays in the browser, and no other account sees it. "Back to the standard", on [My preferences](../interface/account-preferences.md), forgets it.
+
+Koha: `EnableSearchHistory` keeps the searches of each account, with their words, and is off by default. It is not carried over: staff save by name the searches they want to repeat (item 54).
+
+Tests: `elzevir-app` (`search_combination`: what is kept, what is not, forms of another version), `elzevir-store` (`tests/staff_preferences.rs`: kept across a restart, replaced, forgotten, in nobody's History), `elzevir` (`tests/entries/last_fields.rs`: through the server, with two accounts).
+
 #### A million records (the phase 9 check, 2026-12-14)
 
 63. The goal of the task, p95 under 50 ms per page on 1 million records with OR groups and ranges, is measured on the reference machine (the oracle VM, 12 cores, 27 GB) with `cargo bench -p elzevir --bench opac` and its default million records, in a kept catalog (`ELZEVIR_BENCH_DIR`), after one run that leaves SQLite's statistics (`PRAGMA optimize` when the writer stops), as a server that has run before has them.

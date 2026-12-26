@@ -674,6 +674,8 @@ pub(crate) async fn catalog(
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
+    crate::last_fields::keep_and_offer(&state, &session, (&headers, &pairs), &params, &mut strip)
+        .await;
     if let Some(strip) = &mut strip {
         link_whole_listing(strip, &state, &session, &params);
         strip.own_items = crate::own_items::switch(&state, &session, &uri, &codes);

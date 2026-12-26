@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::search::{DayRange, Facet, FacetCounts, FacetValue, Filter, SearchScope, Sort};
+use elzevir_app::search_combination::SearchCombination;
 use elzevir_web_templates::{
     AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
 };
@@ -208,7 +209,20 @@ pub(crate) fn panel(
         close_url: asked.url(),
         // Filled for a cataloguer by the listing, which knows the saved searches.
         saving: None,
+        last_fields: None,
     }
+}
+
+/// Fills the rows of an empty panel with the fields of `last`, waiting for their text, and
+/// takes its order (item 66).
+pub(crate) fn wait_for_text(panel: &mut AdvancedPanel, last: &SearchCombination) {
+    let waiting = last
+        .rows()
+        .into_iter()
+        .chain(std::iter::repeat_with(Row::default))
+        .take(SHOWN_ROWS.max(last.fields().count()));
+    panel.rows = waiting.enumerate().map(panel_row).collect();
+    panel.sort = last.sort().map_or("", Sort::name);
 }
 
 /// Where the panel searches, and what it sends besides its controls: the filters of facets
@@ -289,20 +303,22 @@ fn rows(asked: Asked<'_>) -> Vec<PanelRow> {
         .map(Row::clone)
         .chain(std::iter::repeat_with(Row::default))
         .take(SHOWN_ROWS.max(asked.rows.later.len() + 1).min(MAX_ROWS));
-    shown
-        .enumerate()
-        .map(|(index, row)| PanelRow {
-            suffix: if index == 0 {
-                String::new()
-            } else {
-                (index + 1).to_string()
-            },
-            operator: row.operator.name(),
-            field: row.field.name(),
-            mode: row.mode.name(),
-            text: row.text,
-        })
-        .collect()
+    shown.enumerate().map(panel_row).collect()
+}
+
+/// A row as the panel draws it, by its place.
+fn panel_row((index, row): (usize, Row)) -> PanelRow {
+    PanelRow {
+        suffix: if index == 0 {
+            String::new()
+        } else {
+            (index + 1).to_string()
+        },
+        operator: row.operator.name(),
+        field: row.field.name(),
+        mode: row.mode.name(),
+        text: row.text,
+    }
 }
 
 /// The names of the fields `chosen` picks, space separated.

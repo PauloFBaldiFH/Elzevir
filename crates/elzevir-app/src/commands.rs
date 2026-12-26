@@ -366,6 +366,9 @@ pub enum StaffCommand {
     /// An account chose the columns and the order of one list (the same specification,
     /// items 16 to 24).
     ListView(crate::staff_preferences::ListViewSaved),
+    /// An account searched the catalog by another combination of fields
+    /// (docs/specs/catalog/advanced-search.md, item 64).
+    SearchCombination(crate::search_combination::CombinationUsed),
 }
 
 #[derive(Serialize)]
@@ -651,6 +654,8 @@ pub enum WriteOutput {
     NavigationSaved,
     /// An account's interface preferences were stored.
     PreferencesSaved,
+    /// The combination of fields an account last searched by was stored.
+    SearchCombinationKept,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
     /// The report before the switch is in the audit log.
@@ -1151,6 +1156,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Preferences(_) => "staff.preferences",
         StaffCommand::ChangesSeen(_) => "staff.changes_seen",
         StaffCommand::ListView(_) => "staff.list_view",
+        StaffCommand::SearchCombination(_) => "staff.search_combination",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1544,11 +1550,8 @@ impl WriteCommand {
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_)
             // The public's own problem comes with no staff member (page-problems.md, item 10).
-            | Self::PageProblems(_)
-            // Who keeps the portal (searches-without-result.md, item 12).
-            | Self::MissedSearches(
-                MissedSearchCommand::MarkNoise { .. } | MissedSearchCommand::CountAgain { .. },
-            ) => Permission::NewsAndPages,
+            | Self::PageProblems(_) => Permission::NewsAndPages,
+            Self::MissedSearches(command) => command.permission(),
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
@@ -1627,7 +1630,6 @@ impl WriteCommand {
             | Self::BringKohaCash(_)
             | Self::BringKohaCourse(_)
             | Self::Photograph(_)
-            | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -2026,7 +2028,8 @@ const fn staff_permission(command: &StaffCommand) -> Permission {
         | StaffCommand::Navigation(_)
         | StaffCommand::Preferences(_)
         | StaffCommand::ChangesSeen(_)
-        | StaffCommand::ListView(_) => Permission::StaffInterface,
+        | StaffCommand::ListView(_)
+        | StaffCommand::SearchCombination(_) => Permission::StaffInterface,
         // Koha: `permissions` and `staffaccess`.
         _ => Permission::StaffAccounts,
     }

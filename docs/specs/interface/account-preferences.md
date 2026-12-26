@@ -7,7 +7,7 @@ Two people who share a desk do not read a screen in the same way: one wants tigh
 ## The page
 
 1. **Where.** `GET /equipe/preferencias`, "My preferences", a screen of the home that every staff account may open. It is reached by the user menu, by "My navigation", by "Go to" and by the system map, and it returns to the home.
-2. **Saving.** One form, one `POST`, with the session's token. "Back to the standard" clears every preference. Leaving the page with changes not saved asks first. A form drawn before another window or another computer saved is refused: it says so, keeps what was chosen, and saving again puts it in place of the other.
+2. **Saving.** One form, one `POST`, with the session's token. "Back to the standard" clears every preference, and the fields of the last search ([advanced search](../catalog/advanced-search.md), items 64 to 67). Leaving the page with changes not saved asks first. A form drawn before another window or another computer saved is refused: it says so, keeps what was chosen, and saving again puts it in place of the other.
 3. **Stored on the server, by account** (table `staff_preferences`, one typed row, written by the writer thread). A value that is not chosen is stored as absent and means "as everyone sees it", so a later standard reaches whoever never chose.
 4. **When it takes effect.** At once, on every open session of the account, on any computer; other accounts are not touched. A session reads the preferences when it starts. If they cannot be read then, it works with the standard ones: no preference is needed to work.
 5. **An account that several people share**, as at a kiosk, has one set of preferences, like it has one password and one History.

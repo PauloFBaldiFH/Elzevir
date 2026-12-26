@@ -10446,6 +10446,7 @@ advanced-deposit-state = Estado do depósito
 advanced-keys = Alt+K abre e fecha · Esc fecha sem apagar · Enter busca
 advanced-filters = Filtros
 advanced-add-row = Adicionar linha
+advanced-last-fields = Usar os campos da minha última busca: { $fields }
 advanced-remove-row = Retirar linha
 advanced-stale = A lista mostra a busca anterior.
 search-mode-all = Todas as palavras
