@@ -16,7 +16,10 @@ use rusqlite::{Connection, params};
 
 use crate::cash::lines::demand;
 use crate::catalog::exists;
-use crate::hold_requests;
+use crate::hold_cancellation_requests::request as ask_to_cancel;
+use crate::hold_pickup::change as move_pickup;
+use crate::hold_requests::{hold_any_edition, take_edition_out};
+use crate::hold_requests_follow::follow as follow_requests;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::item_status::set_status;
 use crate::manual_restrictions::apply as restrict;
@@ -27,9 +30,9 @@ use crate::renewal_rehearsal::rehearse;
 use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
-    account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
-    loan_notes, loans, notice_center, notice_languages, notices, renewals, return_claims, returns,
-    starting_rules, transfers, waiting_holds,
+    account_reductions, accounts, due_notices, hold_reasons, holds, item_status, loan_notes, loans,
+    notice_center, notice_languages, notices, renewals, return_claims, returns, starting_rules,
+    transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -120,15 +123,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::PlaceHold(request) => {
             holds::place_hold(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::HoldAnyEdition(asked) => {
-            hold_requests::hold_any_edition(connection, asked, &policy)
-        }
-        CirculationCommand::TakeEditionOut(removal) => {
-            hold_requests::take_edition_out(connection, removal)
-        }
+        CirculationCommand::HoldAnyEdition(asked) => hold_any_edition(connection, asked, &policy),
+        CirculationCommand::TakeEditionOut(removal) => take_edition_out(connection, removal),
+        CirculationCommand::FollowRequests { at } => follow_requests(connection, at, &policy),
         CirculationCommand::CancelHold(request) => holds::cancel_hold(connection, request),
-        CirculationCommand::RequestHoldCancellation(request) => {
-            crate::hold_cancellation_requests::request(connection, request, &policy)
+        CirculationCommand::RequestHoldCancellation(asked) => {
+            ask_to_cancel(connection, asked, &policy)
         }
         CirculationCommand::ChangeCancellationReason(change) => {
             hold_reasons::change(connection, change)
@@ -145,9 +145,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at, &policy),
         CirculationCommand::ForgetReturnClaims { at } => return_claims::forget(tx, at),
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
-        CirculationCommand::ChangeHoldPickup(change) => {
-            hold_pickup::change(connection, change, &policy)
-        }
+        CirculationCommand::ChangeHoldPickup(change) => move_pickup(connection, change, &policy),
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
         CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {

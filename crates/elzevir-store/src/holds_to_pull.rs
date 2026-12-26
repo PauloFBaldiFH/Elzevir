@@ -10,9 +10,12 @@ use elzevir_app::holds_to_pull::{
     NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListHold, PullListItem,
     PullListRow, PullLoss, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
 };
+use elzevir_app::search::year_of;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
-use elzevir_domain::hold::{HoldId, QueueState};
-use elzevir_domain::holds_to_pull::{PullEntry, PullHold, PullItem, Shelf, holds_to_pull};
+use elzevir_domain::hold::{HoldId, QueueState, RequestId};
+use elzevir_domain::holds_to_pull::{
+    PullEntry, PullHold, PullItem, PullRequest, Shelf, holds_to_pull,
+};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::civil::Date;
@@ -24,6 +27,11 @@ use crate::hold_requests::other_set_aside;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
 
+/// The year in the date of an edition, as recorded.
+fn edition_year(date: Option<&str>) -> Option<i16> {
+    year_of(date?)?.parse().ok()
+}
+
 /// The holds not yet set aside; the set-aside ones neither count nor add patrons.
 fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
     let mut statement = connection.prepare_cached(concat!(
@@ -31,7 +39,10 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
         "SELECT h.id, h.instance_id, h.patron_id, h.item_id, coalesce(h.starts_on, h.placed_on),
                 h.priority, h.suspended, ",
         other_set_aside!(),
-        " FROM holds h WHERE h.found IS NULL",
+        ", h.request_id,
+                CASE WHEN h.request_id IS NOT NULL
+                     THEN (SELECT n.date FROM instances n WHERE n.id = h.instance_id) END
+         FROM holds h WHERE h.found IS NULL",
     ))?;
     statement
         .query_map([], |row| {
@@ -41,6 +52,7 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
             } else {
                 QueueState::Queued
             };
+            let date_of_edition: Option<String> = row.get(9)?;
             Ok(PullHold {
                 id: HoldId(row.get(0)?),
                 instance: InstanceId(row.get(1)?),
@@ -49,6 +61,13 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
                 placed_on: date(&placed_on, 4)?,
                 priority: row.get(5)?,
                 state: QueueState::of(None, in_queue, row.get(7)?),
+                request: row
+                    .get::<_, Option<i64>>(8)?
+                    .map(RequestId)
+                    .map(|id| PullRequest {
+                        id,
+                        year: edition_year(date_of_edition.as_deref()),
+                    }),
             })
         })?
         .collect()

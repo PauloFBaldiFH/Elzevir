@@ -101,10 +101,13 @@ pub(crate) fn current_holds(
     today: Date,
 ) -> rusqlite::Result<Vec<CurrentHold>> {
     let mut statement = connection.prepare_cached(
-        // A hold for a later day counts on that day, as Koha's `reservedate`.
-        "SELECT h.instance_id, h.item_id, i.policy_id, coalesce(h.starts_on, h.placed_on),
+        // A hold for a later day counts on that day, as Koha's `reservedate`; a request is of
+        // the day it was asked, whenever an edition joined it.
+        "SELECT h.instance_id, h.item_id, i.policy_id,
+                coalesce(h.starts_on, r.placed_on, h.placed_on),
                 i.home_branch, h.request_id
          FROM holds h LEFT JOIN items i ON i.id = h.item_id
+              LEFT JOIN hold_requests r ON r.id = h.request_id
          WHERE h.patron_id = ?1",
     )?;
     statement
@@ -342,7 +345,7 @@ pub(crate) fn fix_priority(connection: &Connection, instance: i64) -> rusqlite::
 }
 
 /// The later day a hold starts, when it does, and its note.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct StartAndNote {
     starts: Option<Date>,
     note: Option<String>,
@@ -456,13 +459,15 @@ pub(crate) struct NewHold<'a> {
 }
 
 /// What the library's rules answer to `hold`, with no exception, and what its fee is worked
-/// out from.
+/// out from. One that joins a request adds nothing to the patron's limits, where the request
+/// counts already.
 pub(crate) fn rules_answer(
     connection: &Connection,
     hold: &NewHold<'_>,
     policy: &CirculationPolicy,
+    joins: Option<RequestId>,
 ) -> Result<(Result<(), HoldRefusal>, EditionFees), CommandFailed<WriteRefusal>> {
-    with_hold_facts(connection, hold, policy, |facts| {
+    with_hold_facts(connection, (hold, joins), policy, |facts| {
         let settings = policy.hold(hold.placer);
         let fees = EditionFees {
             fees: title_fees(facts),
@@ -480,10 +485,11 @@ pub(crate) struct EditionFees {
 }
 
 /// Reads what the rules look at for `hold` and gives `answer` with it. Gives the later day the
-/// hold starts and its note beside the answer.
+/// hold starts and its note beside the answer. The holds of the request it `joins`, when it does,
+/// are left out.
 fn with_hold_facts<T>(
     connection: &Connection,
-    hold: &NewHold<'_>,
+    (hold, joins): (&NewHold<'_>, Option<RequestId>),
     policy: &CirculationPolicy,
     answer: impl FnOnce(&HoldRequestFacts<'_>) -> Result<T, CommandFailed<WriteRefusal>>,
 ) -> Result<(StartAndNote, T), CommandFailed<WriteRefusal>> {
@@ -496,7 +502,10 @@ fn with_hold_facts<T>(
         return Err(refused(HoldRefused::UnknownBranch));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let holds = current_holds(connection, hold.patron, today).map_err(storage)?;
+    let mut holds = current_holds(connection, hold.patron, today).map_err(storage)?;
+    if joins.is_some() {
+        holds.retain(|held| held.request != joins);
+    }
     let items = instance_items(connection, hold.instance.0, (today, policy)).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
@@ -541,7 +550,7 @@ pub(crate) fn place(
     channel: HoldChannel,
     policy: &CirculationPolicy,
 ) -> Result<HoldPlaced, CommandFailed<WriteRefusal>> {
-    let (start, (fee, home)) = with_hold_facts(connection, hold, policy, |facts| {
+    let (start, (fee, home)) = with_hold_facts(connection, (hold, None), policy, |facts| {
         check_rules(connection, hold, facts, policy)?;
         let fee = hold_fee(facts, hold.target, policy.title_hold_fee().value);
         Ok((fee, facts.patron.branch))
@@ -617,7 +626,7 @@ pub(crate) fn may_hold(
     hold: &NewHold<'_>,
     policy: &CirculationPolicy,
 ) -> Result<bool, CommandFailed<WriteRefusal>> {
-    let answer = with_hold_facts(connection, hold, policy, |facts| {
+    let answer = with_hold_facts(connection, (hold, None), policy, |facts| {
         check_rules(connection, hold, facts, policy)
     });
     match answer {

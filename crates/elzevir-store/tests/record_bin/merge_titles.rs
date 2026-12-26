@@ -499,7 +499,10 @@ const NAMING: &[(&str, &str)] = &[
         "capture_confirmations.work_id",
         "history, which keeps the number",
     ),
-    ("hold_requests.work_id", "moves"),
+    (
+        "hold_requests.work_id",
+        "`merge_works`, and `circ.follow_requests` after it",
+    ),
     (
         "authority_merge_works.work_id",
         "what a merge of authorities changed in it; one that went stays as it is (authority-merge.md, item 58)",
