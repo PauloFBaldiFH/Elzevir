@@ -576,8 +576,8 @@ pub use staff_record_form::{
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
-    OpacBusy, OpacMaintenance, OpacNoAccounts, StaffBranchRefused, StaffBusy, StaffNotFound,
-    StaffRefusal,
+    NotOffered, OpacBusy, OpacMaintenance, OpacNotOffered, StaffBranchRefused, StaffBusy,
+    StaffNotFound, StaffRefusal,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
@@ -680,12 +680,20 @@ pub struct LanguagesOffered {
 
 /// Who enters the OPAC and what they do there, as the library chose
 /// (docs/specs/opac/closed-catalog.md).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each says whether the library offers one thing, and any mix of them is valid"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PortalOffers {
     /// Whether anyone reads the catalog, or only who signed in (item 1).
     pub public_catalog: bool,
     /// Whether patrons have accounts (item 9).
     pub accounts: bool,
+    /// Whether they renew their loans there (docs/specs/opac/patron-account.md, item 20a).
+    pub renewals: bool,
+    /// Whether they place holds there (item 23d of the same).
+    pub holds: bool,
 }
 
 impl Default for PortalOffers {
@@ -694,6 +702,8 @@ impl Default for PortalOffers {
         Self {
             public_catalog: true,
             accounts: true,
+            renewals: true,
+            holds: true,
         }
     }
 }
@@ -2054,7 +2064,7 @@ mod tests {
             include_str!("../templates/opac_canvas_alone.html"),
             include_str!("../templates/opac_copy_pills.html"),
             include_str!("../templates/opac_record_covers.html"),
-            include_str!("../templates/opac_no_accounts.html"),
+            include_str!("../templates/opac_not_offered.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),

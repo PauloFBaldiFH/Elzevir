@@ -6,7 +6,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use elzevir_web_templates::{OpacNoAccounts, PortalOffers};
+use elzevir_web_templates::{NotOffered, OpacNotOffered, PortalOffers};
 
 use crate::patron_login::{current_patron, no_store, sign_in_then};
 use crate::staff::current_session;
@@ -120,8 +120,14 @@ fn no_accounts(state: &AppState, path: &str) -> Response {
     if within(path, &["/api"]) {
         return no_store(crate::api::error(StatusCode::NOT_FOUND, "not_found"));
     }
-    let mut response = render(&OpacNoAccounts {
+    not_offered(state, NotOffered::Accounts)
+}
+
+/// The page that says the library does not offer this on the OPAC.
+fn not_offered(state: &AppState, what: NotOffered) -> Response {
+    let mut response = render(&OpacNotOffered {
         t: &state.inner.i18n,
+        what,
     })
     .into_response();
     if response.status() == StatusCode::OK {
@@ -164,10 +170,15 @@ pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: 
     let offers = PortalOffers {
         public_catalog: policy.public_catalog().value,
         accounts: policy.patron_accounts().value,
+        renewals: policy.renewals().value,
+        holds: policy.hold_requests().value,
     };
     state.inner.i18n.set_portal(offers);
     if !offers.accounts && within(path, &ACCOUNTS) {
         return no_accounts(&state, path);
+    }
+    if !offers.holds && within(path, &["/conta/reservar"]) {
+        return not_offered(&state, NotOffered::Holds);
     }
     if offers.public_catalog || within(path, &OPEN) || is_policy(&state, path) {
         return next.run(request).await;
@@ -183,6 +194,11 @@ impl AppState {
     /// did not choose an OPAC without them (item 9).
     pub(crate) fn has_accounts(&self) -> bool {
         self.accounts.is_some() && self.inner.i18n.portal().accounts
+    }
+
+    /// Whether they place holds there (docs/specs/opac/patron-account.md, item 23d).
+    pub(crate) fn takes_holds(&self) -> bool {
+        self.has_accounts() && self.loans.is_some() && self.inner.i18n.portal().holds
     }
 }
 

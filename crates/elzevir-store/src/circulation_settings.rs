@@ -1633,6 +1633,30 @@ pub(crate) fn add_cash_columns(connection: &Connection) -> rusqlite::Result<()> 
     add_missing(connection, &CASH_COLUMNS)
 }
 
+/// Whether patrons renew and place holds from the OPAC (migration 399;
+/// docs/specs/opac/patron-account.md, items 20a and 23d), empty at first.
+const ACCOUNT_SERVICES_COLUMNS: [(&str, &str); 2] = [
+    (
+        "renewals",
+        "ALTER TABLE opac_account_settings ADD COLUMN renewals INTEGER
+         CHECK (renewals IN (0, 1))",
+    ),
+    (
+        "hold_requests",
+        "ALTER TABLE opac_account_settings ADD COLUMN hold_requests INTEGER
+         CHECK (hold_requests IN (0, 1))",
+    ),
+];
+
+/// Migration 399: adds the columns of the choices above.
+pub(crate) fn add_account_services_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &ACCOUNT_SERVICES_COLUMNS,
+    )
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1802,6 +1826,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::Maintenance => "maintenance",
         ChoiceKey::PublicCatalog => "public_catalog",
         ChoiceKey::PatronAccounts => "patron_accounts",
+        ChoiceKey::Renewals => "renewals",
+        ChoiceKey::HoldRequests => "hold_requests",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
@@ -2203,9 +2229,12 @@ impl ElzevirStore {
                 let (patrons, others) = sign_in_counts(connection)?;
                 Ok(Some(Impact::PatronsWhoSignIn { patrons, others }))
             }
-            (ChoiceKey::PatronAccounts, ChoiceValue::Boolean(false)) => {
+            (
+                ChoiceKey::PatronAccounts | ChoiceKey::Renewals | ChoiceKey::HoldRequests,
+                ChoiceValue::Boolean(false),
+            ) => {
                 let (patrons, _) = sign_in_counts(connection)?;
-                Ok(Some(Impact::AccountsWithoutOpac { patrons }))
+                Ok(Some(Impact::PatronsWithPassword { patrons }))
             }
             _ => notice_impact(connection, choice, value, at.date()),
         }

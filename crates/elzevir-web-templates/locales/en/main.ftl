@@ -3445,6 +3445,10 @@ choice-approve-details = Do the changes patrons make to their details apply at o
 choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+choice-opac-renewals = Do patrons renew their loans in the OPAC?
+choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
+choice-opac-holds = Do patrons place holds in the OPAC?
+choice-opac-holds-search = opac, account, hold, queue, online, desk, OPACHoldRequests
 
 choice-group-portal = OPAC
 choice-opac-maintenance = Is the OPAC closed for maintenance?
@@ -3797,6 +3801,14 @@ choice-preview-staff-passwords = { $patrons ->
     [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
    *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
 }
+choice-preview-renewals-at-desk = { $patrons ->
+    [one] One patron has a password and would renew at the desk only.
+   *[other] { $patrons } patrons have a password and would renew at the desk only.
+} The desk, SIP2 and the automatic renewal go on as they are.
+choice-preview-holds-at-desk = { $patrons ->
+    [one] One patron has a password and would place holds at the desk only.
+   *[other] { $patrons } patrons have a password and would place holds at the desk only.
+} The holds already placed stay, and patrons still see and cancel them.
 choice-preview-catalog-closes = { $patrons ->
     [one] One patron has a password and would still read the catalog after signing in.
    *[other] { $patrons } patrons have a password and would still read the catalog after signing in.
@@ -7869,6 +7881,8 @@ notice-loan-note-body = { $name } wrote a note about “{ $title }” ({ $barcod
 
     The patrons’ notes on loans are listed under Circulation.
 opac-hold-unavailable = This record cannot be held online.
+opac-no-holds-title = Holds at the desk
+opac-no-holds-text = This library takes holds at the desk only. The holds you already have are in your account.
 opac-hold-pickup = The item cannot be picked up at that library; choose another.
 opac-hold-first-day-hint = The hold keeps its place in the queue, and no copy is set aside for you before then.
 opac-hold-first-day-past = The first day has already gone by; choose today or a later day.
@@ -7979,6 +7993,7 @@ opac-renew-too-soon = It is too soon to renew this loan.
 opac-renew-too-late = The time to renew this loan has ended; please return it or talk to the library desk.
 opac-renew-no-due-date = The library has no open day for a new due date; please ask at the desk.
 opac-renew-restricted = While a restriction holds, loans are renewed at the library desk.
+opac-renew-only-desk = This library renews loans at the desk only.
 opac-renew-expired = Your enrolment has ended. Renew it at the library desk to renew loans here again.
 opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
