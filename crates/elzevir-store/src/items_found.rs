@@ -217,8 +217,9 @@ fn page(
 /// The Items of `ids`, in that order.
 fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
     let list: Vec<String> = ids.iter().map(ToString::to_string).collect();
-    c.prepare(&format!(
-        "SELECT items.id, items.barcode, items.inventory_number, items.home_branch,
+    let mut found: Vec<FoundItem> = c
+        .prepare(&format!(
+            "SELECT items.id, items.barcode, items.inventory_number, items.home_branch,
                 items.policy_id, items.call_number, items.sublocation_id, items.collection_id,
                 items.not_for_loan, items.damaged, items.lost, items.withdrawn,
                 items.restricted, loans.due, {MOVEMENT}, items.acquired_on, instances.title,
@@ -232,35 +233,38 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
          LEFT JOIN loans ON loans.item_id = items.id
          LEFT JOIN item_sources ON item_sources.item_id = items.id
          ORDER BY asked.key"
-    ))?
-    .query_map([format!("[{}]", list.join(","))], |row| {
-        Ok(FoundItem {
-            view: ItemView {
-                id: ItemId(row.get(0)?),
-                barcode: row.get(1)?,
-                inventory_number: row.get(2)?,
-                home_branch: BranchId(row.get(3)?),
-                policy: PolicyId(row.get(4)?),
-                call_number: row.get(5)?,
-                location: row.get::<_, Option<i64>>(6)?.map(SublocationId),
-                collection: row.get::<_, Option<i64>>(7)?.map(CollectionId),
-                status: status_at(row, 8)?,
-                due: due_day(row, 13)?,
-                movement: movement_at(row, 14)?,
-                acquired_on: row.get(15)?,
-                opac_hidden: row.get(21)?,
-                source: crate::gifts::source_at(row, 22)?,
-            },
-            title: row.get(16)?,
-            family: match row.get::<_, Option<i64>>(20)? {
-                Some(hub) => FamilyHead::Hub(HubId(hub)),
-                None => FamilyHead::Work(WorkId(row.get(19)?)),
-            },
-            price: row.get::<_, Option<i64>>(17)?.map(Money),
-            replacement_price: row.get::<_, Option<i64>>(18)?.map(Money),
-        })
-    })?
-    .collect()
+        ))?
+        .query_map([format!("[{}]", list.join(","))], |row| {
+            Ok(FoundItem {
+                view: ItemView {
+                    id: ItemId(row.get(0)?),
+                    barcode: row.get(1)?,
+                    inventory_number: row.get(2)?,
+                    home_branch: BranchId(row.get(3)?),
+                    policy: PolicyId(row.get(4)?),
+                    call_number: row.get(5)?,
+                    location: row.get::<_, Option<i64>>(6)?.map(SublocationId),
+                    collection: row.get::<_, Option<i64>>(7)?.map(CollectionId),
+                    status: status_at(row, 8)?,
+                    due: due_day(row, 13)?,
+                    movement: movement_at(row, 14)?,
+                    acquired_on: row.get(15)?,
+                    opac_hidden: row.get(21)?,
+                    courses: Vec::new(),
+                    source: crate::gifts::source_at(row, 22)?,
+                },
+                title: row.get(16)?,
+                family: match row.get::<_, Option<i64>>(20)? {
+                    Some(hub) => FamilyHead::Hub(HubId(hub)),
+                    None => FamilyHead::Work(WorkId(row.get(19)?)),
+                },
+                price: row.get::<_, Option<i64>>(17)?.map(Money),
+                replacement_price: row.get::<_, Option<i64>>(18)?.map(Money),
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    crate::course_rules::fill(c, found.iter_mut().map(|one| &mut one.view))?;
+    Ok(found)
 }
 
 fn found(

@@ -94,6 +94,7 @@ mod content_versions;
 mod contents;
 mod cords;
 mod course_rules;
+mod courses;
 mod cover_lookups;
 mod cover_searches;
 mod covers;

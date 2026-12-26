@@ -94,6 +94,7 @@ const SUGGESTIONS: u32 = 12;
 const TOOLS: u32 = 13;
 const UPDATE_CHARGES: u32 = 10;
 const REPORTS: u32 = 16;
+const COURSE_RESERVES: u32 = 18;
 const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
@@ -109,6 +110,7 @@ const ANY_LIBRARY: &str = "view_borrower_infos_from_any_libraries";
 ///
 /// Koha: `C4::Auth::haspermission`, `C4::Auth::getuserflags`.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "one arm for each permission")]
 pub fn koha_permissions(
     flags: u64,
     granted: &BTreeSet<(u32, String)>,
@@ -214,6 +216,10 @@ pub fn koha_permissions(
             }
             // Koha: `admin/cash_registers.pl`.
             Permission::CashRegisters => sub(PARAMETERS, "manage_cash_registers"),
+            // Koha: `course_reserves/*.pl`.
+            Permission::CourseReserves => sub(COURSE_RESERVES, "manage_courses"),
+            Permission::CourseItemsAdd => sub(COURSE_RESERVES, "add_reserves"),
+            Permission::CourseItemsRemove => sub(COURSE_RESERVES, "delete_reserves"),
             Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),

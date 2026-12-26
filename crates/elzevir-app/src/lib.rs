@@ -68,6 +68,7 @@ pub mod content_translations;
 pub mod contents;
 pub mod contextual_help;
 pub mod cords;
+pub mod courses;
 pub mod cover_lookup;
 pub mod cover_receiving;
 pub mod cover_sketch;

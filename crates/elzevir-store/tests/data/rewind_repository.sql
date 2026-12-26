@@ -1,3 +1,13 @@
+-- Undo migration 409 (what a course says of each period, and who works with it).
+DELETE FROM staff_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
+DELETE FROM staff_profile_permissions WHERE permission IN ('course_reserves', 'course_items_add', 'course_items_remove');
+DROP TABLE course_instructors;
+ALTER TABLE course_offerings DROP COLUMN is_on;
+ALTER TABLE course_offerings DROP COLUMN public_note;
+ALTER TABLE course_offerings DROP COLUMN staff_note;
+ALTER TABLE course_offerings DROP COLUMN places;
+ALTER TABLE course_offerings DROP COLUMN class;
+ALTER TABLE course_offerings DROP COLUMN term;
 -- Undo migration 408 (the courses and what they change about an Item).
 DROP TABLE course_item_rules;
 DROP TABLE course_offerings;

@@ -9,6 +9,7 @@ use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
+use elzevir_app::courses::CourseDesk;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
@@ -24,6 +25,7 @@ pub(crate) struct Modules {
     desk: Option<repository_staff::Desk>,
     offline: Option<crate::offline::Desks>,
     cash: Option<crate::cash::Drawers>,
+    courses: Option<Arc<dyn CourseDesk>>,
     /// Where the library switches them.
     pub(crate) settings: Option<Arc<dyn ModuleSettings>>,
 }
@@ -49,6 +51,12 @@ impl Modules {
     pub(crate) fn cash(&self) -> Option<&crate::cash::Drawers> {
         let on = self.switches.is_on(Module::Cash);
         self.cash.as_ref().filter(|_| on)
+    }
+
+    /// The courses and what is aside for them.
+    pub(crate) fn courses(&self) -> Option<&Arc<dyn CourseDesk>> {
+        let on = self.switches.is_on(Module::CourseReserves);
+        self.courses.as_ref().filter(|_| on)
     }
 
     fn repository_is_on(&self) -> bool {
@@ -117,6 +125,14 @@ impl AppState {
     #[must_use]
     pub fn with_cash_desk(mut self, port: Arc<dyn CashDesk>) -> Self {
         self.modules.cash = Some(crate::cash::Drawers::new(port));
+        self
+    }
+
+    /// Lets the staff set Items aside for courses
+    /// (docs/specs/circulation/course-reserves.md, item 19).
+    #[must_use]
+    pub fn with_course_desk(mut self, port: Arc<dyn CourseDesk>) -> Self {
+        self.modules.courses = Some(port);
         self
     }
 

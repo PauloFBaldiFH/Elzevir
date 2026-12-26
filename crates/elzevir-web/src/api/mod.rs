@@ -402,10 +402,15 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     };
     let ports = state.inner.opac.clone();
     let host_reader = state.hosts.clone();
+    let today = crate::patrons::today(&state);
     let read = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*ports.catalog, id, OpacSight::Public).map_err(drop)? else {
+        let Some(mut page) = opac::record(&*ports.catalog, id, OpacSight::Public).map_err(drop)?
+        else {
             return Ok(None);
         };
+        for item in &mut page.items {
+            item.stand_on(today);
+        }
         let codes = ports.catalog.codes().map_err(drop)?;
         let notes = ports.catalog.item_notes(id).map_err(drop)?;
         let (in_hosts, part_count) =

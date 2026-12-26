@@ -14,6 +14,8 @@ pub enum Module {
     Offline,
     /// `cash`.
     Cash,
+    /// `course_reserves`.
+    CourseReserves,
 }
 
 impl Module {
@@ -76,6 +78,25 @@ impl Module {
                 choices: &["circulation.cash."],
                 permissions: &["cash_registers", "cash_sessions", "close_cash_of_others"],
             },
+            Self::CourseReserves => &ModuleInfo {
+                module: Self::CourseReserves,
+                key: "course_reserves",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/cursos",
+                    "/equipe/circulacao/cursos/novo",
+                    "/equipe/circulacao/cursos/{course}",
+                    "/equipe/circulacao/cursos/{course}/historico",
+                    "/equipe/circulacao/cursos/{course}/ofertas/nova",
+                    "/equipe/circulacao/cursos/ofertas/{offering}",
+                    "/equipe/circulacao/cursos/ofertas/{offering}/editar",
+                    "/equipe/circulacao/cursos/ofertas/{offering}/historico",
+                ],
+                commands: &["courses."],
+                choices: &[],
+                permissions: &["course_items_add", "course_items_remove", "course_reserves"],
+            },
         }
     }
 }
@@ -85,4 +106,5 @@ pub static MODULES: &[ModuleInfo] = &[
     *Module::Repository.info(),
     *Module::Offline.info(),
     *Module::Cash.info(),
+    *Module::CourseReserves.info(),
 ];

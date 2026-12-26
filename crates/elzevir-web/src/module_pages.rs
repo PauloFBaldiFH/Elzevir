@@ -10,8 +10,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    CashUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse,
-    OfflineUse, RepositoryUse,
+    CashUse, CourseUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
+    ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -66,6 +66,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Repository => "module-repository",
         Module::Offline => "module-offline",
         Module::Cash => "module-cash",
+        Module::CourseReserves => "module-course-reserves",
     }
 }
 
@@ -75,6 +76,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Repository => "module-repository-about",
         Module::Offline => "module-offline-about",
         Module::Cash => "module-cash-about",
+        Module::CourseReserves => "module-course-reserves-about",
     }
 }
 
@@ -89,6 +91,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Repository(kept) => kept,
         ModuleUse::Offline(kept) => return offline_changes(t, kept, on),
         ModuleUse::Cash(kept) => return cash_changes(t, kept, on),
+        ModuleUse::Courses(kept) => return course_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -147,6 +150,21 @@ fn open_sessions(t: &I18n, open: u64, waiting: u64) -> Option<String> {
         .then(|| t.get_numbers("module-cash-open", &[("open", open), ("waiting", waiting)]))
 }
 
+/// The same for the courses (docs/specs/circulation/course-reserves.md, item 19).
+fn course_changes(t: &I18n, kept: CourseUse, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-course-reserves-on")];
+    }
+    let mut lines = vec![t.get_numbers("module-course-reserves-off", &[("courses", kept.courses)])];
+    lines.extend(rules_in_force(t, kept.in_force));
+    lines
+}
+
+/// The Items that keep the module from being switched off; `None` when there is none.
+fn rules_in_force(t: &I18n, items: u64) -> Option<String> {
+    (items > 0).then(|| t.get_numbers("module-course-reserves-open", &[("items", items)]))
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -156,7 +174,13 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Cash(kept) if kept.open + kept.waiting > 0 => {
             Some((crate::cash::PATH, t.get("module-cash-way")))
         }
-        ModuleUse::Offline(_) | ModuleUse::Repository(_) | ModuleUse::Cash(_) => None,
+        ModuleUse::Courses(kept) if kept.in_force > 0 => {
+            Some((crate::courses::PATH, t.get("module-course-reserves-way")))
+        }
+        ModuleUse::Offline(_)
+        | ModuleUse::Repository(_)
+        | ModuleUse::Cash(_)
+        | ModuleUse::Courses(_) => None,
     }
 }
 
@@ -191,8 +215,9 @@ async fn page(
     notice: Option<String>,
     refused: Option<String>,
 ) -> Response {
+    let today = crate::patrons::today(state);
     let read = tokio::task::spawn_blocking(move || {
-        let kept = asked.map(|module| port.use_of(module)).transpose()?;
+        let kept = asked.map(|module| port.use_of(module, today)).transpose()?;
         Ok::<_, ModuleError>((port.modules()?, kept))
     });
     let Ok(Ok((modules, kept))) = read.await else {
@@ -309,6 +334,7 @@ async fn change(
                 ModuleRefusal::CashSessions { open, waiting } => {
                     open_sessions(t, open, waiting).unwrap_or_default()
                 }
+                ModuleRefusal::CourseRules(items) => rules_in_force(t, items).unwrap_or_default(),
             };
             page(&state, &session, port, Some(module), None, Some(said)).await
         }

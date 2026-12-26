@@ -231,6 +231,9 @@ jobs:
       - name: Check that a cash register is opened, paid into, counted and closed by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run cash -- ../target/debug/elzevir chromium firefox
+      - name: Check that Items are set aside for a course by barcode and go back when it ends in Chromium and Firefox
+        working-directory: e2e
+        run: npm run courses -- ../target/debug/elzevir chromium firefox
       - name: Check that a hold moves in the queue of its title by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run hold-queue -- ../target/debug/elzevir chromium firefox

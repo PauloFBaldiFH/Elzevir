@@ -111,7 +111,10 @@ fn read(state: &AppState, record: InstanceId, item: ItemId) -> Result<Option<Rea
         .map(|profile| ShelfScheme::from_code(&profile.scheme))
         .find(|scheme| *scheme != ShelfScheme::Other)
         .unwrap_or(ShelfScheme::Dewey);
-    let Some(mut around) = shelves.around(item, extent, library).map_err(drop)? else {
+    let Some(mut around) = shelves
+        .around(item, extent, library, crate::patrons::today(state))
+        .map_err(drop)?
+    else {
         return Ok(None);
     };
     if around.here.instance != record {

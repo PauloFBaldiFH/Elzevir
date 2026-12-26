@@ -82,6 +82,11 @@ pub(crate) fn change_item_list(
         } else if !reach.covers(after.home_branch) {
             problems.push((ItemColumn::HomeBranch, RowProblem::OtherBranch));
         }
+        if crate::course_rules::keep_home(connection, item, after.home_branch)
+            .map_err(StoreError::from)?
+        {
+            problems.push((ItemColumn::HomeBranch, RowProblem::InCourse));
+        }
         let columns = listed.fields.changed(&after);
         let withdraws = after.status.withdrawn != 0 && columns.contains(&ListColumn::Withdrawn);
         let kept = if withdraws {

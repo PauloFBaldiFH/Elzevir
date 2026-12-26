@@ -13,6 +13,7 @@ use elzevir_domain::catalog::{
     InstanceId, ItemId, Money, NamePartKind, NoteKind, PolicyId, SubjectId, SubjectKind,
     SublocationId, WorkId, WorkRelationKind,
 };
+use elzevir_domain::course_rule::{CourseRule, place_on};
 use std::collections::BTreeMap;
 
 use jiff::civil::Date;
@@ -1807,9 +1808,19 @@ pub struct ItemView {
     pub source: Option<ItemSource>,
     /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
     pub opac_hidden: bool,
+    /// What the courses change about it, each on its days
+    /// (docs/specs/circulation/course-reserves.md, item 23).
+    pub courses: Vec<CourseRule>,
 }
 
 impl ItemView {
+    /// Puts in place of its own location and collection the ones where it stands on `today`,
+    /// for a page that says where to find it.
+    pub fn stand_on(&mut self, today: Date) {
+        (self.location, self.collection) =
+            place_on((self.location, self.collection), &self.courses, today);
+    }
+
     /// Every status the Item has now, as the staff's item status facet names them
     /// (docs/specs/catalog/advanced-search.md, item 45): each status number that is set,
     /// and on loan, in transit or on the hold shelf; none when it can be lent.

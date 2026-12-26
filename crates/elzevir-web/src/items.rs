@@ -255,6 +255,10 @@ pub(crate) async fn item_grid(
         can_delete: session.identity.can(Permission::DeleteItems),
         can_label: crate::label_batches::keeps_batches(&state, &session),
         columns: COLUMNS,
+        courses: rows
+            .iter()
+            .flat_map(|row| crate::courses::of_item(&state.inner.i18n, row, &codes))
+            .collect(),
         rows: rows.into_iter().map(|row| grid_row(row, &codes)).collect(),
         lists: vec![
             grid_list("branches", &codes.branches, |id| id.0),
@@ -1308,6 +1312,7 @@ mod tests {
             RowProblem::NotInBranch,
             RowProblem::BarcodeTaken,
             RowProblem::UnknownItem,
+            RowProblem::InCourse,
         ] {
             assert!(t.has(problem.message_key()), "{problem:?}");
         }

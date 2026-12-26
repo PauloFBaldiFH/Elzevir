@@ -396,6 +396,41 @@ fn a_hold_for_one_item_on_the_shelf_names_that_item() {
     assert_eq!(list[0].first_hold.only_item.as_deref(), Some("0002"));
 }
 
+/// The person who pulls the books walks to where the course put them
+/// (course-reserves.md, item 23).
+#[test]
+fn the_list_sends_to_the_shelf_of_the_course_while_it_lasts() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    library.hold(silva, "0001", HoldLevel::Item);
+    let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "INSERT INTO sublocations (id, branch_id, name)
+                 SELECT 90, home_branch, 'Reserva' FROM items WHERE barcode = '0001';
+             INSERT INTO module_settings (module, is_on, row_version)
+                 VALUES ('course_reserves', 1, 1);
+             INSERT INTO courses (id, name) VALUES (1, 'Fictional course');
+             INSERT INTO course_offerings (id, course_id, first_day, last_day)
+                 VALUES (1, 1, '2026-11-01', '2026-11-20');
+             INSERT INTO course_item_rules (item_id, offering_id, sublocation_id)
+                 SELECT id, 1, 90 FROM items WHERE barcode = '0001';",
+        )
+        .unwrap();
+    let place = || {
+        library.list((2026, 11, 18), None)[0].items[0]
+            .location
+            .clone()
+    };
+    assert_eq!(place().as_deref(), Some("Reserva"));
+    database
+        .execute("UPDATE course_offerings SET last_day = '2026-11-19'", [])
+        .unwrap();
+    assert_eq!(place(), None);
+}
+
 #[test]
 fn an_item_not_on_the_shelf_ends_only_a_hold_nothing_else_can_fill() {
     let dir = tempfile::tempdir().unwrap();

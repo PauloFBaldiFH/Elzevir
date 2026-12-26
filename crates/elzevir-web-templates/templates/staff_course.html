@@ -1,0 +1,39 @@
+{# A course and its periods (docs/specs/circulation/course-reserves.md, items 11 and 21). #}
+{% extends "staff_base.html" %}
+{% block title %}{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("courses-new") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="registries courses">
+{% let starts = keeps && title.is_some() && !warns && offerings.is_empty() %}
+<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a>{% if title.is_some() %} · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a>{% endif %}</p>
+<h1 tabindex="-1"{% if title.is_some() && !warns && !starts %} autofocus{% endif %}>{% if let Some(title) = title %}{{ title }}{% else %}{{ t.get("courses-new") }}{% endif %}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if title.is_some() %}
+{% if !department.is_empty() %}<p>{{ department }}</p>{% endif %}
+<h2>{{ t.get("courses-periods") }}</h2>
+<p class="muted">{{ total }}</p>
+{% if !offerings.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("courses-period") }}</th><th scope="col">{{ t.get("courses-days") }}</th><th scope="col">{{ t.get("courses-state") }}</th><th scope="col">{{ t.get("courses-instructors") }}</th><th scope="col">{{ t.get("courses-items") }}</th></tr></thead>
+  <tbody>{% for row in offerings %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.days }}</td><td>{{ row.state }}</td><td>{{ row.instructors }}</td><td>{{ row.items }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% if keeps %}<p><a href="{{ url }}/ofertas/nova"{% if starts %} autofocus{% endif %}>{{ t.get("courses-period-new") }}</a></p>{% endif %}
+{% endif %}
+{% if keeps %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if title.is_some() %}<h2>{{ t.get("courses-edit") }}</h2>{% endif %}
+  <label>{{ t.get("courses-name") }} <input type="text" name="nome" value="{{ typed.name }}" maxlength="200" required{% if title.is_none() || warns %} autofocus{% endif %}></label>
+  <label>{{ t.get("courses-number") }} <input type="text" name="numero" value="{{ typed.number }}" maxlength="100"></label>
+  <label>{{ t.get("courses-department") }} <input type="text" name="departamento" value="{{ typed.department }}" maxlength="100" list="courses-departments"></label>
+  <datalist id="courses-departments">{% for one in departments %}<option value="{{ one }}">{% endfor %}</datalist>
+  <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("courses-save") }}</button></div>
+</form>
+{% if title.is_some() %}{% if offerings.is_empty() %}<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <button type="submit" name="acao" value="excluir" class="quiet">{{ t.get("courses-delete") }}</button>
+</form>{% else %}<p class="form-hint">{{ t.get("courses-delete-hint") }}</p>{% endif %}{% endif %}
+{% endif %}
+</div>
+{% endblock %}

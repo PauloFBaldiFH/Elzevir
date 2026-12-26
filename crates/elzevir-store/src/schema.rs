@@ -1605,6 +1605,9 @@ const MIGRATIONS: &[&str] = &[
     // 408: the courses, their periods and what each changes about an Item
     // (circulation/course-reserves.md, section 1).
     include_str!("course_rules.sql"),
+    // 409: what a course says of each period, and who works with it (same file, section 2); the
+    // columns of the periods are added by `courses::add_columns` when missing.
+    include_str!("course_module.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1922,6 +1925,8 @@ const STAFF_REPORTS_VERSION: i64 = 404;
 const SIGN_IN_WITH_VERSION: i64 = 406;
 /// The migration of the problems the public reports in the pages (W4-11).
 const PAGE_PROBLEMS_VERSION: i64 = 407;
+/// The migration of the module of the courses (W6-01).
+const COURSES_VERSION: i64 = 409;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2438,6 +2443,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     if version == RECEIPT_NUMBERS_VERSION {
         crate::receipt_numbers::add_column(connection)?;
         crate::circulation_settings::add_receipt_columns(connection)?;
+    }
+    if version == COURSES_VERSION {
+        crate::courses::add_columns(connection)?;
     }
     Ok(())
 }

@@ -39,6 +39,8 @@ struct Read {
     /// The last save of the Item, which can be undone.
     undo: Option<i64>,
     page: TrailPage,
+    /// The periods of courses the lines name.
+    courses: BTreeMap<i64, String>,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
     patrons: BTreeMap<i64, String>,
@@ -83,9 +85,13 @@ pub(crate) async fn history(
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(AuditEntity::Item, id, offset, TRAIL_PAGE_SIZE)?;
         let named = patrons.map_or_else(BTreeMap::new, |desk| named(desk.as_ref(), actor, &read));
+        let whats: Vec<_> = (read.entries.iter())
+            .map(|entry| describe(entry, None))
+            .collect();
         Ok::<_, CatalogReadError>(Read {
             item: trail.item(id)?,
             desks: desks(trail.as_ref(), &read.entries)?,
+            courses: crate::trail_lines::courses(trail.as_ref(), &whats)?,
             undo: crate::undoing::last_of(&*history, Saved::Block(block)),
             page: read,
             patrons: named,
@@ -101,8 +107,9 @@ pub(crate) async fn history(
     };
     let t = &state.inner.i18n;
     let pages = read.page.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
-    let words =
-        Words::of(t, "trail-item-", read.patrons, read.statuses).naming_branches(read.desks);
+    let words = Words::of(t, "trail-item-", read.patrons, read.statuses)
+        .naming_branches(read.desks)
+        .naming_courses(read.courses);
     let lines = read
         .page
         .entries

@@ -470,6 +470,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CashSessions
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
+        // The same for the courses.
+        | Permission::CourseReserves
+        | Permission::CourseItemsAdd
+        | Permission::CourseItemsRemove
         | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }

@@ -1,0 +1,28 @@
+{# The courses (docs/specs/circulation/course-reserves.md, item 21). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("courses-title") }}{% endblock %}
+{% block content %}
+<div class="registries courses">
+{% let starts = keeps && rows.is_empty() && asked.is_empty() %}
+<h1>{{ t.get("courses-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ t.get("courses-hint") }}</p>
+<form method="get" action="/equipe/circulacao/cursos" class="checkout-box" role="search">
+  <label for="courses-query">{{ t.get("courses-search") }}</label>
+  <input type="search" id="courses-query" name="q" value="{{ asked }}" maxlength="200" autocomplete="off" aria-describedby="courses-search-hint"{% if !starts %} autofocus{% endif %}>
+  <button type="submit">{{ t.get("courses-search-button") }}</button>
+</form>
+<p class="form-hint" id="courses-search-hint">{{ t.get("courses-search-hint") }}</p>
+{% if keeps %}<p><a href="/equipe/circulacao/cursos/novo"{% if starts %} autofocus{% endif %}>{{ t.get("courses-new") }}</a></p>{% endif %}
+<p class="muted" role="status">{{ total }}</p>
+{% if rows.is_empty() %}<p>{% if !asked.is_empty() %}{{ t.get("courses-none-found") }}{% else if keeps %}{{ t.get("courses-none-keep") }}{% else %}{{ t.get("courses-none-ask") }}{% endif %}</p>
+{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("courses-course") }}</th><th scope="col">{{ t.get("courses-department") }}</th><th scope="col">{{ t.get("courses-period") }}</th><th scope="col">{{ t.get("courses-instructors") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.title }}</a></th><td>{{ row.department }}</td><td>{{ row.period }}</td><td>{{ row.instructors }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("courses-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

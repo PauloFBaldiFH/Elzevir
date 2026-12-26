@@ -105,6 +105,9 @@ pub enum LeftWhy {
     BarcodeTaken(String),
     /// The branch or policy it had is gone.
     PlaceMissing(MissingPlace),
+    /// A course keeps the Item in a location or a collection of the branch it is at now
+    /// (course-reserves.md, item 24).
+    InCourse,
     /// Another authority of its kind has now the heading it had.
     HeadingTaken {
         /// The heading.
