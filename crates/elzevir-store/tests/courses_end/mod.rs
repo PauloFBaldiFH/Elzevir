@@ -275,7 +275,7 @@ fn the_next_period_takes_the_list_and_the_items_that_no_other_course_keeps() {
         .unwrap();
     let (new, copied) = library.copy(from, (true, true));
     assert_eq!((copied.titles, copied.items), (2, 0));
-    assert_eq!(copied.left, [library.ours.1.clone()]);
+    assert_eq!(copied.left, std::slice::from_ref(&library.ours.1));
     assert_eq!(library.store.aside(new, 0).unwrap().total, 0);
     let missing = CourseCommand::CopyOffering {
         from: OfferingId(99),
