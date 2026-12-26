@@ -306,3 +306,104 @@ fn a_terminal_that_cannot_be_is_refused_with_its_reason() {
     assert!(refused.contains("terminals"), "{refused}");
     assert!(has_status(&request(address, "GET", LIST, "", ""), 303));
 }
+
+/// Koha's file, with invented names: what is shown, what is added and what never appears.
+#[test]
+fn the_terminals_of_koha_are_pasted_seen_and_added_without_their_passwords() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::at(address, "chefe");
+    let import = format!("{LIST}/importar");
+    assert!(desk.get(LIST).contains(&format!("href=\"{import}\"")));
+    let paste = |text: &str| {
+        let text: String = url_encoded(text);
+        desk.post(&import, &format!("acao=ler&texto={text}"))
+    };
+    let file = "<accounts>
+        <login id=\"totem\" password=\"SEGREDO1\" institution=\"NORTE\" terminator=\"CR\"
+               encoding=\"utf8\" disallow_overpayment=\"1\" payment_type_writeoff=\"06\"
+               checked_in_ok=\"1\"/>
+        <login id=\"semfuncao\" password=\"SEGREDO2\" institution=\"NORTE\"/>
+        <login id=\"ninguem\" password=\"SEGREDO3\" institution=\"NORTE\"/>
+        </accounts>";
+    let page = paste(file);
+    assert!(has_status(&page, 200), "{page}");
+    for part in [
+        "The text has 3 terminals.",
+        "<td>NORTE</td>",
+        "<code>checked_in_ok</code>",
+        "value=\"1\" selected>Central<",
+        "its staff account may not operate the desk",
+        "No staff account has this login.",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    assert!(!page.contains("SEGREDO"), "{page}");
+    assert!(desk.get(LIST).contains("No terminals yet."));
+
+    // Text that is no such file is refused, and is not sent back either.
+    for (text, said) in [
+        (
+            "<accounts><login password=\"SEGREDO4\"",
+            "a piece of it is missing",
+        ),
+        ("SEGREDO5", "the text has no terminal"),
+    ] {
+        let page = paste(text);
+        assert!(has_status(&page, 422), "{page}");
+        assert!(page.contains(said), "{said}: {page}");
+        assert!(!page.contains("SEGREDO"), "{page}");
+    }
+
+    let row = "login-0=totem&instituicao-0=NORTE&fim-0=cr&codificacao-0=utf-8\
+               &excesso-0=recusar&perdao-0=06&sobra-0=checked_in_ok";
+    let page = desk.post(
+        &import,
+        &format!("acao=incluir&{row}&incluir-0=sim&filial-0="),
+    );
+    assert!(has_status(&page, 422), "{page}");
+    assert!(
+        page.contains("choose the branch of the terminal totem"),
+        "{page}"
+    );
+    assert!(page.contains("<code>checked_in_ok</code>"), "{page}");
+    let page = desk.post(&import, &format!("acao=incluir&{row}&filial-0=1"));
+    assert!(page.contains("no terminal is ticked"), "{page}");
+    let odd = row.replace("fim-0=cr", "fim-0=lf");
+    let page = desk.post(
+        &import,
+        &format!("acao=incluir&{odd}&incluir-0=sim&filial-0=1"),
+    );
+    assert!(has_status(&page, 400), "{page}");
+
+    let added = format!("acao=incluir&{row}&incluir-0=sim&filial-0=1");
+    assert!(desk.post(&import, &added).contains("feito=incluidos"));
+    let page = desk.get(&format!("{LIST}/1"));
+    for part in [
+        "name=\"nome\" value=\"totem\"",
+        "value=\"cr\" selected",
+        "value=\"utf-8\" selected",
+        "value=\"recusar\" selected",
+        "name=\"perdao\" value=\"06\"",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    let again = paste(file);
+    assert!(
+        again.contains("The terminal of this account is already here."),
+        "{again}"
+    );
+    let history = desk.get(&format!("{LIST}/historico"));
+    assert!(
+        history.contains("Self-check terminal “totem” added"),
+        "{history}"
+    );
+    assert!(!history.contains("SEGREDO"), "{history}");
+}
+
+/// `text` as a form sends it.
+fn url_encoded(text: &str) -> String {
+    let bytes: Vec<_> = text.bytes().map(|byte| format!("%{byte:02X}")).collect();
+    bytes.concat()
+}
