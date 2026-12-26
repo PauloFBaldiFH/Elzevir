@@ -1559,20 +1559,7 @@ impl WriteCommand {
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
-            // Koha: any staff member changes the library of their own session
-            // (`changelibrary`); the account sends it for itself.
-            // An account's own navigation is its own too (personal-navigation.md, item 1),
-            // and so are its preferences (account-preferences.md, item 1).
-            Self::Staff(
-                StaffCommand::ActiveBranch(_)
-                | StaffCommand::SignedIn(_)
-                | StaffCommand::Navigation(_)
-                | StaffCommand::Preferences(_)
-                | StaffCommand::ChangesSeen(_)
-                | StaffCommand::ListView(_),
-            ) => Permission::StaffInterface,
-            // Koha: `permissions` and `staffaccess`.
-            Self::Staff(_) => Permission::StaffAccounts,
+            Self::Staff(command) => staff_permission(command),
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
             Self::AuthorTable(_)
@@ -1986,6 +1973,24 @@ const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> A
     AuditPayload::Suggestion {
         patron: new.patron,
         instance: new.instance,
+    }
+}
+
+/// What a staff member needs to change accounts, their own or another's.
+const fn staff_permission(command: &StaffCommand) -> Permission {
+    match command {
+        // Koha: any staff member changes the library of their own session
+        // (`changelibrary`); the account sends it for itself.
+        // An account's own navigation is its own too (personal-navigation.md, item 1),
+        // and so are its preferences (account-preferences.md, item 1).
+        StaffCommand::ActiveBranch(_)
+        | StaffCommand::SignedIn(_)
+        | StaffCommand::Navigation(_)
+        | StaffCommand::Preferences(_)
+        | StaffCommand::ChangesSeen(_)
+        | StaffCommand::ListView(_) => Permission::StaffInterface,
+        // Koha: `permissions` and `staffaccess`.
+        _ => Permission::StaffAccounts,
     }
 }
 
