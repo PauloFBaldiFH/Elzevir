@@ -296,6 +296,10 @@ pub struct CirculationRow {
     pub return_at: Option<ReturnAt>,
     /// `circulation.branches.send_back_at_once` (Koha: `AutomaticItemReturn`).
     pub send_back_at_once: Option<bool>,
+    /// `circulation.branches.loss_rules_of` (Koha: `LostChargesControl`).
+    pub loss_rules_of: Option<LoanRules>,
+    /// `circulation.branches.refund_rules_of` (Koha: `RefundLostOnReturnControl`).
+    pub refund_rules_of: Option<ReturnRules>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
@@ -610,6 +614,8 @@ impl CirculationRow {
         return_rules_of: None,
         return_at: None,
         send_back_at_once: None,
+        loss_rules_of: None,
+        refund_rules_of: None,
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
@@ -823,6 +829,8 @@ pub struct CirculationPolicy {
     return_rules_of: Resolved<ReturnRules>,
     return_at: Resolved<ReturnAt>,
     send_back_at_once: Resolved<bool>,
+    loss_rules_of: Resolved<LoanRules>,
+    refund_rules_of: Resolved<ReturnRules>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
@@ -1249,6 +1257,8 @@ impl CirculationPolicy {
                 row.saved(row.send_back_at_once),
                 koha_boolean(ChoiceKey::SendBackAtOnce),
             ),
+            loss_rules_of: saved_or_koha(row.saved(row.loss_rules_of), LoanRules::Item),
+            refund_rules_of: saved_or_koha(row.saved(row.refund_rules_of), ReturnRules::Desk),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),

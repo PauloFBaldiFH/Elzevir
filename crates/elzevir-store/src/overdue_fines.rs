@@ -87,7 +87,7 @@ pub(crate) fn update_overdue_fine(
         loan: late.loan,
         patron: late.patron,
         item: late.item,
-        branch: late.branch,
+        branch: Some(late.branch),
     };
     charge_overdue(
         connection,

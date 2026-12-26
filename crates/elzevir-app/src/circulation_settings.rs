@@ -912,6 +912,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ReturnRulesOf => named_by(policy.return_rules_of(), ReturnRules::koha_name),
         ChoiceKey::ReturnAt => named_by(policy.return_at(), ReturnAt::koha_name),
         ChoiceKey::SendBackAtOnce => boolean(policy.send_back_at_once()),
+        ChoiceKey::LossRulesOf => named_by(policy.loss_rules_of(), LoanRules::koha_name),
+        ChoiceKey::RefundRulesOf => {
+            named_by(policy.refund_rules_of(), ReturnRules::koha_refund_name)
+        }
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),

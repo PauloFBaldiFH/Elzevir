@@ -1811,9 +1811,8 @@
       "nota": "No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14)."
     },
     "LostChargesControl": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule."
+      "destino": "escolha",
+      "nota": "`circulation.branches.loss_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 9), set under Administration."
     },
     "makePreviousSerialAvailable": {
       "destino": "config",
@@ -3005,9 +3004,8 @@
       "nota": "A copy that is not for loan counts as not available, with the name of its status (search-and-record.md, item 4). Saying \"available to read here\" for the statuses the library picks becomes a choice of the group \"Catalog and search\"."
     },
     "RefundLostOnReturnControl": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule."
+      "destino": "escolha",
+      "nota": "`circulation.branches.refund_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 9), set under Administration."
     },
     "RenewAccruingItemInOpac": {
       "destino": "fora-v1",

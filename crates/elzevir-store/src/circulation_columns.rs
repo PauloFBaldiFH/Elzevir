@@ -1886,6 +1886,27 @@ pub(crate) fn add_return_branch_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &RETURN_BRANCH_COLUMNS)
 }
 
+/// Whose rules charge a lost Item and give back the charge of a found one (migration 420;
+/// policy-choices.md, item 102), empty at first, which is Koha's default.
+const LOSS_BRANCH_COLUMNS: [(&str, &str); 2] = [
+    (
+        "loss_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN loss_rules_of TEXT
+             CHECK (loss_rules_of IN ('ItemHomeLibrary', 'PatronLibrary', 'PickupLibrary'))",
+    ),
+    (
+        "refund_rules_of",
+        "ALTER TABLE circulation_settings ADD COLUMN refund_rules_of TEXT
+             CHECK (refund_rules_of IN
+                    ('CheckinLibrary', 'ItemHomeBranch', 'ItemHoldingBranch'))",
+    ),
+];
+
+/// Migration 420: adds the columns of the choices above.
+pub(crate) fn add_loss_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOSS_BRANCH_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

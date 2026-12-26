@@ -266,6 +266,24 @@ impl ReturnRules {
             .find(|value| value.koha_name() == name)
     }
 
+    /// Koha's value of `RefundLostOnReturnControl`.
+    #[must_use]
+    pub const fn koha_refund_name(self) -> &'static str {
+        match self {
+            Self::ItemHome => "ItemHomeBranch",
+            Self::ItemHolding => "ItemHoldingBranch",
+            Self::Desk => "CheckinLibrary",
+        }
+    }
+
+    /// The value of `RefundLostOnReturnControl` that Koha names `name`.
+    #[must_use]
+    pub fn from_koha_refund(name: &str) -> Option<Self> {
+        [Self::ItemHome, Self::ItemHolding, Self::Desk]
+            .into_iter()
+            .find(|value| value.koha_refund_name() == name)
+    }
+
     /// The branch whose rules decide what happens to an Item returned at `desk`. Without a
     /// desk, the one the Item belongs to.
     ///

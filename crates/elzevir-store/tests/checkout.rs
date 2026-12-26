@@ -2503,6 +2503,7 @@ fn set_status(
     match submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: ItemId(item),
             kind,
             from,
@@ -2874,6 +2875,7 @@ fn damaged_and_withdrawn_change_what_the_desk_accepts_and_status_names_are_kept(
     let unknown = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetItemStatus(ItemStatusChange {
+            desk: None,
             item: ItemId(999),
             kind: StatusKind::Lost,
             from: 0,

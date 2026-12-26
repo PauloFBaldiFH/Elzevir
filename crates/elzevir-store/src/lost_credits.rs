@@ -70,13 +70,15 @@ pub(crate) fn credit_debit(
 }
 
 /// Forgives what is still owed of the loan's growing fine, before the loss stops it.
-/// Returns how much, `None` when nothing was owed.
+/// Returns how much, `None` when nothing was owed. The credit is of `desk`, the branch of
+/// who says the Item is lost.
 ///
 /// Koha: `C4::Circulation::_FixOverduesOnReturn` with `$exemptfine`, which `LostItem` gives
 /// from `WhenLostForgiveFine`.
 pub(crate) fn forgive_growing_fine(
     connection: &Connection,
     about: &OverdueLoan,
+    desk: Option<BranchId>,
     at: &str,
 ) -> rusqlite::Result<Option<Money>> {
     let fine: Option<(i64, i64)> = connection
@@ -101,7 +103,7 @@ pub(crate) fn forgive_growing_fine(
         patron: about.patron.0,
         item: about.item,
         loan: Some(about.loan),
-        branch: Some(about.branch),
+        branch: desk,
     };
     credit_debit(
         connection,
