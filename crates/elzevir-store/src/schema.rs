@@ -1703,6 +1703,8 @@ const MIGRATIONS: &[&str] = &[
     // 441: the order a search starts in (docs/specs/catalog/advanced-search.md, item 10a),
     // columns added by `circulation_columns::add_search_order_columns`.
     "",
+    // 442: what leaves a branch for another together (transfers.md, items 18 to 24).
+    include_str!("shipments.sql"),
 ];
 
 /// The migration that creates `match_keys`.

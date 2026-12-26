@@ -60,7 +60,7 @@ fn branch_name(branches: &[DeskOption], id: BranchId) -> String {
 }
 
 /// The reason as shown; one the interface does not know shows as stored.
-fn reason_text(t: &I18n, reason: &str) -> String {
+pub(crate) fn reason_text(t: &I18n, reason: &str) -> String {
     TransferWhy::from_stored(reason).map_or_else(|| reason.to_owned(), |why| t.get(why_key(why)))
 }
 

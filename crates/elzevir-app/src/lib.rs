@@ -255,6 +255,7 @@ pub mod server_discovery;
 pub mod server_test;
 pub mod shelf_inventory;
 pub mod shelf_rules;
+pub mod shipments;
 pub mod sip_config;
 pub mod sip_terminals;
 pub mod site_map;

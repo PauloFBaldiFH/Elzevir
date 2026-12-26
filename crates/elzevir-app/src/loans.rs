@@ -955,6 +955,27 @@ pub trait LoanDesk: Send + Sync {
         part: crate::holds_to_pull::PullPart,
     ) -> Result<crate::holds_to_pull::PullPage, CirculationDeskError>;
 
+    /// The shipments from and to `branch`, and what is to leave from it
+    /// (docs/specs/circulation/transfers.md, items 18 to 24).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shipments(
+        &self,
+        branch: BranchId,
+    ) -> Result<crate::shipments::Shipments, CirculationDeskError>;
+
+    /// A shipment with its list; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shipment(
+        &self,
+        shipment: crate::shipments::ShipmentId,
+    ) -> Result<Option<crate::shipments::Shipment>, CirculationDeskError>;
+
     /// The Items not found and the holds no branch can send, of `branch` or of all
     /// (docs/specs/circulation/holds-to-pull.md, items 24 to 28).
     ///

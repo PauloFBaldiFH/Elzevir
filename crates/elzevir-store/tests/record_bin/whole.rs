@@ -305,6 +305,10 @@ const FATES: &[(&str, Fate)] = &[
     ("local_uses", Elsewhere("history, which keeps the number")),
     ("transfers", Elsewhere("history, which keeps the number")),
     (
+        "shipment_items",
+        Elsewhere("history, which keeps the number"),
+    ),
+    (
         "items_not_found",
         Elsewhere("a note of the shelf the Item was not on, which ends with it"),
     ),

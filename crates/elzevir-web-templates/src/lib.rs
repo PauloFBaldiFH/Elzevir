@@ -164,6 +164,7 @@ mod patron_sections;
 mod record_reports;
 mod relation_map;
 mod staff_account;
+mod staff_branch_shipments;
 mod staff_call_audit;
 mod staff_call_batches;
 mod staff_card_batches;
@@ -385,6 +386,10 @@ pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine, RecordDeletionPage,
     RecordsDeletedPage,
+};
+pub use staff_branch_shipments::{
+    ShipmentItemView, ShipmentLineView, ShipmentView, ShipmentsTo, StaffBranchShipment,
+    StaffBranchShipments,
 };
 pub use staff_budget_copy::{BudgetCopyForm, StaffBudgetCopy};
 pub use staff_budget_funds::{

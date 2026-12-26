@@ -1133,3 +1133,97 @@ fn the_order_of_the_network(
     assert_status(&send(&format!("csrf=x&place-{central}=1")), 403);
     assert_status(&send(&format!("csrf={token}&place-{central}=first")), 400);
 }
+
+/// What leaves for another branch together: the list on paper, the arrival that is read, and
+/// the end with one missing, as the desk sees them.
+#[test]
+fn a_shipment_is_formed_received_and_closed() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.busy_timeout(Duration::from_secs(10)).unwrap();
+    db.execute_batch("INSERT INTO branches (id, name) VALUES (77, 'Anexo');")
+        .unwrap();
+    let central: i64 = db
+        .query_row(
+            "SELECT id FROM branches WHERE name = 'Central'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let get = |path: &str| {
+        let page = request(address, "GET", path, &cir, "");
+        assert_status(&page, 200);
+        page
+    };
+    let path = "/equipe/circulacao/remessas";
+    let to_send = format!("{path}?biblioteca={central}");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&get(&to_send)).to_owned();
+    let post = |path: &str, body: &str| {
+        let body = format!("csrf={token}&{body}");
+        request(address, "POST", path, &form, &body)
+    };
+    let transfer = "/equipe/circulacao/transferencias";
+    assert!(get(transfer).contains(path));
+    for barcode in ["0001", "0002"] {
+        let sent = post(
+            transfer,
+            &format!("desk={central}&to=77&barcode={barcode}&op=send-anyway"),
+        );
+        assert!(sent.contains("is on its way to Anexo."), "{sent}");
+    }
+
+    let page = get(&to_send);
+    assert!(page.contains("2 items"), "{page}");
+    assert!(page.contains("To Anexo"), "{page}");
+    let boxes: Vec<String> = page
+        .split("name=\"transfer\" value=\"")
+        .skip(1)
+        .map(|rest| format!("&transfer={}", rest.split('"').next().unwrap()))
+        .collect();
+    assert_eq!(boxes.len(), 2);
+    let ask = format!("branch={central}&to=77&op=form");
+    assert_status(&post(path, &ask), 422);
+    let all = format!("{ask}{}", boxes.concat());
+    let formed = post(path, &all);
+    assert_status(&formed, 303);
+    // The other desk had the same page open.
+    let again = post(path, &all);
+    assert_status(&again, 422);
+    assert!(
+        again.contains("already left in another shipment"),
+        "{again}"
+    );
+
+    let one = formed
+        .lines()
+        .find_map(|line| line.strip_prefix("location: "))
+        .unwrap()
+        .to_owned();
+    let paper = get(&one);
+    assert!(paper.contains("From Central to Anexo"), "{paper}");
+    assert!(paper.contains("0 of 2 read"), "{paper}");
+    assert!(paper.contains("Print this page"), "{paper}");
+    assert!(paper.contains("Undo the shipment"), "{paper}");
+    let arrived = post("/equipe/circulacao/devolucao", "desk=77&barcode=0001");
+    assert!(!arrived.starts_with("HTTP/1.1 4"), "{arrived}");
+    let half = get(&one);
+    assert!(half.contains("1 of 2 read"), "{half}");
+    assert!(!half.contains("Undo the shipment"), "{half}");
+    let shipment = one.rsplit('/').next().unwrap();
+    let body = |op: &str| format!("branch=0&shipment={shipment}&op={op}");
+    assert_status(&post(path, &body("undo")), 422);
+    assert_status(&post(path, &body("close")), 303);
+    let end = get(&one);
+    assert!(end.contains("1 item did not arrive"), "{end}");
+    assert!(get(&to_send).contains("1 item did not arrive"));
+    assert_status(
+        &request(address, "GET", &format!("{path}/999"), &cir, ""),
+        404,
+    );
+    let other = sign_in(address, "cat");
+    assert_status(&request(address, "GET", path, &other, ""), 403);
+}

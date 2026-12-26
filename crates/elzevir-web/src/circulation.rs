@@ -539,6 +539,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
+            crate::branch_shipments::PATH,
+            get(crate::branch_shipments::show_list).post(crate::branch_shipments::change),
+        )
+        .route(
+            "/equipe/circulacao/remessas/{id}",
+            get(crate::branch_shipments::show_one),
+        )
+        .route(
             crate::items_not_found::PATH,
             get(crate::items_not_found::show).post(crate::items_not_found::found),
         )

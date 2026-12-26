@@ -147,6 +147,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => move_pickup(connection, change, &policy),
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
+        CirculationCommand::Shipment(command) => {
+            crate::shipments::apply(connection, command, tx.actor())
+        }
         CirculationCommand::ItemFoundAgain(item) => {
             crate::items_not_found::found_again(connection, *item)
         }

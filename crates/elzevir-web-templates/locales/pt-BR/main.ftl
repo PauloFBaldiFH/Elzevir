@@ -4623,6 +4623,62 @@ checkin-local-use = Registrado como uso local.
 checkin-overdue = Estava atrasado.
 checkin-suspended = O leitor está suspenso até { $date }.
 checkin-fined = Multa por atraso: { $amount }.
+shipment-title = Remessas entre unidades
+shipment-one = Remessa entre unidades
+shipment-hint = O que vai para outra unidade no mesmo malote, com a lista em papel. O destino lê os códigos no balcão de devolução, e o que está na lista e não foi lido fica apontado.
+shipment-name = Remessa { $number }
+shipment-way = De { $from } para { $to }
+shipment-sent = { $when }
+shipment-sent-by = { $when }, por { $who }
+shipment-progress = { $arrived } de { $items } lidos
+shipment-missing = { $count ->
+    [one] 1 exemplar não chegou
+   *[other] { $count } exemplares não chegaram
+}
+shipment-coming = A caminho daqui
+shipment-coming-none = Nenhuma remessa está a caminho daqui.
+shipment-leaving = Saíram daqui e estão a caminho
+shipment-leaving-none = Nenhuma remessa daqui está a caminho.
+shipment-finished = Terminadas
+shipment-finished-hint = As 50 mais recentes, desta unidade ou para ela.
+shipment-to-ship = A enviar daqui
+shipment-to-ship-total = { $count ->
+    [0] Nada espera para ser enviado.
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+shipment-to = Para { $branch }
+shipment-column-name = Remessa
+shipment-column-way = Caminho
+shipment-column-sent = Enviada
+shipment-column-progress = Chegada
+shipment-column-goes = Vai
+shipment-column-state = Chegada
+shipment-form = Formar a remessa
+shipment-formed = Remessa formada. Imprima esta página e ponha no malote.
+shipment-undo = Desfazer a remessa
+shipment-undo-hint = Se o malote não saiu, desfaça: os exemplares esperam por outra remessa.
+shipment-undone = Remessa desfeita. Os exemplares esperam para ser enviados de novo.
+shipment-receive = Balcão de devolução
+shipment-receive-hint = Para receber, leia cada código no balcão de devolução do destino. Cada um fica marcado aqui.
+shipment-close = Terminar o recebimento
+shipment-close-hint = Quando tudo o que veio no malote foi lido, termine. O que não foi lido continua a caminho, apontado como não chegou.
+shipment-closed = { $missing ->
+    [0] Remessa recebida, sem faltar nada.
+    [one] Remessa recebida. 1 exemplar da lista não foi lido: procure aqui e na unidade de onde saiu.
+   *[other] Remessa recebida. { $missing } exemplares da lista não foram lidos: procure aqui e na unidade de onde saíram.
+}
+shipment-state-arrived = Lido
+shipment-state-on-the-way = A caminho
+shipment-state-missing = Não chegou
+shipment-state-left = Saiu da remessa: a transferência foi cancelada ou o exemplar foi enviado de novo
+shipment-unlisted = Lidos e fora da lista
+shipment-unlisted-hint = Vieram da mesma unidade depois que esta remessa saiu, sem remessa própria.
+shipment-back = Todas as remessas
+shipment-error-size = Nada mudou: uma remessa leva de 1 a 1.000 exemplares. Origem: as caixas marcadas. Próximo passo: marque o que vai no malote.
+shipment-error-changed = Nada mudou: alguns destes exemplares já saíram em outra remessa, chegaram ou tiveram a transferência cancelada. Origem: as transferências agora. Próximo passo: veja a lista de novo, abaixo.
+shipment-error-not-open = Nada mudou: esta remessa está terminada ou foi desfeita. Origem: a remessa agora. Próximo passo: veja a lista, abaixo.
+shipment-error-received = Nada mudou: exemplares desta remessa já foram lidos no destino, então ela saiu. Origem: a remessa agora. Próximo passo: termine o recebimento lá.
 transfer-title = Transferências
 transfer-show = Mostrar
 transfer-to = Enviar para
@@ -5858,6 +5914,7 @@ trail-catalog-change-registry-no-new-item-place = Localização dos exemplares n
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
+trail-circ-shipment = Uma remessa entre unidades foi formada, desfeita ou recebida
 trail-circ-set-pull-order = Mudou a ordem das unidades que separam
 trail-circ-set-transfer-limits = Limites de transferência alterados
 trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
