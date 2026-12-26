@@ -6,6 +6,9 @@ use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::holds::{GivingUp, HoldCancellation, HoldCancellationRequest};
 use elzevir_app::loans::{CheckedIn, LoanDesk};
 use elzevir_app::pending::PendingReader;
+use elzevir_app::waiting_holds::{
+    WaitingAction, WaitingHoldsActed, WaitingHoldsChange, WaitingRefusal,
+};
 use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::hold::HoldMatch;
 use rusqlite::{Connection, OptionalExtension};
@@ -416,4 +419,80 @@ fn a_request_stays_with_a_hold_back_in_the_queue_and_is_kept_once() {
     // The hold's end takes the request with it.
     library.check_in();
     assert_eq!(requests(), []);
+}
+
+/// A terminal asks the staff about a hold still in the queue where the library chose so
+/// (sip2.md, item 46). The hold keeps its place, the desk finds it and only cancels it.
+#[test]
+fn a_hold_in_the_queue_asked_about_at_a_terminal_is_listed_apart_until_it_is_cancelled() {
+    let (library, patron, hold) = waiting();
+    library.put(hold, "queued");
+    let ask = |at_terminal| {
+        done(
+            library
+                .store
+                .patron_hold(CirculationCommand::RequestHoldCancellation(
+                    HoldCancellationRequest {
+                        at_terminal,
+                        patron,
+                        hold,
+                        at: AT.parse().unwrap(),
+                    },
+                )),
+        )
+    };
+    assert_eq!(ask(false), Err(HoldRefused::NotSetAside));
+    assert_eq!((ask(true), ask(true)), (Ok(()), Ok(())));
+
+    let asked = |branch| library.store.queued_requests(branch).unwrap();
+    let day = AT.parse::<jiff::Zoned>().unwrap().date();
+    let [request] = &asked(Some(library.central))[..] else {
+        panic!("one request");
+    };
+    assert_eq!(
+        (request.hold, request.priority, request.asked_on),
+        (hold, 1, day)
+    );
+    assert_eq!(asked(Some(library.annex())), []);
+    // It waits for no pickup, so the list of those counts nothing.
+    assert!(!library.listed());
+    let theirs = library.store.holds(patron, day).unwrap();
+    assert!(theirs[0].asked_to_cancel && theirs[0].giving_up == GivingUp::Cancel);
+
+    let act = |action| -> WaitingHoldsActed {
+        let change = WaitingHoldsChange {
+            holds: vec![hold],
+            action,
+            at: AT.parse().unwrap(),
+        };
+        let command = CirculationCommand::ActOnWaitingHolds(change);
+        match submit(&library.store, WriteCommand::Circulation(command)) {
+            Ok(WriteOutput::Circulation(CirculationOutput::WaitingHoldsActed(acted))) => acted,
+            other => panic!("{other:?}"),
+        }
+    };
+    for action in [
+        WaitingAction::NotifyAgain,
+        WaitingAction::ChangeLastDay(day),
+    ] {
+        assert_eq!(act(action).refused, [(hold, WaitingRefusal::NotWaiting)]);
+    }
+    assert_eq!(act(WaitingAction::Cancel(None)).done, [(hold, patron)]);
+    assert_eq!(library.state(hold), "ended");
+    assert_eq!(asked(None), []);
+}
+
+/// A hold in the queue nobody asked about is not of this list, whatever its number.
+#[test]
+fn the_list_never_cancels_a_hold_in_the_queue_that_nobody_asked_about() {
+    let (library, _, hold) = waiting();
+    library.put(hold, "queued");
+    let change = WaitingHoldsChange {
+        holds: vec![hold],
+        action: WaitingAction::Cancel(None),
+        at: AT.parse().unwrap(),
+    };
+    let command = CirculationCommand::ActOnWaitingHolds(change);
+    submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+    assert_eq!(library.state(hold), "queued");
 }

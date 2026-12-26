@@ -10,9 +10,9 @@ use elzevir_app::holds::HoldRefused;
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::notices::PassedOnReport;
 use elzevir_app::waiting_holds::{
-    CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, PassedOnHold, WaitingAction,
-    WaitingGroup, WaitingHold, WaitingHoldCollected, WaitingHoldsActed, WaitingHoldsChange,
-    WaitingRefusal,
+    CollectWaitingHold, CollectedDestination, MOST_HOLDS_AT_ONCE, PassedOnHold, QueuedRequest,
+    WaitingAction, WaitingGroup, WaitingHold, WaitingHoldCollected, WaitingHoldsActed,
+    WaitingHoldsChange, WaitingRefusal,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
@@ -118,8 +118,42 @@ pub(crate) fn passed_on_holds(
         .collect()
 }
 
-/// A waiting hold as an action reads it.
+/// The holds still in the queue whose patrons asked the staff to cancel them.
+pub(crate) fn queued_requests(
+    connection: &Connection,
+    branch: Option<BranchId>,
+) -> rusqlite::Result<Vec<QueuedRequest>> {
+    connection
+        .prepare_cached(
+            "SELECT h.id, h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name),
+                    n.title, b.name, h.priority, r.requested_at
+             FROM hold_cancellation_requests r
+             JOIN holds h ON h.id = r.hold_id
+             JOIN patrons p ON p.id = h.patron_id
+             JOIN instances n ON n.id = h.instance_id
+             JOIN branches b ON b.id = h.pickup_id
+             WHERE h.found IS NULL AND (?1 IS NULL OR h.pickup_id = ?1)
+             ORDER BY r.requested_at, h.id",
+        )?
+        .query_map([branch.map(|branch| branch.0)], |row| {
+            Ok(QueuedRequest {
+                hold: HoldId(row.get(0)?),
+                patron: PatronId(row.get(1)?),
+                surname: row.get(2)?,
+                first_name: row.get(3)?,
+                title: row.get(4)?,
+                pickup: row.get(5)?,
+                priority: row.get(6)?,
+                asked_on: date(&row.get::<_, String>(7)?, 7)?,
+            })
+        })?
+        .collect()
+}
+
+/// A hold of the list as an action reads it: one that waits, or one in the queue whose
+/// patron asked to cancel it.
 struct Waiting {
+    in_queue: bool,
     patron: PatronId,
     instance: i64,
     pickup: BranchId,
@@ -132,8 +166,11 @@ fn waiting(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Wai
     connection
         .query_row(
             "SELECT patron_id, instance_id, pickup_id, item_id, expires_on,
-                    EXISTS (SELECT 1 FROM hold_cancellation_requests WHERE hold_id = ?1)
-             FROM holds WHERE id = ?1 AND found = 'W'",
+                    EXISTS (SELECT 1 FROM hold_cancellation_requests WHERE hold_id = ?1),
+                    found IS NULL
+             FROM holds WHERE id = ?1
+               AND (found = 'W' OR (found IS NULL AND EXISTS
+                    (SELECT 1 FROM hold_cancellation_requests WHERE hold_id = ?1)))",
             [hold.0],
             |row| {
                 Ok(Waiting {
@@ -143,6 +180,7 @@ fn waiting(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Wai
                     item: row.get(3)?,
                     last_day: row.get(4)?,
                     asked_to_cancel: row.get(5)?,
+                    in_queue: row.get(6)?,
                 })
             },
         )
@@ -176,6 +214,10 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
             continue;
         };
         let outcome = match change.action {
+            // Only cancelling makes sense for a hold with nothing on the shelf.
+            WaitingAction::NotifyAgain | WaitingAction::ChangeLastDay(_) if found.in_queue => {
+                Ok(Err(WaitingRefusal::NotWaiting))
+            }
             WaitingAction::NotifyAgain => notify_again(connection, &found, &change.at),
             WaitingAction::ChangeLastDay(day) if day < today => {
                 Ok(Err(WaitingRefusal::DayPassed(day)))
