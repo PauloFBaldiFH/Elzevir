@@ -16,7 +16,8 @@ use elzevir_data::policy_choice::ChoiceKey;
 use jiff::civil::Date;
 
 use self::groups::{
-    HighHoldsChoices, LostItemChoices, PullLossChoices, ReturnClaimChoices, SettledLossChoices,
+    AccountMessageChoices, EventNoticeChoices, HighHoldsChoices, LostItemChoices, PullLossChoices,
+    ReturnClaimChoices, SettledLossChoices,
 };
 use crate::account::DebtSettings;
 use crate::audience::YoungerThanAudience;
@@ -513,6 +514,11 @@ pub struct CirculationRow {
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
     /// `UnsubscribeReflectionDelay`).
     pub unsubscribe_reflection_days: Option<u32>,
+    /// `circulation.privacy.last_borrowers` (Koha: `StoreLastBorrower`).
+    pub last_borrowers: Option<u32>,
+    /// `circulation.privacy.last_borrowers_days` (Koha: `AnonymizeLastBorrower`,
+    /// `AnonymizeLastBorrowerDays`).
+    pub last_borrowers_days: Option<u32>,
     /// `circulation.enrolment.change_staff_password` (Koha:
     /// `ForcePasswordResetWhenSetByStaff`).
     pub change_staff_password: Option<bool>,
@@ -724,6 +730,8 @@ impl CirculationRow {
         kept_patron_reports: None,
         kept_reports: None,
         unsubscribe_reflection_days: None,
+        last_borrowers: None,
+        last_borrowers_days: None,
         change_staff_password: None,
         loan_count_fields: None,
         renewal_base: None,
@@ -935,6 +943,8 @@ pub struct CirculationPolicy {
     kept_patron_reports: Resolved<KeptFor>,
     kept_reports: Resolved<KeptFor>,
     unsubscribe_reflection_days: Resolved<u32>,
+    last_borrowers: Resolved<u32>,
+    last_borrowers_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
     loan_count_fields: Resolved<LoanCountFields>,
     return_claims: ReturnClaimChoices,
@@ -952,62 +962,6 @@ pub struct CirculationPolicy {
     expire_waiting_holds: Resolved<bool>,
     patrons_suspend_holds: Resolved<bool>,
     total_holds_limit: Resolved<u32>,
-}
-
-/// The group "Messages about the account", resolved: the institution row's values, else
-/// Koha's (docs/specs/circulation/account-messages.md, item 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct AccountMessageChoices {
-    welcome: Resolved<bool>,
-    password_change: Resolved<bool>,
-    payment_receipt: Resolved<bool>,
-}
-
-impl AccountMessageChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            welcome: saved_or_koha(
-                row.saved(row.welcome_email),
-                koha_boolean(ChoiceKey::WelcomeEmail),
-            ),
-            password_change: saved_or_koha(
-                row.saved(row.password_change_email),
-                koha_boolean(ChoiceKey::PasswordChangeEmail),
-            ),
-            payment_receipt: saved_or_koha(
-                row.saved(row.payment_receipt_email),
-                koha_boolean(ChoiceKey::PaymentReceiptEmail),
-            ),
-        }
-    }
-}
-
-/// The notices of a renewal and of a hold placed, resolved: the institution row's values,
-/// else Koha's (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct EventNoticeChoices {
-    renewal: Resolved<bool>,
-    hold_placed_patron: Resolved<bool>,
-    hold_placed_library: Resolved<bool>,
-}
-
-impl EventNoticeChoices {
-    const fn resolve(row: &CirculationRow) -> Self {
-        Self {
-            renewal: saved_or_koha(
-                row.saved(row.renewal_notice),
-                koha_boolean(ChoiceKey::RenewalNotice),
-            ),
-            hold_placed_patron: saved_or_koha(
-                row.saved(row.hold_placed_patron_email),
-                koha_boolean(ChoiceKey::HoldPlacedPatronEmail),
-            ),
-            hold_placed_library: saved_or_koha(
-                row.saved(row.hold_placed_library_email),
-                koha_boolean(ChoiceKey::HoldPlacedLibraryEmail),
-            ),
-        }
-    }
 }
 
 /// A money choice as the operations read it: the amount, or `None` for no limit, with its
@@ -1496,6 +1450,14 @@ impl CirculationPolicy {
             unsubscribe_reflection_days: saved_or_koha(
                 row.saved(row.unsubscribe_reflection_days),
                 koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
+            ),
+            last_borrowers: saved_or_koha(
+                row.saved(row.last_borrowers),
+                koha_whole_number(ChoiceKey::LastBorrowers),
+            ),
+            last_borrowers_days: saved_or_koha(
+                row.saved(row.last_borrowers_days),
+                koha_whole_number(ChoiceKey::LastBorrowersDays),
             ),
             change_staff_password: saved_or_koha(
                 row.saved(row.change_staff_password),
@@ -2101,6 +2063,21 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn unsubscribe_reflection_days(&self) -> Resolved<u32> {
         self.unsubscribe_reflection_days
+    }
+
+    /// How many patrons who returned an Item last it keeps, whether or not they keep a
+    /// reading history; zero for none (Koha: `StoreLastBorrower`, 0).
+    #[must_use]
+    pub const fn last_borrowers(&self) -> Resolved<u32> {
+        self.last_borrowers
+    }
+
+    /// After how many days those names go, unless the Item is damaged, lost or withdrawn;
+    /// zero to keep each until later returns take its place (Koha: `AnonymizeLastBorrower`,
+    /// off, and `AnonymizeLastBorrowerDays`).
+    #[must_use]
+    pub const fn last_borrowers_days(&self) -> Resolved<u32> {
+        self.last_borrowers_days
     }
 
     /// Whether a patron whose password the staff set has to choose another one before using

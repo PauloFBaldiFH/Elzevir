@@ -21,6 +21,20 @@ pub struct StaffItemStatus<'a> {
     pub notices: Vec<Notice>,
     /// The Item, when the barcode found one.
     pub item: Option<ItemStatusView>,
+    /// Who returned it last, for who may see patrons (docs/specs/circulation/lgpd.md, item
+    /// 57).
+    pub last_borrowers: Vec<LastBorrowerLine>,
+}
+
+/// One of the patrons who returned the Item last.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastBorrowerLine {
+    /// Their record.
+    pub record: String,
+    /// Their name and card number.
+    pub name: String,
+    /// "Returned on D".
+    pub returned: String,
 }
 
 /// The Item as the page shows it, without its patron.

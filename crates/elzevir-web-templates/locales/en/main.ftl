@@ -4166,6 +4166,15 @@ choice-preview-patrons-to-accept = { $patrons ->
 }
 choice-unsubscribe-reflection-days = How many days does a patron have to change their mind after not accepting the privacy policy, or after asking to have their data erased? Then their account is closed: the enrolment ends and the holds are cancelled. Zero never closes one.
 choice-unsubscribe-reflection-days-search = privacy, policy, refuse, not accept, erase, days, reflection, close, account, enrolment, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-last-borrowers = How many of the last patrons who returned an item are noted on it, for damage found after the return? Zero notes none. They are noted even when the patron keeps no reading history, and the privacy page of the patron's account says so.
+choice-last-borrowers-search = privacy, last borrower, patron, return, damaged, item, who returned, StoreLastBorrower
+choice-last-borrowers-days = After how many days are those names erased from the item? Zero keeps each one until later returns take its place. An item that is damaged, lost or withdrawn keeps them.
+choice-last-borrowers-days-search = privacy, last borrower, patron, return, erase, anonymize, days, period, AnonymizeLastBorrower, AnonymizeLastBorrowerDays
+choice-preview-last-borrowers = { $names ->
+        [0] No name noted on an item is erased at the next daily run.
+        [one] 1 name noted on an item is erased at the next daily run, for good.
+       *[other] { $names } names noted on items are erased at the next daily run, for good.
+    }
 choice-preview-accounts-to-close = { $accounts ->
     [0] No account would be closed on the next run.
     [one] One account would be closed on the next run, within the hour.
@@ -8301,6 +8310,7 @@ opac-privacy-kept-loans = Loans now open
 opac-privacy-kept-loan-notes = Your notes about loans now open
 opac-privacy-kept-notice-loan-notes = Your notes about loans in messages to the library
 opac-privacy-kept-returned-loans = Returned loans linked to you
+opac-privacy-kept-last-borrower-of = Items on which you are noted as one of the last to return them
 opac-privacy-kept-holds = Holds now open
 opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
@@ -8342,6 +8352,11 @@ opac-privacy-kept-kept-searches-since = Your choice to keep your searches
 opac-privacy-kept-kept-searches = Searches you asked to keep
 opac-privacy-kept-other = Other records ({ $key })
 opac-privacy-periods-title = For how long
+opac-privacy-last-borrowers = Whoever returned an item last is noted on it, for damage found after the return. This holds even if you keep no reading history. Your name stays until later returns take its place.
+opac-privacy-last-borrowers-days = Whoever returned an item last is noted on it, for damage found after the return. This holds even if you keep no reading history. Your name is erased after { $days ->
+    [one] 1 day
+   *[other] { $days } days
+}, except from an item that is damaged, lost or withdrawn.
 opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
     [one] 1 day
    *[other] { $days } days
@@ -9282,6 +9297,8 @@ item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item
 item-status-call-number = Call number
 item-status-where = At
 item-status-loan = Loan
+item-status-last-borrowers = Last returned by
+item-status-returned-on = returned on { $date }
 item-status-none = None
 item-status-since = since { $date }
 item-status-not-found = No item has the barcode { $barcode }.

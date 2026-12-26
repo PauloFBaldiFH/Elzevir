@@ -73,6 +73,10 @@ pub(crate) fn apply(
     // The searches of the accounts, whatever period the library set
     // (docs/specs/opac/own-searches.md, item 11).
     crate::kept_searches::purge(connection, today).map_err(StoreError::from)?;
+    // Item 58: the names of who returned each Item last.
+    applied.history +=
+        crate::last_borrowers::retain(connection, policy, (today, kept_from.as_deref()))
+            .map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten
         // characters compare as dates.

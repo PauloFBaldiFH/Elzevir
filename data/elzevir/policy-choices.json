@@ -2113,6 +2113,36 @@
       "consumers": ["opac", "periodic_run"]
     },
     {
+      "key": "circulation.privacy.last_borrowers",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["StoreLastBorrower"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-last-borrowers",
+      "search_words": "choice-last-borrowers-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "periodic_run"]
+    },
+    {
+      "key": "circulation.privacy.last_borrowers_days",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["AnonymizeLastBorrower", "AnonymizeLastBorrowerDays"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-last-borrowers-days",
+      "search_words": "choice-last-borrowers-days-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "periodic_run"]
+    },
+    {
       "key": "circulation.service.service_idle",
       "type": "options",
       "options": [

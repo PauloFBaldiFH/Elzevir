@@ -2327,6 +2327,15 @@ choice-preview-patrons-to-accept = { $patrons ->
 }
 choice-unsubscribe-reflection-days = Quantos dias o leitor tem para voltar atrás depois de não aceitar a política de privacidade, ou de pedir que os seus dados sejam apagados? Passado o prazo, a conta é encerrada: a inscrição termina e as reservas são canceladas. Zero nunca encerra.
 choice-unsubscribe-reflection-days-search = privacidade, política, recusar, não aceitar, apagar, dias, prazo, reflexão, encerrar, conta, inscrição, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-last-borrowers = Quantos dos últimos leitores que devolveram um exemplar ficam anotados nele, para danos descobertos depois da devolução? Zero não anota nenhum. A anotação vale mesmo para quem não guarda histórico de leitura, e a página de privacidade da conta do leitor avisa.
+choice-last-borrowers-search = privacidade, último leitor, devolução, danificado, exemplar, quem devolveu, StoreLastBorrower
+choice-last-borrowers-days = Depois de quantos dias esses nomes são apagados do exemplar? Zero guarda cada um até que devoluções mais novas tomem o lugar. Um exemplar danificado, perdido ou retirado de circulação mantém os nomes.
+choice-last-borrowers-days-search = privacidade, último leitor, devolução, apagar, anonimizar, dias, prazo, AnonymizeLastBorrower, AnonymizeLastBorrowerDays
+choice-preview-last-borrowers = { $names ->
+        [0] Nenhum nome anotado em exemplar será apagado na próxima execução diária.
+        [one] 1 nome anotado em exemplar será apagado na próxima execução diária, de vez.
+       *[other] { $names } nomes anotados em exemplares serão apagados na próxima execução diária, de vez.
+    }
 choice-preview-accounts-to-close = { $accounts ->
     [0] Nenhuma conta seria encerrada na próxima execução.
     [one] Uma conta seria encerrada na próxima execução, em até uma hora.
@@ -6468,6 +6477,7 @@ opac-privacy-kept-loans = Empréstimos em aberto
 opac-privacy-kept-loan-notes = Suas notas sobre empréstimos em aberto
 opac-privacy-kept-notice-loan-notes = Suas notas sobre empréstimos nas mensagens para a biblioteca
 opac-privacy-kept-returned-loans = Empréstimos devolvidos ligados a você
+opac-privacy-kept-last-borrower-of = Exemplares em que você está anotado entre os últimos que os devolveram
 opac-privacy-kept-holds = Reservas em aberto
 opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
@@ -6509,6 +6519,11 @@ opac-privacy-kept-kept-searches-since = Sua escolha de guardar as buscas
 opac-privacy-kept-kept-searches = Buscas que você pediu para guardar
 opac-privacy-kept-other = Outros registros ({ $key })
 opac-privacy-periods-title = Por quanto tempo
+opac-privacy-last-borrowers = Quem devolveu um exemplar por último fica anotado nele, para danos descobertos depois da devolução. Isso vale mesmo que você não guarde histórico de leitura. O seu nome fica até que devoluções mais novas tomem o lugar.
+opac-privacy-last-borrowers-days = Quem devolveu um exemplar por último fica anotado nele, para danos descobertos depois da devolução. Isso vale mesmo que você não guarde histórico de leitura. O seu nome é apagado depois de { $days ->
+    [one] 1 dia
+   *[other] { $days } dias
+}, exceto de um exemplar danificado, perdido ou retirado de circulação.
 opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você por { $days ->
     [one] 1 dia
    *[other] { $days } dias
@@ -7599,6 +7614,8 @@ item-status-hint = Marque um exemplar como perdido, danificado ou retirado. Marc
 item-status-call-number = Número de chamada
 item-status-where = Em
 item-status-loan = Empréstimo
+item-status-last-borrowers = Últimos leitores que devolveram
+item-status-returned-on = devolvido em { $date }
 item-status-none = Nenhuma
 item-status-since = desde { $date }
 item-status-not-found = Nenhum exemplar tem o código { $barcode }.

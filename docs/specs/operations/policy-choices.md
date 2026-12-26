@@ -1452,6 +1452,17 @@
     lists follow it from the next reading; the branches are chosen in the
     seconds after, and until then every branch shows the hold. Going back
     needs nothing else.
+116. **Who returned an Item last, in the group "Privacy"** (evolution roadmap
+    item `W4-18`, group 2). Migration 437 creates `item_last_borrowers` and
+    adds two columns to `circulation_settings`, empty at first:
+    `circulation.privacy.last_borrowers` (Koha: `StoreLastBorrower`, 0, none)
+    and `circulation.privacy.last_borrowers_days` (Koha:
+    `AnonymizeLastBorrower`, no, with `AnonymizeLastBorrowerDays`, 0): one
+    number in place of two, where zero is never. They need the permission of
+    the privacy policy and have no key in the file. The switch from Koha
+    saves both. The preview of each counts the names the next daily run
+    erases. Their effect is in [LGPD](../circulation/lgpd.md), items 56 to
+    60.
 
 ## 2. Koha origins
 

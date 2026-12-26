@@ -1684,6 +1684,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("hold_designations.sql"),
     // 436: the requests between libraries (circulation/interlibrary-loan.md, section 3).
     include_str!("interlibrary_requests.sql"),
+    // 437: who returned each Item last (docs/specs/circulation/lgpd.md, items 56 to 60); the
+    // choices are columns added by `circulation_columns::add_last_borrowers_columns`.
+    include_str!("last_borrowers.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2060,6 +2063,9 @@ const REGISTRATION_MARKS_VERSION: i64 = 431;
 
 /// The migration that adds what of a patron the staff see.
 const PATRON_SIGHT_VERSION: i64 = 434;
+
+/// The migration that adds who returned each Item last.
+const LAST_BORROWERS_VERSION: i64 = 437;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2576,6 +2582,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PATRON_SIGHT_VERSION {
         crate::circulation_columns::add_patron_sight_columns(connection)?;
+    }
+    if version == LAST_BORROWERS_VERSION {
+        crate::circulation_columns::add_last_borrowers_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

@@ -48,6 +48,13 @@ const LISTS: &[(&str, &str)] = &[
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
     (
+        "last_borrower_of",
+        "SELECT i.barcode AS item_barcode, n.title AS title, t.returned_at
+         FROM item_last_borrowers t
+         JOIN items i ON i.id = t.item_id JOIN instances n ON n.id = i.instance_id
+         WHERE t.patron_id = ?1 ORDER BY t.id",
+    ),
+    (
         "holds",
         // With when the patron asked to cancel it (holds.md, item 41).
         "SELECT t.*, i.barcode AS item_barcode, n.title AS title,

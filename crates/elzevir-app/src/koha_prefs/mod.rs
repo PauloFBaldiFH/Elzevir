@@ -4,9 +4,9 @@
 //! (docs/specs/migration/koha-preferences.md).
 
 mod order_files;
+mod toml_text;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
@@ -15,6 +15,7 @@ use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::serial::history::IssueCount;
+use toml_text::{legacy_entry, legacy_secret, legacy_unknown, toml_text};
 
 use crate::cover_lookup::OutsideSource;
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
@@ -1397,6 +1398,17 @@ fn choice_value(
         );
         return Some(ChoiceValue::Option(OptionName(value.name())));
     }
+    if choice == ChoiceKey::LastBorrowersDays {
+        // Koha's two preferences are one number here: never while the first is off. Koha's 0
+        // forgets at the next run, the day after the return; here zero is never
+        // (lgpd.md, item 60).
+        let on = koha_yes(read("AnonymizeLastBorrower"));
+        return match koha_choice_value(choice, read("AnonymizeLastBorrowerDays")) {
+            _ if !on => Some(ChoiceValue::WholeNumber(0)),
+            Some(ChoiceValue::WholeNumber(0)) => Some(ChoiceValue::WholeNumber(1)),
+            days => days,
+        };
+    }
     if choice == ChoiceKey::NoticeEmail {
         return koha_notice_email(
             read("EmailFieldPrimary"),
@@ -1654,106 +1666,6 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         }
     }
     legacy
-}
-
-// Writing to a `String` cannot fail, hence the ignored `fmt::Result`s below.
-fn legacy_entry(out: &mut String, syspref: &KohaSyspref, value: &str) {
-    let field = syspref.field.map_or(String::new(), |field| {
-        format!("; its field, {field}, does not take this value")
-    });
-    let _written = writeln!(
-        out,
-        "# Koha default: {}{field}\n{} = {}",
-        string(syspref.default),
-        key(syspref.name),
-        string(value)
-    );
-}
-
-fn legacy_secret(out: &mut String, name: &str) {
-    let _written = writeln!(out, "# {}: a password or a key, not copied", key(name));
-}
-
-fn legacy_unknown(out: &mut String, name: &str, value: &str) {
-    let _written = writeln!(
-        out,
-        "# Not a Koha 26.05 preference\n{} = {}",
-        key(name),
-        string(value)
-    );
-}
-
-/// The text of one setting's value.
-fn setting(value: &Setting) -> String {
-    match value {
-        Setting::Integer(number) => number.to_string(),
-        Setting::Boolean(on) => on.to_string(),
-        Setting::Text(text) => string(text),
-        Setting::Integers(numbers) => {
-            let numbers: Vec<String> = numbers.iter().map(i64::to_string).collect();
-            format!("[{}]", numbers.join(", "))
-        }
-        Setting::Texts(texts) => {
-            let texts: Vec<String> = texts.iter().map(|text| string(text)).collect();
-            format!("[{}]", texts.join(", "))
-        }
-    }
-}
-
-fn toml_text(sections: &[Section], legacy: &str) -> String {
-    let mut out = String::from(
-        "# Written by `elzevir import-koha-prefs` from Koha's system preferences\n\
-         # (docs/specs/migration/koha-preferences.md).\n",
-    );
-    for section in sections {
-        out.push('\n');
-        if let Some(note) = section.note {
-            let _written = writeln!(out, "# {note}");
-        }
-        let _written = writeln!(out, "[{}]", section.name);
-        for (name, value) in &section.settings {
-            let _written = writeln!(out, "{name} = {}", setting(value));
-        }
-    }
-    if !legacy.is_empty() {
-        out.push_str(
-            "\n# Koha preferences that differ from Koha's default and have no field here, for\n\
-             # review; docs/specs/migration/koha-sysprefs.md says where each one goes. The\n\
-             # server does not read this section.\n[koha_legacy]\n",
-        );
-        out.push_str(legacy);
-    }
-    out
-}
-
-/// A TOML key: bare when it can be, quoted otherwise.
-fn key(name: &str) -> String {
-    let bare = !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'));
-    if bare { name.to_owned() } else { string(name) }
-}
-
-/// A TOML basic string, on one line.
-fn string(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c.is_control() => {
-                let _written = write!(out, "\\u{:04X}", u32::from(c));
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }
 
 #[cfg(test)]
@@ -2498,6 +2410,25 @@ mod tests {
             named("first_then_second")
         );
         assert_eq!(choice(&[("EmailFieldPrimary", "cardnumber")]), None);
+    }
+
+    #[test]
+    fn the_days_of_the_last_borrowers_read_kohas_two_preferences() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (on, days, kept) in [("0", "30", 0), ("1", "30", 30), ("1", "0", 1), ("1", "", 1)] {
+            let config = prefs_config(&preferences(&[
+                ("AnonymizeLastBorrower", on),
+                ("AnonymizeLastBorrowerDays", days),
+            ]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(
+                    Choice(ChoiceKey::LastBorrowersDays),
+                    ChoiceValue::WholeNumber(kept)
+                )],
+                "{on} {days}"
+            );
+        }
     }
 
     #[test]

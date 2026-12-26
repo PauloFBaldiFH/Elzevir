@@ -1,3 +1,7 @@
+-- Undo migration 437 (who returned each Item last).
+DROP TABLE item_last_borrowers;
+ALTER TABLE circulation_settings DROP COLUMN last_borrowers_days;
+ALTER TABLE circulation_settings DROP COLUMN last_borrowers;
 -- Undo migration 436 (the requests between libraries).
 DELETE FROM staff_permissions WHERE permission IN ('interlibrary_view', 'interlibrary_requests');
 DELETE FROM staff_profile_permissions WHERE permission IN ('interlibrary_view', 'interlibrary_requests');

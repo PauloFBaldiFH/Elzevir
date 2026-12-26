@@ -10,17 +10,21 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::item_status::{
-    ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, StatusKind, StatusName,
-    StatusNameChange,
+    ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, LastBorrower, StatusKind,
+    StatusName, StatusNameChange,
 };
 use elzevir_app::loans::LoanDesk;
-use elzevir_app::staff::Permission;
+use elzevir_app::patrons::PatronDesk;
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    I18n, ItemStatusView, Notice, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
+    I18n, ItemStatusView, LastBorrowerLine, Notice, StaffItemStatus, StaffStatusNames, StatusForm,
+    StatusKindNames,
 };
 use serde::Deserialize;
 
 use crate::circulation::{due_text, money, now, ok, refusal_notices, refused};
+use crate::patrons::full_name;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -123,6 +127,39 @@ fn view(t: &I18n, item: ItemAtTheDesk, names: &[StatusName]) -> ItemStatusView {
     }
 }
 
+/// A patron who returned the Item, as the page names them.
+struct Named {
+    patron: PatronId,
+    name: String,
+    returned: jiff::civil::Date,
+}
+
+/// The last borrowers `actor` may see: one of a branch whose patrons the account does not
+/// see is left out.
+fn named(desk: &dyn PatronDesk, actor: StaffId, last: Vec<LastBorrower>) -> Vec<Named> {
+    last.into_iter()
+        .filter(|one| matches!(desk.out_of_sight(actor, one.patron), Ok(None)))
+        .filter_map(|one| {
+            let found = desk.patron(one.patron).ok().flatten()?;
+            let name = full_name(&found.fields.surname, found.fields.called());
+            Some(Named {
+                patron: one.patron,
+                name: format!("{name} · {}", found.fields.cardnumber),
+                returned: one.returned,
+            })
+        })
+        .collect()
+}
+
+fn borrower_line(t: &I18n, one: Named) -> LastBorrowerLine {
+    let day = crate::patrons::shown(t, one.returned);
+    LastBorrowerLine {
+        record: format!("/equipe/leitores/{}", one.patron.0),
+        name: one.name,
+        returned: t.get_with("item-status-returned-on", "date", &day),
+    }
+}
+
 /// The page for `barcode`, with the notices of the last change.
 async fn page(
     state: &AppState,
@@ -132,16 +169,25 @@ async fn page(
     mut notices: Vec<Notice>,
 ) -> Response {
     let wanted = barcode.trim().to_owned();
+    let desk = state
+        .patrons
+        .clone()
+        .filter(|_| crate::patrons::sees_patrons(session));
+    let actor = session.identity.id;
     let read = tokio::task::spawn_blocking(move || {
         let item = if wanted.is_empty() {
             None
         } else {
             statuses.item_at_the_desk(&wanted)?
         };
-        Ok::<_, CirculationDeskError>((item, statuses.status_names()?))
+        let last = match (&item, desk) {
+            (Some(item), Some(desk)) => named(&*desk, actor, statuses.last_borrowers(item.item)?),
+            _ => Vec::new(),
+        };
+        Ok::<_, CirculationDeskError>((item, statuses.status_names()?, last))
     })
     .await;
-    let Ok(Ok((item, names))) = read else {
+    let Ok(Ok((item, names, last))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -160,6 +206,7 @@ async fn page(
         barcode: barcode.trim(),
         notices,
         item: item.map(|item| view(t, item, &names)),
+        last_borrowers: last.into_iter().map(|one| borrower_line(t, one)).collect(),
     });
     if response.status() == StatusCode::OK {
         if missing {

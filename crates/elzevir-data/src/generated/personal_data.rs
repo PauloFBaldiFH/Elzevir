@@ -158,6 +158,18 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: Some("UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1"),
     },
     PersonalTable {
+        table: "item_last_borrowers",
+        links: &["patron_id"],
+        through: None,
+        personal: &[],
+        other: &["id", "item_id", "returned_at"],
+        export: &["last_borrower_of"],
+        anonymized: Anonymized::Deleted,
+        movement: &[("patron_id", Movement::Loans)],
+        why: None,
+        statement: Some("DELETE FROM item_last_borrowers WHERE patron_id = ?1"),
+    },
+    PersonalTable {
         table: "offline_lines",
         links: &["patron_id"],
         through: None,

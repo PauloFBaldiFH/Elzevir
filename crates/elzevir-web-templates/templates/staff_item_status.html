@@ -20,6 +20,7 @@
     {% if !item.call_number.is_empty() %}<dt>{{ t.get("item-status-call-number") }}</dt><dd>{{ item.call_number }}</dd>{% endif %}
     <dt>{{ t.get("item-status-where") }}</dt><dd>{{ item.holding }}</dd>
     {% if !item.loan.is_empty() %}<dt>{{ t.get("item-status-loan") }}</dt><dd>{{ item.loan }}</dd>{% endif %}
+    {% if !last_borrowers.is_empty() %}<dt>{{ t.get("item-status-last-borrowers") }}</dt>{% for one in last_borrowers %}<dd><a href="{{ one.record }}">{{ one.name }}</a> <span class="form-hint">{{ one.returned }}</span></dd>{% endfor %}{% endif %}
   </dl>
   {% for status in item.statuses %}
   <form method="post" action="/equipe/circulacao/exemplar" class="registry-form">

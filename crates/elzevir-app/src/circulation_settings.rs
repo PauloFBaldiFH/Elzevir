@@ -702,6 +702,12 @@ pub enum Impact {
         /// How many claims.
         claims: u64,
     },
+    /// The names of who returned an Item last that the next daily run lets go of, with the
+    /// number or the period previewed (docs/specs/circulation/lgpd.md, item 60).
+    LastBorrowersToForget {
+        /// How many names.
+        names: u64,
+    },
     /// Asking for another password after one the staff set: the patrons who still use the one
     /// the staff set, so that their next page of the account asks
     /// (docs/specs/opac/patron-account.md, item 89).
@@ -1216,6 +1222,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::KeptPatronReports => named_by(policy.kept_patron_reports(), KeptFor::name),
         ChoiceKey::KeptReports => named_by(policy.kept_reports(), KeptFor::name),
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
+        ChoiceKey::LastBorrowers => whole(policy.last_borrowers()),
+        ChoiceKey::LastBorrowersDays => whole(policy.last_borrowers_days()),
         ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
         ChoiceKey::LoanCountFields => {
             let resolved = policy.loan_count_fields();

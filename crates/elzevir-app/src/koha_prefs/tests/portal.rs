@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tests of what the switch reads of e-mail, lists, self-registration and the table itself.
 
+use super::super::toml_text::{key, string};
 use super::*;
 use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
 
