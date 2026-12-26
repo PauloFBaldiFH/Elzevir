@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use elzevir_app::oai::{OaiCatalog, OaiSetEditor};
 
-use crate::{AppState, OaiRepository, SruServer};
+use crate::{AppState, OaiRepository, SelfCheckTerminals, SruServer};
 
 /// The protocols this library answers, each address answering 404 without its own, and the
 /// sets the staff offers for harvest.
@@ -18,6 +18,8 @@ pub(crate) struct ProtocolPorts {
     pub sets: Option<Arc<dyn OaiSetEditor>>,
     /// SRU, at `/sru`.
     pub sru: Option<SruServer>,
+    /// The self-check terminals, which the staff keeps with SIP2 on or off.
+    pub self_check: Option<SelfCheckTerminals>,
     /// The records as other programs read them, for a record as data and the site map.
     pub public_records: Option<Arc<dyn OaiCatalog>>,
 }
@@ -41,6 +43,13 @@ impl AppState {
     #[must_use]
     pub fn with_sru(mut self, server: SruServer) -> Self {
         self.protocols.sru = Some(server);
+        self
+    }
+
+    /// Lets the staff keep the self-check terminals and see what they are doing.
+    #[must_use]
+    pub fn with_self_check(mut self, terminals: SelfCheckTerminals) -> Self {
+        self.protocols.self_check = Some(terminals);
         self
     }
 

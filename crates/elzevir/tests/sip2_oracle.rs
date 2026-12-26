@@ -300,6 +300,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
                 .parse::<Zoned>()
                 .unwrap()
         }),
+        board: Arc::default(),
         log: Arc::new(|_| {}),
     };
     let mut sent = Vec::new();

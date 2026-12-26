@@ -277,6 +277,7 @@ pub mod suggestion_worklist;
 pub mod suggestions;
 pub mod system_health;
 pub mod tasks;
+pub mod terminal_board;
 pub mod trail;
 pub mod transfers;
 pub mod typed_names;
