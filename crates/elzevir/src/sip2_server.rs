@@ -5,6 +5,7 @@
 
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::JoinHandle;
@@ -18,9 +19,11 @@ use elzevir_app::terminal_board::TerminalBoard;
 use elzevir_sip2::{Desk, SipEvent, serve};
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
+use rustls::{ServerConnection, StreamOwned};
 use serde::Deserialize;
 
 use crate::logging;
+use crate::sip2_tls::{Certificate, Files};
 
 /// Most terminal connections at a time; the next one is closed (spec, item 17).
 pub(crate) const MAX_CONNECTIONS: usize = 64;
@@ -37,6 +40,8 @@ pub(crate) struct Sip2Section {
     listen: String,
     timeout_seconds: Option<u64>,
     currency: Option<String>,
+    certificate: Option<String>,
+    key: Option<String>,
     #[serde(default)]
     terminals: Vec<TerminalSection>,
 }
@@ -59,13 +64,15 @@ pub(crate) struct Sip2Settings {
     pub(crate) listen: SocketAddr,
     pub(crate) timeout: Duration,
     pub(crate) currency: Option<String>,
+    /// The certificate and its key, when the connections are secure (spec, item 43).
+    pub(crate) secure: Option<Files>,
     /// The terminals the file still names, which enter the register once (spec, item 36).
     pub(crate) terminals: Vec<FiledTerminal>,
 }
 
 impl Sip2Section {
-    /// The settings, or what is wrong with them.
-    pub(crate) fn settings(&self) -> Result<Sip2Settings, String> {
+    /// The settings, with the files they name in `data_dir`, or what is wrong with them.
+    pub(crate) fn settings(&self, data_dir: &Path) -> Result<Sip2Settings, String> {
         let listen = self
             .listen
             .parse::<SocketAddr>()
@@ -80,6 +87,14 @@ impl Sip2Section {
         {
             return Err("currency has one to three letters".to_owned());
         }
+        let secure = match (&self.certificate, &self.key) {
+            (None, None) => None,
+            (Some(certificate), Some(key)) => Some(Files {
+                certificate: data_dir.join(certificate),
+                key: data_dir.join(key),
+            }),
+            _ => return Err("certificate and key go together".to_owned()),
+        };
         let mut terminals: Vec<FiledTerminal> = Vec::with_capacity(self.terminals.len());
         for (index, terminal) in self.terminals.iter().enumerate() {
             let terminal = terminal
@@ -94,6 +109,7 @@ impl Sip2Section {
             listen,
             timeout,
             currency: self.currency.clone(),
+            secure,
             terminals,
         })
     }
@@ -204,6 +220,9 @@ pub(crate) fn open(
     };
     let (listener, address) = start(settings, store, time_zone.clone(), instance)?;
     println!("SIP2 on {address}");
+    if settings.0.secure.is_some() {
+        println!("SIP2: the connections are secure (TLS)");
+    }
     Ok(Some(listener))
 }
 
@@ -214,7 +233,21 @@ pub(crate) fn start(
     time_zone: TimeZone,
     instance: &str,
 ) -> Result<(Listener, SocketAddr), String> {
+    let certificate = settings
+        .secure
+        .clone()
+        .map(|files| Certificate::open(files).map_err(|e| format!("sip2: {e}")))
+        .transpose()?
+        .map(Arc::new);
+    if let Some(certificate) = &certificate {
+        board.secured(certificate.until());
+    }
     enter(&settings.terminals, store.as_ref())?;
+    let doors = Doors {
+        certificate,
+        instance: instance.to_owned(),
+        timeout: settings.timeout,
+    };
     let instance = instance.to_owned();
     let desk = Desk {
         staff: Arc::clone(store) as _,
@@ -243,10 +276,10 @@ pub(crate) fn start(
     let stop = Arc::new(AtomicBool::new(false));
     let active = Arc::new(AtomicUsize::new(0));
     let thread = {
-        let (stop, active, timeout) = (Arc::clone(&stop), Arc::clone(&active), settings.timeout);
+        let (stop, active) = (Arc::clone(&stop), Arc::clone(&active));
         std::thread::Builder::new()
             .name("sip2".to_owned())
-            .spawn(move || accept(&listener, &desk, &stop, &active, timeout))
+            .spawn(move || accept(&listener, &desk, &stop, &active, &doors))
             .map_err(|e| e.to_string())?
     };
     Ok((
@@ -259,12 +292,21 @@ pub(crate) fn start(
     ))
 }
 
+/// How a machine is let in.
+#[derive(Clone)]
+struct Doors {
+    /// The certificate, when the connections are secure.
+    certificate: Option<Arc<Certificate>>,
+    instance: String,
+    timeout: Duration,
+}
+
 fn accept(
     listener: &TcpListener,
     desk: &Desk,
     stop: &Arc<AtomicBool>,
     active: &Arc<AtomicUsize>,
-    timeout: Duration,
+    doors: &Doors,
 ) {
     while !stop.load(Ordering::SeqCst) {
         let stream = match listener.accept() {
@@ -285,12 +327,13 @@ fn accept(
         }
         active.fetch_add(1, Ordering::SeqCst);
         let (desk, stop, active) = (desk.clone(), Arc::clone(stop), Arc::clone(active));
+        let doors = doors.clone();
         let spawned = std::thread::Builder::new()
             .name("sip2-terminal".to_owned())
             .spawn({
                 let active = Arc::clone(&active);
                 move || {
-                    if let Ok(mut connection) = Connection::new(stream, stop, timeout) {
+                    if let Ok(mut connection) = Connection::new(stream, stop, doors, &desk.board) {
                         // A write that fails means the terminal is gone.
                         let _closed = serve(&mut connection, &desk).is_ok();
                     }
@@ -306,34 +349,63 @@ fn accept(
 /// A terminal's connection: reads wake up often to see the stop flag, and give up
 /// after the inactivity timeout.
 struct Connection {
-    stream: TcpStream,
+    stream: Line,
     stop: Arc<AtomicBool>,
-    timeout: Duration,
+    doors: Doors,
+}
+
+/// What the bytes go through.
+enum Line {
+    Plain(TcpStream),
+    Secure(Box<StreamOwned<ServerConnection, TcpStream>>),
 }
 
 impl Connection {
-    fn new(stream: TcpStream, stop: Arc<AtomicBool>, timeout: Duration) -> io::Result<Self> {
+    fn new(
+        stream: TcpStream,
+        stop: Arc<AtomicBool>,
+        doors: Doors,
+        board: &TerminalBoard,
+    ) -> io::Result<Self> {
         stream.set_nonblocking(false)?;
         stream.set_read_timeout(Some(POLL))?;
-        stream.set_write_timeout(Some(timeout))?;
+        stream.set_write_timeout(Some(doors.timeout))?;
+        let stream = match &doors.certificate {
+            None => Line::Plain(stream),
+            // The two sides agree on the keys while the first message is read.
+            Some(certificate) => {
+                let secure = certificate.accept().map_err(io::Error::other)?;
+                board.secured(certificate.until());
+                Line::Secure(Box::new(StreamOwned::new(secure, stream)))
+            }
+        };
         Ok(Self {
             stream,
             stop,
-            timeout,
+            doors,
         })
     }
 }
 
 impl Read for Connection {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        let deadline = Instant::now() + self.timeout;
+        let deadline = Instant::now() + self.doors.timeout;
         loop {
             if self.stop.load(Ordering::SeqCst) || Instant::now() >= deadline {
                 return Err(io::Error::from(ErrorKind::TimedOut));
             }
-            match self.stream.read(buffer) {
+            let read = match &mut self.stream {
+                Line::Plain(stream) => stream.read(buffer),
+                Line::Secure(stream) => stream.read(buffer),
+            };
+            match read {
                 Err(error)
                     if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                Err(error) if error.kind() == ErrorKind::InvalidData => {
+                    // A machine that does not speak TLS, or refused the certificate.
+                    logging::sip2_not_secure(&self.doors.instance, &error);
+                    return Err(error);
+                }
                 other => return other,
             }
         }
@@ -342,11 +414,17 @@ impl Read for Connection {
 
 impl Write for Connection {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.stream.write(bytes)
+        match &mut self.stream {
+            Line::Plain(stream) => stream.write(bytes),
+            Line::Secure(stream) => stream.write(bytes),
+        }
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.stream.flush()
+        match &mut self.stream {
+            Line::Plain(stream) => stream.flush(),
+            Line::Secure(stream) => stream.flush(),
+        }
     }
 }
 
@@ -357,7 +435,7 @@ mod tests {
     fn settings(text: &str) -> Result<Sip2Settings, String> {
         toml::from_str::<Sip2Section>(text)
             .map_err(|e| e.to_string())?
-            .settings()
+            .settings(Path::new("data"))
     }
 
     #[test]
@@ -370,7 +448,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(read.timeout, DEFAULT_TIMEOUT);
-        assert_eq!(read.currency, None);
+        assert_eq!((read.currency, read.secure), (None, None));
         assert_eq!(
             read.terminals,
             [
@@ -415,6 +493,10 @@ mod tests {
     fn a_wrong_section_says_what_is_wrong() {
         for (text, error) in [
             ("listen = \"nowhere\"", "listen"),
+            (
+                "listen = \"127.0.0.1:6001\"\ncertificate = \"sip2.crt\"",
+                "certificate and key go together",
+            ),
             (
                 "listen = \"127.0.0.1:6001\"\ntimeout_seconds = 0",
                 "timeout_seconds",

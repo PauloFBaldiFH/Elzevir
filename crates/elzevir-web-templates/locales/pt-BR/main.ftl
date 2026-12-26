@@ -13608,6 +13608,10 @@ terminals-title = Terminais de autoatendimento
 terminals-hint = Um terminal de autoatendimento é uma máquina em que o leitor empresta, devolve e renova sem ir ao balcão. Cada um entra com uma conta da equipe feita para ele e trabalha para uma filial.
 terminals-address = As máquinas se conectam em:
 terminals-closed = Nenhuma máquina consegue se conectar agora: o servidor de autoatendimento está desligado na configuração do servidor (a seção [sip2] do elzevir.toml). Os terminais ficam guardados e funcionam quando ele for ligado.
+terminals-secure = A conexão é segura (TLS). O certificado vale até { $when }.
+terminals-not-secure = A conexão não é criptografada, por isso deixe as máquinas na rede da própria biblioteca. Para torná-la segura, defina certificate e key na seção [sip2] do elzevir.toml.
+terminals-certificate-ends-soon = O certificado da conexão segura vence em { $when }. Depois disso, a máquina que confere o certificado deixa de se conectar. Coloque o certificado novo nos mesmos arquivos; não é preciso reiniciar o servidor.
+terminals-certificate-ended = O certificado da conexão segura venceu em { $when }. A máquina que confere o certificado não consegue se conectar. Coloque o certificado novo nos mesmos arquivos; não é preciso reiniciar o servidor.
 terminals-total = { $count ->
     [0] Nenhum terminal ainda.
     [one] 1 terminal
