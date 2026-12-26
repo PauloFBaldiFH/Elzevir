@@ -1790,7 +1790,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "EnablePointOfSale",
@@ -2658,7 +2658,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "LocalCoverImages",
@@ -3636,9 +3636,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacAllowSharingPrivateLists",
         default: "0",
-        field: Some("[opac] list_sharing"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacAuthorities",
@@ -3846,9 +3846,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacResetPassword",
         default: "0",
-        field: Some("[opac] password_reset"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacSeparateHoldings",

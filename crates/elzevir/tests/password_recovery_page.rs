@@ -187,10 +187,15 @@ fn mail_server() -> (u16, Receiver<String>) {
 }
 
 fn configure(data: &Path, mail_port: u16) {
+    configure_with(data, mail_port, "password_reset = true\n");
+}
+
+/// The address and the mail server, with what else `[opac]` says.
+fn configure_with(data: &Path, mail_port: u16, more: &str) {
     std::fs::write(
         data.join("elzevir.toml"),
         format!(
-            "[opac]\npassword_reset = true\naddress = \"https://opac.example.org/\"\n\
+            "[opac]\n{more}address = \"https://opac.example.org/\"\n\
              [notices.email]\nfrom = \"biblioteca@example.org\"\nhost = \"127.0.0.1\"\n\
              port = {mail_port}\nsecurity = \"none\"\n"
         ),
@@ -291,6 +296,46 @@ fn off_by_default_there_is_no_link_and_no_page() {
     for path in ["/conta/senha", "/conta/senha/nova?chave=abc"] {
         assert_status(&request(address, "GET", path, "", ""), 404);
     }
+}
+
+/// The library's choice decides over the file, once the server has the address and the mail
+/// server (item 28).
+#[test]
+fn the_choice_turns_recovery_on_and_off_over_the_file() {
+    use elzevir_app::circulation_settings::{
+        Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    };
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (mail_port, _mail) = mail_server();
+    let offered = |more: &str, chosen: Option<bool>| {
+        configure_with(data.path(), mail_port, more);
+        if let Some(on) = chosen {
+            let store = ElzevirStore::open(
+                &data.path().join("elzevir.db"),
+                &StoreConfig::default(),
+                ElzevirHandler,
+            )
+            .unwrap();
+            let values = vec![(Choice(ChoiceKey::PasswordReset), ChoiceValue::Boolean(on))];
+            submit(
+                &store,
+                WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+                    values,
+                }),
+            );
+            store.shutdown().unwrap();
+        }
+        let (_server, address) = start(data.path());
+        let page = request(address, "GET", "/conta/senha", "", "");
+        let sign_in = request(address, "GET", "/conta/entrar", "", "");
+        let on = page.starts_with("HTTP/1.0 200 ");
+        assert_eq!(sign_in.contains("href=\"/conta/senha\""), on, "{sign_in}");
+        on
+    };
+    assert!(!offered("", None));
+    assert!(offered("", Some(true)));
+    assert!(!offered("password_reset = true\n", Some(false)));
 }
 
 #[test]

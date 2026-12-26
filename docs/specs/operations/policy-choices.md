@@ -484,6 +484,10 @@
     report a problem in a page of the OPAC
     ([page problems](../opac/page-problems.md), item 1), from Koha's
     `OPACReportProblem`, nobody by default.
+    Its ninth is `catalog.portal.own_searches` (item `W4-12`): whether a
+    visitor finds again in the OPAC what they searched for in the visit
+    ([own searches](../opac/own-searches.md), item 1), from Koha's
+    `EnableOpacSearchHistory`, on by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -721,9 +725,9 @@
       never taken together (`OtherRow`).
     - **One History.** Both rows are changed by the same commands and show in
       the History of the choices page.
-    - The other switches of `[opac]` (password recovery, self-registration,
-      list sharing) stay in the file: each needs an address, a mail server or
-      names of registries that the server checks when it starts.
+    - Password recovery and list sharing followed in item 89.
+      Self-registration stays in the file: it needs names of registries that
+      the server checks when it starts.
 37. **The money of a lost Item, in the group "Debt and fines"** (evolution
     roadmap item `W2-28`, eighth group). Migration 304 adds four columns,
     empty at first: `circulation.debt.charge_lost_items` (Koha:
@@ -1304,7 +1308,6 @@
     it, refuses a text that cannot be read, and keeps what was typed. Its
     effect is in [restricted pages](../opac/restricted-pages.md), items 7 to
     9.
-
 104. **The branch a renewal of the patron is counted for,
     in the group "Rules between branches"**
     (evolution roadmap item `R-03`, fourth part). Migration 423 adds two
@@ -1316,6 +1319,17 @@
     from before is the one written with them. They have no key in the file,
     and are saved by the switch from Koha. Their effect is in
     [which branch supplies the rule](../circulation/branch-rules.md), item 10.
+105. **New passwords by e-mail and shared lists, in the group "Patron
+    account"** (evolution roadmap item `W4-18`, group 1). Migration 425 adds
+    two columns to `opac_account_settings`, empty at first:
+    `opac.account.password_reset` (Koha: `OpacResetPassword`, no) and
+    `opac.account.list_sharing` (Koha: `OpacAllowSharingPrivateLists`, no).
+    Their keys in `[opac]` go on giving the value while nothing is saved, as
+    in item 36. Each needs something that stays in the file: the address of
+    the OPAC, and for the passwords the mail server too. While a choice is on
+    and something is missing, the OPAC does not offer it, and the page says
+    what is missing and who sets it. The address and the mail server are read
+    when the server starts; the choices hold from the next request.
 
 ## 2. Koha origins
 

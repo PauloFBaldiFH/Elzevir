@@ -54,6 +54,7 @@
   <p class="form-hint" id="{{ choice.anchor }}-reason-hint">{{ t.get("choice-reason-hint") }}</p>
   {% endif %}
   <p class="form-hint" id="{{ choice.anchor }}-source">{{ choice.source }}</p>
+  {% if let Some(text) = choice.missing %}<p class="codes-alert">{{ text }}</p>{% endif %}
   {% if let Some(text) = choice.hidden %}<p class="form-hint">{{ text }}</p>{% endif %}
   <p class="form-hint" id="{{ choice.anchor }}-applies">{{ choice.applies }}</p>
   <p class="form-hint">{{ choice.origin }}</p>
