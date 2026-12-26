@@ -106,6 +106,37 @@ const CASH_REGISTERS: &[&str] = &[
     "archived",
 ];
 
+/// The columns kept of `courses`.
+const COURSES: &[&str] = &[
+    "course_id",
+    "department",
+    "course_number",
+    "section",
+    "course_name",
+    "term",
+    "staff_note",
+    "public_note",
+    "students_count",
+    "enabled",
+];
+
+/// The columns kept of `course_items`.
+const COURSE_ITEMS: &[&str] = &[
+    "ci_id",
+    "itemnumber",
+    "biblionumber",
+    "itype",
+    "itype_enabled",
+    "ccode",
+    "ccode_enabled",
+    "homebranch_enabled",
+    "holdingbranch_enabled",
+    "location",
+    "location_enabled",
+    "location_storage",
+    "enabled",
+];
+
 /// The columns kept of `old_issues`.
 const OLD_ISSUES: &[&str] = &[
     "issue_id",
@@ -316,6 +347,14 @@ pub(super) enum Table {
     CashRegisters,
     /// `cash_register_actions`, the cash-ups.
     CashRegisterActions,
+    /// `courses` (course-reserves.md, item 28).
+    Courses,
+    /// `course_instructors`, who teaches each one.
+    CourseInstructors,
+    /// `course_items`, what a course changes about an Item.
+    CourseItems,
+    /// `course_reserves`, what each course has.
+    CourseReserves,
     OldIssues,
     /// `old_reserves` (koha-circulation.md, item 18).
     OldReserves,
@@ -847,6 +886,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "ReservesMaxPickUpDelay",
     "TranslateNotices",
     "UseCashRegisters",
+    "UseCourseReserves",
     "ExpireReservesMaxPickUpDelayCharge",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
@@ -919,6 +959,8 @@ impl Table {
                 "cn_source",
                 "location",
                 "permanent_location",
+                "itype",
+                "ccode",
             ],
             Self::Issues => &[
                 "issue_id",
@@ -946,6 +988,10 @@ impl Table {
                 "amount",
                 "timestamp",
             ],
+            Self::Courses => COURSES,
+            Self::CourseInstructors => &["course_id", "borrowernumber"],
+            Self::CourseItems => COURSE_ITEMS,
+            Self::CourseReserves => &["course_id", "ci_id", "staff_note", "public_note"],
             Self::OldIssues => OLD_ISSUES,
             Self::OldReserves => OLD_RESERVES,
             Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
@@ -1260,6 +1306,8 @@ impl Table {
             Self::LabelBatches => "label_id",
             Self::LibraryImages => "image_id",
             Self::Lists | Self::ListEntries => "shelfnumber",
+            Self::Courses | Self::CourseInstructors => "course_id",
+            Self::CourseItems | Self::CourseReserves => "ci_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::CashRegisters
@@ -1460,6 +1508,10 @@ impl Target for KohaTables {
             "account_credit_types" => Some(Table::CreditTypes),
             "cash_registers" => Some(Table::CashRegisters),
             "cash_register_actions" => Some(Table::CashRegisterActions),
+            "courses" => Some(Table::Courses),
+            "course_instructors" => Some(Table::CourseInstructors),
+            "course_items" => Some(Table::CourseItems),
+            "course_reserves" => Some(Table::CourseReserves),
             "old_issues" => Some(Table::OldIssues),
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),

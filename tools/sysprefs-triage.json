@@ -3843,9 +3843,8 @@
       "nota": "A part is linked to its host by the record itself, and control numbers are used, with their agency, only to find the host at the import (parts-and-host.md, item 8). Koha needs the choice because it links by text."
     },
     "UseCourseReserves": {
-      "destino": "planejada",
-      "item": "W6-01",
-      "nota": "The card brings the reading list of each course, with another loan policy for its items during the term."
+      "destino": "interface",
+      "nota": "The module of the course reserves is turned on under Administration > Modules (docs/specs/circulation/course-reserves.md, items 10 and 30a). The switch reads the preference, brings the courses with their reading lists and their items, and turns the module on when Koha had it on or had items under the rule of a course."
     },
     "useDaysMode": {
       "destino": "regra",

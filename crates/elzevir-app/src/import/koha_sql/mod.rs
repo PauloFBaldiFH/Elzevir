@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Interpret a bounded Koha dump as catalog data at the MARC edge.
 
+use std::collections::BTreeMap;
 use std::io::BufRead;
 
 use elzevir_marc::Record;
@@ -240,6 +241,9 @@ enum Table {
     ItemTypes,
     /// `auth_header`, read only from a whole database (authority-merge.md, item 36).
     Authorities,
+    /// `course_items`, read only from a whole database: what each Item has when no course
+    /// changes it (course-reserves.md, item 29).
+    CourseItems,
     Ignored,
 }
 
@@ -250,6 +254,7 @@ impl Table {
             "items" => Self::Items,
             "itemtypes" => Self::ItemTypes,
             "auth_header" => Self::Authorities,
+            "course_items" => Self::CourseItems,
             _ => Self::Ignored,
         }
     }
@@ -265,11 +270,16 @@ impl Table {
         if self == Self::Authorities {
             return layout.contains(&Column::AuthId) && layout.contains(&Column::AuthXml);
         }
+        if self == Self::CourseItems {
+            return layout.contains(&Column::Item(b'9')) && layout.contains(&Column::InForce);
+        }
         layout.contains(&Column::Biblio)
             && layout.contains(&match self {
                 Self::Metadata => Column::Metadata,
                 Self::Items => Column::Item(b'9'),
-                Self::ItemTypes | Self::Authorities | Self::Ignored => return false,
+                Self::ItemTypes | Self::Authorities | Self::CourseItems | Self::Ignored => {
+                    return false;
+                }
             })
     }
 
@@ -285,8 +295,27 @@ impl Table {
             (Self::ItemTypes, "description") => Column::Description,
             (Self::Authorities, "authid") => Column::AuthId,
             (Self::Authorities, "marcxml") => Column::AuthXml,
+            (Self::CourseItems, "itemnumber") => Column::Item(b'9'),
+            (Self::CourseItems, "enabled") => Column::InForce,
+            (Self::CourseItems, name) => course_column(name),
             _ => Column::Ignored,
         }
+    }
+}
+
+/// Whether the course changes a field of the Item, and what the Item had in it. The holding
+/// branch is left as it is: it says where the book stands today.
+fn course_column(name: &str) -> Column {
+    let of = |field: &str| match item_column(field) {
+        Column::Item(code @ (b'a' | b'c' | b'8' | b'y')) => Some(code),
+        _ => None,
+    };
+    if let Some(code) = name.strip_suffix("_storage").and_then(of) {
+        Column::Stored(code)
+    } else if let Some(code) = name.strip_suffix("_enabled").and_then(of) {
+        Column::Changed(code)
+    } else {
+        Column::Ignored
     }
 }
 
@@ -339,6 +368,12 @@ enum Column {
     Description,
     AuthId,
     AuthXml,
+    /// `course_items.enabled`: a course that is on has the Item.
+    InForce,
+    /// The Item's own value of a field, kept while a course changes it.
+    Stored(u8),
+    /// Whether the course changes the field.
+    Changed(u8),
     Ignored,
 }
 
@@ -348,7 +383,12 @@ type Cells = Vec<(Column, Option<Vec<u8>>)>;
 struct CatalogRows {
     biblios: Vec<Biblio>,
     items: Vec<Item>,
+    /// The own values of the Items a course changes, by `itemnumber`.
+    own: BTreeMap<u64, ItemValues>,
 }
+
+/// The values of an Item, by the subfield of `952`.
+type ItemValues = Vec<(u8, Option<Vec<u8>>)>;
 
 struct Biblio {
     offset: u64,
@@ -361,10 +401,59 @@ struct Item {
     offset: u64,
     number: u64,
     biblio: u64,
-    values: Vec<(u8, Option<Vec<u8>>)>,
+    values: ItemValues,
+}
+
+/// Whether the text can be the value of a MARC subfield.
+fn fits_marc(value: &[u8]) -> bool {
+    std::str::from_utf8(value).is_ok() && !value.iter().any(|byte| matches!(byte, 0 | 0x1d..=0x1f))
 }
 
 impl CatalogRows {
+    /// Keeps what an Item has when no course changes it, while one does. A row without an
+    /// Item is about its record alone.
+    ///
+    /// Koha: `C4::CourseReserves::_SwapAllFields`
+    fn push_course(
+        &mut self,
+        offset: u64,
+        cells: &[(Column, Option<Vec<u8>>)],
+    ) -> Result<(), DumpError> {
+        let value_of = |column| {
+            cells
+                .iter()
+                .find(|(name, _)| *name == column)
+                .and_then(|(_, value)| value.as_deref())
+        };
+        let Some(item) = value_of(Column::Item(b'9')).and_then(positive) else {
+            return Ok(());
+        };
+        if value_of(Column::InForce) != Some(b"yes") {
+            return Ok(());
+        }
+        let mut own = ItemValues::new();
+        for code in *b"ac8y" {
+            if value_of(Column::Changed(code)).is_none_or(|changed| changed == b"0") {
+                continue;
+            }
+            let stored = value_of(Column::Stored(code)).filter(|value| !value.is_empty());
+            if stored.is_some_and(|value| !fits_marc(value)) {
+                return Err(DumpError {
+                    offset,
+                    problem: DumpProblem::Syntax("invalid UTF-8 MARC item value"),
+                });
+            }
+            // An Item without a home branch cannot be: one that was not stored stays.
+            if stored.is_some() || code != b'a' {
+                own.push((code, stored.map(<[u8]>::to_vec)));
+            }
+        }
+        if !own.is_empty() {
+            self.own.insert(item, own);
+        }
+        Ok(())
+    }
+
     fn push(&mut self, table: Table, offset: u64, mut cells: Cells) -> Result<(), DumpError> {
         let error = |problem| DumpError { offset, problem };
         let mut take = |column| {
@@ -427,10 +516,7 @@ impl CatalogRows {
                 if let Column::Item(code) = column
                     && code != b'9'
                 {
-                    if value.as_ref().is_some_and(|value| {
-                        std::str::from_utf8(value).is_err()
-                            || value.iter().any(|byte| matches!(byte, 0 | 0x1d..=0x1f))
-                    }) {
+                    if value.as_ref().is_some_and(|value| !fits_marc(value)) {
                         return Err(error(DumpProblem::Syntax("invalid UTF-8 MARC item value")));
                     }
                     values.push((code, value.filter(|value| !value.is_empty())));
