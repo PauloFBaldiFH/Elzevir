@@ -213,7 +213,8 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     Ok(())
 }
 
-/// The names of the places, after the Items and the subscriptions, which create them
+/// The courses, and the names of the places after them, the Items and the subscriptions,
+/// which create them
 /// (item 8a); then what the public does not see, before the index, which has a document
 /// for what it sees (item 9e).
 fn name_and_hide(
@@ -222,6 +223,7 @@ fn name_and_hide(
     hiding: &KohaHiding,
     report: &mut Vec<String>,
 ) -> Result<(), String> {
+    report.push(crate::koha_courses_cli::run(store, plan).map_err(|e| format!("courses: {e}"))?);
     report.push(
         crate::koha_places_cli::run(store, plan)
             .map_err(|e| format!("locations and collections: {e}"))?,
@@ -559,6 +561,8 @@ fn create_item_types(
         .into_iter()
         // A rule's item type is a policy too, even when no Item has it (item 7a).
         .chain(plan.rule_item_types())
+        // The one a course gives may be of no Item but for it (course-reserves.md, item 29).
+        .chain(plan.course_item_types())
         .collect::<std::collections::BTreeSet<String>>()
         .into_iter()
         .filter(|code| {

@@ -103,8 +103,6 @@ topics! {
     NotInVersion {
         /// Interlibrary loan requests.
         InterlibraryLoans,
-        /// Courses with materials in reserve.
-        CourseReserves,
         /// Recalls of checked out Items.
         Recalls,
         /// Items booked for a date.
@@ -330,6 +328,10 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "class_sources"
         | "class_split_rules"
         | "cover_images"
+        | "course_instructors"
+        | "course_items"
+        | "course_reserves"
+        | "courses"
         | "creator_batches"
         | "creator_images"
         | "creator_layouts"
@@ -445,9 +447,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "club_template_fields"
         | "club_templates"
         | "collections_tracking"
-        | "course_instructors"
-        | "course_items"
-        | "course_reserves"
         | "curbside_pickup_issues"
         | "curbside_pickup_opening_slots"
         | "curbside_pickup_policy"
@@ -521,7 +520,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "sip_accounts" => counted(Topic::SipAccounts),
 
         "illrequests" | "iso18626_requests" => counted(Topic::InterlibraryLoans),
-        "courses" => counted(Topic::CourseReserves),
         "recalls" => counted(Topic::Recalls),
         "bookings" => counted(Topic::Bookings),
         "article_requests" => counted(Topic::ArticleRequests),

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_marc::{Field, Limits, MarcXmlReader, Record, Subfield, Tag, XmlLimits};
 
-use super::{Biblio, CatalogRows, DumpError, DumpProblem, Item, positive};
+use super::{Biblio, CatalogRows, DumpError, DumpProblem, Item, ItemValues, positive};
 use crate::marc_mapping::items::cents;
 
 const ITEM_TAG: Tag = Tag::new(*b"952");
@@ -14,7 +14,7 @@ const ITEM_TAG: Tag = Tag::new(*b"952");
 /// is set aside there with its Items instead of failing the whole dump (troca-do-koha.md,
 /// item 8); without it, as in `import`, it fails the dump.
 pub(super) fn records(
-    rows: CatalogRows,
+    mut rows: CatalogRows,
     mut unreadable: Option<&mut Vec<super::UnreadableRecord>>,
 ) -> Result<Vec<super::MetadataRecord>, DumpError> {
     let mut records = Vec::with_capacity(rows.biblios.len());
@@ -56,7 +56,7 @@ pub(super) fn records(
     }
     let mut extra = BTreeMap::<usize, Vec<Field>>::new();
     let (mut numbers, mut barcodes) = (BTreeSet::new(), BTreeSet::new());
-    for item in rows.items {
+    for mut item in rows.items {
         let at = item.offset;
         if !numbers.insert(item.number)
             || item
@@ -79,9 +79,20 @@ pub(super) fn records(
             .get(owner)
             .map(|r| &r.record)
             .ok_or_else(|| error(at, DumpProblem::Orphan))?;
-        if embedded.has_equivalent(owner, record, &item)? {
+        let place = embedded.has_equivalent(owner, record, &item)?;
+        let own = rows.own.remove(&item.number).unwrap_or_default();
+        if let Some(place) = place {
+            let field = records
+                .get_mut(owner)
+                .and_then(|row| row.record.fields.get_mut(place));
+            if let Some(Field::Data { subfields, .. }) = field {
+                give_own(subfields, own);
+            }
             continue;
         }
+        item.values
+            .retain(|(code, _)| !own.iter().any(|(changed, _)| changed == code));
+        item.values.extend(own);
         let append = extra.entry(owner).or_default();
         if record.fields.len() + append.len() >= Limits::default().max_fields {
             return Err(error(at, DumpProblem::Limit("MARC field count")));
@@ -94,6 +105,18 @@ pub(super) fn records(
         }
     }
     Ok(records)
+}
+
+/// Puts in an Item's field what it has when no course changes it (course-reserves.md,
+/// item 29).
+fn give_own(subfields: &mut Vec<Subfield>, own: ItemValues) {
+    subfields.retain(|subfield| !own.iter().any(|(code, _)| *code == subfield.code));
+    subfields.extend(own.into_iter().filter_map(|(code, value)| {
+        Some(Subfield {
+            code,
+            value: value?,
+        })
+    }));
 }
 
 fn error(offset: u64, problem: DumpProblem) -> DumpError {
@@ -189,12 +212,13 @@ impl Embedded {
         Ok(())
     }
 
+    /// The field of the record that already is this Item, when there is one.
     fn has_equivalent(
         &self,
         owner: usize,
         record: &Record,
         item: &Item,
-    ) -> Result<bool, DumpError> {
+    ) -> Result<Option<usize>, DumpError> {
         let conflict = |reason| error(item.offset, DumpProblem::Conflict(reason));
         let id = self.numbers.get(&item.number);
         let barcode = item
@@ -209,7 +233,7 @@ impl Embedded {
             if self.unkeyed.contains(&owner) {
                 return Err(conflict("embedded item has neither itemnumber nor barcode"));
             }
-            return Ok(false);
+            return Ok(None);
         };
         if place.owner != owner {
             return Err(conflict("item belongs to another biblionumber"));
@@ -229,7 +253,7 @@ impl Embedded {
                 return Err(conflict("values differ for a declared item column"));
             }
         }
-        Ok(true)
+        Ok(Some(place.field))
     }
 }
 

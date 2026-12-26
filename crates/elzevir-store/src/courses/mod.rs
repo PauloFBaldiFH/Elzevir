@@ -3,6 +3,7 @@
 //! (docs/specs/circulation/course-reserves.md, section 2).
 
 mod aside;
+pub(crate) mod koha;
 pub(crate) mod lists;
 mod read;
 
@@ -65,7 +66,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CourseCommand) -> Result<WriteOu
             row_version,
         } => delete(connection, (course, row_version))?,
         CourseCommand::AddOffering { course, details } => {
-            add_offering(connection, course, &details)?
+            CourseOutput::Offering(course, add_offering(connection, course, &details)?)
         }
         CourseCommand::ChangeOffering {
             offering,
@@ -209,7 +210,7 @@ fn add_offering(
     connection: &Connection,
     course: CourseId,
     details: &OfferingDetails,
-) -> Result<CourseOutput, Failed> {
+) -> Result<OfferingId, Failed> {
     let known = connection
         .prepare_cached("SELECT 1 FROM courses WHERE id = ?1")
         .and_then(|mut query| query.exists([course.0]))
@@ -239,7 +240,7 @@ fn add_offering(
         write_instructors(connection, id, &details.instructors)?;
         Ok(id)
     };
-    Ok(CourseOutput::Offering(course, write().map_err(storage)?))
+    write().map_err(storage)
 }
 
 fn change_offering(

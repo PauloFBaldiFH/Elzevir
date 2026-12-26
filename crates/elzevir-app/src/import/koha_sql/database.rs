@@ -265,6 +265,9 @@ impl Target for DatabaseTarget {
         if table == Table::Authorities {
             return self.push_authority(offset, cells);
         }
+        if table == Table::CourseItems {
+            return self.rows.push_course(offset, &cells);
+        }
         if table != Table::ItemTypes {
             return self.rows.push(table, offset, cells);
         }
@@ -361,6 +364,64 @@ mod tests {
         );
         // The partial-dump reader still refuses a whole database.
         assert!(super::super::prepare(dump().as_bytes()).is_err());
+    }
+
+    /// The first `952` of the dump, as `code` and value.
+    fn first_item(dump: &str) -> Vec<(char, String)> {
+        let catalog = read_database_catalog(dump.as_bytes()).unwrap();
+        let fields = &catalog.records[0].record.fields;
+        let Some(Field::Data { subfields, .. }) = fields.iter().find(|f| f.tag() == ITEM_TAG)
+        else {
+            return Vec::new();
+        };
+        let mut read: Vec<(char, String)> = (subfields.iter())
+            .map(|s| {
+                (
+                    char::from(s.code),
+                    String::from_utf8(s.value.clone()).unwrap(),
+                )
+            })
+            .collect();
+        read.sort();
+        read
+    }
+
+    /// docs/specs/circulation/course-reserves.md, item 29.
+    #[test]
+    fn an_item_of_a_course_is_read_with_its_own_values() {
+        let course = "CREATE TABLE `course_items` (`ci_id` int, `itemnumber` int, `itype` text, \
+             `itype_enabled` int, `itype_storage` text, `homebranch_enabled` int, \
+             `homebranch_storage` text, `holdingbranch_enabled` int, \
+             `holdingbranch_storage` text, `enabled` enum('yes','no'));\n\
+             INSERT INTO `course_items` VALUES (1,10,'LIV',1,'DVD',1,'BR2',1,'BR2','yes'),\
+             (2,NULL,NULL,0,NULL,0,NULL,0,NULL,'yes');\n";
+        let item = |home: &str, item_type: Option<&str>| {
+            let mut item = vec![
+                ('9', "10".to_owned()),
+                ('a', home.to_owned()),
+                ('b', "BR1".to_owned()),
+                ('p', "0001".to_owned()),
+            ];
+            item.extend(item_type.map(|code| ('y', code.to_owned())));
+            item
+        };
+        let with = |course: &str| format!("{course}{}", dump());
+        assert_eq!(first_item(&with(course)), item("BR2", Some("DVD")));
+        // The branch where the Item is today stays, and the course that is off changes nothing.
+        let off = with(course).replace("'BR2','yes'", "'BR2','no'");
+        assert_eq!(first_item(&off), item("BR1", Some("LIV")));
+        // What was empty is empty again, but for the home branch, which no Item is without.
+        let empty = with(course).replace("1,'DVD',1,'BR2',1", "1,NULL,1,NULL,1");
+        assert_eq!(first_item(&empty), item("BR1", None));
+        // An Item the record already carries is the same one, and gets its own values too.
+        let embedded = with(course).replace(
+            "<datafield tag=\"999\"",
+            "<datafield tag=\"952\" ind1=\" \" ind2=\" \"><subfield code=\"a\">BR1</subfield>\
+             <subfield code=\"b\">BR1</subfield><subfield code=\"p\">0001</subfield>\
+             <subfield code=\"y\">LIV</subfield><subfield code=\"9\">10</subfield></datafield>\
+             <datafield tag=\"999\"",
+        );
+        assert_eq!(first_item(&embedded), item("BR2", Some("DVD")));
     }
 
     #[test]

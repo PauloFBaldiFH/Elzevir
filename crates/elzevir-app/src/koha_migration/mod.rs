@@ -36,6 +36,7 @@ mod cash;
 mod circulation;
 mod contents;
 mod contents_html;
+mod courses;
 mod covers;
 mod currencies;
 mod desk_statuses;
@@ -136,6 +137,7 @@ pub use contents::{
     UNTITLED_CHARS, no_results_block, restricted_page,
 };
 pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown};
+pub use courses::{KohaCourse, KohaCourseEntry, KohaCourseItem, KohaCourseMigrated, KohaCourses};
 pub use covers::{
     CoverLeftover, CoversRead, KohaCover, KohaCoverRow, KohaCoversBatch, KohaCoversMigrated,
     KohaCoversShown,
@@ -618,6 +620,8 @@ pub struct KohaPlan {
     pub numbered_credits: Option<Vec<elzevir_domain::account::CreditType>>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
+    /// The course reserves (course-reserves.md, items 28 to 30).
+    pub courses: KohaCourses,
     /// Comments of restrictions longer than a reason may be, cut.
     pub cut_comments: usize,
     /// Passwords in a format older than bcrypt, not brought.
@@ -995,6 +999,7 @@ pub fn plan_with(
     staff::read(&tables.rows, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);
+    courses::read(&tables.rows, today, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);

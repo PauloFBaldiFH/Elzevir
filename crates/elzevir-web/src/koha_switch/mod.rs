@@ -273,6 +273,7 @@ const fn step_key(step: SwitchStep) -> &'static str {
         SwitchStep::Languages => "koha-switch-step-languages",
         SwitchStep::NoticeLanguages => "koha-switch-step-notice-languages",
         SwitchStep::CashRegisters => "koha-switch-step-cash-registers",
+        SwitchStep::CourseReserves => "koha-switch-step-course-reserves",
         SwitchStep::NewItems => "koha-switch-step-new-items",
         SwitchStep::FineValues => "koha-switch-step-fine-values",
         SwitchStep::PublicVisibility => "koha-switch-step-public-visibility",

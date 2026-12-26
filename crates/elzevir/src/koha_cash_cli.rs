@@ -24,25 +24,25 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, S
         done.add(write);
     }
     if plan.cash.used {
-        turn_on(store)?;
+        turn_on(store, Module::Cash)?;
     }
     Ok(report(plan, &done))
 }
 
-/// `UseCashRegisters` turns the module on (item 45).
-fn turn_on(store: &ElzevirStore) -> Result<(), String> {
+/// Turns a module of Koha on, when it is not (item 45).
+pub(crate) fn turn_on(store: &ElzevirStore, module: Module) -> Result<(), String> {
     let modules = store.modules().map_err(|e| e.to_string())?;
-    let Some(cash) = modules
+    let Some(off) = modules
         .into_iter()
-        .find(|state| state.module == Module::Cash && !state.on)
+        .find(|state| state.module == module && !state.on)
     else {
         return Ok(());
     };
     store
         .submit(WriteCommand::Modules(ModuleCommand::Switch {
-            module: Module::Cash,
+            module,
             on: true,
-            row_version: cash.row_version,
+            row_version: off.row_version,
         }))
         .map_err(|e| e.to_string())?
         .wait()
