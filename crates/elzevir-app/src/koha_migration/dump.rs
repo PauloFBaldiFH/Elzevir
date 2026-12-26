@@ -919,6 +919,7 @@ impl Table {
                 "category_type",
                 "can_be_guarantee",
                 "overduenoticerequired",
+                "noissuescharge",
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
                 "enforce_expiry_notice",
