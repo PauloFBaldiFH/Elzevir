@@ -164,6 +164,7 @@ mod import_sheets;
 mod importing;
 mod incomplete;
 mod instance_move;
+mod interlibrary;
 mod inventory;
 mod invoice_adjustments;
 mod invoice_lines;
@@ -2778,6 +2779,7 @@ fn block_routes() -> Router<AppState> {
         .merge(cash::routes())
         .merge(courses::routes())
         .merge(courses::portal::routes())
+        .merge(interlibrary::routes())
         .merge(offline::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())

@@ -168,6 +168,15 @@ pub enum ModuleUse {
     Cash(CashUse),
     /// The course reserves.
     Courses(CourseUse),
+    /// The interlibrary loans.
+    Interlibrary(InterlibraryUse),
+}
+
+/// What the library keeps of its interlibrary loans.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct InterlibraryUse {
+    /// Partner libraries.
+    pub partners: u64,
 }
 
 /// What the library keeps of its courses.

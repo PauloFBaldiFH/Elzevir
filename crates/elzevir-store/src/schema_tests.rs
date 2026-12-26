@@ -2113,6 +2113,37 @@ fn the_migration_of_the_courses_gives_them_to_the_back_office_and_runs_again() {
 }
 
 #[test]
+fn the_migration_of_the_partner_libraries_gives_them_to_the_back_office_and_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let before = PARTNERS_VERSION - 1;
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'retaguarda', 'x'), (2, 'balcao', 'x');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'circulation_back_office'), (2, 'operate_desk');
+             DELETE FROM staff_profiles;
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Retaguarda'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'circulation_back_office'), (2, 'operate_desk');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, PARTNERS_VERSION, false).unwrap();
+        for table in [
+            "SELECT group_concat(staff_id) FROM staff_permissions",
+            "SELECT group_concat(profile_id) FROM staff_profile_permissions",
+        ] {
+            let sql = format!("{table} WHERE permission = 'interlibrary_partners'");
+            let holders: String = connection.query_row(&sql, [], |row| row.get(0)).unwrap();
+            assert_eq!(holders, "1");
+        }
+    }
+}
+
+#[test]
 fn the_migration_of_the_other_catalogs_keeps_what_was_chosen_when_it_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     let (before, version) = (ELSEWHERE_VERSION - 1, ELSEWHERE_VERSION);

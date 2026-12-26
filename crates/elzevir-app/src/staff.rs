@@ -239,6 +239,11 @@ pub enum Permission {
     ///
     /// Koha: the `coursereserves.delete_reserves` permission.
     CourseItemsRemove,
+    /// May keep the libraries books are exchanged with
+    /// (docs/specs/circulation/interlibrary-loan.md, item 11).
+    ///
+    /// Koha: the `ill` permission, which covers the whole module.
+    InterlibraryPartners,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -410,7 +415,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 80] = [
+    pub const ALL: [Self; 81] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -472,6 +477,7 @@ impl Permission {
         Self::CourseReserves,
         Self::CourseItemsAdd,
         Self::CourseItemsRemove,
+        Self::InterlibraryPartners,
         Self::SeePatrons,
         Self::SeeOtherBranchPatrons,
         Self::EditPatrons,
@@ -552,6 +558,7 @@ impl Permission {
             Self::CourseReserves => "course_reserves",
             Self::CourseItemsAdd => "course_items_add",
             Self::CourseItemsRemove => "course_items_remove",
+            Self::InterlibraryPartners => "interlibrary_partners",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -639,6 +646,7 @@ impl Permission {
             "course_reserves" => Some(Self::CourseReserves),
             "course_items_add" => Some(Self::CourseItemsAdd),
             "course_items_remove" => Some(Self::CourseItemsRemove),
+            "interlibrary_partners" => Some(Self::InterlibraryPartners),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -710,6 +718,7 @@ impl Permission {
                 Self::CourseReserves,
                 Self::CourseItemsAdd,
                 Self::CourseItemsRemove,
+                Self::InterlibraryPartners,
             ],
             Self::EditPatrons => &[
                 Self::SeePatrons,

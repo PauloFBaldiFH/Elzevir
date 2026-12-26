@@ -113,6 +113,8 @@ pub enum AuditEntity {
     Course,
     /// A course in one period.
     CourseOffering,
+    /// A partner library (docs/specs/circulation/interlibrary-loan.md, item 13).
+    PartnerLibrary,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -140,7 +142,7 @@ pub const SIP_TERMINALS: i64 = 10;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -174,6 +176,7 @@ impl AuditEntity {
         Self::CashSession,
         Self::Course,
         Self::CourseOffering,
+        Self::PartnerLibrary,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -214,6 +217,7 @@ impl AuditEntity {
             Self::CashSession => 31,
             Self::Course => 32,
             Self::CourseOffering => 33,
+            Self::PartnerLibrary => 34,
         }
     }
 
@@ -519,6 +523,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Offline(_) => offline(output),
         WriteCommand::Cash(command) => cash(command, output),
         WriteCommand::Courses(_) => course(output),
+        WriteCommand::Interlibrary(_) => interlibrary(output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -942,6 +947,16 @@ fn course(output: &WriteOutput) -> Touched {
             offering.map(|offering| offering.0),
         )
         .maybe(AuditEntity::Item, item.map(|item| item.0))
+        .or(Untouched::Internal)
+}
+
+/// The partner library.
+fn interlibrary(output: &WriteOutput) -> Touched {
+    use crate::interlibrary::InterlibraryOutput;
+    let partner = as_variant!(output, WriteOutput::Interlibrary)
+        .map(|InterlibraryOutput::Partner(partner)| partner.0);
+    Touches::default()
+        .maybe(AuditEntity::PartnerLibrary, partner)
         .or(Untouched::Internal)
 }
 

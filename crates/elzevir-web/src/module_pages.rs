@@ -10,8 +10,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::modules::{
-    CashUse, CourseUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState,
-    ModuleUse, OfflineUse, RepositoryUse,
+    CashUse, CourseUse, InterlibraryUse, ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings,
+    ModuleState, ModuleUse, OfflineUse, RepositoryUse,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::module::Module;
@@ -67,6 +67,7 @@ const fn name_key(module: Module) -> &'static str {
         Module::Offline => "module-offline",
         Module::Cash => "module-cash",
         Module::CourseReserves => "module-course-reserves",
+        Module::InterlibraryLoan => "module-interlibrary-loan",
     }
 }
 
@@ -77,6 +78,7 @@ const fn about_key(module: Module) -> &'static str {
         Module::Offline => "module-offline-about",
         Module::Cash => "module-cash-about",
         Module::CourseReserves => "module-course-reserves-about",
+        Module::InterlibraryLoan => "module-interlibrary-loan-about",
     }
 }
 
@@ -92,6 +94,7 @@ fn changes(t: &I18n, kept: &ModuleUse, on: bool) -> Vec<String> {
         ModuleUse::Offline(kept) => return offline_changes(t, kept, on),
         ModuleUse::Cash(kept) => return cash_changes(t, kept, on),
         ModuleUse::Courses(kept) => return course_changes(t, kept, on),
+        ModuleUse::Interlibrary(kept) => return interlibrary_changes(t, kept, on),
     };
     let either = |if_on, if_off| if on { if_on } else { if_off };
     let mut lines = vec![t.get_numbers(
@@ -165,6 +168,17 @@ fn rules_in_force(t: &I18n, items: u64) -> Option<String> {
     (items > 0).then(|| t.get_numbers("module-course-reserves-open", &[("items", items)]))
 }
 
+/// The same for the interlibrary loans (docs/specs/circulation/interlibrary-loan.md, item 14).
+fn interlibrary_changes(t: &I18n, kept: InterlibraryUse, on: bool) -> Vec<String> {
+    if on {
+        return vec![t.get("module-interlibrary-loan-on")];
+    }
+    vec![t.get_numbers(
+        "module-interlibrary-loan-off",
+        &[("partners", kept.partners)],
+    )]
+}
+
 /// The page where what keeps a module from being switched off is settled.
 fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
     match kept {
@@ -180,7 +194,8 @@ fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
         ModuleUse::Offline(_)
         | ModuleUse::Repository(_)
         | ModuleUse::Cash(_)
-        | ModuleUse::Courses(_) => None,
+        | ModuleUse::Courses(_)
+        | ModuleUse::Interlibrary(_) => None,
     }
 }
 

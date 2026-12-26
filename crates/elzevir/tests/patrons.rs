@@ -64,6 +64,7 @@ mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
 mod part_history;
+mod partners_pages;
 mod patron_deletion;
 mod patron_history;
 mod patron_restrictions_page;

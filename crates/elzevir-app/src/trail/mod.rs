@@ -380,6 +380,9 @@ pub enum What {
     /// What was done to a course, to an offering, or to an Item set aside for one
     /// (docs/specs/circulation/course-reserves.md, item 22).
     Courses(crate::courses::CourseCommand),
+    /// What was done to a partner library (docs/specs/circulation/interlibrary-loan.md, item
+    /// 13).
+    Interlibrary(crate::interlibrary::InterlibraryCommand),
     /// A row named `name` was added or renamed (a branch, a circulation policy): the
     /// sentence of `kind` with `$name`.
     Named {
@@ -633,6 +636,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(staff) => staff_line(&entry.kind, staff).unwrap_or_else(|| done(None)),
         WriteCommand::Cash(command) => What::Cash(command.clone()),
         WriteCommand::Courses(command) => What::Courses(command.clone()),
+        WriteCommand::Interlibrary(command) => What::Interlibrary(command.clone()),
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }

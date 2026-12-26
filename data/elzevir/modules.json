@@ -115,6 +115,27 @@
         "course_items_remove",
         "course_reserves"
       ]
+    },
+    {
+      "key": "interlibrary_loan",
+      "starts_on": false,
+      "hub": null,
+      "sources": [
+        "interlibrary/"
+      ],
+      "routes": [
+        "/equipe/circulacao/parceiras",
+        "/equipe/circulacao/parceiras/nova",
+        "/equipe/circulacao/parceiras/{partner}",
+        "/equipe/circulacao/parceiras/{partner}/historico"
+      ],
+      "commands": [
+        "interlibrary."
+      ],
+      "choices": [],
+      "permissions": [
+        "interlibrary_partners"
+      ]
     }
   ]
 }

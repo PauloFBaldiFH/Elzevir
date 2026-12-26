@@ -364,11 +364,16 @@ fn routing_command() -> WriteCommand {
     })
 }
 
+/// When every command is given.
+fn morning() -> jiff::Zoned {
+    "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap()
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
-    let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
-        .parse()
-        .unwrap();
+    let at = morning();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
         Permission::Assistant => assistant_command(),
@@ -466,14 +471,14 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CheckExpiry
         | Permission::DeskException
         | Permission::OfflineOperations
-        // Their module is off here; the tests of the cash register ask for them.
+        // Their modules are off here, and the tests of each module ask for them.
         | Permission::CashSessions
         | Permission::CloseCashOfOthers
         | Permission::CashRegisters
-        // The same for the courses.
         | Permission::CourseReserves
         | Permission::CourseItemsAdd
         | Permission::CourseItemsRemove
+        | Permission::InterlibraryPartners
         | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }

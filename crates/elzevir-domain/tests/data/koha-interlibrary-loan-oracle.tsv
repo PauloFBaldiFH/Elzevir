@@ -1,0 +1,75 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_loan.pl
+due	no request	14 23:59
+due	a request with no due date	14 23:59
+due	due before the policy	5 23:59
+due	due after the policy	40 23:59
+due	due yesterday	-1 23:59
+due	the desk chooses 3 days, the request 5	5 23:59
+due	the desk chooses 9 days, the request 5	5 23:59
+due	a completed request	14 23:59
+due	a cancelled request	5 23:59
+due	the request of another patron	14 23:59
+due	two requests, 5 days then 8	5 23:59
+due	two requests, 8 days then 5	8 23:59
+due	the module is off	14 23:59
+due	renewed once, the request 5	12 23:59
+due	renewed once, the request 40	47 23:59
+returned	one request	RET
+returned	two requests, the second lent	RET CHK
+returned	a completed one, then the one lent	RET CHK
+returned	the request of another patron	RET
+returned	another Item of the record	RET
+returned	the Item was not lent	CHK
+returned	CirculateILL off	CHK
+limit	category	active	0	-	-	no
+limit	category	active	1	-	-	yes
+limit	category	active	-1	REQ	this year	yes
+limit	category	active	2	REQ	this year	yes
+limit	category	annual	0	-	-	no
+limit	category	annual	1	-	-	yes
+limit	category	annual	-1	REQ	this year	yes
+limit	category	annual	2	REQ	this year	yes
+limit	branch	active	0	-	-	no
+limit	branch	active	1	-	-	yes
+limit	branch	active	-1	REQ	this year	yes
+limit	branch	active	2	REQ	this year	yes
+limit	branch	annual	0	-	-	no
+limit	branch	annual	1	-	-	yes
+limit	branch	annual	-1	REQ	this year	yes
+limit	branch	annual	2	REQ	this year	yes
+limit	category	active	1	NEW	this year	no
+limit	category	active	1	NEW	last year	no
+limit	category	active	1	REQ	this year	no
+limit	category	active	1	REQ	last year	no
+limit	category	active	1	GENREQ	this year	no
+limit	category	active	1	GENREQ	last year	no
+limit	category	active	1	REQREV	this year	no
+limit	category	active	1	REQREV	last year	no
+limit	category	active	1	QUEUED	this year	yes
+limit	category	active	1	QUEUED	last year	yes
+limit	category	active	1	CANCREQ	this year	no
+limit	category	active	1	CANCREQ	last year	no
+limit	category	active	1	CHK	this year	no
+limit	category	active	1	CHK	last year	no
+limit	category	active	1	RET	this year	no
+limit	category	active	1	RET	last year	no
+limit	category	active	1	COMP	this year	yes
+limit	category	active	1	COMP	last year	yes
+limit	category	annual	1	NEW	this year	no
+limit	category	annual	1	NEW	last year	yes
+limit	category	annual	1	REQ	this year	no
+limit	category	annual	1	REQ	last year	yes
+limit	category	annual	1	GENREQ	this year	no
+limit	category	annual	1	GENREQ	last year	yes
+limit	category	annual	1	REQREV	this year	no
+limit	category	annual	1	REQREV	last year	yes
+limit	category	annual	1	QUEUED	this year	no
+limit	category	annual	1	QUEUED	last year	yes
+limit	category	annual	1	CANCREQ	this year	no
+limit	category	annual	1	CANCREQ	last year	yes
+limit	category	annual	1	CHK	this year	no
+limit	category	annual	1	CHK	last year	yes
+limit	category	annual	1	RET	this year	no
+limit	category	annual	1	RET	last year	yes
+limit	category	annual	1	COMP	this year	no
+limit	category	annual	1	COMP	last year	yes

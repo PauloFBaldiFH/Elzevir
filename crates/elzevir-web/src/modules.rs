@@ -10,6 +10,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
 use elzevir_app::cash::CashDesk;
 use elzevir_app::courses::CourseDesk;
+use elzevir_app::interlibrary::partners::Partners;
 use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::offline::OfflineDesk;
 use elzevir_app::reading_lists::ReadingLists;
@@ -29,6 +30,7 @@ pub(crate) struct Modules {
     cash: Option<crate::cash::Drawers>,
     courses: Option<Arc<dyn CourseDesk>>,
     reading_lists: Option<Arc<dyn ReadingLists>>,
+    partners: Option<Arc<dyn Partners>>,
     /// The day the bar of the OPAC was last told whether a reading list is open.
     bar_told: Arc<Mutex<Option<Date>>>,
     /// Where the library switches them.
@@ -68,6 +70,12 @@ impl Modules {
     pub(crate) fn reading_lists(&self) -> Option<&Arc<dyn ReadingLists>> {
         let on = self.switches.is_on(Module::CourseReserves);
         self.reading_lists.as_ref().filter(|_| on)
+    }
+
+    /// The partner libraries.
+    pub(crate) fn partners(&self) -> Option<&Arc<dyn Partners>> {
+        let on = self.switches.is_on(Module::InterlibraryLoan);
+        self.partners.as_ref().filter(|_| on)
     }
 
     /// Whether the bar still has to learn if a reading list is open on `today`, which it
@@ -164,6 +172,14 @@ impl AppState {
     #[must_use]
     pub fn with_reading_lists(mut self, port: Arc<dyn ReadingLists>) -> Self {
         self.modules.reading_lists = Some(port);
+        self
+    }
+
+    /// Lets the staff keep the partner libraries
+    /// (docs/specs/circulation/interlibrary-loan.md, item 12).
+    #[must_use]
+    pub fn with_partners(mut self, port: Arc<dyn Partners>) -> Self {
+        self.modules.partners = Some(port);
         self
     }
 
