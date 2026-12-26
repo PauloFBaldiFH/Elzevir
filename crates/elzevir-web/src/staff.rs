@@ -98,6 +98,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         ("home-pending-overdue", counts.overdue),
         ("home-pending-holds", counts.waiting_holds),
         ("home-pending-cancellations", counts.cancellation_requests),
+        ("home-pending-queued-requests", counts.queued_requests),
         ("home-pending-notices", counts.notices_to_print),
     ]
     .into_iter()
@@ -110,7 +111,11 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
             "home-pending-overdue" if opens_overdue => Some(crate::overdue_loans::PATH.to_owned()),
             // The waiting holds, and those whose patrons asked to cancel, open their work list
             // for those who act on holds (holds.md, item 26).
-            "home-pending-holds" | "home-pending-cancellations" if opens_waiting => {
+            "home-pending-holds"
+            | "home-pending-cancellations"
+            | "home-pending-queued-requests"
+                if opens_waiting =>
+            {
                 Some(match branch {
                     Some(branch) => {
                         format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0)

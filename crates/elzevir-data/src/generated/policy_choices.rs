@@ -3611,7 +3611,7 @@ const TERMINAL_ASKS_TO_CANCEL: ChoiceInfo = ChoiceInfo {
     domain: ChoiceDomain::Circulation,
     column: "terminal_asks_to_cancel",
     value: ChoiceType::Options {
-        values: &["no", "set_aside"],
+        values: &["no", "set_aside", "every"],
         koha_default: "no",
     },
     exceptions: NO_EXCEPTION,

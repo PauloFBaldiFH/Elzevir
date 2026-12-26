@@ -643,7 +643,9 @@ pub use staff_vendors::{
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
-pub use staff_waiting_holds::{PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use staff_waiting_holds::{
+    PassedOnView, QueuedRequestView, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
+};
 pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
 pub use subscription_batches::{
     StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,

@@ -12,7 +12,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_app::waiting_holds::{
-    PageOf, PassedOnHold, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage, page_of,
+    PageOf, PassedOnHold, QueuedRequest, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage,
+    page_of,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -20,7 +21,8 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use elzevir_web_templates::{
-    I18n, Notice, PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
+    I18n, Notice, PassedOnView, QueuedRequestView, StaffWaitingHolds, WaitingGroupView,
+    WaitingRowView,
 };
 
 use crate::circulation::unavailable;
@@ -81,12 +83,13 @@ pub(crate) fn sees_waiting_holds(session: &ActiveSession) -> bool {
 }
 
 /// What the page read: the branches, the page or the last page's number, the holds that took
-/// an Item by themselves, the library's cancellation reasons, and the patrons the operator
-/// does not see.
+/// an Item by themselves, those in the queue whose patrons asked to cancel, the library's
+/// cancellation reasons, and the patrons the operator does not see.
 type Read = (
     Vec<elzevir_app::catalog::Named<BranchId>>,
     PageOf,
     Vec<PassedOnHold>,
+    Vec<QueuedRequest>,
     Vec<elzevir_app::hold_reasons::CancellationReason>,
     BTreeMap<PatronId, BranchId>,
 );
@@ -156,13 +159,14 @@ async fn show(
         }
         let holds = loans.waiting_holds(chosen).map_err(unavailable)?;
         let passed_on = loans.passed_on_holds(chosen).map_err(unavailable)?;
+        let queued = loans.queued_requests(chosen).map_err(unavailable)?;
         let page = match page_of(holds.clone(), now, asked) {
             PageOf::PastTheEnd(last) if clamp => page_of(holds, now, last),
             page => page,
         };
         let mut elsewhere = BTreeMap::new();
         if let PageOf::Shown(shown) = &page {
-            let (seen, others) = split(&*patrons, actor, named(shown, &passed_on))?;
+            let (seen, others) = split(&*patrons, actor, named(shown, &passed_on, &queued))?;
             elsewhere = others;
             // The opening is logged before the names leave the server (holds.md, item 30).
             patrons.apply(
@@ -178,12 +182,13 @@ async fn show(
             codes.branches,
             page,
             passed_on,
+            queued,
             reasons,
             elsewhere,
         )))
     })
     .await;
-    let (branches, page, passed_on, reasons, elsewhere) = match read {
+    let (branches, page, passed_on, queued, reasons, elsewhere) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such branch").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -220,16 +225,27 @@ async fn show(
             .into_iter()
             .map(|hold| passed_on_view(t, &elsewhere, hold))
             .collect(),
+        queued_heading: t.get_numbers("waiting-queued", &[("count", number(queued.len()))]),
+        queued: queued
+            .into_iter()
+            .map(|request| queued_view(t, &elsewhere, request))
+            .collect(),
         groups: groups(t, &elsewhere, page),
     })
 }
 
-/// The patrons of both lists of the page, each once.
-fn named(page: &WaitingPage, passed_on: &[PassedOnHold]) -> Vec<PatronId> {
+/// The patrons of the lists of the page, each once.
+fn named(
+    page: &WaitingPage,
+    passed_on: &[PassedOnHold],
+    queued: &[QueuedRequest],
+) -> Vec<PatronId> {
     let mut named = page.patrons();
-    for hold in passed_on {
-        if !named.contains(&hold.patron) {
-            named.push(hold.patron);
+    let others = (passed_on.iter().map(|hold| hold.patron))
+        .chain(queued.iter().map(|request| request.patron));
+    for patron in others {
+        if !named.contains(&patron) {
+            named.push(patron);
         }
     }
     named
@@ -352,6 +368,23 @@ fn passed_on_view(t: &I18n, elsewhere: &Elsewhere, hold: PassedOnHold) -> Passed
             |branch| t.get_with("waiting-passed-on-send", "branch", &branch),
         ),
         since: shown(t, hold.since),
+    }
+}
+
+fn queued_view(t: &I18n, elsewhere: &Elsewhere, request: QueuedRequest) -> QueuedRequestView {
+    let (patron, patron_url) = elsewhere.person(
+        request.patron,
+        full_name(&request.surname, request.first_name.as_deref()),
+        patron_url(request.patron.0),
+    );
+    QueuedRequestView {
+        hold: request.hold.0,
+        patron,
+        patron_url,
+        title: request.title,
+        pickup: request.pickup,
+        priority: request.priority,
+        asked_on: shown(t, request.asked_on),
     }
 }
 

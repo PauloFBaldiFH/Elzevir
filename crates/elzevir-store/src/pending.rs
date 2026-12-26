@@ -216,6 +216,18 @@ fn asked_to_cancel(connection: &Connection, branch: Option<BranchId>) -> rusqlit
     Ok(u64::try_from(found).unwrap_or(0))
 }
 
+/// The holds still in the queue at `branch`, or at every branch, whose patrons asked to
+/// cancel them: the predicate of their part of the list (`waiting_holds.rs`).
+fn asked_in_queue(connection: &Connection, branch: Option<BranchId>) -> rusqlite::Result<u64> {
+    let found: i64 = connection
+        .prepare_cached(
+            "SELECT count(*) FROM hold_cancellation_requests r JOIN holds h ON h.id = r.hold_id
+             WHERE h.found IS NULL AND (?1 IS NULL OR h.pickup_id = ?1)",
+        )?
+        .query_row([at(branch)], |row| row.get(0))?;
+    Ok(u64::try_from(found).unwrap_or(0))
+}
+
 impl PendingReader for ElzevirStore {
     fn pending(
         &self,
@@ -229,6 +241,7 @@ impl PendingReader for ElzevirStore {
                     overdue: overdue(c, now, branch)?,
                     waiting_holds: waiting(c, branch)?,
                     cancellation_requests: asked_to_cancel(c, branch)?,
+                    queued_requests: asked_in_queue(c, branch)?,
                     notices_to_print: to_print(c, actor)?,
                 })
             })
