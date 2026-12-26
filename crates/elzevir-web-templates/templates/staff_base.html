@@ -5,7 +5,7 @@
 {% block search_engine %}{% endblock %}
 {# The footer blocks belong to the OPAC (appearance.md, item 10). #}
 {% block footer %}{% endblock %}
-{% block shell_head %}<script src="/static/elzevir-staff.js" defer></script><script src="/static/elzevir-suggest.js" defer></script><script src="/static/elzevir-assistant.js" defer></script>{% endblock %}
+{% block shell_head %}<link rel="stylesheet" href="/static/elzevir-crossing.css"><script src="/static/elzevir-staff.js" defer></script><script src="/static/elzevir-suggest.js" defer></script><script src="/static/elzevir-assistant.js" defer></script>{% endblock %}
 {# The short header. The server puts the full one (staff_bar.html) in its place before the page goes out (interface §22 item 15), reading the scope and the search from the address below. Should a page go out without a session, this one has the same two rows, asks for the full header by itself, and its form works without scripts: the server checks the scope. #}
 {% block header %}<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?escopo={% block scope %}{% endblock %}{% block bar_focus %}{% endblock %}{% block bar_state %}{% endblock %}" hx-trigger="load" hx-swap="outerHTML">
   <div class="top-row">
