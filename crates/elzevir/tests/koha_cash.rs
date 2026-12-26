@@ -65,6 +65,7 @@ fn switch(sql: &Path, data: &Path) -> Output {
         .args(["switch-from-koha", "--rehearsal", "--data-dir"])
         .args([data, sql])
         .env_remove("ELZEVIR_SERIAL")
+        .env("TZ", "UTC")
         .output()
         .unwrap()
 }
@@ -124,10 +125,10 @@ fn the_switch_brings_the_registers_the_cash_ups_and_the_session_of_each_payment(
         [
             // The payment of the same second is in the summary Koha reads back, not in the
             // amount it wrote: 36.85 and 6.00 (DEV-0040).
-            "closed 0 3685 atendente 09:00 12:00 4285",
-            "closed 0 800 - 12:00 14:00 800",
-            "closed 0 0 atendente 14:00 15:00 0",
-            "open 2000 - - 15:00 - 900",
+            "closed 0 3685 atendente 12:00 15:00 4285",
+            "closed 0 800 - 15:00 17:00 800",
+            "closed 0 0 atendente 17:00 18:00 0",
+            "open 2000 - - 18:00 - 900",
         ]
     );
     assert_eq!(rows(&data, "SELECT 'x' FROM cash_counts").len(), 0);

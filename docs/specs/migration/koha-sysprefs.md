@@ -37,7 +37,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RequireCashRegister` | `0` | Policy choice: `circulation.cash.require_cash_session` of data/elzevir/policy-choices.json, in the group "Cash register" (docs/specs/circulation/cash-register.md, item 34), set under Administration > Policy choices while the module is on; the switch saves the value Koha had. |
 | `RequirePaymentType` | `0` | Policy choice: `circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RoundFinesAtPayment` | `0` | Fixed behavior: Nothing to round: every amount is a whole number of cents, so no debt ever has a fraction left (account.md). |
-| `UseCashRegisters` | `0` | Planned choice (`W7-02`): The cash register is a module of its own, off by default, with sessions that open and close by counting (ADR 0043). |
+| `UseCashRegisters` | `0` | Interface: The module of the cash registers is turned on under Administration > Modules (docs/specs/circulation/cash-register.md, items 31 and 45). The switch reads the preference, brings the registers and the cash-ups, and turns the module on when Koha had it on. |
 
 ## Acquisitions
 

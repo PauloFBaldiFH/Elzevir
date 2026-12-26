@@ -8,6 +8,7 @@ use elzevir_domain::policy::{MoneyLimit, Source};
 use serde::{Deserialize, Serialize};
 
 use crate::accounts::SendId;
+use crate::reports::Period;
 use crate::staff::{Permission, StaffId};
 
 /// Most characters of a register's name.
@@ -503,6 +504,29 @@ pub struct CashUses {
     pub total: usize,
 }
 
+/// A use of a register that takes no more money, in the report of what was received (item
+/// 43).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedUse {
+    /// Which session.
+    pub id: CashSessionId,
+    /// The register's branch.
+    pub branch: BranchId,
+    /// The register's name.
+    pub register: String,
+    /// When it stopped taking money: its first count, or the cash-up of Koha.
+    pub ended_at: String,
+    /// What was received into the drawer.
+    pub in_drawer: Money,
+    /// What was received by the methods that are not cash.
+    pub other: Money,
+    /// What was handed back, as payouts and voids.
+    pub given_back: Money,
+    /// What should be in the drawer and what the last count found; `None` when nobody
+    /// counted, as in Koha.
+    pub counted: Option<(Money, Money)>,
+}
+
 /// A session as the staff see it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashSession {
@@ -611,6 +635,14 @@ pub trait CashDesk: Send + Sync {
     ///
     /// [`CashError::Unavailable`] when storage fails.
     fn uses(&self, register: CashRegisterId, offset: usize) -> Result<CashUses, CashError>;
+
+    /// The uses that stopped taking money in `period`, by branch, register, and time (item
+    /// 43).
+    ///
+    /// # Errors
+    ///
+    /// [`CashError::Unavailable`] when storage fails.
+    fn ended(&self, period: Period) -> Result<Vec<EndedUse>, CashError>;
 
     /// Applies `command` for the staff account `actor`. Blocking.
     ///
