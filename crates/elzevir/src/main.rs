@@ -57,6 +57,7 @@ mod koha_card_layouts_cli;
 mod koha_cash_cli;
 mod koha_codes;
 mod koha_contents_cli;
+mod koha_courses_cli;
 mod koha_covers_cli;
 mod koha_currencies_cli;
 mod koha_dump_id;

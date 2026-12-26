@@ -127,6 +127,8 @@ pub enum WriteCommand {
     BringReportGroups(Vec<crate::reports::institution::Shelf>),
     /// Adds a cash register of Koha with cash-ups of it (cash-register.md, item 44).
     BringKohaCash(Box<crate::koha_migration::KohaCashRegister>),
+    /// Adds a course of Koha, with what it has (course-reserves.md, items 28 to 30).
+    BringKohaCourse(Box<crate::koha_migration::KohaCourse>),
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
@@ -598,6 +600,8 @@ pub enum WriteOutput {
     ReportGroupsBrought(usize),
     /// What bringing a cash register of Koha did.
     KohaCashBrought(crate::koha_migration::KohaCashMigrated),
+    /// What bringing a course of Koha did.
+    KohaCourseBrought(crate::koha_migration::KohaCourseMigrated),
     /// A result was kept, with this number.
     ReportResultKept(i64),
     /// A destination of the results was made, with this number.
@@ -1188,6 +1192,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
             Self::BringReportGroups(shelves) => Some(shelves.len()),
             Self::BringKohaCash(register) => Some(register.cash_ups.len()),
+            Self::BringKohaCourse(course) => Some(course.entries.len() + course.items.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
             Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
@@ -1418,6 +1423,7 @@ impl WriteCommand {
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
             Self::BringReportGroups(_) => "reports.bring_groups",
             Self::BringKohaCash(_) => "koha.bring_cash",
+            Self::BringKohaCourse(_) => "koha.bring_course",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::KohaSwitchPreviewed(_) => "koha.switch_previewed",
@@ -1619,6 +1625,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::BringKohaCash(_)
+            | Self::BringKohaCourse(_)
             | Self::Photograph(_)
             | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)

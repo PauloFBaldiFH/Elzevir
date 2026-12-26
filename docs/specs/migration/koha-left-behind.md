@@ -30,7 +30,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    |---|---|---|
    | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent | finish them in Koha |
    | To set up again in Elzevir | mail servers, SIP2 accounts | make them again |
-   | Not in this version of Elzevir | interlibrary loans, course reserves, recalls, bookings, clubs, tags, desks and the other subjects of modules and settings Elzevir does not have | consult them in the Koha copy kept |
+   | Not in this version of Elzevir | interlibrary loans, recalls, bookings, clubs, tags, desks and the other subjects of modules and settings Elzevir does not have | consult them in the Koha copy kept |
    | Saved SQL reports | each report of `saved_sql` with where it goes, and how many definitions the guided reports have | go on with the ones in use in Elzevir, and keep the results it needs |
    | Notice texts | the `letter` rows of modules the switch does not read (item 11) | write again the ones it changed |
    | Lists of authorized values | the categories no step reads (item 12) | keep them in Koha |

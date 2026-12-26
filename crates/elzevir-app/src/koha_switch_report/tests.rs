@@ -27,7 +27,7 @@ const PREFERENCES: [(&str, &str); 14] = [
     ("OPACUserJS", "void 0;"),
     ("UsageStats", "1"),
     ("PreservationModule", "1"),
-    ("UseCourseReserves", "1"),
+    ("ArticleRequests", "1"),
     ("useDaysMode", "Days"),
     ("finesCalendar", "ignoreCalendar"),
     ("dateformat", "iso"),
@@ -68,7 +68,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         PreferenceFate::LaterModule
     );
     // A choice a roadmap card creates, and a field still to be written.
-    assert_eq!(fate(lines, "UseCourseReserves"), PreferenceFate::NoFieldYet);
+    assert_eq!(fate(lines, "ArticleRequests"), PreferenceFate::NoFieldYet);
     assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);
     // A policy choice since W1-8d: the switch saves it under Administration.
     assert!(matches!(
