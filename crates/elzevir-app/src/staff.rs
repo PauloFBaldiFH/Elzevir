@@ -74,6 +74,10 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_search_targets` permission.
     CatalogServers,
+    /// May keep the self-check terminals (docs/specs/circulation/sip2.md, item 37).
+    ///
+    /// Koha: the `sip2` permission.
+    SelfCheckTerminals,
     /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
@@ -393,7 +397,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 76] = [
+    pub const ALL: [Self; 77] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -404,6 +408,7 @@ impl Permission {
         Self::NoticesPolicy,
         Self::CatalogPolicy,
         Self::CatalogServers,
+        Self::SelfCheckTerminals,
         Self::OpacAppearance,
         Self::StaffAccounts,
         Self::NewsAndPages,
@@ -496,6 +501,7 @@ impl Permission {
             Self::NoticesPolicy => "notices_policy",
             Self::CatalogPolicy => "catalog_policy",
             Self::CatalogServers => "catalog_servers",
+            Self::SelfCheckTerminals => "self_check_terminals",
             Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
             Self::FastCataloging => "fast_cataloging",
@@ -579,6 +585,7 @@ impl Permission {
             "notices_policy" => Some(Self::NoticesPolicy),
             "catalog_policy" => Some(Self::CatalogPolicy),
             "catalog_servers" => Some(Self::CatalogServers),
+            "self_check_terminals" => Some(Self::SelfCheckTerminals),
             "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
             "fast_cataloging" => Some(Self::FastCataloging),
@@ -705,6 +712,7 @@ impl Permission {
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
                 Self::CatalogServers,
+                Self::SelfCheckTerminals,
                 Self::OpacAppearance,
                 Self::StaffAccounts,
                 Self::NewsAndPages,

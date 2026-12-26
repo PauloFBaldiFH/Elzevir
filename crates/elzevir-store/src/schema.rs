@@ -1584,6 +1584,8 @@ const MIGRATIONS: &[&str] = &[
     // 401: the other catalogs a record leads to (title-elsewhere.md, item 5), a column that
     // `elsewhere::add_column` adds when missing.
     "SELECT 1;",
+    // 402: the self-check terminals and who keeps them (circulation/sip2.md, items 35 to 39).
+    include_str!("sip_terminals.sql"),
 ];
 
 /// The migration that creates `match_keys`.

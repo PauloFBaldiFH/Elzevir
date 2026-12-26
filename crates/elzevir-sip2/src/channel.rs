@@ -5,6 +5,8 @@
 //! Koha: `C4::SIP::Sip::MsgType::handle`, `handle_request_acs_resend`,
 //! `C4::SIP::Sip::write_msg`.
 
+use elzevir_app::sip_terminals::{Encoding, Terminator};
+
 use crate::checksum::{checksum, verify_checksum};
 use crate::request::Request;
 use crate::response::Response;
@@ -18,45 +20,22 @@ pub enum Version {
     V2,
 }
 
-/// How a response ends.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Terminator {
-    /// CR and LF, Koha's default.
-    #[default]
-    CrLf,
-    /// CR alone.
-    Cr,
-}
-
-/// How a response's text becomes bytes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Encoding {
-    /// What Koha writes when the account sets no `encoding`: Perl prints the text as
-    /// Latin-1, or as UTF-8 when a character does not fit in one byte.
-    #[default]
-    Latin1,
-    /// UTF-8 (Koha: `encoding="utf8"`).
-    Utf8,
-}
-
-impl Encoding {
-    /// The bytes sent for `text`.
-    fn bytes(self, text: &str) -> Vec<u8> {
-        match self {
-            Self::Latin1 if text.chars().all(|c| u32::from(c) <= 0xFF) => {
-                text.chars().map(low_byte).collect()
-            }
-            Self::Latin1 | Self::Utf8 => text.as_bytes().to_vec(),
+/// The bytes sent for `text`.
+fn bytes(encoding: Encoding, text: &str) -> Vec<u8> {
+    match encoding {
+        Encoding::Latin1 if text.chars().all(|c| u32::from(c) <= 0xFF) => {
+            text.chars().map(low_byte).collect()
         }
+        Encoding::Latin1 | Encoding::Utf8 => text.as_bytes().to_vec(),
     }
+}
 
-    /// The bytes the checksum adds up. Without `encoding`, Koha sums the characters,
-    /// each cut to its low byte (`unpack('%16C*')`), even when Perl then prints UTF-8.
-    fn summed(self, text: &str) -> Vec<u8> {
-        match self {
-            Self::Latin1 => text.chars().map(low_byte).collect(),
-            Self::Utf8 => text.as_bytes().to_vec(),
-        }
+/// The bytes the checksum adds up. Without `encoding`, Koha sums the characters, each cut to
+/// its low byte (`unpack('%16C*')`), even when Perl then prints UTF-8.
+fn summed(encoding: Encoding, text: &str) -> Vec<u8> {
+    match encoding {
+        Encoding::Latin1 => text.chars().map(low_byte).collect(),
+        Encoding::Utf8 => text.as_bytes().to_vec(),
     }
 }
 
@@ -194,7 +173,7 @@ impl Channel {
                     self.write(body)
                 }
                 _ => {
-                    let mut bytes = self.encoding.bytes(&last);
+                    let mut bytes = bytes(self.encoding, &last);
                     bytes.push(b'\r');
                     bytes
                 }
@@ -209,10 +188,10 @@ impl Channel {
             text.push_str("AY");
             text.push(char::from(self.sequence));
             text.push_str("AZ");
-            let sum = checksum(&self.encoding.summed(&text));
+            let sum = checksum(&summed(self.encoding, &text));
             text.push_str(&hexadecimal(sum));
         }
-        let mut bytes = self.encoding.bytes(&text);
+        let mut bytes = bytes(self.encoding, &text);
         self.last_response = Some(text);
         bytes.extend_from_slice(match self.terminator {
             Terminator::CrLf => b"\r\n",

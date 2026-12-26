@@ -247,6 +247,7 @@ pub mod server_discovery;
 pub mod server_test;
 pub mod shelf_inventory;
 pub mod shelf_rules;
+pub mod sip_terminals;
 pub mod site_map;
 pub mod source_health;
 pub mod source_search;
