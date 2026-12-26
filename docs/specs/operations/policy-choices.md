@@ -1430,6 +1430,9 @@
     0.00 for a category stops at any debt, since only a value on purpose is
     kept. The 84 cases of `tools/koha-parity/category_debt_limit.pl` are in
     `crates/elzevir-domain/tests/data/koha-category-debt-limit-oracle.tsv`.
+    The switch brings each limit above zero as an exception of the category,
+    before the first operation, and the report counts them. A category that a
+    former run already brought keeps what the library changed since.
 
 ## 2. Koha origins
 
@@ -1506,7 +1509,6 @@ None: the registry decides nothing by itself.
   due-date context: they reproduce Koha's tests with the preferences each
   test sets, which is their purpose.
 - Exceptions of the other choices: each enters the table of item 109 when a
-  library needs it. Koha's limit by category comes with the switch in the
-  sixth part of `R-03`. Patron-block choices: `W1-8c`.
+  library needs it. Patron-block choices: `W1-8c`.
 - `[circulation] long_overdue` stays in `elzevir.toml`: it is a schedule of
   thresholds, not one ceiling, and `W1-8b` names only the four ceilings. The other groups: `W2-28`.

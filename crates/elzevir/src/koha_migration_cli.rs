@@ -294,6 +294,13 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
             done.categories_created, done.categories_linked, plan.default_periods
         ),
         format!(
+            "patron categories with a debt limit of their own at the checkout: {}",
+            plan.categories
+                .iter()
+                .filter(|category| category.checkout_debt_limit.is_some())
+                .count()
+        ),
+        format!(
             "patrons: {} migrated, {} already migrated, {} left out, {} with staff permissions in Koha",
             done.patrons_added,
             done.already_migrated,

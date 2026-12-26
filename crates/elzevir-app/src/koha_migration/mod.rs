@@ -303,6 +303,11 @@ pub struct KohaCategory {
     /// left out of the record when not, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shelf_pickup_allowed: bool,
+    /// `noissuescharge`: the debt above which its patrons do not borrow, in place of the
+    /// library's limit (docs/specs/operations/policy-choices.md, item 113); left out of the
+    /// record when Koha has none, or zero, which leaves the preference to decide.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checkout_debt_limit: Option<Money>,
     /// `PatronSelfRegistrationDefaultCategory`, while Koha took registrations.
     #[serde(default)]
     pub registration_waits: bool,
@@ -1229,6 +1234,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             ages: category_ages(row),
             long_overdue_spared: false,
             shelf_pickup_allowed: false,
+            checkout_debt_limit: guarantors::limit(row, "noissuescharge", None),
             registration_waits: false,
         },
         default,

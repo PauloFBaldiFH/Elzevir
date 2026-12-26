@@ -240,6 +240,9 @@ fn save_category(
     if category.shelf_pickup_allowed {
         crate::shelf_pickup::allow(connection, PatronCategoryId(id), true)?;
     }
+    if let Some(limit) = category.checkout_debt_limit {
+        crate::policy_exceptions::from_koha(connection, PatronCategoryId(id), limit)?;
+    }
     if category.registration_waits {
         crate::self_registration::mark_category(connection, PatronCategoryId(id), true)?;
     }
