@@ -171,6 +171,9 @@ pub struct SearchDocument {
     pub classification: Option<String>,
     /// Identifiers, normalized for exact match (ISBN and ISSN without hyphens).
     pub identifiers: Vec<String>,
+    /// Its cancelled and wrong numbers, normalized likewise
+    /// (docs/specs/catalog/cancelled-numbers.md, item 5).
+    pub cancelled_numbers: Vec<String>,
     /// Call numbers of the Items, distinct, in Item order.
     pub call_numbers: Vec<String>,
     /// The shelf key of the first Item's call number, for the call number order
@@ -383,6 +386,11 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         classification: instance.classification.clone(),
         identifiers: instance
             .identifiers
+            .iter()
+            .map(|(kind, value)| normalized_identifier(*kind, value))
+            .collect(),
+        cancelled_numbers: instance
+            .cancelled_numbers
             .iter()
             .map(|(kind, value)| normalized_identifier(*kind, value))
             .collect(),

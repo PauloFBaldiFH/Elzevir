@@ -902,7 +902,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RetainCatalogSearchTerms` | `1` | Interface: The text searched stays in the box with the results and in the address of the page (listing.md and patrons.md). |
 | `RetainPatronsSearchTerms` | `1` | Interface: The text searched stays in the box with the results and in the address of the page (listing.md and patrons.md). |
 | `SavedSearchFilters` | `0` | Interface: Always available: staff save a search with its filters by name, and the switch brings Koha's (advanced-search.md, items 54 and 57). |
-| `SearchCancelledAndInvalidISBNandISSN` | `0` | Planned choice (`W4-12`): A cancelled or wrong number, as printed in some books, is kept in the record and does not find it. The card makes the search box recognize ISBN and ISSN. |
+| `SearchCancelledAndInvalidISBNandISSN` | `0` | **`[search] cancelled_numbers`**. See docs/specs/catalog/cancelled-numbers.md, item 5. |
 | `SearchLimitLibrary` | `homebranch` | Planned choice (`R-05`): The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection. |
 | `SearchWithISBNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
 | `SearchWithISSNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |

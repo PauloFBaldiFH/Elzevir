@@ -90,6 +90,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         subjects: Vec::new(),
         contributor_variants: Vec::new(),
         subject_variants: Vec::new(),
+        cancelled_numbers: Vec::new(),
         identifiers: Vec::new(),
         notes: vec![
             (NoteKind::General, "Inclui índice.".to_owned()),

@@ -4847,7 +4847,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "SearchCancelledAndInvalidISBNandISSN",
         default: "0",
-        field: None,
+        field: Some("[search] cancelled_numbers"),
         secret: false,
         destination: SysprefDestination::Config,
     },

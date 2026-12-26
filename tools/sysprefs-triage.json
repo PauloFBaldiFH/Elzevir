@@ -3198,9 +3198,9 @@
       "nota": "Elzevir loads no style and no script that the library writes: a page that signs patrons in must not run foreign code. The library picks its logo and accent (appearance.md, item 9)."
     },
     "SearchCancelledAndInvalidISBNandISSN": {
-      "destino": "planejada",
-      "item": "W4-12",
-      "nota": "A cancelled or wrong number, as printed in some books, is kept in the record and does not find it. The card makes the search box recognize ISBN and ISSN."
+      "destino": "config",
+      "campo": "[search] cancelled_numbers",
+      "nota": "See docs/specs/catalog/cancelled-numbers.md, item 5."
     },
     "SearchEngine": {
       "destino": "plataforma",

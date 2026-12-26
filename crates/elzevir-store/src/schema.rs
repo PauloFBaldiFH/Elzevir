@@ -9,9 +9,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use elzevir_app::marc_mapping::{
-    source_admin, source_books, source_classification, source_content, source_fixed, source_forms,
-    source_hosts, source_numbering, source_parts, source_periods_and_numbers, source_provision,
-    source_relations, source_responsibility, source_titles, source_typed_notes,
+    source_admin, source_books, source_cancelled, source_classification, source_content,
+    source_fixed, source_forms, source_hosts, source_numbering, source_parts,
+    source_periods_and_numbers, source_provision, source_relations, source_responsibility,
+    source_titles, source_typed_notes,
 };
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags};
@@ -1636,6 +1637,9 @@ const MIGRATIONS: &[&str] = &[
     // 420: whose rules charge a lost Item and give the charge back (policy-choices.md, item
     // 102), columns added by `circulation_columns::add_loss_branch_columns`.
     "",
+    // 421: the cancelled and wrong ISBNs and ISSNs of the stored source records, as statements
+    // (cancelled-numbers.md, item 4), by `backfill_from_source`.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1980,6 +1984,8 @@ const RESTRICTED_PAGES_VERSION: i64 = 418;
 
 /// The migration of the reading lists (W6-01).
 const READING_LISTS_VERSION: i64 = 419;
+/// The migration that reads the cancelled and wrong numbers (W4-12).
+const CANCELLED_VERSION: i64 = 421;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2117,7 +2123,7 @@ fn migrate_range(
 
 /// The migrations that read statements from the stored source records, and what each reads;
 /// these run before any other step of the same migration.
-const FROM_SOURCE: [(i64, FromSource); 15] = [
+const FROM_SOURCE: [(i64, FromSource); 16] = [
     (TITLES_VERSION, source_titles),
     (TYPED_NOTES_VERSION, source_typed_notes),
     (PROVISION_VERSION, source_provision),
@@ -2133,6 +2139,7 @@ const FROM_SOURCE: [(i64, FromSource); 15] = [
     (NUMBERING_VERSION, source_numbering),
     (HOSTS_VERSION, source_hosts),
     (PARTS_VERSION, source_parts),
+    (CANCELLED_VERSION, source_cancelled),
 ];
 
 fn apply_migrations(

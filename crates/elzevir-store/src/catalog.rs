@@ -2139,6 +2139,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         subject_variants,
         identifiers,
         notes,
+        cancelled_numbers: described.cancelled_numbers,
         typed_notes: described.typed_notes,
         languages,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
@@ -2155,6 +2156,8 @@ struct Described {
     other_titles: Vec<String>,
     /// The titles before and after the Work (linking-entries.md, item 12).
     chain_titles: Vec<String>,
+    /// The Instance's cancelled and wrong numbers (cancelled-numbers.md, item 1).
+    cancelled_numbers: Vec<(IdentifierKind, String)>,
     /// The typed notes (item 29, part 5b).
     typed_notes: Vec<String>,
     /// The content and carrier (item 15).
@@ -2182,6 +2185,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
     Ok(Described {
         other_titles: elzevir_app::description::other_titles(&both),
         chain_titles: elzevir_app::linking::chain_titles(both[0]),
+        cancelled_numbers: elzevir_app::marc_mapping::cancelled_numbers(both[1]),
         typed_notes: elzevir_app::description::typed_notes(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),

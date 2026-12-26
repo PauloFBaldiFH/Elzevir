@@ -928,6 +928,21 @@ fn restricted_page(values: &Values) -> Option<crate::koha_migration::KohaRestric
     })
 }
 
+/// How the search box finds: only what is not the Elzevir's default is written.
+fn search_section(values: &mut Values<'_>) -> Option<Section> {
+    let mut settings = Vec::new();
+    if values.get("QueryAutoTruncate").trim() == "0" {
+        values.place("QueryAutoTruncate");
+        settings.push(("complete_words", Setting::Boolean(false)));
+    }
+    let cancelled = "SearchCancelledAndInvalidISBNandISSN";
+    if koha_yes(values.get(cancelled)) {
+        values.place(cancelled);
+        settings.push(("cancelled_numbers", Setting::Boolean(true)));
+    }
+    (!settings.is_empty()).then(|| Section::new("search", settings))
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -937,12 +952,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    // Completing words is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("QueryAutoTruncate").trim() == "0" {
-        values.place("QueryAutoTruncate");
-        let settings = vec![("complete_words", Setting::Boolean(false))];
-        sections.push(Section::new("search", settings));
-    }
+    sections.extend(search_section(&mut values));
     // `OFF` is the default on both sides; an unknown format stays in `[koha_legacy]`.
     if let Some(format) = auto_barcode(values.get("autoBarcode").trim()) {
         values.place("autoBarcode");
@@ -1802,6 +1812,21 @@ mod tests {
 
     fn table(text: &str) -> toml::Table {
         toml::from_str(text).unwrap()
+    }
+
+    /// docs/specs/catalog/cancelled-numbers.md, item 7.
+    #[test]
+    fn the_search_by_cancelled_numbers_comes_beside_the_words() {
+        let config = prefs_config(&preferences(&[
+            ("QueryAutoTruncate", "0"),
+            ("SearchCancelledAndInvalidISBNandISSN", "1"),
+        ]));
+        let search = &table(&config.toml)["search"];
+        assert_eq!(search["complete_words"], false.into());
+        assert_eq!(search["cancelled_numbers"], true.into());
+        let off = [("SearchCancelledAndInvalidISBNandISSN", "0")];
+        let config = prefs_config(&preferences(&off));
+        assert!(!config.toml.contains("[search]"), "{}", config.toml);
     }
 
     #[test]

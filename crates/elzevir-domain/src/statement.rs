@@ -223,6 +223,7 @@ pub fn check(subject: EntityKind, statements: &[Statement]) -> Result<(), Statem
             && !is_described_classification(statement)
             && !is_coded_audience(statement)
             && !is_sourced_number(statement)
+            && !is_void_number(statement)
         {
             return Err(StatementRefusal::Typed(statement.property.clone()));
         }
@@ -295,6 +296,23 @@ pub fn is_sourced_number(statement: &Statement) -> bool {
     statement.property == "identifiedBy"
         && matches!(&statement.value, Value::Resource(local)
             if local.class == "Local" && local.statements.iter().any(|s| s.property == "source"))
+}
+
+/// Whether `statement` is a cancelled or wrong ISBN or ISSN: a `bf:Isbn` or `bf:Issn` with a
+/// `bf:status` of the `mstatus` list (docs/specs/catalog/cancelled-numbers.md, item 1). The
+/// right numbers have their own field.
+#[must_use]
+pub fn is_void_number(statement: &Statement) -> bool {
+    let void = |status: &Statement| {
+        status.property == "status"
+            && matches!(&status.value, Value::Concept { scheme, code }
+                if scheme == "mstatus" && matches!(code.as_str(), "cancinv" | "incorrect"))
+    };
+    statement.property == "identifiedBy"
+        && matches!(&statement.value, Value::Resource(number)
+            if matches!(number.class.as_str(), "Isbn" | "Issn")
+                && number.label.is_some()
+                && number.statements.iter().any(void))
 }
 
 /// Whether `statement` is the coded publication (bibframe-completo.md, item 29, part 5e): a
@@ -476,6 +494,27 @@ mod tests {
             check(EntityKind::Instance, &isbn),
             Err(StatementRefusal::Typed("identifiedBy".to_owned()))
         );
+    }
+
+    #[test]
+    fn a_cancelled_or_wrong_number_is_a_statement() {
+        let number = |class: &str, status: &str| {
+            let mut value = resource(class, vec![statement("status", concept("mstatus", status))]);
+            if let Value::Resource(number) = &mut value {
+                number.label = Some("0804429570".to_owned());
+            }
+            [statement("identifiedBy", value)]
+        };
+        for accepted in [number("Isbn", "cancinv"), number("Issn", "incorrect")] {
+            assert_eq!(check(EntityKind::Instance, &accepted), Ok(()));
+        }
+        // Any other status leaves the number to its own field, and so does a missing one.
+        for refused in [number("Isbn", "n"), number("Lccn", "cancinv")] {
+            assert_eq!(
+                check(EntityKind::Instance, &refused),
+                Err(StatementRefusal::Typed("identifiedBy".to_owned()))
+            );
+        }
     }
 
     #[test]
