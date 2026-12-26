@@ -1,3 +1,5 @@
+-- Undo migration 418 (the pages only for who signed in: the column goes with `contents`,
+-- below).
 -- Undo migration 417 (the bins of the sorters).
 DROP TABLE sip_sort_rules;
 -- Undo migration 416 (whether patrons say where they pick a hold up).

@@ -3110,19 +3110,17 @@
       "nota": "The search and the records of the API answer whoever reads the catalog: anyone while it is public, and only a patron's token while it is not (`opac.portal.public_catalog`, docs/specs/opac/closed-catalog.md, items 1 and 4). Closing the API alone would protect nothing, since the pages show the same records."
     },
     "RestrictedPageContent": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
+      "destino": "interface",
+      "nota": "Any page of the library may be only for who signed in (docs/specs/opac/restricted-pages.md). The switch brings Koha's as one of them, and its old address leads there."
     },
     "RestrictedPageLocalIPs": {
       "destino": "planejada",
       "item": "W4-18",
-      "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
+      "nota": "The pages only for who signed in exist (docs/specs/opac/restricted-pages.md). Reading them from the computers of the library without signing in, by network address, becomes a choice of the group of the OPAC."
     },
     "RestrictedPageTitle": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
+      "destino": "interface",
+      "nota": "The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 7)."
     },
     "RestrictionBlockRenewing": {
       "destino": "escolha",

@@ -196,6 +196,10 @@ pub struct ContentChoice {
 }
 
 /// The form of a new or a stored content.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent box or answer of the form"
+)]
 #[derive(Template)]
 #[template(path = "staff_content_form.html")]
 pub struct StaffContentForm<'a> {
@@ -249,6 +253,8 @@ pub struct StaffContentForm<'a> {
     pub on_home: bool,
     /// Whether a page is ticked for the footer links.
     pub in_footer: bool,
+    /// Whether only who signed in reads the page on the OPAC.
+    pub restricted: bool,
     /// How the page reaches readers, as sentences (page-builder.md, item 9); empty for
     /// news and blocks.
     pub reach: Vec<String>,

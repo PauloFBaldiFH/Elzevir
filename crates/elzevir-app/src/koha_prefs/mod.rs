@@ -273,6 +273,9 @@ pub struct PrefsReport {
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
+    /// Koha's page for who signed in or is in the library, when it has a text
+    /// (docs/specs/opac/restricted-pages.md, item 7).
+    pub restricted_page: Option<crate::koha_migration::KohaRestrictedPage>,
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
     pub languages: crate::koha_languages::KohaLanguages,
@@ -916,6 +919,15 @@ fn notices(values: &mut Values) -> Option<Section> {
     (!settings.is_empty()).then(|| Section::new("notices", settings))
 }
 
+/// Koha's restricted page, when it has a text.
+fn restricted_page(values: &Values) -> Option<crate::koha_migration::KohaRestrictedPage> {
+    let html = values.get("RestrictedPageContent");
+    (!html.trim().is_empty()).then(|| crate::koha_migration::KohaRestrictedPage {
+        title: values.get("RestrictedPageTitle").to_owned(),
+        html: html.to_owned(),
+    })
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -990,6 +1002,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
+        restricted_page: restricted_page(&values),
         languages: crate::koha_languages::KohaLanguages::read(|name| values.get(name)),
         public_pages: crate::koha_public_pages::KohaPublicPages::read(|name| values.get(name))
             .with_elsewhere(
@@ -2763,10 +2776,19 @@ mod tests {
             ("IntranetFavicon", "https://example.org/icon.ico"),
             ("LibraryName", "<p>Biblioteca</p><br/>Exemplo"),
             ("OPACNoResultsFound", "<p>Pergunte no balcão</p>"),
+            ("RestrictedPageTitle", "Bases de dados"),
+            ("RestrictedPageContent", "<p>Peça a senha</p>"),
         ]));
         assert_eq!(
             config.report.no_results.as_deref(),
             Some("<p>Pergunte no balcão</p>")
+        );
+        assert_eq!(
+            config.report.restricted_page,
+            Some(crate::koha_migration::KohaRestrictedPage {
+                title: "Bases de dados".to_owned(),
+                html: "<p>Peça a senha</p>".to_owned(),
+            })
         );
         assert_eq!(
             config.report.appearance_review,

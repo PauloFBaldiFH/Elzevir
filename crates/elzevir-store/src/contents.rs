@@ -10,8 +10,8 @@ use elzevir_app::content_translations::{StoredTranslation, WrittenLanguage};
 use elzevir_app::contents::{
     BlockBranches, BlockPlace, Content, ContentAudience, ContentBody, ContentCommand, ContentDates,
     ContentDraft, ContentError, ContentFormat, ContentId, ContentKind, ContentLibrary,
-    ContentOutput, ContentReader, ContentRefusal, ContentTitle, MAX_CONTENTS, PageLinks, PageState,
-    Position, display_order,
+    ContentOutput, ContentReader, ContentRefusal, ContentTitle, MAX_CONTENTS, PageLinks,
+    PageReaders, PageState, Position, display_order,
 };
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::page_history::{PageVersion, VersionId, VersionLine};
@@ -31,7 +31,7 @@ const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body
      contents.audience, contents.branch_id, contents.published_on, contents.expires_on,
      contents.position, staff_accounts.login, contents.updated_at, contents.row_version,
      contents.place, contents.slug, contents.state, contents.on_home, contents.in_footer,
-     contents.format
+     contents.format, contents.restricted
      FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
 
 pub(crate) fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
@@ -147,14 +147,14 @@ fn update(
     rename(connection, id, slug.as_ref())?;
     crate::content_versions::keep(connection, id, draft)?;
     let (published, expires) = days(draft.dates);
-    let (state, on_home, in_footer) = page_columns(draft.dates);
+    let (state, on_home, in_footer, restricted) = page_columns(draft.dates);
     connection
         .execute(
             "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
                  branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
                  author_id = ?9, updated_at = ?10, row_version = row_version + 1,
                  place = ?12, slug = ?13, state = ?14, on_home = ?15, in_footer = ?16,
-                 format = ?17
+                 format = ?17, restricted = ?18
              WHERE id = ?11",
             params![
                 draft.dates.kind().as_str(),
@@ -173,7 +173,8 @@ fn update(
                 state,
                 on_home,
                 in_footer,
-                draft.body.format().as_str()
+                draft.body.format().as_str(),
+                restricted
             ],
         )
         .map_err(StoreError::from)?;
@@ -230,13 +231,13 @@ fn create(
         ContentKind::News | ContentKind::Block => None,
     };
     let (published, expires) = days(draft.dates);
-    let (state, on_home, in_footer) = page_columns(draft.dates);
+    let (state, on_home, in_footer, restricted) = page_columns(draft.dates);
     connection
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
                  expires_on, position, author_id, updated_at, place, slug, state, on_home,
-                 in_footer, format)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                 in_footer, format, restricted)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 draft.dates.kind().as_str(),
                 draft.title.as_str(),
@@ -253,7 +254,8 @@ fn create(
                 state,
                 on_home,
                 in_footer,
-                draft.body.format().as_str()
+                draft.body.format().as_str(),
+                restricted
             ],
         )
         .map_err(StoreError::from)?;
@@ -417,17 +419,35 @@ pub(crate) fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
     }
 }
 
-/// A page's `state`, `on_home` and `in_footer`; news and blocks have none
-/// (page-builder.md, item 6).
+/// A page's `state`, `on_home` and `in_footer`, which news and blocks have none of
+/// (page-builder.md, item 6), and `restricted`, which only a page may be
+/// (docs/specs/opac/restricted-pages.md, item 1).
 pub(crate) fn page_columns(
     dates: ContentDates,
-) -> (Option<&'static str>, Option<bool>, Option<bool>) {
+) -> (Option<&'static str>, Option<bool>, Option<bool>, bool) {
     match dates {
-        ContentDates::Page { state, links, .. } => {
-            (Some(state.as_str()), Some(links.home), Some(links.footer))
-        }
-        ContentDates::News { .. } | ContentDates::Block(_) => (None, None, None),
+        ContentDates::Page { state, links, .. } => (
+            Some(state.as_str()),
+            Some(links.home),
+            Some(links.footer),
+            dates.restricted(),
+        ),
+        ContentDates::News { .. } | ContentDates::Block(_) => (None, None, None, false),
     }
+}
+
+/// Migration 418: adds whether only who signed in reads a page, no page at first.
+pub(crate) fn add_restricted_column(connection: &Connection) -> rusqlite::Result<()> {
+    crate::circulation_columns::add_missing_to(
+        connection,
+        "contents",
+        &[(
+            "restricted",
+            "ALTER TABLE contents ADD COLUMN restricted INTEGER NOT NULL DEFAULT 0
+             CHECK (restricted = 0 OR (restricted = 1 AND kind = 'page'
+                    AND audience <> 'staff' AND in_footer IS NOT 1))",
+        )],
+    )
 }
 
 /// The stored place of a block; `None` for news and pages.
@@ -548,7 +568,13 @@ fn dates(row: &Row<'_>) -> rusqlite::Result<ContentDates> {
                 home: row.get::<_, Option<bool>>(15)?.unwrap_or(false),
                 footer: row.get::<_, Option<bool>>(16)?.unwrap_or(false),
             };
+            let readers = if row.get(18)? {
+                PageReaders::SignedIn
+            } else {
+                PageReaders::Everyone
+            };
             ContentDates::page(state, day(6)?, day(7)?, links)
+                .map(|page| page.read_by(readers))
                 .map_err(|error| unexpected(7, error.to_string()))
         }
         Some(ContentKind::Block) => {
@@ -644,7 +670,7 @@ impl ContentLibrary for ElzevirStore {
         let [first, second] = reader.audiences();
         let (staff, patron) = match reader {
             ContentReader::Staff => (true, None),
-            ContentReader::Opac { patron } => (false, patron.map(|patron| patron.0)),
+            ContentReader::Opac { patron, .. } => (false, patron.map(|patron| patron.0)),
         };
         // The audience and the branch are picked here; the days by `Content::shown`, the
         // one place that rule lives. A patron who is gone has no branch, so they see
@@ -656,11 +682,18 @@ impl ContentLibrary for ElzevirStore {
                     "SELECT {COLUMNS}
                      WHERE contents.kind <> 'block' AND contents.audience IN (?1, ?2)
                        AND (?3 OR contents.branch_id IS NULL
-                            OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?4))"
+                            OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?4))
+                       AND (?5 OR contents.restricted = 0)"
                 ))?;
                 statement
                     .query_map(
-                        params![first.as_str(), second.as_str(), staff, patron],
+                        params![
+                            first.as_str(),
+                            second.as_str(),
+                            staff,
+                            patron,
+                            reader.restricted()
+                        ],
                         content,
                     )?
                     .collect::<Result<Vec<_>, _>>()
@@ -714,6 +747,12 @@ impl ContentLibrary for ElzevirStore {
     fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError> {
         self.readers()
             .read(|c| crate::content_images::read(c, id))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn image_restricted(&self, id: ImageId) -> Result<bool, ContentError> {
+        self.readers()
+            .read(|c| crate::content_images::restricted(c, id))
             .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
     }
 

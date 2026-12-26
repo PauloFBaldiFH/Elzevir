@@ -1144,7 +1144,9 @@ fn a_footer_link_is_on_every_opac_page_until_its_page_returns_to_draft() {
     );
     assert_status(&staff, 422);
     assert!(
-        staff.contains("Only an OPAC page for every branch can go in the footer links."),
+        staff.contains(
+            "Only an OPAC page for every branch that anyone may read can go in the footer links."
+        ),
         "{staff}"
     );
     assert!(staff.contains("value=\"Rotina do balcão\""), "{staff}");

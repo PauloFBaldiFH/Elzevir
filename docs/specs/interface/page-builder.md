@@ -153,6 +153,7 @@ Every example in this specification and in its tests is fictional. Nothing from 
 - Koha does not search its pages; Elzevir's OPAC search finds published OPAC pages in a box of their own (item 34), since a reader who searches "opening hours" expects the page.
 - Koha's editor writes HTML; Elzevir's blocks are typed values drawn by its own templates, so the page security policy needs no exception.
 - The OPAC bar has no menu of pages; the home list and the footer links take its place on narrow screens.
+- A page may be only for who signed in on the OPAC ([restricted pages](../opac/restricted-pages.md)).
 - One permission writes and publishes, as in Koha (`tools.edit_additional_contents`).
 - The address name is chosen by the library; the routes keep Elzevir's existing prefixes (`/page`, `/equipe/pagina`).
 

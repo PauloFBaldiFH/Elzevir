@@ -1895,7 +1895,7 @@ pub(crate) fn add_missing(
 }
 
 /// Adds the `columns` that `table` lacks, each with its statement.
-fn add_missing_to(
+pub(crate) fn add_missing_to(
     connection: &Connection,
     table: &str,
     columns: &[(&str, &str)],
