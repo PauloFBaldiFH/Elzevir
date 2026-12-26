@@ -751,6 +751,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
         call_number: row.hit.call_number.clone(),
         items: row.items,
         available: row.available,
+        read_here: row.read_here,
         online: row.online.as_ref().map(|address| {
             let proxy = beside.full_text.proxy.as_ref();
             (proxy.and_then(|proxy| proxy.through(address))).unwrap_or_else(|| address.clone())
@@ -1308,7 +1309,11 @@ fn item_line(
         call_number: item.call_number.clone(),
         shelf: shelf_page,
         available: state.is_available(),
-        status: status_text(t, item),
+        status: if codes.is_read_here(&state) {
+            t.get("item-status-read-here")
+        } else {
+            status_text(t, item)
+        },
         icon: signal_icon(shelf),
         signal: crate::catalog::signal(shelf).0,
         note,

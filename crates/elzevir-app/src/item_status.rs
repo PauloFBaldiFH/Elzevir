@@ -332,6 +332,16 @@ pub trait ItemStatusDesk: Send + Sync {
         &self,
     ) -> Result<Vec<i64>, crate::circulation_rules::CirculationDeskError>;
 
+    /// The "not for loan" statuses whose Items are read at the library, in order
+    /// (docs/specs/opac/search-and-record.md, item 4a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn statuses_read_here(
+        &self,
+    ) -> Result<Vec<i64>, crate::circulation_rules::CirculationDeskError>;
+
     /// Who returned the Item last, the latest first, as many as the library keeps now: none
     /// where it keeps none (docs/specs/circulation/lgpd.md, item 57).
     ///

@@ -242,6 +242,51 @@ async fn results_show_availability_and_escape_titles() {
     assert!(html.contains(r#"<span class="opac-call-pill ">310.62 P94</span>"#));
 }
 
+/// The fixture library marks status 2 as read there (search-and-record.md, item 4a).
+#[tokio::test]
+async fn what_is_not_lent_but_read_at_the_library_is_said_apart() {
+    let kept = |not_for_loan| ItemStatus {
+        not_for_loan,
+        ..ItemStatus::default()
+    };
+    let catalog = catalog();
+    for (id, items) in [
+        (
+            3,
+            vec![item(1, kept(0)), item(2, kept(2)), item(3, kept(1))],
+        ),
+        (4, vec![item(4, kept(2))]),
+        (5, vec![item(5, kept(1))]),
+    ] {
+        let mut records = catalog.records.lock().unwrap();
+        records.insert(id, (1, view(id, "Dicionario"), items));
+    }
+    let hits = (3..=5).map(|id| hit(id, "Dicionario")).collect();
+    let app = app(Arc::new(catalog), hits);
+    let (_, results) = get(&app, "/search?q=dicionario", false).await;
+    for text in [
+        "1 of 3 available, 1 to read at the library",
+        "To read at the library",
+        "No copies available",
+    ] {
+        assert!(results.contains(text), "{text}: {results}");
+    }
+    let (_, record) = get(&app, "/record/3", false).await;
+    assert!(record.contains("To read at the library"), "{record}");
+    assert!(record.contains("Not for loan"), "{record}");
+    let (_, api) = checked(&app, "/api/v1/search?q=dicionario", "/api/v1/search").await;
+    let counts: Vec<_> = api["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| (row["available"].as_u64(), row["read_here"].as_u64()))
+        .collect();
+    assert_eq!(
+        counts,
+        [(Some(1), Some(1)), (Some(0), Some(1)), (Some(0), Some(0))]
+    );
+}
+
 #[tokio::test]
 async fn an_htmx_request_gets_only_the_result_list() {
     let app = app(Arc::new(catalog()), vec![hit(1, "Perfil")]);

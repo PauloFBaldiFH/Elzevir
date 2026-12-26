@@ -275,6 +275,7 @@ impl CatalogReader for Catalog {
             work_networks: BTreeMap::new(),
             registration_branches: BTreeSet::new(),
             new_item_places: BTreeMap::from([(BranchId(1), SublocationId(1))]),
+            read_here: vec![2],
             branches: vec![
                 Named {
                     id: BranchId(1),

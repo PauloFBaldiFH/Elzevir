@@ -6,6 +6,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::{
     DeskMoment, DeskStatusChange, DeskStatusRule, StatusMove, checked, checked_fills,
+    checked_read_here,
 };
 use elzevir_domain::catalog::{ItemId, PolicyId};
 use elzevir_domain::desk_status::at_the_desk;
@@ -118,6 +119,30 @@ pub(crate) fn write_fills(
     Ok(())
 }
 
+/// The statuses whose Items are read at the library, in order (search-and-record.md, item
+/// 4a).
+pub(crate) fn read_here(connection: &Connection) -> rusqlite::Result<Vec<i64>> {
+    connection
+        .prepare_cached("SELECT status FROM statuses_read_here ORDER BY status")?
+        .query_map([], |row| row.get(0))?
+        .collect()
+}
+
+/// Says whether an Item with `status` is read at the library.
+pub(crate) fn write_read_here(
+    connection: &Connection,
+    status: i64,
+    read_here: bool,
+) -> rusqlite::Result<()> {
+    let sql = if read_here {
+        "INSERT OR IGNORE INTO statuses_read_here (status) VALUES (?1)"
+    } else {
+        "DELETE FROM statuses_read_here WHERE status = ?1"
+    };
+    connection.execute(sql, [status])?;
+    Ok(())
+}
+
 /// Applies `circ.change_desk_status`.
 pub(crate) fn change(
     connection: &Connection,
@@ -148,6 +173,10 @@ pub(crate) fn change(
         DeskStatusChange::FillsHolds { status, fills } => {
             checked_fills(*status).map_err(|refusal| refused(refusal.into()))?;
             write_fills(connection, *status, *fills).map_err(StoreError::from)?;
+        }
+        DeskStatusChange::ReadHere { status, read_here } => {
+            checked_read_here(*status).map_err(|refusal| refused(refusal.into()))?;
+            write_read_here(connection, *status, *read_here).map_err(StoreError::from)?;
         }
     }
     Ok(WriteOutput::Circulation(

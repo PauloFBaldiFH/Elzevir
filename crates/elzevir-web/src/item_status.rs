@@ -354,12 +354,15 @@ pub(crate) async fn names_page(
         Ok::<_, CirculationDeskError>((
             statuses.status_names()?,
             statuses.desk_statuses()?,
-            statuses.statuses_without_holds()?,
+            (
+                statuses.statuses_without_holds()?,
+                statuses.statuses_read_here()?,
+            ),
             statuses.shelf_rules()?,
             statuses.no_renewals()?,
         ))
     };
-    let Ok(Ok((names, rules, left_out, shelves, unrenewed))) =
+    let Ok(Ok((names, rules, (left_out, read_here), shelves, unrenewed))) =
         tokio::task::spawn_blocking(read).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -376,7 +379,13 @@ pub(crate) async fn names_page(
     };
     let renewals = crate::no_renewal::part(t, session, (&names, &scopes), &unrenewed, renewal);
     let shelves = crate::shelf_rules::part(t, session, &scopes, &shelves, shelf);
-    let desk = crate::desk_statuses::part(t, session, (&names, &scopes), (&rules, &left_out), desk);
+    let desk = crate::desk_statuses::part(
+        t,
+        session,
+        (&names, &scopes),
+        (&rules, &left_out, &read_here),
+        desk,
+    );
     let refusal = notices.iter().any(|notice| notice.refused);
     let kinds = StatusKind::ALL
         .into_iter()

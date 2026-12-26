@@ -1925,6 +1925,9 @@ pub struct CodeLists {
     /// Where the new Items of each branch that chose a shelving place start
     /// (docs/specs/catalog/items.md, item 44).
     pub new_item_places: BTreeMap<BranchId, SublocationId>,
+    /// The "not for loan" statuses whose Items are read at the library
+    /// (docs/specs/opac/search-and-record.md, item 4a).
+    pub read_here: Vec<i64>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.
@@ -1942,6 +1945,22 @@ pub struct CodeLists {
 }
 
 impl CodeLists {
+    /// Whether an Item in this state is there to be read at the library: nothing but a "not
+    /// for loan" status that says so keeps it from being lent (search-and-record.md, item
+    /// 4a).
+    #[must_use]
+    pub fn is_read_here(&self, state: &ItemState) -> bool {
+        let kept = state.status.not_for_loan;
+        let lent = ItemState {
+            status: ItemStatus {
+                not_for_loan: 0,
+                ..state.status
+            },
+            ..*state
+        };
+        kept != 0 && self.read_here.contains(&kept) && lent.is_available()
+    }
+
     /// The name of a branch.
     #[must_use]
     pub fn branch(&self, id: BranchId) -> &str {

@@ -2317,7 +2317,8 @@
           "content",
           "carrier",
           "items",
-          "available"
+          "available",
+          "read_here"
         ],
         "properties": {
           "instance": {
@@ -2358,6 +2359,11 @@
           "available": {
             "type": "integer",
             "minimum": 0
+          },
+          "read_here": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Items not lent that are there to be read."
           }
         },
         "additionalProperties": false
@@ -2675,6 +2681,7 @@
           "location",
           "call_number",
           "available",
+          "read_here",
           "status"
         ],
         "properties": {
@@ -2691,6 +2698,10 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "read_here": {
+            "type": "boolean",
+            "description": "Not lent, but there to be read."
           },
           "status": {
             "type": "string",

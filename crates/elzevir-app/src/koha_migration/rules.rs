@@ -74,6 +74,9 @@ pub struct KohaRulesBatch {
     /// The statuses below zero whose items fill no hold (holds.md, item 13).
     #[serde(default)]
     pub statuses_without_holds: Vec<i64>,
+    /// The statuses whose items are read at the library (search-and-record.md, item 4a).
+    #[serde(default)]
+    pub statuses_read_here: Vec<i64>,
     /// The overdue notice rules (item 7d).
     #[serde(default)]
     pub overdue_rules: Vec<super::KohaOverdueRule>,
@@ -287,6 +290,7 @@ impl KohaPlan {
             loss_charges: self.loss_charges.clone(),
             desk_statuses: self.desk_statuses.clone(),
             statuses_without_holds: self.statuses_without_holds.clone(),
+            statuses_read_here: self.statuses_read_here.clone(),
             overdue_rules: self.overdue_rules.clone(),
             notified_by_koha: self.read_on.filter(|_| !self.overdue_rules.is_empty()),
         }
