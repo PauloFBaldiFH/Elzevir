@@ -14,9 +14,10 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::notices::{
     MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
 };
+use elzevir_app::record_reports::RecordReportCommand;
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
-use elzevir_web::{notice_text, overdue_report_text, passed_on_report_text};
+use elzevir_web::{mistakes_text, notice_text, overdue_report_text, passed_on_report_text};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
@@ -73,6 +74,9 @@ pub(crate) struct MailSettings {
     /// Who is told of the Items that passed from an expired hold to the next one; the branch
     /// that has them when absent (holds.md, item 18b.6).
     pub(crate) passed_on_report_to: Option<Mailbox>,
+    /// Who is told of the mistakes reported in the records; nobody when absent
+    /// (docs/specs/opac/record-reports.md, item 25).
+    pub(crate) mistakes_to: Option<Mailboxes>,
 }
 
 impl std::fmt::Debug for MailSettings {
@@ -89,6 +93,7 @@ impl std::fmt::Debug for MailSettings {
             .field("overdue_report_to", &self.overdue_report_to)
             .field("notice_copy_to", &self.notice_copy_to)
             .field("passed_on_report_to", &self.passed_on_report_to)
+            .field("mistakes_to", &self.mistakes_to)
             .finish_non_exhaustive()
     }
 }
@@ -520,6 +525,34 @@ fn tell_branch(
     matches!(marked, Ok(Ok(_))).then_some(told)
 }
 
+/// Tells the cataloger of the mistakes reported since the last message, in one message with
+/// the titles and without what people wrote (record-reports.md, items 25 and 26). How many
+/// messages were sent and how many failed, or `None` when the storage or the server could
+/// not be reached.
+///
+/// Koha: `Koha::Ticket::store` (`CatalogerEmails`), one message for each concern.
+fn send_mistakes(store: &ElzevirStore, settings: &MailSettings, t: &I18n) -> Option<(u64, u64)> {
+    let Some(to) = settings.mistakes_to.clone() else {
+        return Some((0, 0));
+    };
+    let Some(untold) = store.untold_reports().ok()? else {
+        return Some((0, 0));
+    };
+    let transport = settings.transport().ok()?;
+    let text = mistakes_text(t, &untold);
+    let done = match deliver_to(&transport, settings, text, (to, None)) {
+        Delivery::Done(NoticeOutcome::Sent) => (1, 0),
+        Delivery::Done(_) => (0, 1),
+        Delivery::Later => return None,
+    };
+    // Refused for good, it is not tried again: the list still has the reports.
+    let told = RecordReportCommand::Told(untold.last);
+    let marked = store
+        .submit(WriteCommand::RecordReports(told))
+        .map(elzevir_store::Pending::wait);
+    matches!(marked, Ok(Ok(_))).then_some(done)
+}
+
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent, how
 /// many failed and how many copies for the library did not go (item 18d), or `None` when the
 /// queue or the server could not be reached.
@@ -593,7 +626,9 @@ pub(crate) async fn run(
             let notices = send_pending(&store_now, &settings_now, &t_now, &zone_now)?;
             let today = jiff::Timestamp::now().to_zoned(zone_now).date();
             let reports = send_reports(&store_now, &settings_now, t_now.own(), today)?;
-            Some(((notices.0 + reports.0, notices.1 + reports.1), notices.2))
+            let mistakes = send_mistakes(&store_now, &settings_now, t_now.own())?;
+            let sent = notices.0 + reports.0 + mistakes.0;
+            Some(((sent, notices.1 + reports.1 + mistakes.1), notices.2))
         })
         .await;
         if let Ok(Some((_, copies @ 1..))) = done {
@@ -871,6 +906,7 @@ pub(crate) mod tests {
             overdue_report_to: None,
             notice_copy_to: None,
             passed_on_report_to: None,
+            mistakes_to: None,
         }
     }
 
@@ -1073,6 +1109,77 @@ pub(crate) mod tests {
             .unwrap();
         hold(4, "T", Some(&run(22)));
         assert_eq!(waiting(&store), [("Anexo".to_owned(), 1)]);
+    }
+
+    /// record-reports.md, items 25 and 26, from the storage to the mail server: each mistake
+    /// is told of once, with the title and not with what was written; one that is solved is
+    /// not told of, and while the server cannot be reached the message waits.
+    #[test]
+    fn the_cataloger_is_told_once_of_the_mistakes_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        let database = rusqlite::Connection::open(&path).unwrap();
+        database
+            .execute_batch(
+                "INSERT INTO works (id, title) VALUES (1, 'Obra');
+                 INSERT INTO instances (id, work_id, title)
+                 VALUES (1, 1, 'Primeira edicao'), (2, 1, 'Segunda edicao');",
+            )
+            .unwrap();
+        let report = |instance: i64, note: &str, solved: Option<i64>| {
+            database
+                .execute(
+                    "INSERT INTO record_reports (instance_id, note, reported_at, solved_at)
+                     VALUES (?1, ?2, 1, ?3)",
+                    (instance, note, solved),
+                )
+                .unwrap();
+        };
+        report(1, "Autor trocado", None);
+        report(1, "Data trocada", None);
+        report(2, "Ja corrigido", Some(2));
+        let t = I18n::english().unwrap();
+        let told = |port: u16| MailSettings {
+            mistakes_to: address("cat@example.org, acervo@example.org"),
+            ..settings(port)
+        };
+        // Nobody to tell: they stay for the day the library names someone.
+        assert_eq!(send_mistakes(&store, &settings(1), &t), Some((0, 0)));
+        let nobody = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = nobody.local_addr().unwrap().port();
+        drop(nobody);
+        assert_eq!(send_mistakes(&store, &told(port), &t), None);
+        assert_eq!(store.untold_reports().unwrap().unwrap().count, 2);
+
+        let (port, server) = mail_server(false);
+        assert_eq!(send_mistakes(&store, &told(port), &t), Some((1, 0)));
+        let seen = server.join().unwrap();
+        assert!(
+            seen.contains("RCPT TO:<cat@example.org>")
+                && seen.contains("RCPT TO:<acervo@example.org>")
+                && seen.contains("Subject: 2 mistakes reported in the catalog"),
+            "{seen}"
+        );
+        assert_eq!(seen.matches("- Primeira edicao").count(), 1, "{seen}");
+        assert!(
+            !seen.contains("trocad") && !seen.contains("Segunda"),
+            "{seen}"
+        );
+        assert_eq!(store.untold_reports().unwrap(), None);
+        assert_eq!(send_mistakes(&store, &told(port), &t), Some((0, 0)));
+
+        // Refused for good: counted as failed, and not tried again.
+        report(2, "Outro erro", None);
+        let (port, server) = mail_server(true);
+        assert_eq!(send_mistakes(&store, &told(port), &t), Some((0, 1)));
+        server.join().unwrap();
+        assert_eq!(store.untold_reports().unwrap(), None);
     }
 
     /// Gives `text` to `lettre`'s reader of addresses.

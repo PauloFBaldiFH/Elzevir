@@ -73,6 +73,7 @@ pub mod policy_consent;
 pub mod previous_loan;
 pub mod print_sheet;
 pub mod quality;
+pub mod receipt_number;
 pub mod record_list;
 pub mod renewal;
 pub mod rental_fee;

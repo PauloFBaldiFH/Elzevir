@@ -316,6 +316,7 @@ mod policy_answers;
 mod popular;
 mod preview;
 mod readers;
+mod receipt_numbers;
 mod receipts;
 mod record_batches;
 mod record_batches_read;

@@ -508,13 +508,18 @@ fn read_all(args: &SwitchFromKohaArgs, start: &SwitchStart) -> Result<Read, Stri
     let catalog = read_database_catalog(open(&args.dump)?)
         .map_err(|e| format!("{}: {e}", args.dump.display()))?;
     let mut plan = settings.plan(&args.dump)?;
+    let today = settings.today();
     crate::koha_attributes_cli::choose_external_id(
         &mut plan,
         args.external_id_attribute.as_deref(),
     )?;
+    let mut config = settings.config;
+    config
+        .report
+        .number_credits(plan.numbered_credits.as_deref());
     Ok(Read {
-        today: settings.today(),
-        config: settings.config,
+        today,
+        config,
         config_path: settings.config_path,
         catalog,
         plan,

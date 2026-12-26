@@ -9,7 +9,9 @@
 use elzevir_app::appearance::{AppearanceCommand, AppearanceSettings as _};
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::{CatalogChoice, CatalogSettingsCommand};
-use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand, MoneyLimit};
+use elzevir_app::circulation_settings::{
+    ChoiceKey, ChoiceValue, CirculationSettingsCommand, MoneyLimit,
+};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::koha_languages::KohaLanguages;
 use elzevir_app::koha_prefs::PrefsReport;
@@ -250,6 +252,9 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push_str(" = ");
         text.push_str(&said);
         text.push_str(" from ");
+        if choice.0 == ChoiceKey::NumberedCredits {
+            text.push_str("account_credit_types.credit_number_enabled");
+        }
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');
     }
@@ -321,9 +326,7 @@ mod tests {
             }),
             appearance_review: vec!["OPACUserCSS", "OPACUserJS"],
             policy_choices: vec![(
-                elzevir_app::circulation_settings::Choice(
-                    elzevir_app::circulation_settings::ChoiceKey::ReturnBeforeExpiry,
-                ),
+                elzevir_app::circulation_settings::Choice(ChoiceKey::ReturnBeforeExpiry),
                 ChoiceValue::Boolean(true),
             )],
             ..PrefsReport::default()

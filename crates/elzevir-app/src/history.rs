@@ -379,6 +379,8 @@ pub enum Change {
     CatalogingFinished,
     /// The public reported a mistake (docs/specs/opac/record-reports.md, item 16).
     MistakeReported,
+    /// A staff member reported a mistake in the record.
+    MistakeReportedByStaff,
     /// A cataloger said that a report of a mistake is solved, or that it waits again.
     ReportSolved {
         /// Solved, or waiting again.
@@ -560,7 +562,8 @@ fn reported(command: &RecordReportCommand) -> Change {
     match command {
         RecordReportCommand::Report(_) => Change::MistakeReported,
         RecordReportCommand::Solve { solved, .. } => Change::ReportSolved { solved: *solved },
-        RecordReportCommand::MigrateKoha(_) => Change::Other,
+        RecordReportCommand::ReportByStaff(_) => Change::MistakeReportedByStaff,
+        RecordReportCommand::MigrateKoha(_) | RecordReportCommand::Told(_) => Change::Other,
     }
 }
 

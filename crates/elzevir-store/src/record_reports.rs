@@ -5,9 +5,9 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::koha_migration::{KohaTicket, KohaTicketsMigrated};
 use elzevir_app::record_reports::{
-    MOST_OF_A_PATRON, MOST_OF_A_RECORD, MOST_UNNAMED, NewReport, PAGE, RecordReport,
+    MOST_OF_A_PATRON, MOST_OF_A_RECORD, MOST_TOLD, MOST_UNNAMED, NewReport, PAGE, RecordReport,
     RecordReportCommand, RecordReportError, RecordReports, ReportId, ReportRefusal, ReportsPage,
-    WhoReports, forgotten_before,
+    StaffReport, Untold, WhoReports, forgotten_before,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{InstanceId, WorkId};
@@ -37,6 +37,19 @@ pub(crate) fn apply(
         }
         RecordReportCommand::Solve { report, solved, at } => {
             (solve(connection, *report, *solved, *at)?, *at)
+        }
+        RecordReportCommand::ReportByStaff(report) => {
+            keep_of_staff(connection, report)?;
+            (report.instance, report.at)
+        }
+        RecordReportCommand::Told(last) => {
+            connection
+                .execute(
+                    "UPDATE record_reports SET told = 1 WHERE told = 0 AND id <= ?1",
+                    [last.0],
+                )
+                .map_err(StoreError::from)?;
+            return Ok(WriteOutput::RecordReportsTold);
         }
         RecordReportCommand::MigrateKoha(tickets) => {
             return migrate(connection, tickets).map(WriteOutput::RecordReportsMigrated);
@@ -76,8 +89,9 @@ fn migrate(connection: &Connection, tickets: &[KohaTicket]) -> Result<KohaTicket
         };
         let kept = connection
             .prepare_cached(
-                "INSERT INTO record_reports (instance_id, note, patron_id, reported_at)
-                 SELECT ?1, ?2, ?3, ?4
+                // Koha's catalogers had its messages already.
+                "INSERT INTO record_reports (instance_id, note, patron_id, reported_at, told)
+                 SELECT ?1, ?2, ?3, ?4, 1
                  WHERE NOT EXISTS (SELECT 1 FROM record_reports
                                    WHERE instance_id = ?1 AND note = ?2 AND reported_at = ?4)",
             )
@@ -143,7 +157,7 @@ fn keep(connection: &Connection, report: &NewReport) -> Result<(), Failed> {
             count(
                 connection,
                 "SELECT count(*) FROM record_reports
-                 WHERE patron_id IS NULL AND solved_at IS NULL",
+                 WHERE patron_id IS NULL AND staff_id IS NULL AND solved_at IS NULL",
                 [],
             )?,
             MOST_UNNAMED,
@@ -165,6 +179,97 @@ fn keep(connection: &Connection, report: &NewReport) -> Result<(), Failed> {
         )
         .map(drop)
         .map_err(storage)
+}
+
+/// Keeps a report of a staff member: the choice and the limits are for the public (item 22).
+fn keep_of_staff(connection: &Connection, report: &StaffReport) -> Result<(), Failed> {
+    let kept = connection
+        .execute(
+            "INSERT INTO record_reports (instance_id, note, staff_id, reported_at)
+             SELECT id, ?2, ?3, ?4 FROM instances
+             WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM record_reports
+                                           WHERE instance_id = ?1 AND note = ?2
+                                             AND solved_at IS NULL)",
+            params![
+                report.instance.0,
+                report.text,
+                report.staff.0,
+                report.at.as_millisecond()
+            ],
+        )
+        .map_err(StoreError::from)?;
+    let record = kept > 0
+        || connection
+            .prepare_cached("SELECT 1 FROM instances WHERE id = ?1")
+            .and_then(|mut found| found.exists([report.instance.0]))
+            .map_err(StoreError::from)?;
+    if record {
+        Ok(())
+    } else {
+        Err(refused(ReportRefusal::NoRecord))
+    }
+}
+
+/// The reports that wait and the cataloger was not told of, if any (item 25).
+fn untold(connection: &Connection) -> rusqlite::Result<Option<Untold>> {
+    const WAITING: &str = "FROM record_reports r WHERE r.told = 0 AND r.solved_at IS NULL";
+    let (count, last): (i64, Option<i64>) = connection.query_row(
+        &format!("SELECT count(*), max(r.id) {WAITING}"),
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let Some(last) = last else {
+        return Ok(None);
+    };
+    let titles = connection
+        .prepare_cached(&format!(
+            "SELECT n.title FROM instances n
+             JOIN (SELECT r.instance_id AS id, min(r.id) AS first {WAITING}
+                   GROUP BY r.instance_id) w ON w.id = n.id
+             ORDER BY w.first LIMIT ?1"
+        ))?
+        .query_map([i64::try_from(MOST_TOLD).unwrap_or(i64::MAX)], |row| {
+            row.get(0)
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(Untold {
+        count: u64::try_from(count).unwrap_or(0),
+        titles,
+        last: ReportId(last),
+    }))
+}
+
+impl ElzevirStore {
+    /// The reports that wait and the cataloger was not told of, if any
+    /// (docs/specs/opac/record-reports.md, item 25).
+    ///
+    /// # Errors
+    /// When storage fails.
+    pub fn untold_reports(&self) -> Result<Option<Untold>, RecordReportError> {
+        self.readers()
+            .read(untold)
+            .map_err(|error| unavailable(&error))
+    }
+}
+
+/// Adds who of the staff reported, and whether the cataloger was told of it by e-mail
+/// (items 22 and 25).
+pub(crate) fn add_staff_columns(connection: &Connection) -> Result<(), StoreError> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('record_reports')
+                        WHERE name = 'staff_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(
+            "ALTER TABLE record_reports ADD COLUMN staff_id INTEGER
+                 REFERENCES staff_accounts (id) ON DELETE SET NULL;
+             ALTER TABLE record_reports ADD COLUMN told INTEGER NOT NULL DEFAULT 0
+                 CHECK (told IN (0, 1));",
+        )?;
+    }
+    Ok(())
 }
 
 fn solve(
@@ -239,6 +344,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<RecordReport> {
         patron: row.get::<_, Option<i64>>(5)?.map(PatronId),
         at: moment(row.get(6)?),
         solved: row.get::<_, Option<i64>>(7)?.map(moment),
+        staff: row.get(8)?,
     })
 }
 
@@ -256,8 +362,9 @@ fn page(connection: &Connection, all: bool, page: usize) -> rusqlite::Result<Rep
     let reports = connection
         .prepare_cached(&format!(
             "SELECT r.id, r.instance_id, n.work_id, n.title, r.note, r.patron_id, r.reported_at,
-                    r.solved_at
+                    r.solved_at, s.login
              FROM record_reports r JOIN instances n ON n.id = r.instance_id
+             LEFT JOIN staff_accounts s ON s.id = r.staff_id
              {which} ORDER BY r.reported_at, r.id LIMIT ?1 OFFSET ?2"
         ))?
         .query_map(
@@ -304,6 +411,12 @@ impl RecordReports for ElzevirStore {
     fn report(&self, report: NewReport) -> Result<(), RecordReportError> {
         let command = RecordReportCommand::Report(report);
         wait(self.submit(WriteCommand::RecordReports(command)))
+    }
+
+    fn report_by_staff(&self, report: StaffReport) -> Result<(), RecordReportError> {
+        let actor = report.staff.0;
+        let command = RecordReportCommand::ReportByStaff(report);
+        wait(self.submit_as(actor, WriteCommand::RecordReports(command)))
     }
 
     fn reports(&self, all: bool, asked: usize) -> Result<ReportsPage, RecordReportError> {

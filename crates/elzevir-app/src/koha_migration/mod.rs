@@ -610,6 +610,9 @@ pub struct KohaPlan {
     pub payment_methods: Vec<String>,
     /// Those Koha treats as cash.
     pub cash_methods: Vec<String>,
+    /// The types of credit Koha numbered (`account_credit_types.credit_number_enabled`);
+    /// `None` when the dump does not say.
+    pub numbered_credits: Option<Vec<elzevir_domain::account::CreditType>>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
     /// Comments of restrictions longer than a reason may be, cut.

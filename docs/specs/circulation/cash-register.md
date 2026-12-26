@@ -240,11 +240,11 @@ it, from the money put in at the start to the count at the end.
     refused, as Koha refuses one by a terminal account with no register, and one by card
     passes and belongs to no session.
 
-### What the next pull request brings
+### The number of a receipt
 
-47. **The number of a receipt** by year or by branch (`AutoCreditNumber`) and **the receipt
-    that opens by itself** after a payment (`FinePaymentAutoPopup`), as choices of
-    receiving payment.
+47. The number of a receipt by year or by branch (`AutoCreditNumber`) and the receipt that
+    is printed by itself after a payment (`FinePaymentAutoPopup`) are choices of receiving
+    payment, with this module on or off: [receipts](receipts.md), items 7 to 13.
 
 ## 9. Origin in Koha
 

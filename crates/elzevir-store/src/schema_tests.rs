@@ -1335,6 +1335,36 @@ fn the_migration_of_the_record_reports_keeps_them_when_it_runs_again() {
 }
 
 #[test]
+fn the_migration_of_the_staff_reports_keeps_who_reported_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (STAFF_REPORTS_VERSION - 1, STAFF_REPORTS_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA foreign_keys = OFF;
+             INSERT INTO record_reports (instance_id, note, reported_at) VALUES (1, 'Errado.', 1);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO record_reports (instance_id, note, reported_at, staff_id, told)
+             VALUES (1, 'Outro.', 2, 7, 1);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept: (i64, i64, i64) = connection
+        .query_row(
+            "SELECT count(*), sum(told), max(staff_id) FROM record_reports",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(kept, (2, 1, 7));
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
@@ -2061,6 +2091,30 @@ fn the_migration_of_the_other_catalogs_keeps_what_was_chosen_when_it_runs_again(
         .unwrap();
     migrate_range(&mut connection, before, version, false).unwrap();
     assert_eq!(kept(&connection), "");
+}
+
+#[test]
+fn migration_403_keeps_the_receipts_as_they_are_and_runs_again() {
+    let before = RECEIPT_NUMBERS_VERSION - 1;
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, RECEIPT_NUMBERS_VERSION, false).unwrap();
+        // No way of numbering is chosen, and no series starts.
+        let chosen: i64 = connection
+            .query_row(
+                "SELECT (SELECT count(*) FROM receipt_series)
+                      + (SELECT count(*) FROM circulation_settings
+                          WHERE receipt_numbering IS NOT NULL OR numbered_credits IS NOT NULL
+                             OR open_receipt_after_payment IS NOT NULL)
+                      + (SELECT count(receipt_number) FROM account_lines)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(chosen, 0);
+    }
 }
 
 /// A merge can put a new migration in the middle of the list without a conflict, which would

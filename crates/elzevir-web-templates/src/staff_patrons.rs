@@ -225,6 +225,8 @@ pub struct StaffPatron<'a> {
     /// The credit the last payment made, or had made already, whose receipt is offered
     /// beside the notice (docs/specs/circulation/account.md, item 37).
     pub receipt: Option<i64>,
+    /// Whether the script sends that receipt to the printer by itself (receipts.md, item 13).
+    pub print_receipt: bool,
     /// The name of this page's account form, sent back with a payment (item 37).
     pub send: String,
     /// The list of codes to lend, and what each code of the last one did.
@@ -555,6 +557,8 @@ pub struct AccountRow {
     pub voidable: bool,
     /// Whether it is a credit, which has a receipt (receipts.md, item 6).
     pub receipt: bool,
+    /// The number its receipt was given, when it has one of its own (receipts.md, item 7).
+    pub receipt_number: Option<String>,
 }
 
 /// One line of the patron's situation as shown.

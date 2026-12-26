@@ -181,3 +181,62 @@ fn a_library_without_registers_gets_none_and_the_module_stays_off() {
         0
     );
 }
+
+/// docs/specs/circulation/receipts.md, item 12: the way of numbering, the credits that take a
+/// number, the numbers given already, and where each series goes on from.
+#[test]
+fn the_switch_brings_the_numbers_of_the_receipts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (sql, data) = (dir.path().join("koha.sql"), dir.path().join("data"));
+    let (before, _) = DUMP.split_once("CREATE TABLE `accountlines`").unwrap();
+    let (_, records) = DUMP.split_once("CREATE TABLE `biblio_metadata`").unwrap();
+    let numbered = "\
+CREATE TABLE `account_credit_types` (`code` varchar(80), `description` varchar(200),
+  `credit_number_enabled` tinyint(1));
+INSERT INTO `account_credit_types` VALUES ('PAYMENT','Payment',1),('WRITEOFF','Writeoff',1),
+  ('FORGIVEN','Forgiven',0);
+CREATE TABLE `accountlines` (`accountlines_id` int, `credit_number` varchar(20),
+  `borrowernumber` int, `date` timestamp, `amount` decimal(28,6),
+  `credit_type_code` varchar(80), `debit_type_code` varchar(80), `payment_type` varchar(80),
+  `amountoutstanding` decimal(28,6), `timestamp` timestamp, `register_id` int,
+  `branchcode` varchar(10));
+INSERT INTO `accountlines` VALUES
+  (1,NULL,1,'2026-10-01 12:00:00',-10,'PAYMENT',NULL,'CASH',0,'2026-10-01 12:00:00',NULL,'CTR'),
+  (2,'2026-0007',1,'2026-10-02 12:00:00',-2,'PAYMENT',NULL,'CASH',0,'2026-10-02 12:00:00',NULL,'CTR');
+CREATE TABLE `biblio_metadata`";
+    let dump = format!("{before}{numbered}{records}").replace(
+        "('UseCashRegisters','1')",
+        "('AutoCreditNumber','annual'),('FinePaymentAutoPopup','1')",
+    );
+    std::fs::write(&sql, dump).unwrap();
+    let output = switch(&sql, &data);
+    let (report, error) = (
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert!(output.status.success(), "{error}");
+    assert_eq!(
+        rows(
+            &data,
+            "SELECT receipt_numbering || ' ' || numbered_credits || ' ' ||
+                    open_receipt_after_payment FROM circulation_settings",
+        ),
+        ["annual PAYMENT,WRITEOFF 1"],
+        "{report}"
+    );
+    assert_eq!(
+        rows(
+            &data,
+            "SELECT coalesce(receipt_number, '-') FROM account_lines ORDER BY id",
+        ),
+        ["-", "2026-0007"]
+    );
+    assert_eq!(
+        rows(&data, "SELECT series || last FROM receipt_series"),
+        ["2026-7"]
+    );
+    assert!(
+        report.contains("from account_credit_types.credit_number_enabled"),
+        "{report}"
+    );
+}

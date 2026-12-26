@@ -93,6 +93,8 @@ pub(crate) struct Outcome {
     pub(crate) lent: Option<String>,
     /// The credit whose receipt is offered beside the notice (account.md, item 37).
     pub(crate) receipt: Option<i64>,
+    /// Whether that receipt goes to the printer by itself (receipts.md, item 13).
+    pub(crate) print_receipt: bool,
     /// The staff asked for the whole CPF, which is logged before it is shown (§18.4).
     pub(crate) reveal_cpf: bool,
     /// The page of ended messages, and a refused message to keep in its form
@@ -1056,6 +1058,7 @@ pub(crate) async fn page(
         codes: crate::code_list::shown(outcome.codes, &current),
         notices: outcome.notices,
         receipt: outcome.receipt,
+        print_receipt: outcome.print_receipt,
         send: beside.send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,

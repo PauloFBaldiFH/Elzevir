@@ -433,9 +433,8 @@
       "nota": "Always: a name or subject typed for the first time creates its authority, and the list of similar ones is shown while typing (authorities.md, item 9). A heading that exists only as text could never be renamed, merged or searched by its variant forms."
     },
     "AutoCreditNumber": {
-      "destino": "planejada",
-      "item": "W7-02",
-      "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with the cash register."
+      "destino": "escolha",
+      "nota": "`circulation.debt.receipt_numbering` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/receipts.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoEmailNewUser": {
       "destino": "escolha",
@@ -676,14 +675,13 @@
       "nota": "Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too."
     },
     "CatalogConcerns": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it."
+      "destino": "fixo",
+      "nota": "Always on: whoever reads the staff catalog may report a mistake to the cataloger (docs/specs/opac/record-reports.md, item 22). It shows to the staff alone, and an empty list asks nothing of anyone."
     },
     "CatalogerEmails": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it."
+      "destino": "config",
+      "campo": "[notices] mistakes_to",
+      "nota": "See docs/specs/opac/record-reports.md, items 25 to 27."
     },
     "CatalogModuleRelink": {
       "destino": "interface",
@@ -1327,9 +1325,8 @@
       "nota": "The check-in posts the fine to the patron's account. Saying so on the line of the check-in comes with this card."
     },
     "FinePaymentAutoPopup": {
-      "destino": "planejada",
-      "item": "W7-02",
-      "nota": "The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment."
+      "destino": "escolha",
+      "nota": "`circulation.debt.open_receipt_after_payment` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/receipts.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "finesCalendar": {
       "destino": "escolha",

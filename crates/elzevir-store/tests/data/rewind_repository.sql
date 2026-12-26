@@ -1,3 +1,11 @@
+-- Undo migration 404 (the mistakes the staff reports, whose columns go with
+-- `record_reports` below).
+-- Undo migration 403 (the numbers of the receipts).
+ALTER TABLE circulation_settings DROP COLUMN open_receipt_after_payment;
+ALTER TABLE circulation_settings DROP COLUMN numbered_credits;
+ALTER TABLE circulation_settings DROP COLUMN receipt_numbering;
+DROP TABLE receipt_series;
+ALTER TABLE account_lines DROP COLUMN receipt_number;
 -- Undo migration 402 (the self-check terminals).
 DROP TABLE sip_terminal_entry;
 DROP TABLE sip_terminals;

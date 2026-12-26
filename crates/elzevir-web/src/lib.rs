@@ -369,6 +369,7 @@ mod staff_account;
 mod staff_bar;
 mod staff_preferences;
 mod staff_profiles;
+mod staff_report;
 mod staff_sign_in;
 mod subscription_order_lines;
 mod suggesting;
@@ -422,6 +423,7 @@ pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
 pub use short_notices::{cut_to, short_notice_text};
 pub use sru::{SruEvent, SruServer};
+pub use staff_report::mistakes_text;
 
 /// Web settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2358,6 +2360,7 @@ fn appearance_routes() -> Router<AppState> {
         .merge(form_settings::routes())
         .merge(discovery::routes())
         .merge(record_reports::routes())
+        .merge(staff_report::routes())
         .merge(carousel_settings::routes())
 }
 

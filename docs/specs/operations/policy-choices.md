@@ -1193,6 +1193,18 @@
     `circulation.desk_blocks.previous_loan_days` (Koha:
     `CheckPrevCheckoutDelay`, 0), empty at first, with no key in the file; the
     switch from Koha saves it. 0 looks at the whole history kept.
+91. **How receipts are numbered, in the group "Debt and fines"** (evolution
+    roadmap item `W7-02`). Migration 403 adds
+    `circulation.debt.receipt_numbering` (Koha: `AutoCreditNumber`), with the
+    four ways of [receipts](../circulation/receipts.md), item 7. Koha's empty
+    preference is the first one, by the line of the account.
+92. **Which credits take a number.** Migration 403 also adds
+    `circulation.debt.numbered_credits`, a set of the thirteen credit types,
+    with payments alone at first. Koha has no preference for it: the switch
+    reads the mark of each type (receipts, items 8 and 12).
+93. **The receipt printed by itself after a payment.** Migration 403 also adds
+    `circulation.debt.open_receipt_after_payment` (Koha:
+    `FinePaymentAutoPopup`, off). Its effect is in receipts, item 13.
 
 ## 2. Koha origins
 
