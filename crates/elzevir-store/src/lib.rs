@@ -85,6 +85,7 @@ mod capture_usage;
 mod cash;
 mod catalog;
 mod category_ages;
+mod circulation_columns;
 mod circulation_rules;
 mod codes;
 mod config;

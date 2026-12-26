@@ -2032,7 +2032,7 @@ fn routes(state: AppState) -> Router {
             get(described::item_form),
         )
         .merge(staff_session_routes())
-        .merge(static_routes())
+        .merge(assets::routes())
         .merge(export_routes())
         .merge(block_routes())
         .merge(board_routes())
@@ -2813,83 +2813,6 @@ fn block_routes() -> Router<AppState> {
             "/equipe/acervo/matriz/{id}/serie",
             get(hub_series::dialog).post(hub_series::hub_to_series),
         )
-}
-
-/// The stylesheet, scripts and images, all served from the binary.
-fn static_routes() -> Router<AppState> {
-    Router::new()
-        .route("/static/elzevir.css", get(assets::stylesheet))
-        .route("/static/elzevir-crossing.css", get(assets::crossing_style))
-        .route("/static/htmx.min.js", get(assets::htmx))
-        .route("/static/elzevir-catalog.js", get(assets::catalog_script))
-        .route("/static/elzevir-cords.js", get(assets::cords_script))
-        .route("/static/elzevir-pile.js", get(assets::pile_script))
-        .route("/static/elzevir-shelf.js", get(assets::shelf_script))
-        .route("/static/elzevir-sound.js", get(assets::sound_script))
-        .route("/static/elzevir-items.js", get(assets::items_script))
-        .route("/static/elzevir-covers.js", get(assets::covers_script))
-        .route(
-            "/static/elzevir-relations.js",
-            get(assets::relations_script),
-        )
-        .route("/static/elzevir-form.js", get(assets::form_script))
-        .route("/static/elzevir-advanced.js", get(assets::advanced_script))
-        .route("/static/elzevir-pages.js", get(assets::pages_script))
-        .route("/static/elzevir-markdown.js", get(assets::markdown_script))
-        .route("/static/elzevir-reports.js", get(assets::report_script))
-        .route(
-            "/static/elzevir-report-blocks.js",
-            get(assets::report_blocks_script),
-        )
-        .route(
-            "/static/elzevir-report-editor.js",
-            get(assets::report_editor_script),
-        )
-        .route(
-            "/static/elzevir-report-page.js",
-            get(assets::report_page_script),
-        )
-        .route(
-            "/static/elzevir-report-editor.css",
-            get(assets::report_editor_style),
-        )
-        .route("/static/blockly/{file}", get(assets::blockly))
-        .route("/static/elzevir-import.js", get(assets::import_script))
-        .route("/static/elzevir-card.js", get(assets::card_script))
-        .route("/static/elzevir-undo.js", get(assets::undo_script))
-        .route(
-            "/static/elzevir-record-batch.js",
-            get(assets::record_batch_script),
-        )
-        .route(
-            "/static/elzevir-library-lists.js",
-            get(assets::library_lists_script),
-        )
-        .route("/static/elzevir-print.js", get(assets::print_script))
-        .route(
-            "/static/elzevir-label-design.js",
-            get(assets::label_design_script),
-        )
-        .route(
-            "/static/elzevir-card-design.js",
-            get(assets::card_design_script),
-        )
-        .route("/static/elzevir-icons.svg", get(assets::icons))
-        .route("/static/elzevir-mark.svg", get(assets::mark))
-        .route("/static/backdrops/{file}", get(assets::backdrop))
-        .route(
-            "/static/elzevir-welcome-crab.svg",
-            get(assets::welcome_crab),
-        )
-        .route("/static/prefetch.js", get(assets::prefetch_script))
-        .route("/static/elzevir-theme.js", get(assets::theme_script))
-        .route("/static/elzevir-staff.js", get(assets::staff_script))
-        .route("/static/elzevir-suggest.js", get(assets::suggest_script))
-        .route(
-            "/static/elzevir-assistant.js",
-            get(assets::assistant_script),
-        )
-        .route("/static/elzevir-opac.js", get(assets::opac_script))
 }
 
 /// Administration: memory report, registries, staff profiles, circulation rules and calendars.

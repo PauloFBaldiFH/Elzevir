@@ -10,7 +10,7 @@ use rusqlite::{Connection, params};
 /// (schema.rs, `STAFF_PASSWORDS_VERSION`). Nothing says who set the passwords already there,
 /// so none of them gets the mark.
 pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
-    crate::circulation_settings::add_staff_password_column(connection)?;
+    crate::circulation_columns::add_staff_password_column(connection)?;
     let has: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patrons')
                          WHERE name = 'password_set_by_staff')",
