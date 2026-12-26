@@ -1430,7 +1430,7 @@
     0.00 for a category stops at any debt, since only a value on purpose is
     kept. The 84 cases of `tools/koha-parity/category_debt_limit.pl` are in
     `crates/elzevir-domain/tests/data/koha-category-debt-limit-oracle.tsv`.
-107. **What of a patron the staff see, in the group "Privacy"** (evolution
+114. **What of a patron the staff see, in the group "Privacy"** (evolution
     roadmap item `W4-18`, group 2). Migration 434 adds two columns to
     `staff_settings`: `staff.privacy.hide_patron_contacts` (Koha:
     `HidePersonalPatronDetailOnCirculation`, no), empty at first, and

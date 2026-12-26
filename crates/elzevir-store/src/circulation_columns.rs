@@ -1256,7 +1256,7 @@ pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite
     )
 }
 
-/// Migration 434: what of a patron the staff see (policy-choices.md, item 107). The contacts
+/// Migration 434: what of a patron the staff see (policy-choices.md, item 114). The contacts
 /// start empty, shown as they were. The reading history starts closed to the staff, as it
 /// was, saved as the library's own value: Koha's default would open it.
 pub(crate) fn add_patron_sight_columns(connection: &Connection) -> rusqlite::Result<()> {

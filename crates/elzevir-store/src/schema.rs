@@ -1676,7 +1676,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("kept_searches.sql"),
     // 433: the partner libraries (circulation/interlibrary-loan.md, section 2).
     include_str!("interlibrary.sql"),
-    // 434: what of a patron the staff see (docs/specs/operations/policy-choices.md, item 107),
+    // 434: what of a patron the staff see (docs/specs/operations/policy-choices.md, item 114),
     // columns added by `circulation_columns::add_patron_sight_columns`.
     "",
 ];
