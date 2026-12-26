@@ -7,9 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_data::RuleKind;
 use jiff::civil::Date;
 
+use crate::any_edition::{Candidate, edition_to_pull};
 use crate::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
-use crate::hold::{HoldId, QueueState};
+use crate::hold::{HoldId, QueueState, RequestId};
 use crate::patron::PatronId;
 
 /// Whether the staff may say, on the list, that an Item is not on the shelf
@@ -62,6 +63,17 @@ pub struct PullHold {
     pub priority: u32,
     /// Queued, suspended or set aside.
     pub state: QueueState,
+    /// The request for any edition it is part of.
+    pub request: Option<PullRequest>,
+}
+
+/// A hold's part in a request for any edition (docs/specs/circulation/any-edition.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PullRequest {
+    /// The request.
+    pub id: RequestId,
+    /// The year of this edition, when known.
+    pub year: Option<i16>,
 }
 
 /// Where an Item stands, the first reason in this order that applies.
@@ -157,6 +169,59 @@ fn policy_fills_holds(rules: &[CirculationRule], policy: PolicyId) -> bool {
         .is_none_or(|rule| rule.value != "not_allowed")
 }
 
+/// The holds of the requests for any edition that the list leaves out: each request is
+/// pulled on one edition only, among those with an Item on the shelf at any branch
+/// (any-edition.md, item 9). A branch that prints its own list must not pull another
+/// edition of what a second one pulls, so this is decided before the filter by branch.
+fn pulled_elsewhere(
+    counted: &[&PullHold],
+    items: &[PullItem],
+    rules: &[CirculationRule],
+) -> BTreeSet<HoldId> {
+    let tied = |hold: &&&PullHold| hold.request.is_some();
+    let editions: BTreeSet<InstanceId> = counted
+        .iter()
+        .filter(tied)
+        .map(|hold| hold.instance)
+        .collect();
+    if editions.is_empty() {
+        return BTreeSet::new();
+    }
+    let on_shelf: BTreeSet<InstanceId> = items
+        .iter()
+        .filter(|item| {
+            editions.contains(&item.instance)
+                && item.shelf == Shelf::OnShelf
+                && policy_fills_holds(rules, item.policy)
+        })
+        .map(|item| item.instance)
+        .collect();
+    let mut requests: BTreeMap<RequestId, Vec<Candidate>> = BTreeMap::new();
+    for (hold, request) in counted
+        .iter()
+        .filter_map(|hold| Some((hold, hold.request?)))
+        .filter(|(hold, _)| on_shelf.contains(&hold.instance))
+    {
+        requests.entry(request.id).or_default().push(Candidate {
+            instance: hold.instance,
+            position: hold.priority,
+            year: request.year,
+        });
+    }
+    let chosen: BTreeMap<RequestId, InstanceId> = requests
+        .into_iter()
+        .filter_map(|(request, candidates)| Some((request, edition_to_pull(&candidates)?)))
+        .collect();
+    counted
+        .iter()
+        .filter(|hold| {
+            hold.request
+                .is_some_and(|request| chosen.get(&request.id) != Some(&hold.instance))
+        })
+        .map(|hold| hold.id)
+        .collect()
+}
+
 /// The list of holds to pull, one entry per Instance, in Instance order.
 ///
 /// Koha: `circ/pendingreserves.pl` with `Koha::Holds::get_items_that_can_fill`.
@@ -168,11 +233,13 @@ pub fn holds_to_pull(
     filter: PullFilter,
 ) -> Vec<PullEntry> {
     let queued = |hold: &&PullHold| hold.state == QueueState::Queued;
-    let counted: Vec<&PullHold> = holds
+    let mut counted: Vec<&PullHold> = holds
         .iter()
         .filter(queued)
         .filter(|hold| (filter.first..=filter.last).contains(&hold.placed_on))
         .collect();
+    let elsewhere = pulled_elsewhere(&counted, items, rules);
+    counted.retain(|hold| !elsewhere.contains(&hold.id));
     let any_item: BTreeSet<InstanceId> = counted
         .iter()
         .filter(|hold| hold.item.is_none())
@@ -191,7 +258,11 @@ pub fn holds_to_pull(
         }
     }
     let mut patrons: BTreeMap<InstanceId, BTreeSet<PatronId>> = BTreeMap::new();
-    for hold in holds.iter().filter(queued) {
+    for hold in holds
+        .iter()
+        .filter(queued)
+        .filter(|hold| !elsewhere.contains(&hold.id))
+    {
         patrons
             .entry(hold.instance)
             .or_default()
@@ -258,6 +329,7 @@ mod tests {
             placed_on: day("2026-12-02"),
             priority,
             state: QueueState::Queued,
+            request: None,
         }
     }
 
@@ -487,6 +559,54 @@ mod tests {
         assert_eq!(
             (list[0].items.clone(), list[0].to_pull),
             (vec![ItemId(1)], 1)
+        );
+    }
+
+    #[test]
+    fn a_request_for_any_edition_is_pulled_once_whatever_the_branch() {
+        let request = |id, instance, priority, year| PullHold {
+            instance,
+            request: Some(PullRequest {
+                id: RequestId(1),
+                year,
+            }),
+            ..hold(id, 100, None, priority)
+        };
+        let of_atlas = PullItem {
+            instance: ATLAS,
+            branch: ANNEX,
+            ..item(2, Shelf::OnShelf)
+        };
+        let items = [item(1, Shelf::OnShelf), of_atlas];
+        let rows = |holds: &[PullHold], branch| -> Vec<(InstanceId, u32)> {
+            let filter = PullFilter { branch, ..filter() };
+            holds_to_pull(holds, &items, &[], filter)
+                .into_iter()
+                .map(|row| (row.instance, row.patrons))
+                .collect()
+        };
+        // Fewest people ahead, and then the newest edition.
+        let ahead = hold(9, 200, None, 1);
+        let holds = [
+            ahead,
+            request(1, NOVEL, 2, Some(2019)),
+            request(2, ATLAS, 1, Some(1985)),
+        ];
+        assert_eq!(rows(&holds, None), [(NOVEL, 1), (ATLAS, 1)]);
+        let holds = [
+            request(1, NOVEL, 1, Some(2019)),
+            request(2, ATLAS, 1, Some(1985)),
+        ];
+        assert_eq!(rows(&holds, None), [(NOVEL, 1)]);
+        assert_eq!(rows(&holds, Some(CENTRAL)), [(NOVEL, 1)]);
+        // The other branch does not bring a second edition.
+        assert_eq!(rows(&holds, Some(ANNEX)), []);
+        // An edition with nothing on the shelf does not keep the others from the list.
+        let lent = [item(1, Shelf::OnLoan), of_atlas];
+        let pulled = holds_to_pull(&holds, &lent, &[], filter());
+        assert_eq!(
+            pulled.iter().map(|row| row.instance).collect::<Vec<_>>(),
+            [ATLAS]
         );
     }
 }

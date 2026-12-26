@@ -241,6 +241,24 @@ pub(crate) async fn resume_holds(
     told(instance, done)
 }
 
+/// Brings the requests for any edition to the editions their Works have now
+/// (docs/specs/circulation/any-edition.md, item 10).
+pub(crate) async fn follow_requests(
+    store: &Arc<ElzevirStore>,
+    at: &jiff::Zoned,
+    instance: &str,
+) -> TaskEnd {
+    let run = CirculationCommand::FollowRequests { at: at.clone() };
+    let done = match submit(store, run).await {
+        Some(CirculationOutput::RequestsFollowed { joined, left }) => (
+            Event::HoldRequestsFollowed(Some((count(joined), count(left)))),
+            Some(joined + left),
+        ),
+        _ => (Event::HoldRequestsFollowed(None), None),
+    };
+    told(instance, done)
+}
+
 /// Renews the loans marked for automatic renewal, before the notices as in Koha's
 /// `cron.daily`; the base and the notices are the store's policy.
 pub(crate) async fn auto_renew(

@@ -48,10 +48,11 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The tasks of the hourly round, in Koha's order of a night: the fines first, and the
 /// renewals before the notices.
-const ROUND: [Task; 14] = [
+const ROUND: [Task; 15] = [
     Task::Fines,
     Task::ExpiredHolds,
     Task::SuspendedHolds,
+    Task::AnyEditionRequests,
     Task::AutoRenewals,
     Task::OverdueNotices,
     Task::DueNotices,
@@ -246,6 +247,7 @@ impl Works {
             Task::Fines => overdue_run::charge(store, at, instance).await,
             Task::ExpiredHolds => overdue_run::expire_holds(store, at, instance).await,
             Task::SuspendedHolds => overdue_run::resume_holds(store, at, instance).await,
+            Task::AnyEditionRequests => overdue_run::follow_requests(store, at, instance).await,
             Task::AutoRenewals => overdue_run::auto_renew(store, at, instance).await,
             Task::OverdueNotices => overdue_run::overdue_notices(store, at, instance).await,
             Task::DueNotices => overdue_run::due_notices(store, at, instance).await,
