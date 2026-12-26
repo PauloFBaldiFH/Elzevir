@@ -1574,6 +1574,10 @@ const MIGRATIONS: &[&str] = &[
     // 398: the permissions of the cash register (circulation/cash-register.md, item 32); its two
     // choices are columns that `circulation_settings::add_cash_columns` adds when missing.
     include_str!("cash_module.sql"),
+    // 399: whether patrons renew and place holds from the OPAC
+    // (docs/specs/opac/patron-account.md, items 20a and 23d), columns added by
+    // `circulation_settings::add_account_services_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1874,6 +1878,9 @@ const CLOSED_CATALOG_VERSION: i64 = 395;
 const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 /// The migration of the choices about the cash register.
 const CASH_CHOICES_VERSION: i64 = 398;
+
+/// The migration that adds whether patrons renew and place holds from the OPAC.
+const ACCOUNT_SERVICES_VERSION: i64 = 399;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2337,6 +2344,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == CLOSED_CATALOG_VERSION {
         crate::circulation_settings::add_closed_catalog_columns(connection)?;
+    }
+    if version == ACCOUNT_SERVICES_VERSION {
+        crate::circulation_settings::add_account_services_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

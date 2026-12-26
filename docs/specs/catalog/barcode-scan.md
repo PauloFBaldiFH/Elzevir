@@ -18,6 +18,7 @@ The most frequent desk task is adding an item to a book the library already has.
    4. **A serial's cover code** (the EAN-13 that starts with `977`, with or without its add-on; [receiving](../serials/receiving.md), items 31 and 32): the text search runs for its ISSN, as if the ISSN had been typed, so every record of the title is listed, and so are its later pages, filters and facets. The search box keeps the code that was read. An ISSN typed in the box is the text search it always was.
    5. Any other code: use text search as before (accession number, call number, ISBN with an incorrect check digit).
 5. Barcode takes precedence because an item barcode can also be a valid ISBN. The item is the more specific result.
+5a. **The number of a publication** (`listing::PublicationNumber`, item `W4-12`) is the part of the rule the OPAC shares: an ISBN, as here, or an ISSN whose check digit matches. The OPAC knows no barcode of an item, and opens a record only when it is the only one ([search and record](../opac/search-and-record.md), item 1a).
 
 ### Screen
 

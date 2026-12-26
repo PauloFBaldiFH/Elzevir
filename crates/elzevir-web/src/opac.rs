@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::{Html, IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::browse::{BrowseField, BrowseFrom};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
@@ -23,7 +23,8 @@ use elzevir_app::repository::{
     DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
 };
 use elzevir_app::search::{
-    Facet, FacetCounts, Filter, SearchIndex, SearchQuery, Sort, YearRange, file_format,
+    Facet, FacetCounts, Filter, SearchError, SearchIndex, SearchQuery, SearchScope, Sort,
+    YearRange, file_format,
 };
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_domain::language::Language;
@@ -276,6 +277,26 @@ impl SearchParams {
         }
     }
 
+    /// The same search with its words corrected, for one that found nothing (item 60).
+    fn corrected(
+        &self,
+        index: &dyn SearchIndex,
+        scope: SearchScope,
+    ) -> Result<Option<elzevir_web_templates::Suggestion>, SearchError> {
+        let fixed = elzevir_app::spelling::suggestion(index, &self.rows, self.query(), scope)?;
+        Ok(fixed.map(|fixed| crate::browse_view::suggestion(&fixed, self.asked())))
+    }
+
+    /// Whether nothing but the words of the box was asked of the whole catalog.
+    fn only_words(&self) -> bool {
+        self.scope == OpacScope::Catalog
+            && self.browse.is_none()
+            && self.collection.is_none()
+            && self.page <= 1
+            && self.refined().is_empty()
+            && self.sort.is_none()
+    }
+
     pub(crate) fn refined(&self) -> Refined<'_> {
         // Browsing searches nothing: the page lists headings instead.
         if self.browse.is_some() {
@@ -467,6 +488,12 @@ pub(crate) async fn search(
             sight,
         };
         let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
+        // An ISBN or an ISSN alone, of one record, opens it (item 1a).
+        if params.only_words()
+            && let Some(record) = opac::record_of_number(&*ports.catalog, &results, &params.q)?
+        {
+            return Ok(Found::Record(record));
+        }
         // The advanced search panel and its counts, in both scopes (deposit.md, stage 5,
         // item 22), with the names of places and collections for its values and the chips.
         // The list alone shows no count, so its answer counts none (advanced-search.md,
@@ -481,17 +508,11 @@ pub(crate) async fn search(
             facets::digital_collection_names(reader, counts.as_ref(), &params.filters)?;
         let panel = (counts, codes);
         // A search with words that found nothing offers a corrected one (item 60).
-        let suggestion = if results.total == 0 && headings.is_none() {
-            elzevir_app::spelling::suggestion(
-                &*ports.index,
-                &params.rows,
-                params.query(),
-                sight.scope(),
-            )?
-            .map(|fixed| crate::browse_view::suggestion(&fixed, params.asked()))
-        } else {
-            None
-        };
+        let nothing = results.total == 0 && headings.is_none();
+        let suggestion = nothing
+            .then(|| params.corrected(&*ports.index, sight.scope()))
+            .transpose()?
+            .flatten();
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
         let beside = BesideRows::of(&worker_state, &instances);
@@ -504,11 +525,14 @@ pub(crate) async fn search(
             .map(|lookup| crate::see_references::seen(&*lookup, &*ports.index, &params.rows))
             .unwrap_or_default();
         let shown = (headings, suggestion, library_pages, seen);
-        Ok::<_, opac::OpacError>((results, beside, panel, params, (shown, sight)))
+        let read = (results, beside, panel, params, (shown, sight));
+        Ok::<_, opac::OpacError>(Found::Results(Box::new(read)))
     })
     .await;
-    let Ok(Ok((results, beside, panel, params, (shown, sight)))) = found else {
-        return unavailable();
+    let (results, beside, panel, params, (shown, sight)) = match found {
+        Ok(Ok(Found::Results(read))) => *read,
+        Ok(Ok(Found::Record(record))) => return to_record(record, list_only),
+        _ => return unavailable(),
     };
     let (headings, suggestion, library_pages, seen) = shown;
     if results.total == 0 {
@@ -521,15 +545,37 @@ pub(crate) async fn search(
     page.suggestion = suggestion;
     page.library_pages = library_pages;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
+    results_answer(&page, list_only, sight)
+}
+
+/// The page of the results, or their list alone, kept by no cache when it is not the
+/// public's.
+fn results_answer(page: &OpacResults<'_>, list_only: bool, sight: OpacSight) -> Response {
     let answer = if list_only {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
             Err(_) => unavailable(),
         }
     } else {
-        render(&page)
+        render(page)
     };
     kept_by_no_cache(answer, sight)
+}
+
+/// What a search led to: the page of its results, or one record.
+enum Found<T> {
+    Results(Box<T>),
+    Record(InstanceId),
+}
+
+/// Opens the record a number led to; `by_htmx` asks the browser to, since the answer would
+/// only take the place of the list.
+fn to_record(record: InstanceId, by_htmx: bool) -> Response {
+    let address = format!("/record/{}", record.0);
+    if by_htmx {
+        return crate::bar_strip::elsewhere(&address);
+    }
+    Redirect::to(&address).into_response()
 }
 
 /// What a patron the rules do not hold for sees is not the public's: no cache keeps it
@@ -885,7 +931,7 @@ pub(crate) async fn record_page(
                     .map(|page| digital_files(t, page))
                     .unwrap_or_default(),
                 // The same link for everyone: the hold page asks who is signed in.
-                hold_url: (state.has_accounts() && state.loans.is_some() && !items.is_empty())
+                hold_url: (state.takes_holds() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 // The same link for everyone too: the form asks who is signed in.
                 suggest_url: (state.has_accounts() && state.suggestion_settings.is_some())

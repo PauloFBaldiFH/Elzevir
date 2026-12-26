@@ -2441,7 +2441,8 @@
               "too_long",
               "item_not_allowed",
               "item_required",
-              "not_allowed"
+              "not_allowed",
+              "not_offered"
             ]
           }
         },

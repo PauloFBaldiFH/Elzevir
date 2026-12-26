@@ -274,7 +274,7 @@ pub(crate) async fn account(
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
         notice: notice(t, &params, &circulation.loans, account.expires),
-        can_renew: circulation.restrictions.is_empty() && !expired,
+        can_renew: t.portal().renewals && circulation.restrictions.is_empty() && !expired,
         loans: own_loans(t, &circulation, &moment),
         account: account_rows(t, &circulation.lines),
         holds: hold_rows(
@@ -591,6 +591,7 @@ fn refusal_key(code: &str) -> Option<&'static str> {
         "no_due_date" => "opac-renew-no-due-date",
         "expired" => "opac-renew-expired",
         "restricted" => "opac-renew-restricted",
+        "not_offered" => "opac-renew-only-desk",
         _ => return None,
     })
 }
@@ -616,6 +617,9 @@ pub(crate) async fn renew(
     };
     if !tokens_match(&session.csrf, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    if !state.inner.i18n.portal().renewals {
+        return Redirect::to("/conta?recusa=not_offered#loans-title").into_response();
     }
     let patron = session.identity.id;
     let barcode = form.barcode.trim().to_owned();

@@ -43,12 +43,23 @@ pub struct OpacMaintenance<'a> {
     pub t: &'a I18n,
 }
 
-/// The accounts of an OPAC that has none (docs/specs/opac/closed-catalog.md, item 10).
+/// What the library does not offer on its OPAC, asked by its address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotOffered {
+    /// The accounts of patrons (docs/specs/opac/closed-catalog.md, item 10).
+    Accounts,
+    /// Placing holds (docs/specs/opac/patron-account.md, item 23d).
+    Holds,
+}
+
+/// The page that says so.
 #[derive(Template)]
-#[template(path = "opac_no_accounts.html")]
-pub struct OpacNoAccounts<'a> {
+#[template(path = "opac_not_offered.html")]
+pub struct OpacNotOffered<'a> {
     /// Interface texts, in the visitor's language.
     pub t: &'a I18n,
+    /// What was asked.
+    pub what: NotOffered,
 }
 
 /// Nothing answers at the address asked.
