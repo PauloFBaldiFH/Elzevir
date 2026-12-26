@@ -314,7 +314,8 @@ fn an_item_of_a_branch_deleted_since_stays_in_the_bin_until_there_is_one() {
     let branch = library.number_of("SELECT id FROM branches WHERE name = 'Sucursal fictícia'");
     library.write(&format!(
         "UPDATE items SET home_branch = {branch}, sublocation_id = NULL, collection_id = NULL
-         WHERE id = {{item}};"
+         WHERE id = {{item}};
+         UPDATE course_item_rules SET sublocation_id = NULL, collection_id = NULL;"
     ));
     library.delete_full();
     change(
