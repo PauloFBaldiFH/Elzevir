@@ -1630,7 +1630,7 @@ const MIGRATIONS: &[&str] = &[
     // 418: the pages only for who signed in (docs/specs/opac/restricted-pages.md, item 1), a
     // column added by `contents::add_restricted_column`.
     "",
-    // 419: the reading lists of the courses (same file, item 25); who sees them is two columns
+    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25); who sees them is two columns
     // that `circulation_columns::add_reading_list_columns` adds when missing.
     include_str!("reading_lists.sql"),
 ];
