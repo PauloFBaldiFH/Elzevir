@@ -648,6 +648,7 @@ use std::sync::{Arc, RwLock};
 use askama::Template;
 use elzevir_domain::discovery::Discovery;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
@@ -702,6 +703,32 @@ pub struct PortalOffers {
     pub renewals: bool,
     /// Whether they place holds there (item 23d of the same).
     pub holds: bool,
+    /// What they type to sign in (item 5a of the same).
+    pub sign_in_with: SignInWith,
+}
+
+impl PortalOffers {
+    /// The key of the text that names the field of the sign-in.
+    #[must_use]
+    pub const fn sign_in_field(&self) -> &'static str {
+        match self.sign_in_with {
+            SignInWith::CardNumber => "opac-login-card",
+            SignInWith::CardNumberOrEmail => "opac-login-card-or-email",
+            SignInWith::CardNumberOrIdNumber => "opac-login-card-or-id-number",
+            SignInWith::Any => "opac-login-any",
+        }
+    }
+
+    /// The key of the text that refuses a sign-in.
+    #[must_use]
+    pub const fn sign_in_refused(&self) -> &'static str {
+        match self.sign_in_with {
+            SignInWith::CardNumber => "opac-login-invalid",
+            SignInWith::CardNumberOrEmail => "opac-login-invalid-email",
+            SignInWith::CardNumberOrIdNumber => "opac-login-invalid-id-number",
+            SignInWith::Any => "opac-login-invalid-any",
+        }
+    }
 }
 
 impl Default for PortalOffers {
@@ -712,6 +739,7 @@ impl Default for PortalOffers {
             accounts: true,
             renewals: true,
             holds: true,
+            sign_in_with: SignInWith::CardNumber,
         }
     }
 }

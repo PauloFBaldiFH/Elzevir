@@ -30,7 +30,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::OpacRow;
+use elzevir_domain::opac_policy::{OpacRow, SignInWith};
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -129,7 +129,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
             "SELECT patron_details, approve_details, password_change, maintenance, row_version,
-                    public_catalog, patron_accounts, renewals, hold_requests
+                    public_catalog, patron_accounts, renewals, hold_requests,
+                    sign_in_with
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -143,6 +144,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     patron_accounts: flag(row, 6)?,
                     renewals: flag(row, 7)?,
                     hold_requests: flag(row, 8)?,
+                    sign_in_with: named(row, 9, SignInWith::from_name)?,
                 })
             },
         )

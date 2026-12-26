@@ -770,6 +770,9 @@ opac-no-accounts-title = Aqui não há contas
 opac-no-accounts-text = Esta biblioteca não oferece contas de leitores pela internet. Para ver seus empréstimos, renovar ou reservar, fale com a biblioteca.
 opac-no-accounts-closed = O catálogo desta biblioteca não está aberto ao público, e ela não oferece contas de leitores pela internet. Fale com a biblioteca.
 opac-login-card = Número do cartão
+opac-login-card-or-email = Número do cartão ou e-mail
+opac-login-card-or-id-number = Número do cartão ou CPF
+opac-login-any = Número do cartão, e-mail ou CPF
 opac-login-password = Digite sua senha
 opac-login-submit = Entrar
 opac-login-soon = O acesso do leitor chega em breve.
@@ -1637,6 +1640,12 @@ choice-approve-details = As mudanças que o leitor faz nos próprios dados valem
 choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+choice-sign-in-with = O que o leitor digita para entrar no OPAC?
+choice-sign-in-with-search = opac, portal, conta, entrar, login, e-mail, CPF, número do cartão, OPACLoginLabelTextContent
+choice-sign-in-with-cardnumber = O número do cartão
+choice-sign-in-with-cardnumber_or_email = O número do cartão ou o e-mail
+choice-sign-in-with-cardnumber_or_id_number = O número do cartão ou o CPF
+choice-sign-in-with-any = O número do cartão, o e-mail ou o CPF
 choice-opac-renewals = Os leitores renovam os empréstimos pelo OPAC?
 choice-opac-renewals-search = opac, portal, conta, renovar, renovação, empréstimo, pela internet, balcão, OpacRenewalAllowed
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
@@ -2071,6 +2080,18 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] Um leitor tem senha e passaria a reservar só no balcão.
    *[other] { $patrons } leitores têm senha e passariam a reservar só no balcão.
 } As reservas já feitas ficam, e os leitores continuam a vê-las e a cancelá-las.
+choice-preview-sign-in-email = { $own ->
+    [one] Um leitor tem um e-mail só dele e poderia entrar com ele.
+   *[other] { $own } leitores têm um e-mail só deles e poderiam entrar com ele.
+} { $shared ->
+    [0] Nenhum leitor divide o e-mail com outro.
+    [one] Um leitor só tem um e-mail que outros também têm, e continua com o número do cartão.
+   *[other] { $shared } leitores só têm um e-mail que outros também têm, e continuam com o número do cartão.
+}
+choice-preview-sign-in-id-number = { $patrons ->
+    [one] Um leitor tem CPF no cadastro e poderia entrar com ele.
+   *[other] { $patrons } leitores têm CPF no cadastro e poderiam entrar com ele.
+}
 choice-preview-catalog-closes = { $patrons ->
     [one] Um leitor tem senha e continuaria a ver o catálogo depois de entrar.
    *[other] { $patrons } leitores têm senha e continuariam a ver o catálogo depois de entrar.
@@ -5652,6 +5673,9 @@ opac-signed-in-hint = Você entrou na sua conta de leitor.
 opac-my-account = Minha conta
 opac-sign-out = Sair
 opac-login-invalid = Número do cartão ou senha incorretos.
+opac-login-invalid-email = Número do cartão, e-mail ou senha incorretos. Depois de várias tentativas, espere 15 minutos.
+opac-login-invalid-id-number = Número do cartão, CPF ou senha incorretos. Depois de várias tentativas, espere 15 minutos.
+opac-login-invalid-any = Número do cartão, e-mail, CPF ou senha incorretos. Depois de várias tentativas, espere 15 minutos.
 opac-login-locked = Muitas tentativas; tente de novo mais tarde.
 opac-login-unavailable = A entrada está indisponível agora; tente de novo em instantes.
 opac-password-forgot = Esqueceu a senha?
