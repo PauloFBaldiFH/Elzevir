@@ -339,6 +339,7 @@
     { "route": "/equipe/acervo/instancia/{id}/capas", "hub": "catalog", "kind": "record", "access": "covers::keeps_covers", "name": "covers-title" },
     { "route": "/equipe/acervo/instancia/{id}/capas/procurar", "hub": "catalog", "kind": "operation", "access": "cover_choices::looks_for_covers", "name": "covers-look-title" },
     { "route": "/equipe/acervo/instancia/{id}/assuntos-por-foto", "hub": "catalog", "kind": "operation", "access": "capture_station::suggests_subjects", "name": "photo-subjects-title" },
+    { "route": "/equipe/acervo/instancia/{id}/apontar-erro", "hub": "catalog", "kind": "operation", "access": "staff_bar::any_staff", "name": "record-report-title" },
     { "route": "/equipe/acervo/instancia/{instance}/deposito", "hub": "repository", "kind": "operation", "access": "staff_bar::repository_staff", "name": "desk-title" },
     { "route": "/equipe/repositorio/{deposit}", "hub": "repository", "kind": "record", "access": "staff_bar::repository_staff", "name": "desk-title" }
   ],

@@ -299,7 +299,8 @@ pub use purchase_suggestions::{
     WorklistTab,
 };
 pub use record_reports::{
-    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, WhoReportsView,
+    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, StaffReportPage,
+    WhoReportsView,
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,

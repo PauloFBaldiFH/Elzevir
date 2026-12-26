@@ -355,7 +355,7 @@
       "table": "record_reports",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "note", "reported_at", "solved_at"],
+      "other": ["id", "instance_id", "note", "reported_at", "solved_at", "staff_id", "told"],
       "export": ["record_reports"],
       "movement": {"patron_id": "requests"},
       "anonymize": "unlink"

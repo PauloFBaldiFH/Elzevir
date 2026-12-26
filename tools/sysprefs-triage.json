@@ -675,14 +675,13 @@
       "nota": "Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too."
     },
     "CatalogConcerns": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it."
+      "destino": "fixo",
+      "nota": "Always on: whoever reads the staff catalog may report a mistake to the cataloger (docs/specs/opac/record-reports.md, item 22). It shows to the staff alone, and an empty list asks nothing of anyone."
     },
     "CatalogerEmails": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it."
+      "destino": "config",
+      "campo": "[notices] mistakes_to",
+      "nota": "See docs/specs/opac/record-reports.md, items 25 to 27."
     },
     "CatalogModuleRelink": {
       "destino": "interface",

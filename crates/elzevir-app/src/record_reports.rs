@@ -96,11 +96,29 @@ pub struct NewReport {
     pub at: Timestamp,
 }
 
+/// A report of a staff member (item 22).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StaffReport {
+    /// The record.
+    pub instance: InstanceId,
+    /// What is wrong, checked by [`checked_report`]. Never in the audit log (item 16).
+    #[serde(skip)]
+    pub text: String,
+    /// Who saw it.
+    pub staff: StaffId,
+    /// When.
+    pub at: Timestamp,
+}
+
 /// A write on the reports.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RecordReportCommand {
     /// The public reports a mistake; no staff member acts.
     Report(NewReport),
+    /// A staff member reports a mistake, whatever the choice of who may report.
+    ReportByStaff(StaffReport),
+    /// The cataloger was told by e-mail of the reports up to this one (item 25).
+    Told(ReportId),
     /// A cataloger says that a report is solved, or that it is not.
     Solve {
         /// Which.
@@ -120,6 +138,8 @@ impl RecordReportCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Report(_) => "catalog.report_record",
+            Self::ReportByStaff(_) => "catalog.staff_report_record",
+            Self::Told(_) => "catalog.record_reports_told",
             Self::Solve { solved: true, .. } => "catalog.solve_record_report",
             Self::Solve { solved: false, .. } => "catalog.reopen_record_report",
             Self::MigrateKoha(_) => "catalog.migrate_koha_concerns",
@@ -214,6 +234,8 @@ pub struct RecordReport {
     pub text: String,
     /// The patron, when they wanted the library to know.
     pub patron: Option<PatronId>,
+    /// The name of the staff member who saw it, when it was not the public.
+    pub staff: Option<String>,
     /// When it was sent.
     pub at: Timestamp,
     /// When it was solved; `None` while it waits.
@@ -229,6 +251,20 @@ pub struct ReportsPage {
     pub total: u64,
     /// The page shown, from 1.
     pub page: usize,
+}
+
+/// Titles in the message to the cataloger; the rest are counted (item 25).
+pub const MOST_TOLD: usize = 20;
+
+/// The reports the cataloger was not told of yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Untold {
+    /// How many.
+    pub count: u64,
+    /// The titles of the first [`MOST_TOLD`] records, each once.
+    pub titles: Vec<String>,
+    /// The last of them, for [`RecordReportCommand::Told`].
+    pub last: ReportId,
 }
 
 /// Why the reports were not read or written.
@@ -262,6 +298,12 @@ pub trait RecordReports: Send + Sync {
     /// # Errors
     /// A [`ReportRefusal`], or when storage fails.
     fn report(&self, report: NewReport) -> Result<(), RecordReportError>;
+
+    /// Saves a report of a staff member (item 22).
+    ///
+    /// # Errors
+    /// A [`ReportRefusal`], or when storage fails.
+    fn report_by_staff(&self, report: StaffReport) -> Result<(), RecordReportError>;
 
     /// A page of the cataloger's list: the reports that wait or, with `all`, every one kept.
     ///

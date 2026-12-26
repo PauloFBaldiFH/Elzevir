@@ -22,7 +22,7 @@
   {% for row in rows %}
     <tr>
       <td>{% if let Some(href) = row.href %}<a href="{{ href }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</td>
-      <td><span class="loan-note-text">{{ row.text }}</span>{% if row.named %} <small class="muted">{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ t.get("record-reports-named-open") }}</a>{% else %}{{ t.get("record-reports-named") }}{% endif %}</small>{% endif %}</td>
+      <td><span class="loan-note-text">{{ row.text }}</span>{% if let Some(name) = row.staff %} <small class="muted">{{ t.get_with("record-reports-by-staff", "name", name) }}</small>{% endif %}{% if row.named %} <small class="muted">{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ t.get("record-reports-named-open") }}</a>{% else %}{{ t.get("record-reports-named") }}{% endif %}</small>{% endif %}</td>
       <td>{{ row.sent }}{% if let Some(day) = row.solved %} <small class="muted">{{ t.get_with("record-reports-solved-on", "day", day) }}</small>{% endif %}</td>
       <td><form method="post" action="{{ path }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">

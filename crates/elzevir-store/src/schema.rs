@@ -1589,6 +1589,10 @@ const MIGRATIONS: &[&str] = &[
     // 403: the numbers of the receipts (circulation/receipts.md, section 2); the column of the
     // number and the three choices are added when missing.
     include_str!("receipt_numbers.sql"),
+    // 404: who of the staff reported a mistake, and whether the cataloger was told of it
+    // (record-reports.md, items 22 and 25), columns that
+    // `record_reports::add_staff_columns` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1897,6 +1901,8 @@ const PREVIOUS_LOAN_VERSION: i64 = 400;
 const ELSEWHERE_VERSION: i64 = 401;
 /// The migration of the numbers of the receipts.
 const RECEIPT_NUMBERS_VERSION: i64 = 403;
+/// The migration of the mistakes the staff reports (W4-11).
+const STAFF_REPORTS_VERSION: i64 = 404;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2357,6 +2363,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
         FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
         ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
+        STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {

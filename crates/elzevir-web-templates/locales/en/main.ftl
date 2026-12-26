@@ -1658,8 +1658,9 @@ history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-mistake-reported = The public reported a mistake
-history-report-solved = A mistake reported by the public was marked as solved
-history-report-reopened = A mistake reported by the public was reopened
+history-mistake-reported-by-staff = The staff reported a mistake
+history-report-solved = A mistake reported was marked as solved
+history-report-reopened = A mistake reported was reopened
 history-cataloging-finished = Cataloging said to be done
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
@@ -13622,7 +13623,7 @@ opac-report-error-short = Nothing was sent: write at least { $least } characters
 opac-report-error-long = Nothing was sent: the text is longer than { $most } characters. Shorten it and send again.
 opac-report-error-record-full = Nothing was sent: several people already reported mistakes in this record, and the library has yet to check them. Thank you for telling us.
 opac-report-error-too-many = Nothing was sent: too many messages are waiting for the library. Try again in a few days, or tell someone at the desk.
-record-reports-title = Mistakes reported by the public
+record-reports-title = Mistakes reported in records
 record-reports-intro = What visitors and patrons said is wrong in a record, the oldest first. Open the record, correct what has to be corrected, and mark the line as solved. A solved line is deleted after 180 days.
 record-reports-off = Nobody can report a mistake now: the choice is off.
 record-reports-choice = Change who can report
@@ -13653,6 +13654,19 @@ record-reports-solved-done = Marked as solved.
 record-reports-reopened-done = It waits on the list again.
 record-reports-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you, or the record was deleted.
 record-reports-pages = Pages of the mistakes reported
+record-reports-by-staff = Reported by { $name }, of the staff.
+record-report-title = Report a mistake
+record-report-intro = Say what is wrong. Whoever catalogs finds it on the list of mistakes, with your name.
+record-report-sent = Sent to whoever catalogs.
+record-reports-mail-subject = { $count ->
+    [one] 1 mistake reported in the catalog
+   *[other] { $count } mistakes reported in the catalog
+}
+record-reports-mail-body = { $count ->
+    [one] 1 mistake was reported since the last message, in this title:
+   *[other] { $count } mistakes were reported since the last message, in these titles:
+}
+record-reports-mail-where = What each person wrote is in Elzevir, under Catalog > Mistakes reported in records.
 choice-record-reports = Who can report a mistake in a record of the OPAC?
 choice-record-reports-search = opac, portal, mistake, error, wrong, report, correction, record, concern, OpacCatalogConcerns
 record-reports-option-nobody = Nobody: the OPAC does not offer it

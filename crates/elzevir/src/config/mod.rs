@@ -400,6 +400,9 @@ struct Notices {
     /// Who is told of the Items that passed from an expired hold to the next one; the branch
     /// that has them when absent (holds.md, item 18b.6; Koha: `ExpireReservesAutoFillEmail`).
     passed_on_report_to: Option<String>,
+    /// Who is told of the mistakes reported in the records; nobody when absent
+    /// (docs/specs/opac/record-reports.md, item 25; Koha: `CatalogerEmails`).
+    mistakes_to: Option<String>,
     /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
     telegram: Option<Telegram>,
     /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
@@ -545,6 +548,16 @@ impl Notices {
         let (reply_to, return_path, overdue_report_to, notice_copy_to, passed_on_report_to) = self
             .addresses()
             .map_err(|e| format!("{}: notices: {e}", path.display()))?;
+        let mistakes_to = (self.mistakes_to.as_deref())
+            .map(|text| {
+                text.parse().map_err(|_| {
+                    format!(
+                        "{}: notices: mistakes_to is not a list of e-mail addresses: {text}",
+                        path.display()
+                    )
+                })
+            })
+            .transpose()?;
         let mail = match &self.email {
             Some(section) => Some(MailSettings {
                 reply_to,
@@ -552,6 +565,7 @@ impl Notices {
                 overdue_report_to,
                 notice_copy_to,
                 passed_on_report_to,
+                mistakes_to,
                 ..section
                     .settings()
                     .map_err(|e| format!("{}: notices.email: {e}", path.display()))?
@@ -674,6 +688,7 @@ impl Email {
             overdue_report_to: None,
             notice_copy_to: None,
             passed_on_report_to: None,
+            mistakes_to: None,
         })
     }
 }
@@ -1500,7 +1515,8 @@ mod tests {
                          email_return_path = \"devolvidos@example.org\"\n\
                          overdue_report_to = \"avisos@example.org\"\n\
                          notice_copy_to = \"copias@example.org\"\n\
-                         passed_on_report_to = \"reservas@example.org\"\n";
+                         passed_on_report_to = \"reservas@example.org\"\n\
+                         mistakes_to = \"cat@example.org, acervo@example.org\"\n";
         // The switch from Koha writes them before there is a mail server.
         assert!(read(addresses).unwrap().is_none());
         let server = "[notices.email]\nfrom = \"b@example.org\"\nhost = \"h\"\n";
@@ -1525,16 +1541,21 @@ mod tests {
             mail.passed_on_report_to.unwrap().to_string(),
             "reservas@example.org"
         );
+        assert_eq!(
+            mail.mistakes_to.unwrap().to_string(),
+            "cat@example.org, acervo@example.org"
+        );
         let plain = read(server).unwrap().unwrap();
         assert!(plain.reply_to.is_none() && plain.return_path.is_none());
         assert!(plain.overdue_report_to.is_none() && plain.notice_copy_to.is_none());
-        assert!(plain.passed_on_report_to.is_none());
+        assert!(plain.passed_on_report_to.is_none() && plain.mistakes_to.is_none());
         for name in [
             "email_reply_to",
             "email_return_path",
             "overdue_report_to",
             "notice_copy_to",
             "passed_on_report_to",
+            "mistakes_to",
         ] {
             let refused = read(&format!("[notices]\n{name} = \"nobody\"\n")).unwrap_err();
             assert!(refused.contains(&format!("notices: {name}")), "{refused}");

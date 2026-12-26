@@ -10251,8 +10251,9 @@ history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
 history-mistake-reported = O público apontou um erro
-history-report-solved = Um erro apontado pelo público foi marcado como resolvido
-history-report-reopened = Um erro apontado pelo público foi reaberto
+history-mistake-reported-by-staff = A equipe apontou um erro
+history-report-solved = Um erro apontado foi marcado como resolvido
+history-report-reopened = Um erro apontado foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
@@ -13623,7 +13624,7 @@ opac-report-error-short = Nada foi enviado: escreva pelo menos { $least } caract
 opac-report-error-long = Nada foi enviado: o texto passa de { $most } caracteres. Encurte e envie de novo.
 opac-report-error-record-full = Nada foi enviado: várias pessoas já apontaram erros neste registro, e a biblioteca ainda vai conferir. Obrigado por avisar.
 opac-report-error-too-many = Nada foi enviado: há mensagens demais esperando a biblioteca. Tente de novo em alguns dias, ou avise no balcão.
-record-reports-title = Erros apontados pelo público
+record-reports-title = Erros apontados em registros
 record-reports-intro = O que visitantes e leitores disseram que está errado em um registro, do mais antigo ao mais novo. Abra o registro, corrija o que for preciso e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
 record-reports-off = Ninguém pode apontar um erro agora: a escolha está desligada.
 record-reports-choice = Mudar quem pode apontar
@@ -13654,6 +13655,19 @@ record-reports-solved-done = Marcado como resolvido.
 record-reports-reopened-done = Voltou a esperar na lista.
 record-reports-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes, ou o registro foi apagado.
 record-reports-pages = Páginas dos erros apontados
+record-reports-by-staff = Apontado por { $name }, da equipe.
+record-report-title = Apontar um erro
+record-report-intro = Diga o que está errado. Quem cataloga encontra na lista de erros apontados, com o seu nome.
+record-report-sent = Enviado para quem cataloga.
+record-reports-mail-subject = { $count ->
+    [one] 1 erro apontado no catálogo
+   *[other] { $count } erros apontados no catálogo
+}
+record-reports-mail-body = { $count ->
+    [one] 1 erro foi apontado desde a última mensagem, neste título:
+   *[other] { $count } erros foram apontados desde a última mensagem, nestes títulos:
+}
+record-reports-mail-where = O que cada pessoa escreveu está no Elzevir, em Catálogo > Erros apontados em registros.
 choice-record-reports = Quem pode apontar um erro em um registro do OPAC?
 choice-record-reports-search = opac, portal, erro, errado, apontar, correção, registro, mensagem, OpacCatalogConcerns
 record-reports-option-nobody = Ninguém: o OPAC não oferece

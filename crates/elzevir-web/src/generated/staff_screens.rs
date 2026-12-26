@@ -3458,6 +3458,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::capture_station::suggests_subjects,
     },
     Screen {
+        route: "/equipe/acervo/instancia/{id}/apontar-erro",
+        name_key: "record-report-title",
+        hub: "catalog",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
         route: "/equipe/acervo/instancia/{instance}/deposito",
         name_key: "desk-title",
         hub: "repository",

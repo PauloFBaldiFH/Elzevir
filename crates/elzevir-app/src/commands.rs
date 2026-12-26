@@ -668,6 +668,8 @@ pub enum WriteOutput {
     MissedSearchesKept,
     /// A report of a mistake in this record was kept, solved or reopened.
     RecordReported(elzevir_domain::catalog::InstanceId),
+    /// The cataloger was told of the reports.
+    RecordReportsTold,
     /// Koha's catalog concerns were kept as reports.
     RecordReportsMigrated(crate::koha_migration::KohaTicketsMigrated),
     /// An appearance command succeeded.
@@ -1529,15 +1531,10 @@ impl WriteCommand {
             Self::Vendors(_) => Permission::Vendors,
             // Koha has none: a gift there is an order (gifts.md, item 13).
             Self::Donors(_) | Self::Gifts(_) => Permission::Gifts,
-            // Koha: `acquisition.group_manage`, to close into a new group too (orders.md,
-            // item 9).
-            Self::BasketGroups(_) | Self::Baskets(BasketCommand::Close { group: true, .. }) => {
-                Permission::BasketGroups
-            }
-            // Koha: `acquisition.delete_baskets` (orders.md, item 7).
-            Self::Baskets(BasketCommand::Delete(_)) => Permission::DeleteBaskets,
+            Self::BasketGroups(_) => Permission::BasketGroups,
+            Self::Baskets(command) => basket_permission(command),
             // Koha: `acquisition.order_manage` (orders.md, item 4).
-            Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
+            Self::OrderLines(_) => Permission::Orders,
             Self::Invoices(command) => invoice_permission(command),
             Self::PurchaseFiles(command) => command.permission(),
             Self::PurchaseFields(command) => command.permission(),
@@ -1559,6 +1556,10 @@ impl WriteCommand {
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
+            // Whoever reads the catalog may say what is wrong in it (record-reports.md, item 22).
+            Self::RecordReports(RecordReportCommand::ReportByStaff(_)) => {
+                Permission::StaffInterface
+            }
             Self::Staff(command) => staff_permission(command),
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
             // cataloguing work (staff-profiles.md, item 43d).
@@ -2161,6 +2162,18 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         | CatalogCommand::UndoMerge(_)
         | CatalogCommand::TellApart(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
+    }
+}
+
+/// The permission a command on baskets needs.
+const fn basket_permission(command: &BasketCommand) -> Permission {
+    match command {
+        // Koha: `acquisition.group_manage`, to close into a new group too (orders.md, item 9).
+        BasketCommand::Close { group: true, .. } => Permission::BasketGroups,
+        // Koha: `acquisition.delete_baskets` (orders.md, item 7).
+        BasketCommand::Delete(_) => Permission::DeleteBaskets,
+        // Koha: `acquisition.order_manage` (orders.md, item 4).
+        _ => Permission::Orders,
     }
 }
 
