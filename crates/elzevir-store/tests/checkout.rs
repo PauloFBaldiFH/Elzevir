@@ -1409,7 +1409,7 @@ fn holds_queue_up_per_record_and_close_up_when_one_is_cancelled() {
         ),
         "- CANCELLED 2026-11-21T09:00:00-03:00[America/Sao_Paulo]"
     );
-    let holds = library.store.holds(bia).unwrap();
+    let holds = library.store.holds(bia, date(2026, 11, 20)).unwrap();
     assert_eq!(
         (holds.len(), holds[0].barcode.as_deref(), holds[0].priority),
         (1, Some("0002"), 1)
@@ -1503,7 +1503,10 @@ fn a_hold_cancelled_with_a_reason_keeps_its_name_in_the_history() {
             CirculationRefusal::Hold(HoldRefused::UnknownReason)
         )))
     ));
-    assert_eq!(library.store.holds(ana).unwrap().len(), 1);
+    assert_eq!(
+        library.store.holds(ana, date(2026, 11, 20)).unwrap().len(),
+        1
+    );
     cancel(second, None).unwrap();
     assert_eq!(
         change_reason(&library, ReasonChange::Remove { id: missing }),
@@ -1665,7 +1668,7 @@ fn a_hold_waiting_elsewhere_goes_back_to_the_queue_and_its_item_in_transit() {
             .waiting_holds,
         2
     );
-    let shown = library.store.holds(bia).unwrap();
+    let shown = library.store.holds(bia, date(2026, 11, 20)).unwrap();
     assert_eq!(
         (shown[0].found, shown[0].expires_on),
         (Some(Found::Waiting), Some(date(2026, 11, 25)))
@@ -1884,7 +1887,7 @@ fn a_hold_suspended_until_a_day_comes_back_on_that_day() {
     .unwrap();
     assert_eq!(suspensions(&library), "S2026-11-25 -");
     assert_eq!(
-        LoanDesk::holds(&library.store, bia).unwrap()[0].suspended,
+        LoanDesk::holds(&library.store, bia, date(2026, 11, 20)).unwrap()[0].suspended,
         Some(Suspension::Until(date(2026, 11, 25)))
     );
     let resume = |at: &str| match submit(
@@ -2187,7 +2190,10 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
             .lend(barcode, "2026-11-19T10:00:00-03:00", false)
             .unwrap();
     }
-    let loans = library.store.loans(library.patron, None).unwrap();
+    let loans = library
+        .store
+        .loans(library.patron, None, date(2026, 11, 20))
+        .unwrap();
     assert_eq!(
         loans
             .iter()
@@ -2210,7 +2216,11 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     );
     assert_eq!(library.renew("0001", at, true).unwrap().renewals, 1);
     assert_eq!(
-        library.store.loans(library.patron, None).unwrap()[0].renewals_left,
+        library
+            .store
+            .loans(library.patron, None, date(2026, 11, 20))
+            .unwrap()[0]
+            .renewals_left,
         2
     );
     // The late return suspended Ana: the OPAC sends her to the desk.
@@ -2252,7 +2262,10 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         library.renew("0001", at, true),
         Err(RenewRefusal::Refused(RenewalRefusal::OnHold))
     );
-    let loans = library.store.loans(library.patron, None).unwrap();
+    let loans = library
+        .store
+        .loans(library.patron, None, date(2026, 11, 20))
+        .unwrap();
     assert_eq!(held(), [loans[0].item]);
     // The patron is not logged as a staff member.
     assert_eq!(

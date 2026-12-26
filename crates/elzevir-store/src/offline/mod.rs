@@ -334,7 +334,8 @@ fn checkout(
     (mut waits, policy): (Vec<WaitReason>, &CirculationPolicy),
 ) -> Result<Verdict, Failed> {
     let connection = tx.connection();
-    let item = crate::loans::find_item(connection, &asked.barcode).map_err(storage)?;
+    let day = asked.moment.date();
+    let item = crate::loans::find_item(connection, &asked.barcode, day).map_err(storage)?;
     if patron.is_none() {
         waits.push(WaitReason::UnknownCard);
     }
@@ -422,7 +423,9 @@ fn take_back(
     asked: &ApplyLine,
     (mut waits, policy): (Vec<WaitReason>, &CirculationPolicy),
 ) -> Result<Verdict, Failed> {
-    let Some(item) = crate::loans::find_item(connection, &asked.barcode).map_err(storage)? else {
+    let day = asked.moment.date();
+    let Some(item) = crate::loans::find_item(connection, &asked.barcode, day).map_err(storage)?
+    else {
         waits.push(WaitReason::UnknownBarcode);
         return Ok(Verdict::Waits(waits));
     };

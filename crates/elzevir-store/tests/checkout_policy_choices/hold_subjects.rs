@@ -51,6 +51,7 @@ fn a_damaged_item_takes_and_fills_no_hold_when_the_library_chose_so() {
             .store
             .holds_to_pull(
                 PullFilter::opening(date(2026, 11, 20), date(2026, 11, 20)),
+                date(2026, 11, 20),
                 PullOrder::default(),
                 PullPart::Whole,
             )

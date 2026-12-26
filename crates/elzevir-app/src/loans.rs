@@ -680,6 +680,7 @@ pub trait LoanDesk: Send + Sync {
         &self,
         patron: PatronId,
         desk: Option<BranchId>,
+        today: Date,
     ) -> Result<Vec<PatronLoan>, CirculationDeskError>;
 
     /// The same loans with what renewing each one would cost, while it has a renewal left:
@@ -694,7 +695,7 @@ pub trait LoanDesk: Send + Sync {
         desk: Option<BranchId>,
         now: &Zoned,
     ) -> Result<Vec<PatronLoan>, CirculationDeskError> {
-        let mut loans = self.loans(patron, desk)?;
+        let mut loans = self.loans(patron, desk, now.date())?;
         for (item, fee) in self.renewal_fees(patron, desk, now)? {
             for loan in &mut loans {
                 if loan.item == item && loan.renewals_left > 0 {
@@ -832,7 +833,8 @@ pub trait LoanDesk: Send + Sync {
     /// # Errors
     ///
     /// When storage fails.
-    fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
+    fn holds(&self, patron: PatronId, today: Date)
+    -> Result<Vec<PatronHold>, CirculationDeskError>;
 
     /// The branches where the patron may have their own `hold` picked up instead, as the
     /// rules stand on `today` (docs/specs/opac/patron-account.md, item 25b); the refusal
@@ -911,6 +913,7 @@ pub trait LoanDesk: Send + Sync {
     fn holds_to_pull(
         &self,
         filter: crate::holds_to_pull::PullFilter,
+        today: Date,
         order: crate::holds_to_pull::PullOrder,
         part: crate::holds_to_pull::PullPart,
     ) -> Result<crate::holds_to_pull::PullPage, CirculationDeskError>;

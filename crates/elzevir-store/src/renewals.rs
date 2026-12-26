@@ -31,6 +31,7 @@ use crate::accounts::close_overdue;
 use crate::accounts::owed;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::{hold_for_checkout, other_copies_fill_queue};
 use crate::loans::{USE_DAYS_MODE, find_patron};
@@ -101,6 +102,7 @@ impl Loan {
 fn find_loan(
     connection: &Connection,
     barcode: &str,
+    today: Date,
 ) -> rusqlite::Result<Result<Loan, RenewRefusal>> {
     let Some(item) = connection
         .query_row(
@@ -112,11 +114,11 @@ fn find_loan(
     else {
         return Ok(Err(RenewRefusal::UnknownBarcode));
     };
-    Ok(loan_of_item(connection, item)?.ok_or(RenewRefusal::NotOnLoan))
+    Ok(loan_of_item(connection, item, today)?.ok_or(RenewRefusal::NotOnLoan))
 }
 
-/// The loan of the Item, if it is on loan.
-fn loan_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan>> {
+/// The loan of the Item, if it is on loan, with the policy it is lent by on `today`.
+fn loan_of_item(connection: &Connection, item: i64, today: Date) -> rusqlite::Result<Option<Loan>> {
     connection
         .query_row(
             "SELECT l.id, l.patron_id, l.due, l.renewals, l.on_site, i.policy_id, i.id,
@@ -133,7 +135,7 @@ fn loan_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<L
                     due: zoned(&row.get::<_, String>(2)?, 2)?,
                     renewals: row.get(3)?,
                     on_site: row.get(4)?,
-                    policy: PolicyId(row.get(5)?),
+                    policy: current_policy(connection, ItemId(item), PolicyId(row.get(5)?), today)?,
                     item: ItemId(row.get(6)?),
                     instance: row.get(7)?,
                     issued_at: zoned(&row.get::<_, String>(8)?, 8)?,
@@ -246,7 +248,7 @@ pub(crate) fn held_by_others(
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut held = Vec::new();
     for item in items {
-        if let Some(loan) = loan_of_item(connection, item)?
+        if let Some(loan) = loan_of_item(connection, item, now.date())?
             && on_hold(connection, rules, &loan, (now, policy))?
         {
             held.push(ItemId(item));
@@ -278,7 +280,7 @@ fn facts<'a>(
             owed(connection, loan.patron)?,
         ),
         on_hold: on_hold(connection, rules, loan, (now, policy))?,
-        left_out: crate::no_renewal::stops(connection, loan.item.0)?,
+        left_out: crate::no_renewal::stops(connection, loan.item, now.date())?,
         now: now.clone(),
     })
 }
@@ -338,7 +340,7 @@ pub(crate) fn staff_renewal(
     (item, desk): (i64, Option<BranchId>),
     (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<Result<(), RenewalRefusal>>> {
-    let Some(loan) = loan_of_item(connection, item)? else {
+    let Some(loan) = loan_of_item(connection, item, now.date())? else {
         return Ok(None);
     };
     let Some((category, _)) = find_patron(connection, loan.patron)? else {
@@ -362,7 +364,7 @@ pub(crate) fn renew(
     check_exception(connection, request, actor)?;
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(RenewRefusal::UnknownBarcode))?;
-    let loan = find_loan(connection, barcode)
+    let loan = find_loan(connection, barcode, request.at.date())
         .map_err(storage)?
         .map_err(refused)?;
     let shown = request.as_shown.as_ref();
@@ -528,7 +530,7 @@ pub(crate) fn renew_paid(
     let Some((item, barcode, title, desk)) = item else {
         return Ok(None);
     };
-    let Some(loan) = loan_of_item(connection, item.0)? else {
+    let Some(loan) = loan_of_item(connection, item.0, now.date())? else {
         return Ok(None);
     };
     let Some((category, expires)) = find_patron(connection, loan.patron)? else {
@@ -609,7 +611,7 @@ pub(crate) fn fees(
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut fees = Vec::new();
     for item in items {
-        let Some(loan) = loan_of_item(connection, item)? else {
+        let Some(loan) = loan_of_item(connection, item, now.date())? else {
             continue;
         };
         let at = loan.rules_at(category, desk, policy);
@@ -811,7 +813,7 @@ fn auto_renew_loan(
     now: &Zoned,
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<RunResult>> {
-    let Some(loan) = loan_of_item(connection, item)? else {
+    let Some(loan) = loan_of_item(connection, item, now.date())? else {
         return Ok(None);
     };
     let Some((category, expires)) = find_patron(connection, loan.patron)? else {

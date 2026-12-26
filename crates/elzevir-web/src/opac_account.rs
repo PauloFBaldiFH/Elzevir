@@ -63,6 +63,7 @@ struct Relative {
 fn relatives(
     desk: Option<&dyn LoanDesk>,
     shared: &[SharedGuarantee],
+    today: Date,
 ) -> Result<Vec<Relative>, CirculationDeskError> {
     let Some(desk) = desk else {
         return Ok(Vec::new());
@@ -74,7 +75,7 @@ fn relatives(
             Ok(Relative {
                 name: guarantee.name.clone(),
                 loans: if guarantee.view.checkouts {
-                    Some(desk.loans(patron, None)?)
+                    Some(desk.loans(patron, None, today)?)
                 } else {
                     None
                 },
@@ -114,7 +115,7 @@ fn circulation(
         restrictions: desk.restrictions(patron, now.date())?,
         owed: desk.owed(patron)?,
         lines: desk.account(patron)?,
-        holds: desk.holds(patron)?,
+        holds: desk.holds(patron, now.date())?,
     })
 }
 
@@ -152,8 +153,8 @@ fn read_own(
     };
     let circulation = circulation(desk.as_deref(), notes.as_deref(), patron, now)
         .map_err(|error| error.to_string())?;
-    let relatives =
-        relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
+    let relatives = relatives(desk.as_deref(), &account.shared, now.date())
+        .map_err(|error| error.to_string())?;
     // The link waits on the patron's category (suggestions.md, item 5).
     let standing = match suggestions {
         Some(port) => port.standing(patron).map_err(|error| error.to_string())?,

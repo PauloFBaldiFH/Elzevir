@@ -45,7 +45,8 @@ pub(crate) fn run(args: &PullKohaArgs) -> Result<(), String> {
     let data = open_store(&args.data_dir)?;
     let ours = data
         .store
-        .holds_to_pull(filter, PullOrder::Shelf, PullPart::Whole)
+        // The list of Koha is of the day it ends on.
+        .holds_to_pull(filter, filter.last, PullOrder::Shelf, PullPart::Whole)
         .map_err(|e| e.to_string())?
         .rows
         .iter()

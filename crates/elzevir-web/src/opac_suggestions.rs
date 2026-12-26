@@ -161,9 +161,10 @@ fn arrived(
     state: &AppState,
     patron: &PatronIdentity,
     own: Vec<Suggestion>,
+    today: jiff::civil::Date,
 ) -> Result<Vec<(Suggestion, Option<SuggestedRecord>)>, ()> {
     let holds = match &state.loans {
-        Some(desk) => desk.holds(patron.id).map_err(drop)?,
+        Some(desk) => desk.holds(patron.id, today).map_err(drop)?,
         None => Vec::new(),
     };
     own.into_iter()
@@ -184,9 +185,10 @@ async fn list_page(state: &AppState, reader: &Reader, notice: Option<Notice>) ->
     let patron = reader.session.identity.id;
     let worker = state.clone();
     let identity = reader.session.identity.clone();
+    let today = today(state);
     let read = tokio::task::spawn_blocking(move || {
         let own = port.own(patron).map_err(drop)?;
-        arrived(&worker, &identity, own)
+        arrived(&worker, &identity, own, today)
     });
     let Ok(Ok(own)) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();

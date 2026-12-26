@@ -179,7 +179,7 @@ fn read(
             .discharges
             .guarantees_owe(patron)
             .map_err(unavailable)?,
-        holds: desk.loans.holds(patron).map_err(unavailable)?.len(),
+        holds: desk.loans.holds(patron, today).map_err(unavailable)?.len(),
         restrictions: desk
             .loans
             .restrictions(patron, today)
@@ -194,7 +194,7 @@ fn read(
             .requests(patron)
             .map_err(unavailable)?
             .waiting,
-        loans: desk.loans.loans(patron, None).map_err(unavailable)?,
+        loans: desk.loans.loans(patron, None, today).map_err(unavailable)?,
         owed: desk.loans.owed(patron).map_err(unavailable)?,
         warned,
     }))

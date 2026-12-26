@@ -1602,6 +1602,9 @@ const MIGRATIONS: &[&str] = &[
     // 407: the problems the public reports in the pages (page-problems.md); who may report is
     // a column that `page_problems::add_choice` adds when missing.
     include_str!("page_problems.sql"),
+    // 408: the courses, their periods and what each changes about an Item
+    // (circulation/course-reserves.md, section 1).
+    include_str!("course_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

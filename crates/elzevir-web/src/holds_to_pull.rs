@@ -293,7 +293,9 @@ async fn page(
     let part = part(&params.pagina);
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().map_err(|_| ())?;
-        let found = loans.holds_to_pull(filter, order, part).map_err(|_| ())?;
+        let found = loans
+            .holds_to_pull(filter, now, order, part)
+            .map_err(|_| ())?;
         let loss = loans.pull_loss().map_err(|_| ())?;
         Ok::<_, ()>((codes, found, loss))
     })

@@ -727,7 +727,7 @@ fn read_record(
     } else {
         Vec::new()
     };
-    let holds = loans.holds(id).map_err(unavailable)?;
+    let holds = loans.holds(id, day).map_err(unavailable)?;
     let reasons = if holds.is_empty() {
         Vec::new()
     } else {

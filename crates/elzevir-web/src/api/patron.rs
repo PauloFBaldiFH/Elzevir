@@ -496,7 +496,14 @@ pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> 
     } else {
         |hold| hold_json(PatronHold { note: None, ..hold })
     };
-    read_own(&state, &headers, |desk, patron| desk.holds(patron), shape).await
+    let today = now(&state).date();
+    read_own(
+        &state,
+        &headers,
+        move |desk, patron| desk.holds(patron, today),
+        shape,
+    )
+    .await
 }
 
 /// Body of a hold request.
@@ -762,7 +769,7 @@ pub(crate) async fn renew(
     };
     let at = now(&state);
     let done = tokio::task::spawn_blocking(move || {
-        let loans = desk.loans(patron, None)?;
+        let loans = desk.loans(patron, None, at.date())?;
         let Some(loan) = loans.into_iter().find(|loan| loan.item == item) else {
             return Ok(None);
         };

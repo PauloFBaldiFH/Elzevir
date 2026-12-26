@@ -262,7 +262,7 @@ impl CirculationPending for ElzevirStore {
                                 policy.holds_counted_until(now.date()),
                             )
                         },
-                        &policy,
+                        (now.date(), &policy),
                     )?)
                     .unwrap_or(u64::MAX),
                     overdue: overdue(c, now.timestamp(), branch)?,

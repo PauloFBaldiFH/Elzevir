@@ -826,6 +826,7 @@ pub(crate) fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
         Unfit::LinkMissing(link) => t.get(match link {
             MissingLink::List => "bin-unfit-list",
             MissingLink::LabelBatch => "bin-unfit-label-batch",
+            MissingLink::Course => "bin-unfit-course",
             MissingLink::Suggestion => "bin-unfit-suggestion",
             MissingLink::Issue => "bin-unfit-issue",
             MissingLink::OrderLine => "bin-unfit-order-line",
@@ -931,6 +932,7 @@ mod tests {
             },
             Unfit::LinkMissing(MissingLink::List),
             Unfit::LinkMissing(MissingLink::LabelBatch),
+            Unfit::LinkMissing(MissingLink::Course),
             Unfit::LinkMissing(MissingLink::Suggestion),
             Unfit::LinkMissing(MissingLink::Issue),
             Unfit::LinkMissing(MissingLink::OrderLine),

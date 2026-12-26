@@ -5,10 +5,13 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::koha_migration::{KohaNoRenewal, KohaNoRenewalField};
 use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange, NoRenewalRefusal, checked};
-use elzevir_domain::catalog::{CollectionId, PolicyId, SublocationId};
+use elzevir_domain::catalog::{CollectionId, ItemId, PolicyId, SublocationId};
+use elzevir_domain::course_rule::ItemValues;
 use elzevir_domain::no_renewal::{RenewalItem, left_out};
+use jiff::civil::Date;
 use rusqlite::{Connection, params};
 
+use crate::course_rules::current_values;
 use crate::places::Coded;
 use crate::{CommandFailed, StoreError};
 
@@ -60,19 +63,23 @@ pub(crate) fn read(connection: &Connection) -> rusqlite::Result<Vec<NoRenewal>> 
         .collect()
 }
 
-/// What the Item has that stops its renewal, if anything.
-pub(crate) fn stops(connection: &Connection, item: i64) -> rusqlite::Result<Option<NoRenewal>> {
+/// What the Item has on `today` that stops its renewal, if anything.
+pub(crate) fn stops(
+    connection: &Connection,
+    item: ItemId,
+    today: Date,
+) -> rusqlite::Result<Option<NoRenewal>> {
     let listed = read(connection)?;
     if listed.is_empty() {
         return Ok(None);
     }
-    let item = connection
+    let own = connection
         .prepare_cached(
             "SELECT sublocation_id, collection_id, policy_id, lost, damaged, withdrawn,
                     not_for_loan
              FROM items WHERE id = ?1",
         )?
-        .query_row([item], |row| {
+        .query_row([item.0], |row| {
             Ok(RenewalItem {
                 location: row.get::<_, Option<i64>>(0)?.map(SublocationId),
                 collection: row.get::<_, Option<i64>>(1)?.map(CollectionId),
@@ -83,6 +90,22 @@ pub(crate) fn stops(connection: &Connection, item: i64) -> rusqlite::Result<Opti
                 not_for_loan: row.get(6)?,
             })
         })?;
+    let current = current_values(
+        connection,
+        item,
+        ItemValues {
+            policy: own.policy,
+            location: own.location,
+            collection: own.collection,
+        },
+        today,
+    )?;
+    let item = RenewalItem {
+        policy: current.policy,
+        location: current.location,
+        collection: current.collection,
+        ..own
+    };
     Ok(left_out(&listed, &item))
 }
 

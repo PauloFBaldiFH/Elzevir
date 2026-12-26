@@ -24,7 +24,7 @@ use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::holds::{HoldAside, HoldLevel, HoldRefused, HoldRequest};
+use elzevir_app::holds::{HoldAside, HoldLevel, HoldRefused, HoldRequest, PatronHold};
 use elzevir_app::loans::{CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
 use elzevir_domain::catalog::BranchId;
@@ -33,9 +33,16 @@ use elzevir_domain::hold::{Found, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_store::CommandFailed;
 use jiff::Zoned;
-use jiff::civil::Date;
+use jiff::civil::{Date, date};
 use oracle::{Library, RecordedRules, submit};
 use serde::Deserialize;
+
+/// No course changes the Items of the recording, so any day answers the same.
+const DAY: Date = date(2026, 11, 20);
+
+fn holds_of(library: &Library, patron: PatronId) -> Vec<PatronHold> {
+    library.store.holds(patron, DAY).unwrap()
+}
 
 #[derive(Deserialize)]
 struct Recording {
@@ -221,7 +228,7 @@ fn set_aside_as_the_oracle_did(by_itself: bool) {
             )
             .unwrap();
         }
-        let holds = library.store.holds(library.patron).unwrap();
+        let holds = holds_of(&library, library.patron);
         let hold = holds.iter().find(|hold| hold.id == placed.hold).unwrap();
         assert_eq!(
             (
@@ -295,7 +302,7 @@ fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowe
     };
     Borrowed {
         held_confirm,
-        filled: library.store.holds(library.patron).unwrap().is_empty(),
+        filled: holds_of(library, library.patron).is_empty(),
     }
 }
 
@@ -346,7 +353,7 @@ fn add_holder(library: &Library, branch: BranchId) -> PatronId {
             address: None,
             branch,
             category: library.category,
-            enrolled: jiff::civil::date(2026, 1, 1),
+            enrolled: date(2026, 1, 1),
             expires: None,
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
@@ -443,7 +450,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
         )))
     );
     assert_eq!(refused, recording.refused, "{aside:?}");
-    let holds = library.store.holds(holder).unwrap();
+    let holds = holds_of(&library, holder);
     let hold = holds.iter().find(|hold| hold.id == placed.hold).unwrap();
     assert_eq!(
         (
@@ -457,8 +464,6 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             recording.after.item_set
         )
     );
-    assert_eq!(
-        library.store.loans(library.patron, None).unwrap().len() == 1,
-        recording.after.on_loan
-    );
+    let loans = library.store.loans(library.patron, None, DAY).unwrap();
+    assert_eq!(loans.len() == 1, recording.after.on_loan);
 }
