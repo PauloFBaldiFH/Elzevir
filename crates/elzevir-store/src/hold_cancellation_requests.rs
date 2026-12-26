@@ -10,6 +10,8 @@ use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{Found, HoldId, may_ask_to_cancel};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::rule_branch::HoldRules;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -34,19 +36,26 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 ///
 /// Koha: `opac/opac-modrequest.pl`, `cud-request_cancellation`;
 /// `Koha::Hold::add_cancellation_request`
-pub(crate) fn request(connection: &Connection, request: &HoldCancellationRequest) -> Applied {
+pub(crate) fn request(
+    connection: &Connection,
+    request: &HoldCancellationRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
     let rules = read_rules(connection).map_err(storage)?;
     let giving_up = connection
         .query_row(
             "SELECT h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                    h.item_id
+                    i.home_branch, h.item_id
              FROM holds h
              JOIN patrons p ON p.id = h.patron_id
              LEFT JOIN items i ON i.id = h.item_id
              LEFT JOIN hold_cancellation_requests r ON r.hold_id = h.id
              WHERE h.id = ?1 AND h.patron_id = ?2",
             params![request.hold.0, request.patron.0],
-            |row| giving_up((connection, row), &rules, (0, 5), request.at.date()),
+            |row| {
+                let rules = (&rules[..], policy.hold_rules_of().value);
+                giving_up((connection, row), rules, 0, request.at.date())
+            },
         )
         .optional()
         .map_err(storage)?
@@ -69,28 +78,29 @@ pub(crate) fn request(connection: &Connection, request: &HoldCancellationRequest
     ))
 }
 
-/// What the patron may do to give the hold up, from five columns starting at `first`:
-/// `found`, whether they asked, the patron's branch and category, and the Item's policy,
-/// which a hold with no Item lacks. The column at `item` is the Item's number, for the policy
-/// it is lent by on `today`.
+/// What the patron may do to give the hold up, from seven columns starting at `first`:
+/// `found`, whether they asked, the patron's branch and category, and the Item's policy, home
+/// branch and number, which a hold with no Item lacks. The policy is the one the Item is lent
+/// by on `today`.
 pub(crate) fn giving_up(
     (connection, row): (&Connection, &rusqlite::Row<'_>),
-    rules: &[CirculationRule],
-    (first, item): (usize, usize),
+    (rules, rules_of): (&[CirculationRule], HoldRules),
+    first: usize,
     today: Date,
 ) -> rusqlite::Result<GivingUp> {
     let found: Option<String> = row.get(first)?;
     let branch = row.get(first + 2).map(BranchId)?;
     let category = row.get(first + 3).map(PatronCategoryId)?;
-    let item = row.get::<_, Option<i64>>(item)?.map(ItemId);
     let own = row.get::<_, Option<i64>>(first + 4)?.map(PolicyId);
+    let home = row.get::<_, Option<i64>>(first + 5)?.map(BranchId);
+    let item = row.get::<_, Option<i64>>(first + 6)?.map(ItemId);
     let policy = item
         .zip(own)
         .map(|(item, own)| current_policy(connection, item, own, today))
         .transpose()?;
-    let may_ask = policy.is_some_and(|policy| {
+    let may_ask = policy.zip(home).is_some_and(|(policy, home)| {
         let at = RuleScopeKey {
-            branch: Some(branch),
+            branch: Some(rules_of.branch(home, branch)),
             category: Some(category),
             policy: Some(policy),
         };

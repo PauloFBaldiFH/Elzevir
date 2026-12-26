@@ -3082,9 +3082,8 @@
       "nota": "The length is what protects a password, and there is no rule about capital letters and digits, which leads people to predictable ones such as \"Senha123\" (patron-account.md)."
     },
     "ReservesControlBranch": {
-      "destino": "planejada",
-      "item": "R-03",
-      "nota": "The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses."
+      "destino": "escolha",
+      "nota": "`circulation.branches.hold_rules_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/branch-rules.md, item 6), set under Administration."
     },
     "ReservesMaxPickUpDelay": {
       "destino": "regra",

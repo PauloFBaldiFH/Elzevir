@@ -12,7 +12,7 @@ use super::*;
 const RECORDING: &str =
     include_str!("../../../elzevir-domain/tests/data/koha-which-branch-rules-oracle.tsv");
 
-const PLACES: [&str; 5] = ["home", "holding", "patron", "desk", "loan"];
+pub(super) const PLACES: [&str; 5] = ["home", "holding", "patron", "desk", "loan"];
 
 /// Days or renewals of the first branch; each one after has one more.
 const LOAN_DAYS: i64 = 11;
@@ -21,20 +21,20 @@ const RENEWALS: i64 = 31;
 const FINE_CENTS: i64 = 110;
 const SUSPENSION_DAYS: i64 = 41;
 
-const DAY: &str = "2026-11-12T10:00:00-03:00";
+pub(super) const DAY: &str = "2026-11-12T10:00:00-03:00";
 
 fn moment(text: &str) -> Zoned {
     format!("{text}[America/Sao_Paulo]").parse().unwrap()
 }
 
-struct Network {
-    library: Library,
+pub(super) struct Network {
+    pub(super) library: Library,
     branches: Vec<BranchId>,
     database: std::path::PathBuf,
 }
 
 /// The branch whose value is `value`, counted from the first branch's.
-fn whose(value: i64, first: i64) -> &'static str {
+pub(super) fn whose(value: i64, first: i64) -> &'static str {
     (first..)
         .zip(PLACES)
         .find(|(theirs, _)| *theirs == value)
@@ -43,7 +43,7 @@ fn whose(value: i64, first: i64) -> &'static str {
 }
 
 impl Network {
-    fn new(dir: &tempfile::TempDir) -> Self {
+    pub(super) fn new(dir: &tempfile::TempDir) -> Self {
         let library = library(dir);
         for (code, name) in [("B3", "Leitor"), ("B4", "Balcão"), ("B5", "Empréstimo")] {
             submit(
@@ -102,19 +102,19 @@ impl Network {
         network
     }
 
-    fn at(&self, place: &str) -> BranchId {
+    pub(super) fn at(&self, place: &str) -> BranchId {
         let mut places = PLACES.iter().zip(&self.branches);
         *places.find(|(name, _)| **name == place).unwrap().1
     }
 
-    fn write(&self, sql: &str) {
+    pub(super) fn write(&self, sql: &str) {
         rusqlite::Connection::open(&self.database)
             .unwrap()
             .execute_batch(sql)
             .unwrap();
     }
 
-    fn rule(&self, place: &str, rule: &str, value: Option<String>) {
+    pub(super) fn rule(&self, place: &str, rule: &str, value: Option<String>) {
         let branch = (place != "every").then(|| self.at(place));
         submit(
             &self.library.store,
@@ -236,7 +236,7 @@ impl Network {
 }
 
 /// The recorded cases of `question` under the two preferences: what and the answer.
-fn recorded<'a>(question: &str, control: &str) -> Vec<(&'a str, &'a str)> {
+pub(super) fn recorded<'a>(question: &str, control: &str) -> Vec<(&'a str, &'a str)> {
     RECORDING
         .lines()
         .filter_map(|line| line.split_once('\t'))

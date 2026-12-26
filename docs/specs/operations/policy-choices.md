@@ -1227,6 +1227,14 @@
     [which branch supplies the rule](../circulation/branch-rules.md), items 2
     to 5.
 
+96. **Whose rules decide a hold, in the same group** (evolution roadmap item
+    `R-03`, third part). Migration 409 adds a column to
+    `circulation_settings`, empty at first:
+    `circulation.branches.hold_rules_of` (Koha: `ReservesControlBranch`, the
+    patron's branch; the other value is the branch the Item belongs to). It
+    has no key in the file, and is saved by the switch from Koha. Its effect is
+    in [which branch supplies the rule](../circulation/branch-rules.md), item 6.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

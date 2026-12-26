@@ -164,6 +164,7 @@ mod tests {
     use crate::catalog::{ItemId, Money, PolicyId};
     use crate::circulation_rules::RuleScopeKey;
     use crate::patron::PatronCategoryId;
+    use crate::rule_branch::HoldRules;
     use elzevir_data::RuleKind;
 
     /// Koha: `t/db_dependent/Koha/Hold.t`, `can_update_pickup_location_opac() tests`.
@@ -207,6 +208,7 @@ mod tests {
     const PATRON: HoldPatron = HoldPatron {
         expired: false,
         branch: CENTRAL,
+        rules_of: HoldRules::Patron,
         category: PatronCategoryId(1),
         suspended: false,
         balance: Money(0),

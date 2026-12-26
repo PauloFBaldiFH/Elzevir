@@ -1,3 +1,5 @@
+-- Undo migration 409 (whose rules decide a hold).
+ALTER TABLE circulation_settings DROP COLUMN hold_rules_of;
 -- Undo migration 408 (the courses and what they change about an Item).
 DROP TABLE course_item_rules;
 DROP TABLE course_offerings;
