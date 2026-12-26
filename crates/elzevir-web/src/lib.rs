@@ -201,6 +201,7 @@ mod loan_counts;
 mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
+mod loan_simulator;
 mod lone_works;
 mod manual_entry;
 mod missed_days;
@@ -2898,6 +2899,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
         .merge(system_health::routes())
+        .merge(loan_simulator::routes())
         .merge(what_changed::routes())
         .merge(serial_routes())
         .merge(serials::batches::routes())

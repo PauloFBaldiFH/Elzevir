@@ -782,6 +782,21 @@ pub(crate) fn younger_than(
     }))
 }
 
+/// When the loan `circ.checkout` would make is due, writing nothing, or why it would not lend.
+pub(crate) fn would_be_due(
+    connection: &Connection,
+    asked: (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Result<Zoned, CommandFailed<WriteRefusal>> {
+    let checked = checked(connection, asked, policy, None)?;
+    Ok(shorten(
+        checked.due,
+        checked.shortened,
+        asked.0,
+        &mut Vec::new(),
+    ))
+}
+
 /// Stops at the rules that refuse the checkout. When it already happened, at a desk without a
 /// server, a rule stops nothing: `past` takes those it went past
 /// (docs/specs/circulation/offline.md, item 20).
