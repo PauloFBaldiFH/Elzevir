@@ -66,7 +66,7 @@ The proof that the stored kinds decided nothing is the Pass 2 probe `p2_rule_kin
 ### The rule a new library starts with
 
 20. **Why.** Without any rule a loan has the limit of 0 and is due the same day, as in Koha. A library made by `elzevir init` or by the setup screens had no rule, so its first loan asked for a confirmation and was due at once. The installation now writes one starting rule. The meaning of "no rule" in items 3 and 4 does not change, and no value is built into the engine: the starting rule is stored like any other, at branch, category and policy "any", so the staff see it in the overview, change it, and any more specific rule wins over it.
-21. **Values.** The setup writes eight kinds:
+21. **Values.** They are data, in `data/elzevir/library-profiles.json` ([library profiles](../operations/library-profiles.md)). The setup writes eight kinds:
 
     | Kind | School | Any other new library | Koha's onboarding |
     |---|---|---|---|

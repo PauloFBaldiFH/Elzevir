@@ -343,12 +343,13 @@ impl CirculationCommand {
 
     /// The command that writes `rules` in a new library.
     #[must_use]
-    pub fn starting(rules: &StartingRules) -> Self {
+    pub fn starting(rules: StartingRules) -> Self {
         Self::SetStartingRules {
             values: rules
                 .values()
-                .map(|(kind, value)| (kind.koha_name().to_owned(), value))
-                .into(),
+                .iter()
+                .map(|(kind, value)| (kind.koha_name().to_owned(), (*value).to_owned()))
+                .collect(),
         }
     }
 
