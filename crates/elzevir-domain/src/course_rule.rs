@@ -5,7 +5,7 @@
 
 use jiff::civil::Date;
 
-use crate::catalog::PolicyId;
+use crate::catalog::{CollectionId, PolicyId, SublocationId};
 
 /// An offering of a course: the course in one period.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -16,10 +16,10 @@ pub struct OfferingId(pub i64);
 pub struct ItemValues {
     /// Its circulation policy.
     pub policy: PolicyId,
-    /// Its location, by the number of the library's register.
-    pub location: Option<i64>,
-    /// Its collection, by the number of the library's register.
-    pub collection: Option<i64>,
+    /// Its location.
+    pub location: Option<SublocationId>,
+    /// Its collection.
+    pub collection: Option<CollectionId>,
 }
 
 /// What a course changes about an Item. What it leaves out stays the Item's own.
@@ -28,9 +28,9 @@ pub struct CourseChange {
     /// The policy it is lent by.
     pub policy: Option<PolicyId>,
     /// The location it stands in.
-    pub location: Option<i64>,
+    pub location: Option<SublocationId>,
     /// The collection it belongs to.
-    pub collection: Option<i64>,
+    pub collection: Option<CollectionId>,
 }
 
 /// One of the values a course may change.
@@ -54,9 +54,10 @@ impl CourseChange {
     /// The first value that both change and do not say the same about.
     #[must_use]
     pub fn disagrees(&self, other: &Self) -> Option<ChangedValue> {
-        let differ =
-            |a: Option<i64>, b: Option<i64>| matches!((a, b), (Some(a), Some(b)) if a != b);
-        if differ(self.policy.map(|own| own.0), other.policy.map(|own| own.0)) {
+        fn differ<T: PartialEq>(one: Option<T>, other: Option<T>) -> bool {
+            matches!((one, other), (Some(one), Some(other)) if one != other)
+        }
+        if differ(self.policy, other.policy) {
             Some(ChangedValue::Policy)
         } else if differ(self.location, other.location) {
             Some(ChangedValue::Location)
@@ -197,7 +198,7 @@ mod tests {
 
     const OWN: ItemValues = ItemValues {
         policy: PolicyId(1),
-        location: Some(10),
+        location: Some(SublocationId(10)),
         collection: None,
     };
 
@@ -226,7 +227,10 @@ mod tests {
         assert_eq!(policy(date(2026, 7, 12)), PolicyId(2));
         assert_eq!(policy(date(2026, 7, 13)), PolicyId(1));
         // What the course does not name is the Item's own.
-        assert_eq!(in_force(OWN, &rules, term.0).location, Some(10));
+        assert_eq!(
+            in_force(OWN, &rules, term.0).location,
+            Some(SublocationId(10))
+        );
     }
 
     #[test]
@@ -246,7 +250,7 @@ mod tests {
         let first = rule(1, (date(2026, 3, 1), Some(date(2026, 7, 12))), short_loan());
         let hours = CourseChange {
             policy: Some(PolicyId(3)),
-            location: Some(20),
+            location: Some(SublocationId(20)),
             ..CourseChange::default()
         };
         let same_day = rule(2, (date(2026, 7, 12), None), hours);
@@ -265,7 +269,7 @@ mod tests {
         );
         // The same policy, and a location only one of them names.
         let shelf = CourseChange {
-            location: Some(20),
+            location: Some(SublocationId(20)),
             ..short_loan()
         };
         let beside = rule(2, (date(2026, 4, 1), None), shelf);
@@ -274,7 +278,7 @@ mod tests {
             in_force(OWN, &[first, beside], date(2026, 5, 1)),
             ItemValues {
                 policy: PolicyId(2),
-                location: Some(20),
+                location: Some(SublocationId(20)),
                 collection: None,
             }
         );
@@ -295,8 +299,8 @@ mod tests {
         let some = || proptest::option::of(1_i64..4);
         (some(), some(), some()).prop_map(|(policy, location, collection)| CourseChange {
             policy: policy.map(PolicyId),
-            location,
-            collection,
+            location: location.map(SublocationId),
+            collection: collection.map(CollectionId),
         })
     }
 

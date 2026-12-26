@@ -3,7 +3,12 @@
 //! recorded on the oracle by `tools/koha-parity/course_reserves.pl`
 //! (docs/specs/circulation/course-reserves.md, section 3).
 
-use elzevir_domain::catalog::PolicyId;
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_domain::catalog::{CollectionId, PolicyId, SublocationId};
 use elzevir_domain::course_rule::{
     CourseChange, CourseDays, CourseRule, ItemValues, OfferingId, in_force,
 };
@@ -40,8 +45,8 @@ fn item(text: &str) -> ItemValues {
     let [policy, collection, location] = values(text);
     ItemValues {
         policy: PolicyId(policy.unwrap()),
-        location,
-        collection,
+        location: location.map(SublocationId),
+        collection: collection.map(CollectionId),
     }
 }
 
@@ -81,8 +86,8 @@ fn the_item_has_in_each_step_the_values_koha_writes_in_it() {
                 days: CourseDays::new(date(2026, 3, 1), last).unwrap(),
                 change: CourseChange {
                     policy: policy.map(PolicyId),
-                    location,
-                    collection,
+                    location: location.map(SublocationId),
+                    collection: collection.map(CollectionId),
                 },
             }]
         };
@@ -91,8 +96,8 @@ fn the_item_has_in_each_step_the_values_koha_writes_in_it() {
             // Koha kept the edit in the Item and hid the course; here the course still says.
             ("edited meanwhile", "the Item is edited") => ItemValues {
                 policy: item("FICTCURT/-/-").policy,
-                location: code("RESERVA"),
-                collection: code("NOVA"),
+                location: code("RESERVA").map(SublocationId),
+                collection: code("NOVA").map(CollectionId),
             },
             // Koha wrote back what it had stored, and the edit was lost.
             ("edited meanwhile", _) => edited,
