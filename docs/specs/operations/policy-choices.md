@@ -28,7 +28,7 @@
    |---|---|
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
-   | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
+   | `exceptions` | The levels (branch, patron category) allowed an exception. Item 109 says which choices have one; `codegen` refuses a level it does not know or one named twice. |
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
    | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled"; for a `boolean`, `true` or `false`, when the preference holds more than a yes or no. |
    | `koha_off` | The option that Koha's `0` stands for, where the preference answers yes or no and Elzevir's choice says more. |
@@ -1363,6 +1363,72 @@
     switch from Koha saves the three, and writes the names of the category
     and of the branches in the file ([patron
     account](../opac/patron-account.md), items 35, 41 and 45).
+109. **Exceptions for a branch or a patron category** (evolution roadmap item
+    `R-03`, fifth part; ADR 0021, item 5). A choice whose registry entry
+    allows it has, beside the value of the library, a value for a branch or
+    for a patron category:
+
+    | Choice | Branch | Patron category |
+    |---|---|---|
+    | `circulation.debt.checkout_debt_limit` | yes | yes |
+    | `circulation.closed_days.fines_calendar` | yes | no |
+    | `circulation.closed_days.charge_fines_on_closed_days` | yes | no |
+    | `circulation.closed_days.suspensions_calendar` | yes | no |
+
+    The first is the limit that Koha keeps in the patron category too (item
+    113). The other three follow the calendar, which already is of each
+    branch. The value in force is the one of the branch, then the one of the
+    category, then the library's, the file's and Koha's default. Two
+    exceptions never add up.
+
+    Example: the library stops at 20.00, the category "Professor" at 50.00
+    and the branch "Infantil" at 0.00. A teacher who owes 30.00 borrows at
+    the main branch and does not borrow at "Infantil".
+
+    Migration 430 adds the table `circulation_exceptions`: the choice, one
+    branch or one category, the value as the column of the choice would keep
+    it, and the version that saved it. A branch or a category with an
+    exception is in use, so it is not deleted before the exception is
+    removed. No exception comes with a new library, and `elzevir.toml` has
+    none.
+110. **Saving and removing.** The section "Exceptions to" of the choice lists
+    them, each with a button that removes it, and has one form: for whom, the
+    value and the reason. The permission and the need of a reason are those of
+    the choice (items 3 and 19). The version read is the one of the choices of
+    circulation: saving an exception raises it, and a screen opened before is
+    refused and shows what is saved now. Refused as well, with nothing
+    changed: a level the choice does not allow, a branch or a category that is
+    no longer there, and the removal of an exception that is gone. The History
+    of the choices keeps each one with the level, the value and the reason.
+111. **Which operation reads which exception.** The branch is the one that
+    supplies the circulation rules of the operation
+    ([which branch supplies the rule](../circulation/branch-rules.md), items
+    2 to 5), and the category is the patron's:
+
+    | Operation | Branch |
+    |---|---|
+    | Checkout, at the desk and at a terminal | The one of the loan being made. |
+    | The patron's situation at the desk and the patron answers of SIP2 | The one an Item of the desk's branch would give, since no Item was read. |
+    | Renewal of the enrolment by the patron | The same, at the branch of the patron. |
+    | Fine, at the return and in the daily run | The one that supplies the fine. |
+    | Suspension at a late return | The one that supplies the suspension. |
+
+    A checkout that first returns the Item somebody else has keeps the two
+    apart: the return follows the branch of the loan it ends. The refusal
+    says "with the exception of branch Infantil", or of the patron category,
+    in place of who saved the choice.
+112. **Preview.** For the debt limit, how many patrons owe more than the limit
+    in force for that level now, and than the one typed: the patrons of the
+    category or, for a branch, all, because any patron may borrow there. The
+    preview of the library's own limit leaves out the patrons of a category
+    with a limit of its own, whom it does not reach.
+113. **Koha's limit by category.** Koha has `categories.noissuescharge`, which
+    wins over the preference, also where the preference is empty or zero. An empty or a zero
+    limit of the category leaves the preference to decide, so in Koha a
+    category cannot be the one that lends with no debt at all; here a limit of
+    0.00 for a category stops at any debt, since only a value on purpose is
+    kept. The 84 cases of `tools/koha-parity/category_debt_limit.pl` are in
+    `crates/elzevir-domain/tests/data/koha-category-debt-limit-oracle.tsv`.
 
 ## 2. Koha origins
 
@@ -1407,7 +1473,7 @@ both values by the recording of item 22
 - a `whole_number` default that is neither empty nor digits;
 - an `option_set` with no word, more than 16, a word twice, or a default
   word it does not list;
-- an exception by level before `R-03`;
+- an exception for a level it does not know, or for the same one twice;
 - an effect without effect that names no roadmap card;
 - a channel named twice, an unknown channel, or no channel;
 - a permission that does not change choices;
@@ -1415,7 +1481,7 @@ both values by the recording of item 22
 
 Unit tests of `elzevir-data` check that every key round-trips through
 `from_key`, that keys are sorted and unique, that every origin's Koha default
-matches, and that no choice allows an exception. Another checks
+matches, and that only the choices of item 109 allow an exception. Another checks
 that a choice names money and patron blocks exactly when a change of it needs a
 reason.
 
@@ -1438,8 +1504,8 @@ None: the registry decides nothing by itself.
 - The Koha test replays of `elzevir-scenarios` keep building their own
   due-date context: they reproduce Koha's tests with the preferences each
   test sets, which is their purpose.
-- Exceptions by level: `R-03`; Koha's per-category `noissuescharge`, which
-  wins over the preference, belongs there too. Patron-block choices:
-  `W1-8c`.
+- Exceptions of the other choices: each enters the table of item 109 when a
+  library needs it. Koha's limit by category comes with the switch in the
+  sixth part of `R-03`. Patron-block choices: `W1-8c`.
 - `[circulation] long_overdue` stays in `elzevir.toml`: it is a schedule of
   thresholds, not one ceiling, and `W1-8b` names only the four ceilings. The other groups: `W2-28`.

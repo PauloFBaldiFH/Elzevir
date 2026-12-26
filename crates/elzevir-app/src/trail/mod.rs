@@ -450,6 +450,18 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The exception of a choice for a branch or a patron category was saved (`Some`) or
+    /// removed (`None`) (policy-choices.md, item 110).
+    Excepted {
+        /// The choice.
+        choice: crate::circulation_settings::ChoiceKey,
+        /// Whom the exception is for.
+        level: crate::circulation_settings::PolicyLevel,
+        /// Its value.
+        value: Option<crate::circulation_settings::ChoiceValue>,
+        /// The reason the change gave, if any (item 23).
+        reason: Option<String>,
+    },
     /// The rules of what the public does not see were saved (docs/specs/catalog/
     /// opac-visibility.md, item 21).
     HidFromPublic {
@@ -1061,13 +1073,25 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
 /// The line of a change of the circulation choices: the choices and values it saved, or
 /// the exception reason it added, renamed or retired.
 fn settings(kind: &str, change: &crate::circulation_settings::CirculationSettingsCommand) -> What {
+    use crate::circulation_settings::CirculationSettingsCommand as C;
+    let excepted = |choice: &crate::circulation_settings::Choice, level, value| What::Excepted {
+        choice: choice.0,
+        level,
+        value,
+        reason: change.reason().map(str::to_owned),
+    };
     match change {
-        crate::circulation_settings::CirculationSettingsCommand::ExceptionReason(reason) => {
-            What::Named {
-                kind: kind.to_owned(),
-                name: reason.name().trim().to_owned(),
-            }
-        }
+        C::ExceptionReason(reason) => What::Named {
+            kind: kind.to_owned(),
+            name: reason.name().trim().to_owned(),
+        },
+        C::SaveException {
+            choice,
+            level,
+            value,
+            ..
+        } => excepted(choice, *level, Some(value.clone())),
+        C::RemoveException { choice, level, .. } => excepted(choice, *level, None),
         _ => What::Chose {
             kind: kind.to_owned(),
             choices: chosen(change),
@@ -1098,7 +1122,7 @@ fn chosen(
             .iter()
             .map(|(Choice(key), value)| (*key, Some(value.clone())))
             .collect(),
-        C::ExceptionReason(_) => Vec::new(),
+        C::SaveException { .. } | C::RemoveException { .. } | C::ExceptionReason(_) => Vec::new(),
     }
 }
 

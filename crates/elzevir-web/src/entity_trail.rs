@@ -25,6 +25,7 @@ use elzevir_app::trail::{
 use elzevir_app::undo::Saved;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::catalog::{AgentId, SubjectId};
+use elzevir_domain::policy::PolicyLevel;
 use elzevir_web_templates::{I18n, StaffEntityTrail, TrailLine};
 
 use crate::patron_trail::TrailQuery;
@@ -948,6 +949,8 @@ struct Read {
     whats: Vec<What>,
     /// The names of the branches the lines name.
     branches: BTreeMap<i64, String>,
+    /// The names of the patron categories the lines name.
+    categories: BTreeMap<i64, String>,
     /// The last renaming of an authority, which can be undone.
     undo: Option<i64>,
     /// The merges into an authority that can be undone.
@@ -983,11 +986,13 @@ async fn history(
             .map(|(entry, earlier)| describe(entry, earlier.as_ref()))
             .collect();
         let branches = branches_named(trail.as_ref(), &read.entries, &whats)?;
+        let categories = categories_named(trail.as_ref(), &whats)?;
         Ok::<_, CatalogReadError>(Read {
             name: trail.name(entity, id)?,
             courses: crate::trail_lines::courses(trail.as_ref(), &whats)?,
             whats,
             branches,
+            categories,
             // Of these entities, only an authority's name goes back (undo.md, item 17).
             undo: saved(entity, id).and_then(|saved| crate::undoing::last_of(&*history, saved)),
             merges: match saved(entity, id) {
@@ -1004,7 +1009,8 @@ async fn history(
     let t = &state.inner.i18n;
     let words = Words::plain(t)
         .naming_branches(read.branches)
-        .naming_courses(read.courses);
+        .naming_courses(read.courses)
+        .naming_categories(read.categories);
     let pages = read.page.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     let lines = read
         .page
@@ -1051,6 +1057,25 @@ async fn history(
     })
 }
 
+/// The names of the patron categories the lines speak of.
+fn categories_named(
+    trail: &dyn TrailReader,
+    whats: &[What],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let mut categories = BTreeMap::new();
+    for what in whats {
+        if let What::Excepted {
+            level: PolicyLevel::Category(category),
+            ..
+        } = what
+            && let Some(name) = trail.name(AuditEntity::PatronCategory, category.0)?
+        {
+            categories.insert(category.0, name);
+        }
+    }
+    Ok(categories)
+}
+
 /// The names of the branches the lines speak of: where each act happened, and those the act
 /// itself is about.
 fn branches_named(
@@ -1067,6 +1092,10 @@ fn branches_named(
             What::Reach {
                 branches: Some(branches),
             } => branches,
+            What::Excepted {
+                level: PolicyLevel::Branch(branch),
+                ..
+            } => std::slice::from_ref(&branch.0),
             _ => &[],
         };
         for branch in named {

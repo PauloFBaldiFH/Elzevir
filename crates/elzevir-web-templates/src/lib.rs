@@ -256,8 +256,9 @@ pub use catalog_settings::{
 };
 pub use category_ages::{CategoryAgesForm, OutsideAgesLine, StaffCategoryAges};
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
-    StaffCirculationChoices, StaffExceptionReasons,
+    ChoiceExceptionShown, ChoiceExceptionsShown, ChoiceGroupShown, ChoiceShown,
+    ExceptionLevelShown, FileValues, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
+    StaffExceptionReasons,
 };
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentLanguage, ContentLanguages,

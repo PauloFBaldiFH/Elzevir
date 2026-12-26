@@ -162,6 +162,8 @@ fn facts(
     let period = crate::patrons::enrolment_of(connection, found.category)
         .map_err(|_| rusqlite::Error::InvalidQuery)?;
     let family = crate::guarantors::family_debt(connection, patron)?;
+    // The patron renews in the portal, which is at the patron's own branch.
+    let policy = &crate::policy_exceptions::for_patron(connection, policy, patron, None)?;
     let own = policy.debt().limit.value.map(|limit| {
         crate::accounts::owed(connection, patron).map(|owed| LimitedDebt { owed, limit })
     });

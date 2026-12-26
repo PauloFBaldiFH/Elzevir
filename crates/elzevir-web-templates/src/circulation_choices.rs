@@ -92,6 +92,50 @@ pub struct ChoiceShown {
     pub last: Option<String>,
     /// The value the undo button posts, `action:value`.
     pub undo: Option<String>,
+    /// Its exceptions for branches and patron categories, when it may have them.
+    pub exceptions: Option<ChoiceExceptionsShown>,
+}
+
+/// The exceptions of a choice and the form that saves one (policy-choices.md, item 109).
+pub struct ChoiceExceptionsShown {
+    /// Which of them wins, as read.
+    pub hint: String,
+    /// The exceptions saved.
+    pub lines: Vec<ChoiceExceptionShown>,
+    /// The branches one may be for; empty when the choice has none for branches.
+    pub branches: Vec<ExceptionLevelShown>,
+    /// The patron categories one may be for; empty when the choice has none for them.
+    pub categories: Vec<ExceptionLevelShown>,
+    /// The value checked, as [`ChoiceShown::picked`].
+    pub picked: &'static str,
+    /// The amount shown in the field.
+    pub amount: String,
+    /// The reason typed, kept when the page comes back.
+    pub reason: String,
+    /// Whether the form offers a preview.
+    pub previews: bool,
+    /// What saving the exception typed would touch.
+    pub preview: Option<String>,
+}
+
+/// An exception saved.
+pub struct ChoiceExceptionShown {
+    /// The value its button to remove posts.
+    pub code: String,
+    /// Whom it is for, as read.
+    pub level: String,
+    /// Its value, as read.
+    pub value: String,
+}
+
+/// A branch or a patron category the form offers.
+pub struct ExceptionLevelShown {
+    /// The value it posts.
+    pub code: String,
+    /// Its name.
+    pub name: String,
+    /// Whether it is the one chosen.
+    pub picked: bool,
 }
 
 /// `GET /equipe/admin/escolhas/motivos`: the reasons the desk offers for an exception

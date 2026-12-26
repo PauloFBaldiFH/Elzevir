@@ -7,9 +7,9 @@
 
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
-    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LoggedChange, Policies,
-    PolicyRows,
+    Choice, ChoiceException, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+    CirculationSettingsError, CirculationSettingsRefusal, CirculationSettingsStore, Impact,
+    LoggedChange, Policies, PolicyLevel, PolicyRows,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
@@ -341,6 +341,26 @@ pub(crate) fn apply(
                 }
             }
         }
+        CirculationSettingsCommand::SaveException {
+            choice,
+            level,
+            value,
+            row_version,
+            ..
+        } => {
+            let kept = Some(stored(*choice, Some(value.clone())));
+            crate::policy_exceptions::change(connection, (*choice, *level), kept, *row_version)?
+                .map_err(refused)?;
+        }
+        CirculationSettingsCommand::RemoveException {
+            choice,
+            level,
+            row_version,
+            ..
+        } => {
+            crate::policy_exceptions::change(connection, (*choice, *level), None, *row_version)?
+                .map_err(refused)?;
+        }
         CirculationSettingsCommand::ExceptionReason(change) => {
             crate::desk_exceptions::change(connection, change)?
                 .map_err(CirculationSettingsRefusal::ExceptionReason)
@@ -437,9 +457,15 @@ fn patrons_over(connection: &Connection, owing: Owing, limit: MoneyLimit) -> rus
                                     GROUP BY patron_id HAVING sum(outstanding) > ?1)"
         }
         Owing::Debits => {
-            "SELECT count(*) FROM (SELECT patron_id FROM account_lines
-                                    WHERE debit_type IS NOT NULL
-                                    GROUP BY patron_id HAVING sum(outstanding) > ?1)"
+            // A category with a limit of its own does not follow this one (item 112).
+            "SELECT count(*) FROM (
+                 SELECT l.patron_id FROM account_lines l JOIN patrons p ON p.id = l.patron_id
+                  WHERE l.debit_type IS NOT NULL
+                    AND p.category_id NOT IN (
+                        SELECT category_id FROM circulation_exceptions
+                         WHERE choice = 'circulation.debt.checkout_debt_limit'
+                           AND category_id IS NOT NULL)
+                  GROUP BY l.patron_id HAVING sum(l.outstanding) > ?1)"
         }
     };
     connection
@@ -762,6 +788,30 @@ impl CirculationSettingsStore for ElzevirStore {
                 .read(|connection| self.other_impact(connection, choice, value, at))
                 .map_err(|e| unavailable(&e)),
         }
+    }
+
+    fn exceptions(&self) -> Result<Vec<ChoiceException>, CirculationSettingsError> {
+        self.readers()
+            .read(crate::policy_exceptions::all)
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn exception_impact(
+        &self,
+        choice: ChoiceKey,
+        level: PolicyLevel,
+        value: ChoiceValue,
+    ) -> Result<Option<Impact>, CirculationSettingsError> {
+        let (ChoiceKey::CheckoutDebtLimit, ChoiceValue::MoneyLimit(after)) = (choice, value) else {
+            return Ok(None);
+        };
+        self.readers()
+            .read(|connection| {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                crate::policy_exceptions::debt_impact(connection, &policy, level, after)
+            })
+            .map(Some)
+            .map_err(|e| unavailable(&e))
     }
 
     fn exception_reasons(

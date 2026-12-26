@@ -104,12 +104,10 @@ pub(crate) async fn bring(
         .map(|(choice, value)| (Choice(choice), value))
         .collect();
     let t = &state.inner.i18n;
-    let refused = |shown, message| {
-        let refusal = Some((StatusCode::UNPROCESSABLE_ENTITY, message));
-        page(&state, &session, shown, None, refusal)
-    };
+    let because = |message| Some((StatusCode::UNPROCESSABLE_ENTITY, message));
     if values.is_empty() {
-        return refused(&shown, t.get("choices-error-nothing-in-file"));
+        let refusal = because(t.get("choices-error-nothing-in-file"));
+        return page(&state, &session, &shown, None, refusal).await;
     }
     let command = CirculationSettingsCommand::TakeFile {
         values,
@@ -128,7 +126,10 @@ pub(crate) async fn bring(
         Err(CirculationSettingsError::Refused(refusal)) => {
             // What is stored now, so the person sees what the other change left.
             match read(&store, None, crate::circulation::now(&state)).await {
-                Ok(shown) => refused(&shown, refusal_text(t, refusal)),
+                Ok(shown) => {
+                    let refusal = because(refusal_text(t, refusal));
+                    page(&state, &session, &shown, None, refusal).await
+                }
                 Err(response) => *response,
             }
         }

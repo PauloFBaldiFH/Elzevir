@@ -2269,6 +2269,29 @@ fn board_routes() -> Router<AppState> {
         .route("/equipe/mural/{id}/remover", post(board::remove_note))
 }
 
+/// The pages of the policy choices (docs/specs/operations/policy-choices.md, items 17 to 21
+/// and 89).
+fn choice_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/admin/escolhas",
+            get(circulation_choices::form).post(circulation_choices::save),
+        )
+        .route(
+            "/equipe/admin/escolhas/do-arquivo",
+            post(circulation_choices::bring),
+        )
+        .route(
+            "/equipe/admin/escolhas/excecao",
+            post(circulation_choices::save_exception),
+        )
+        .route("/equipe/admin/escolhas/matriz", get(block_matrix::matrix))
+        .route(
+            "/equipe/admin/escolhas/motivos",
+            get(exception_reasons::reasons).post(exception_reasons::change),
+        )
+}
+
 /// The appearance page (docs/specs/interface/appearance.md, item 6) and the catalog
 /// settings page (docs/specs/catalog/automatic-barcodes.md, item 17), the library's
 /// settings kept in the database.
@@ -2282,19 +2305,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/lixeira",
             get(bin_period::form).post(bin_period::change),
         )
-        .route(
-            "/equipe/admin/escolhas",
-            get(circulation_choices::form).post(circulation_choices::save),
-        )
-        .route(
-            "/equipe/admin/escolhas/do-arquivo",
-            post(circulation_choices::bring),
-        )
-        .route("/equipe/admin/escolhas/matriz", get(block_matrix::matrix))
-        .route(
-            "/equipe/admin/escolhas/motivos",
-            get(exception_reasons::reasons).post(exception_reasons::change),
-        )
+        .merge(choice_routes())
         .route(
             "/equipe/admin/catalogo/chamada",
             post(catalog_settings::profile),

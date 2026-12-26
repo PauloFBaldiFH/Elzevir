@@ -1666,6 +1666,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 429: the fields each staff account last searched by (advanced-search.md, item 64).
     include_str!("staff_search_combinations.sql"),
+    // 430: the exceptions of a choice by branch or patron category (policy-choices.md, item 109).
+    include_str!("policy_exceptions.sql"),
 ];
 
 /// The migration that creates `match_keys`.

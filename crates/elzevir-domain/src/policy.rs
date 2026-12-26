@@ -60,8 +60,11 @@ use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 use crate::withdrawal::WithdrawalBlocks;
 
+#[path = "policy_exceptions.rs"]
+mod exceptions;
 #[path = "policy_koha_defaults.rs"]
 mod koha_defaults;
+pub use exceptions::{LevelException, LevelValue, PolicyLevel};
 use koha_defaults::{
     default_kept, default_service_idle, koha_barcode_filter, koha_default_pickup,
     koha_expired_patron_blocks, koha_fines_calendar, koha_high_holds_control, koha_hold_end_unit,
@@ -93,6 +96,13 @@ pub enum Source {
     /// when are in its History.
     Institution {
         /// The version of the row.
+        row_version: i64,
+    },
+    /// The institution's exception for a branch or a patron category.
+    Exception {
+        /// The branch or the category it is for.
+        level: PolicyLevel,
+        /// The version of the row that saved it.
         row_version: i64,
     },
 }

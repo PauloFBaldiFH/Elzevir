@@ -3,6 +3,7 @@
 //! only through these commands (ADR 0021, item 4; docs/specs/operations/policy-choices.md,
 //! items 12 to 16).
 
+use elzevir_data::RuleScope;
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{
@@ -36,6 +37,7 @@ use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
+pub use elzevir_domain::policy::{LevelValue, PolicyLevel};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
@@ -308,6 +310,33 @@ pub enum CirculationSettingsCommand {
         /// The version of the row the person read.
         row_version: i64,
     },
+    /// Saves the exception of a choice for a branch or a patron category, or replaces the one
+    /// it has, at the version of the row the person read (item 110).
+    SaveException {
+        /// The choice.
+        choice: Choice,
+        /// Whom the exception is for.
+        level: PolicyLevel,
+        /// Its value.
+        value: ChoiceValue,
+        /// The version of the row the person edited.
+        row_version: i64,
+        /// Why, required for a choice that moves money or blocks patrons (item 23).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    /// Removes the exception of a choice, so what the library has decides again.
+    RemoveException {
+        /// The choice.
+        choice: Choice,
+        /// Whom the exception was for.
+        level: PolicyLevel,
+        /// The version of the row the person edited.
+        row_version: i64,
+        /// Why, required for a choice that moves money or blocks patrons (item 23).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
     /// A change to the register of desk exception reasons, which the block matrix uses
     /// (docs/specs/circulation/desk-exceptions.md, item 4). It leaves the row's version.
     ExceptionReason(crate::desk_exceptions::ExceptionReasonChange),
@@ -322,6 +351,8 @@ impl CirculationSettingsCommand {
             Self::Reset { .. } => "circulation_settings.reset",
             Self::MigrateKoha { .. } => "circulation_settings.migrate_koha",
             Self::TakeFile { .. } => "circulation_settings.take_file",
+            Self::SaveException { .. } => "circulation_settings.save_exception",
+            Self::RemoveException { .. } => "circulation_settings.remove_exception",
             Self::ExceptionReason(change) => change.kind(),
         }
     }
@@ -332,7 +363,10 @@ impl CirculationSettingsCommand {
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
-            Self::Save { choice, .. } | Self::Reset { choice, .. } => choice_permission(choice.0),
+            Self::Save { choice, .. }
+            | Self::Reset { choice, .. }
+            | Self::SaveException { choice, .. }
+            | Self::RemoveException { choice, .. } => choice_permission(choice.0),
             // `check` keeps the values to one permission.
             Self::TakeFile { values, .. } => match values.as_slice() {
                 [(choice, _), ..] => choice_permission(choice.0),
@@ -348,7 +382,10 @@ impl CirculationSettingsCommand {
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
         match self {
-            Self::Save { reason, .. } | Self::Reset { reason, .. } => reason.as_deref(),
+            Self::Save { reason, .. }
+            | Self::Reset { reason, .. }
+            | Self::SaveException { reason, .. }
+            | Self::RemoveException { reason, .. } => reason.as_deref(),
             Self::MigrateKoha { .. } | Self::TakeFile { .. } | Self::ExceptionReason(_) => None,
         }
     }
@@ -379,7 +416,12 @@ impl CirculationSettingsCommand {
         let too_long = self
             .reason()
             .is_some_and(|reason| reason.chars().count() > REASON_MAX_CHARS);
-        if too_long && let Self::Save { choice, .. } | Self::Reset { choice, .. } = self {
+        if too_long
+            && let Self::Save { choice, .. }
+            | Self::Reset { choice, .. }
+            | Self::SaveException { choice, .. }
+            | Self::RemoveException { choice, .. } = self
+        {
             return Err(CirculationSettingsRefusal::ReasonRequired(*choice));
         }
         match self {
@@ -389,6 +431,20 @@ impl CirculationSettingsCommand {
             }
             Self::Reset { choice, .. } => {
                 check(*choice, None)?;
+                reasoned(*choice)
+            }
+            Self::SaveException {
+                choice,
+                level,
+                value,
+                ..
+            } => {
+                check(*choice, Some(value.clone()))?;
+                allowed(*choice, *level)?;
+                reasoned(*choice)
+            }
+            Self::RemoveException { choice, level, .. } => {
+                allowed(*choice, *level)?;
                 reasoned(*choice)
             }
             Self::MigrateKoha { values } => values
@@ -411,6 +467,59 @@ impl CirculationSettingsCommand {
                 .map_err(CirculationSettingsRefusal::ExceptionReason),
         }
     }
+}
+
+/// Refuses an exception the registry does not allow for `choice` (ADR 0021, item 5).
+fn allowed(choice: Choice, level: PolicyLevel) -> Result<(), CirculationSettingsRefusal> {
+    if allows(choice.0, level) {
+        Ok(())
+    } else {
+        Err(CirculationSettingsRefusal::NoException(choice))
+    }
+}
+
+/// Whether the registry allows `choice` an exception for a level such as `level`.
+#[must_use]
+pub fn allows(choice: ChoiceKey, level: PolicyLevel) -> bool {
+    let scope = match level {
+        PolicyLevel::Branch(_) => RuleScope::Branch,
+        PolicyLevel::Category(_) => RuleScope::PatronCategory,
+    };
+    choice.info().exceptions.contains(&scope)
+}
+
+/// The value of an exception of `choice` as the policy takes it; `None` when the choice has
+/// no exceptions or the value is of another type.
+#[must_use]
+pub fn level_value(choice: ChoiceKey, value: ChoiceValue) -> Option<LevelValue> {
+    Some(match (choice, value) {
+        (ChoiceKey::CheckoutDebtLimit, ChoiceValue::MoneyLimit(limit)) => {
+            LevelValue::CheckoutDebtLimit(limit)
+        }
+        (ChoiceKey::FinesCalendar, ChoiceValue::Option(name)) => {
+            LevelValue::FinesCalendar(FinesCalendar::from_koha(name.0)?)
+        }
+        (ChoiceKey::ChargeFinesOnClosedDays, ChoiceValue::Boolean(on)) => {
+            LevelValue::ChargeFinesOnClosedDays(on)
+        }
+        (ChoiceKey::SuspensionsCalendar, ChoiceValue::Option(name)) => {
+            LevelValue::SuspensionsCalendar(SuspensionsCalendar::from_koha(name.0)?)
+        }
+        _ => return None,
+    })
+}
+
+/// An exception the library saved, as the screen of the choices shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChoiceException {
+    /// The choice.
+    pub choice: ChoiceKey,
+    /// Whom it is for.
+    pub level: PolicyLevel,
+    /// Its value.
+    pub value: ChoiceValue,
+    /// The version of the row that saved it.
+    pub row_version: i64,
 }
 
 /// Why a change to the circulation choices was refused.
@@ -437,6 +546,13 @@ pub enum CirculationSettingsRefusal {
     /// permission than the first.
     #[error("{} is changed with another permission", .0.0.key())]
     OtherPermission(Choice),
+    /// The choice has no exceptions for branches, or for patron categories.
+    #[error("{} has no exception at that level", .0.0.key())]
+    NoException(Choice),
+    /// The branch or the patron category of the exception is not there, or the exception to
+    /// remove is not.
+    #[error("nothing there for an exception of {}", .0.0.key())]
+    ExceptionGone(Choice),
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
@@ -1205,7 +1321,7 @@ pub fn in_file(file: &Policies, choice: ChoiceKey) -> Option<(ChoiceValue, &'sta
     let resolved = in_force(file, choice);
     match resolved.source {
         Source::File(key) => Some((resolved.value, key)),
-        Source::KohaDefault | Source::Institution { .. } => None,
+        Source::KohaDefault | Source::Institution { .. } | Source::Exception { .. } => None,
     }
 }
 
@@ -1284,6 +1400,25 @@ pub trait CirculationSettingsStore: Send + Sync {
         at: &jiff::Zoned,
     ) -> Result<Option<Impact>, CirculationSettingsError>;
 
+    /// Every exception by level, by choice, then the branches before the categories, each by
+    /// name (item 109).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn exceptions(&self) -> Result<Vec<ChoiceException>, CirculationSettingsError>;
+
+    /// What saving `value` as the exception of `choice` for `level` would touch, when the
+    /// choice has a preview (item 112).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn exception_impact(
+        &self,
+        choice: ChoiceKey,
+        level: PolicyLevel,
+        value: ChoiceValue,
+    ) -> Result<Option<Impact>, CirculationSettingsError>;
+
     /// Every reason of the register of desk exception reasons, retired ones too, by name
     /// (desk-exceptions.md, item 4).
     ///
@@ -1313,6 +1448,71 @@ pub trait CirculationSettingsStore: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every choice the registry allows an exception has a value the policy takes, and no
+    /// other has.
+    #[test]
+    fn the_choices_with_exceptions_are_those_the_policy_takes() {
+        let defaults = CirculationPolicy::koha_defaults();
+        let policies = Policies {
+            circulation: defaults,
+            opac: OpacPolicy::resolve(
+                &elzevir_domain::opac_policy::OpacFile::default(),
+                &OpacRow::EMPTY,
+            ),
+            staff: StaffPolicy::resolve(&StaffRow::EMPTY),
+        };
+        for choice in ChoiceKey::ALL {
+            let value = in_force(&policies, choice).value;
+            assert_eq!(
+                level_value(choice, value).is_some(),
+                !choice.info().exceptions.is_empty(),
+                "{}",
+                choice.key()
+            );
+        }
+    }
+
+    #[test]
+    fn an_exception_needs_a_level_the_choice_allows_and_a_reason() {
+        use elzevir_domain::catalog::BranchId;
+        use elzevir_domain::patron::PatronCategoryId;
+        let calendar = Choice(ChoiceKey::FinesCalendar);
+        let ignore = ChoiceValue::Option(OptionName::declared("ignoreCalendar").unwrap());
+        let ask = |choice, level, value: &ChoiceValue, reason: Option<&str>| {
+            CirculationSettingsCommand::SaveException {
+                choice,
+                level,
+                value: value.clone(),
+                row_version: 1,
+                reason: reason.map(str::to_owned),
+            }
+            .check()
+        };
+        let branch = PolicyLevel::Branch(BranchId(1));
+        let category = PolicyLevel::Category(PatronCategoryId(1));
+        assert_eq!(ask(calendar, branch, &ignore, Some("board")), Ok(()));
+        assert_eq!(
+            ask(calendar, category, &ignore, Some("board")),
+            Err(CirculationSettingsRefusal::NoException(calendar))
+        );
+        let debt = Choice(ChoiceKey::CheckoutDebtLimit);
+        let limit = ChoiceValue::MoneyLimit(MoneyLimit::NoLimit);
+        assert_eq!(ask(debt, category, &limit, Some("board")), Ok(()));
+        assert_eq!(
+            ask(debt, category, &limit, None),
+            Err(CirculationSettingsRefusal::ReasonRequired(debt))
+        );
+        assert_eq!(
+            ask(debt, branch, &ignore, Some("board")),
+            Err(CirculationSettingsRefusal::WrongType(debt))
+        );
+        let base = Choice(ChoiceKey::ReturnBeforeExpiry);
+        assert_eq!(
+            ask(base, branch, &ChoiceValue::Boolean(true), None),
+            Err(CirculationSettingsRefusal::NoException(base))
+        );
+    }
 
     #[test]
     fn a_choice_is_logged_by_its_stable_key() {

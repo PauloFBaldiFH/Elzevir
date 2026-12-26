@@ -55,6 +55,7 @@ pub(crate) fn read(
     let Some(hold) = hold_patron(connection, patron, (today, policy))? else {
         return Ok(None);
     };
+    let policy = &crate::policy_exceptions::for_patron(connection, policy, patron, Some(branch))?;
     let rules = read_rules(connection)?;
     let loans = current_loans(connection, patron, (policy.loan_branches(), today))?;
     let there = Places {

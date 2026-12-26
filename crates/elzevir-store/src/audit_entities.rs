@@ -438,6 +438,16 @@ const PAST: &[(&str, E, Found)] = &[
         Fixed(CIRCULATION_SETTINGS),
     ),
     (
+        "circulation_settings.save_exception",
+        E::Settings,
+        Fixed(CIRCULATION_SETTINGS),
+    ),
+    (
+        "circulation_settings.remove_exception",
+        E::Settings,
+        Fixed(CIRCULATION_SETTINGS),
+    ),
+    (
         "circulation_settings.reset",
         E::Settings,
         Fixed(CIRCULATION_SETTINGS),

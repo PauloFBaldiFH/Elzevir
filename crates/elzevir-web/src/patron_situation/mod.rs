@@ -18,7 +18,9 @@ use elzevir_app::staff::Permission;
 use crate::AppState;
 use crate::circulation::{money, shortened_text, suspension_text};
 use crate::circulation_rules::{Names, names};
-use crate::loan_refusals::{Explained, Sources, confirm, debt_warning, impossible, renewal};
+use crate::loan_refusals::{
+    Explained, Sources, confirm, debt_warning, impossible, names_a_level, renewal,
+};
 use crate::session::ActiveSession;
 use crate::suspension_reason;
 
@@ -282,14 +284,16 @@ pub(crate) async fn shown(
     restrictions: &[HeldRestriction],
 ) -> Vec<SituationRow> {
     let t = &state.inner.i18n;
-    let names_a_rule = lines.iter().any(|line| {
-        matches!(
-            line,
-            SituationLine::Checkout(
-                CheckoutLine::Impossible(Impossible::TooMany(_))
-                    | CheckoutLine::Confirm(Confirm::TooMany(_))
-            )
-        )
+    let names_a_rule = lines.iter().any(|line| match line {
+        SituationLine::Checkout(
+            CheckoutLine::Impossible(Impossible::TooMany(_))
+            | CheckoutLine::Confirm(Confirm::TooMany(_)),
+        ) => true,
+        SituationLine::Checkout(
+            CheckoutLine::Impossible(Impossible::Debt(owed))
+            | CheckoutLine::Confirm(Confirm::Debt(owed)),
+        ) => names_a_level(owed),
+        _ => false,
     });
     let names = if names_a_rule || suspension_reason::names_a_rule(restrictions) {
         names(state).await

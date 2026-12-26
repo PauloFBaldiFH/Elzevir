@@ -559,6 +559,156 @@ fn a_money_choice_previews_the_amount_typed_and_needs_a_reason() {
     drop(server);
 }
 
+/// A branch and a patron category with names, for the exceptions.
+fn named_levels(data: &Path) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (7, 'Infantil');
+             INSERT INTO patron_categories (id, name, enrolment_months)
+             VALUES (7, 'Professor', 12);",
+        )
+        .unwrap();
+}
+
+/// The value of the level called `name` in the form of the exceptions.
+fn level_code(page: &str, name: &str) -> String {
+    let before = page.split_once(&format!("\">{name}</option>")).unwrap().0;
+    before.rsplit_once("value=\"").unwrap().1.to_owned()
+}
+
+/// The exceptions of the checkout debt limit on the screen: previewed, saved for a category
+/// and a branch, refused without a level, a reason or the version read, removed, and kept in
+/// the History (policy-choices.md, items 109 to 113).
+#[test]
+fn a_choice_has_exceptions_for_a_branch_and_a_category() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    named_levels(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |path: &str| request(address, "GET", path, &admin, "");
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &["No exceptions: the choice above", "Patron categories"],
+    );
+    let (branch, category) = (
+        level_code(&page, "Infantil"),
+        level_code(&page, "Professor"),
+    );
+    let token = csrf(&page);
+    let form = |version: &str, fields: &[(&str, &str)]| {
+        let mut all = vec![
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("choice", "circulation.debt.checkout_debt_limit"),
+            ("value", "limit"),
+        ];
+        all.extend_from_slice(fields);
+        post(address, &admin, "/equipe/admin/escolhas/excecao", &all)
+    };
+    let why = ("reason", "board decision");
+
+    let previewed = form(
+        "1",
+        &[
+            ("action", "preview"),
+            ("level", &category),
+            ("amount", "50,00"),
+            why,
+        ],
+    );
+    assert_status(&previewed, 200);
+    assert_says(
+        &previewed,
+        &[
+            "Patron category Professor: Patrons who owe more than the limit: 0 now, 0 with 50.00.",
+            &format!("value=\"{category}\" selected"),
+            "value=\"50,00\"",
+            "No exceptions: the choice above",
+        ],
+    );
+    for (fields, said) in [
+        (
+            [("level", ""), ("amount", "50,00"), why],
+            "Choose the branch",
+        ),
+        (
+            [("level", &*category), ("amount", "abc"), why],
+            "type an amount of zero or more",
+        ),
+        (
+            [("level", &*category), ("amount", "50,00"), ("reason", " ")],
+            "say why in",
+        ),
+        (
+            [("level", "c999"), ("amount", "50,00"), why],
+            "is no longer there",
+        ),
+    ] {
+        let refused = form("1", &fields);
+        assert_status(&refused, 422);
+        assert_says(&refused, &[said]);
+    }
+
+    let saved = form("1", &[("level", &category), ("amount", "50,00"), why]);
+    assert_status(&saved, 303);
+    let stale = form("1", &[("level", &branch), ("amount", "0"), why]);
+    assert_status(&stale, 422);
+    assert_status(&form("2", &[("level", &branch), ("amount", "0"), why]), 303);
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "<th scope=\"row\">Branch Infantil</th><td>0.00</td>",
+            "<th scope=\"row\">Patron category Professor</th><td>50.00</td>",
+            "aria-label=\"Remove the exception: Branch Infantil\"",
+        ],
+    );
+    assert_status(&form("3", &[("remove", &branch), why]), 303);
+    assert!(!get(PAGE).contains("Remove the exception: Branch Infantil"));
+    let gone = form("4", &[("remove", &branch), why]);
+    assert_status(&gone, 422);
+    assert_says(&gone, &["is no longer there"]);
+
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &[
+            "Exception saved. Patron category Professor: ",
+            "Exception removed. Branch Infantil: ",
+            "Reason: board decision",
+        ],
+    );
+    drop(server);
+}
+
+/// The privacy permission alone changes no choice of circulation, nor its exceptions.
+#[test]
+fn an_exception_needs_the_permission_of_its_choice() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    named_levels(data.path());
+    let (server, address) = start(data.path());
+    let other = sign_in(address, "privacy");
+    let page = request(address, "GET", PAGE, &other, "");
+    let refused = post(
+        address,
+        &other,
+        "/equipe/admin/escolhas/excecao",
+        &[
+            ("csrf", &csrf(&page)),
+            ("row_version", "1"),
+            ("choice", "circulation.debt.checkout_debt_limit"),
+            ("level", &level_code(&page, "Professor")),
+            ("value", "no_limit"),
+            ("reason", "board decision"),
+        ],
+    );
+    assert_status(&refused, 403);
+    drop(server);
+}
+
 /// The checkout and renewal debt limits on the screen: their questions with Koha's
 /// values and preferences, and a limit of 0.00, which differs from "No limit", saved with
 /// its reason (policy-choices.md, item 23).

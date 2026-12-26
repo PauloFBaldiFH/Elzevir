@@ -943,6 +943,21 @@ fn past_the_rules(
     Ok(())
 }
 
+/// The branch whose rules decide the loan, and `policy` with the exceptions of that branch
+/// and of the patron's category. Only for this loan: the return of who had the Item follows
+/// another patron and branch.
+fn lent_by(
+    connection: &Connection,
+    item: &Item,
+    (request, category): (&CheckoutRequest, PatronCategoryId),
+    policy: &CirculationPolicy,
+) -> Result<(BranchId, CirculationPolicy), CommandFailed<WriteRefusal>> {
+    let branch = lending_branch(connection, item, request, policy).map_err(storage)?;
+    crate::policy_exceptions::at(connection, policy, Some(branch), Some(category))
+        .map(|excepted| (branch, excepted))
+        .map_err(storage)
+}
+
 /// The check of a checkout, which only reads. `past` is the one of [`lend`].
 ///
 /// The rules that apply are those of the branch the network chose (`lending_branch`), the
@@ -966,7 +981,7 @@ fn checked(
     known_branch(connection, request.desk)?;
     item.facts.on_loan = holder(connection, &item, request, policy).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
-    let rules_branch = lending_branch(connection, &item, request, policy).map_err(storage)?;
+    let (rules_branch, excepted) = lent_by(connection, &item, (request, category), policy)?;
     let of = (policy.loan_branches(), request.at.date());
     let loans = current_loans(connection, request.patron, of).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
@@ -997,7 +1012,7 @@ fn checked(
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
             apart: kept_apart(connection, (request, actor), item.places(), policy)?,
         },
-        &policy.checkout(),
+        &excepted.checkout(),
     );
     if request.on_site && policy.on_site_when_blocked().value {
         check = check.on_site_anyway();

@@ -69,6 +69,55 @@
   {% if let Some(text) = choice.last %}<p class="policy-choice-last">{{ text }}
   {% if let (Some(undo), None) = (&choice.undo, &choice.locked) %}<button type="submit" name="undo" value="{{ undo }}">{{ t.get("choices-undo") }}</button>{% endif %}</p>{% endif %}
 </form>
+{% if let Some(exceptions) = choice.exceptions %}{% let form = format!("{}-exception", choice.anchor) %}
+<section class="policy-choice policy-choice-exceptions" aria-labelledby="{{ form }}-title">
+  <h3 id="{{ form }}-title">{{ t.get_with("choice-exceptions-title", "choice", choice.question.as_str()) }}</h3>
+  <p class="form-hint">{{ exceptions.hint }}</p>
+  {% if choice.locked.is_none() %}
+  <form method="post" action="/equipe/admin/escolhas/excecao" id="{{ form }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ choice.row_version }}">
+    <input type="hidden" name="choice" value="{{ choice.key }}">
+    <label for="{{ form }}-level">{{ t.get("choice-exceptions-for") }}</label>
+    <select id="{{ form }}-level" name="level">
+      <option value="">{{ t.get("choice-exceptions-choose") }}</option>
+      {% if !exceptions.branches.is_empty() %}<optgroup label="{{ t.get("choice-exceptions-branches") }}">{% for level in exceptions.branches %}<option value="{{ level.code }}"{% if level.picked %} selected{% endif %}>{{ level.name }}</option>{% endfor %}</optgroup>{% endif %}
+      {% if !exceptions.categories.is_empty() %}<optgroup label="{{ t.get("choice-exceptions-categories") }}">{% for level in exceptions.categories %}<option value="{{ level.code }}"{% if level.picked %} selected{% endif %}>{{ level.name }}</option>{% endfor %}</optgroup>{% endif %}
+    </select>
+    <fieldset>
+      <legend>{{ t.get("choice-exceptions-value") }}</legend>
+      {% if choice.field == "money" %}
+      <label><input type="radio" name="value" value="no_limit"{% if exceptions.picked == "no_limit" %} checked{% endif %}> {{ t.get("choice-no-limit") }}</label>
+      <label><input type="radio" name="value" value="limit"{% if exceptions.picked == "limit" %} checked{% endif %}> {{ t.get("choice-limit-of") }}</label>
+      <input type="text" name="amount" inputmode="decimal" maxlength="16" size="10" value="{{ exceptions.amount }}" aria-label="{{ t.get("choice-limit-of") }}">
+      {% else if choice.field == "list" %}
+      {% for (name, label) in choice.options %}<label><input type="radio" name="value" value="{{ name }}"{% if exceptions.picked == *name %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+      {% else %}
+      <label><input type="radio" name="value" value="yes"{% if exceptions.picked == "yes" %} checked{% endif %}> {{ t.get("choice-yes") }}</label>
+      <label><input type="radio" name="value" value="no"{% if exceptions.picked == "no" %} checked{% endif %}> {{ t.get("choice-no") }}</label>
+      {% endif %}
+    </fieldset>
+    {% if choice.needs_reason %}
+    <label for="{{ form }}-reason">{{ t.get("choice-reason") }}</label>
+    <textarea id="{{ form }}-reason" name="reason" maxlength="500" rows="2" aria-describedby="{{ form }}-reason-hint">{{ exceptions.reason }}</textarea>
+    <p class="form-hint" id="{{ form }}-reason-hint">{{ t.get("choice-exceptions-reason-hint") }}</p>
+    {% endif %}
+    {% if let Some(text) = exceptions.preview %}<p class="policy-choice-preview" role="note">{{ text }}</p>{% endif %}
+    <div class="form-actions">
+      {% if exceptions.previews %}<button type="submit" name="action" value="preview">{{ t.get("choices-preview") }}</button>{% endif %}
+      <button type="submit" name="action" value="save">{{ t.get("choice-exceptions-save") }}</button>
+    </div>
+  </form>{% endif %}
+  {# After the form: Enter in a field presses the first button of the form, which must not be one that removes. #}
+  {% if exceptions.lines.is_empty() %}<p class="muted">{{ t.get("choice-exceptions-none") }}</p>{% else %}
+  <table>
+    <thead><tr><th scope="col">{{ t.get("choice-exceptions-level") }}</th><th scope="col">{{ t.get("choice-exceptions-value") }}</th>{% if choice.locked.is_none() %}<th scope="col">{{ t.get("choice-exceptions-action") }}</th>{% endif %}</tr></thead>
+    <tbody>{% for line in exceptions.lines %}
+      <tr><th scope="row">{{ line.level }}</th><td>{{ line.value }}</td>{% if choice.locked.is_none() %}<td><button type="submit" form="{{ form }}" name="remove" value="{{ line.code }}" aria-label="{{ t.get_with("choice-exceptions-remove-of", "level", line.level.as_str()) }}">{{ t.get("choice-exceptions-remove") }}</button></td>{% endif %}</tr>{% endfor %}
+    </tbody>
+  </table>{% endif %}
+</section>{% endif %}
 {% endfor %}
 </section>
 {% endfor %}
