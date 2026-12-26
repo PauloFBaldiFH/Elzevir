@@ -18,7 +18,7 @@
   {% if let Some(order) = order %}<input type="hidden" name="ordem" value="{{ order }}">{% endif %}
   <button type="submit">{{ t.get("pull-show") }}</button>
 </form>
-<p class="form-hint print-hide">{{ t.get("pull-hint") }}</p>
+<p class="form-hint print-hide">{{ t.get("pull-hint") }}{% if let Some(url) = not_found_url %} <a href="{{ url }}{% if let Some(branch) = branch %}?biblioteca={{ branch }}{% endif %}">{{ t.get("not-found-title") }}</a>{% endif %}</p>
 {% if swapped %}<p class="codes-alert codes-refused" role="alert">{{ t.get("pull-swapped") }}</p>
 {% else if rows.is_empty() %}<p class="pull-empty" role="status">{{ t.get("pull-empty") }}</p>
 {% else %}{% if let Some(range) = range %}<p class="muted" role="status">{{ range }}</p>{% endif %}
@@ -41,8 +41,8 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="hold" value="{{ row.hold }}">
 <input type="hidden" name="de" value="{{ first }}"><input type="hidden" name="ate" value="{{ last }}"><input type="hidden" name="biblioteca" value="{% if let Some(branch) = branch %}{{ branch }}{% endif %}">
 {% if let Some(order) = order %}<input type="hidden" name="ordem" value="{{ order }}">{% endif %}<input type="hidden" name="pagina" value="{{ part }}">
-<p>{% if row.only_item.is_none() %}{{ t.get("pull-lost-any") }}{% else if tells %}{{ t.get("pull-lost-only-told") }}{% else %}{{ t.get("pull-lost-only") }}{% endif %}</p>
-<button type="submit">{{ t.get("pull-lost-button") }}</button></form></details></td>{% endif %}</tr>{% endfor %}</tbody>
+<p>{% if not_found_url.is_some() %}{{ t.get("pull-not-found-any") }}{% else if row.only_item.is_none() %}{{ t.get("pull-lost-any") }}{% else if tells %}{{ t.get("pull-lost-only-told") }}{% else %}{{ t.get("pull-lost-only") }}{% endif %}</p>
+<button type="submit">{% if not_found_url.is_some() %}{{ t.get("pull-not-found-button") }}{% else %}{{ t.get("pull-lost-button") }}{% endif %}</button></form></details></td>{% endif %}</tr>{% endfor %}</tbody>
     </table>
   </div>
 </li>

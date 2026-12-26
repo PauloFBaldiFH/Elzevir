@@ -2701,13 +2701,50 @@ pull-lost-only = O exemplar fica como perdido, e a reserva é cancelada, porque 
 pull-lost-only-told = O exemplar fica como perdido, e a reserva é cancelada, porque pede somente este exemplar. O leitor é avisado por e-mail.
 pull-lost-button = Marcar como perdido
 pull-lost-reason = O exemplar não foi encontrado na estante.
+pull-not-found-any = O exemplar continua com a situação que tem e sai desta lista. Em segundos a reserva passa para outro exemplar ou outra unidade.
+pull-not-found-button = Não encontrado
+pull-not-found-done = Exemplar marcado como não encontrado. Em segundos a reserva passa para outro exemplar ou outra unidade. O exemplar volta a contar quando o código de barras dele for lido em qualquer lugar.
+not-found-title = Exemplares não encontrados
+not-found-items = Exemplares não encontrados nas estantes
+not-found-items-hint = Cada um foi procurado para atender uma reserva. Ele não conta para nenhuma reserva até o código de barras ser lido em uma devolução, um empréstimo, uma transferência ou um inventário. Se sumiu mesmo, mude a situação dele para perdido.
+not-found-items-total = { $count ->
+    [0] Nenhum exemplar está marcado como não encontrado.
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+not-found-column-title = Título
+not-found-column-noted = Procurado
+not-found-column-do = O que fazer
+not-found-column-pickup = Unidade de retirada
+not-found-column-since = Espera desde
+not-found-column-why = Por quê
+not-found-noted = { $when }, por { $who }
+not-found-noted-unknown = { $when }
+not-found-found = Está aqui
+not-found-found-label = Está aqui: { $barcode }
+not-found-found-done = O exemplar voltou a contar para as reservas.
+not-found-status = Mudar a situação
+not-found-holds = Reservas que nenhuma unidade pode atender
+not-found-holds-hint = Nenhum exemplar está na estante para elas, emprestado ou a caminho. O leitor não tem o que esperar até alguém achar um exemplar, comprar outro ou cancelar a reserva.
+not-found-holds-total = { $count ->
+    [0] Toda reserva tem um exemplar para esperar.
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+not-found-why-not-found = { $count ->
+    [one] O único exemplar que resta não foi encontrado.
+   *[other] Os { $count } exemplares que restam não foram encontrados.
+}
+not-found-why-none-left = Não resta exemplar para emprestar: cada um está perdido, retirado ou não é emprestado.
+not-found-why-refused = Há um exemplar, mas as regras de circulação ou um limite de transferência não deixam que atenda esta reserva.
 pull-lost-done = Exemplar marcado como perdido. A reserva continua na fila, para outro exemplar do título.
 pull-lost-done-ended = Exemplar marcado como perdido, e a reserva que pedia somente ele foi cancelada. O leitor não foi avisado: fale com ele.
 pull-lost-done-told = Exemplar marcado como perdido, e a reserva que pedia somente ele foi cancelada. O leitor é avisado por e-mail.
 pull-lost-error-choice = Nada mudou: a biblioteca não marca exemplares como perdidos nesta lista. Origem: a escolha de política “{ choice-pull-not-found }”. Próximo passo: use a página do exemplar ou peça a mudança da escolha.
 pull-lost-error-stale = Nada mudou: o exemplar ou a reserva já não está como a lista mostrava. Origem: o exemplar e a reserva agora. Próximo passo: veja a lista de novo, abaixo.
 trail-circ-designate-holds = Foi escolhida a unidade que separa a reserva
-trail-circ-not-on-shelf = Não estava na estante ao separar uma reserva: o exemplar foi marcado como perdido
+trail-circ-item-found-again = Estava na estante: o exemplar voltou a contar para as reservas
+trail-circ-not-on-shelf = Não estava na estante ao separar uma reserva: o exemplar foi marcado
 pull-no-barcode = sem código
 pull-summary-every = Reservas feitas de { $first } até { $last }, nas estantes de todas as bibliotecas.
 pull-summary-branch = Reservas feitas de { $first } até { $last }, nas estantes de { $branch }.

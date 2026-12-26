@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds_to_pull::{
-    NotOnShelf, NotOnShelfDone, PullFilter, PullListItem, PullListRow, PullLoss, PullOrder,
+    NotOnShelf, NotOnShelfDone, PullBy, PullFilter, PullListItem, PullListRow, PullLoss, PullOrder,
     PullPage, PullPart, ROWS_PER_PAGE, Reason,
 };
 use elzevir_app::staff::Permission;
@@ -107,7 +107,7 @@ fn day(text: Option<&str>, default: Date) -> Option<Date> {
 }
 
 /// The branch chosen; an empty field is every branch.
-fn branch(text: Option<&str>) -> Result<Option<BranchId>, std::num::ParseIntError> {
+pub(crate) fn branch(text: Option<&str>) -> Result<Option<BranchId>, std::num::ParseIntError> {
     match text.map(str::trim).filter(|text| !text.is_empty()) {
         None => Ok(None),
         Some(text) => text.parse().map(|id| Some(BranchId(id))),
@@ -268,6 +268,23 @@ pub(crate) async fn holds_to_pull(
     page(&state, opened, &params, notices).await
 }
 
+/// `page` with the status of what it answers: a refusal is not a success.
+pub(crate) fn answered(mut page: Response, refusal: bool) -> Response {
+    if refusal && page.status() == StatusCode::OK {
+        *page.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    page
+}
+
+/// The order `params` ask for: the shelves', unless they say the titles.
+fn order_asked(params: &PullParams) -> PullOrder {
+    if params.ordem == BY_TITLE {
+        PullOrder::Title
+    } else {
+        PullOrder::Shelf
+    }
+}
+
 /// The list `params` ask for, with what was just done or refused.
 async fn page(
     state: &AppState,
@@ -276,8 +293,11 @@ async fn page(
     notices: Vec<Notice>,
 ) -> Response {
     let now = today(state);
-    let counted = match crate::policy_in_force::read(state).await {
-        Ok(policy) => PullFilter::opening(now, policy.holds_counted_until(now)),
+    let (counted, one_pulls) = match crate::policy_in_force::read(state).await {
+        Ok(policy) => (
+            PullFilter::opening(now, policy.holds_counted_until(now)),
+            policy.pull_by().value == PullBy::OneBranch,
+        ),
         Err(status) => return status.into_response(),
     };
     let (Some(first), Some(last), Some(chosen)) = (
@@ -298,11 +318,7 @@ async fn page(
         last,
         branch: chosen,
     };
-    let order = if params.ordem == BY_TITLE {
-        PullOrder::Title
-    } else {
-        PullOrder::Shelf
-    };
+    let order = order_asked(params);
     let part = part(&params.pagina);
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().map_err(|_| ())?;
@@ -335,11 +351,12 @@ async fn page(
     let paged = part != PullPart::Whole;
     let to = |part| address(filter, order, part);
     let refusal = notices.iter().any(|notice| notice.refused);
-    let mut response = render(&StaffHoldsToPull {
+    let page = render(&StaffHoldsToPull {
         t,
         csrf: &session.csrf,
         notices,
-        marks_lost: loss != PullLoss::DoNotAllow,
+        marks_lost: one_pulls || loss != PullLoss::DoNotAllow,
+        not_found_url: one_pulls.then_some(crate::items_not_found::PATH),
         tells: loss == PullLoss::AllowAndNotify,
         branch: chosen.map(|branch| branch.0),
         first: first.to_string(),
@@ -369,10 +386,7 @@ async fn page(
             .map(|row| row_view(t, &elsewhere, row))
             .collect(),
     });
-    if refusal && response.status() == StatusCode::OK {
-        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
-    }
-    response
+    answered(page, refusal)
 }
 
 /// The form that says an Item is not on the shelf, with the list it was sent from.
@@ -444,6 +458,9 @@ pub(crate) async fn not_on_shelf(
 
 /// What the page says was done.
 const fn done_key(done: NotOnShelfDone) -> &'static str {
+    if done.passed_on {
+        return "pull-not-found-done";
+    }
     match (done.ended, done.told) {
         (None, _) => "pull-lost-done",
         (Some(_), false) => "pull-lost-done-ended",

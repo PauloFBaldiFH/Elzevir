@@ -4540,13 +4540,50 @@ pull-lost-only = The item is marked as lost, and the hold is cancelled, because 
 pull-lost-only-told = The item is marked as lost, and the hold is cancelled, because it asks for this item only. The patron is told by e-mail.
 pull-lost-button = Mark as lost
 pull-lost-reason = The item was not found on the shelf.
+pull-not-found-any = The item keeps its status and leaves this list. The hold goes on to another copy or another branch within seconds.
+pull-not-found-button = Not found
+pull-not-found-done = Item marked as not found. The hold goes on to another copy or another branch within seconds. The item counts again when its barcode is read anywhere.
+not-found-title = Items not found
+not-found-items = Items not found on the shelves
+not-found-items-hint = Each one was looked for to fill a hold. It counts for no hold until its barcode is read at a return, a checkout, a transfer or an inventory. If it is gone, change its status to lost.
+not-found-items-total = { $count ->
+    [0] No item is marked as not found.
+    [one] 1 item
+   *[other] { $count } items
+}
+not-found-column-title = Title
+not-found-column-noted = Looked for
+not-found-column-do = What to do
+not-found-column-pickup = Pickup branch
+not-found-column-since = Waiting since
+not-found-column-why = Why
+not-found-noted = { $when }, by { $who }
+not-found-noted-unknown = { $when }
+not-found-found = It is here
+not-found-found-label = It is here: { $barcode }
+not-found-found-done = The item counts for the holds again.
+not-found-status = Change its status
+not-found-holds = Holds no branch can send
+not-found-holds-hint = No copy is on a shelf for them, on loan or on its way. The patron waits for nothing until somebody finds a copy, buys one or cancels the hold.
+not-found-holds-total = { $count ->
+    [0] Every hold has a copy to wait for.
+    [one] 1 hold
+   *[other] { $count } holds
+}
+not-found-why-not-found = { $count ->
+    [one] The only copy left was not found.
+   *[other] The { $count } copies left were not found.
+}
+not-found-why-none-left = No copy is left to lend: each is lost, withdrawn or not for loan.
+not-found-why-refused = There is a copy, and the circulation rules or a transfer limit keep it from this hold.
 pull-lost-done = Item marked as lost. The hold stays in the queue, for another item of the title.
 pull-lost-done-ended = Item marked as lost, and the hold that asked for it alone was cancelled. The patron was not told: speak to them.
 pull-lost-done-told = Item marked as lost, and the hold that asked for it alone was cancelled. The patron is told by e-mail.
 pull-lost-error-choice = Nothing changed: the library does not mark items as lost from this list. Source: the policy choice “{ choice-pull-not-found }”. Next: use the page of the item, or ask for the choice to be changed.
 pull-lost-error-stale = Nothing changed: the item or its hold is no longer as the list showed it. Source: the item and the hold now. Next: look at the list again, below.
 trail-circ-designate-holds = The branch that pulls for the hold was chosen
-trail-circ-not-on-shelf = Not on the shelf when a hold was pulled: the item was marked as lost
+trail-circ-item-found-again = On the shelf after all: the item counts for the holds again
+trail-circ-not-on-shelf = Not on the shelf when a hold was pulled: the item was marked
 pull-no-barcode = no barcode
 pull-summary-every = Holds placed from { $first } to { $last }, on the shelves of every branch.
 pull-summary-branch = Holds placed from { $first } to { $last }, on the shelves of { $branch }.

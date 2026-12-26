@@ -167,6 +167,9 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// An Item that was not found is on the shelf after all
+    /// (docs/specs/circulation/holds-to-pull.md, item 26).
+    ItemFoundAgain(elzevir_domain::catalog::ItemId),
     /// Sets the order in which the branches are asked for the copy of a hold
     /// (docs/specs/circulation/holds-to-pull.md, item 21).
     SetPullOrder(crate::holds_to_pull::PullOrderChange),
@@ -435,6 +438,7 @@ impl CirculationCommand {
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
             Self::LoanNote(command) => command.kind(),
             Self::FollowRequests { .. } => "circ.follow_requests",
+            Self::ItemFoundAgain(_) => "circ.item_found_again",
             Self::SetPullOrder(_) => "circ.set_pull_order",
             Self::DesignateHolds { .. } => "circ.designate_holds",
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
@@ -715,6 +719,8 @@ pub enum CirculationOutput {
         /// The Item of each note marked.
         items: Vec<elzevir_domain::catalog::ItemId>,
     },
+    /// The mark of an Item not found was taken off.
+    ItemFoundAgain,
     /// The order of the branches that pull was stored.
     PullOrderSet,
     /// The branches that pull were chosen again.

@@ -18,10 +18,10 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
 use elzevir_app::holds_to_pull::{
-    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow, PullOrder,
-    PullOrderChange, PullPart, Reason,
+    NotFoundList, NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow,
+    PullOrder, PullOrderChange, PullPart, Reason, StuckReason,
 };
-use elzevir_app::loans::{CheckoutRequest, LoanDesk};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -796,4 +796,132 @@ fn a_shuffled_order_spreads_the_titles() {
         library.store.titles_to_designate(&titles, today).unwrap(),
         []
     );
+}
+
+/// The rest of the journey of ADR 0033: the copy is not on the shelf of Anexo, the hold goes
+/// on to Bairro, and when it is not there either, nobody can send it, until a barcode is read.
+#[test]
+fn an_item_not_found_passes_the_hold_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B3", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    let hold = library.hold(silva, "0002", HoldLevel::Record);
+    network.answer();
+    let row = network.at(library.annex).remove(0);
+    let missing = |item: ItemId| {
+        let asked = NotOnShelf {
+            item,
+            hold,
+            reason: String::new(),
+            at: AT.parse().unwrap(),
+        };
+        let asked = CirculationCommand::NotOnShelf(asked);
+        submit(&library.store, WriteCommand::Circulation(asked))
+    };
+    let done = missing(row.items[0].item).unwrap();
+    let WriteOutput::Circulation(CirculationOutput::NotOnShelf(done)) = done else {
+        panic!("{done:?}");
+    };
+    assert!(done.passed_on && done.ended.is_none());
+    // Said twice, by two people with the same list on paper.
+    assert!(missing(row.items[0].item).is_err());
+    // It leaves the list at once, and its status stays.
+    assert!(network.at(library.annex).is_empty());
+    network.answer();
+    let next = network.at(network.third).remove(0);
+    assert_eq!(barcodes(&next), [("0003", "Bairro")]);
+    let lost = "SELECT sum(lost) FROM items";
+    let lost: i64 = network.db.query_row(lost, [], |row| row.get(0)).unwrap();
+    assert_eq!(lost, 0);
+
+    let listed = |branch| library.store.items_not_found(branch).unwrap();
+    assert_eq!(listed(None).holds, []);
+    missing(next.items[0].item).unwrap();
+    network.answer();
+    let all = listed(None);
+    let codes: Vec<_> = all.items.iter().map(|item| item.barcode.as_str()).collect();
+    assert_eq!(codes, ["0002", "0003"]);
+    assert_eq!(all.holds[0].hold, hold);
+    assert_eq!(all.holds[0].reason, StuckReason::NotFound(2));
+    assert_eq!(listed(Some(network.third)).items.len(), 1);
+    assert_eq!(listed(Some(network.third)).holds, []);
+    assert_eq!(listed(Some(library.central)).holds.len(), 1);
+
+    // The barcode is read at a return, at Anexo: the hold has its copy.
+    let read = CirculationCommand::Checkin(CheckinRequest {
+        barcode: "0002".to_owned(),
+        desk: library.annex,
+        at: AT.parse().unwrap(),
+        returned: None,
+        at_desk: true,
+        fill_hold: false,
+    });
+    submit(&library.store, WriteCommand::Circulation(read)).unwrap();
+    assert_eq!(listed(None).items.len(), 1);
+    network.answer();
+    assert_eq!(listed(None).holds, []);
+    // The other is said to be there after all, once.
+    let back = || {
+        let back = CirculationCommand::ItemFoundAgain(next.items[0].item);
+        submit(&library.store, WriteCommand::Circulation(back))
+    };
+    back().unwrap();
+    assert!(back().is_err());
+    assert_eq!(listed(None), NotFoundList::default());
+}
+
+/// A mark goes away with whatever shows where the Item is, or that it is gone.
+#[test]
+fn a_mark_ends_with_a_loan_an_inventory_or_a_loss() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    for barcode in ["0002", "0003", "0004", "0005"] {
+        network
+            .library
+            .item(barcode, "B2", "869 A1", ItemStatus::default());
+    }
+    let mark = "INSERT INTO items_not_found (item_id, noted_at) SELECT id, '' FROM items";
+    network.db.execute(mark, []).unwrap();
+    for change in [
+        "UPDATE items SET last_seen = '2026-11-20' WHERE barcode = '0002'",
+        "UPDATE items SET lost = 1 WHERE barcode = '0003'",
+        "UPDATE items SET withdrawn = 1 WHERE barcode = '0004'",
+        // Another change of the Item says nothing of where it is.
+        "UPDATE items SET lost = 0, copy_number = '2' WHERE barcode = '0005'",
+    ] {
+        assert_eq!(network.db.execute(change, []).unwrap(), 1);
+    }
+    let left = network.library.store.items_not_found(None).unwrap().items;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].barcode, "0005");
+}
+
+/// A hold whose copies are on loan waits as any other; one with none left, or whose only copy
+/// the rules refuse, is listed with why.
+#[test]
+fn only_a_hold_with_nothing_to_wait_for_is_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    library.lend(souza, "0002");
+    library.hold(silva, "0002", HoldLevel::Record);
+    network.answer();
+    assert_eq!(network.reasons(), ["no_copy"]);
+    let holds = || library.store.items_not_found(None).unwrap().holds;
+    assert_eq!(holds(), []);
+    let back = "DELETE FROM loans; UPDATE items SET holding_branch = home_branch;";
+    network.db.execute_batch(back).unwrap();
+    let limit = "INSERT INTO transfer_limits (policy_id, from_branch, to_branch)
+                 SELECT policy_id, holding_branch, ?1 FROM items";
+    network.db.execute(limit, [library.central.0]).unwrap();
+    assert_eq!(holds()[0].reason, StuckReason::Refused);
+    let lost = "UPDATE items SET lost = 1";
+    network.db.execute(lost, []).unwrap();
+    assert_eq!(holds()[0].reason, StuckReason::NoneLeft);
 }

@@ -503,6 +503,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn items_not_found(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<elzevir_app::holds_to_pull::NotFoundList, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::items_not_found::list(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn pull_order(&self) -> Result<Vec<BranchId>, CirculationDeskError> {
         self.readers()
             .read(crate::hold_designations::order)

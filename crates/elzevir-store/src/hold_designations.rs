@@ -157,6 +157,7 @@ fn on_shelf(
          FROM items i
          WHERE i.instance_id = ?1 AND i.lost = 0 AND i.withdrawn = 0 AND i.not_for_loan = 0
            AND (i.damaged = 0 OR ?2)
+           AND NOT EXISTS (SELECT 1 FROM items_not_found m WHERE m.item_id = i.id)
            AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
            AND NOT EXISTS (SELECT 1 FROM transfers t
                            WHERE t.item_id = i.id AND t.arrived_at IS NULL)

@@ -46,6 +46,18 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
+        route: "/equipe/circulacao/nao-encontrados",
+        name_key: "not-found-title",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "missing", "shelf", "pull", "holds", "branch", "sumido", "estante", "separar",
+            "reservas", "unidade",
+        ],
+        allowed: crate::staff_bar::backs_circulation,
+    },
+    Screen {
         route: "/equipe/circulacao/aguardando",
         name_key: "tool-holds-waiting",
         hub: "circulation",

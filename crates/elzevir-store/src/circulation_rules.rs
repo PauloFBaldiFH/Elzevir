@@ -101,7 +101,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
         CirculationCommand::NotOnShelf(asked) => {
-            crate::holds_to_pull::not_on_shelf(connection, asked, &policy)
+            crate::holds_to_pull::not_on_shelf(connection, (asked, tx.actor()), &policy)
         }
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::Discharge(command) => crate::discharges::apply(tx, command),
@@ -147,6 +147,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => move_pickup(connection, change, &policy),
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
+        CirculationCommand::ItemFoundAgain(item) => {
+            crate::items_not_found::found_again(connection, *item)
+        }
         CirculationCommand::SetPullOrder(change) => {
             crate::hold_designations::set_order(connection, change)
         }

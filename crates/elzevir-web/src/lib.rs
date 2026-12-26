@@ -182,6 +182,7 @@ mod item_status;
 mod item_trail;
 mod items;
 mod items_found;
+mod items_not_found;
 mod koha_addresses;
 pub mod koha_switch;
 mod label_batch_entries;

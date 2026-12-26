@@ -1698,6 +1698,8 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/circulation/lgpd.md, items 61 to 65), columns added by
     // `circulation_columns::add_patron_activity_columns`.
     "",
+    // 440: the Items a branch did not find on its shelves (holds-to-pull.md, items 24 to 28).
+    include_str!("items_not_found.sql"),
 ];
 
 /// The migration that creates `match_keys`.
