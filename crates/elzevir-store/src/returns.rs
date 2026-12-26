@@ -29,6 +29,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::accounts::close_overdue;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::{CheckinItem, hold_at_checkin, revert_waiting};
 use crate::loans::find_patron;
@@ -69,8 +70,13 @@ struct Loan {
     places: LoanPlaces,
 }
 
-pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
-    connection
+/// The Item with `barcode`, with the policy it is lent by on `today`.
+pub(crate) fn find_item(
+    connection: &Connection,
+    barcode: &str,
+    today: Date,
+) -> rusqlite::Result<Option<Item>> {
+    let found = connection
         .query_row(
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
                     replacement_price_cents, instance_id
@@ -78,7 +84,16 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
             [crate::policy::scanned_barcode(connection, barcode)?],
             read_item,
         )
-        .optional()
+        .optional()?;
+    found
+        .map(|item| lent_today(connection, item, today))
+        .transpose()
+}
+
+/// `item`, read with its own policy, with the one of `today`.
+fn lent_today(connection: &Connection, mut item: Item, today: Date) -> rusqlite::Result<Item> {
+    item.policy = current_policy(connection, ItemId(item.id), item.policy, today)?;
+    Ok(item)
 }
 
 fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
@@ -245,7 +260,10 @@ pub(crate) fn hold_answered_unread(
         )
         .optional()?;
     match item {
-        Some(item) => hold_answered(connection, rules, &item, there),
+        Some(item) => {
+            let item = lent_today(connection, item, there.1)?;
+            hold_answered(connection, rules, &item, there)
+        }
         None => Ok(None),
     }
 }
@@ -489,7 +507,7 @@ pub(crate) fn checkin_with(
 ) -> Applied {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
-    let item = find_item(connection, barcode)
+    let item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
     let loan = find_loan(connection, item.id).map_err(storage)?;
@@ -500,7 +518,7 @@ pub(crate) fn checkin_with(
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
     seen_since_passed_on(connection, item.id).map_err(storage)?;
-    let (place, status) = pass_the_desk(connection, item.id).map_err(storage)?;
+    let (place, status) = pass_the_desk(connection, item.id, request.at.date()).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let until = circulation.holds_counted_until(request.at.date());
     let there = (request.desk, until, circulation);
@@ -608,9 +626,10 @@ fn seen_since_passed_on(connection: &Connection, item: i64) -> rusqlite::Result<
 fn pass_the_desk(
     connection: &Connection,
     item: i64,
+    today: Date,
 ) -> rusqlite::Result<(Option<ShelfMove>, Option<StatusMove>)> {
     let place = crate::shelf_rules::pass(connection, DeskMoment::CheckIn, item)?;
-    let status = crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item)?;
+    let status = crate::desk_statuses::pass(connection, DeskMoment::CheckIn, (item, today))?;
     Ok((place, status))
 }
 

@@ -41,7 +41,13 @@ impl Case {
         library.item(ITEM, ItemStatus::default());
         let patron = library.patron("000901");
         assert_eq!(library.hold(patron, ITEM, HoldLevel::Record, false), Ok(1));
-        let hold = library.store.holds(patron).unwrap().first().unwrap().id;
+        let hold = library
+            .store
+            .holds(patron, date(2026, 11, 20))
+            .unwrap()
+            .first()
+            .unwrap()
+            .id;
         let case = Self {
             library,
             patron,

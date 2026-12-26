@@ -38,7 +38,7 @@ pub(crate) fn read(
     // The rules are those of the branch that holds the Item (checkout.md, item 13).
     let (branch, policy) = match &loan.lent {
         Lent::Policy(policy) => (loan.desk, *policy),
-        Lent::Item(barcode) => match find_item(connection, barcode.trim())? {
+        Lent::Item(barcode) => match find_item(connection, barcode.trim(), loan.at.date())? {
             Some(item) => (item.holding_branch, item.policy),
             None => return Ok(Err(NothingToSimulate::UnknownBarcode)),
         },

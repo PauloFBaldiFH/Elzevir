@@ -814,7 +814,7 @@ fn a_hold_filled_at_a_terminal_waits_for_the_staff_when_the_library_chose_so() {
             WriteCommand::Circulation(CirculationCommand::PlaceHold(hold)),
         )
         .unwrap();
-        let state = || match setup.store.holds(setup.other).unwrap()[0].found {
+        let state = || match setup.store.holds(setup.other, date(2026, 11, 20)).unwrap()[0].found {
             Some(Found::Waiting) => ("W", "1"),
             Some(Found::InTransit) => ("T", "0"),
             None => ("P", "0"),

@@ -22,6 +22,7 @@ use elzevir_domain::discharge::{DischargeFacts, DischargeKind, discharge_obstacl
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{I18n, Notice, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges};
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{now, ok, refused};
@@ -86,9 +87,9 @@ struct Own {
     requests: PatronRequests,
 }
 
-fn read(ports: &Ports, patron: PatronId) -> Result<Own, CirculationDeskError> {
+fn read(ports: &Ports, patron: PatronId, today: Date) -> Result<Own, CirculationDeskError> {
     Ok(Own {
-        loans: ports.loans.loans(patron, None)?,
+        loans: ports.loans.loans(patron, None, today)?,
         owed: ports.loans.owed(patron)?,
         issued: ports.discharges.discharges(patron)?,
         requests: ports.discharges.requests(patron)?,
@@ -141,7 +142,8 @@ async fn show(
         Ok(policy) => policy.use_discharge().value,
         Err(status) => return status.into_response(),
     };
-    let own = tokio::task::spawn_blocking(move || read(&ports, patron)).await;
+    let today = now(state).date();
+    let own = tokio::task::spawn_blocking(move || read(&ports, patron, today)).await;
     let Ok(Ok(own)) = own else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };

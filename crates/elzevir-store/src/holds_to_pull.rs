@@ -15,9 +15,11 @@ use elzevir_domain::hold::{HoldId, QueueState};
 use elzevir_domain::holds_to_pull::{PullEntry, PullHold, PullItem, Shelf, holds_to_pull};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::holds::date;
 use crate::{CommandFailed, StoreError};
 
@@ -56,7 +58,7 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
 /// current transfers, waiting holds).
 fn items_of_held_instances(
     connection: &Connection,
-    policy: &CirculationPolicy,
+    (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<PullItem>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.id, i.instance_id, i.holding_branch, i.policy_id,
@@ -86,7 +88,12 @@ fn items_of_held_instances(
                 id: ItemId(row.get(0)?),
                 instance: InstanceId(row.get(1)?),
                 branch: BranchId(row.get(2)?),
-                policy: PolicyId(row.get(3)?),
+                policy: current_policy(
+                    connection,
+                    ItemId(row.get(0)?),
+                    PolicyId(row.get(3)?),
+                    today,
+                )?,
                 shelf,
             })
         })?
@@ -208,11 +215,11 @@ fn row(
 pub(crate) fn pull_count(
     connection: &Connection,
     filter: PullFilter,
-    policy: &CirculationPolicy,
+    (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<usize> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection, policy)?;
+    let items = items_of_held_instances(connection, (today, policy))?;
     Ok(holds_to_pull(&holds, &items, &rules, filter).len())
 }
 
@@ -221,13 +228,13 @@ pub(crate) fn pull_count(
 pub(crate) fn pull_list(
     connection: &Connection,
     filter: PullFilter,
-    policy: &CirculationPolicy,
+    (today, policy): (Date, &CirculationPolicy),
     order: PullOrder,
     part: PullPart,
 ) -> rusqlite::Result<PullPage> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection, policy)?;
+    let items = items_of_held_instances(connection, (today, policy))?;
     let entries = holds_to_pull(&holds, &items, &rules, filter);
     let mut on_shelf = shelf_items(connection)?;
     let titles = sorting_titles(connection)?;

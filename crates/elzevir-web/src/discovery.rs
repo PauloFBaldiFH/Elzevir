@@ -46,15 +46,17 @@ impl AppState {
 
 /// What no search engine has a reason to read: the areas of the staff and of patrons, the
 /// interfaces for programs, the searches, which have no end, and the other forms of a record.
-const NOT_READ: [&str; 9] = [
+const NOT_READ: [&str; 11] = [
     "/equipe",
     "/conta",
     "/api/",
     "/oai",
     "/sru",
     "/search",
+    "/problema",
     "/record/*/cite",
     "/record/*/export",
+    "/record/*/shelf",
     "/listas/*/cite",
 ];
 

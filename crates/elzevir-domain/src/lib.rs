@@ -24,6 +24,7 @@ pub mod checkin;
 pub mod checkout;
 pub mod circulation;
 pub mod circulation_rules;
+pub mod course_rule;
 pub mod desk_status;
 pub mod discharge;
 pub mod discovery;

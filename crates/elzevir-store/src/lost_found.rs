@@ -5,7 +5,7 @@
 use elzevir_app::circulation_rules::RuleKind;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
-use elzevir_domain::catalog::{BranchId, Money, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::lost_item::{LostReturn, LostSettings, refund};
 use elzevir_domain::patron::PatronId;
@@ -17,6 +17,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{close_overdue, reconcile};
+use crate::course_rules::current_policy;
 use crate::lost_credits::{CreditOn, credit_debit, take_back_forgiven};
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
 
@@ -301,7 +302,7 @@ pub(crate) fn give_back(
             Ok(FoundItem {
                 home: BranchId(row.get(0)?),
                 holding: BranchId(row.get(1)?),
-                policy: PolicyId(row.get(2)?),
+                policy: current_policy(connection, ItemId(item), PolicyId(row.get(2)?), at.date())?,
                 replacement_price: row.get(3)?,
             })
         },

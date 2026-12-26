@@ -1,3 +1,12 @@
+-- Undo migration 408 (the courses and what they change about an Item).
+DROP TABLE course_item_rules;
+DROP TABLE course_offerings;
+DROP TABLE courses;
+-- Undo migration 407 (the problems the public reports in the pages; the choice's column
+-- goes with `catalog_settings` below).
+DROP TABLE page_problems;
+-- Undo migration 406 (what patrons type to sign in: the column goes with
+-- `opac_account_settings`, below).
 -- Undo migration 405 (whose rules decide a loan).
 ALTER TABLE circulation_settings DROP COLUMN item_branch;
 ALTER TABLE circulation_settings DROP COLUMN loan_rules_of;

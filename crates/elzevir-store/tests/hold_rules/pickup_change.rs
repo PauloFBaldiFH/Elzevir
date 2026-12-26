@@ -129,7 +129,7 @@ impl Branches {
         let hold = self
             .library
             .store
-            .holds(self.patron)
+            .holds(self.patron, date(2026, 11, 20))
             .unwrap()
             .first()
             .unwrap()
@@ -174,7 +174,11 @@ impl Branches {
     }
 
     fn may_change(&self) -> bool {
-        let holds = self.library.store.holds(self.patron).unwrap();
+        let holds = self
+            .library
+            .store
+            .holds(self.patron, date(2026, 11, 20))
+            .unwrap();
         holds.first().unwrap().pickup_may_change
     }
 
@@ -404,7 +408,11 @@ fn another_patrons_hold_and_an_unknown_branch_change_nothing() {
         branches.move_to(branches.patron, hold, 99),
         Err(HoldRefused::UnknownBranch)
     );
-    let holds = branches.library.store.holds(branches.patron).unwrap();
+    let holds = branches
+        .library
+        .store
+        .holds(branches.patron, date(2026, 11, 20))
+        .unwrap();
     assert_eq!(holds.first().unwrap().pickup, "Norte");
 }
 

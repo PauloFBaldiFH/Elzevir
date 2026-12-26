@@ -33,6 +33,7 @@ use crate::missed_searches::MissedSearchCommand;
 use crate::modules::{ModuleCommand, ModuleRefusal};
 use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
+use crate::page_problems::PageProblemCommand;
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
@@ -208,6 +209,9 @@ pub enum WriteCommand {
     /// Writes on the mistakes the public reports in the records
     /// (docs/specs/opac/record-reports.md).
     RecordReports(RecordReportCommand),
+    /// Writes on the problems the public reports in the pages of the OPAC
+    /// (docs/specs/opac/page-problems.md).
+    PageProblems(PageProblemCommand),
     /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
@@ -668,6 +672,8 @@ pub enum WriteOutput {
     MissedSearchesKept,
     /// A report of a mistake in this record was kept, solved or reopened.
     RecordReported(elzevir_domain::catalog::InstanceId),
+    /// A problem in a page was kept, solved, reopened or told.
+    PageProblemKept,
     /// The cataloger was told of the reports.
     RecordReportsTold,
     /// Koha's catalog concerns were kept as reports.
@@ -1424,6 +1430,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::MissedSearches(command) => command.kind(),
             Self::RecordReports(command) => command.kind(),
+            Self::PageProblems(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
@@ -1517,6 +1524,8 @@ impl WriteCommand {
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_)
+            // The public's own problem comes with no staff member (page-problems.md, item 10).
+            | Self::PageProblems(_)
             // Who keeps the portal (searches-without-result.md, item 12).
             | Self::MissedSearches(
                 MissedSearchCommand::MarkNoise { .. } | MissedSearchCommand::CountAgain { .. },

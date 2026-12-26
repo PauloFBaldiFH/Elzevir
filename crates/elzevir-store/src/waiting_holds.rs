@@ -217,7 +217,7 @@ pub(crate) fn collect(
     policy: &CirculationPolicy,
 ) -> Applied {
     let item = match checked_barcode(&request.barcode) {
-        Some(barcode) => find_item(connection, barcode).map_err(storage)?,
+        Some(barcode) => find_item(connection, barcode, request.at.date()).map_err(storage)?,
         None => None,
     }
     .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;

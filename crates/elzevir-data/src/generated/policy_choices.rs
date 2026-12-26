@@ -146,6 +146,29 @@ const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `catalog.portal.page_problems`.
+const PAGE_PROBLEMS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.page_problems",
+    domain: ChoiceDomain::Catalog,
+    column: "page_problems",
+    value: ChoiceType::Options {
+        values: &["nobody", "patrons", "anyone"],
+        koha_default: "nobody",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACReportProblem"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-page-problems",
+    search_words: "choice-page-problems-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.popular_titles`.
 const POPULAR_TITLES: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.popular_titles",
@@ -3584,6 +3607,34 @@ const RENEWALS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.account.sign_in_with`.
+const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.sign_in_with",
+    domain: ChoiceDomain::Opac,
+    column: "sign_in_with",
+    value: ChoiceType::Options {
+        values: &[
+            "cardnumber",
+            "cardnumber_or_email",
+            "cardnumber_or_id_number",
+            "any",
+        ],
+        koha_default: "cardnumber",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACLoginLabelTextContent"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-sign-in-with",
+    search_words: "choice-sign-in-with-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `opac.portal.maintenance`.
 const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.maintenance",
@@ -4339,6 +4390,8 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.account.renewals`.
     Renewals,
+    /// `opac.account.sign_in_with`.
+    SignInWith,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4383,7 +4436,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 171] = [
+    pub const ALL: [Self; 172] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4535,6 +4588,7 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Renewals,
+        Self::SignInWith,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -4715,6 +4769,7 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Renewals => &RENEWALS,
+            Self::SignInWith => &SIGN_IN_WITH,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,
@@ -4760,6 +4815,8 @@ pub enum CatalogChoiceKey {
     NextShelf,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
+    /// `catalog.portal.page_problems`.
+    PageProblems,
     /// `catalog.portal.popular_titles`.
     PopularTitles,
     /// `catalog.portal.record_reports`.
@@ -4768,13 +4825,14 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
         Self::NextShelf,
         Self::OpacOnOrder,
+        Self::PageProblems,
         Self::PopularTitles,
         Self::RecordReports,
     ];
@@ -4789,6 +4847,7 @@ impl CatalogChoiceKey {
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::NextShelf => &NEXT_SHELF,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
+            Self::PageProblems => &PAGE_PROBLEMS,
             Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,
         }

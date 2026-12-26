@@ -323,7 +323,7 @@ impl Surfaces {
 fn renewals(data: &Path, patron: i64) -> Vec<(String, u32)> {
     let store = store(data);
     let mut loans: Vec<(String, u32)> = store
-        .loans(PatronId(patron), None)
+        .loans(PatronId(patron), None, date(2026, 11, 20))
         .unwrap()
         .into_iter()
         .map(|loan| (loan.barcode, loan.renewals))

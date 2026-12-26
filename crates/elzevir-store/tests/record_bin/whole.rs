@@ -182,6 +182,10 @@ const FATES: &[(&str, Fate)] = &[
         Image("SELECT * FROM items_in_passing WHERE item_id IN {items}"),
     ),
     (
+        "course_item_rules",
+        Image("SELECT * FROM course_item_rules WHERE item_id IN {items} ORDER BY item_id"),
+    ),
+    (
         "label_batch_entries",
         Image("SELECT * FROM label_batch_entries WHERE item_id IN {items} ORDER BY position"),
     ),
@@ -774,6 +778,7 @@ fn an_item_deleted_alone_comes_back_alone() {
         "item_issues",
         "item_origins",
         "items_in_passing",
+        "course_item_rules",
         "label_batch_entries",
         "serial_items",
         "order_line_items",

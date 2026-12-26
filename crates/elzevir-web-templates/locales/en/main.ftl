@@ -447,6 +447,9 @@ opac-no-accounts-title = No accounts here
 opac-no-accounts-text = This library does not offer patron accounts on the internet. To see your loans, renew or place a hold, talk to the library.
 opac-no-accounts-closed = This library's catalog is not open to the public, and it does not offer patron accounts on the internet. Talk to the library.
 opac-login-card = Card number
+opac-login-card-or-email = Card number or e-mail
+opac-login-card-or-id-number = Card number or ID number
+opac-login-any = Card number, e-mail or ID number
 opac-login-password = Password
 opac-login-submit = Sign in
 opac-login-soon = Patron sign-in is coming soon.
@@ -3446,6 +3449,12 @@ choice-approve-details = Do the changes patrons make to their details apply at o
 choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+choice-sign-in-with = What do patrons type to sign in to the OPAC?
+choice-sign-in-with-search = opac, account, sign in, login, e-mail, ID number, card number, OPACLoginLabelTextContent
+choice-sign-in-with-cardnumber = The card number
+choice-sign-in-with-cardnumber_or_email = The card number or the e-mail
+choice-sign-in-with-cardnumber_or_id_number = The card number or the ID number
+choice-sign-in-with-any = The card number, the e-mail or the ID number
 choice-opac-renewals = Do patrons renew their loans in the OPAC?
 choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
 choice-opac-holds = Do patrons place holds in the OPAC?
@@ -3878,6 +3887,18 @@ choice-preview-holds-at-desk = { $patrons ->
     [one] One patron has a password and would place holds at the desk only.
    *[other] { $patrons } patrons have a password and would place holds at the desk only.
 } The holds already placed stay, and patrons still see and cancel them.
+choice-preview-sign-in-email = { $own ->
+    [one] One patron has an e-mail of their own and could sign in with it.
+   *[other] { $own } patrons have an e-mail of their own and could sign in with it.
+} { $shared ->
+    [0] No patron shares an e-mail with another.
+    [one] One patron has only an e-mail that others have too, and goes on with the card number.
+   *[other] { $shared } patrons have only an e-mail that others have too, and go on with the card number.
+}
+choice-preview-sign-in-id-number = { $patrons ->
+    [one] One patron has an ID number and could sign in with it.
+   *[other] { $patrons } patrons have an ID number and could sign in with it.
+}
 choice-preview-catalog-closes = { $patrons ->
     [one] One patron has a password and would still read the catalog after signing in.
    *[other] { $patrons } patrons have a password and would still read the catalog after signing in.
@@ -7453,6 +7474,9 @@ opac-signed-in-hint = You are signed in to your patron account.
 opac-my-account = My account
 opac-sign-out = Sign out
 opac-login-invalid = Card number or password is wrong.
+opac-login-invalid-email = Card number, e-mail or password is wrong. After several attempts, wait 15 minutes.
+opac-login-invalid-id-number = Card number, ID number or password is wrong. After several attempts, wait 15 minutes.
+opac-login-invalid-any = Card number, e-mail, ID number or password is wrong. After several attempts, wait 15 minutes.
 opac-login-locked = Too many attempts; try again later.
 opac-login-unavailable = Sign-in is unavailable right now; try again shortly.
 opac-password-forgot = Forgot your password?
@@ -7529,6 +7553,7 @@ opac-privacy-kept-batches = What the library changed in your record together wit
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
 opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
+opac-privacy-kept-page-problems = Problems you reported in the pages of the site
 opac-privacy-kept-lists = Lists you keep or that are shared with you
 opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
 opac-privacy-kept-routing-lists = Routing lists that name you
@@ -12021,6 +12046,7 @@ bin-unfit-collection = { $block } returned without its collection, â€œ{ $name }â
 bin-unfit-item = Item { $item } stayed in the bin. { $why }
 bin-unfit-list = It did not return to a list that no longer exists.
 bin-unfit-label-batch = It did not return to a batch of labels that no longer exists.
+bin-unfit-course = It is no longer set aside for a course: the course is gone, or what it changed no longer fits.
 bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
 bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
 bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.
@@ -13795,6 +13821,49 @@ record-reports-value-anyone = anyone
 hub-pending-record-reports = { $count ->
         [one] 1 mistake reported by the public
        *[other] { $count } mistakes reported by the public
+    }
+## A problem in a page of the OPAC (docs/specs/opac/page-problems.md).
+page-problem-link = Report a problem with this page
+page-problem-title = Report a problem with a page
+page-problem-page = Page:
+page-problem-intro = Did something not work, or was something hard to read or to use? Tell the library, and whoever looks after the site will check it.
+page-problem-hint = Up to { $most } characters. Say what you were doing and what happened. Do not write personal data, such as phone numbers, documents or passwords. For your loans, holds or fines, talk to the desk.
+page-problem-sent = Thank you. The library received your message and will check the page.
+page-problem-back = Back to the page
+page-problems-title = Problems reported in the pages
+page-problems-intro = What visitors and patrons said is not working in the pages of the OPAC, the oldest first. Open the page, see what happens, and mark the line as solved. A solved line is deleted after 180 days.
+page-problems-off = Nobody can report a problem now: the choice is off.
+page-problems-total = { $count ->
+        [0] No problem waiting
+        [one] 1 problem waiting
+       *[other] { $count } problems waiting
+    }
+page-problems-total-all = { $count ->
+        [0] No problem reported
+        [one] 1 problem reported
+       *[other] { $count } problems reported
+    }
+page-problems-page = Page
+page-problems-unknown = page not known
+page-problems-pages = Pages of the problems reported
+page-problems-solve-of = Solved: { $page }
+page-problems-reopen-of = Reopen: { $page }
+page-problems-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you.
+page-problems-option-anyone = Anyone, without signing in. A hidden field and limits keep programs out
+page-problems-mail-subject = { $count ->
+    [one] 1 problem reported in the pages of the OPAC
+   *[other] { $count } problems reported in the pages of the OPAC
+}
+page-problems-mail-body = { $count ->
+    [one] 1 problem was reported since the last message.
+   *[other] { $count } problems were reported since the last message.
+}
+page-problems-mail-where = The page and what each person wrote are in Elzevir, under Portal > Problems reported in the pages.
+choice-page-problems = Who can report a problem in a page of the OPAC?
+choice-page-problems-search = opac, portal, page, problem, error, broken, report, webmaster, OPACReportProblem
+hub-pending-page-problems = { $count ->
+        [one] 1 problem reported by the public
+       *[other] { $count } problems reported by the public
     }
 to-catalog-title = Titles received to catalog
 to-catalog-intro = The first copy of each of these titles came on an order, as a gift or in an exchange, and its record may still be as short as it was written then. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.

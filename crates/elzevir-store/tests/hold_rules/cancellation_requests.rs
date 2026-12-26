@@ -113,7 +113,7 @@ impl Library {
     }
 
     fn giving_up(&self, patron: PatronId) -> GivingUp {
-        let holds = self.store.holds(patron).unwrap();
+        let holds = self.store.holds(patron, date(2026, 11, 20)).unwrap();
         holds.first().unwrap().giving_up
     }
 
@@ -208,7 +208,13 @@ fn waiting() -> (Library, PatronId, HoldId) {
         .unwrap();
     let patron = library.patron("000901");
     assert_eq!(library.hold(patron, ITEM, HoldLevel::Record, true), Ok(1));
-    let hold = library.store.holds(patron).unwrap().first().unwrap().id;
+    let hold = library
+        .store
+        .holds(patron, date(2026, 11, 20))
+        .unwrap()
+        .first()
+        .unwrap()
+        .id;
     library.put(hold, "W");
     (library, patron, hold)
 }
@@ -312,7 +318,13 @@ fn the_checkin_cancels_what_koha_cancels() {
         let next = (next_after != "-").then(|| {
             let other = library.patron("000902");
             assert_eq!(library.hold(other, ITEM, HoldLevel::Record, true), Ok(1));
-            library.store.holds(other).unwrap().first().unwrap().id
+            library
+                .store
+                .holds(other, date(2026, 11, 20))
+                .unwrap()
+                .first()
+                .unwrap()
+                .id
         });
         if requests == "1" {
             library.ask(patron, first).unwrap();

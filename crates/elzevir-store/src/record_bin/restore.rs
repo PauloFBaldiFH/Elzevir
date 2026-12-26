@@ -6,8 +6,8 @@
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, NewWorkRelation};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::entity_image::{
-    EntityImage, HubImage, ImageError, ImportActivity, InstanceImage, ItemImage, Named, SavedPlace,
-    WorkImage,
+    CourseRuleImage, EntityImage, HubImage, ImageError, ImportActivity, InstanceImage, ItemImage,
+    Named, SavedPlace, WorkImage,
 };
 use elzevir_app::listing::{filing_key, sort_key};
 use elzevir_app::record_bin::{
@@ -15,8 +15,9 @@ use elzevir_app::record_bin::{
     Unfit,
 };
 use elzevir_domain::catalog::{
-    BranchId, HubId, InstanceId, ItemId, SublocationId, Vocabulary, WorkId,
+    BranchId, CollectionId, HubId, InstanceId, ItemId, PolicyId, SublocationId, Vocabulary, WorkId,
 };
+use elzevir_domain::course_rule::CourseChange;
 use elzevir_domain::shelf_rule::Standing;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -1062,7 +1063,7 @@ fn restore_item(
         };
         note_passing(connection, item.id.0, passing).map_err(storage)?;
     }
-    relink_item(connection, item, &mut progress.unfits)?;
+    relink_item(connection, item, (&places, since), &mut progress.unfits)?;
     leave_bin(connection, subject)?;
     progress.restored.items.push(item.id);
     Ok(Ok(()))
@@ -1095,10 +1096,40 @@ fn free_barcode<'a>(
     Ok(None)
 }
 
+/// What a course changed about the Item, by the policy, the location and the collection there
+/// are now; `None` when one of them is gone.
+fn course_change(
+    connection: &Connection,
+    rule: &CourseRuleImage,
+    home: i64,
+    since: i64,
+) -> Result<Option<CourseChange>, StoreError> {
+    let mut change = CourseChange::default();
+    if let Some(named) = &rule.policy {
+        let found = fitting::place(connection, Registry::Policy, named, |id| id.0, since)?;
+        change.policy = found.map(PolicyId);
+    }
+    if let Some(named) = &rule.sublocation {
+        let registry = Registry::Sublocation(home);
+        let found = fitting::place(connection, registry, named, |id| id.0, since)?;
+        change.location = found.map(SublocationId);
+    }
+    if let Some(named) = &rule.collection {
+        let registry = Registry::Collection(home);
+        let found = fitting::place(connection, registry, named, |id| id.0, since)?;
+        change.collection = found.map(CollectionId);
+    }
+    let whole = change.policy.is_some() == rule.policy.is_some()
+        && change.location.is_some() == rule.sublocation.is_some()
+        && change.collection.is_some() == rule.collection.is_some();
+    Ok(whole.then_some(change))
+}
+
 /// Links the Item back to the other modules, where each link still fits.
 fn relink_item(
     connection: &Connection,
     item: &ItemImage,
+    (places, since): (&Places, i64),
     unfits: &mut Unfits,
 ) -> Result<(), StoreError> {
     let id = item.id.0;
@@ -1153,6 +1184,17 @@ fn relink_item(
         && !crate::gifts::restore_source(connection, item.id, item.instance, source)?
     {
         unfits.link(MissingLink::GiftTitle);
+    }
+    for rule in &item.course_rules {
+        let joined = match course_change(connection, rule, places.home, since)? {
+            Some(change) => {
+                crate::course_rules::restore(connection, item.id, rule.offering, change)?
+            }
+            None => false,
+        };
+        if !joined {
+            unfits.link(MissingLink::Course);
+        }
     }
     for place in &item.label_batches {
         let joined = connection.execute_cached(

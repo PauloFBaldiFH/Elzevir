@@ -264,6 +264,7 @@ mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
 mod page_contact;
+mod page_problems;
 mod past_imports;
 mod patron_account;
 mod patron_batch_change;
@@ -414,6 +415,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
+pub use page_problems::problems_text;
 pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
@@ -741,8 +743,8 @@ struct Inner {
 }
 
 impl Inner {
-    fn of(i18n: I18n, shared: Shared) -> Arc<Self> {
-        let shared = Arc::new(shared);
+    fn of(i18n: I18n, shared: impl Into<Arc<Shared>>) -> Arc<Self> {
+        let shared = shared.into();
         Arc::new(Self { i18n, shared })
     }
 }
@@ -794,6 +796,8 @@ struct Shared {
     missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
     /// The most borrowed and most held titles, when they are counted.
     popular: OnceLock<Arc<elzevir_app::popular::PopularTitles>>,
+    /// The problems the public reports in the pages, when they are connected.
+    page_problems: OnceLock<Arc<dyn elzevir_app::page_problems::PageProblems>>,
     /// The shelves the public walks along, when they are connected.
     shelves: OnceLock<Arc<dyn elzevir_app::next_shelf::PublicShelves>>,
     /// The ways to the full text (docs/specs/opac/full-text.md).
@@ -851,6 +855,7 @@ impl Shared {
             missed: Arc::default(),
             missed_book: OnceLock::new(),
             popular: OnceLock::new(),
+            page_problems: OnceLock::new(),
             shelves: OnceLock::new(),
             full_text: std::sync::RwLock::default(),
             elsewhere: std::sync::RwLock::default(),
@@ -2634,6 +2639,7 @@ fn content_routes() -> Router<AppState> {
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .merge(popular::routes())
+        .merge(page_problems::routes())
         .merge(next_shelf::routes())
         .merge(full_text::routes())
         .merge(title_elsewhere::routes())

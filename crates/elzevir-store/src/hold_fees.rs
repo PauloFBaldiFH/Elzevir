@@ -4,7 +4,7 @@
 
 use elzevir_data::RuleKind;
 use elzevir_domain::account::DebitType;
-use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::hold::{HoldItem, HoldTarget};
 use elzevir_domain::hold_fee::{
@@ -16,6 +16,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{Fee, add_fee};
+use crate::course_rules::current_policy;
 use crate::holds::{NewHold, hold_patron};
 
 /// What a hold of the patron on the title would cost now.
@@ -142,7 +143,12 @@ pub(crate) fn of_expired(
                 Ok((
                     PatronId(row.get(0)?),
                     row.get::<_, i64>(1)?,
-                    PolicyId(row.get(2)?),
+                    current_policy(
+                        connection,
+                        ItemId(row.get(1)?),
+                        PolicyId(row.get(2)?),
+                        today,
+                    )?,
                     BranchId(row.get(3)?),
                 ))
             },

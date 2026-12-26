@@ -5,8 +5,6 @@
 //! The token is a session like the OPAC's, kept in its own store: it travels in the
 //! `Authorization` header and never in a cookie, so no anti-forgery token is needed.
 
-use std::time::Instant;
-
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
@@ -21,11 +19,10 @@ use elzevir_app::holds::{
     HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
     SuspensionChange,
 };
-use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::loan_notes::{LoanNote, LoanNoteRefusal};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
 use elzevir_app::opac;
-use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
+use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
@@ -41,7 +38,7 @@ use super::error;
 use crate::AppState;
 use crate::circulation::now;
 use crate::opac_account::refusal_code;
-use crate::patron_login::PATRON_IDLE;
+use crate::patron_login::{NotSignedIn, PATRON_IDLE, checked};
 
 /// What the request brings in the `Authorization` header.
 pub(crate) fn bearer_text(headers: &HeaderMap) -> Option<&str> {
@@ -147,30 +144,13 @@ pub(crate) async fn issue(
     let Ok(Json(credentials)) = body else {
         return bad_request();
     };
-    let card = credentials.card.trim().to_owned();
-    let attempts = &state.inner.attempts;
-    if attempts.locked(&card, Instant::now()) {
-        return error(StatusCode::TOO_MANY_REQUESTS, "locked");
-    }
-    // Argon2 and the lookup are blocking work.
-    let typed = card.clone();
-    let identities = state.identities();
-    let checked = tokio::task::spawn_blocking(move || {
-        identities.patron(Proof::Password {
-            name: &typed,
-            password: &credentials.password,
-        })
-    })
-    .await;
-    let identity = match checked {
-        Ok(Ok(identity)) => identity,
-        Ok(Err(PatronLoginRefused::InvalidCredentials)) => {
-            attempts.failed(&card, Instant::now());
-            return unauthorized();
-        }
-        Ok(Err(PatronLoginRefused::Unavailable(_))) | Err(_) => return unavailable(),
+    let card = credentials.card.trim();
+    let identity = match checked(&state, card, credentials.password).await {
+        Ok(identity) => identity,
+        Err(NotSignedIn::Locked) => return error(StatusCode::TOO_MANY_REQUESTS, "locked"),
+        Err(NotSignedIn::Invalid) => return unauthorized(),
+        Err(NotSignedIn::Unavailable) => return unavailable(),
     };
-    attempts.succeeded(&card);
     let Ok(token) = state.inner.api_tokens.start(identity) else {
         return unavailable();
     };
@@ -516,7 +496,14 @@ pub(crate) async fn holds(State(state): State<AppState>, headers: HeaderMap) -> 
     } else {
         |hold| hold_json(PatronHold { note: None, ..hold })
     };
-    read_own(&state, &headers, |desk, patron| desk.holds(patron), shape).await
+    let today = now(&state).date();
+    read_own(
+        &state,
+        &headers,
+        move |desk, patron| desk.holds(patron, today),
+        shape,
+    )
+    .await
 }
 
 /// Body of a hold request.
@@ -782,7 +769,7 @@ pub(crate) async fn renew(
     };
     let at = now(&state);
     let done = tokio::task::spawn_blocking(move || {
-        let loans = desk.loans(patron, None)?;
+        let loans = desk.loans(patron, None, at.date())?;
         let Some(loan) = loans.into_iter().find(|loan| loan.item == item) else {
             return Ok(None);
         };
