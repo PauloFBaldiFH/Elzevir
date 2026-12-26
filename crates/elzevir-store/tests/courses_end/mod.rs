@@ -42,8 +42,7 @@ impl Library {
 
     /// What the courses say when our Item is read on `today`, by a person or a terminal.
     fn returned(&self, today: Date, at_desk: bool) -> Option<CourseReturn> {
-        let desk = self.store.item(&self.ours.1, today).unwrap().unwrap();
-        let desk = BranchId(desk.home.0);
+        let desk = BranchId(self.own("home_branch"));
         let zone = jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap();
         let request = CheckinRequest {
             barcode: self.ours.1.clone(),
@@ -62,14 +61,12 @@ impl Library {
         }
     }
 
-    fn own_policy(&self) -> PolicyId {
-        let read = |row: &rusqlite::Row<'_>| row.get(0).map(PolicyId);
+    /// What a column of our Item says.
+    fn own(&self, column: &str) -> i64 {
+        let sql = format!("SELECT {column} FROM items WHERE id = ?1");
+        let read = |row: &rusqlite::Row<'_>| row.get(0);
         self.database()
-            .query_row(
-                "SELECT policy_id FROM items WHERE id = ?1",
-                [self.ours.0.0],
-                read,
-            )
+            .query_row(&sql, [self.ours.0.0], read)
             .unwrap()
     }
 
@@ -271,7 +268,7 @@ fn the_next_period_takes_the_list_and_the_items_that_no_other_course_keeps() {
             offering: from,
             item: library.ours.0,
             change: elzevir_domain::course_rule::CourseChange {
-                policy: Some(library.own_policy()),
+                policy: Some(PolicyId(library.own("policy_id"))),
                 ..library.shelf()
             },
         })
