@@ -284,6 +284,11 @@ pub(crate) fn with_facts<T>(
         today,
         placer,
         already_lent: already_lent(connection, patron, instance.0, policy)?,
+        younger_than: crate::loans::younger_than(
+            connection,
+            (patron, instance.0),
+            (today, policy),
+        )?,
         closed: &closed,
     })))
 }
@@ -507,6 +512,12 @@ fn check(
         placer: hold.placer,
         already_lent: already_lent(connection, hold.patron, hold.instance.0, policy)
             .map_err(storage)?,
+        younger_than: crate::loans::younger_than(
+            connection,
+            (hold.patron, hold.instance.0),
+            (today, policy),
+        )
+        .map_err(storage)?,
         closed: &closed,
     };
     check_rules(connection, hold, &facts, policy)?;

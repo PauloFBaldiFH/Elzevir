@@ -1490,6 +1490,19 @@ pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }
 
+/// What the desk does when the patron is younger than the Work's audience (migration 397;
+/// policy-choices.md, item 85), empty at first.
+const YOUNGER_THAN_AUDIENCE_COLUMN: [(&str, &str); 1] = [(
+    "younger_than_audience",
+    "ALTER TABLE circulation_settings ADD COLUMN younger_than_audience TEXT
+         CHECK (younger_than_audience IN ('noblock', 'confirmation', 'block'))",
+)];
+
+/// Migration 397: adds the column of the choice above.
+pub(crate) fn add_younger_than_audience_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &YOUNGER_THAN_AUDIENCE_COLUMN)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1785,6 +1798,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OwnBranchItems => "own_branch_items",
         ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
+        ChoiceKey::YoungerThanAudience => "younger_than_audience",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
         ChoiceKey::BlockLostReturns => "block_lost_returns",

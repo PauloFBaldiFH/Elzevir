@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The choices about on-site loans at the desk (docs/specs/circulation/checkout.md, items 4
-//! and 23 to 23c).
+//! The choices about on-site loans and the audience's age at the desk
+//! (docs/specs/circulation/checkout.md, items 4 and 23 to 23f).
 
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+    OptionName,
 };
 
 use super::*;
@@ -12,30 +13,45 @@ use super::*;
 fn reading_room(data: &Path, choices: &[ChoiceKey]) -> i64 {
     let ana = library(data);
     stock(data);
-    let store = open(data);
     for choice in choices {
-        let row_version = store.rows().unwrap().version(*choice);
-        submit(
-            &store,
-            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
-                choice: Choice(*choice),
-                value: ChoiceValue::Boolean(true),
-                row_version,
-                reason: None,
-            }),
-        );
+        choose(data, *choice, ChoiceValue::Boolean(true));
     }
-    store.shutdown().unwrap();
     ana
+}
+
+/// The library answers `choice` with `value`.
+fn choose(data: &Path, choice: ChoiceKey, value: ChoiceValue) {
+    let store = open(data);
+    let row_version = store.rows().unwrap().version(choice);
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value,
+            row_version,
+            reason: Some("A decision of the library".to_owned()),
+        }),
+    );
+    store.shutdown().unwrap();
 }
 
 /// The desk's answer to reading the Item on the record of the patron, with `fields`.
 fn lend(address: SocketAddr, staff: &str, patron: i64, fields: &str) -> String {
+    desk(
+        address,
+        staff,
+        patron,
+        &format!("lend&barcode=0001{fields}"),
+    )
+}
+
+/// The desk's answer to `operation` on the record of the patron.
+fn desk(address: SocketAddr, staff: &str, patron: i64, operation: &str) -> String {
     let record = format!("/equipe/leitores/{patron}");
     let page = request(address, "GET", &record, staff, "");
     let token = csrf(&page);
     let headers = format!("{staff}Content-Type: application/x-www-form-urlencoded\r\n");
-    let body = format!("csrf={token}&op=lend&barcode=0001&desk=1{fields}");
+    let body = format!("csrf={token}&desk=1&op={operation}");
     request(
         address,
         "POST",
@@ -109,4 +125,46 @@ fn what_is_not_lent_is_read_in_the_library_and_the_box_stays_checked() {
             && on_site.contains(checked),
         "{on_site}"
     );
+}
+
+#[test]
+fn a_younger_patron_is_asked_about_or_refused_with_the_age() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = reading_room(data.path(), &[]);
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE works SET audience = '18 anos';
+             UPDATE patrons SET date_of_birth = '2024-01-01';",
+        )
+        .unwrap();
+    let answers = [
+        (
+            "block",
+            "lend&barcode=0001",
+            "Next: lend another title. If the audience or the date of birth is wrong",
+        ),
+        (
+            "confirmation",
+            "lend&barcode=0001",
+            "Next: confirm to lend it anyway, or lend another title.",
+        ),
+        ("confirmation", "confirm:0001", "Lent until"),
+    ];
+    for (answer, operation, said) in answers {
+        choose(
+            data.path(),
+            ChoiceKey::YoungerThanAudience,
+            ChoiceValue::Option(OptionName(answer)),
+        );
+        let (_server, address) = start(data.path());
+        let staff = sign_in(address, "cir");
+        let page = desk(address, &staff, ana, operation);
+        assert!(page.contains(said), "{answer} {operation}: {page}");
+        assert_eq!(
+            page.contains("The audience of this title starts at 18 years"),
+            operation.starts_with("lend"),
+            "{answer} {operation}: {page}"
+        );
+    }
 }

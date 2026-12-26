@@ -61,18 +61,18 @@ date: 2026-11-19
 
 Koha's `tools/newHolidays.pl` does not save an entry on an existing holiday (`isHoliday`). Elzevir saves it and replaces the title of the entry of the same type. The closed days are the same, and only the displayed name changes ([calendar](specs/circulation/calendar.md), §5).
 
-## DEV-0003: The SIP2 v0 server returns `96` for unsupported messages
+## DEV-0003: The SIP2 server takes no transactions queued offline
 
 ```deviation
 id: DEV-0003
 area: sip2
-koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable
+koha: C4::SIP::Sip::MsgType::send_acs_status
 scenarios: crates/elzevir-sip2/tests/codec.rs, crates/elzevir/tests/sip2_oracle.rs
 decided_by: Paulo
 date: 2026-11-26
 ```
 
-Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), and enabling patrons (`25`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir handles login, terminal status, patron, item, checkout, check-in, renewal of one loan or of all, payment, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
+Koha accepts transactions a terminal queued offline (`BI`, and `98` with `offline_ok`). Elzevir says `N` in `offline_ok`, and a terminal that follows it does not send them ([SIP2](specs/circulation/sip2.md), item 29). Until `W4-16` this deviation also covered the messages Elzevir answered with `96`: blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), and payment (`37`). They are answered now.
 
 ## DEV-0004: SIP2 uses the Elzevir name in its greeting and branch names for branches
 
@@ -528,3 +528,16 @@ date: 2026-12-25
 ```
 
 In three cases Koha answers that a payment was taken and records something else. A payment sent again after a dropped connection is recorded twice, although the terminal numbers it (`BK`). An amount with a comma, `1,50`, is recorded as 1.00. And with the number of a charge of someone else (`CG`), the patron's money pays that charge. Elzevir records a numbered payment once and answers `Y` to the repetition, reads the comma as a point, and refuses the charge of another patron. These are 3 of the 55 recorded messages about money; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), item 32a).
+
+## DEV-0039: A hold at a terminal follows the rules of the desk, and can be cancelled and changed there
+
+```deviation
+id: DEV-0039
+area: sip2
+koha: C4::SIP::ILS::cancel_hold, C4::SIP::ILS::alter_hold, C4::SIP::ILS::Transaction::Hold::do_hold
+scenarios: crates/elzevir/tests/sip2_server.rs, crates/elzevir/tests/data/koha-sip2-money-and-holds-oracle.tsv
+decided_by: Paulo
+date: 2026-12-25
+```
+
+A terminal always places a hold on the title, but Koha looks for the one to cancel only among those tied to the Item, so the patron gets an error until the Item arrives. Changing the pickup branch never finds the hold, and the last day the patron wants the title is dropped. Elzevir cancels the hold on the title, changes its pickup branch where the library lets patrons do it, and keeps the last day. Koha's terminal also places the hold of a restricted patron, and one on a title whose Items are all lost, withdrawn or not for loan, which its own forms refuse; Elzevir refuses them everywhere. A pickup branch that does not exist, an unknown card in `01` and an unknown barcode in `19` make Koha end the connection; Elzevir answers them. These are 12 of the 45 recorded messages compared; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), items 33a and 34).

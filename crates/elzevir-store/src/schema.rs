@@ -1568,6 +1568,9 @@ const MIGRATIONS: &[&str] = &[
     // 396: whether the Items of a branch are changed only by who works there (staff-profiles.md,
     // item 42e), a column added by `circulation_settings::add_kept_items_column`.
     "",
+    // 397: what the desk does with a Work for older people (policy-choices.md, item
+    // 85), a column added by `circulation_settings::add_younger_than_audience_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1862,9 +1865,10 @@ const FULL_TEXT_VERSION: i64 = 392;
 const CASH_REGISTERS_VERSION: i64 = 393;
 /// The migration of who uses the library on site and the box kept (W2-29).
 const ON_SITE_USE_VERSION: i64 = 394;
-
 /// The migration that adds whether anyone reads the catalog and whether patrons have accounts.
 const CLOSED_CATALOG_VERSION: i64 = 395;
+/// The migration of the age the audience of a Work starts at (W2-29).
+const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2349,6 +2353,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
             crate::circulation_settings::add_on_site_loans_columns(connection)?;
         }
         ON_SITE_USE_VERSION => crate::circulation_settings::add_on_site_use_columns(connection)?,
+        YOUNGER_THAN_AUDIENCE_VERSION => {
+            crate::circulation_settings::add_younger_than_audience_column(connection)?;
+        }
         _ => {}
     }
     if version == RENTAL_FEES_VERSION {

@@ -52,6 +52,7 @@
     "circulation.desk_blocks.overdues_block_renewing": "allow",
     "circulation.desk_blocks.restrict_failed_notices": false,
     "circulation.desk_blocks.restriction_blocks_renewing": false,
+    "circulation.desk_blocks.younger_than_audience": "noblock",
     "circulation.desk_search.item_barcode_fallback_search": false,
     "circulation.discharges.discharge_on_date_at_once": false,
     "circulation.discharges.use_discharge": false,

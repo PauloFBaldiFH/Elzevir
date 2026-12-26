@@ -1151,6 +1151,15 @@
     It needs the system permission, has no key in the file, and is saved by
     the switch from Koha. Its effect is in
     [staff profiles](staff-profiles.md), item 42e.
+85. **The age the audience of a work starts at, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-29`). Migration 397 adds
+    `circulation.desk_blocks.younger_than_audience` (Koha:
+    `AgeRestrictionMarker`, empty, and `AgeRestrictionOverride`, off), empty at
+    first: lend, ask to confirm, or refuse. It has no key in the file, and the
+    switch from Koha makes one value of the two preferences: no marker lends, a
+    marker refuses, and a marker with the override asks. Its effect is in
+    [checkout](../circulation/checkout.md), items 23d to 23f, and it is a row of
+    the [block matrix](../circulation/desk-exceptions.md).
 
 ## 2. Koha origins
 

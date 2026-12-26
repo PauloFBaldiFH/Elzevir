@@ -222,8 +222,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AgeRestrictionMarker` | (empty) | Interface: No marker to search for in MARC text: the audience is a property of the Work (`bf:intendedAudience`), described with its own field. The warning at the desk comes with `W2-29`. |
-| `AgeRestrictionOverride` | `0` | Planned choice (`W2-29`): The card brings the check of the patron's age against the audience of the Work, and whether staff may go on. |
+| `AgeRestrictionMarker` | (empty) | Policy choice: `circulation.desk_blocks.younger_than_audience` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/checkout.md, items 23d to 23f), set under Administration. No list of markers: the age is read from the audience of the Work (`bf:intendedAudience`) as it is usually written, and a marker turns the check on. |
+| `AgeRestrictionOverride` | `0` | Policy choice: `circulation.desk_blocks.younger_than_audience` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/checkout.md, items 23d to 23f), set under Administration. It says whether staff may go on. |
 | `AllFinesNeedOverride` | `1` | Policy choice: `circulation.desk_blocks.all_fines_need_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowAllMessageDeletion` | `0` | Fixed behavior: The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha's reason for the limit does not apply. See docs/specs/circulation/patron-messages.md. |
 | `AllowCheckoutNotes` | `0` | Policy choice: `circulation.loans.patron_loan_notes` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/loan-notes.md), set under Administration > Policy choices; the switch saves the value Koha had. |

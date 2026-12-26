@@ -1154,6 +1154,29 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_blocks.younger_than_audience`.
+const YOUNGER_THAN_AUDIENCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.younger_than_audience",
+    domain: ChoiceDomain::Circulation,
+    column: "younger_than_audience",
+    value: ChoiceType::Options {
+        values: &["noblock", "confirmation", "block"],
+        koha_default: "noblock",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AgeRestrictionMarker", "AgeRestrictionOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-younger-than-audience",
+    search_words: "choice-younger-than-audience-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.desk_search.item_barcode_fallback_search`.
 const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_search.item_barcode_fallback_search",
@@ -3833,6 +3856,8 @@ pub enum ChoiceKey {
     RestrictFailedNotices,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
+    /// `circulation.desk_blocks.younger_than_audience`.
+    YoungerThanAudience,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
     /// `circulation.discharges.discharge_on_date_at_once`.
@@ -4069,7 +4094,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 159] = [
+    pub const ALL: [Self; 160] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4113,6 +4138,7 @@ impl ChoiceKey {
         Self::OverduesBlockRenewing,
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
+        Self::YoungerThanAudience,
         Self::ItemBarcodeFallbackSearch,
         Self::DischargeOnDateAtOnce,
         Self::UseDischarge,
@@ -4279,6 +4305,7 @@ impl ChoiceKey {
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::YoungerThanAudience => &YOUNGER_THAN_AUDIENCE,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::DischargeOnDateAtOnce => &DISCHARGE_ON_DATE_AT_ONCE,
             Self::UseDischarge => &USE_DISCHARGE,

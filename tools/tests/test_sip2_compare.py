@@ -40,7 +40,7 @@ class CompareTests(unittest.TestCase):
         elzevir = recording(
             ("patron_status", "24              00120261127    101544AOBiblioteca Central|AAPATRON|AENAME|BLY|AFGreetings from Elzevir.|AY2AZ0000"),
             ("checkout", "121NNY20261127    101545AOBiblioteca Central|AAPATRON|ABITEM|AH20261211    235900|AY3AZ1111"),
-            ("sc_status", "98YYYNYN10000520261127    1015402.00AOBiblioteca Central|BXYYYNYYYYYYYNNNYY|AY1AZ2222"),
+            ("sc_status", "98YYYNYN10000520261127    1015402.00AOBiblioteca Central|BXYYYYYYYYYYYNYYYY|AY1AZ2222"),
         )
         code, out = self.run_main(koha, elzevir, "--unit", "Biblioteca Central=MAIN")
         self.assertEqual(code, 0, out)

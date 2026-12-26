@@ -44,10 +44,14 @@ The task has two parts, each in its own PR:
     | `29` | Renew | third party (1), no block (1), date (18), no-block due date (18) | `AO`, `AA`, `AD`, `AB`, `AJ`, `AC`, `CH`, `BO` |
     | `65` | Renew All | date (18) | `AO`, `AA`, `AD`, `AC`, `BO` |
     | `37` | Fee Paid | date (18), fee type (2), payment type (2), currency (3) | `BV`, `AO`, `AA`, `AC`, `AD`, `CG`, `BK` |
+    | `15` | Hold | mode (1), date (18) | `BW`, `BS`, `BY`, `AO`, `AA`, `AD`, `AB`, `AJ`, `AC`, `BO` |
+    | `01` | Block Patron | card retained (1), date (18) | `AO`, `AL`, `AA`, `AC` |
+    | `25` | Patron Enable | date (18) | `AO`, `AA`, `AC`, `AD` |
+    | `19` | Item Status Update | date (18) | `AO`, `AB`, `AC`, `CH` |
     | `35` | End Patron Session | date (18) | `AO`, `AA`, `AC`, `AD` |
 
-12. **Protocol version**: the session starts on 1.00. `93` changes it to 2.00. `99` changes it to the version in the field (`1.` gives 1.00, `2.` gives 2.00, anything else gives 1.00). `93` is read in any version (it switches to 2.00 itself). In 1.00, other 2.00-only messages (`63`, `17`, `29`, `65`, `37`, `35`) are not read, and `11` and `09` read only 1.00 fields (`AO`, `AA`, `AB`, `AC` and `AP`, `AO`, `AB`, `AC`).
-13. Any other message or a message outside the version receives `96`. **Deviation**: Koha also handles blocking a patron (`01`), holds (`15`), item updates (`19`), and enabling a patron (`25`). Elzevir returns `96` for these and does not advertise them in `BX` ([known deviations](../../known-deviations.md)), until roadmap item `W4-16` brings them (items 33 and 34).
+12. **Protocol version**: the session starts on 1.00. `93` changes it to 2.00. `99` changes it to the version in the field (`1.` gives 1.00, `2.` gives 2.00, anything else gives 1.00). `93` is read in any version (it switches to 2.00 itself). In 1.00, other 2.00-only messages (`63`, `17`, `29`, `65`, `37`, `15`, `25`, `19`, `35`) are not read, and `11` and `09` read only 1.00 fields (`AO`, `AA`, `AB`, `AC` and `AP`, `AO`, `AB`, `AC`).
+13. Any other message or a message outside the version receives `96`. `01` is read in both versions; `15`, `19` and `25` only in 2.00. Every message of the standard is answered; `BX` says that all but `19` are there, as in Koha.
 
 ### Responses (4.5a)
 
@@ -58,7 +62,7 @@ The task has two parts, each in its own PR:
     - the due date is emitted with the loan time truncated to the minute (`C4::SIP::ILS::Item`). A hold's waiting end date (`CM`) is given by day, always with `235900` (`C4::SIP::Sip::timestamp` for a date without time);
     - yes/no values use `Y`/`N`. Denial flags use `Y` when denied and blank otherwise;
     - counts have four digits (`0003`), and `98` timeout and retries have three.
-15. Written responses are `94`, `98`, `24`, `64`, `18`, `12`, `10`, `30`, `66`, `38`, `36`, and `96`, each with fields filled by the 4.5b server (items 16 onward).
+15. Written responses are `94`, `98`, `24`, `64`, `18`, `12`, `10`, `30`, `66`, `38`, `16`, `26`, `20`, `36`, and `96`, each with fields filled by the 4.5b server (items 16 onward).
 
 ### Configuration and connection (4.5b)
 
@@ -142,9 +146,15 @@ These items say what Koha does, recorded before the code. `tools/koha-parity/sip
     - **Cancelling** only finds a hold on that very Item, or one that already waits with it: a hold on the title is answered `Error with transaction drop_hold: `, so what a terminal placed it cannot cancel before the Item arrives. Done, it says `Hold Cancelled.`, or `Hold Cancellation Requested.` with `HoldCancellationRequestSIP`, which only asks the staff to cancel.
     - **Changing** never finds the hold, and always says `No such outstanding hold.`.
     - A pickup branch that does not exist ends the connection.
-34. **Blocking a card** (`01`), **enabling** (`25`) and **changing an Item** (`19`) change nothing. `01` answers `24` with the four denial flags and `Block feature not implemented`; the next `23` shows the patron as before. `25` answers `26` with the flags blank and `Enable feature not implemented.`, also to a restricted patron; with a wrong password it answers the patron as they are. `19` answers `20`, `1` and the properties that came. An unknown card in `01` and an unknown barcode in `19` end the connection. `98` says in `BX` that `01`, `15`, `25` and `37` are there and `19` is not.
+33a. **Hold in Elzevir** answers as item 33 says, through the hold rules of the desk ([holds](holds.md)), except where Koha's terminal offers what it does not do ([DEV-0039](../../known-deviations.md)):
+    - **Placing** refuses what the desk refuses: a restricted patron, and a title whose Items are all lost, withdrawn or not for loan. The answer is `0` without a message, as for any other rule. Koha's terminal does not ask these rules, which its forms at the desk and in the portal do.
+    - **Cancelling** finds the hold on that very Item or waiting with it, and when there is none, the patron's hold on the title. A hold on another Item of the title is not touched. The queue moves up, as at the desk.
+    - **Changing** moves the hold, found the same way, to the pickup branch in `BS`, and says `Hold updated.`. It asks what the portal asks (`circulation.holds.patron_changes_pickup`, off at first, as in Koha): the library says in which states patrons change the pickup of their holds. Where it does not let them, for a hold that waits, or for a branch that does not serve, the answer is `The pickup location of this hold cannot be changed.`.
+    - **The last day the patron wants it** (`BW`) is kept with the hold ([holds](holds.md), item 9a), and comes back in the answer. One that is not a date is left out.
+    - **A pickup branch that does not exist** is refused with `No such pickup location.`, and the connection goes on. `BS` has the name of the branch.
+34. **Blocking a card** (`01`), **enabling** (`25`) and **changing an Item** (`19`) change nothing. `01` answers `24` with the four denial flags and `Block feature not implemented`; the next `23` shows the patron as before. `25` answers `26` with the flags blank and `Enable feature not implemented.`, also to a restricted patron; with a wrong password it answers the patron as they are. `19` answers `20`, `1` and the properties that came. An unknown card in `01` and an unknown barcode in `19` end the connection; Elzevir answers that nobody has the card, as in `23`, and `20` with `0`. `98` says in `BX` that `01`, `15`, `25` and `37` are there and `19` is not.
 
-**Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, messages in item 13, payments that would go wrong in item 32a, no comment on a restriction a rule made (item 21a), a return date that cannot be right in item 27, and offline transactions in item 29.
+**Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, payments that would go wrong in item 32a, holds in item 33a, the messages of item 34 that end Koha's connection, no comment on a restriction a rule made (item 21a), a return date that cannot be right in item 27, and offline transactions in item 29.
 
 ## 2. Origin in Koha
 
@@ -161,5 +171,5 @@ Required (doc 04, §2). Codec tests use messages from Koha's tests and the stand
 ## 4. Outside this task
 
 - SIP over TLS and Koha's telnet transport.
-- Item 13 messages.
+- Blocking a card for real when a terminal asks (item 34): Koha does not, and the staff restrict a patron at the desk.
 - Output encodings other than Latin-1 and UTF-8 (Koha `encoding` accepts any Perl encoding). Input is still read as UTF-8 (item 3).
