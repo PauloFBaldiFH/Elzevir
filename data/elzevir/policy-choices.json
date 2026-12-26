@@ -550,6 +550,26 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.younger_than_audience",
+      "type": "options",
+      "options": ["noblock", "confirmation", "block"],
+      "koha_default": "noblock",
+      "koha_defaults": {
+        "AgeRestrictionMarker": "",
+        "AgeRestrictionOverride": "0"
+      },
+      "exceptions": [],
+      "koha_origin": ["AgeRestrictionMarker", "AgeRestrictionOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-younger-than-audience",
+      "search_words": "choice-younger-than-audience-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.restriction_blocks_renewing",
       "type": "boolean",
       "koha_default": false,
@@ -2513,6 +2533,21 @@
       "group": "choice-group-staff-access",
       "question": "choice-transfers-need-every-branch",
       "search_words": "choice-transfers-need-every-branch-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.branches_kept_apart",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IndependentBranches"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-branches-kept-apart",
+      "search_words": "choice-branches-kept-apart-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

@@ -1,0 +1,33 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/audience_age.pl
+# text	text	age read
+text	FSK 16	16
+text	fsk 16	16
+text	FSK16	16
+text	PEGI 12	12
+text	PEGI 3	3
+text	pegi12	12
+text	K16	16
+text	k 16	16
+text	Age 9	9
+text	Age 9 and up	9
+text	Livro PEGI 7 e FSK 12	7
+text	FSK 0	none
+text	FSK	none
+text	Livre	none
+text	16 anos	none
+text	EPAL	none
+text	FSK sem idade	none
+text	Not PEGI rated	none
+# checkout	marker	override	patron	impossible	confirm	hold, field not mapped	hold, field mapped
+checkout	none	0	11	none	none	OK	OK
+checkout	none	0	12	none	none	OK	OK
+checkout	none	0	none	none	none	OK	OK
+checkout	none	1	11	none	none	OK	OK
+checkout	none	1	12	none	none	OK	OK
+checkout	none	1	none	none	none	OK	OK
+checkout	PEGI	0	11	AGE_RESTRICTION	none	OK	ageRestricted
+checkout	PEGI	0	12	none	none	OK	OK
+checkout	PEGI	0	none	none	none	OK	OK
+checkout	PEGI	1	11	none	AGE_RESTRICTION	OK	ageRestricted
+checkout	PEGI	1	12	none	none	OK	OK
+checkout	PEGI	1	none	none	none	OK	OK

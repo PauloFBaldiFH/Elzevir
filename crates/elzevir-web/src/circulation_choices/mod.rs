@@ -466,6 +466,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         }
         ChoiceKey::RequestsOfOwnBranches => rows.staff.requests_of_own_branches.is_some(),
         ChoiceKey::TransfersNeedEveryBranch => rows.staff.transfers_need_every_branch.is_some(),
+        ChoiceKey::BranchesKeptApart => rows.staff.branches_kept_apart.is_some(),
         ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
@@ -534,6 +535,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
         ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
+        ChoiceKey::YoungerThanAudience => row.younger_than_audience.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
         ChoiceKey::BlockWithdrawnReturns => row.block_withdrawn_returns.is_some(),
         ChoiceKey::BlockLostReturns => row.block_lost_returns.is_some(),

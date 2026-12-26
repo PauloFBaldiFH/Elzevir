@@ -9,6 +9,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_deletion::{
     DeleteRefusal, DeletedList, DeletedOutcome, DeletedResult, ItemDeletion,
 };
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::statement::EntityKind;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -46,6 +47,7 @@ pub(crate) fn delete_each(
     items: &[ItemId],
 ) -> Result<Vec<DeletedOutcome>, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
+    let reach = crate::items_apart::kept_to(tx)?;
     let mut outcomes = Vec::with_capacity(items.len());
     let mut emptied: Vec<InstanceId> = Vec::new();
     for &item in items {
@@ -60,7 +62,8 @@ pub(crate) fn delete_each(
         };
         // The Items already deleted are gone from `items`, so the last-Item reason counts
         // what this list left (item 25), as Koha's reads inside its transaction do.
-        let refusal = first_refusal(connection, item, instance).map_err(StoreError::from)?;
+        let refusal =
+            first_refusal(connection, &reach, item, instance).map_err(StoreError::from)?;
         let result = if let Some(reason) = refusal {
             DeletedResult::Refused(reason)
         } else {
@@ -101,20 +104,22 @@ fn found(connection: &Connection, item: ItemId) -> rusqlite::Result<Option<(Inst
 /// Elzevir's own (items 23 and 24).
 fn first_refusal(
     connection: &Connection,
+    reach: &Reach,
     item: ItemId,
     instance: InstanceId,
 ) -> rusqlite::Result<Option<DeleteRefusal>> {
     for reason in DeleteRefusal::ALL {
-        if applies(connection, reason, item, instance)? {
+        if applies(connection, reach, reason, item, instance)? {
             return Ok(Some(reason));
         }
     }
     Ok(None)
 }
 
-/// Whether `reason` keeps `item`.
+/// Whether `reason` keeps `item` from who changes the Items of `reach`.
 pub(crate) fn applies(
     connection: &Connection,
+    reach: &Reach,
     reason: DeleteRefusal,
     item: ItemId,
     instance: InstanceId,
@@ -130,6 +135,8 @@ pub(crate) fn applies(
             "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1)",
             item.0,
         ),
+        // Koha: `C4::Context->only_my_library` and the home library of the Item.
+        DeleteRefusal::OtherBranch => crate::items_apart::outside(connection, reach, item),
         // Koha: `$self->holds->filter_by_found`: set aside, waiting or in transit to the
         // pickup branch.
         DeleteRefusal::FillsHold => ask(

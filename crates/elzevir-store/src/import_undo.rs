@@ -27,6 +27,7 @@ use crate::item_deletion::{applies, move_to_deleted};
 use crate::record_bin::{ItemsBack, entity, whole_now, write_instance, write_work};
 use crate::statements::{kind_number, kind_of};
 use crate::{CommandFailed, StoreError, WriteTx, import_shared};
+use elzevir_app::staff_profiles::Reach;
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -310,7 +311,7 @@ fn own_obstacle(
         for refusal in DeleteRefusal::ALL {
             // The holds of the record are looked at once, below, for all its Items.
             if refusal != DeleteRefusal::LastItemForHold
-                && applies(connection, refusal, item, instance)?
+                && applies(connection, &Reach::Everywhere, refusal, item, instance)?
             {
                 return Ok(Some(ImportObstacle::Item(refusal)));
             }

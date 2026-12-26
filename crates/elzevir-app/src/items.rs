@@ -117,6 +117,9 @@ pub enum RowProblem {
     BarcodeTaken,
     /// No Item of this Instance has this id.
     UnknownItem,
+    /// The Item is of a branch where the account does not work, and the library keeps the
+    /// Items of each branch to who works there (staff-profiles.md, item 42e).
+    OtherBranch,
     /// The barcode is empty, the format is the branch one and the row's home branch has
     /// no barcode prefix (automatic-barcodes.md, item 6).
     NoBarcodePrefix,
@@ -154,6 +157,7 @@ impl RowProblem {
             Self::UnknownPolicy => "items-error-policy",
             Self::BarcodeTaken => "items-error-barcode-taken",
             Self::UnknownItem => "items-error-unknown-item",
+            Self::OtherBranch => "items-error-other-branch",
             Self::NoBarcodePrefix => "items-error-no-barcode-prefix",
             Self::NoAutomaticBarcode => "items-error-no-automatic-barcode",
         }

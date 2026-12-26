@@ -1093,6 +1093,12 @@ pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Migration 396: whether the Items of a branch are changed only by who works there
+/// (staff-profiles.md, item 42e), empty at first, so nothing changes.
+pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["branches_kept_apart"])
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1484,6 +1490,19 @@ pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }
 
+/// What the desk does when the patron is younger than the Work's audience (migration 397;
+/// policy-choices.md, item 85), empty at first.
+const YOUNGER_THAN_AUDIENCE_COLUMN: [(&str, &str); 1] = [(
+    "younger_than_audience",
+    "ALTER TABLE circulation_settings ADD COLUMN younger_than_audience TEXT
+         CHECK (younger_than_audience IN ('noblock', 'confirmation', 'block'))",
+)];
+
+/// Migration 397: adds the column of the choice above.
+pub(crate) fn add_younger_than_audience_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &YOUNGER_THAN_AUDIENCE_COLUMN)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1772,12 +1791,14 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
         ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
         ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
+        ChoiceKey::BranchesKeptApart => "branches_kept_apart",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
         ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
+        ChoiceKey::YoungerThanAudience => "younger_than_audience",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
         ChoiceKey::BlockLostReturns => "block_lost_returns",
