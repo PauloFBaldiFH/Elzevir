@@ -12046,6 +12046,7 @@ bin-unfit-collection = { $block } returned without its collection, â€œ{ $name }â
 bin-unfit-item = Item { $item } stayed in the bin. { $why }
 bin-unfit-list = It did not return to a list that no longer exists.
 bin-unfit-label-batch = It did not return to a batch of labels that no longer exists.
+bin-unfit-course = It is no longer set aside for a course: the course is gone, or what it changed no longer fits.
 bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
 bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
 bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.

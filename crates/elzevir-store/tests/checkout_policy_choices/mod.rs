@@ -22,6 +22,7 @@ mod barcode_filter;
 mod checkin_blocks;
 mod chosen_due;
 mod closed_days;
+mod course_rules;
 mod debt;
 mod debt_limits;
 mod desk_blocks;

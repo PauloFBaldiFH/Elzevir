@@ -483,6 +483,23 @@ pub struct LabelPlace {
     pub position: i64,
 }
 
+/// What a course changes about an Item set aside for it
+/// (docs/specs/circulation/course-reserves.md, item 1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CourseRuleImage {
+    /// The offering of the course.
+    pub offering: i64,
+    /// The policy it is lent by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<Named<PolicyId>>,
+    /// The location it stands in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sublocation: Option<Named<SublocationId>>,
+    /// The collection it belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<Named<CollectionId>>,
+}
+
 /// The place an Item goes back to from the one it only passes through
 /// (docs/specs/circulation/lost-items.md, item 2b).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -549,6 +566,9 @@ pub struct ItemImage {
     pub order_line: Option<i64>,
     /// The label batches it is in.
     pub label_batches: Vec<LabelPlace>,
+    /// What the courses it is set aside for change about it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub course_rules: Vec<CourseRuleImage>,
     /// How the library came to have it, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<SourceImage>,

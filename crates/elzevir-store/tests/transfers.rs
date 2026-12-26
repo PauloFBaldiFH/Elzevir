@@ -420,7 +420,13 @@ fn a_loan_ends_first_and_a_hold_holds_the_item_back_unless_ignored() {
     assert!(matches!(hold.found, HoldMatch::Reserved(_)));
     // Nothing travels, and the loan stays ended.
     assert!(library.incoming(north).is_empty());
-    assert!(library.store.loans(reader, None).unwrap().is_empty());
+    assert!(
+        library
+            .store
+            .loans(reader, None, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
     let anyway = library.send("0001", (central, north), true).unwrap();
     assert_eq!(
         anyway.outcome,

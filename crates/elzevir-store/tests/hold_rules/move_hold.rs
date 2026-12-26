@@ -38,7 +38,13 @@ impl Queue {
             library
                 .hold(patron, "0002", HoldLevel::Record, false)
                 .unwrap();
-            let hold = library.store.holds(patron).unwrap().first().unwrap().id;
+            let hold = library
+                .store
+                .holds(patron, date(2026, 11, 20))
+                .unwrap()
+                .first()
+                .unwrap()
+                .id;
             if name == 'W' {
                 library.give_back_and_set_aside("0001");
             }
@@ -75,7 +81,11 @@ impl Queue {
             .holds
             .iter()
             .map(|(name, patron, _)| {
-                let holds = self.library.store.holds(*patron).unwrap();
+                let holds = self
+                    .library
+                    .store
+                    .holds(*patron, date(2026, 11, 20))
+                    .unwrap();
                 (holds.first().unwrap().priority, *name)
             })
             .collect();

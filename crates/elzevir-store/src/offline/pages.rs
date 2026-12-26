@@ -235,7 +235,7 @@ pub(super) fn known_now(
             now.owed = Some(Money(owing.iter().map(|(_, owed)| owed.0).sum()));
         }
     }
-    let Some(item) = crate::loans::find_item(connection, &line.barcode)? else {
+    let Some(item) = crate::loans::find_item(connection, &line.barcode, today)? else {
         return Ok(now);
     };
     let title = connection

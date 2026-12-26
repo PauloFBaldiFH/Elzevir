@@ -36,6 +36,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::hold_cancellation_requests::giving_up;
 use crate::loans::USE_DAYS_MODE;
 use crate::notices::{WaitingHold, queue_hold_notice};
@@ -95,6 +96,7 @@ pub(crate) fn hold_patron(
 pub(crate) fn current_holds(
     connection: &Connection,
     patron: PatronId,
+    today: Date,
 ) -> rusqlite::Result<Vec<CurrentHold>> {
     let mut statement = connection.prepare_cached(
         // A hold for a later day counts on that day, as Koha's `reservedate`.
@@ -105,10 +107,15 @@ pub(crate) fn current_holds(
     statement
         .query_map([patron.0], |row| {
             let placed_on: String = row.get(3)?;
+            let item = row.get::<_, Option<i64>>(1)?.map(ItemId);
+            let own = row.get::<_, Option<i64>>(2)?.map(PolicyId);
             Ok(CurrentHold {
                 instance: InstanceId(row.get(0)?),
-                item: row.get::<_, Option<i64>>(1)?.map(ItemId),
-                policy: row.get::<_, Option<i64>>(2)?.map(PolicyId),
+                item,
+                policy: item
+                    .zip(own)
+                    .map(|(item, own)| current_policy(connection, item, own, today))
+                    .transpose()?,
                 placed_on: date(&placed_on, 3)?,
                 // No hold belongs to a request yet (docs/specs/circulation/any-edition.md).
                 request: None,
@@ -123,6 +130,19 @@ pub(crate) fn current_holds(
 /// Koha: `IsAvailableForItemLevelRequest` (`itemlost`, `withdrawn`, `notforloan`, `onloan`,
 /// holds found with the Item).
 pub(crate) fn instance_items(
+    connection: &Connection,
+    instance: i64,
+    (today, policy): (Date, &CirculationPolicy),
+) -> rusqlite::Result<Vec<ShelvedItem>> {
+    let mut items = shelved_items(connection, instance, policy)?;
+    for ShelvedItem { item, .. } in &mut items {
+        item.policy = current_policy(connection, item.id, item.policy, today)?;
+    }
+    Ok(items)
+}
+
+/// The same Items with their own policy, for who only asks where each stands.
+pub(crate) fn shelved_items(
     connection: &Connection,
     instance: i64,
     policy: &CirculationPolicy,
@@ -266,12 +286,12 @@ pub(crate) fn with_facts<T>(
     let Some(holder) = hold_patron(connection, patron, today)? else {
         return Ok(None);
     };
-    let items = instance_items(connection, instance.0, policy)?;
+    let items = instance_items(connection, instance.0, (today, policy))?;
     if items.is_empty() {
         return Ok(None);
     }
     let rules = read_rules(connection)?;
-    let holds = current_holds(connection, patron)?;
+    let holds = current_holds(connection, patron, today)?;
     let branches = branches(connection)?;
     let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item))?;
     let closed = shelf_pickup::closed(connection, (placer, holder.category), instance.0, policy)?;
@@ -490,8 +510,8 @@ fn check(
         return Err(refused(HoldRefused::UnknownBranch));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let holds = current_holds(connection, hold.patron).map_err(storage)?;
-    let items = instance_items(connection, hold.instance.0, policy).map_err(storage)?;
+    let holds = current_holds(connection, hold.patron, today).map_err(storage)?;
+    let items = instance_items(connection, hold.instance.0, (today, policy)).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
     let (starts, note) = day_and_note(hold, policy).map_err(refused)?;
@@ -632,7 +652,7 @@ pub(crate) fn suspension(
 pub(crate) fn patron_holds(
     connection: &Connection,
     patron: PatronId,
-    policy: &CirculationPolicy,
+    (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<PatronHold>> {
     let movable = policy.patron_changes_pickup().value;
     let rules = read_rules(connection)?;
@@ -640,7 +660,7 @@ pub(crate) fn patron_holds(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                h.instance_id, h.starts_on, h.note
+                h.instance_id, h.starts_on, h.note, h.item_id
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -672,7 +692,7 @@ pub(crate) fn patron_holds(
                 expires_on: expires_on.map(|day| date(&day, 6)).transpose()?,
                 suspended,
                 note: row.get(16)?,
-                giving_up: giving_up(row, &rules, 9)?,
+                giving_up: giving_up((connection, row), &rules, (9, 17), today)?,
                 pickup_may_change: movable.lets(found, suspended.is_some()),
             })
         })?
@@ -901,13 +921,15 @@ pub(crate) fn set_item_aside(
     (desk, now): (BranchId, &jiff::Zoned),
     circulation: &CirculationPolicy,
 ) -> Result<SetAside, CommandFailed<WriteRefusal>> {
-    let (instance, policy): (i64, i64) = connection
+    let (instance, own): (i64, i64) = connection
         .query_row(
             "SELECT instance_id, policy_id FROM items WHERE id = ?1",
             [item],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .map_err(storage)?;
+    let policy =
+        current_policy(connection, ItemId(item), PolicyId(own), now.date()).map_err(storage)?;
     let hold = find_aside(connection, id)
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownHold))?;
@@ -941,8 +963,8 @@ pub(crate) fn set_item_aside(
             Some(day) => date(day, 0).map_err(storage)?,
             None => now.date(),
         };
-        let expires = waits_until(connection, (&hold, PolicyId(policy)), since, circulation)
-            .map_err(storage)?;
+        let expires =
+            waits_until(connection, (&hold, policy), since, circulation).map_err(storage)?;
         connection
             .execute(
                 "UPDATE holds SET found = 'W', priority = 0, item_id = ?2, waiting_since = ?3,
@@ -1090,7 +1112,7 @@ pub(crate) fn other_copies_fill_queue(
     (item, instance): (ItemId, i64),
     (now, policy): (&jiff::Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<bool> {
-    let mut others = instance_items(connection, instance, policy)?;
+    let mut others = instance_items(connection, instance, (now.date(), policy))?;
     others.retain(|other| other.item.id != item);
     let waiting: Vec<PatronId> = connection
         .prepare_cached(
@@ -1151,7 +1173,12 @@ pub(crate) fn high_holds_record(
                 id: ItemId(row.get(0)?),
                 home: BranchId(row.get(1)?),
                 holding: BranchId(row.get(2)?),
-                policy: PolicyId(row.get(3)?),
+                policy: current_policy(
+                    connection,
+                    ItemId(row.get(0)?),
+                    PolicyId(row.get(3)?),
+                    today,
+                )?,
             };
             let damaged = row.get(4)?;
             let kept = lent || (damaged != 0 && !on_damaged);

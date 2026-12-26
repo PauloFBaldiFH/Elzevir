@@ -250,6 +250,8 @@ pub enum MissingLink {
     Issue,
     /// An order line.
     OrderLine,
+    /// A course it was set aside for.
+    Course,
     /// A title of an entry without a purchase.
     GiftTitle,
     /// Its number in the system it came from, which another entity has now.

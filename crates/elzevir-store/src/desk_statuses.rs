@@ -7,10 +7,12 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::{
     DeskMoment, DeskStatusChange, DeskStatusRule, StatusMove, checked, checked_fills,
 };
-use elzevir_domain::catalog::PolicyId;
+use elzevir_domain::catalog::{ItemId, PolicyId};
 use elzevir_domain::desk_status::at_the_desk;
+use jiff::civil::Date;
 use rusqlite::{Connection, params};
 
+use crate::course_rules::current_policy;
 use crate::{CommandFailed, StoreError};
 
 /// Every rule, by moment, policy and status; the check-in and the rules for all come first.
@@ -39,15 +41,16 @@ pub(crate) fn read(connection: &Connection) -> rusqlite::Result<Vec<DeskStatusRu
 pub(crate) fn pass(
     connection: &Connection,
     moment: DeskMoment,
-    item: i64,
+    (item, today): (i64, Date),
 ) -> rusqlite::Result<Option<StatusMove>> {
     let rules = read(connection)?;
     if rules.is_empty() {
         return Ok(None);
     }
-    let (policy, current) = connection
+    let (own, current) = connection
         .prepare_cached("SELECT policy_id, not_for_loan FROM items WHERE id = ?1")?
         .query_row([item], |row| Ok((PolicyId(row.get(0)?), row.get(1)?)))?;
+    let policy = current_policy(connection, ItemId(item), own, today)?;
     let moved = at_the_desk(&rules, moment, policy, current);
     if let Some(StatusMove { to: Some(to), .. }) = moved {
         connection

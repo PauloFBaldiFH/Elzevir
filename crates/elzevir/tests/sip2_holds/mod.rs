@@ -213,7 +213,14 @@ fn left(setup: &Setup, patron: PatronId, case: &str) -> String {
         format!("hold {} {place} {item} {found} {until}", hold.priority)
     };
     let mut parts = vec![money_left(setup, patron)];
-    parts.extend(setup.store.holds(patron).unwrap().iter().map(hold));
+    parts.extend(
+        setup
+            .store
+            .holds(patron, date(2026, 11, 20))
+            .unwrap()
+            .iter()
+            .map(hold),
+    );
     parts.retain(|part| !part.is_empty());
     parts.join("; ")
 }

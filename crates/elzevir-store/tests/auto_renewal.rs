@@ -653,7 +653,7 @@ fn the_loans_show_the_automatic_renewal_while_the_patron_has_it_on() {
     library.lend("0002", ana, "2026-11-21");
     library.hold(bia, "0002");
     let shown = |library: &Library| {
-        LoanDesk::loans(&library.store, ana, None)
+        LoanDesk::loans(&library.store, ana, None, date(2026, 11, 20))
             .unwrap()
             .into_iter()
             .map(|loan| loan.auto_renewal)

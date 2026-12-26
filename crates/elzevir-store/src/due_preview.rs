@@ -54,7 +54,7 @@ pub(crate) fn read(
     let patron_branch = crate::loan_branch::of_patron(connection, patron)?;
     let branches = choices.loan_branches();
     let lent = match barcode {
-        Some(barcode) => find_item(connection, barcode.trim())?.map(|item| {
+        Some(barcode) => find_item(connection, barcode.trim(), now.date())?.map(|item| {
             let rules = item.rules_branch(branches, patron_branch, desk);
             (rules, item.policy)
         }),

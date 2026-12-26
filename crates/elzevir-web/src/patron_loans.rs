@@ -88,7 +88,7 @@ fn renew_each(
     which: Which,
 ) -> Result<Batch, CirculationDeskError> {
     let mut gone = Vec::new();
-    let mut chosen = loans.loans(patron, desk)?;
+    let mut chosen = loans.loans(patron, desk, at.date())?;
     if let Which::Marked(marked) = which {
         gone = marked
             .iter()

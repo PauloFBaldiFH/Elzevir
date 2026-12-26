@@ -84,6 +84,11 @@ INSERT OR REPLACE INTO item_issues (item_id, enumeration, chronology, statement)
     VALUES ({item}, 'v. 1', 'jan. 2026', 'v. 1 (jan. 2026)');
 INSERT INTO item_origins (origin, system, external_id, item_id)
     VALUES ('biblioteca-ficticia', 'koha.itemnumber', '411', {item});
+INSERT INTO courses (id, name) VALUES (1, 'Disciplina fictícia');
+INSERT INTO course_offerings (id, course_id, first_day, last_day)
+    VALUES (1, 1, '2026-03-01', '2026-07-12');
+INSERT INTO course_item_rules (item_id, offering_id, policy_id, sublocation_id, collection_id)
+    SELECT id, 1, policy_id, 5, 4 FROM items WHERE id = {item};
 INSERT INTO label_batches (id, description, created_at, changed_at)
     VALUES (6, 'Etiquetas', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
 INSERT INTO label_batch_entries (batch_id, position, item_id) VALUES (6, 1, {plain}), (6, 2, {item});

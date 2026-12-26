@@ -12,9 +12,11 @@ use elzevir_app::transfers::{
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::hold::HoldItem;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
+use crate::course_rules::current_policy;
 use crate::holds::{CheckinItem, hold_at_checkin};
 use crate::{CommandFailed, StoreError};
 
@@ -39,7 +41,11 @@ struct Item {
     on_loan: bool,
 }
 
-fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
+fn find_item(
+    connection: &Connection,
+    barcode: &str,
+    today: Date,
+) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
             "SELECT i.id, i.home_branch, i.policy_id, i.instance_id,
@@ -50,7 +56,12 @@ fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<
                 Ok(Item {
                     id: row.get(0)?,
                     home: BranchId(row.get(1)?),
-                    policy: PolicyId(row.get(2)?),
+                    policy: current_policy(
+                        connection,
+                        ItemId(row.get(0)?),
+                        PolicyId(row.get(2)?),
+                        today,
+                    )?,
                     instance: row.get(3)?,
                     on_loan: row.get(4)?,
                 })
@@ -79,7 +90,7 @@ pub(crate) fn transfer(
 ) -> Applied {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(TransferRefusal::UnknownBarcode))?;
-    let item = find_item(connection, barcode)
+    let item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(TransferRefusal::UnknownBarcode))?;
     for branch in [request.from, request.to] {

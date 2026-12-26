@@ -55,7 +55,7 @@ pub(crate) fn read(
             };
             (branches.now(&there), *policy)
         }
-        Lent::Item(barcode) => match find_item(connection, barcode.trim())? {
+        Lent::Item(barcode) => match find_item(connection, barcode.trim(), loan.at.date())? {
             Some(item) => {
                 let rules = item.rules_branch(branches, patron_branch, loan.desk);
                 (rules, item.policy)

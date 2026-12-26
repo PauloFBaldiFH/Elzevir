@@ -18,7 +18,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::holds::{date, instance_items, suspension};
+use crate::holds::{date, shelved_items, suspension};
 use crate::{CommandFailed, StoreError};
 
 /// The Work's main contributor, for an Instance `n`.
@@ -163,7 +163,7 @@ fn copies(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Vec<CopiesAt>> {
     let mut at: BTreeMap<i64, [u32; 3]> = BTreeMap::new();
-    for shelved in instance_items(connection, instance.0, policy)? {
+    for shelved in shelved_items(connection, instance.0, policy)? {
         let [on_shelf, out, gone] = at.entry(shelved.item.holding.0).or_default();
         *match shelved.shelf {
             HoldShelf::OnShelf => on_shelf,

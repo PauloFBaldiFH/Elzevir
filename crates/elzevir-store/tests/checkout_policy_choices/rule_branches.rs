@@ -215,7 +215,11 @@ impl Network {
     fn renewals_left(&self, who: &str) -> &'static str {
         self.lent("2026-11-20T23:59:00-03:00");
         let desk = (who == "desk").then(|| self.at("desk"));
-        let loans = self.library.store.loans(self.library.patron, desk).unwrap();
+        let loans = self
+            .library
+            .store
+            .loans(self.library.patron, desk, moment(DAY).date())
+            .unwrap();
         whose(loans.first().unwrap().renewals_left.into(), RENEWALS)
     }
 

@@ -1,3 +1,7 @@
+-- Undo migration 408 (the courses and what they change about an Item).
+DROP TABLE course_item_rules;
+DROP TABLE course_offerings;
+DROP TABLE courses;
 -- Undo migration 407 (the problems the public reports in the pages; the choice's column
 -- goes with `catalog_settings` below).
 DROP TABLE page_problems;

@@ -224,7 +224,10 @@ fn holds_are_placed_and_refused_as_the_oracle_did() {
             }
         }
     }
-    let titles = library.store.holds(library.patron).unwrap();
+    let titles = library
+        .store
+        .holds(library.patron, jiff::civil::date(2026, 11, 20))
+        .unwrap();
     let mut queue: Vec<(usize, u32)> = titles
         .iter()
         .map(|hold| {

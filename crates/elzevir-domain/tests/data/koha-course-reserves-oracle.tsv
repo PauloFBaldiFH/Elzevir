@@ -1,0 +1,21 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/course_reserves.pl
+# case	step	item	in force	asked	stored
+one course	before	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	-	-	-
+one course	what to change is said	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	no	FICTCURT/~/RESERVA/~/~	-/~/-/~/~
+one course	the Item enters the course	FICTCURT/GERAL/RESERVA/FICTRA/FICTRA	yes	FICTCURT/~/RESERVA/~/~	FICTLONG/~/ESTANTE/~/~
+one course	the course is switched off	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	no	FICTCURT/~/RESERVA/~/~	-/~/-/~/~
+one course	the course is switched on again	FICTCURT/GERAL/RESERVA/FICTRA/FICTRA	yes	FICTCURT/~/RESERVA/~/~	FICTLONG/~/ESTANTE/~/~
+one course	the Item leaves the course	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	-	-	-
+every field	the Item enters the course	FICTCURT/CURSO/RESERVA/FICTRB/FICTRB	yes	FICTCURT/CURSO/RESERVA/FICTRB/FICTRB	FICTLONG/-/-/FICTRA/FICTRA
+every field	the course is switched off	FICTLONG/-/-/FICTRA/FICTRA	no	FICTCURT/CURSO/RESERVA/FICTRB/FICTRB	-/-/-/-/-
+two courses	the Item enters the first	FICTCURT/GERAL/ESTANTE/FICTRA/FICTRA	yes	FICTCURT/~/~/~/~	FICTLONG/~/~/~/~
+two courses	the Item enters the second, with other values	FICTHORA/GERAL/RESERVA/FICTRA/FICTRA	yes	FICTHORA/~/RESERVA/~/~	FICTLONG/~/ESTANTE/~/~
+two courses	the second is switched off	FICTHORA/GERAL/RESERVA/FICTRA/FICTRA	yes	FICTHORA/~/RESERVA/~/~	FICTLONG/~/ESTANTE/~/~
+two courses	the first is switched off	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	no	FICTHORA/~/RESERVA/~/~	-/~/-/~/~
+edited meanwhile	the Item is edited	FICTHORA/NOVA/OUTRA/FICTRA/FICTRA	yes	FICTCURT/~/RESERVA/~/~	FICTLONG/~/ESTANTE/~/~
+edited meanwhile	the course is switched off	FICTLONG/NOVA/ESTANTE/FICTRA/FICTRA	no	FICTCURT/~/RESERVA/~/~	-/~/-/~/~
+change edited	another type, and the location too	FICTHORA/GERAL/RESERVA/FICTRA/FICTRA	yes	FICTHORA/~/RESERVA/~/~	FICTLONG/~/ESTANTE/~/~
+change edited	the type no longer	FICTLONG/GERAL/RESERVA/FICTRA/FICTRA	yes	~/~/RESERVA/~/~	~/~/ESTANTE/~/~
+change edited	the course is switched off	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	no	~/~/RESERVA/~/~	~/~/-/~/~
+course off	the Item enters the course	FICTLONG/GERAL/ESTANTE/FICTRA/FICTRA	no	FICTCURT/~/~/~/~	-/~/~/~/~
+record alone	the record enters the course	entered	yes	no Item	-
