@@ -322,6 +322,7 @@
     { "route": "/equipe/admin/coleta/{id}", "hub": "administration", "kind": "record", "access": "harvest_sets::offered", "name": "harvest-sets-title" },
     { "route": "/equipe/admin/autoatendimento", "hub": "administration", "kind": "register", "access": "self_check_terminals::offered", "name": "terminals-title", "words": ["sip2", "sip", "self-check", "kiosk", "terminal", "terminals", "machine", "autoatendimento", "terminais", "totem", "máquina"] },
     { "route": "/equipe/admin/autoatendimento/novo", "hub": "administration", "kind": "operation", "access": "self_check_terminals::offered", "name": "terminals-new" },
+    { "route": "/equipe/admin/autoatendimento/importar", "hub": "administration", "kind": "operation", "access": "self_check_terminals::offered", "name": "terminals-import-title", "words": ["import", "koha", "sipconfig", "sip2", "importar", "terminais"] },
     { "route": "/equipe/admin/autoatendimento/{id}", "hub": "administration", "kind": "record", "access": "self_check_terminals::offered", "name": "terminals-title" },
     { "route": "/equipe/admin/servidores", "hub": "administration", "kind": "register", "access": "source_servers::offered", "name": "sources-title", "words": ["z39.50", "z3950", "sru", "server", "servers", "copy", "catalogs", "servidor", "servidores", "copiar", "catálogos"] },
     { "route": "/equipe/admin/servidores/novo", "hub": "administration", "kind": "operation", "access": "source_servers::offered", "name": "sources-new" },

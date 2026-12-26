@@ -88,7 +88,8 @@ pub use harvest_sets::{
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 pub use self_check_terminals::{
-    TerminalChoice, TerminalField, TerminalPage, TerminalRow, TerminalsPage,
+    BroughtTerminal, TerminalChoice, TerminalField, TerminalImportPage, TerminalLeftOut,
+    TerminalPage, TerminalPreview, TerminalRow, TerminalsPage,
 };
 mod found_by;
 mod opac_cite;
