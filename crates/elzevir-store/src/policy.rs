@@ -33,6 +33,7 @@ use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
+use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::PatronId;
@@ -50,7 +51,7 @@ use elzevir_domain::rule_branch::{
 };
 use elzevir_domain::search_order::Sort;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
+use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
@@ -180,6 +181,13 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .unwrap_or(OpacRow::EMPTY))
 }
 
+/// The code the library signs its records with (docs/specs/catalog/authority-export.md, item
+/// 4a). It has no key in the file.
+pub(crate) fn organization_code(connection: &Connection) -> rusqlite::Result<OrganizationCode> {
+    let row = staff_row(connection)?;
+    Ok(StaffPolicy::resolve(&row).organization_code().value)
+}
+
 /// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
 /// a schema without it.
 pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
@@ -197,7 +205,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     requests_of_own_branches,
                     transfers_need_every_branch,
                     hide_patron_contacts, staff_see_history, staff_search_order,
-                    part_order,
+                    part_order, organization_code,
                     branches_kept_apart
                FROM staff_settings WHERE id = 1",
             [],
@@ -222,11 +230,15 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions: flag(row, 14)?,
                     requests_of_own_branches: flag(row, 15)?,
                     transfers_need_every_branch: flag(row, 16)?,
-                    branches_kept_apart: flag(row, 21)?,
+                    branches_kept_apart: flag(row, 22)?,
                     hide_patron_contacts: flag(row, 17)?,
                     staff_see_history: flag(row, 18)?,
                     staff_search_order: named(row, 19, Sort::from_name)?,
                     part_order: named(row, 20, PartOrder::from_name)?,
+                    // The writer keeps only what is read; another text is no code.
+                    organization_code: text(row, 21)?.map(|code| {
+                        OrganizationCode::read(&code).unwrap_or(OrganizationCode::NONE)
+                    }),
                 })
             },
         )

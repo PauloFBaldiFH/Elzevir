@@ -233,15 +233,15 @@ pub(crate) async fn save(
                 "choice",
                 &t.get(key.info().question),
             );
-            return again(&state, who, typed, (None, Some(message))).await;
+            return Box::pin(again(&state, who, typed, (None, Some(message)))).await;
         }
-        Err(Unasked::Malformed | Unasked::Number(_) | Unasked::Networks(_))
+        Err(Unasked::Malformed | Unasked::Number(_) | Unasked::Text(_))
             if fields.level.is_empty() =>
         {
             let message = t.get("choices-error-no-level");
-            return again(&state, who, typed, (None, Some(message))).await;
+            return Box::pin(again(&state, who, typed, (None, Some(message)))).await;
         }
-        Err(Unasked::Malformed | Unasked::Number(_) | Unasked::Networks(_)) => {
+        Err(Unasked::Malformed | Unasked::Number(_) | Unasked::Text(_)) => {
             return StatusCode::BAD_REQUEST.into_response();
         }
     };
@@ -249,7 +249,7 @@ pub(crate) async fn save(
         let reader = Arc::clone(&store);
         let read = move || reader.exception_impact(key, level, value);
         return match tokio::task::spawn_blocking(read).await {
-            Ok(Ok(impact)) => again(&state, who, typed, (impact, None)).await,
+            Ok(Ok(impact)) => Box::pin(again(&state, who, typed, (impact, None))).await,
             _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         };
     }
@@ -265,7 +265,13 @@ pub(crate) async fn save(
             Redirect::to(&format!("{PAGE}?feito={done}#{}", anchor(key))).into_response()
         }
         Err(CirculationSettingsError::Refused(refusal)) => {
-            again(&state, who, typed, (None, Some(refusal_text(t, refusal)))).await
+            Box::pin(again(
+                &state,
+                who,
+                typed,
+                (None, Some(refusal_text(t, refusal))),
+            ))
+            .await
         }
         Err(CirculationSettingsError::Busy | CirculationSettingsError::Unavailable(_)) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()

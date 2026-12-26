@@ -2714,7 +2714,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "OSt",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "MARCOverlayRules",

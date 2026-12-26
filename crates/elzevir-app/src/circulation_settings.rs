@@ -33,6 +33,7 @@ use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_activity::Activity;
@@ -104,6 +105,9 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::Networks => WorkNetwork::parse(text)
             .ok()
             .map(|networks| networks.map(|n| n.to_string()).unwrap_or_default()),
+        TextFormat::OrganizationCode => {
+            OrganizationCode::read(text).map(|code| code.as_str().to_owned())
+        }
     }
 }
 
@@ -994,6 +998,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::HidePatronContacts => boolean(policies.staff.hide_patron_contacts()),
         ChoiceKey::StaffSeeHistory => boolean(policies.staff.staff_see_history()),
+        ChoiceKey::OrganizationCode => {
+            let code = policies.staff.organization_code();
+            Resolved {
+                value: ChoiceValue::Text(code.value.as_str().to_owned()),
+                source: code.source,
+            }
+        }
         ChoiceKey::PartOrder => named_by(policies.staff.part_order(), PartOrder::name),
         ChoiceKey::StaffSearchOrder => named_by(policies.staff.staff_search_order(), Sort::name),
         ChoiceKey::OpacSearchOrder => named_by(policies.opac.opac_search_order(), Sort::name),

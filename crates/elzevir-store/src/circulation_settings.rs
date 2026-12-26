@@ -194,6 +194,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::StaffSeeHistory => "staff_see_history",
         ChoiceKey::StaffSearchOrder => "staff_search_order",
         ChoiceKey::PartOrder => "part_order",
+        ChoiceKey::OrganizationCode => "organization_code",
         ChoiceKey::OpacSearchOrder => "opac_search_order",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::AskPreviousLoan => "ask_previous_loan",
