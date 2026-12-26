@@ -3,7 +3,7 @@
 //! statistics as if it had not been made ([ADR 0024](../../../docs/adr/0024-undoing-a-checkout.md);
 //! docs/specs/circulation/checkout.md, items 38 to 43).
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId, WorkId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -78,6 +78,24 @@ pub struct FilledHold {
     /// The day the run gave it the Item of an expired hold, as stored.
     #[serde(default)]
     pub passed_on: Option<String>,
+    /// The request it was part of, whose other holds the checkout ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<FilledRequest>,
+}
+
+/// A request for any edition that a checkout met (docs/specs/circulation/any-edition.md,
+/// item 13).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilledRequest {
+    /// The Work, unless it came from another system.
+    pub work: Option<WorkId>,
+    /// The day it was placed, as stored.
+    pub placed_on: String,
+    /// Its holds on the other editions, as they were.
+    pub others: Vec<FilledHold>,
+    /// The editions the patron had taken out of it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taken_out: Vec<InstanceId>,
 }
 
 /// A request to undo a checkout, from the desk only (item 38).

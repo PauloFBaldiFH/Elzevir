@@ -10,6 +10,7 @@ use elzevir_app::catalog::{CodeLists, ItemView, Named};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::hold_requests::AnyEditionRefusal;
 use elzevir_app::holds::{
     GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
     HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
@@ -117,6 +118,7 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
+        | HoldRefused::OtherEdition
         // The list of waiting holds and the order of a queue are the desk's too.
         | HoldRefused::Move(_)
         | HoldRefused::MoveReason(_)
@@ -141,7 +143,14 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             "opac-hold-pickup"
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
-        HoldRefused::UnknownHold | HoldRefused::UnknownReason => "opac-hold-unknown",
+        HoldRefused::UnknownHold | HoldRefused::UnknownReason | HoldRefused::NotInRequest => {
+            "opac-hold-unknown"
+        }
+        HoldRefused::AnyEdition(refusal) => match refusal {
+            AnyEditionRefusal::Off => "opac-any-edition-off",
+            AnyEditionRefusal::Serial | AnyEditionRefusal::InParts => "opac-any-edition-parts",
+            AnyEditionRefusal::TooFew { .. } => "opac-any-edition-few",
+        },
         HoldRefused::NotSetAside => "opac-hold-back-in-queue",
         HoldRefused::PickupChange(refusal) => match refusal {
             PickupChangeRefusal::Waiting => "opac-hold-pickup-waiting",

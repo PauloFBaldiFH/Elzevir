@@ -7,6 +7,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldRefused, HoldSuspensionRequest, Suspension, SuspensionChange};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::hold_requests::other_set_aside;
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -21,13 +22,18 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
 
 /// Applies `circ.suspend_hold`: suspends the patron's hold, changes until when, or resumes
 /// it. A hold already set aside is not suspended; resuming a hold that is not suspended
-/// changes nothing, as in Koha.
+/// changes nothing, as in Koha. Every hold of a request goes with it (any-edition.md,
+/// item 11).
 ///
 /// Koha: `Koha::Hold::suspend_hold` (the day kept without its time) and `Koha::Hold::resume`.
 pub(crate) fn suspend_hold(connection: &Connection, request: &HoldSuspensionRequest) -> Applied {
     let set_aside: bool = connection
         .query_row(
-            "SELECT found IS NOT NULL FROM holds WHERE id = ?1 AND patron_id = ?2",
+            concat!(
+                "SELECT h.found IS NOT NULL OR ",
+                other_set_aside!(),
+                " FROM holds h WHERE h.id = ?1 AND h.patron_id = ?2"
+            ),
             params![request.hold.0, request.patron.0],
             |row| row.get(0),
         )
@@ -44,7 +50,8 @@ pub(crate) fn suspend_hold(connection: &Connection, request: &HoldSuspensionRequ
     };
     connection
         .execute(
-            "UPDATE holds SET suspended = ?2, suspended_until = ?3 WHERE id = ?1",
+            "UPDATE holds SET suspended = ?2, suspended_until = ?3
+             WHERE id = ?1 OR request_id = (SELECT request_id FROM holds WHERE id = ?1)",
             params![request.hold.0, suspended, until],
         )
         .map_err(storage)?;

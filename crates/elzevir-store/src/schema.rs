@@ -1602,6 +1602,9 @@ const MIGRATIONS: &[&str] = &[
     // 409: whose rules decide a hold (policy-choices.md, item 96), a column added by
     // `circulation_settings::add_hold_branch_column`.
     "",
+    // 410: the request of several holds, any of which meets it (any-edition.md, item 3); the
+    // request of each hold is a column that `hold_requests::add_column` adds when missing.
+    include_str!("hold_requests.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1921,6 +1924,8 @@ const STAFF_REPORTS_VERSION: i64 = 404;
 const SIGN_IN_WITH_VERSION: i64 = 406;
 /// The migration of the problems the public reports in the pages (W4-11).
 const PAGE_PROBLEMS_VERSION: i64 = 407;
+/// The migration of the requests for any edition of a Work (W4-13).
+const HOLD_REQUESTS_VERSION: i64 = 410;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2387,6 +2392,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
         STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
         PAGE_PROBLEMS_VERSION => crate::page_problems::add_choice(connection)?,
+        HOLD_REQUESTS_VERSION => crate::hold_requests::add_column(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {

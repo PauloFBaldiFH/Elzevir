@@ -14,6 +14,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::hold_queue::MoveReasonRefusal;
+use crate::hold_requests::AnyEditionRefusal;
 
 pub use elzevir_domain::hold::HoldId;
 
@@ -438,6 +439,17 @@ pub enum HoldRefused {
     /// between the check-in and the confirmation (item 15).
     #[error("the item was lent in the meantime")]
     ItemOnLoan,
+    /// An Item of another edition was set aside for the same request in the meantime
+    /// (any-edition.md, item 8).
+    #[error("another edition was set aside for the same request")]
+    OtherEdition,
+    /// The hold is not one of several of a request, so no edition is taken out of it
+    /// (any-edition.md, item 14).
+    #[error("the hold is not part of a request")]
+    NotInRequest,
+    /// Any edition of the Work is not offered (any-edition.md, items 1, 2 and 4).
+    #[error(transparent)]
+    AnyEdition(#[from] AnyEditionRefusal),
     /// The library's rules refuse it.
     #[error(transparent)]
     Rules(#[from] HoldRefusal),
@@ -503,6 +515,8 @@ impl HoldRefused {
             Self::UnknownReason => "hold-reason-error-unknown",
             Self::WrongItem => "hold-error-wrong-item",
             Self::ItemOnLoan => "hold-error-item-on-loan",
+            Self::OtherEdition => "hold-error-other-edition",
+            Self::NotInRequest => "hold-error-not-in-request",
             Self::SetAside => "hold-error-set-aside",
             Self::NotSetAside => "hold-error-not-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
@@ -519,37 +533,52 @@ impl HoldRefused {
             Self::MoveReason(MoveReasonRefusal::Missing) => "queue-error-no-reason",
             Self::MoveReason(MoveReasonRefusal::TooLong) => "queue-error-long-reason",
             Self::Exception(HoldExceptionRefusal::Reason(refusal)) => refusal.message_key(),
+            Self::AnyEdition(refusal) => match refusal {
+                AnyEditionRefusal::Off => "any-edition-error-off",
+                AnyEditionRefusal::Serial => "any-edition-error-serial",
+                AnyEditionRefusal::InParts => "any-edition-error-parts",
+                // No edition serves for one same reason: say it.
+                AnyEditionRefusal::TooFew {
+                    serving: 0,
+                    refusal: Some(refusal),
+                } => rules_key(refusal),
+                AnyEditionRefusal::TooFew { .. } => "any-edition-error-one",
+            },
             Self::Rules(refusal)
             | Self::Exception(
                 HoldExceptionRefusal::Needed(refusal) | HoldExceptionRefusal::NotPermitted(refusal),
-            ) => match refusal {
-                // Only a patron is told to fetch the title from the shelf, never the staff.
-                HoldRefusal::PickupNotValid | HoldRefusal::TitleAtPickup => "hold-error-pickup",
-                HoldRefusal::Expired => "hold-error-expired",
-                HoldRefusal::Restricted => "hold-error-restricted",
-                HoldRefusal::DebtLimit { .. } => "hold-error-debt",
-                HoldRefusal::HoldLimit { .. } => "hold-error-hold-limit",
-                HoldRefusal::ItemAlreadyOnHold => "hold-error-item-already",
-                HoldRefusal::NoReservesAllowed => "hold-error-not-allowed",
-                HoldRefusal::TooManyHoldsForThisRecord { .. } => "hold-error-record-limit",
-                HoldRefusal::TooManyReservesToday { .. } => "hold-error-day-limit",
-                HoldRefusal::TooManyReserves { .. } => "hold-error-too-many",
-                HoldRefusal::NotReservable => "hold-error-not-reservable",
-                HoldRefusal::CannotReserveFromOtherBranches | HoldRefusal::BranchNotInHoldGroup => {
-                    "hold-error-other-branch"
-                }
-                HoldRefusal::CannotBeTransferred => "hold-error-transfer-limit",
-                HoldRefusal::OutOfCirculation => "hold-error-out-of-circulation",
-                HoldRefusal::OnShelf => "hold-error-on-shelf",
-                HoldRefusal::OtherOnShelf => "hold-error-other-on-shelf",
-                // The desk is not held to `opacitemholds`; the API's patron is.
-                HoldRefusal::ItemChoiceNotAllowed => "hold-error-item-choice-not-allowed",
-                HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
-                HoldRefusal::Damaged => "hold-error-damaged",
-                HoldRefusal::AlreadyLent => "hold-error-already-lent",
-                HoldRefusal::TooYoung { .. } => "hold-error-too-young",
-            },
+            ) => rules_key(refusal),
         }
+    }
+}
+
+/// Fluent key of the message of a refusal of the library's rules.
+const fn rules_key(refusal: &HoldRefusal) -> &'static str {
+    match refusal {
+        HoldRefusal::AlreadyLent => "hold-error-already-lent",
+        HoldRefusal::PickupNotValid | HoldRefusal::TitleAtPickup => "hold-error-pickup",
+        HoldRefusal::Expired => "hold-error-expired",
+        HoldRefusal::Restricted => "hold-error-restricted",
+        HoldRefusal::DebtLimit { .. } => "hold-error-debt",
+        HoldRefusal::HoldLimit { .. } => "hold-error-hold-limit",
+        HoldRefusal::ItemAlreadyOnHold => "hold-error-item-already",
+        HoldRefusal::NoReservesAllowed => "hold-error-not-allowed",
+        HoldRefusal::TooManyHoldsForThisRecord { .. } => "hold-error-record-limit",
+        HoldRefusal::TooManyReservesToday { .. } => "hold-error-day-limit",
+        HoldRefusal::TooManyReserves { .. } => "hold-error-too-many",
+        HoldRefusal::NotReservable => "hold-error-not-reservable",
+        HoldRefusal::CannotReserveFromOtherBranches | HoldRefusal::BranchNotInHoldGroup => {
+            "hold-error-other-branch"
+        }
+        HoldRefusal::CannotBeTransferred => "hold-error-transfer-limit",
+        HoldRefusal::OutOfCirculation => "hold-error-out-of-circulation",
+        HoldRefusal::OnShelf => "hold-error-on-shelf",
+        HoldRefusal::OtherOnShelf => "hold-error-other-on-shelf",
+        // The desk is not held to `opacitemholds`; the API's patron is.
+        HoldRefusal::ItemChoiceNotAllowed => "hold-error-item-choice-not-allowed",
+        HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
+        HoldRefusal::Damaged => "hold-error-damaged",
+        HoldRefusal::TooYoung { .. } => "hold-error-too-young",
     }
 }
 

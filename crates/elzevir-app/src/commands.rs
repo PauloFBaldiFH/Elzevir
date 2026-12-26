@@ -2047,6 +2047,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         }
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
+        | CirculationCommand::HoldAnyEdition(_)
+        | CirculationCommand::TakeEditionOut(_)
         | CirculationCommand::CancelHold(_)
         | CirculationCommand::RequestHoldCancellation(_)
         | CirculationCommand::SuspendHold(_)

@@ -38,7 +38,8 @@ const ENDED_LOAN: &str =
 /// holds' kind. An open hold may carry the number of one that ended, so its commands are
 /// those from the last one that placed that number on. A check-in names a hold only when it
 /// ended one whose patron had asked to cancel it.
-const ENDED_HOLD: &str = "(a.kind IN ('circ.place_hold', 'circ.cancel_hold', 'circ.suspend_hold',
+const ENDED_HOLD: &str = "(a.kind IN ('circ.place_hold', 'circ.hold_any_edition',
+                                      'circ.take_edition_out', 'circ.cancel_hold', 'circ.suspend_hold',
                                       'circ.act_on_waiting_holds', 'circ.collect_waiting_hold',
                                       'circ.request_hold_cancellation', 'circ.move_hold',
                                       'circ.change_hold_pickup')
@@ -49,7 +50,8 @@ const ENDED_HOLD: &str = "(a.kind IN ('circ.place_hold', 'circ.cancel_hold', 'ci
         WHERE i.audit_seq = a.seq AND i.entity_kind = ?3 AND h.patron_id = e.entity_id
           AND a.seq >= coalesce((
               SELECT max(c.seq) FROM audit_entities t JOIN audit_log c ON c.seq = t.audit_seq
-              WHERE t.entity_kind = ?3 AND t.entity_id = h.id AND c.kind = 'circ.place_hold'), 0))
+              WHERE t.entity_kind = ?3 AND t.entity_id = h.id 
+                AND c.kind IN ('circ.place_hold', 'circ.hold_any_edition')), 0))
     AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?3)
          OR NOT EXISTS (SELECT 1 FROM holds h WHERE h.patron_id = e.entity_id))";
 
@@ -125,6 +127,8 @@ fn take_off(
                      '$.Circulation.Renew.by_patron', NULL,
                      '$.Circulation.UndoCheckout.patron', NULL,
                      '$.Circulation.PlaceHold.patron', NULL, '$.Circulation.CancelHold.patron', NULL,
+                     '$.Circulation.HoldAnyEdition.patron', NULL,
+                     '$.Circulation.TakeEditionOut.patron', NULL,
                      '$.Circulation.SuspendHold.patron', NULL,
                      '$.Circulation.RequestHoldCancellation.patron', NULL,
                      '$.Circulation.ChangeHoldPickup.patron', NULL)

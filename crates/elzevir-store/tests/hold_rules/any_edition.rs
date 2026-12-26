@@ -1,0 +1,671 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Holding any edition of a Work (docs/specs/circulation/any-edition.md).
+
+use elzevir_app::circulation_settings::OptionName;
+use elzevir_app::circulation_settings::{ChoiceKey, ChoiceValue};
+use elzevir_app::desk_exceptions::DeskException;
+use elzevir_app::hold_requests::{
+    AnyEditionHeld, AnyEditionHold, AnyEditionRefusal, EditionRemoval,
+};
+use elzevir_app::holds::{HoldCancellation, HoldSuspensionRequest, Suspension, SuspensionChange};
+use elzevir_app::loans::LoanDesk;
+use elzevir_app::undo_checkout::UndoCheckout;
+use elzevir_domain::catalog::{Money, WorkId};
+use elzevir_domain::hold::{Found, HoldMatch};
+use elzevir_domain::hold_days::HoldDaysRefusal;
+use elzevir_domain::hold_fee::HoldFeeDue;
+use rusqlite::Connection;
+
+use super::*;
+
+/// A Work with three editions, `E1`, `E2` and `E3`, each with one Item on loan to the same
+/// borrower.
+struct Family {
+    library: Library,
+    editions: [InstanceId; 3],
+    work: WorkId,
+}
+
+fn family() -> Family {
+    let mut library = library(Some("1"));
+    let editions = [
+        library.instance,
+        record(&library.store, "Dom Casmurro, 2005"),
+        record(&library.store, "Dom Casmurro, 2019"),
+    ];
+    let borrower = library.patron("0");
+    let db = library.database();
+    db.execute(
+        "UPDATE instances SET work_id = (SELECT work_id FROM instances WHERE id = ?1)",
+        [editions[0].0],
+    )
+    .unwrap();
+    let work = db
+        .query_row("SELECT DISTINCT work_id FROM instances", [], |row| {
+            row.get(0)
+        })
+        .map(WorkId)
+        .unwrap();
+    for (edition, barcode) in editions.into_iter().zip(["E1", "E2", "E3"]) {
+        library.instance = edition;
+        library.item(barcode, ItemStatus::default());
+        library.lend(borrower, barcode);
+    }
+    Family {
+        library,
+        editions,
+        work,
+    }
+}
+
+impl Library {
+    fn database(&self) -> Connection {
+        Connection::open(self.dir.path().join("elzevir.db")).unwrap()
+    }
+
+    fn circulation(&self, command: CirculationCommand) -> Result<CirculationOutput, HoldRefused> {
+        match submit(&self.store, WriteCommand::Circulation(command)) {
+            Ok(WriteOutput::Circulation(output)) => Ok(output),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Hold(
+                refusal,
+            )))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The hold a check-in of the Item finds.
+    fn returned(&self, barcode: &str) -> Option<HoldMatch> {
+        let Ok(CirculationOutput::CheckedIn(done)) =
+            self.circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: barcode.to_owned(),
+                desk: self.central,
+                at: AT.parse().unwrap(),
+                returned: None,
+                at_desk: false,
+                fill_hold: false,
+            }))
+        else {
+            panic!("not checked in");
+        };
+        done.hold.map(|hold| hold.found)
+    }
+
+    fn set_aside(&self, hold: HoldId, barcode: &str) -> Result<CirculationOutput, HoldRefused> {
+        self.circulation(CirculationCommand::SetHoldAside(HoldAside {
+            hold,
+            barcode: barcode.to_owned(),
+            desk: self.central,
+            at: AT.parse().unwrap(),
+        }))
+    }
+
+    /// The ended holds: the record and how each ended.
+    fn ended(&self) -> Vec<(i64, String)> {
+        self.database()
+            .prepare("SELECT instance_id, outcome FROM ended_holds ORDER BY id")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    fn requests(&self) -> i64 {
+        self.database()
+            .query_row("SELECT count(*) FROM hold_requests", [], |row| row.get(0))
+            .unwrap()
+    }
+}
+
+impl Family {
+    fn ask(&self, patron: PatronId, by_patron: bool) -> Result<AnyEditionHeld, HoldRefused> {
+        self.place(self.asked(patron, by_patron))
+    }
+
+    fn asked(&self, patron: PatronId, by_patron: bool) -> AnyEditionHold {
+        AnyEditionHold {
+            patron,
+            work: self.work,
+            pickup: self.library.central,
+            from: None,
+            until: None,
+            note: None,
+            at: AT.parse().unwrap(),
+            by_patron,
+        }
+    }
+
+    fn place(&self, asked: AnyEditionHold) -> Result<AnyEditionHeld, HoldRefused> {
+        match self
+            .library
+            .circulation(CirculationCommand::HoldAnyEdition(asked))?
+        {
+            CirculationOutput::AnyEditionHeld(held) => Ok(held),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn refusal(&self, patron: PatronId) -> AnyEditionRefusal {
+        match self.ask(patron, false) {
+            Err(HoldRefused::AnyEdition(refusal)) => refusal,
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_request_waits_in_the_queue_of_each_edition_and_passes_nobody() {
+    let family = family();
+    let library = &family.library;
+    let first = library.patron("1");
+    library.hold(first, "E2", HoldLevel::Record, false).unwrap();
+    let ana = library.patron("2");
+    let held = family.ask(ana, true).unwrap();
+    let places: Vec<_> = held
+        .holds
+        .iter()
+        .map(|held| (held.instance, held.priority))
+        .collect();
+    let [one, two, three] = family.editions;
+    assert_eq!(places, [(one, 1), (two, 2), (three, 1)]);
+    assert!(held.left_out.is_empty());
+    // The patron has every edition held now: neither a second request nor a hold on one.
+    let taken = HoldRefusal::TooManyHoldsForThisRecord { limit: 1 };
+    assert_eq!(
+        family.refusal(ana),
+        AnyEditionRefusal::TooFew {
+            serving: 0,
+            refusal: Some(taken)
+        }
+    );
+    assert_eq!(
+        library.hold(ana, "E1", HoldLevel::Record, false),
+        Err(taken)
+    );
+    // Somebody holding one edition asks for the two others.
+    let others = family.ask(first, false).unwrap();
+    assert_eq!(others.holds.len(), 2);
+    assert_eq!(others.left_out, [(two, taken)]);
+}
+
+#[test]
+fn a_request_counts_as_one_in_every_limit() {
+    for (rule, value) in [
+        ("reservesallowed", "2"),
+        ("holds_per_day", "2"),
+        ("max_holds", "2"),
+    ] {
+        let mut family = family();
+        submit(
+            &family.library.store,
+            WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+                scope: RuleScopeKey {
+                    category: (rule == "max_holds").then_some(family.library.category),
+                    ..RuleScopeKey::default()
+                },
+                values: vec![(rule.to_owned(), Some(value.to_owned()))],
+            })),
+        )
+        .unwrap();
+        let ana = family.library.patron("1");
+        family.ask(ana, true).unwrap();
+        let mut hold_another = |title, barcode| {
+            family.library.instance = record(&family.library.store, title);
+            family.library.item(barcode, ItemStatus::default());
+            family.library.hold(ana, barcode, HoldLevel::Record, true)
+        };
+        assert_eq!(hold_another("Quincas Borba", "Q"), Ok(1), "{rule}");
+        assert!(hold_another("Helena", "H").is_err(), "{rule}");
+    }
+}
+
+#[test]
+fn the_first_edition_set_aside_wins_and_the_others_wait_until_it_goes_back() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, false).unwrap();
+    let next = library.patron("2");
+    library.hold(next, "E2", HoldLevel::Record, false).unwrap();
+    let of_next = library
+        .store
+        .holds(next, date(2026, 11, 20))
+        .unwrap()
+        .first()
+        .unwrap()
+        .id;
+    let [one, two, three] = [0, 1, 2].map(|index: usize| held.holds.get(index).unwrap().hold);
+    // Two desks each find an Item for the request; the second to confirm is refused, and its
+    // Item goes to the next in its queue.
+    assert_eq!(library.returned("E1"), Some(HoldMatch::Reserved(one)));
+    assert_eq!(library.returned("E2"), Some(HoldMatch::Reserved(two)));
+    library.set_aside(one, "E1").unwrap();
+    assert_eq!(library.set_aside(two, "E2"), Err(HoldRefused::OtherEdition));
+    assert_eq!(library.returned("E2"), Some(HoldMatch::Reserved(of_next)));
+    assert_eq!(library.returned("E3"), None);
+    // Confirming the one set aside again is no refusal.
+    library.set_aside(one, "E1").unwrap();
+    // The positions stay.
+    let positions: Vec<_> = library
+        .store
+        .holds(ana, date(2026, 11, 20))
+        .unwrap()
+        .iter()
+        .map(|hold| (hold.id, hold.priority, hold.found))
+        .collect();
+    assert_eq!(
+        positions,
+        [
+            (one, 0, Some(Found::Waiting)),
+            (two, 1, None),
+            (three, 1, None)
+        ]
+    );
+}
+
+#[test]
+fn borrowing_any_edition_meets_the_request_with_one_line_and_undoing_brings_it_back() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    family.ask(ana, false).unwrap();
+    let before = library.store.holds(ana, date(2026, 11, 20)).unwrap();
+    library.returned("E2");
+    let Ok(CirculationOutput::CheckedOut(lent)) =
+        library.circulation(CirculationCommand::Checkout(CheckoutRequest {
+            patron: ana,
+            barcode: "E2".to_owned(),
+            desk: library.central,
+            on_site: false,
+            confirmed: true,
+            exception: None,
+            keep_loan_period: false,
+            chosen_due: None,
+            automatic_renewal: false,
+            later_in_list: false,
+            at: AT.parse().unwrap(),
+        }))
+    else {
+        panic!("not lent");
+    };
+    assert!(
+        library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(library.requests(), 0);
+    let [_, two, _] = family.editions;
+    assert_eq!(library.ended(), [(two.0, "FILLED".to_owned())]);
+    library
+        .circulation(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
+            patron: ana,
+            desk: library.central,
+            barcode: "E2".to_owned(),
+            loan: lent.loan,
+            before: lent.before,
+            reason: DeskException {
+                reason: None,
+                note: "Leitor errado".to_owned(),
+                authorized_by: None,
+            },
+            at: AT.parse().unwrap(),
+        })))
+        .unwrap();
+    assert_eq!(
+        library.store.holds(ana, date(2026, 11, 20)).unwrap(),
+        before
+    );
+    assert_eq!((library.requests(), library.ended()), (1, Vec::new()));
+}
+
+#[test]
+fn cancelling_one_hold_ends_the_whole_request_as_one_line() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, true).unwrap();
+    let behind = library.patron("2");
+    library
+        .hold(behind, "E3", HoldLevel::Record, false)
+        .unwrap();
+    let cancel = |hold, by_patron| {
+        library.circulation(CirculationCommand::CancelHold(HoldCancellation {
+            patron: ana,
+            hold,
+            at: AT.parse().unwrap(),
+            by_patron,
+            reason: None,
+        }))
+    };
+    let [one, two] = [0, 1].map(|index: usize| held.holds.get(index).unwrap().hold);
+    library.returned("E1");
+    library.set_aside(one, "E1").unwrap();
+    // With an edition set aside, the patron asks the desk, whichever edition they point at.
+    assert_eq!(cancel(two, true), Err(HoldRefused::SetAside));
+    cancel(two, false).unwrap();
+    assert!(
+        library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(library.ended().len(), 1);
+    assert_eq!(library.requests(), 0);
+    // Whoever was behind moves up in every queue.
+    let holds = library.store.holds(behind, date(2026, 11, 20)).unwrap();
+    assert_eq!(holds.first().unwrap().priority, 1);
+}
+
+#[test]
+fn a_request_not_picked_up_ends_whole() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, true).unwrap();
+    library.returned("E1");
+    library
+        .set_aside(held.holds.first().unwrap().hold, "E1")
+        .unwrap();
+    let expire = || {
+        library
+            .circulation(CirculationCommand::ExpireHolds {
+                at: "2027-02-20T10:00:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
+            })
+            .unwrap()
+    };
+    // A hold waiting to be picked up ends by its day only where the library chose so.
+    expire();
+    assert!(
+        !library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
+    library.choose(ChoiceKey::ExpireWaitingHolds, ChoiceValue::Boolean(true));
+    expire();
+    assert!(
+        library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(library.ended().len(), 1);
+}
+
+#[test]
+fn the_days_and_the_note_are_those_of_every_edition() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let from = AT.parse::<jiff::Zoned>().unwrap().date();
+    let day = |days: i64| Some(from.checked_add(jiff::Span::new().days(days)).unwrap());
+    let asked = AnyEditionHold {
+        from: day(5),
+        until: day(20),
+        note: Some("Not the pocket edition".to_owned()),
+        ..family.asked(ana, false)
+    };
+    assert_eq!(
+        family.place(asked.clone()),
+        Err(HoldRefused::Days(HoldDaysRefusal::LaterDayNotAllowed))
+    );
+    library.choose(ChoiceKey::LaterDay, ChoiceValue::Boolean(true));
+    family.place(asked).unwrap();
+    let holds = library.store.holds(ana, date(2026, 11, 20)).unwrap();
+    assert_eq!(holds.len(), 3);
+    for hold in &holds {
+        assert_eq!((hold.starts_on, hold.expires_on), (day(5), day(20)));
+        assert_eq!(hold.note.as_deref(), Some("Not the pocket edition"));
+    }
+    // Before its day no edition answers it.
+    assert_eq!(library.returned("E1"), None);
+    // Past the day the patron still wanted it, the request ends as one.
+    let ended = library
+        .circulation(CirculationCommand::ExpireHolds {
+            at: "2026-12-20T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+        })
+        .unwrap();
+    assert!(
+        matches!(ended, CirculationOutput::HoldsExpired { cancelled: 1, .. }),
+        "{ended:?}"
+    );
+    assert!(
+        library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(library.ended().len(), 1);
+}
+
+/// The library gives a hold some days in the queue. Those of the editions passed over do not
+/// end the request while the patron has time to pick up the one set aside.
+#[test]
+fn the_days_in_the_queue_do_not_end_a_request_set_aside() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, true).unwrap();
+    let one = held.holds.first().unwrap().hold;
+    library.returned("E1");
+    library.set_aside(one, "E1").unwrap();
+    library
+        .database()
+        .execute(
+            "UPDATE holds SET expires_on = '2026-11-20' WHERE id <> ?1",
+            [one.0],
+        )
+        .unwrap();
+    library
+        .circulation(CirculationCommand::ExpireHolds {
+            at: "2026-11-21T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+        })
+        .unwrap();
+    assert_eq!(
+        library.store.holds(ana, date(2026, 11, 20)).unwrap().len(),
+        3
+    );
+}
+
+#[test]
+fn an_edition_leaves_the_request_and_the_last_one_is_an_ordinary_hold() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, true).unwrap();
+    let [one, two, three] = [0, 1, 2].map(|index: usize| held.holds.get(index).unwrap().hold);
+    let take_out = |patron, hold| {
+        library
+            .circulation(CirculationCommand::TakeEditionOut(EditionRemoval {
+                patron,
+                hold,
+            }))
+            .map(drop)
+    };
+    let stranger = library.patron("2");
+    assert_eq!(take_out(stranger, one), Err(HoldRefused::UnknownHold));
+    library.returned("E3");
+    library.set_aside(three, "E3").unwrap();
+    assert_eq!(take_out(ana, three), Err(HoldRefused::SetAside));
+    take_out(ana, one).unwrap();
+    assert_eq!(library.requests(), 1);
+    take_out(ana, two).unwrap();
+    assert_eq!(library.requests(), 0);
+    assert_eq!(take_out(ana, three), Err(HoldRefused::NotInRequest));
+    let left: Vec<_> = library.store.holds(ana, date(2026, 11, 20)).unwrap();
+    assert_eq!(left.iter().map(|hold| hold.id).collect::<Vec<_>>(), [three]);
+    assert!(library.ended().is_empty());
+}
+
+#[test]
+fn suspending_and_resuming_are_of_the_whole_request() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let held = family.ask(ana, true).unwrap();
+    let two = held.holds.get(1).unwrap().hold;
+    let change = |change| {
+        library
+            .circulation(CirculationCommand::SuspendHold(HoldSuspensionRequest {
+                patron: ana,
+                hold: two,
+                change,
+            }))
+            .map(drop)
+    };
+    change(SuspensionChange::Suspend(Suspension::Indefinite)).unwrap();
+    let suspended = |library: &Library| {
+        library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .iter()
+            .filter(|hold| hold.suspended.is_some())
+            .count()
+    };
+    assert_eq!(suspended(library), 3);
+    assert_eq!(library.returned("E1"), None);
+    change(SuspensionChange::Resume).unwrap();
+    assert_eq!(suspended(library), 0);
+    // With one edition set aside, nothing of the request is suspended.
+    let one = held.holds.first().unwrap().hold;
+    library.set_aside(one, "E1").unwrap();
+    assert_eq!(
+        change(SuspensionChange::Suspend(Suspension::Indefinite)),
+        Err(HoldRefused::SuspendSetAside)
+    );
+}
+
+#[test]
+fn a_serial_and_a_work_in_volumes_are_refused() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    library
+        .database()
+        .execute(
+            "INSERT INTO item_issues (item_id, enumeration)
+             SELECT id, 'v. 2' FROM items WHERE barcode = 'E2'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(family.refusal(ana), AnyEditionRefusal::InParts);
+    assert!(
+        library
+            .store
+            .holds(ana, date(2026, 11, 20))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(library.requests(), 0);
+}
+
+#[test]
+fn a_hidden_edition_is_left_alone() {
+    let family = family();
+    let library = &family.library;
+    let ana = library.patron("1");
+    let [one, two, three] = family.editions;
+    let hide = |instance: InstanceId| {
+        library
+            .database()
+            .execute(
+                "UPDATE instances SET opac_hidden = 1 WHERE id = ?1",
+                [instance.0],
+            )
+            .unwrap()
+    };
+    hide(three);
+    let held = family.ask(ana, true).unwrap();
+    assert_eq!(
+        held.holds
+            .iter()
+            .map(|held| held.instance)
+            .collect::<Vec<_>>(),
+        [one, two]
+    );
+    assert!(held.left_out.is_empty());
+    hide(two);
+    assert_eq!(
+        family.refusal(library.patron("2")),
+        AnyEditionRefusal::TooFew {
+            serving: 1,
+            refusal: None
+        }
+    );
+}
+
+/// A line of an account: whose it is and how much.
+type AccountLine = (i64, i64);
+
+/// What a request costs with a fee of 2.50 for each hold, charged at `moment`, and the lines
+/// it leaves in the account.
+fn cost_of_a_request(
+    moment: &'static str,
+    somebody_waits: bool,
+) -> (Option<(HoldFeeDue, Money)>, Vec<AccountLine>) {
+    let family = family();
+    let library = &family.library;
+    if somebody_waits {
+        library
+            .hold(library.patron("1"), "E2", HoldLevel::Record, false)
+            .unwrap();
+    }
+    library
+        .circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![("hold_fee".to_owned(), Some("2.50".to_owned()))],
+        }))
+        .unwrap();
+    library.choose(
+        ChoiceKey::HoldFeeMode,
+        ChoiceValue::Option(OptionName(moment)),
+    );
+    let ana = library.patron("2");
+    let held = family.ask(ana, true).unwrap();
+    assert_eq!(held.holds.len(), 3);
+    let lines = library
+        .database()
+        .prepare("SELECT patron_id, amount FROM account_lines ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(
+        library.store.holds(ana, date(2026, 11, 20)).unwrap().len(),
+        3
+    );
+    (held.fee, lines)
+}
+
+#[test]
+fn a_request_has_one_fee_whatever_its_editions() {
+    let fee = Money(250);
+    let (told, lines) = cost_of_a_request("any_time_is_placed", false);
+    assert_eq!(told, Some((HoldFeeDue::Now, fee)));
+    assert_eq!(lines.iter().map(|line| line.1).collect::<Vec<_>>(), [250]);
+    let (told, lines) = cost_of_a_request("not_always", true);
+    assert_eq!(told, Some((HoldFeeDue::Now, fee)));
+    assert_eq!(lines.len(), 1);
+}
+
+#[test]
+fn a_request_nobody_waits_before_or_paid_with_the_loan_charges_nothing_yet() {
+    assert_eq!(cost_of_a_request("not_always", false), (None, vec![]));
+    let (told, lines) = cost_of_a_request("any_time_is_collected", false);
+    assert_eq!(told, Some((HoldFeeDue::AtPickup, Money(250))));
+    assert!(lines.is_empty());
+}

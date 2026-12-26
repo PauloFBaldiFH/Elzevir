@@ -124,7 +124,8 @@ macro_rules! search_row {
                     (SELECT b.name FROM branches b WHERE b.id = p.branch_id),
                     (SELECT group_concat(l.due, char(31)) FROM loans l
                      WHERE l.patron_id = p.id),
-                    (SELECT count(*) FROM holds h WHERE h.patron_id = p.id),
+                    (SELECT count(DISTINCT coalesce(-h.request_id, h.id)) FROM holds h
+                     WHERE h.patron_id = p.id),
                     (SELECT count(*) FROM holds h
                      WHERE h.patron_id = p.id AND h.found = 'W'),
                     p.enrolled, p.reading_history,

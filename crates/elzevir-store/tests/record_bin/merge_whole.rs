@@ -71,6 +71,10 @@ const FATES: &[(&str, Merging)] = &[
         Bin("the cataloger's list: whoever merged has just handled the record"),
     ),
     ("ended_holds", Keeps(HISTORY)),
+    (
+        "hold_request_exclusions",
+        Keeps("the edition the patron does not want, if the merge is undone"),
+    ),
     ("capture_confirmations", Keeps(HISTORY)),
     (
         "import_batch_rows",
