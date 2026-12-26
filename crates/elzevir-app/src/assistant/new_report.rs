@@ -191,6 +191,10 @@ pub(super) fn parts(tools: &Toolbox<'_>, asked: &Described) -> Outcome {
     let mut made = Vec::with_capacity(asked.rows.len());
     for id in &asked.rows {
         let entity = id.entity();
+        if !side.shelf.has(*id) {
+            made.push(json!({ "rows": entity.name, "module_is_off": true }));
+            continue;
+        }
         let open = entity.needs.is_empty()
             || (entity.needs.iter()).any(|one| side.permissions.contains(one));
         // Any of them opens it, so the first is the one to ask for.

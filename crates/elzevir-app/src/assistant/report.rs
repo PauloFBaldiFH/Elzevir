@@ -61,6 +61,9 @@ pub trait ReportShelf {
     /// On a storage failure.
     fn look(&self, report: ReportId) -> Result<Option<ReportLook>, ReportError>;
 
+    /// Whether the library has the module this kind of row belongs to.
+    fn has(&self, entity: EntityId) -> bool;
+
     /// What a kind of row is made of, as far as the operator may read it.
     ///
     /// # Errors

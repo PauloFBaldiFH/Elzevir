@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+use elzevir_data::module::Module;
+
 use crate::staff::Permission;
 
 /// A report an operator of the Studio can take a copy of.
@@ -35,18 +37,21 @@ pub enum Group {
     LoansWithPatron,
     /// Patrons, their holds, and what they owe.
     Patrons,
+    /// Courses, the Items aside for them, and what they ask to read.
+    Courses,
     /// The part of the library in the Brazilian census of higher education.
     HigherEducationCensus,
 }
 
 impl Group {
     /// Every one, in the order of the page.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Catalog,
         Self::Items,
         Self::Loans,
         Self::LoansWithPatron,
         Self::Patrons,
+        Self::Courses,
         Self::HigherEducationCensus,
     ];
 
@@ -59,6 +64,7 @@ impl Group {
             Self::Loans => "studio-ready-group-loans",
             Self::LoansWithPatron => "studio-ready-group-loans-patrons",
             Self::Patrons => "studio-ready-group-patrons",
+            Self::Courses => "courses-title",
             Self::HigherEducationCensus => "studio-ready-group-census",
         }
     }
@@ -72,11 +78,20 @@ impl Group {
             _ => None,
         }
     }
+
+    /// The module its reports belong to, which are not offered while it is off.
+    #[must_use]
+    pub const fn module(self) -> Option<Module> {
+        match self {
+            Self::Courses => Some(Module::CourseReserves),
+            _ => None,
+        }
+    }
 }
 
 /// Every one, in the order they are offered. `C-` is the entry of the acceptance corpus it
 /// answers (docs/specs/operations/report-acceptance-corpus.md).
-pub const READY: [Ready; 39] = [
+pub const READY: [Ready; 42] = [
     // Items by main class and kind of content, as the fixed report of the collection.
     Ready {
         name: "collection",
@@ -389,6 +404,30 @@ pub const READY: [Ready; 39] = [
         group: Group::HigherEducationCensus,
         needs: &[],
         definition: include_str!("ready/census-titles-to-check.json"),
+    },
+    // What each course has aside on a day, under which rule, and how much it was lent.
+    Ready {
+        name: "course-items",
+        title: "studio-ready-course-items",
+        group: Group::Courses,
+        needs: &[Permission::CourseReserves],
+        definition: include_str!("ready/course-items.json"),
+    },
+    // The loans made in the periods, by course.
+    Ready {
+        name: "course-loans",
+        title: "studio-ready-course-loans",
+        group: Group::Courses,
+        needs: &[Permission::CourseReserves],
+        definition: include_str!("ready/course-loans.json"),
+    },
+    // The titles of the reading lists with their copies.
+    Ready {
+        name: "course-titles",
+        title: "studio-ready-course-titles",
+        group: Group::Courses,
+        needs: &[Permission::CourseReserves],
+        definition: include_str!("ready/course-titles.json"),
     },
 ];
 

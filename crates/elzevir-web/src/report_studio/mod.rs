@@ -342,7 +342,7 @@ async fn start(
         return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
     }
     if let Some(shown) = statement::Shown::unsaved(input, copied.clone()) {
-        return shown.answer(StatusCode::OK, &state.inner.i18n, session, account);
+        return shown.answer(StatusCode::OK, state, session, account);
     }
     match editor(state, session, account, input).await {
         Ok(mut page) => {

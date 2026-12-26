@@ -1,0 +1,24 @@
+{
+  "version": 2, "entity": "course_entry",
+  "questions": [{"name": "day", "title": "studio-ready-course-day"}],
+  "show": {"rows": {
+    "columns": [
+      {"field": "period.course"},
+      {"field": "period.term"},
+      {"field": "period.places"},
+      {"field": "title"},
+      {"field": "complementary"},
+      {"field": "copy_count"},
+      {"field": "aside_count"}
+    ],
+    "order": [{"by": "period.course"}, {"by": "period.term"}, {"by": "complementary"}, {"by": "position"}]
+  }},
+  "filter": {"all": [
+    {"where": {"field": "period.switched_on", "is": "yes"}},
+    {"where": {"field": "period.first_day", "is": {"at_most": {"question": "day"}}}},
+    {"any": [
+      {"where": {"field": "period.last_day", "is": "missing"}},
+      {"where": {"field": "period.last_day", "is": {"at_least": {"question": "day"}}}}
+    ]}
+  ]}
+}

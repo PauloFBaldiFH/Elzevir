@@ -90,9 +90,9 @@ A teacher asks for ten books to stay on the short-loan shelf during the term. Wh
     b. The three permissions come with the staff accounts (item 20).
     c. A record or an Item that did not come leaves its course, and the report says how many.
 
-## 3c. What the last pull request brings
+## 3c. The reports (pull request 6)
 
-27. **The reports of the courses.**
+27. **The Report Studio** reads the periods, the Items set aside, with their loans during the period, and the titles of the reading lists, with three ready reports ([reports](../operations/reports.md), "Courses in a report"). They follow the module and the three permissions.
 
 ## 4. What Koha does, recorded
 

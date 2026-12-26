@@ -17,6 +17,8 @@ mod corpus_loan_tests;
 #[cfg(test)]
 mod corpus_tests;
 #[cfg(test)]
+mod course_tests;
+#[cfg(test)]
 mod cross_tests;
 #[cfg(test)]
 mod described_tests;
