@@ -307,7 +307,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     return_rules_of, return_at, send_back_at_once,
                     any_edition, any_edition_fee_each,
                     loss_rules_of, refund_rules_of,
-                    opac_renewals_for, api_renewals_for
+                    opac_renewals_for, api_renewals_for,
+                    course_end_notice_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -492,6 +493,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     refund_rules_of: named(row, 160, ReturnRules::from_koha_refund)?,
                     opac_renewals_for: named(row, 161, RenewalCounted::from_koha)?,
                     api_renewals_for: named(row, 162, RenewalCounted::from_koha)?,
+                    course_end_notice_days: whole(row, 163)?,
                 })
             },
         )

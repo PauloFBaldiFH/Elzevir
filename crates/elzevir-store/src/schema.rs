@@ -1631,8 +1631,9 @@ const MIGRATIONS: &[&str] = &[
     // 418: the pages only for who signed in (docs/specs/opac/restricted-pages.md, item 1), a
     // column added by `contents::add_restricted_column`.
     "",
-    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25); who sees them is two columns
-    // that `circulation_columns::add_reading_list_columns` adds when missing.
+    // 419: the reading lists of the courses (docs/specs/circulation/course-reserves.md, item 25);
+    // who sees them is two columns that `circulation_columns::add_reading_list_columns` adds
+    // when missing.
     include_str!("reading_lists.sql"),
     // 420: whose rules charge a lost Item and give the charge back (policy-choices.md, item
     // 102), columns added by `circulation_columns::add_loss_branch_columns`.
@@ -1652,6 +1653,9 @@ const MIGRATIONS: &[&str] = &[
     // 425: whether patrons choose a new password from an e-mailed link and share their lists
     // (docs/specs/operations/policy-choices.md, item 105), columns added by
     // `circulation_columns::add_password_reset_columns`.
+    "",
+    // 426: the end of a period (circulation/course-reserves.md, item 26), columns added by
+    // `circulation_columns::add_course_end_columns`.
     "",
 ];
 
@@ -2008,6 +2012,8 @@ const LIBRARY_NETWORKS_VERSION: i64 = 422;
 const OWN_SEARCHES_VERSION: i64 = 424;
 /// The migration that adds the choices of new passwords by e-mail and of shared lists.
 const PASSWORD_RESET_VERSION: i64 = 425;
+/// The migration of the end of a period (W6-01).
+const COURSE_END_VERSION: i64 = 426;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2559,6 +2565,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == READING_LISTS_VERSION {
         crate::circulation_columns::add_reading_list_columns(connection)?;
+    }
+    if version == COURSE_END_VERSION {
+        crate::circulation_columns::add_course_end_columns(connection)?;
     }
     Ok(())
 }

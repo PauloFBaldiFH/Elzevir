@@ -1,3 +1,6 @@
+-- Undo migration 426 (the end of a period of a course).
+ALTER TABLE course_item_rules DROP COLUMN put_back_on;
+ALTER TABLE circulation_settings DROP COLUMN course_end_notice_days;
 -- Undo migration 425 (new passwords by e-mail and shared lists: the columns go with
 -- `opac_account_settings`, below).
 -- Undo migration 424 (whether the OPAC lists a visitor's searches, whose column goes with

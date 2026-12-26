@@ -962,6 +962,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named_by(policy.api_renewals_for(), RenewalCounted::koha_api_name)
         }
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
+        ChoiceKey::CourseEndNoticeDays => whole(policy.course_end_notice_days()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::DifferenceClosedAlone => money(policy.difference_closed_alone()),

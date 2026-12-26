@@ -111,6 +111,10 @@ pub(crate) enum Count {
     OfflineLines,
     /// Circulation: counts of the cash registers that wait for a reason.
     CashCounts,
+    /// Circulation: periods of courses that end within the days the library chose.
+    PeriodsEnding,
+    /// Circulation: Items of the active branch a course that ended left out of their place.
+    ItemsToPutBack,
     /// Patrons: registrations made on the OPAC that wait for the staff.
     SelfRegistrations,
     /// Patrons: requests to change details.

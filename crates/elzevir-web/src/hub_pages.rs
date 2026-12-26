@@ -280,6 +280,10 @@ async fn count(
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::CashCounts => at_branch(crate::cash::opening_count(state, counts.branch).await),
+        Count::PeriodsEnding => own(crate::courses::ending_count(state).await),
+        Count::ItemsToPutBack => {
+            at_branch(crate::courses::to_put_back_count(state, counts.branch).await)
+        }
         Count::OfflineLines => at_branch(crate::offline::opening_count(state, counts.branch).await),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => {

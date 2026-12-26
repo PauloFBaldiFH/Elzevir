@@ -1677,6 +1677,7 @@ impl WriteCommand {
             Self::Circulation(CirculationCommand::SetRules(change)) => {
                 change.needs().find(|needed| !granted.contains(needed))
             }
+            Self::Courses(command) if granted.contains(&command.permission()) => command.needs(),
             _ => None,
         }
         .unwrap_or_else(|| self.permission())
@@ -1724,6 +1725,12 @@ impl WriteCommand {
             // and any other the circulation policy (staff-profiles.md, item 43d).
             Self::Circulation(CirculationCommand::SetRules(change)) => {
                 change.needs().all(|needed| granted.contains(&needed))
+            }
+            Self::Courses(command) => {
+                granted.contains(&command.permission())
+                    && command
+                        .needs()
+                        .is_none_or(|needed| granted.contains(&needed))
             }
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).

@@ -10,11 +10,11 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::courses::{
-    COURSES_PAGE_SIZE, Course, CourseDesk, CourseError, CourseId, CourseRefusal,
+    COURSES_PAGE_SIZE, Course, CourseDesk, CourseError, CourseId, CourseRefusal, Offering,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::course_rule::OfferingId;
-use elzevir_web_templates::{CourseRow, CoursesPage, I18n, Notice, url_encode};
+use elzevir_web_templates::{CourseRow, CoursesPage, EndingPeriod, I18n, Notice, url_encode};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -24,6 +24,8 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
+mod back;
+mod copies;
 mod course;
 mod items;
 mod list;
@@ -31,7 +33,8 @@ mod period;
 pub(crate) mod portal;
 mod words;
 
-pub(crate) use words::{logged, of_item};
+pub(crate) use back::opening_count as to_put_back_count;
+pub(crate) use words::{at_the_desk, logged, of_item};
 
 /// The list of courses; the others are under it.
 pub(crate) const PATH: &str = "/equipe/circulacao/cursos";
@@ -62,6 +65,10 @@ pub(crate) fn routes() -> Router<AppState> {
             get(course::new).post(course::add),
         )
         .route(
+            "/equipe/circulacao/cursos/devolver",
+            get(back::show).post(back::act),
+        )
+        .route(
             "/equipe/circulacao/cursos/{course}",
             get(course::show).post(course::change),
         )
@@ -80,6 +87,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/circulacao/cursos/ofertas/{offering}/editar",
             get(period::edit).post(period::change),
+        )
+        .route(
+            "/equipe/circulacao/cursos/ofertas/{offering}/copiar",
+            get(period::copying).post(period::copy),
+        )
+        .route(
+            "/equipe/circulacao/cursos/ofertas/{offering}/vagas",
+            get(copies::show),
         )
         .route(
             "/equipe/circulacao/cursos/ofertas/{offering}/historico",
@@ -256,7 +271,17 @@ async fn all(
     let page = asked.pagina.unwrap_or(1).max(1);
     let words: String = asked.q.trim().chars().take(200).collect();
     let (query, offset) = (words.clone(), (page - 1).saturating_mul(COURSES_PAGE_SIZE));
-    let read = match with(&port, move |port| port.courses(&query, today, offset)).await {
+    // The search and the pages after the first are about the courses found.
+    let begins = words.is_empty() && page == 1;
+    let read = with(&port, move |port| {
+        let ending = if begins {
+            port.ending(today)?
+        } else {
+            Vec::new()
+        };
+        Ok((port.courses(&query, today, offset)?, ending))
+    });
+    let (read, ending) = match read.await {
         Ok(read) => read,
         Err(error) => return failed(&error, &OPEN),
     };
@@ -269,11 +294,29 @@ async fn all(
         notice: notice(&state, &headers, &session, PATH),
         total: counted(t, "courses-total", read.total),
         rows: read.courses.iter().map(|one| row(t, one, today)).collect(),
+        ending: ending.iter().map(|one| ending_row(t, one)).collect(),
         keeps: keeps(&state, &session),
         asked: words,
         previous,
         next,
     })
+}
+
+fn ending_row(t: &I18n, (course, offering): &(String, Offering)) -> EndingPeriod {
+    let last = offering.details.last;
+    EndingPeriod {
+        href: offering_address(offering.id),
+        name: format!("{course} · {}", words::period(t, &offering.details)),
+        last: last.map_or_else(String::new, |last| crate::patrons::shown(t, last)),
+        items: t.get_numbers("courses-items-total", &[("count", offering.items)]),
+    }
+}
+
+/// How many periods are said to be ending, for the hub.
+pub(crate) async fn ending_count(state: &AppState) -> Option<u64> {
+    let today = crate::patrons::today(state);
+    let read = with(state.modules.courses()?, move |port| port.ending(today));
+    u64::try_from(read.await.ok()?.len()).ok()
 }
 
 fn row(t: &I18n, course: &Course, today: Date) -> CourseRow {

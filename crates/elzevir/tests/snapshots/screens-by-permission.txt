@@ -102,6 +102,7 @@
 /equipe/circulacao/caixa: cash_sessions
 /equipe/circulacao/central-de-avisos: operate_desk
 /equipe/circulacao/cursos: course_reserves course_items_add course_items_remove
+/equipe/circulacao/cursos/devolver: course_reserves course_items_add course_items_remove
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/exemplar: circulation_back_office
 /equipe/circulacao/filas: holds

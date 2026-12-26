@@ -3,8 +3,8 @@
 
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::courses::{
-    CourseCommand, CourseRefusal, MAX_INSTRUCTORS, MAX_LABEL_CHARS, MAX_NAME_CHARS, MAX_NOTE_CHARS,
-    MAX_PLACES, Offering, OfferingDetails,
+    CourseCommand, CourseRefusal, CourseReturn, MAX_INSTRUCTORS, MAX_LABEL_CHARS, MAX_NAME_CHARS,
+    MAX_NOTE_CHARS, MAX_PLACES, Offering, OfferingDetails, WhichItem,
 };
 use elzevir_app::items::{GridItem, ItemCourse};
 use elzevir_app::reading_lists::{ListChange, MAX_ENTRIES, Wanted};
@@ -12,7 +12,7 @@ use elzevir_domain::course_rule::{ChangedValue, CourseChange, CourseDays};
 use elzevir_web_templates::{I18n, Notice};
 use jiff::civil::Date;
 
-use crate::circulation::refused;
+use crate::circulation::{ok, refused};
 use crate::patrons::shown;
 
 /// The days from `first` to `last`, or with no end.
@@ -88,6 +88,7 @@ pub(super) fn said(t: &I18n, refusal: &CourseRefusal) -> Notice {
         CourseRefusal::UnknownBarcode(barcode) => {
             t.get_with("courses-refused-barcode", "barcode", barcode)
         }
+        CourseRefusal::NowhereToGo(item) => t.get_with("courses-refused-nowhere", "item", item),
         CourseRefusal::NotAside => t.get("courses-refused-not-aside"),
         CourseRefusal::ChangesNothing => t.get("courses-refused-changes-nothing"),
         CourseRefusal::AlreadyAside(item) => t.get_with("courses-refused-already", "item", item),
@@ -176,6 +177,29 @@ pub(crate) fn of_item(t: &I18n, item: &GridItem, codes: &CodeLists) -> Vec<Strin
     item.courses.iter().map(line).collect()
 }
 
+/// Where the course of an Item just returned says it goes (item 26d).
+pub(crate) fn at_the_desk(t: &I18n, said: &CourseReturn) -> Notice {
+    let named: Vec<&str> = [&said.location, &said.collection]
+        .into_iter()
+        .filter_map(|name| name.as_deref())
+        .collect();
+    let place = if named.is_empty() {
+        t.get("courses-back-general")
+    } else {
+        named.join(" · ")
+    };
+    let last = said.last.map(|last| shown(t, last));
+    let texts = [("course", said.course.as_str()), ("place", place.as_str())];
+    ok(match (said.went_back, last) {
+        (true, _) => t.get_texts("checkin-course-ended", &texts),
+        (false, None) => t.get_texts("checkin-course", &texts),
+        (false, Some(last)) => {
+            let [course, place] = texts;
+            t.get_texts("checkin-course-until", &[course, place, ("date", &last)])
+        }
+    })
+}
+
 /// What a command did, for the History (item 22); `course` names the period of an Item.
 pub(crate) fn logged(t: &I18n, command: &CourseCommand, course: Option<&str>) -> String {
     let named = |key: &str, name: &str| t.get_with(key, "name", name.trim());
@@ -199,6 +223,16 @@ pub(crate) fn logged(t: &I18n, command: &CourseCommand, course: Option<&str>) ->
             of("trail-courses-period-changed", details)
         }
         CourseCommand::DeleteOffering { .. } => t.get("trail-courses-period-deleted"),
+        CourseCommand::CopyOffering { details, .. } => of("trail-courses-copied", details),
+        CourseCommand::PutBack { which, .. } => {
+            let item = match which {
+                WhichItem::Barcode(barcode) => barcode.trim().to_owned(),
+                WhichItem::Item(item) => {
+                    t.get_with("trail-courses-item-number", "number", &item.0.to_string())
+                }
+            };
+            t.get_with("trail-courses-put-back", "item", &item)
+        }
         CourseCommand::SetAside {
             barcode, change, ..
         } => t.get_texts(

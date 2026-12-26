@@ -1330,6 +1330,14 @@
     and something is missing, the OPAC does not offer it, and the page says
     what is missing and who sets it. The address and the mail server are read
     when the server starts; the choices hold from the next request.
+106. **When a period of a course is said to be ending, in the group "Courses"**
+    (evolution roadmap item `W6-01`, fourth part). Migration 426 adds
+    `circulation.courses.course_end_notice_days` to `circulation_settings`,
+    empty at first: from 0 to 365 days (14), and 0 says nothing. Koha has no
+    preference for it, since a course has no last day there. It has no key in
+    the file, nothing of it comes in the switch from Koha, and it has no
+    preview: it changes what a list says, and no loan or Item. Its effect is in
+    [course reserves](../circulation/course-reserves.md), item 26a.
 
 ## 2. Koha origins
 

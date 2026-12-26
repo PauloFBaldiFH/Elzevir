@@ -90,11 +90,14 @@
       "routes": [
         "/equipe/circulacao/cursos",
         "/equipe/circulacao/cursos/novo",
+        "/equipe/circulacao/cursos/devolver",
         "/equipe/circulacao/cursos/{course}",
         "/equipe/circulacao/cursos/{course}/historico",
         "/equipe/circulacao/cursos/{course}/ofertas/nova",
         "/equipe/circulacao/cursos/ofertas/{offering}",
         "/equipe/circulacao/cursos/ofertas/{offering}/editar",
+        "/equipe/circulacao/cursos/ofertas/{offering}/copiar",
+        "/equipe/circulacao/cursos/ofertas/{offering}/vagas",
         "/equipe/circulacao/cursos/ofertas/{offering}/historico",
         "/equipe/circulacao/cursos/ofertas/{offering}/lista",
         "/equipe/circulacao/cursos/registro/{instance}",
@@ -106,7 +109,7 @@
       "commands": [
         "courses."
       ],
-      "choices": ["opac.reading_lists."],
+      "choices": ["circulation.courses.", "opac.reading_lists."],
       "permissions": [
         "course_items_add",
         "course_items_remove",

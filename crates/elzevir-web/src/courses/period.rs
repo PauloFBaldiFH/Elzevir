@@ -2,22 +2,21 @@
 //! The form of a period of a course (docs/specs/circulation/course-reserves.md, items 12 to
 //! 14, 17 and 18).
 
-use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::courses::{
-    CourseCommand, CourseError, CourseId, CourseOutput, Offering, OfferingDetails,
+    Copied, CourseCommand, CourseError, CourseId, CourseOutput, Offering, OfferingDetails,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::course_rule::OfferingId;
-use elzevir_web_templates::{Notice, OfferingFormPage, OfferingTyped};
+use elzevir_web_templates::{CopyTyped, I18n, Notice, OfferingFormPage, OfferingTyped};
 use serde::Deserialize;
 
 use super::words::{period, said};
 use super::{
-    PATH, Port, answered, course_address, failed, go, is_gone, offering_address, opened, there,
-    with,
+    PATH, Port, answered, counted, course_address, failed, go, is_gone, offering_address, opened,
+    there, with,
 };
 use crate::AppState;
 use crate::circulation::{ok, refused};
@@ -25,12 +24,16 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 
 const NEEDED: Permission = Permission::CourseReserves;
+/// How many Items that stayed behind the answer names; it counts the others.
+const NAMED: usize = 20;
 
 /// What the form is about: a new period of a course, or one there is.
 #[derive(Debug, Clone, Copy)]
 enum About {
     New(CourseId),
     Kept(OfferingId),
+    /// A new one that takes along what this one has (item 26e).
+    CopyOf(OfferingId),
 }
 
 /// `GET /equipe/circulacao/cursos/{course}/ofertas/nova`.
@@ -49,6 +52,15 @@ pub(super) async fn edit(
     Path(number): Path<i64>,
 ) -> Response {
     show(&state, &headers, About::Kept(OfferingId(number))).await
+}
+
+/// `GET /equipe/circulacao/cursos/ofertas/{offering}/copiar`.
+pub(super) async fn copying(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+) -> Response {
+    show(&state, &headers, About::CopyOf(OfferingId(number))).await
 }
 
 async fn show(state: &AppState, headers: &HeaderMap, about: About) -> Response {
@@ -76,21 +88,32 @@ fn typed_of(offering: &Offering) -> OfferingTyped {
     }
 }
 
+/// What the form of a copy starts with: the term and the days are the new period's own.
+fn next_of(offering: &Offering) -> OfferingTyped {
+    OfferingTyped {
+        term: String::new(),
+        first: String::new(),
+        last: String::new(),
+        is_off: false,
+        ..typed_of(offering)
+    }
+}
+
 async fn page(
     state: &AppState,
     session: &ActiveSession,
     port: &Port,
     about: About,
-    refusal: Option<(Notice, Option<OfferingTyped>)>,
+    refusal: Option<(Notice, Option<Filled>)>,
 ) -> Response {
     let read = with(port, move |port| {
         let kept = match about {
             About::New(_) => None,
-            About::Kept(offering) => port.offering(offering)?,
+            About::Kept(offering) | About::CopyOf(offering) => port.offering(offering)?,
         };
         let course = match (about, &kept) {
             (About::New(course), _) => Some(course),
-            (About::Kept(_), kept) => kept.as_ref().map(|kept| kept.course),
+            (About::Kept(_) | About::CopyOf(_), kept) => kept.as_ref().map(|kept| kept.course),
         };
         let course = course.map(|course| port.course(course)).transpose()?;
         Ok(course.flatten().map(|course| (course, kept)))
@@ -104,13 +127,18 @@ async fn page(
     let t = &state.inner.i18n;
     let is_refused = refusal.is_some();
     let (notice, typed) = refusal.unzip();
-    let typed = typed.flatten();
+    let (typed, chosen) = typed.flatten().unzip();
+    let copying = kept
+        .as_ref()
+        .filter(|_| matches!(about, About::CopyOf(_)))
+        .map(|kept| copy_typed(t, session, kept, chosen));
     let page = OfferingFormPage {
         t,
         csrf: &session.csrf,
         url: match about {
             About::New(course) => format!("{}/ofertas/nova", course_address(course)),
             About::Kept(offering) => format!("{}/editar", offering_address(offering)),
+            About::CopyOf(offering) => format!("{}/copiar", offering_address(offering)),
         },
         notice,
         course: kept.as_ref().map_or_else(
@@ -119,9 +147,10 @@ async fn page(
         ),
         back: match about {
             About::New(course) => course_address(course),
-            About::Kept(offering) => offering_address(offering),
+            About::Kept(offering) | About::CopyOf(offering) => offering_address(offering),
         },
-        is_new: kept.is_none(),
+        is_new: !matches!(about, About::Kept(_)),
+        copying,
         row_version: kept.as_ref().map_or(0, |kept| kept.row_version),
         leaving: t.get_numbers(
             "courses-period-delete-hint",
@@ -129,11 +158,58 @@ async fn page(
         ),
         warns: typed.is_some(),
         typed: typed
-            .or_else(|| kept.as_ref().map(typed_of))
+            .or_else(|| {
+                kept.as_ref().map(match about {
+                    About::CopyOf(_) => next_of,
+                    About::New(_) | About::Kept(_) => typed_of,
+                })
+            })
             .unwrap_or_default(),
         terms: words.map(|words| words.terms).unwrap_or_default(),
     };
     answered(&page, is_refused)
+}
+
+/// What was typed in the form, and whether the list and the Items go along.
+type Filled = (OfferingTyped, (bool, bool));
+
+/// The choices of a copy: both go along unless the person says otherwise, and the Items only
+/// for who may set them aside.
+fn copy_typed(
+    t: &I18n,
+    session: &ActiveSession,
+    kept: &Offering,
+    chosen: Option<(bool, bool)>,
+) -> CopyTyped {
+    let (list, items) = chosen.unwrap_or((true, true));
+    let count = |key: &str, count: u64| t.get_numbers(key, &[("count", count)]);
+    CopyTyped {
+        titles: (kept.titles > 0).then(|| count("courses-copy-titles", kept.titles)),
+        list,
+        items_aside: (kept.items > 0).then(|| count("courses-copy-items", kept.items)),
+        items,
+        may_items: session.identity.can(Permission::CourseItemsAdd),
+    }
+}
+
+/// What a copy took along, and the Items that stayed behind.
+fn copied(t: &I18n, copied: &Copied) -> Notice {
+    let took = t.get_numbers(
+        "courses-copied",
+        &[("titles", copied.titles), ("items", copied.items)],
+    );
+    if copied.left.is_empty() {
+        return ok(took);
+    }
+    let named: Vec<&str> = (copied.left.iter().take(NAMED).map(String::as_str)).collect();
+    let more = copied.left.len().saturating_sub(NAMED);
+    let mut said = named.join(", ");
+    if more > 0 {
+        said = format!("{said} {}", counted(t, "courses-copied-more", more));
+    }
+    let left = t.get_with("courses-copied-left", "items", &said);
+    // Attention, and the period is there all the same.
+    refused(format!("{took} {left}"))
 }
 
 /// What a person sent.
@@ -162,6 +238,10 @@ pub(super) struct Typed {
     nota_publica: String,
     #[serde(default)]
     desligada: String,
+    #[serde(default)]
+    leva_lista: String,
+    #[serde(default)]
+    leva_exemplares: String,
 }
 
 impl Typed {
@@ -192,8 +272,14 @@ impl Typed {
         })
     }
 
-    fn kept(self) -> OfferingTyped {
-        OfferingTyped {
+    /// Whether the list and the Items go along.
+    fn takes(&self) -> (bool, bool) {
+        (self.leva_lista == "sim", self.leva_exemplares == "sim")
+    }
+
+    fn kept(self) -> Filled {
+        let takes = self.takes();
+        let typed = OfferingTyped {
             term: self.periodo,
             class: self.turma,
             first: self.inicio,
@@ -203,7 +289,8 @@ impl Typed {
             staff_note: self.nota_equipe,
             public_note: self.nota_publica,
             is_off: self.desligada == "sim",
-        }
+        };
+        (typed, takes)
     }
 }
 
@@ -212,7 +299,7 @@ pub(super) async fn add(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(number): Path<i64>,
-    Form(typed): Form<Typed>,
+    axum::Form(typed): axum::Form<Typed>,
 ) -> Response {
     sent(&state, &headers, About::New(CourseId(number)), typed).await
 }
@@ -222,9 +309,19 @@ pub(super) async fn change(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(number): Path<i64>,
-    Form(typed): Form<Typed>,
+    axum::Form(typed): axum::Form<Typed>,
 ) -> Response {
     sent(&state, &headers, About::Kept(OfferingId(number)), typed).await
+}
+
+/// `POST /equipe/circulacao/cursos/ofertas/{offering}/copiar`.
+pub(super) async fn copy(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+    axum::Form(typed): axum::Form<Typed>,
+) -> Response {
+    sent(&state, &headers, About::CopyOf(OfferingId(number)), typed).await
 }
 
 async fn sent(state: &AppState, headers: &HeaderMap, about: About, typed: Typed) -> Response {
@@ -237,6 +334,7 @@ async fn sent(state: &AppState, headers: &HeaderMap, about: About, typed: Typed)
     }
     let t = &state.inner.i18n;
     let row_version = typed.versao;
+    let takes = typed.takes();
     let (command, done) = match (typed.acao.as_str(), about) {
         ("salvar", about) => {
             let details = match typed.details() {
@@ -259,6 +357,15 @@ async fn sent(state: &AppState, headers: &HeaderMap, about: About, typed: Typed)
                     },
                     "courses-period-saved",
                 ),
+                About::CopyOf(from) => (
+                    CourseCommand::CopyOffering {
+                        from,
+                        details,
+                        list: takes.0,
+                        items: takes.1,
+                    },
+                    "courses-period-added",
+                ),
             }
         }
         ("excluir", About::Kept(offering)) => (
@@ -271,6 +378,7 @@ async fn sent(state: &AppState, headers: &HeaderMap, about: About, typed: Typed)
         _ => return (StatusCode::BAD_REQUEST, "unknown action").into_response(),
     };
     let deletes = matches!(command, CourseCommand::DeleteOffering { .. });
+    let also = command.needs();
     let actor = session.identity.id;
     let here = (headers, &session);
     match with(&port, move |port| port.change_course(actor, command)).await {
@@ -282,6 +390,9 @@ async fn sent(state: &AppState, headers: &HeaderMap, about: About, typed: Typed)
             };
             go(state, here, &address, ok(t.get(done)))
         }
+        Ok(CourseOutput::Copied(_, offering, took)) => {
+            go(state, here, &offering_address(offering), copied(t, &took))
+        }
         Ok(_) => go(state, here, PATH, ok(t.get(done))),
         Err(CourseError::Refused(refusal)) => {
             let notice = said(t, &refusal);
@@ -291,6 +402,10 @@ async fn sent(state: &AppState, headers: &HeaderMap, about: About, typed: Typed)
             let typed = (!deletes).then(|| typed.kept());
             page(state, &session, &port, about, Some((notice, typed))).await
         }
-        Err(error) => failed(&error, &[NEEDED]),
+        Err(error) => {
+            let needed = [Some(NEEDED), also];
+            let needed: Vec<Permission> = needed.into_iter().flatten().collect();
+            failed(&error, &needed)
+        }
     }
 }

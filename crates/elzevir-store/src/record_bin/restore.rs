@@ -1190,9 +1190,12 @@ fn relink_item(
     }
     for rule in &item.course_rules {
         let joined = match course_change(connection, rule, places.home, since)? {
-            Some(change) => {
-                crate::course_rules::restore(connection, item.id, rule.offering, change)?
-            }
+            Some(change) => crate::course_rules::restore(
+                connection,
+                item.id,
+                rule.offering,
+                (change, rule.put_back),
+            )?,
             None => false,
         };
         if !joined {

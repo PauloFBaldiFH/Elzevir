@@ -504,6 +504,9 @@ pub struct CourseRuleImage {
     /// The collection it belongs to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collection: Option<Named<CollectionId>>,
+    /// The day it was put back, once the course ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub put_back: Option<jiff::civil::Date>,
 }
 
 /// The place an Item goes back to from the one it only passes through

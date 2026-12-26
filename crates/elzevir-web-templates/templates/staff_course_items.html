@@ -3,7 +3,7 @@
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="registries courses">
-<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a> · <a href="{{ course_url }}">{{ t.get("courses-go-course") }}</a> · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a> · <a href="{{ url }}/lista">{{ t.get("reading-list-go") }}</a>{% if keeps %} · <a href="{{ url }}/editar">{{ t.get("courses-period-edit") }}</a>{% endif %}</p>
+<p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a> · <a href="{{ course_url }}">{{ t.get("courses-go-course") }}</a> · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a> · <a href="{{ url }}/lista">{{ t.get("reading-list-go") }}</a>{% if keeps %} · <a href="{{ url }}/editar">{{ t.get("courses-period-edit") }}</a> · <a href="{{ url }}/copiar">{{ t.get("courses-copy") }}</a>{% endif %}</p>
 <h1 tabindex="-1"{% if !sets_aside %} autofocus{% endif %}>{{ title }}</h1>
 <dl class="card-summary">{% for fact in facts %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>
 {% if let Some(changing) = changing %}

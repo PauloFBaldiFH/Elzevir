@@ -1,10 +1,10 @@
 {# The form of a period of a course (docs/specs/circulation/course-reserves.md, items 12 to 14, 17 and 18). #}
 {% extends "staff_base.html" %}
-{% block title %}{% if is_new %}{{ t.get("courses-period-new") }}{% else %}{{ t.get("courses-period-edit") }}{% endif %}{% endblock %}
+{% block title %}{% if copying.is_some() %}{{ t.get("courses-copy") }}{% else if is_new %}{{ t.get("courses-period-new") }}{% else %}{{ t.get("courses-period-edit") }}{% endif %}{% endblock %}
 {% block content %}
 <div class="registries courses">
 <p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a> · <a href="{{ back }}">{{ course }}</a></p>
-<h1>{% if is_new %}{{ t.get("courses-period-new") }}{% else %}{{ t.get("courses-period-edit") }}{% endif %}</h1>
+<h1>{% if copying.is_some() %}{{ t.get("courses-copy") }}{% else if is_new %}{{ t.get("courses-period-new") }}{% else %}{{ t.get("courses-period-edit") }}{% endif %}</h1>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
 <form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -22,6 +22,11 @@
   <label>{{ t.get("courses-staff-note") }} <textarea name="nota_equipe" rows="2" maxlength="1000">{{ typed.staff_note }}</textarea></label>
   <label><input type="checkbox" name="desligada" value="sim"{% if typed.is_off %} checked{% endif %} aria-describedby="courses-off-hint"> {{ t.get("courses-off") }}</label>
   <p class="form-hint" id="courses-off-hint">{{ t.get("courses-off-hint") }}</p>
+  {% if let Some(copying) = copying %}<fieldset><legend>{{ t.get("courses-copy-along") }}</legend>
+  {% if let Some(titles) = copying.titles %}<label><input type="checkbox" name="leva_lista" value="sim"{% if copying.list %} checked{% endif %}> {{ titles }}</label>{% else %}<p>{{ t.get("courses-copy-no-titles") }}</p>{% endif %}
+  {% if let Some(items) = copying.items_aside %}{% if copying.may_items %}<label><input type="checkbox" name="leva_exemplares" value="sim"{% if copying.items %} checked{% endif %} aria-describedby="courses-copy-hint"> {{ items }}</label>
+  <p class="form-hint" id="courses-copy-hint">{{ t.get("courses-copy-hint") }}</p>{% else %}<p>{{ t.get("courses-copy-not-items") }}</p>{% endif %}{% else %}<p>{{ t.get("courses-copy-no-items") }}</p>{% endif %}
+  </fieldset>{% endif %}
   <div class="form-actions"><button type="submit" name="acao" value="salvar">{{ t.get("courses-save") }}</button> <a href="{{ back }}">{{ t.get("courses-cancel") }}</a></div>
 </form>
 {% if !is_new %}<details class="courses-delete"><summary>{{ t.get("courses-period-delete") }}</summary>

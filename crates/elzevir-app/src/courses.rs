@@ -2,7 +2,7 @@
 //! The courses, the periods they are given in, and the Items set aside for each
 //! (docs/specs/circulation/course-reserves.md, section 2).
 
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId, SublocationId};
 use elzevir_domain::course_rule::{ChangedValue, CourseChange, CourseDays, ItemValues, OfferingId};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -222,6 +222,34 @@ pub enum CourseCommand {
         /// The change.
         change: ListChange,
     },
+    /// A new offering that takes along what another one has (item 26e).
+    CopyOffering {
+        /// The offering copied.
+        from: OfferingId,
+        /// What the new one says.
+        details: OfferingDetails,
+        /// Whether the reading list goes along.
+        list: bool,
+        /// Whether the Items aside go along.
+        items: bool,
+    },
+    /// Says that an Item left the place where an ended course had put it (item 26c).
+    PutBack {
+        /// Which Item.
+        which: WhichItem,
+        /// The day it was put back.
+        today: Date,
+    },
+}
+
+/// An Item, as a person says it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WhichItem {
+    /// By the barcode read.
+    Barcode(String),
+    /// By the line of a list.
+    Item(ItemId),
 }
 
 impl CourseCommand {
@@ -239,6 +267,8 @@ impl CourseCommand {
             Self::ChangeRule { .. } => "courses.change_rule",
             Self::TakeOut { .. } => "courses.take_out",
             Self::List { change, .. } => change.kind(),
+            Self::CopyOffering { .. } => "courses.copy_offering",
+            Self::PutBack { .. } => "courses.put_back",
         }
     }
 
@@ -254,13 +284,23 @@ impl CourseCommand {
         }
     }
 
-    /// The permission it needs (item 20).
+    /// The permission it needs (item 20). Copying the Items aside needs
+    /// [`Permission::CourseItemsAdd`] too, as [`CourseCommand::needs`] says.
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
             Self::SetAside { .. } | Self::ChangeRule { .. } => Permission::CourseItemsAdd,
-            Self::TakeOut { .. } => Permission::CourseItemsRemove,
+            Self::TakeOut { .. } | Self::PutBack { .. } => Permission::CourseItemsRemove,
             _ => Permission::CourseReserves,
+        }
+    }
+
+    /// Another permission it needs besides [`CourseCommand::permission`].
+    #[must_use]
+    pub const fn needs(&self) -> Option<Permission> {
+        match self {
+            Self::CopyOffering { items: true, .. } => Some(Permission::CourseItemsAdd),
+            _ => None,
         }
     }
 
@@ -275,7 +315,9 @@ impl CourseCommand {
             Self::AddCourse(details) | Self::ChangeCourse { details, .. } => {
                 *details = details.checked()?;
             }
-            Self::AddOffering { details, .. } | Self::ChangeOffering { details, .. } => {
+            Self::AddOffering { details, .. }
+            | Self::ChangeOffering { details, .. }
+            | Self::CopyOffering { details, .. } => {
                 *details = details.checked()?;
             }
             Self::SetAside {
@@ -286,7 +328,14 @@ impl CourseCommand {
             }
             Self::ChangeRule { change, .. } => changes_something(*change)?,
             Self::List { change, .. } => *change = change.checked()?,
-            Self::DeleteCourse { .. } | Self::DeleteOffering { .. } | Self::TakeOut { .. } => {}
+            Self::PutBack {
+                which: WhichItem::Barcode(barcode),
+                ..
+            } => *barcode = barcode.trim().to_owned(),
+            Self::DeleteCourse { .. }
+            | Self::DeleteOffering { .. }
+            | Self::TakeOut { .. }
+            | Self::PutBack { .. } => {}
         }
         Ok(checked)
     }
@@ -311,6 +360,39 @@ pub enum CourseOutput {
     Item(CourseId, OfferingId, ItemId),
     /// A title of a reading list was added, changed, moved, or taken out.
     Entry(CourseId, OfferingId, EntryId),
+    /// An offering was copied to a new one.
+    Copied(CourseId, OfferingId, Copied),
+    /// An Item goes back, to this location and collection.
+    PutBack(ItemId, Stand),
+}
+
+/// Where an Item just read at the desk goes, as its course says (item 26d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CourseReturn {
+    /// The course and its term, in one line.
+    pub course: String,
+    /// Its last day.
+    pub last: Option<Date>,
+    /// The name of the location.
+    pub location: Option<String>,
+    /// The name of the collection.
+    pub collection: Option<String>,
+    /// Whether the course ended, so the Item goes back to its own place.
+    pub went_back: bool,
+}
+
+/// A location and a collection.
+pub type Stand = (Option<SublocationId>, Option<CollectionId>);
+
+/// What a new offering took from another (item 26e).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Copied {
+    /// Titles of the reading list.
+    pub titles: u64,
+    /// Items aside.
+    pub items: u64,
+    /// The Items that did not go along, by barcode or number.
+    pub left: Vec<String>,
 }
 
 /// The course that says something else about an Item (item 8).
@@ -369,6 +451,9 @@ pub enum CourseRefusal {
     /// The Item is not aside for the offering.
     #[error("the Item is not aside for this offering")]
     NotAside,
+    /// No course that ended left the Item in another place than its own of today.
+    #[error("the Item {0:?} has nowhere to go back to")]
+    NowhereToGo(String),
     /// It says nothing to change.
     #[error("nothing changes about the Item")]
     ChangesNothing,
@@ -547,6 +632,66 @@ pub struct AsidePage {
     pub items: Vec<ItemAside>,
 }
 
+/// An Item that stands where a course that ended put it (item 26b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemToPutBack {
+    /// Which Item.
+    pub item: ItemId,
+    /// Its barcode, if it has one.
+    pub barcode: Option<String>,
+    /// The title of its record.
+    pub title: String,
+    /// Its call number.
+    pub call_number: Option<String>,
+    /// Its home branch.
+    pub home: BranchId,
+    /// Where the course put it.
+    pub stands: Stand,
+    /// Where it belongs today.
+    pub goes: Stand,
+    /// The offering that ended.
+    pub offering: OfferingId,
+    /// Its course and term, in one line.
+    pub course: String,
+    /// Its last day; `None` when it was switched off by hand before that.
+    pub ended: Option<Date>,
+    /// The next course that has the Item, and from when.
+    pub next: Option<(String, Date)>,
+    /// Whether it is on loan.
+    pub on_loan: bool,
+}
+
+/// A page of the Items to put back.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BackPage {
+    /// How many there are in all.
+    pub total: usize,
+    /// Those of the page, by where they stand.
+    pub items: Vec<ItemToPutBack>,
+}
+
+/// The offerings that are on and end within `days` of `today`, the first to end first, each
+/// with the name of its course (item 26a). None with zero days.
+#[must_use]
+pub fn ending_soon(courses: &[Course], today: Date, days: u32) -> Vec<(String, Offering)> {
+    let mut ending: Vec<(Date, String, Offering)> = courses
+        .iter()
+        .flat_map(|course| course.offerings.iter().map(move |one| (course, one)))
+        .filter(|(_, one)| one.holds_on(today))
+        .filter_map(|(course, one)| {
+            let last = one.details.last?;
+            let left = today.until(last).ok()?.get_days();
+            (days > 0 && u32::try_from(left).is_ok_and(|left| left <= days))
+                .then(|| (last, course.details.title(), one.clone()))
+        })
+        .collect();
+    ending.sort_by(|a, b| (a.0, &a.1, a.2.id).cmp(&(b.0, &b.1, b.2.id)));
+    ending
+        .into_iter()
+        .map(|(_, course, one)| (course, one))
+        .collect()
+}
+
 /// Texts in use, that the forms propose (items 11 and 12).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CourseWords {
@@ -610,6 +755,26 @@ pub trait CourseDesk: Send + Sync {
     ///
     /// [`CourseError::Unavailable`] when storage fails.
     fn current_offerings(&self, today: Date) -> Result<Vec<Course>, CourseError>;
+
+    /// The offerings said to be ending on `today`, by [`ending_soon`], within the days the
+    /// library chose (item 26a).
+    ///
+    /// # Errors
+    ///
+    /// [`CourseError::Unavailable`] when storage fails.
+    fn ending(&self, today: Date) -> Result<Vec<(String, Offering)>, CourseError>;
+
+    /// The Items to put back on `today`, of `branch` or of all, from `offset` (item 26b).
+    ///
+    /// # Errors
+    ///
+    /// [`CourseError::Unavailable`] when storage fails.
+    fn to_put_back(
+        &self,
+        today: Date,
+        branch: Option<BranchId>,
+        offset: usize,
+    ) -> Result<BackPage, CourseError>;
 
     /// The departments and the terms in use.
     ///
@@ -745,6 +910,20 @@ mod tests {
         assert_eq!(ids(page_of(all(), "calculo matematica", today, 0)), [3]);
         assert_eq!(ids(page_of(all(), "ana lima", today, 0)), [2]);
         assert_eq!(page_of(all(), "", today, 50).total, 3);
+    }
+
+    #[test]
+    fn a_period_is_said_to_end_within_the_days_the_library_chose() {
+        let courses = [
+            course(1, "Álgebra", Some(offering())),
+            course(2, "Topologia", None),
+        ];
+        let ending = |today, days| ending_soon(&courses, today, days).len();
+        assert_eq!(ending(date(2026, 6, 27), 14), 0);
+        assert_eq!(ending(date(2026, 6, 28), 14), 1);
+        assert_eq!(ending(date(2026, 7, 12), 14), 1);
+        assert_eq!(ending(date(2026, 7, 13), 14), 0);
+        assert_eq!(ending(date(2026, 7, 12), 0), 0);
     }
 
     #[test]

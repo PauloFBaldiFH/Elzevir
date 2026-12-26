@@ -139,6 +139,51 @@ async function list(name, page, base, { enter, said }) {
   await reader.close();
 }
 
+/** The end of a period: its Items carried back by their barcode, one after the other. */
+async function putBack(name, page, base, { enter, said }) {
+  await page.goto(base + PAGE);
+  await page.getByRole("link", { name: "Items to put back" }).focus();
+  await enter(`${base}${PAGE}/devolver`);
+  await page.getByText("2 Items to put back").waitFor();
+  assert.equal((await focused(page)).name, "codigo", `${name}: ready for the first one`);
+  await page.keyboard.type("900701");
+  await page.keyboard.press("Enter");
+  await said(/It goes to: .*Stacks/);
+  await page.getByText("1 Item to put back").waitFor();
+  const at = await focused(page);
+  assert.deepEqual([at.name, at.value], ["codigo", ""], `${name}: empty and ready`);
+  // It is back, so there is nowhere to carry it to; this one keeps its own place.
+  await page.keyboard.type("900702");
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: /900702.* has nowhere to go back to/ }).waitFor();
+  assert.equal((await focused(page)).name, "codigo", `${name}: refused, ready again`);
+  // The other one by the button of its line.
+  await page.getByRole("button", { name: "Put back: 900703" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByText("Nothing to put back here.").waitFor();
+}
+
+/** The next period, from the page of this one, with the list and the Items. */
+async function nextPeriod(name, page, base, { enter, said }) {
+  await page.goto(`${base}${PAGE}/ofertas/1`);
+  await page.getByRole("link", { name: "Copy to a new period" }).focus();
+  await enter(`${base}${PAGE}/ofertas/1/copiar`);
+  const at = await focused(page);
+  assert.deepEqual([at.name, at.value], ["periodo", ""], `${name}: it asks for the term`);
+  await page.keyboard.type("2100/1");
+  await page.getByLabel("First day").fill("2100-01-01");
+  assert.equal(await page.getByRole("checkbox", { name: /^The reading list/ }).isChecked(), true);
+  await page.getByRole("button", { name: "Save", exact: true }).focus();
+  await enter(`${base}${PAGE}/ofertas/2`);
+  await said(/taken along: .*2.*Items: .*3/);
+  await page.getByText("3 Items set aside").waitFor();
+  await page.getByRole("link", { name: "Reading list", exact: true }).focus();
+  await enter(`${base}${PAGE}/ofertas/2/lista`);
+  await page.getByRole("link", { name: "Copies and students" }).focus();
+  await enter(`${base}${PAGE}/ofertas/2/vagas`);
+  await page.getByText("No copy and not online", { exact: true }).waitFor();
+}
+
 async function walk(name, browser, base) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
   const enter = async (address) => {
@@ -236,7 +281,9 @@ async function walk(name, browser, base) {
   await page.getByRole("link", { name: "History", exact: true }).focus();
   await enter(`${base}${PAGE}/ofertas/1/historico`);
   await page.getByText(/Period switched off by hand: .*2026\/2/).waitFor();
+  await putBack(name, page, base, { enter, said });
   await list(name, page, base, { enter, said });
+  await nextPeriod(name, page, base, { enter, said });
   await page.close();
 }
 
