@@ -1599,6 +1599,9 @@ const MIGRATIONS: &[&str] = &[
     // 406: what patrons type to sign in on the OPAC (docs/specs/opac/patron-account.md, item
     // 5a), a column added by `circulation_settings::add_sign_in_with_column`.
     "",
+    // 407: the problems the public reports in the pages (page-problems.md); who may report is
+    // a column that `page_problems::add_choice` adds when missing.
+    include_str!("page_problems.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1914,6 +1917,8 @@ const STAFF_REPORTS_VERSION: i64 = 404;
 
 /// The migration that adds what patrons type to sign in on the OPAC.
 const SIGN_IN_WITH_VERSION: i64 = 406;
+/// The migration of the problems the public reports in the pages (W4-11).
+const PAGE_PROBLEMS_VERSION: i64 = 407;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2378,6 +2383,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
         ELSEWHERE_VERSION => crate::elsewhere::add_column(connection)?,
         STAFF_REPORTS_VERSION => crate::record_reports::add_staff_columns(connection)?,
+        PAGE_PROBLEMS_VERSION => crate::page_problems::add_choice(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {

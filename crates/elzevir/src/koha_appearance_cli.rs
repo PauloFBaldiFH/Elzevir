@@ -40,6 +40,10 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         let choice = CatalogChoice::RecordReports(who);
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
     });
+    let problems = prefs.page_problems.map(|who| {
+        let choice = CatalogChoice::PageProblems(who);
+        WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
+    });
     let popular = prefs.popular_titles.map(|on| {
         let choice = CatalogChoice::PopularTitles(on);
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
@@ -67,6 +71,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         .chain(format)
         .chain(on_order)
         .chain(reports)
+        .chain(problems)
         .chain(popular)
         .chain(shelf)
         .chain(choices)
@@ -266,8 +271,13 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');
     }
-    if let Some(who) = prefs.record_reports {
-        let info = CatalogChoice::RecordReports(who).key().info();
+    let reports = prefs.record_reports.map(CatalogChoice::RecordReports);
+    let problems = prefs.page_problems.map(CatalogChoice::PageProblems);
+    for choice in reports.into_iter().chain(problems) {
+        let (CatalogChoice::RecordReports(who) | CatalogChoice::PageProblems(who)) = choice else {
+            continue;
+        };
+        let info = choice.key().info();
         text.push_str("policy choices: ");
         text.push_str(info.key);
         text.push_str(" = ");
@@ -315,6 +325,7 @@ mod tests {
             new_item_place: Some("PROC".to_owned()),
             opac_on_order: Some(true),
             record_reports: Some(elzevir_app::record_reports::WhoReports::Patrons),
+            page_problems: Some(elzevir_app::record_reports::WhoReports::Nobody),
             popular_titles: Some(false),
             next_shelf: Some(elzevir_app::next_shelf::NextShelf::default()),
             languages: KohaLanguages::read(|name| match name {
@@ -342,6 +353,7 @@ mod tests {
              policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry\n\
              policy choices: catalog.portal.opac_on_order = yes from OPACAcquisitionDetails\n\
              policy choices: catalog.portal.record_reports = patrons from OpacCatalogConcerns\n\
+             policy choices: catalog.portal.page_problems = nobody from OPACReportProblem\n\
              policy choices: catalog.portal.popular_titles = no from OpacTopissue\n\
              policy choices: catalog.portal.next_shelf = shown,branch,location,collection from OPACShelfBrowser, ShelfBrowserUsesHomeBranch, ShelfBrowserUsesLocation, ShelfBrowserUsesCcode\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"

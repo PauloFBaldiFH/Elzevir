@@ -403,6 +403,9 @@ struct Notices {
     /// Who is told of the mistakes reported in the records; nobody when absent
     /// (docs/specs/opac/record-reports.md, item 25; Koha: `CatalogerEmails`).
     mistakes_to: Option<String>,
+    /// Who is told of the problems reported in the pages of the OPAC; nobody when absent
+    /// (docs/specs/opac/page-problems.md, item 14).
+    problems_to: Option<String>,
     /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
     telegram: Option<Telegram>,
     /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
@@ -548,16 +551,19 @@ impl Notices {
         let (reply_to, return_path, overdue_report_to, notice_copy_to, passed_on_report_to) = self
             .addresses()
             .map_err(|e| format!("{}: notices: {e}", path.display()))?;
-        let mistakes_to = (self.mistakes_to.as_deref())
-            .map(|text| {
+        let list = |key: &str, text: Option<&str>| {
+            text.map(|text| {
                 text.parse().map_err(|_| {
                     format!(
-                        "{}: notices: mistakes_to is not a list of e-mail addresses: {text}",
+                        "{}: notices: {key} is not a list of e-mail addresses: {text}",
                         path.display()
                     )
                 })
             })
-            .transpose()?;
+            .transpose()
+        };
+        let mistakes_to = list("mistakes_to", self.mistakes_to.as_deref())?;
+        let problems_to = list("problems_to", self.problems_to.as_deref())?;
         let mail = match &self.email {
             Some(section) => Some(MailSettings {
                 reply_to,
@@ -566,6 +572,7 @@ impl Notices {
                 notice_copy_to,
                 passed_on_report_to,
                 mistakes_to,
+                problems_to,
                 ..section
                     .settings()
                     .map_err(|e| format!("{}: notices.email: {e}", path.display()))?
@@ -689,6 +696,7 @@ impl Email {
             notice_copy_to: None,
             passed_on_report_to: None,
             mistakes_to: None,
+            problems_to: None,
         })
     }
 }

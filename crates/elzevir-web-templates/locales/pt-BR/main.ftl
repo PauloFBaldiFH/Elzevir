@@ -5752,6 +5752,7 @@ opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
+opac-privacy-kept-page-problems = Problemas que você avisou nas páginas do site
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
@@ -13854,6 +13855,49 @@ record-reports-value-anyone = qualquer pessoa
 hub-pending-record-reports = { $count ->
         [one] 1 erro apontado pelo público
        *[other] { $count } erros apontados pelo público
+    }
+## Um problema em uma página do OPAC (docs/specs/opac/page-problems.md).
+page-problem-link = Avisar um problema nesta página
+page-problem-title = Avisar um problema em uma página
+page-problem-page = Página:
+page-problem-intro = Alguma coisa não funcionou, ou foi difícil de ler ou de usar? Conte para a biblioteca, e quem cuida do site vai conferir.
+page-problem-hint = Até { $most } caracteres. Diga o que você estava fazendo e o que aconteceu. Não escreva dados pessoais, como telefone, documento ou senha. Sobre empréstimos, reservas ou multas, fale no balcão.
+page-problem-sent = Obrigado. A biblioteca recebeu a sua mensagem e vai conferir a página.
+page-problem-back = Voltar à página
+page-problems-title = Problemas avisados nas páginas
+page-problems-intro = O que visitantes e leitores disseram que não funciona nas páginas do OPAC, do mais antigo ao mais novo. Abra a página, veja o que acontece e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
+page-problems-off = Ninguém pode avisar um problema agora: a escolha está desligada.
+page-problems-total = { $count ->
+        [0] Nenhum problema esperando
+        [one] 1 problema esperando
+       *[other] { $count } problemas esperando
+    }
+page-problems-total-all = { $count ->
+        [0] Nenhum problema avisado
+        [one] 1 problema avisado
+       *[other] { $count } problemas avisados
+    }
+page-problems-page = Página
+page-problems-unknown = página não informada
+page-problems-pages = Páginas dos problemas avisados
+page-problems-solve-of = Resolvido: { $page }
+page-problems-reopen-of = Reabrir: { $page }
+page-problems-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes.
+page-problems-option-anyone = Qualquer pessoa, sem entrar na conta. Um campo escondido e limites barram os programas
+page-problems-mail-subject = { $count ->
+    [one] 1 problema avisado nas páginas do OPAC
+   *[other] { $count } problemas avisados nas páginas do OPAC
+}
+page-problems-mail-body = { $count ->
+    [one] 1 problema foi avisado desde a última mensagem.
+   *[other] { $count } problemas foram avisados desde a última mensagem.
+}
+page-problems-mail-where = A página e o que cada pessoa escreveu estão no Elzevir, em Portal > Problemas avisados nas páginas.
+choice-page-problems = Quem pode avisar um problema em uma página do OPAC?
+choice-page-problems-search = opac, portal, página, problema, erro, defeito, avisar, site, OPACReportProblem
+hub-pending-page-problems = { $count ->
+        [one] 1 problema avisado pelo público
+       *[other] { $count } problemas avisados pelo público
     }
 to-catalog-title = Títulos recebidos a catalogar
 to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.

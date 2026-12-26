@@ -746,6 +746,18 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: Some("UPDATE record_reports SET patron_id = NULL WHERE patron_id = ?1"),
     },
     PersonalTable {
+        table: "page_problems",
+        links: &["patron_id"],
+        through: None,
+        personal: &[],
+        other: &["id", "page", "note", "reported_at", "solved_at", "told"],
+        export: &["page_problems"],
+        anonymized: Anonymized::Unlinked,
+        movement: &[("patron_id", Movement::Requests)],
+        why: None,
+        statement: Some("UPDATE page_problems SET patron_id = NULL WHERE patron_id = ?1"),
+    },
+    PersonalTable {
         table: "donors",
         links: &["patron_id"],
         through: None,

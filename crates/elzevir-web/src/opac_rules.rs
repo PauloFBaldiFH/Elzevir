@@ -125,7 +125,7 @@ struct Read {
     /// The form of the period of the searches without a result.
     missed_days: Option<MissedDaysView>,
     /// The form of who may report a mistake.
-    who_reports: Option<WhoReportsView>,
+    who_reports: Vec<WhoReportsView>,
     /// The form of the page of the most used titles.
     popular: Option<OnOrderView>,
     /// The form of the next shelf.
@@ -167,7 +167,7 @@ async fn read_asking(
                 .unwrap_or_default(),
             on_order: crate::opac_on_order::view(&worker_state),
             missed_days: crate::missed_days::view(&worker_state, asked),
-            who_reports: crate::report_choice::view(&worker_state),
+            who_reports: crate::report_choice::views(&worker_state),
             popular: crate::popular::view(&worker_state),
             shelf: crate::next_shelf::view(&worker_state),
             rules,
@@ -468,7 +468,7 @@ pub(crate) async fn form(
     let said = Said {
         notice: match params.feito.as_deref() {
             Some("salvo") => Some(state.inner.i18n.get("opac-rules-saved")),
-            Some("a-caminho" | "erros" | "populares" | "estante") => {
+            Some("a-caminho" | "erros" | "problemas" | "populares" | "estante") => {
                 Some(state.inner.i18n.get("opac-on-order-saved"))
             }
             Some("buscas") => Some(state.inner.i18n.get("missed-days-saved")),

@@ -141,7 +141,9 @@ pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
         | CatalogChoice::OpacOnOrder(on)
         | CatalogChoice::PopularTitles(on)
         | CatalogChoice::HarvestItems(on) => t.get(if on { "choice-yes" } else { "choice-no" }),
-        CatalogChoice::RecordReports(who) => crate::report_choice::value_text(t, who),
+        CatalogChoice::RecordReports(who) | CatalogChoice::PageProblems(who) => {
+            crate::report_choice::value_text(t, who)
+        }
         CatalogChoice::NextShelf(shelf) => crate::next_shelf::value_text(t, shelf),
     }
 }
@@ -415,6 +417,7 @@ pub(crate) async fn change(
                 | CatalogChoice::MissedSearchDays(_)
                 | CatalogChoice::HarvestItems(_)
                 | CatalogChoice::RecordReports(_)
+                | CatalogChoice::PageProblems(_)
                 | CatalogChoice::PopularTitles(_)
                 | CatalogChoice::NextShelf(_) => "",
             };

@@ -2140,6 +2140,23 @@
       "consumers": ["opac"]
     },
     {
+      "key": "catalog.portal.page_problems",
+      "type": "options",
+      "options": ["nobody", "patrons", "anyone"],
+      "koha_default": "nobody",
+      "koha_off": "nobody",
+      "exceptions": [],
+      "koha_origin": ["OPACReportProblem"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-page-problems",
+      "search_words": "choice-page-problems-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "catalog.portal.popular_titles",
       "type": "boolean",
       "koha_default": false,

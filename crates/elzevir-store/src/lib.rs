@@ -306,6 +306,7 @@ mod import_register;
 mod import_shared;
 mod import_undo;
 mod no_renewal;
+mod page_problems;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;

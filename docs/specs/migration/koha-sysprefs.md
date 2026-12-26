@@ -655,7 +655,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACPlayMusicalInscripts` | `0` | Deferred: It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server. Resumes when a library with a music collection asks for it. |
 | `OPACPopupAuthorsSearch` | `0` | Interface: Each author and subject of a record is a link, and the filters of the results combine several of them (facets.md). |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
-| `OPACReportProblem` | `0` | Planned choice (`W4-11`): The library may put its contact in any page (page-builder.md). Pointing out an error from the page where it is comes with this card. |
+| `OPACReportProblem` | `0` | Policy choice: `catalog.portal.page_problems` of data/elzevir/policy-choices.json (docs/specs/opac/page-problems.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on. |
 | `OPACResultsLibrary` | `homebranch` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
 | `OPACResultsMaxItems` | `1` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
 | `OPACResultsMaxItemsUnavailable` | `0` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |

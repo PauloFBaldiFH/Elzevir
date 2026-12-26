@@ -361,6 +361,15 @@
       "anonymize": "unlink"
     },
     {
+      "table": "page_problems",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["id", "page", "note", "reported_at", "solved_at", "told"],
+      "export": ["page_problems"],
+      "movement": {"patron_id": "requests"},
+      "anonymize": "unlink"
+    },
+    {
       "table": "donors",
       "links": ["patron_id"],
       "personal": ["name", "address", "email", "phone", "notes"],

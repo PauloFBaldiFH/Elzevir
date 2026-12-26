@@ -142,10 +142,10 @@ impl AppState {
     /// This state, with its pages in `language`.
     fn speaking(&self, language: Language) -> Option<Self> {
         let mut state = self.clone();
-        state.inner = Arc::new(Inner {
-            i18n: self.languages.texts(language)?.clone(),
-            shared: Arc::clone(&self.inner.shared),
-        });
+        state.inner = Inner::of(
+            self.languages.texts(language)?.clone(),
+            Arc::clone(&self.inner.shared),
+        );
         Some(state)
     }
 }

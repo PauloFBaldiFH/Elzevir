@@ -320,6 +320,7 @@ async fn count(
         Count::TitlesToCatalog => own(crate::titles_to_catalog::opening_count(state).await),
         Count::DeskRecords => own(crate::desk_records::opening_count(state).await),
         Count::RecordReports => own(crate::record_reports::opening_count(state).await),
+        Count::PageProblems => own(crate::page_problems::opening_count(state).await),
         Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
             .await
             .map(|(count, href)| (count, Some(href))),
