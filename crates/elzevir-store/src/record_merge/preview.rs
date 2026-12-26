@@ -17,6 +17,7 @@ use crate::StoreError;
 use crate::cached::CachedStatements;
 use crate::instance_deletion::named_by;
 use crate::instance_move::relating;
+use crate::interlibrary::not_ours;
 use crate::record_bin::{hub_now, instance_now, work_now};
 use crate::statements::current_version;
 
@@ -112,6 +113,9 @@ fn instances(
     if related(connection, kept, absorbed)? {
         read.hindrances.push(Hindrance::Related);
     }
+    if not_ours(connection, record(kept))? || not_ours(connection, record(absorbed))? {
+        read.hindrances.push(Hindrance::OfPartner);
+    }
     if deposited(connection, kept)? && deposited(connection, absorbed)? {
         read.hindrances.push(Hindrance::BothDeposited);
     }
@@ -180,6 +184,9 @@ fn works(
     };
     let emptied = hubs_left(connection, &stays, &goes)?;
     let mut hindrances = Vec::new();
+    if not_ours(connection, work(kept))? || not_ours(connection, work(absorbed))? {
+        hindrances.push(Hindrance::OfPartner);
+    }
     for (one, other) in [(kept, absorbed), (absorbed, kept)] {
         let not_one = |by: EntityRef| by != work(one);
         if relating(connection, other, &not_one)?.is_some() {

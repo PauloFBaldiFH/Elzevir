@@ -91,6 +91,7 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
         Impossible::Restricted,
+        Impossible::CameForAnother,
         Impossible::TooYoung(TooYoung {
             from: 16,
             origin: Source::Institution { row_version: 3 },
@@ -192,6 +193,7 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
                 value: "3".to_owned(),
             }),
         },
+        RenewalRefusal::WantedBack { by: soonest() },
         RenewalRefusal::LeftOut {
             by: NoRenewal::Collection(Some(CollectionId(4))),
         },

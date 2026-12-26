@@ -175,6 +175,21 @@ pub enum IllAsks {
     Reference,
     /// Why.
     Reason,
+    /// What the desk says of the book that arrived.
+    Arrival,
+}
+
+/// The form of the book of a partner that arrives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllArrival {
+    /// The barcode.
+    pub barcode: String,
+    /// The circulation policies.
+    pub policies: Vec<IllChoice>,
+    /// The day the partner wants it back, as a form writes it.
+    pub wanted_back: String,
+    /// The number the partner gave the request.
+    pub reference: String,
 }
 
 /// A step that fits a request.
@@ -248,6 +263,11 @@ pub struct IllRequestPage<'a> {
     pub change: Option<String>,
     /// What was typed in a step that was refused.
     pub typed: String,
+    /// The form of the book that arrives.
+    pub arrival: Option<IllArrival>,
+    /// The day the partner wants back the book that is here, as a form writes it, and what
+    /// is said of the loan under way.
+    pub wanted_back: Option<(String, Option<String>)>,
     /// The partners that were asked.
     pub asks: Vec<IllAsk>,
     /// The comments.

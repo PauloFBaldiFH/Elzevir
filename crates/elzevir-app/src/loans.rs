@@ -258,6 +258,9 @@ pub struct CheckedIn {
     /// Where a course says the Item goes, read at the staff's desk
     /// (docs/specs/circulation/course-reserves.md, item 26d).
     pub course: Option<Box<crate::courses::CourseReturn>>,
+    /// The Item is of a partner library
+    /// (docs/specs/circulation/interlibrary-loan.md, item 38).
+    pub partner_book: Option<Box<crate::interlibrary::requests::PartnerBook>>,
 }
 
 /// Why a checkin did not happen.
@@ -504,6 +507,7 @@ impl RenewRefusal {
             Self::NotOnLoan => "renew-error-not-on-loan",
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
             Self::Refused(RenewalRefusal::LeftOut { .. }) => "renew-error-left-out",
+            Self::Refused(RenewalRefusal::WantedBack { .. }) => "renew-error-wanted-back",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
             Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",

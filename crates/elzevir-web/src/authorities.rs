@@ -158,6 +158,7 @@ fn heading_block(
         expected: false,
     };
     render(&RecordForm {
+        borrowed: None,
         t,
         endpoint,
         version,

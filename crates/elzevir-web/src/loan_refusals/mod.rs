@@ -85,6 +85,7 @@ fn names_a_rule(refusal: &CirculationRefusal) -> bool {
             reason,
             RenewalRefusal::TooMany { rule: Some(_), .. }
                 | RenewalRefusal::LeftOut { .. }
+                | RenewalRefusal::WantedBack { .. }
                 | RenewalRefusal::TooSoon { .. }
                 | RenewalRefusal::AutomaticTooLate { .. }
         ),
@@ -220,6 +221,11 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::NotForLoan(_) => item_line(t, "checkout-impossible-not-for-loan"),
         Impossible::Withdrawn => item_line(t, "checkout-impossible-withdrawn"),
         Impossible::Restricted => item_line(t, "checkout-impossible-restricted"),
+        Impossible::CameForAnother => line(
+            t.get("checkout-impossible-came-for-another"),
+            t.get("loan-source-partner-book"),
+            t.get("loan-next-partner-book"),
+        ),
         Impossible::TooYoung(young) => too_young(t, *young, "loan-next-another-title", sources),
         Impossible::ReturnElsewhere { return_to, origin } => line(
             t.get("checkout-impossible-return-elsewhere"),
@@ -455,6 +461,11 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
                 &crate::no_renewal::name(t, sources.names, &[], *by),
             ),
             t.get("loan-next-return-by-due"),
+        ),
+        RenewalRefusal::WantedBack { by } => line(
+            t.get_with("renew-why-wanted-back", "date", &due_text(t, by)),
+            t.get("loan-source-wanted-back"),
+            t.get("loan-next-wanted-back"),
         ),
         RenewalRefusal::TooMany { renewals, rule } => line(
             t.get_texts(

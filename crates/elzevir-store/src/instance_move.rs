@@ -12,6 +12,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::catalog::{exists, record_changed, refused};
 use crate::courses::lists::{Of, repoint};
 use crate::instance_deletion::named_by;
+use crate::interlibrary::not_ours;
 use crate::record_bin::entity;
 use crate::statements::kind_number;
 use crate::{CommandFailed, StoreError, WriteTx};
@@ -50,6 +51,14 @@ pub(crate) fn move_instance(
         movement.to.0,
     )? {
         return Err(refused(CatalogRefusal::UnknownWork(movement.to)));
+    }
+    for block in [
+        entity(EntityKind::Instance, movement.instance.0),
+        entity(EntityKind::Work, movement.to.0),
+    ] {
+        if not_ours(connection, block)? {
+            return Err(refused(CatalogRefusal::OfPartner));
+        }
     }
     let from = WorkId(from);
     let emptied = !others_left(connection, from, movement.instance)?;

@@ -153,6 +153,9 @@ pub struct RenewalFacts<'a> {
     pub on_hold: bool,
     /// What the Item has that the library listed as not renewed (renewal.md, item 9b).
     pub left_out: Option<NoRenewal>,
+    /// The end of the day a partner library wants its book back, when the Item is one
+    /// (interlibrary-loan.md, item 36).
+    pub wanted_back: Option<Zoned>,
     /// When the renewal is asked for.
     pub now: Zoned,
 }
@@ -169,6 +172,13 @@ pub enum RenewalRefusal {
     LeftOut {
         /// What the Item has.
         by: NoRenewal,
+    },
+    /// The Item is of a partner library, which wants it back by the day the loan is due, or
+    /// sooner; not overridden. Koha renews it past that day.
+    #[error("the partner library wants the book back")]
+    WantedBack {
+        /// The end of that day.
+        by: Zoned,
     },
     /// No more renewals are allowed (Koha: `too_many`).
     #[error("no more renewals are allowed")]
@@ -269,6 +279,9 @@ pub fn can_renew(
     }
     if let Some(by) = facts.left_out {
         return Err(RenewalRefusal::LeftOut { by });
+    }
+    if let Some(by) = facts.wanted_back.as_ref().filter(|by| **by <= facts.due) {
+        return Err(RenewalRefusal::WantedBack { by: by.clone() });
     }
     if !override_limit {
         if let Some(made) = &facts.automatic {
@@ -456,6 +469,7 @@ mod tests {
             balance: Money(0),
             on_hold: false,
             left_out: None,
+            wanted_back: None,
             now: on(20, 10),
         }
     }
@@ -718,5 +732,24 @@ mod tests {
             renewals_allowed(&[rule(RuleKind::Renewalsallowed, "3")], &AT),
             3
         );
+    }
+
+    #[test]
+    fn a_book_a_partner_wants_back_is_renewed_only_when_that_gains_a_day() {
+        let rules = [rule(RuleKind::Renewalsallowed, "3")];
+        let wanted = |by: Zoned| {
+            let mut facts = facts(&rules);
+            facts.wanted_back = Some(by);
+            facts
+        };
+        let settings = RenewalSettings::default();
+        assert_eq!(can_renew(&wanted(on(27, 23)), &settings, false), Ok(()));
+        for by in [on(26, 23), on(25, 23)] {
+            let refused = Err(RenewalRefusal::WantedBack { by: by.clone() });
+            // Nobody at the desk passes it either.
+            for over in [false, true] {
+                assert_eq!(can_renew(&wanted(by.clone()), &settings, over), refused);
+            }
+        }
     }
 }

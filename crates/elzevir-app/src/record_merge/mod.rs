@@ -478,6 +478,10 @@ pub enum MergeRefusal {
     /// Both have a deposit in the repository.
     #[error("both records have a deposit in the repository")]
     BothDeposited,
+    /// One of them has a book of a partner library (docs/specs/circulation/
+    /// interlibrary-loan.md, item 33).
+    #[error("one of the records is of a book of a partner library")]
+    OfPartner,
     /// This Work, or Hub, would be left empty and nobody said what becomes of it.
     #[error("{:?} {} would be left empty", .0.entity, .0.id)]
     Emptied(EntityRef),

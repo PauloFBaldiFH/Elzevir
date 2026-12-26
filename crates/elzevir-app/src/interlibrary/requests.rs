@@ -2,7 +2,7 @@
 //! Requests of books and copies between libraries
 //! (docs/specs/circulation/interlibrary-loan.md, section 3).
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::partners::PartnerId;
 use crate::authority_duplicates::folded;
+use crate::listing::MAX_CODE_CHARS;
 use crate::staff::StaffId;
 
 /// Requests on one page of the queue.
@@ -199,6 +200,43 @@ impl RequestDetails {
     }
 }
 
+/// What the desk says of the book that arrived (item 31).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Arrival {
+    /// The barcode it is lent by.
+    pub barcode: String,
+    /// The circulation policy it is lent under.
+    pub policy: PolicyId,
+    /// The day the partner wants it back, when it said one.
+    pub wanted_back: Option<Date>,
+    /// The number the partner gave the request; empty leaves the one there is.
+    pub reference: String,
+}
+
+impl Arrival {
+    /// The barcode the desk is offered for `request`.
+    ///
+    /// Koha: `C4::Circulation::add_illrequest_biblio`, `ILL-` and the number.
+    #[must_use]
+    pub fn proposed_barcode(request: RequestId) -> String {
+        format!("ILL-{}", request.0)
+    }
+
+    /// The barcode as stored.
+    ///
+    /// # Errors
+    ///
+    /// [`RequestRefusal::BadBarcode`] when no Item takes it.
+    pub fn checked_barcode(&self) -> Result<String, RequestRefusal> {
+        let code = self.barcode.trim();
+        let odd = |c: char| c.is_whitespace() || c.is_control();
+        if code.is_empty() || code.chars().count() > MAX_CODE_CHARS || code.chars().any(odd) {
+            return Err(RequestRefusal::BadBarcode);
+        }
+        Ok(code.to_owned())
+    }
+}
+
 /// What is done to a request, with what each step says (item 19).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Act {
@@ -226,6 +264,10 @@ pub enum Act {
         /// Why.
         reason: String,
     },
+    /// The book of the partner arrived.
+    Receive(Arrival),
+    /// The book goes back to the partner.
+    SendBack,
     /// The copy was delivered.
     Deliver,
     /// It is given up.
@@ -247,6 +289,8 @@ impl Act {
             Self::Ask { .. } => Step::Ask,
             Self::PartnerAccepts { .. } => Step::PartnerAccepts,
             Self::PartnerRefuses { .. } => Step::PartnerRefuses,
+            Self::Receive(_) => Step::Receive,
+            Self::SendBack => Step::SendBack,
             Self::Deliver => Step::Deliver,
             Self::Cancel { .. } => Step::Cancel,
             Self::Reopen => Step::Reopen,
@@ -263,6 +307,8 @@ impl Act {
             Self::Approve
             | Self::Ask { .. }
             | Self::PartnerAccepts { .. }
+            | Self::Receive(_)
+            | Self::SendBack
             | Self::Deliver
             | Self::Reopen => None,
         }
@@ -303,6 +349,15 @@ pub enum RequestCommand {
         /// The day.
         on: Date,
     },
+    /// The partner wants its book back on another day (item 37).
+    WantBack {
+        /// Which request.
+        request: RequestId,
+        /// The version the person read.
+        row_version: i64,
+        /// The day; `None` when it says none.
+        day: Option<Date>,
+    },
     /// Adds a comment.
     Comment {
         /// On which request.
@@ -322,6 +377,7 @@ impl RequestCommand {
             Self::Create { .. } => "interlibrary.create_request",
             Self::Change { .. } => "interlibrary.change_request",
             Self::Act { .. } => "interlibrary.act_on_request",
+            Self::WantBack { .. } => "interlibrary.partner_wants_back",
             Self::Comment { .. } => "interlibrary.comment_request",
         }
     }
@@ -382,6 +438,69 @@ pub enum RequestRefusal {
     /// It is of a branch where the account does not work (item 27).
     #[error("it is of a branch where the account does not work")]
     OtherBranch,
+    /// The barcode is empty or too long, or has a space.
+    #[error("the barcode is empty or too long, or has a space")]
+    BadBarcode,
+    /// Another Item has the barcode.
+    #[error("the barcode is of {title:?}")]
+    BarcodeTaken {
+        /// The title that has it.
+        title: String,
+    },
+    /// No circulation policy has this number.
+    #[error("no such circulation policy")]
+    UnknownPolicy,
+    /// There is no book of the partner here.
+    #[error("no book of the partner is here")]
+    NoBook,
+    /// The book of the partner is with the patron (items 39 and 40).
+    #[error("the book is lent")]
+    BookLent,
+    /// The book of the partner is on the way between our branches (item 39).
+    #[error("the book is on the way between branches")]
+    BookOnTheWay,
+    /// The book cannot leave the catalog, for a reason of the catalog.
+    #[error("the book cannot be taken off the catalog")]
+    BookStays,
+}
+
+/// Where the book of a partner is, as its loans say (item 34).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Place {
+    /// In the library, for the patron.
+    Waits,
+    /// With the patron.
+    Lent,
+    /// Back in the library, or with nobody left to take it.
+    Back,
+}
+
+/// A book of a partner that the desk has in its hands (item 38).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartnerBook {
+    /// The request it came for.
+    pub request: RequestId,
+    /// The name of the partner it goes back to.
+    pub partner: String,
+    /// Where it is, once the desk read it.
+    pub place: Place,
+}
+
+/// The book of a partner that arrived, as the page of the request shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Arrived {
+    /// Its barcode.
+    pub barcode: String,
+    /// The Item, while it is in the catalog.
+    pub item: Option<ItemId>,
+    /// Its record, while it is there.
+    pub instance: Option<InstanceId>,
+    /// The day it arrived.
+    pub received_on: Date,
+    /// The day the partner wants it back.
+    pub wanted_back: Option<Date>,
+    /// The day the patron's loan is due, while it lasts.
+    pub due_on: Option<Date>,
 }
 
 /// What the staff has to do next with a request (item 25).
@@ -395,6 +514,12 @@ pub enum Next {
     Answer,
     /// Wait for what the partner sends.
     Arrival,
+    /// Hand the book that arrived to the patron.
+    HandOver,
+    /// Wait for the patron to return the book.
+    Return,
+    /// Send the book back to the partner.
+    SendBack,
     /// Send what a partner asked for.
     Supply,
     /// Nothing: it has ended.
@@ -403,27 +528,40 @@ pub enum Next {
 
 impl Next {
     /// Every one, in the order of the queue.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 9] = [
         Self::Decide,
         Self::Ask,
         Self::Answer,
         Self::Arrival,
+        Self::HandOver,
+        Self::Return,
+        Self::SendBack,
         Self::Supply,
         Self::Finished,
     ];
 
-    /// What a request of `direction` waits for in `state`.
+    /// What a request of `direction` waits for in `state`, with its book, when one arrived,
+    /// in `place`.
     #[must_use]
-    pub const fn of(direction: Direction, state: RequestState) -> Self {
+    pub const fn of(direction: Direction, state: RequestState, place: Option<Place>) -> Self {
         match (state, direction) {
             (RequestState::Asked, _) => Self::Decide,
             (RequestState::Approved, Direction::Ours) => Self::Ask,
             (RequestState::Approved, Direction::Theirs) => Self::Supply,
             (RequestState::Sent, _) => Self::Answer,
             (RequestState::Promised, _) => Self::Arrival,
-            (RequestState::Delivered | RequestState::Refused | RequestState::Cancelled, _) => {
-                Self::Finished
-            }
+            (RequestState::Received, _) => match place {
+                Some(Place::Waits) => Self::HandOver,
+                Some(Place::Lent) => Self::Return,
+                Some(Place::Back) | None => Self::SendBack,
+            },
+            (
+                RequestState::SentBack
+                | RequestState::Delivered
+                | RequestState::Refused
+                | RequestState::Cancelled,
+                _,
+            ) => Self::Finished,
         }
     }
 }
@@ -464,6 +602,8 @@ pub struct RequestRow {
     pub direction: Direction,
     /// Where it is.
     pub state: RequestState,
+    /// Where the book of the partner is, while it is here.
+    pub place: Option<Place>,
     /// What is asked for.
     pub title: String,
     /// Its author.
@@ -499,7 +639,7 @@ pub struct QueueQuery {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Queue {
     /// How many wait for each thing, in the order of [`Next::ALL`].
-    pub counts: [u64; 6],
+    pub counts: [u64; Next::ALL.len()],
     /// Those of the page.
     pub rows: Vec<RequestRow>,
 }
@@ -554,6 +694,8 @@ pub struct Request {
     pub reason: String,
     /// The day it ended.
     pub finished_on: Option<Date>,
+    /// The book that arrived.
+    pub arrived: Option<Arrived>,
     /// The partners that were asked, the first one first.
     pub asks: Vec<AskMade>,
     /// The comments, the first one first.
@@ -602,6 +744,29 @@ pub trait Requests: Send + Sync {
     ///
     /// [`RequestError::Unavailable`] when storage fails.
     fn patron_of_card(&self, actor: StaffId, card: &str) -> Result<Option<PatronId>, RequestError>;
+
+    /// The partner the record `instance` is of, when the library only borrowed it.
+    ///
+    /// # Errors
+    ///
+    /// [`RequestError::Unavailable`] when storage fails.
+    fn lender(&self, instance: InstanceId) -> Result<Option<PartnerBook>, RequestError>;
+
+    /// The circulation policies a book can be lent under, by name.
+    ///
+    /// # Errors
+    ///
+    /// [`RequestError::Unavailable`] when storage fails.
+    fn policies(&self) -> Result<Vec<(PolicyId, String)>, RequestError>;
+
+    /// The number of days the partner of `request` lends for, and the policy the last book
+    /// arrived under: what the form of the arrival proposes.
+    ///
+    /// # Errors
+    ///
+    /// [`RequestError::Unavailable`] when storage fails.
+    fn proposed(&self, request: RequestId)
+    -> Result<(Option<u16>, Option<PolicyId>), RequestError>;
 
     /// The partners in use, by name: those that supply `kind`, or all of them.
     ///
@@ -680,6 +845,13 @@ mod tests {
                 reference: String::new(),
             },
             Act::PartnerRefuses { reason: reason() },
+            Act::Receive(Arrival {
+                barcode: String::new(),
+                policy: PolicyId(1),
+                wanted_back: None,
+                reference: String::new(),
+            }),
+            Act::SendBack,
             Act::Deliver,
             Act::Cancel { reason: reason() },
             Act::Reopen,
@@ -692,10 +864,10 @@ mod tests {
     #[test]
     fn the_total_of_the_queue_leaves_out_what_ended() {
         let queue = Queue {
-            counts: [1, 2, 3, 4, 5, 100],
+            counts: [1, 2, 3, 4, 5, 6, 7, 8, 100],
             rows: Vec::new(),
         };
-        assert_eq!(queue.total(None), 15);
+        assert_eq!(queue.total(None), 36);
         assert_eq!(queue.total(Some(Next::Arrival)), 4);
         assert_eq!(queue.total(Some(Next::Finished)), 100);
     }

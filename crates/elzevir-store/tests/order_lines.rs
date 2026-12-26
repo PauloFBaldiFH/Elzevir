@@ -2367,6 +2367,7 @@ fn koha_messages(done: &Cancellation) -> String {
                     DeleteRefusal::Linked => "linked_analytics",
                     DeleteRefusal::LastItemForHold => "last_item_for_hold",
                     DeleteRefusal::InTransit => "in_transit",
+                    DeleteRefusal::OfPartner => "of_partner",
                 }
             )),
             DeletedResult::Deleted | DeletedResult::Gone => None,

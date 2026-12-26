@@ -172,6 +172,8 @@ stored! {
         TitleOnLoan = "title_on_loan",
         /// The patron was younger than the audience of the title.
         TooYoung = "too_young",
+        /// The book is of a partner library and came for another patron.
+        CameForAnother = "came_for_another",
         /// The library requires the method of a payment, which no file states.
         PaymentMethod = "payment_method",
     }

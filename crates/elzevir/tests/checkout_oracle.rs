@@ -198,6 +198,8 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Impossible::Withdrawn => "WTHDRAWN",
                     Impossible::Restricted => "RESTRICTED",
                     Impossible::TooYoung(_) => "AGE_RESTRICTION",
+                    // A refusal of ours: Koha lends the book to anybody.
+                    Impossible::CameForAnother => "",
                     Impossible::ReturnElsewhere { .. } => "RETURN_IMPOSSIBLE",
                     Impossible::OtherBranchItem { .. } => "ITEMNOTSAMEBRANCH",
                     Impossible::Held { held, .. } => held.koha_key(),

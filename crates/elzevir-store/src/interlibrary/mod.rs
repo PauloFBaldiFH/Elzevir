@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The interlibrary loans, on `SQLite` (docs/specs/circulation/interlibrary-loan.md).
 
+mod arrivals;
 mod partners;
 pub(crate) mod privacy;
 mod request_reads;
@@ -10,6 +11,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput};
 use elzevir_app::modules::InterlibraryUse;
 use rusqlite::{Connection, Row};
+
+pub(crate) use arrivals::{at_the_desk, lent, not_ours, of_partner, wanted_back};
 
 use crate::{CommandFailed, WriteTx};
 

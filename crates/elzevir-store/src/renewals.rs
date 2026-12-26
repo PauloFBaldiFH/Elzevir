@@ -288,6 +288,7 @@ fn facts<'a>(
         ),
         on_hold: on_hold(connection, rules, loan, (now, policy))?,
         left_out: crate::no_renewal::stops(connection, loan.item, now.date())?,
+        wanted_back: crate::interlibrary::wanted_back(connection, loan.item, now)?,
         now: now.clone(),
     })
 }
@@ -636,6 +637,7 @@ pub(crate) fn fees(
         let Ok(due) = renewal_due(&loan.due, now, policy.renewal_base().value, &dates) else {
             continue;
         };
+        let due = no_later(connection, &loan, due, now)?;
         let lent = LentBy {
             rules,
             at,
@@ -647,6 +649,21 @@ pub(crate) fn fees(
         }
     }
     Ok(fees)
+}
+
+/// `due`, or the end of the day the partner library the Item is of wants it back, when that is
+/// sooner (docs/specs/circulation/interlibrary-loan.md, item 36). Koha renews past it.
+fn no_later(
+    connection: &Connection,
+    loan: &Loan,
+    due: Zoned,
+    now: &Zoned,
+) -> rusqlite::Result<Zoned> {
+    let wanted = crate::interlibrary::wanted_back(connection, loan.item, now)?;
+    Ok(match wanted {
+        Some(wanted) => due.min(wanted),
+        None => due,
+    })
 }
 
 /// Renews the loan at `now`: the new due date by the rules and calendar at `at` and the
@@ -671,6 +688,7 @@ fn apply(
     ) else {
         return Ok(None);
     };
+    let due = no_later(connection, loan, due, now)?;
     let fine = settle_fine(connection, rules, loan, (now, policy))?;
     let renewals = loan.renewals.saturating_add(1);
     connection.execute(

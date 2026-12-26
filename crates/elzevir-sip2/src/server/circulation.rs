@@ -906,7 +906,9 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
             RenewalRefusal::Restricted { .. } => "restriction",
             RenewalRefusal::Overdue { .. } => "overdue",
             RenewalRefusal::OnSite => "onsite_checkout",
-            RenewalRefusal::LeftOut { .. } => "Item renewal is not allowed",
+            RenewalRefusal::LeftOut { .. } | RenewalRefusal::WantedBack { .. } => {
+                "Item renewal is not allowed"
+            }
             RenewalRefusal::AutomaticExpired { .. } => "auto_account_expired",
             RenewalRefusal::AutomaticTooLate { .. } => "auto_too_late",
             RenewalRefusal::AutomaticDebt { .. } => "auto_too_much_owing",

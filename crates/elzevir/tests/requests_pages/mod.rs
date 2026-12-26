@@ -5,8 +5,10 @@
 
 use std::path::Path;
 
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::circulation_rules::RuleScopeKey;
 
 use super::cash_pages::{Person, never, says};
 use super::{Server, assert_status, library, sign_in, start, value_of};
@@ -169,6 +171,163 @@ fn a_book_is_asked_for_a_patron_refused_by_one_partner_and_promised_when_asked_a
         ],
     );
     never(&trail, &["000123"]);
+    drop(server);
+}
+
+/// One rule of loan, with the name of a policy to choose.
+fn lending_rules(data: &Path) {
+    let store = open(data);
+    let policy = elzevir_app::codes::NamedCode {
+        table: elzevir_app::codes::CodeTable::ItemType,
+        code: "P1".to_owned(),
+        name: "Two weeks".to_owned(),
+    };
+    let command = elzevir_app::catalog::CatalogCommand::NameCodes(vec![policy]);
+    submit(&store, WriteCommand::Catalog(command));
+    let rules = [("maxissueqty", "5"), ("issuelength", "14")]
+        .map(|(rule, value)| (rule.to_owned(), Some(value.to_owned())));
+    let command = CirculationCommand::SetRules(RuleChange {
+        scope: RuleScopeKey::default(),
+        values: rules.into(),
+    });
+    submit(&store, WriteCommand::Circulation(command));
+    store.shutdown().unwrap();
+}
+
+fn its_record_says_whose_it_is(all: &Person) {
+    // Whoever opens the record reads whose it is, and the public finds none.
+    let record = all.get("/equipe/acervo/instancia/1/campos?level=instance");
+    says(
+        &record,
+        &["Of Lends Library, lent to us for request number 1"],
+    );
+    let listed = all.get("/equipe/acervo?q=ILL-1");
+    says(&listed, &["Rare Book"]);
+    public_finds_none(all.address);
+}
+
+/// No address of the public shows the book of the partner. That a hidden record shows at no
+/// public address at all is in `opac_rules.rs`.
+fn public_finds_none(address: std::net::SocketAddr) {
+    for path in [
+        "/",
+        "/search?q=rare",
+        "/search/sugestoes?q=rare",
+        "/record/1",
+        "/record/1/export?format=marcxml",
+        "/api/v1/search?q=rare",
+        "/api/v1/instances/1",
+        "/sru?version=1.1&operation=searchRetrieve&query=rare&recordSchema=marcxml",
+        "/oai?verb=ListRecords&metadataPrefix=marcxml",
+        "/oai?verb=ListRecords&metadataPrefix=oai_dc",
+    ] {
+        let answer = super::request(address, "GET", path, "", "");
+        never(&answer, &["Rare Book", "ILL-1", "Lends Library"]);
+    }
+}
+
+#[test]
+fn a_book_that_arrives_is_lent_to_who_asked_and_sent_back() {
+    let data = tempfile::tempdir().unwrap();
+    lending_rules(data.path());
+    let (server, [all, sees, _]) = served(data.path());
+    let (token, new, one) = (
+        all.token(),
+        format!("{REQUESTS}/nova"),
+        format!("{REQUESTS}/1"),
+    );
+    let place = branch(&all.get(&new));
+    let form = format!(
+        "csrf={token}&cartao=000123&tipo=livro&titulo=Rare+Book&autor=Fictional&unidade={place}"
+    );
+    all.done(&new, &form);
+    let page = step(&all, &one, "pedir&parceira=1");
+    says(
+        &page,
+        &["The book arrived", "value=\"ILL-1\"", ">Two weeks</option>"],
+    );
+
+    // What is refused comes back as it was typed.
+    let version = value_of(&page, "versao").clone();
+    let arrive = |code: &str, day: &str| {
+        format!("csrf={token}&versao={version}&acao=chegou&codigo={code}&politica=1&devolver={day}")
+    };
+    let answer = all.post(&one, &arrive("A+B", "2999-12-31"));
+    assert_status(&answer, 422);
+    says(
+        &answer,
+        &["has a space", "value=\"A B\"", "value=\"2999-12-31\""],
+    );
+    assert_status(&all.post(&one, &arrive("ILL-1", "never")), 400);
+    let page = all.done(&one, &arrive("ILL-1", "2999-12-31"));
+    says(
+        &page,
+        &[
+            "Now: The book arrived, waiting for the patron.",
+            "/equipe/acervo?q=ILL-1",
+            "The date of the partner",
+            "The book was sent back to the partner",
+        ],
+    );
+    never(
+        &sees.get(&one),
+        &["The date of the partner", "sent back to the partner"],
+    );
+
+    its_record_says_whose_it_is(&all);
+
+    let desk = "/equipe/circulacao/devolucao";
+    let read = format!("csrf={token}&barcode=ILL-1&desk={place}");
+    says(
+        &all.done(desk, &read),
+        &["came for the patron of request number 1"],
+    );
+    let card = "/equipe/leitores/1/circulacao";
+    let lend = format!("csrf={token}&op=lend&barcode=ILL-1&desk={place}&confirmed=1");
+    let answer = all.done(card, &lend);
+    says(
+        &all.get(&one),
+        &[
+            "The book is with the patron",
+            "The patron has the book until",
+        ],
+    );
+    says(&answer, &["Lent until"]);
+    never(
+        &all.get(&one),
+        &["value=\"devolver\"", "value=\"cancelar\""],
+    );
+    let version = value_of(&all.get(&one), "versao").clone();
+    let page = all.done(
+        &one,
+        &format!("csrf={token}&versao={version}&acao=prazo&devolver=2999-11-30"),
+    );
+    says(&page, &["Date changed.", "value=\"2999-11-30\""]);
+
+    says(
+        &all.done(desk, &read),
+        &[
+            "This book is of Lends Library",
+            "Send it back.",
+            "Keep it with the books of the partner libraries.",
+        ],
+    );
+    says(
+        &all.get(&format!("{REQUESTS}?passo=devolver")),
+        &["1 request", "Rare Book"],
+    );
+    let page = step(&all, &one, "devolver");
+    says(&page, &["Now: Sent back to the partner.", "ILL-1"]);
+    never(&page, &["/equipe/acervo?q=ILL-1", "What to do now"]);
+    let trail = all.get(&format!("{one}/historico"));
+    says(
+        &trail,
+        &[
+            "The book arrived, with barcode ILL-1",
+            "The partner wants the book back by",
+            "The book was sent back to the partner",
+        ],
+    );
     drop(server);
 }
 

@@ -81,6 +81,12 @@ impl RecordSource for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn of_partner(&self, instance: InstanceId) -> Result<bool, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::interlibrary::of_partner(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn hidden_items(&self, instance: InstanceId) -> Result<BTreeSet<usize>, CatalogReadError> {
         self.readers()
             .read(|c| hidden_items(c, instance))

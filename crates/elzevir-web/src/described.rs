@@ -82,6 +82,7 @@ async fn form(
         }
     };
     render(&RecordForm {
+        borrowed: None,
         t: &state.inner.i18n,
         endpoint,
         version,

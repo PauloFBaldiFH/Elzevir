@@ -91,11 +91,14 @@ pub enum DeleteRefusal {
     /// It is in transit between branches; Koha deletes it with its transfer, Elzevir
     /// does not (item 24, a deviation).
     InTransit,
+    /// A partner library lent it, and it leaves by its request (docs/specs/circulation/
+    /// interlibrary-loan.md, item 33). Elzevir only.
+    OfPartner,
 }
 
 impl DeleteRefusal {
     /// Every reason, in the order the writer checks them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::OnLoan,
         Self::OtherBranch,
         Self::FillsHold,
@@ -103,6 +106,7 @@ impl DeleteRefusal {
         Self::Linked,
         Self::LastItemForHold,
         Self::InTransit,
+        Self::OfPartner,
     ];
 
     /// The reason's name, as Fluent keys and the audit log use it.
@@ -116,6 +120,7 @@ impl DeleteRefusal {
             Self::Linked => "linked",
             Self::LastItemForHold => "last-item-for-hold",
             Self::InTransit => "in-transit",
+            Self::OfPartner => "of-partner",
         }
     }
 }

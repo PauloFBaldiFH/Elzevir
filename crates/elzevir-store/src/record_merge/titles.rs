@@ -24,6 +24,7 @@ use crate::courses::lists::{Of, repoint};
 use crate::editing::apply_work_change;
 use crate::instance_deletion::named_by;
 use crate::instance_move::{relating, take_hub, take_works};
+use crate::interlibrary::not_ours;
 use crate::record_bin::{entity, hub_now, work_now, write_work};
 use crate::statements::{changed, store_description};
 use crate::{StoreError, WriteTx};
@@ -52,6 +53,9 @@ pub(crate) fn merge_works(tx: &WriteTx<'_>, merge: &WorkMerge) -> Checked<Catalo
         if relating(connection, other, &not_one)?.is_some() {
             return Err(stopped(MergeRefusal::Related));
         }
+    }
+    if not_ours(connection, work(kept))? || not_ours(connection, work(absorbed))? {
+        return Err(stopped(MergeRefusal::OfPartner));
     }
     let before = work_now(connection, kept)?;
     let gone = work_now(connection, absorbed)?;

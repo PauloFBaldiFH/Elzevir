@@ -916,6 +916,7 @@ fn past_the_rules(
         Impossible::OtherBranchItem { .. } => PassedRule::OtherBranchItem,
         Impossible::Held { .. } => PassedRule::Queue,
         Impossible::TooYoung(_) => PassedRule::TooYoung,
+        Impossible::CameForAnother => PassedRule::CameForAnother,
     }));
     past.extend(check.confirm.drain(..).filter_map(|rule| {
         Some(match rule {
@@ -959,6 +960,24 @@ fn lent_by(
     crate::policy_exceptions::at(connection, policy, Some(branch), Some(category))
         .map(|excepted| (branch, excepted))
         .map_err(storage)
+}
+
+/// For the book of a partner library, the end of the day the partner wants it back, which is
+/// when the loan is due whatever the rules and the desk say, and why it is not lent when it
+/// came for another patron (docs/specs/circulation/interlibrary-loan.md, items 35 and 36).
+///
+/// Koha: `C4::Circulation::AddIssue`, which takes the due date of the request.
+fn of_partner(
+    connection: &Connection,
+    item: &Item,
+    request: &CheckoutRequest,
+) -> rusqlite::Result<(Option<Zoned>, Option<Impossible>)> {
+    let Some(lent) = crate::interlibrary::lent(connection, ItemId(item.id))? else {
+        return Ok((None, None));
+    };
+    let day = (!request.on_site).then(|| lent.wanted_back(&request.at));
+    let another = lent.asker != Some(request.patron);
+    Ok((day.flatten(), another.then_some(Impossible::CameForAnother)))
 }
 
 /// The check of a checkout, which only reads. `past` is the one of [`lend`].
@@ -1020,6 +1039,8 @@ fn checked(
     if request.on_site && policy.on_site_when_blocked().value {
         check = check.on_site_anyway();
     }
+    let (of_partner, another) = of_partner(connection, &item, request).map_err(storage)?;
+    check.impossible.extend(another);
     past_the_rules(&mut check, past)?;
     let scope = item.rules_at(rules_branch, category);
     let calendar = read_calendar(connection, rules_branch.0).map_err(storage)?;
@@ -1028,7 +1049,10 @@ fn checked(
     // against (Koha: `checkHighHolds` calls `CalcDateDue` without the on-site flag).
     let dates = policy.due_date(&rule, &calendar, Some(expires));
     let regular_due = checkout_due(&request.at, &dates);
-    let chosen = chosen_date(connection, (request, actor))?;
+    let chosen = match &of_partner {
+        Some(day) => Some(day.clone()),
+        None => chosen_date(connection, (request, actor))?,
+    };
     let shortened = shortened_loan(
         connection,
         (&rules, &scope, policy),
@@ -1036,9 +1060,10 @@ fn checked(
         (regular_due.as_ref().ok(), rule.days_mode, &calendar),
     )?
     // A date chosen sooner than the shorter loan already frees the Item in time.
+    .filter(|_| of_partner.is_none())
     .filter(|shortened| chosen.as_ref().is_none_or(|chosen| *chosen > shortened.due));
     ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
-    if shortened.is_none() || request.keep_loan_period {
+    if of_partner.is_none() && (shortened.is_none() || request.keep_loan_period) {
         ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
     }
     ask_past_due(&mut check, chosen.as_ref(), &request.at);

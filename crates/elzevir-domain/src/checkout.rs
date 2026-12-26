@@ -605,6 +605,9 @@ pub enum Impossible {
     },
     /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
     TooYoung(TooYoung),
+    /// The Item is of a partner library and came for another patron (interlibrary-loan.md,
+    /// item 35). Koha lends it to anybody.
+    CameForAnother,
 }
 
 impl Impossible {
@@ -624,6 +627,7 @@ impl Impossible {
             Self::Withdrawn => &["WTHDRAWN"],
             Self::Restricted => &["RESTRICTED"],
             Self::TooYoung(_) => &["AGE_RESTRICTION"],
+            Self::CameForAnother => &[],
             Self::ReturnElsewhere { .. } => &["RETURN_IMPOSSIBLE", "branch_to_return"],
             Self::OtherBranchItem { .. } => &["ITEMNOTSAMEBRANCH", "itemhomebranch"],
             Self::Held { held, .. } => match held {

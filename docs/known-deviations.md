@@ -658,3 +658,29 @@ date: 2026-12-23
 ```
 
 [ADR 0033](adr/0033-which-branch-pulls-a-hold.md) replaces Koha's computed queue, which names one Item for each hold, by one branch for each hold, for a network that chooses so. Three things differ from Koha. First, a copy already at the pickup branch is pulled before one that belongs to that branch and stands elsewhere, so the patron waits for no transport; in 66 of the 600 recorded titles this changes the answer, and the other 534 are the same. Second, reading an Item fills the first hold of the queue it can: in Koha a hold that the computed queue names passes ahead of an earlier one. Third, a branch outside the order of the network is asked last, where Koha never asks a branch missing from `StaticHoldsQueueWeight`. Where every branch pulls, which is the starting value, the list is Koha's ([holds to pull](specs/circulation/holds-to-pull.md), items 11 to 20).
+
+## DEV-0049: The loan of a partner's book is never renewed past the day the partner wants it back
+
+```deviation
+id: DEV-0049
+area: circulacao
+koha: C4::Circulation::AddIssue, C4::Circulation::AddRenewal
+scenarios: crates/elzevir-domain/tests/data/koha-interlibrary-loan-oracle.tsv, crates/elzevir-store/tests/interlibrary_requests.rs
+decided_by: Paulo
+date: 2026-12-24
+```
+
+In both, the loan of a book from another library is due on the day that library wants it back, whatever the rules say and whatever day the desk chose. In Koha a renewal forgets that day: a loan due in 5 days and renewed for 7 is due in 12, and the book is late at the partner with nobody told. In Elzevir a renewal stops at that day and is refused, with the day, when it would gain nothing, at the desk, in the portal, by SIP2 and in the automatic renewal; when the partner gives more time, the staff change the day on the request and the loan can be renewed ([ADR 0040](adr/0040-interlibrary-loan.md), item 4; [interlibrary loan](specs/circulation/interlibrary-loan.md), items 35 to 37).
+
+## DEV-0050: A return changes the interlibrary request of the Item returned, and only that one
+
+```deviation
+id: DEV-0050
+area: circulacao
+koha: C4::Circulation::AddReturn, C4::Circulation::MarkIssueReturned
+scenarios: crates/elzevir-domain/tests/data/koha-interlibrary-loan-oracle.tsv, crates/elzevir-store/tests/interlibrary_requests.rs
+decided_by: Paulo
+date: 2026-12-24
+```
+
+Koha looks for the request by the record and the patron and marks the first one it finds as returned: with two requests of one title, returning the book of the second marks the first, and returning another Item of the record marks a request whose book is still out. In Elzevir each book belongs to its request, and where it is follows from its own loans, so a return cannot touch another request ([interlibrary loan](specs/circulation/interlibrary-loan.md), item 34).

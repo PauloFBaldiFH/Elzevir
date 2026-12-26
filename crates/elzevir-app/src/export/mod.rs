@@ -123,6 +123,17 @@ pub trait RecordSource {
         Ok(Vec::new())
     }
 
+    /// Whether `instance` is the book of a partner library, which no export of the catalog
+    /// takes along (docs/specs/circulation/interlibrary-loan.md, item 33). The default, for
+    /// sources with no such book, says no.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn of_partner(&self, _instance: InstanceId) -> Result<bool, CatalogReadError> {
+        Ok(false)
+    }
+
     /// Which of `instance`'s Items the rules hide from the public, by their positions in
     /// its stored record (docs/specs/catalog/opac-visibility.md, item 11). The default,
     /// for sources without rules, hides none.
@@ -278,6 +289,9 @@ pub fn export_marc21<W: Write, S: RecordSource>(
         };
         after = Some(last.instance);
         for stored in batch {
+            if source.of_partner(stored.instance)? {
+                continue;
+            }
             bytes.clear();
             let added = additions(source, stored.instance)?;
             match to_marc(&stored.record, &options.limits, &mut bytes)
@@ -557,7 +571,8 @@ pub struct SelectionExport {
 }
 
 /// The records of `instances`, in that order, in `format`, each written as the batch
-/// export writes it. Instances that do not exist are left out silently; records that
+/// export writes it. Instances that do not exist, and the books of partner libraries, are
+/// left out silently; records that
 /// cannot be written are left out and named.
 ///
 /// # Errors
@@ -576,6 +591,9 @@ pub fn export_selection<S: RecordSource + ?Sized>(
         xml.push_str(MARCXML_COLLECTION_HEADER);
     }
     for &instance in instances {
+        if source.of_partner(instance)? {
+            continue;
+        }
         let Some(stored) = stored_record(source, instance)? else {
             continue;
         };

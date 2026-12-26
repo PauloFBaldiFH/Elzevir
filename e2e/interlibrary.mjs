@@ -29,6 +29,10 @@ function library() {
   });
   const db = new DatabaseSync(join(dir, "elzevir.db"));
   db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central')");
+  db.exec("INSERT INTO circulation_policies (id, name) VALUES (1, 'Two weeks')");
+  db.exec("INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12)");
+  db.exec(`INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+    VALUES ('000123', 'Fictional', 1, 1, '2026-01-31', '2999-12-31')`);
   db.close();
   return dir;
 }
@@ -152,14 +156,57 @@ async function requests(name, page, base, { enter, said }) {
   await page.getByRole("link", { name: "A Fictional Article" }).waitFor();
 }
 
+// The book of a partner, from the day it arrives to the day it goes back.
+async function arrivals(name, page, base, { enter, said }) {
+  await page.goto(`${base}${REQUESTS}/nova`);
+  assert.equal((await focused(page)).name, "cartao", `${name}: the form starts at the card`);
+  await page.keyboard.type("000123");
+  await page.getByLabel("Title of the book").focus();
+  await page.keyboard.type("A Borrowed Book");
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}${REQUESTS}/2`);
+  await said("Request saved.");
+  await page.getByLabel("Partner library").focus();
+  await page.keyboard.type("Fictional");
+  await page.getByRole("button", { name: "Write down that it was asked" }).focus();
+  await page.keyboard.press("Enter");
+  await said("Done. Now:");
+
+  // What is proposed is taken as it is: only the policy is chosen.
+  assert.equal(await page.getByLabel("Barcode", { exact: true }).inputValue(), "ILL-2");
+  assert.notEqual(await page.getByLabel("The partner wants it back by").inputValue(), "");
+  await page.getByLabel("Circulation policy").focus();
+  await page.keyboard.type("Two");
+  await page.getByRole("button", { name: "The book arrived", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await said("Done. Now: The book arrived, waiting for the patron.");
+  assert.equal((await focused(page)).text, "A Borrowed Book", `${name}: after the arrival`);
+  await phone(name, page, base, [`${REQUESTS}/2`]);
+
+  // Read at the return page, it says whose it is, and the field waits for the next one.
+  await page.goto(`${base}/equipe/circulacao/devolucao`);
+  assert.equal((await focused(page)).name, "barcode", `${name}: the return page starts at the barcode`);
+  await page.keyboard.type("ILL-2");
+  await page.keyboard.press("Enter");
+  await page.getByText("came for the patron of request number 2").first().waitFor();
+  assert.equal((await focused(page)).name, "barcode", `${name}: ready for the next one`);
+
+  await page.goto(`${base}${REQUESTS}/2`);
+  await page.getByRole("button", { name: "The book was sent back to the partner" }).focus();
+  await page.keyboard.press("Enter");
+  await said("Done. Now: Sent back to the partner.");
+}
+
 // The forms and the lists fit a phone.
-async function phone(name, page, base) {
+async function phone(name, page, base, paths) {
+  const wide = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const path of [PARTNERS, `${PARTNERS}/1`, REQUESTS, `${REQUESTS}/nova`, `${REQUESTS}/1`]) {
+  for (const path of paths) {
     await page.goto(base + path);
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-    assert.equal(wide, false, `${name}: ${path} fits a phone`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    assert.equal(over, false, `${name}: ${path} fits a phone`);
   }
+  await page.setViewportSize(wide);
 }
 
 async function walk(name, browser, base) {
@@ -176,7 +223,8 @@ async function walk(name, browser, base) {
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
   await partners(name, page, base, { enter, said });
   await requests(name, page, base, { enter, said });
-  await phone(name, page, base);
+  await arrivals(name, page, base, { enter, said });
+  await phone(name, page, base, [PARTNERS, `${PARTNERS}/1`, REQUESTS, `${REQUESTS}/nova`, `${REQUESTS}/1`]);
   await page.close();
 }
 
