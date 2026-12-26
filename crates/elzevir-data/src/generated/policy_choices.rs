@@ -3746,6 +3746,29 @@ const RENEWALS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.account.savings`.
+const SAVINGS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.savings",
+    domain: ChoiceDomain::Opac,
+    column: "savings",
+    value: ChoiceType::OptionSet {
+        values: &["user", "checkouthistory", "summary"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACShowSavings"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-savings",
+    search_words: "choice-savings-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.account.sign_in_with`.
 const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
     key: "opac.account.sign_in_with",
@@ -3772,6 +3795,64 @@ const SIGN_IN_WITH: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `opac.account.virtual_card`.
+const VIRTUAL_CARD: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.virtual_card",
+    domain: ChoiceDomain::Opac,
+    column: "virtual_card",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACVirtualCard"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-virtual-card",
+    search_words: "choice-virtual-card-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.virtual_card_code`.
+const VIRTUAL_CARD_CODE: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.virtual_card_code",
+    domain: ChoiceDomain::Opac,
+    column: "virtual_card_code",
+    value: ChoiceType::Options {
+        values: &[
+            "code39",
+            "code128",
+            "ean13",
+            "upca",
+            "upce",
+            "ean8",
+            "itf14",
+            "qrcode",
+            "matrix2of5",
+            "industrial2of5",
+            "iata2of5",
+            "coop2of5",
+        ],
+        koha_default: "code39",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACVirtualCardBarcode"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-virtual-card-code",
+    search_words: "choice-virtual-card-code-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
 };
 
 /// `opac.portal.maintenance`.
@@ -4541,8 +4622,14 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.account.renewals`.
     Renewals,
+    /// `opac.account.savings`.
+    Savings,
     /// `opac.account.sign_in_with`.
     SignInWith,
+    /// `opac.account.virtual_card`.
+    VirtualCard,
+    /// `opac.account.virtual_card_code`.
+    VirtualCardCode,
     /// `opac.portal.maintenance`.
     Maintenance,
     /// `opac.portal.patron_accounts`.
@@ -4587,7 +4674,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 178] = [
+    pub const ALL: [Self; 181] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4745,7 +4832,10 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Renewals,
+        Self::Savings,
         Self::SignInWith,
+        Self::VirtualCard,
+        Self::VirtualCardCode,
         Self::Maintenance,
         Self::PatronAccounts,
         Self::PublicCatalog,
@@ -4932,7 +5022,10 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Renewals => &RENEWALS,
+            Self::Savings => &SAVINGS,
             Self::SignInWith => &SIGN_IN_WITH,
+            Self::VirtualCard => &VIRTUAL_CARD,
+            Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PublicCatalog => &PUBLIC_CATALOG,

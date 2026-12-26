@@ -2542,9 +2542,8 @@
       "nota": "Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain."
     },
     "OPACShowSavings": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The reading history shows no prices (patron-account.md). Showing how much the loans would have cost, which public libraries use to tell their value, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.savings` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 72a), with the three pages of Koha."
     },
     "OPACShowUnusedAuthorities": {
       "destino": "fixo",
@@ -2630,14 +2629,12 @@
       "nota": "A reader sees only their own suggestions (suggestions.md, item 6). Showing the titles others asked for, never by whom, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "OPACVirtualCard": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.virtual_card` of data/elzevir/policy-choices.json (docs/specs/opac/virtual-card.md), set under Administration > Policy choices."
     },
     "OPACVirtualCardBarcode": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The card number is in the account as text (patron-account.md, item 12). Showing it as a barcode, so that a telephone serves as the card, becomes a choice of the group of the OPAC."
+      "destino": "escolha",
+      "nota": "`opac.account.virtual_card_code` of data/elzevir/policy-choices.json (docs/specs/opac/virtual-card.md, item 4), with the twelve kinds of Koha."
     },
     "OPACXSLTDetailsDisplay": {
       "destino": "plataforma",

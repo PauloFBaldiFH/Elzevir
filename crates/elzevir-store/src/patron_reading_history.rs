@@ -6,7 +6,7 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_account::{HistoryAsk, HistoryOrder, ReadLoan, ReadingHistoryPage};
 use elzevir_app::patrons::{HistoryPart, PatronOutput, PatronRefusal};
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, Money};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -86,6 +86,28 @@ pub(crate) fn all(
         .query_map(params![patron.0, kept_from], loan_of)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(Some(loans))
+}
+
+/// What the Items `patron` has on loan and those of the returned loans that name them would
+/// have cost, each Item once (spec, item 72a). The returned loans of who keeps no history now
+/// do not count, as the history does not show them.
+///
+/// Koha: `Koha::Patron::get_savings`.
+pub(crate) fn savings(
+    c: &Connection,
+    patron: PatronId,
+    kept_from: Option<Date>,
+) -> rusqlite::Result<Money> {
+    let kept_from = kept_from.map(|day| day.to_string());
+    let sql = format!(
+        "SELECT coalesce(sum(i.replacement_price_cents), 0) FROM items i
+          WHERE i.id IN (SELECT item_id FROM loans WHERE patron_id = ?1)
+             OR (?3 AND i.id IN (SELECT t.item_id FROM returned_loans t WHERE {KEPT}))"
+    );
+    let keeps = consents(c, patron)?;
+    c.query_row(&sql, params![patron.0, kept_from, keeps], |row| {
+        row.get(0).map(Money)
+    })
 }
 
 /// The page `ask` names of the history of `patron` (spec, items 54, 55 and 71).

@@ -2485,6 +2485,10 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .account-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0 0 16px; }
 .account-facts dt { color: var(--elzevir-color-muted); }
 .account-facts dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.virtual-card { max-width: 32rem; margin-inline: auto; }
+.card-code { display: block; width: 100%; height: 8rem; }
+.card-code-square { width: min(100%, 18rem); height: auto; margin-inline: auto; }
+.card-number { margin: 10px 0 16px; text-align: center; font-size: 22px; font-weight: 650; letter-spacing: 0.08em; overflow-wrap: anywhere; }
 /* The patrons' requests list, and the request to erase on the Privacy page
    (docs/specs/opac/patron-account.md, items 51 and 79 to 82). */
 .patron-request { display: grid; gap: 10px; margin: 16px 0 0; padding: 14px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; }

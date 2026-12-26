@@ -42,6 +42,7 @@ use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::rule_branch::{HoldRules, ItemBranch, LoanRules};
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::symbology::CardCode;
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -604,6 +605,14 @@ pub enum Impact {
         /// How many have none.
         others: u64,
     },
+    /// Drawing the code of the card in another kind: how many card numbers it cannot carry
+    /// (docs/specs/opac/virtual-card.md, item 7).
+    CardsWithoutCode {
+        /// The patrons whose number does not fit.
+        patrons: u64,
+        /// Every patron with a card.
+        all: u64,
+    },
     /// Taking the e-mail or the ID number at the sign-in: the patrons it would serve
     /// (docs/specs/opac/patron-account.md, item 5a).
     MoreWaysToSignIn {
@@ -773,6 +782,14 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
+        ChoiceKey::VirtualCard => boolean(policies.opac.virtual_card()),
+        ChoiceKey::VirtualCardCode => {
+            named_by(policies.opac.virtual_card_code(), CardCode::koha_name)
+        }
+        ChoiceKey::Savings => {
+            let pages = policies.opac.savings();
+            set_of(pages.value.names(), pages.source)
+        }
         ChoiceKey::SignInWith => named_by(policies.opac.sign_in_with(), SignInWith::name),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),

@@ -1,3 +1,5 @@
+-- Undo migration 412 (the virtual card and the savings: the columns go with
+-- `opac_account_settings`, below).
 -- Undo migration 411 (the choices about the self-service terminals).
 ALTER TABLE circulation_settings DROP COLUMN terminal_lends_held_items;
 ALTER TABLE circulation_settings DROP COLUMN terminal_lends_lent_items;

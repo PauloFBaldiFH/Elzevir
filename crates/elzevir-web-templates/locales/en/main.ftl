@@ -3449,6 +3449,27 @@ choice-approve-details = Do the changes patrons make to their details apply at o
 choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+choice-virtual-card = Does the patron's account show their card with its code, for the telephone?
+choice-virtual-card-search = opac, account, card, telephone, mobile, barcode, OPACVirtualCard
+choice-virtual-card-code = What is the code of the card on the telephone drawn in?
+choice-virtual-card-code-search = opac, account, card, telephone, barcode, QR code, OPACVirtualCardBarcode
+choice-virtual-card-code-code39 = Code 39
+choice-virtual-card-code-code128 = Code 128
+choice-virtual-card-code-ean13 = EAN-13
+choice-virtual-card-code-upca = UPC-A
+choice-virtual-card-code-upce = UPC-E
+choice-virtual-card-code-ean8 = EAN-8
+choice-virtual-card-code-itf14 = ITF-14
+choice-virtual-card-code-qrcode = QR code
+choice-virtual-card-code-matrix2of5 = Matrix 2 of 5
+choice-virtual-card-code-industrial2of5 = Industrial 2 of 5
+choice-virtual-card-code-iata2of5 = IATA 2 of 5
+choice-virtual-card-code-coop2of5 = COOP 2 of 5
+choice-savings = Where do patrons read what their loans would have cost?
+choice-savings-search = opac, account, savings, saved, price, cost, value, OPACShowSavings
+choice-savings-user = In the account
+choice-savings-checkouthistory = In the reading history
+choice-savings-summary = On the home page, after signing in
 choice-sign-in-with = What do patrons type to sign in to the OPAC?
 choice-sign-in-with-search = opac, account, sign in, login, e-mail, ID number, card number, OPACLoginLabelTextContent
 choice-sign-in-with-cardnumber = The card number
@@ -3918,6 +3939,11 @@ choice-preview-sign-in-email = { $own ->
 choice-preview-sign-in-id-number = { $patrons ->
     [one] One patron has an ID number and could sign in with it.
    *[other] { $patrons } patrons have an ID number and could sign in with it.
+}
+choice-preview-cards-without-code = { $patrons ->
+    [0] The code carries the card number of every patron ({ $all }).
+    [one] The code cannot carry the card number of one patron, of { $all }. That patron would see the number without a code.
+   *[other] The code cannot carry the card number of { $patrons } patrons, of { $all }. They would see the number without a code.
 }
 choice-preview-catalog-closes = { $patrons ->
     [one] One patron has a password and would still read the catalog after signing in.
@@ -8161,6 +8187,13 @@ opac-renew-too-late = The time to renew this loan has ended; please return it or
 opac-renew-no-due-date = The library has no open day for a new due date; please ask at the desk.
 opac-renew-restricted = While a restriction holds, loans are renewed at the library desk.
 opac-renew-only-desk = This library renews loans at the desk only.
+opac-savings = The books and other items you borrowed here would have cost { $amount }.
+opac-card-title = My library card
+opac-card-code = Code of the card number { $number }
+opac-card-name = Name
+opac-card-hint = Show this page at the desk. Turn the screen brightness up if the scanner does not read it.
+opac-card-no-code = This card number has no code to read. Show the number at the desk.
+opac-card-ended = Your enrolment ended on { $date }. Talk to the library to renew it.
 opac-renew-expired = Your enrolment has ended. Renew it at the library desk to renew loans here again.
 opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.

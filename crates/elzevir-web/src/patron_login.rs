@@ -162,6 +162,7 @@ pub(crate) fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Opti
         let panel = PatronPanel::SignedIn {
             greeting: session.identity.greeting,
             csrf: session.csrf,
+            savings: None,
         };
         return (panel, None);
     }

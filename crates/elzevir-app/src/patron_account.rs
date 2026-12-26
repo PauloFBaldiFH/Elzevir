@@ -2,6 +2,7 @@
 //! A patron signing in to the OPAC and reading their own account
 //! (docs/specs/opac/patron-account.md).
 
+use elzevir_domain::catalog::Money;
 use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::SignInWith;
 use elzevir_domain::patron::PatronId;
@@ -307,6 +308,16 @@ pub trait PatronAccounts: Send + Sync {
         with: SignInWith,
     ) -> Result<Option<String>, PatronAccountError>;
 
+    /// What the replacement prices of the Items the patron has on loan, and of those in the
+    /// returned loans that still name them since `kept_from`, add up to: each Item once
+    /// (spec, item 72a).
+    ///
+    /// Koha: `Koha::Patron::get_savings`.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn savings(&self, id: PatronId, kept_from: Option<Date>) -> Result<Money, PatronAccountError>;
+
     /// The patron's own account.
     ///
     /// # Errors
@@ -505,6 +516,10 @@ mod tests {
             cardnumber: &str,
         ) -> Result<Option<PatronCredentials>, PatronAccountError> {
             Ok((cardnumber == "0042").then(|| self.0.clone()))
+        }
+
+        fn savings(&self, _: PatronId, _: Option<Date>) -> Result<Money, PatronAccountError> {
+            Ok(Money(0))
         }
 
         fn card_behind(

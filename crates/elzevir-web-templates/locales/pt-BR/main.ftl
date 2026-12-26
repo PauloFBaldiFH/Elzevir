@@ -1640,6 +1640,27 @@ choice-approve-details = As mudanças que o leitor faz nos próprios dados valem
 choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+choice-virtual-card = A conta do leitor mostra o cartão dele com o código, para usar no celular?
+choice-virtual-card-search = opac, portal, conta, carteirinha, cartão, celular, telefone, código de barras, OPACVirtualCard
+choice-virtual-card-code = Em que tipo de código o cartão aparece no celular?
+choice-virtual-card-code-search = opac, portal, conta, carteirinha, cartão, celular, código de barras, QR Code, OPACVirtualCardBarcode
+choice-virtual-card-code-code39 = Code 39
+choice-virtual-card-code-code128 = Code 128
+choice-virtual-card-code-ean13 = EAN-13
+choice-virtual-card-code-upca = UPC-A
+choice-virtual-card-code-upce = UPC-E
+choice-virtual-card-code-ean8 = EAN-8
+choice-virtual-card-code-itf14 = ITF-14
+choice-virtual-card-code-qrcode = QR Code
+choice-virtual-card-code-matrix2of5 = Matrix 2 de 5
+choice-virtual-card-code-industrial2of5 = Industrial 2 de 5
+choice-virtual-card-code-iata2of5 = IATA 2 de 5
+choice-virtual-card-code-coop2of5 = COOP 2 de 5
+choice-savings = Onde o leitor vê quanto os empréstimos dele teriam custado?
+choice-savings-search = opac, portal, conta, economia, economizou, preço, custo, valor, OPACShowSavings
+choice-savings-user = Na conta
+choice-savings-checkouthistory = No histórico de leitura
+choice-savings-summary = Na página inicial, depois de entrar
 choice-sign-in-with = O que o leitor digita para entrar no OPAC?
 choice-sign-in-with-search = opac, portal, conta, entrar, login, e-mail, CPF, número do cartão, OPACLoginLabelTextContent
 choice-sign-in-with-cardnumber = O número do cartão
@@ -2111,6 +2132,11 @@ choice-preview-sign-in-email = { $own ->
 choice-preview-sign-in-id-number = { $patrons ->
     [one] Um leitor tem CPF no cadastro e poderia entrar com ele.
    *[other] { $patrons } leitores têm CPF no cadastro e poderiam entrar com ele.
+}
+choice-preview-cards-without-code = { $patrons ->
+    [0] O código serve para o número de cartão de todos os leitores ({ $all }).
+    [one] O código não serve para o número de cartão de um leitor, de { $all }. Ele veria o número sem o código.
+   *[other] O código não serve para o número de cartão de { $patrons } leitores, de { $all }. Eles veriam o número sem o código.
 }
 choice-preview-catalog-closes = { $patrons ->
     [one] Um leitor tem senha e continuaria a ver o catálogo depois de entrar.
@@ -6360,6 +6386,13 @@ opac-renew-too-late = O prazo para renovar este empréstimo acabou; devolva-o ou
 opac-renew-no-due-date = A biblioteca não tem dia aberto para a nova devolução; pergunte no balcão.
 opac-renew-restricted = Enquanto houver restrição, a renovação é feita no balcão da biblioteca.
 opac-renew-only-desk = Esta biblioteca renova empréstimos só no balcão.
+opac-savings = Os livros e outros exemplares que você pegou aqui teriam custado { $amount }.
+opac-card-title = Meu cartão da biblioteca
+opac-card-code = Código do cartão número { $number }
+opac-card-name = Nome
+opac-card-hint = Mostre esta página no balcão. Aumente o brilho da tela se o leitor de código não conseguir ler.
+opac-card-no-code = Este número de cartão não tem código para ler. Mostre o número no balcão.
+opac-card-ended = Sua inscrição terminou em { $date }. Fale com a biblioteca para renovar.
 opac-renew-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca para voltar a renovar por aqui.
 opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
