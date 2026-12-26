@@ -1,3 +1,5 @@
+-- Undo migration 424 (whether the OPAC lists a visitor's searches, whose column goes with
+-- `catalog_settings` below).
 -- Undo migration 423 (the branch a renewal is counted for).
 ALTER TABLE loan_renewals DROP COLUMN counted_id;
 ALTER TABLE circulation_settings DROP COLUMN api_renewals_for;

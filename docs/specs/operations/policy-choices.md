@@ -484,6 +484,10 @@
     report a problem in a page of the OPAC
     ([page problems](../opac/page-problems.md), item 1), from Koha's
     `OPACReportProblem`, nobody by default.
+    Its ninth is `catalog.portal.own_searches` (item `W4-12`): whether a
+    visitor finds again in the OPAC what they searched for in the visit
+    ([own searches](../opac/own-searches.md), item 1), from Koha's
+    `EnableOpacSearchHistory`, on by default.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is

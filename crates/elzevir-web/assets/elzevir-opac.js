@@ -535,3 +535,105 @@ function bindResultsWalk() {
 }
 bindResultsWalk();
 document.addEventListener("elzevir:navigate", bindResultsWalk);
+
+// A visitor's own searches (own-searches.md). They stay in this tab (`sessionStorage`) and
+// are never sent: the library does not learn what anybody searched for.
+const SEARCHES = "elzevir-searches";
+const MOST_SEARCHES = 50;
+const otherTabs = "BroadcastChannel" in window ? new BroadcastChannel(SEARCHES) : null;
+
+// Only addresses of a search of this OPAC, whatever the storage holds.
+function readSearches() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(SEARCHES));
+    return Array.isArray(kept)
+      ? kept.filter((search) => typeof search?.address === "string" && search.address.startsWith("/search?"))
+      : [];
+  } catch { return []; }
+}
+
+function keepSearches(searches) {
+  try {
+    if (searches.length) sessionStorage.setItem(SEARCHES, JSON.stringify(searches));
+    else sessionStorage.removeItem(SEARCHES);
+  } catch { /* Without storage there is no list. */ }
+}
+
+function forgetVisit() {
+  keepSearches([]);
+  try { sessionStorage.removeItem(WALK); } catch { /* Nothing was kept either. */ }
+  // Neither is the search still on this page kept again.
+  delete document.getElementById("results")?.dataset.ownSearch;
+  bindOwnSearches();
+}
+
+// The search on the page goes to the top of the list, once whatever its pages.
+function keepOwnSearch() {
+  const { ownSearch: said, ownAddress: address, ownFound: found } = document.getElementById("results")?.dataset ?? {};
+  if (!said || !address) return;
+  const others = readSearches().filter((search) => search.address !== address);
+  keepSearches([{ said, address, found }, ...others].slice(0, MOST_SEARCHES));
+}
+
+function drawOwnSearches(root) {
+  const searches = readSearches();
+  const list = root.querySelector("ol");
+  list.replaceChildren(...searches.map((search) => {
+    const line = root.querySelector("template").content.firstElementChild.cloneNode(true);
+    const link = line.querySelector("a");
+    link.href = search.address;
+    link.textContent = search.said;
+    line.querySelector("[data-found]").textContent = search.found ?? "";
+    const forget = line.querySelector("[data-forget]");
+    forget.setAttribute("aria-label", forget.dataset.forget.replace("{search}", search.said));
+    forget.dataset.forget = search.address;
+    return line;
+  }));
+  list.hidden = searches.length === 0;
+  root.querySelector("[data-forget-all]").hidden = searches.length === 0;
+  root.querySelector("[data-own-searches-none]").hidden = searches.length > 0;
+}
+
+function bindOwnSearches() {
+  "use strict";
+  const link = document.querySelector("a[data-own-searches]");
+  // The staff pages have no such link and say nothing about the choice.
+  if (!link) {
+    if (document.getElementById("opac-bar")) keepSearches([]);
+    return;
+  }
+  keepOwnSearch();
+  link.hidden = readSearches().length === 0;
+  const root = document.querySelector("[data-own-searches-list]");
+  if (root) drawOwnSearches(root);
+}
+bindOwnSearches();
+document.addEventListener("elzevir:navigate", bindOwnSearches);
+document.addEventListener("htmx:afterSettle", bindOwnSearches);
+// A page brought back by the Back button shows the list as it is now.
+window.addEventListener("pageshow", (event) => { if (event.persisted) bindOwnSearches(); });
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-forget], [data-forget-all]") : null;
+  const root = button?.closest("[data-own-searches-list]");
+  if (!root) return;
+  if ("forgetAll" in button.dataset) {
+    keepSearches([]);
+  } else {
+    keepSearches(readSearches().filter((search) => search.address !== button.dataset.forget));
+  }
+  const at = [...root.querySelectorAll("[data-forget]")].indexOf(button);
+  bindOwnSearches();
+  // The focus goes to the line that took the place, or to the text of the empty list.
+  const left = root.querySelectorAll("[data-forget]");
+  (left[Math.min(at, left.length - 1)] ?? root.querySelector("[data-own-searches-none]")).focus();
+});
+
+// Whoever signs in or out may be somebody else: the visit ends, in every tab.
+document.addEventListener("submit", (event) => {
+  const action = event.target instanceof HTMLFormElement ? event.target.getAttribute("action") : null;
+  if (action !== "/conta/entrar" && action !== "/conta/sair") return;
+  forgetVisit();
+  otherTabs?.postMessage("forget");
+}, true);
+otherTabs?.addEventListener("message", forgetVisit);

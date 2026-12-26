@@ -1646,6 +1646,9 @@ const MIGRATIONS: &[&str] = &[
     // 423: the branch a renewal is counted for (policy-choices.md, item 104), columns added by
     // `loan_renewals::add_counted_branch`.
     "",
+    // 424: whether the OPAC lists a visitor's searches (own-searches.md, item 1), a column
+    // that `catalog_settings::add_own_searches` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1997,6 +2000,8 @@ const CANCELLED_VERSION: i64 = 421;
 /// The migration that adds the computers of the library that read those pages.
 const LIBRARY_NETWORKS_VERSION: i64 = 422;
 
+/// The migration of the choice to list a visitor's searches (W4-12).
+const OWN_SEARCHES_VERSION: i64 = 424;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2473,6 +2478,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         ANY_EDITION_VERSION => {
             crate::circulation_columns::add_any_edition_column(connection)?;
         }
+        OWN_SEARCHES_VERSION => crate::catalog_settings::add_own_searches(connection)?,
         _ => {}
     }
     if version == CLOSED_CATALOG_VERSION {

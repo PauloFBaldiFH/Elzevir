@@ -2320,6 +2320,21 @@
       "consumers": ["opac"]
     },
     {
+      "key": "catalog.portal.own_searches",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["EnableOpacSearchHistory"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-own-searches",
+      "search_words": "choice-own-searches-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,
