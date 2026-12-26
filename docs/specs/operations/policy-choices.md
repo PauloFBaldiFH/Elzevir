@@ -1179,6 +1179,20 @@
     `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
     off), empty at first and with the module too. The switch from Koha saves it.
     Its effect is in [cash register](../circulation/cash-register.md), item 34.
+89. **The question of a title the patron already borrowed, in the group "Desk
+    blocks and exceptions"** (evolution roadmap item `W2-29`). Migration 400
+    adds `circulation.desk_blocks.ask_previous_loan` (Koha: `CheckPrevCheckout`,
+    `hardno`), empty at first: no, or yes of the patrons who keep a reading
+    history. It has no key in the file. The switch from Koha brings `hardyes`
+    and `softyes` as yes and `hardno` as no; `softno` stays in the report for
+    the library to choose. Its effect is in
+    [checkout](../circulation/checkout.md), items 23g to 23i, and it is a row of
+    the [block matrix](../circulation/desk-exceptions.md).
+90. **How far back that question looks, in the same group** (evolution roadmap
+    item `W2-29`). Migration 400 also adds
+    `circulation.desk_blocks.previous_loan_days` (Koha:
+    `CheckPrevCheckoutDelay`, 0), empty at first, with no key in the file; the
+    switch from Koha saves it. 0 looks at the whole history kept.
 
 ## 2. Koha origins
 

@@ -570,6 +570,37 @@
       "consumers": ["desk", "opac", "api", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.ask_previous_loan",
+      "type": "options",
+      "options": ["hardno", "hardyes"],
+      "koha_default": "hardno",
+      "exceptions": [],
+      "koha_origin": ["CheckPrevCheckout"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-ask-previous-loan",
+      "search_words": "choice-ask-previous-loan-search",
+      "permission": "money_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.desk_blocks.previous_loan_days",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["CheckPrevCheckoutDelay"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-previous-loan-days",
+      "search_words": "choice-previous-loan-days-search",
+      "permission": "money_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.restriction_blocks_renewing",
       "type": "boolean",
       "koha_default": false,

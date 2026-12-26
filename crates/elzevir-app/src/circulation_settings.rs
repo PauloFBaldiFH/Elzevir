@@ -32,6 +32,7 @@ use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::policy_consent::PolicyConsent;
+use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
@@ -805,6 +806,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LostItemCheckout => {
             named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
         }
+        ChoiceKey::AskPreviousLoan => {
+            named_by(policy.ask_previous_loan(), AskPreviousLoan::koha_name)
+        }
+        ChoiceKey::PreviousLoanDays => whole(policy.previous_loan_days()),
         ChoiceKey::YoungerThanAudience => {
             named_by(policy.younger_than_audience(), YoungerThanAudience::name)
         }

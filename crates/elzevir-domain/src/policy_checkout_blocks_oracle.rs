@@ -34,6 +34,7 @@ fn facts(reached: bool, item: ItemFacts) -> CheckoutFacts {
         held_for_another: None,
         title_on_loan: false,
         younger_than: None,
+        previous_loan: None,
     }
 }
 

@@ -1069,14 +1069,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "hardno",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CheckPrevCheckoutDelay",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ChildNeedsGuarantor",

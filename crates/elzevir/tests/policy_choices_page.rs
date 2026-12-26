@@ -977,7 +977,8 @@ fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
         &matrix,
         &[
             "<h1>Block matrix of the desk</h1>",
-            "17 situations in this matrix",
+            "18 situations in this matrix",
+            "<th scope=\"row\">Lending a title the patron already borrowed</th>\n    <td>Allows</td>\n    <td>Allows · Asks to confirm</td>",
             "<th scope=\"row\">Lending a title for older people to a younger patron</th>\n    <td>Allows</td>\n    <td>Allows · Asks to confirm · Blocks</td>",
             "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
             "<td>Asks to confirm</td>",

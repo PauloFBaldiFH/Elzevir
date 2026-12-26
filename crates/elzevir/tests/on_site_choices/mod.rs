@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The choices about on-site loans and the audience's age at the desk
-//! (docs/specs/circulation/checkout.md, items 4 and 23 to 23f).
+//! The choices about on-site loans, the audience's age and a title had before, at the desk
+//! (docs/specs/circulation/checkout.md, items 4 and 23 to 23i).
 
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
@@ -167,4 +167,45 @@ fn a_younger_patron_is_asked_about_or_refused_with_the_age() {
             "{answer} {operation}: {page}"
         );
     }
+}
+
+#[test]
+fn a_title_had_before_is_said_only_of_who_keeps_a_reading_history() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = reading_room(data.path(), &[]);
+    choose(
+        data.path(),
+        ChoiceKey::AskPreviousLoan,
+        ChoiceValue::Option(OptionName("hardyes")),
+    );
+    let sql = |sql: &str| {
+        rusqlite::Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .execute_batch(sql)
+            .unwrap();
+    };
+    sql(
+        "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
+                                     returned_at, return_branch_id)
+         SELECT i.id, p.id, i.holding_branch, '2024-03-01T10:00:00-03:00[America/Sao_Paulo]',
+                '2024-03-08T23:59:00-03:00[America/Sao_Paulo]', 0,
+                '2024-03-05T10:00:00-03:00[America/Sao_Paulo]', i.holding_branch
+         FROM items i, patrons p WHERE i.barcode = '0001'",
+    );
+    sql("UPDATE patrons SET reading_history = 1");
+    let (_server, address) = start(data.path());
+    let staff = sign_in(address, "cir");
+    let asked = lend(address, &staff, ana, "");
+    assert!(
+        asked.contains("The patron has borrowed this title before.")
+            && !asked.contains("Lent until")
+            && !asked.contains("2024"),
+        "{asked}"
+    );
+    sql("UPDATE patrons SET reading_history = 0");
+    let lent = lend(address, &staff, ana, "");
+    assert!(
+        lent.contains("Lent until") && !lent.contains("borrowed this title before"),
+        "{lent}"
+    );
 }
