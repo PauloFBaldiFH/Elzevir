@@ -11,7 +11,7 @@ use elzevir_domain::catalog::{InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
 use crate::field_search::FieldQuery;
-use crate::listing::{self, CatalogListing, FamilyHead, FamilyRow};
+use crate::listing::{self, CatalogListing, FamilyHead, FamilyRow, PublicationNumber};
 use crate::opac_rules::OpacSight;
 use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use crate::search::{
@@ -318,6 +318,34 @@ where
     found.total = results.total;
     found.has_next = offset.saturating_add(PAGE_SIZE) < results.total && page < MAX_PAGE;
     Ok(found)
+}
+
+/// The record that `typed` alone leads to: the only one `found`, when `typed` is an ISBN or an
+/// ISSN and the record has that number (docs/specs/opac/search-and-record.md, item 1a). The
+/// record is read to be sure: `1999-2003` may be an ISSN, and a word of a note may be too.
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn record_of_number<C: CatalogReader + ?Sized>(
+    catalog: &C,
+    found: &ResultsPage,
+    typed: &str,
+) -> Result<Option<InstanceId>, OpacError> {
+    let ([row], 1, 1) = (found.rows.as_slice(), found.total, found.page) else {
+        return Ok(None);
+    };
+    let Some(number) = PublicationNumber::read(typed) else {
+        return Ok(None);
+    };
+    let record = row.hit.instance;
+    let has_it = catalog.instance(record)?.is_some_and(|instance| {
+        instance
+            .identifiers
+            .iter()
+            .any(|(kind, value)| number.is(*kind, value))
+    });
+    Ok(has_it.then_some(record))
 }
 
 /// The filters of the Repository scope: published deposits, with the listing's and the
