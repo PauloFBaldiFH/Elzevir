@@ -4,6 +4,8 @@
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_data::RuleKind;
+use elzevir_data::library_profile::LibraryProfile;
 use elzevir_domain::starting_rules::StartingRules;
 use elzevir_panel::Messages;
 use std::io::{self, BufRead, IsTerminal, Write};
@@ -32,8 +34,8 @@ pub(crate) struct InitArgs {
     insecure_cookies: Option<bool>,
     #[arg(long, value_parser = ["en", "pt-BR"])]
     lang: Option<String>,
-    #[arg(long, value_enum)]
-    profile: Option<Profile>,
+    #[arg(long, value_parser = profile_parser())]
+    profile: Option<LibraryProfile>,
     /// Read a password line from redirected stdin instead of prompting.
     #[arg(long, requires = "name")]
     password_stdin: bool,
@@ -42,34 +44,44 @@ pub(crate) struct InitArgs {
     check_port: bool,
 }
 
-#[derive(Clone, Copy, clap::ValueEnum)]
-enum Profile {
-    Public,
-    School,
-    University,
+/// Reads `--profile` by the key the registry gives each profile, so that a new one is taken
+/// here without another list (docs/specs/operations/library-profiles.md, item 3).
+fn profile_parser() -> impl clap::builder::TypedValueParser<Value = LibraryProfile> {
+    use clap::builder::TypedValueParser as _;
+    clap::builder::PossibleValuesParser::new(LibraryProfile::ALL.map(|p| p.info().key))
+        .try_map(|key| LibraryProfile::from_key(&key).ok_or("unknown profile"))
 }
 
-/// The rule a new library starts with, with or without a profile
+/// The rule a new library starts with, in the numbers the setup shows
 /// (docs/specs/circulation/rules.md, items 20 to 24).
-const fn starting_rules(profile: Option<Profile>) -> StartingRules {
-    match profile {
-        Some(Profile::School) => StartingRules::SCHOOL,
-        None | Some(Profile::Public | Profile::University) => StartingRules::GENERAL,
+fn setup_rule(profile: Option<LibraryProfile>) -> elzevir_panel::SetupLoanRule {
+    let rules = StartingRules::of(profile);
+    elzevir_panel::SetupLoanRule {
+        loans: rules.number(RuleKind::Maxissueqty),
+        days: rules.number(RuleKind::Issuelength),
+        renewals: rules.number(RuleKind::Renewalsallowed),
+        holds: rules.number(RuleKind::Reservesallowed),
     }
 }
 
-const fn setup_rule(profile: Option<Profile>) -> elzevir_panel::SetupLoanRule {
-    let StartingRules {
-        loans,
-        days,
-        renewals,
-        holds,
-    } = starting_rules(profile);
-    elzevir_panel::SetupLoanRule {
-        loans,
-        days,
-        renewals,
-        holds,
+/// A profile as the setup screens name it.
+const fn on_screen(profile: LibraryProfile) -> elzevir_panel::SetupProfile {
+    match profile {
+        LibraryProfile::Public => elzevir_panel::SetupProfile::Public,
+        LibraryProfile::School => elzevir_panel::SetupProfile::School,
+        LibraryProfile::University => elzevir_panel::SetupProfile::University,
+        LibraryProfile::Specialized => elzevir_panel::SetupProfile::Specialized,
+    }
+}
+
+/// The profile chosen on the setup screens; `None` for an empty library.
+const fn from_screen(profile: elzevir_panel::SetupProfile) -> Option<LibraryProfile> {
+    match profile {
+        elzevir_panel::SetupProfile::Empty => None,
+        elzevir_panel::SetupProfile::Public => Some(LibraryProfile::Public),
+        elzevir_panel::SetupProfile::School => Some(LibraryProfile::School),
+        elzevir_panel::SetupProfile::University => Some(LibraryProfile::University),
+        elzevir_panel::SetupProfile::Specialized => Some(LibraryProfile::Specialized),
     }
 }
 
@@ -91,18 +103,9 @@ impl InitArgs {
             config: paths.config,
             directory: paths.data_dir,
             listen: self.listen,
-            loan_rules: [
-                None,
-                Some(Profile::Public),
-                Some(Profile::School),
-                Some(Profile::University),
-            ]
-            .map(setup_rule),
-            fixed_profile: self.profile.map(|p| match p {
-                Profile::Public => elzevir_panel::SetupProfile::Public,
-                Profile::School => elzevir_panel::SetupProfile::School,
-                Profile::University => elzevir_panel::SetupProfile::University,
-            }),
+            loan_rules: elzevir_panel::SetupProfile::ALL
+                .map(|profile| setup_rule(from_screen(profile))),
+            fixed_profile: self.profile.map(on_screen),
         };
         elzevir_panel::setup_at(language, &self.login, ascii, Some(destination))
             .map_err(|e| e.to_string())
@@ -310,7 +313,15 @@ fn initial_choices(
     args: &InitArgs,
     messages: &Messages,
     selected: Option<elzevir_panel::Setup>,
-) -> Result<(String, String, zeroize::Zeroizing<String>, Option<Profile>), String> {
+) -> Result<
+    (
+        String,
+        String,
+        zeroize::Zeroizing<String>,
+        Option<LibraryProfile>,
+    ),
+    String,
+> {
     if let Some(name) = &args.name {
         // Reject invalid explicit names before reading a secret.
         crate::server_config::validate_name(name).map_err(|error| error.to_string())?;
@@ -322,12 +333,7 @@ fn initial_choices(
         return Err("use --name for noninteractive initialization".into());
     }
     let selected = selected.ok_or_else(|| messages.get("setup-cancelled"))?;
-    let profile = match selected.profile {
-        elzevir_panel::SetupProfile::Empty => None,
-        elzevir_panel::SetupProfile::Public => Some(Profile::Public),
-        elzevir_panel::SetupProfile::School => Some(Profile::School),
-        elzevir_panel::SetupProfile::University => Some(Profile::University),
-    };
+    let profile = from_screen(selected.profile);
     Ok((
         selected.name,
         selected.login,
@@ -342,7 +348,7 @@ fn finish(
     source: &str,
     login: &str,
     hash: String,
-    profile: Option<Profile>,
+    profile: Option<LibraryProfile>,
     messages: &Messages,
 ) -> Result<(), String> {
     match populate(
@@ -485,7 +491,7 @@ fn populate(
     source: &str,
     login: &str,
     hash: String,
-    profile: Option<Profile>,
+    profile: Option<LibraryProfile>,
     messages: &Messages,
 ) -> Result<(), String> {
     // On errors, DataDir drops the store before releasing the single-writer lock.
@@ -493,7 +499,7 @@ fn populate(
     write_administrator(&data.store, login, hash)?;
     data.store
         .submit(WriteCommand::Circulation(CirculationCommand::starting(
-            &starting_rules(profile),
+            StartingRules::of(profile),
         )))
         .map_err(|error| error.to_string())?
         .wait()
@@ -501,9 +507,10 @@ fn populate(
     if let Some(profile) = profile {
         use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
         let key = match profile {
-            Profile::Public => "setup-public",
-            Profile::School => "setup-school",
-            Profile::University => "setup-university",
+            LibraryProfile::Public => "setup-public",
+            LibraryProfile::School => "setup-school",
+            LibraryProfile::University => "setup-university",
+            LibraryProfile::Specialized => "setup-specialized",
         };
         for command in [
             CatalogCommand::CreateBranch {

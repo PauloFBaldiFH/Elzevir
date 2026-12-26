@@ -243,7 +243,7 @@ fn starting_rules_reach_only_a_new_library_and_leave_with_the_koha_migration() {
     use elzevir_app::patrons::{PatronCommand, PatronOutput};
     use elzevir_domain::starting_rules::StartingRules;
     let start = |store: &ElzevirStore| {
-        let command = CirculationCommand::starting(&StartingRules::GENERAL);
+        let command = CirculationCommand::starting(StartingRules::of(None));
         match store
             .submit(WriteCommand::Circulation(command))
             .unwrap()
