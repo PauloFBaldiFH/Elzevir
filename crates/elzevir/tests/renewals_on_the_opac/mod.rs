@@ -181,6 +181,19 @@ fn an_expired_patron_renews_alone_only_where_the_library_lets_them() {
                 posted.contains("location: /conta?renovado=0001"),
                 "{posted}"
             );
+            // Each says where it was asked, which decides the branch it is counted for.
+            let asked: Vec<bool> = rusqlite::Connection::open(data.path().join("elzevir.db"))
+                .unwrap()
+                .prepare(
+                    "SELECT coalesce(json_extract(command, '$.Circulation.Renew.through_api'), 0)
+                     FROM audit_log WHERE kind = 'circ.renew' ORDER BY seq",
+                )
+                .unwrap()
+                .query_map([], |row| row.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            assert_eq!(asked, [true, false]);
         }
     }
 }

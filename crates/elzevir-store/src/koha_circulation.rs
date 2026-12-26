@@ -212,7 +212,8 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
         ],
     )?;
     if let Some(renewed_at) = &loan.renewed_at {
-        let made = (connection.last_insert_rowid(), item, branch);
+        let counted = crate::loan_renewals::Counted::at(elzevir_domain::catalog::BranchId(branch));
+        let made = (connection.last_insert_rowid(), item, counted);
         crate::loan_renewals::note(connection, made, renewed_at, RenewalChannel::Imported)?;
     }
     crate::returns::note_checkout(connection, patron, &loan.issued_at)?;

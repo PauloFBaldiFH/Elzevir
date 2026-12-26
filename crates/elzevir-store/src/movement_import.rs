@@ -338,7 +338,10 @@ pub(crate) fn apply(
         let due = native(&r.due);
         let renewed = |loan: i64| {
             r.renewed.as_ref().map_or(Ok(()), |at| {
-                let made = (loan, t.item, plan.branch);
+                let counted = crate::loan_renewals::Counted::at(elzevir_domain::catalog::BranchId(
+                    plan.branch,
+                ));
+                let made = (loan, t.item, counted);
                 crate::loan_renewals::note(c, made, &native(at), RenewalChannel::Imported)
                     .map_err(StoreError::from)
             })

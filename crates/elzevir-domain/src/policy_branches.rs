@@ -3,7 +3,7 @@
 
 use super::{CirculationPolicy, Resolved};
 use crate::catalog::BranchId;
-use crate::rule_branch::{HoldRules, LoanRules, Places, ReturnAt, ReturnRules};
+use crate::rule_branch::{HoldRules, LoanRules, Places, RenewalCounted, ReturnAt, ReturnRules};
 
 impl CirculationPolicy {
     /// Whose rules decide a loan (Koha: `CircControl`, the Item's branch).
@@ -56,5 +56,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn loss_branch(&self, at: &Places) -> Option<BranchId> {
         self.loss_rules_of.value.of_loss(self.item_branch.value, at)
+    }
+
+    /// The branch a renewal in the OPAC is counted for (Koha: `OpacRenewalBranch`, the one
+    /// that lent the Item).
+    #[must_use]
+    pub const fn opac_renewals_for(&self) -> Resolved<RenewalCounted> {
+        self.opac_renewals_for
+    }
+
+    /// The branch a renewal through the API is counted for (Koha: `RESTAPIRenewalBranch`, the
+    /// one of the account that asks).
+    #[must_use]
+    pub const fn api_renewals_for(&self) -> Resolved<RenewalCounted> {
+        self.api_renewals_for
     }
 }

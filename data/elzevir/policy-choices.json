@@ -3163,6 +3163,38 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.branches.opac_renewals_for",
+      "type": "options",
+      "options": ["checkoutbranch", "itemhomebranch", "patronhomebranch", "opacrenew"],
+      "koha_default": "checkoutbranch",
+      "exceptions": [],
+      "koha_origin": ["OpacRenewalBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-opac-renewals-for",
+      "search_words": "choice-opac-renewals-for-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "circulation.branches.api_renewals_for",
+      "type": "options",
+      "options": ["apiuserbranch", "checkoutbranch", "itemhomebranch", "patronhomebranch", "apirenew"],
+      "koha_default": "apiuserbranch",
+      "exceptions": [],
+      "koha_origin": ["RESTAPIRenewalBranch"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-api-renewals-for",
+      "search_words": "choice-api-renewals-for-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["api"]
     }
   ]
 }

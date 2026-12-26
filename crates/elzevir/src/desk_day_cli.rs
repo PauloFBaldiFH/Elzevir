@@ -435,6 +435,7 @@ fn renew(store: &ElzevirStore, itemnumber: u64, at: Zoned) -> Replayed {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         }),
     )?;
     let answer = match done {

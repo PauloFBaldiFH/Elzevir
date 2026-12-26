@@ -170,6 +170,7 @@ fn renew(library: &Library, barcode: &str, by_patron: bool) -> Renewed {
         by_patron: by_patron.then_some(library.patron),
         as_shown: None,
         self_check: false,
+        through_api: false,
     };
     let done = submit(
         &library.store,

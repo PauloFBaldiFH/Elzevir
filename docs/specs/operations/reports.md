@@ -890,7 +890,7 @@ A report in SQL asks whoever runs it, with the same fields, the same refusals, a
 
 > Status: `RS4-06`. Basis: [renewal](../circulation/renewal.md), item 6c; [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2.
 
-1. **One row for each thing the desk did**: a checkout, a return, a renewal, or an in-house use. A loan that came back is two movements, one on the day it was lent and one on the day it returned, each at the branch where it happened. So one report can put checkouts and returns side by side by day, hour, or branch, which the loans alone cannot, since a loan has one row.
+1. **One row for each thing the desk did**: a checkout, a return, a renewal, or an in-house use. A loan that came back is two movements, one on the day it was lent and one on the day it returned, each at the branch where it happened. A renewal the patron makes is at the branch the network counts it for, or at none ([which branch supplies the rule](../circulation/branch-rules.md), item 10); one at none is read with those of the branch that lent the Item. So one report can put checkouts and returns side by side by day, hour, or branch, which the loans alone cannot, since a loan has one row.
 2. **Fields.**
 
    | Field | What it holds |

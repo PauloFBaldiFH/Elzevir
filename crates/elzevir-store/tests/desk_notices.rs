@@ -352,6 +352,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         })),
     );
     assert!(renewed.is_ok(), "{renewed:?}");

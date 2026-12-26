@@ -59,6 +59,7 @@ impl Library {
             by_patron,
             as_shown: None,
             self_check: false,
+            through_api: false,
         }))
         .is_ok()
     }

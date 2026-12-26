@@ -1419,6 +1419,17 @@ fn choice_value(
         )
         .map(|value| ChoiceValue::Option(OptionName(value.name())));
     }
+    if choice == ChoiceKey::OpacRenewalsFor || choice == ChoiceKey::ApiRenewalsFor {
+        use elzevir_domain::rule_branch::RenewalCounted;
+        // Koha has two names for no branch, which are one here.
+        let counted = RenewalCounted::from_koha(values.get(name))?;
+        let named = if choice == ChoiceKey::OpacRenewalsFor {
+            counted.koha_opac_name()
+        } else {
+            counted.koha_api_name()
+        };
+        return koha_choice_value(choice, named);
+    }
     koha_choice_value(choice, values.get(name))
 }
 
@@ -1763,6 +1774,7 @@ fn string(text: &str) -> String {
 mod tests {
     use super::*;
 
+    mod branches;
     mod portal;
 
     #[test]

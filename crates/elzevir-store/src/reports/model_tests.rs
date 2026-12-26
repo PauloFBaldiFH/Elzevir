@@ -35,6 +35,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "the number of its row, which nothing else shows",
     ),
     (
+        "loan_renewals",
+        "branch_id",
+        "whose reports have it: the branch it counts for, or the one that lent the Item",
+    ),
+    (
         "local_uses",
         "id",
         "the number of its row, which nothing else shows",

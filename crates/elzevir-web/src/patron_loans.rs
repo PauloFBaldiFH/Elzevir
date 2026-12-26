@@ -107,6 +107,7 @@ fn renew_each(
             by_patron: None,
             as_shown: None,
             self_check: false,
+            through_api: false,
         };
         (loan.title, request)
     });

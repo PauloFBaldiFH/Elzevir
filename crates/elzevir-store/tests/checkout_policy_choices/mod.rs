@@ -61,6 +61,7 @@ mod rental_fees;
 mod rule_branches;
 mod rule_branches_of_holds;
 mod rule_branches_of_losses;
+mod rule_branches_of_renewals;
 mod rule_branches_of_returns;
 mod several_copies;
 mod shelf_pickup;

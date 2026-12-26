@@ -120,6 +120,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ReturnRulesOf => "return_rules_of",
         ChoiceKey::LossRulesOf => "loss_rules_of",
         ChoiceKey::RefundRulesOf => "refund_rules_of",
+        ChoiceKey::OpacRenewalsFor => "opac_renewals_for",
+        ChoiceKey::ApiRenewalsFor => "api_renewals_for",
         ChoiceKey::ReturnAt => "return_at",
         ChoiceKey::SendBackAtOnce => "send_back_at_once",
         ChoiceKey::PatronsChoosePickup => "patrons_choose_pickup",

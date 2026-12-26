@@ -3841,7 +3841,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "checkoutbranch",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacResetPassword",
@@ -4422,7 +4422,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "apiuserbranch",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RESTBasicAuth",

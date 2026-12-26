@@ -128,10 +128,9 @@ pub enum ReturnAt {
 
 /// The branch a renewal without a desk is counted for (Koha: `OpacRenewalBranch` and
 /// `RESTAPIRenewalBranch`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenewalCounted {
     /// None: only the channel is known.
-    #[default]
     Channel,
     /// The one the Item belongs to.
     ItemHome,
@@ -339,6 +338,45 @@ impl ReturnAt {
 }
 
 impl RenewalCounted {
+    /// Koha's value of `OpacRenewalBranch`.
+    #[must_use]
+    pub const fn koha_opac_name(self) -> &'static str {
+        match self {
+            Self::Channel => "opacrenew",
+            other => other.koha_api_name(),
+        }
+    }
+
+    /// Koha's value of `RESTAPIRenewalBranch`.
+    #[must_use]
+    pub const fn koha_api_name(self) -> &'static str {
+        match self {
+            Self::Channel => "apirenew",
+            Self::ItemHome => "itemhomebranch",
+            Self::Patron => "patronhomebranch",
+            Self::Loan => "checkoutbranch",
+            Self::Account => "apiuserbranch",
+        }
+    }
+
+    /// The value of either preference that Koha names `name`. Its `none` leaves the branch
+    /// empty where the other names of no branch write the channel, which Elzevir always keeps.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        if matches!(name, "opacrenew" | "none") {
+            return Some(Self::Channel);
+        }
+        [
+            Self::Channel,
+            Self::ItemHome,
+            Self::Patron,
+            Self::Loan,
+            Self::Account,
+        ]
+        .into_iter()
+        .find(|value| value.koha_api_name() == name)
+    }
+
     /// The branch a renewal is counted for: `lent_at` lent the Item and `account` is the
     /// branch of the account that asks.
     ///

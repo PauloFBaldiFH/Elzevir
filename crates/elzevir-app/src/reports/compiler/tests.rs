@@ -267,7 +267,7 @@ proptest! {
             }
             // The last table of the loans and of the movements, before the alias they have.
             let loans = ("FROM returned_loans", &["branch_id", "return_branch_id"][..]);
-            let movements = ("FROM local_uses", &["branch_id"][..]);
+            let movements = ("FROM local_uses", &["of_branch"][..]);
             for (last, columns) in [loans, movements] {
                 for rows in sql.split(last).skip(1) {
                     // Counted under an alias of its own, it says how often an Item was lent,

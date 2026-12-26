@@ -1643,6 +1643,9 @@ const MIGRATIONS: &[&str] = &[
     // 422: the computers of the library that read them without signing in (item 9 of the
     // same), a column added by `circulation_columns::add_library_networks_column`.
     "",
+    // 423: the branch a renewal is counted for (policy-choices.md, item 104), columns added by
+    // `loan_renewals::add_counted_branch`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1795,6 +1798,8 @@ const HOLD_BRANCH_VERSION: i64 = 409;
 const RETURN_BRANCH_VERSION: i64 = 414;
 /// The migration of whose rules charge a lost Item and give the charge back (R-03).
 const LOSS_BRANCH_VERSION: i64 = 420;
+/// The migration of the branch a renewal is counted for (R-03).
+const RENEWAL_BRANCH_VERSION: i64 = 423;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2448,6 +2453,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
             crate::circulation_columns::add_return_branch_columns(connection)?;
         }
         LOSS_BRANCH_VERSION => crate::circulation_columns::add_loss_branch_columns(connection)?,
+        RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
