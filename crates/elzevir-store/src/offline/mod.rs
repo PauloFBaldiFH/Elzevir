@@ -512,6 +512,7 @@ fn pay(
         method: None,
         send: None,
         register: None,
+        terminal: None,
     };
     let required = policy.require_payment_method();
     let not_required = Resolved {

@@ -73,6 +73,8 @@ pub const SUPPORTED_MESSAGES: &str = "BX";
 pub const FEE_LIMIT: &str = "CC";
 /// `CD`: a hold not yet available.
 pub const UNAVAILABLE_HOLD_ITEMS: &str = "CD";
+/// `CG`: the number of a charge.
+pub const FEE_ID: &str = "CG";
 /// `CF`: the length of the item's hold queue.
 pub const HOLD_QUEUE_LENGTH: &str = "CF";
 /// `CH`: the item's properties.

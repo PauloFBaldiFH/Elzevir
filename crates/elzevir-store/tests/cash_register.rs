@@ -8,8 +8,8 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, ManualEntry, PayRefusal, PaymentRequest, ReduceCharge, SendId, VoidRefusal,
-    VoidRequest,
+    AccountLineId, AtTerminal, ManualEntry, PayRefusal, PaymentRequest, ReduceCharge, SendId,
+    VoidRefusal, VoidRequest,
 };
 use elzevir_app::cash::{
     CashCommand, CashDesk, CashError, CashOutput, CashRefusal, CashRegister, CashRegisterId,
@@ -351,6 +351,7 @@ impl Library {
             method,
             register: Some(self.register),
             send: None,
+            terminal: None,
         }
     }
 
@@ -827,6 +828,17 @@ fn money_in_cash_needs_a_register_and_the_library_may_ask_it_of_every_payment() 
         let line = library.pay(nowhere(passes)).unwrap();
         assert_eq!(library.place(line), None);
     }
+    // A self-check terminal says no register (item 46).
+    let at_terminal = |paid_by: &str| PaymentRequest {
+        terminal: Some(AtTerminal {
+            paid_by: paid_by.to_owned(),
+            keeps_excess: true,
+        }),
+        ..nowhere(None)
+    };
+    assert_eq!(refused(at_terminal("00")), NoCashSession::NoRegister);
+    let line = library.pay(at_terminal("02")).unwrap();
+    assert_eq!(library.place(line), None);
 
     library.choose(ChoiceKey::RequireCashSession, ChoiceValue::Boolean(true));
     let required = NoCashSession::Required(Source::Institution { row_version: 2 });

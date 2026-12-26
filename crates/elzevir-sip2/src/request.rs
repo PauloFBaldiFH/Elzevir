@@ -5,9 +5,9 @@
 
 use crate::channel::Version;
 use crate::codes::{
-    CANCEL, CURRENT_LOCATION, END_ITEM, FEE_ACKNOWLEDGED, INSTITUTION_ID, ITEM_ID, ITEM_PROPERTIES,
-    LOCATION_CODE, LOGIN_PASSWORD, LOGIN_USER, PATRON_ID, PATRON_PASSWORD, START_ITEM,
-    TERMINAL_PASSWORD, TITLE_ID,
+    CANCEL, CURRENT_LOCATION, END_ITEM, FEE_ACKNOWLEDGED, FEE_AMOUNT, FEE_ID, INSTITUTION_ID,
+    ITEM_ID, ITEM_PROPERTIES, LOCATION_CODE, LOGIN_PASSWORD, LOGIN_USER, PATRON_ID,
+    PATRON_PASSWORD, START_ITEM, TERMINAL_PASSWORD, TITLE_ID, TRANSACTION_ID,
 };
 
 /// A message a terminal sent, read.
@@ -33,6 +33,8 @@ pub enum Request {
     Renew(Renew),
     /// `65`.
     RenewAll(RenewAll),
+    /// `37`.
+    FeePaid(FeePaid),
     /// `35`.
     EndPatronSession(EndPatronSession),
 }
@@ -250,6 +252,33 @@ pub struct RenewAll {
     pub fee_acknowledged: Option<String>,
 }
 
+/// `37`: the patron paid at the terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FeePaid {
+    /// When they paid, by the terminal's clock.
+    pub date: String,
+    /// The kind of fee, two digits.
+    pub fee_type: String,
+    /// How they paid, two digits.
+    pub payment_type: String,
+    /// The currency, three letters.
+    pub currency: String,
+    /// `BV`.
+    pub amount: Option<String>,
+    /// `AO`.
+    pub institution: Option<String>,
+    /// `AA`.
+    pub patron: Option<String>,
+    /// `AC`.
+    pub terminal_password: Option<String>,
+    /// `AD`.
+    pub patron_password: Option<String>,
+    /// `CG`: the charge to pay first.
+    pub fee: Option<String>,
+    /// `BK`: the terminal's number for the payment.
+    pub transaction: Option<String>,
+}
+
 /// `35`: the patron is done.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndPatronSession {
@@ -291,6 +320,7 @@ impl Request {
             b"09" => checkin(body, v2),
             b"29" if v2 => renew(body),
             b"65" if v2 => renew_all(body),
+            b"37" if v2 => fee_paid(body),
             b"35" if v2 => end_patron_session(body),
             _ => return None,
         })
@@ -454,6 +484,32 @@ fn renew_all(body: &[u8]) -> Request {
     })
 }
 
+fn fee_paid(body: &[u8]) -> Request {
+    let codes = [
+        FEE_AMOUNT,
+        INSTITUTION_ID,
+        PATRON_ID,
+        TERMINAL_PASSWORD,
+        PATRON_PASSWORD,
+        FEE_ID,
+        TRANSACTION_ID,
+    ];
+    let mut parts = Parts::of(body, &[18, 2, 2, 3], &codes);
+    Request::FeePaid(FeePaid {
+        date: parts.fixed(),
+        fee_type: parts.fixed(),
+        payment_type: parts.fixed(),
+        currency: parts.fixed(),
+        amount: parts.take(FEE_AMOUNT),
+        institution: parts.take(INSTITUTION_ID),
+        patron: parts.take(PATRON_ID),
+        terminal_password: parts.take(TERMINAL_PASSWORD),
+        patron_password: parts.take(PATRON_PASSWORD),
+        fee: parts.take(FEE_ID),
+        transaction: parts.take(TRANSACTION_ID),
+    })
+}
+
 fn end_patron_session(body: &[u8]) -> Request {
     let mut parts = Parts::of(body, &[18], &PATRON_FIELDS);
     Request::EndPatronSession(EndPatronSession {
@@ -610,7 +666,25 @@ mod tests {
                 fee_acknowledged: Some("Y".to_owned()),
             }))
         );
-        for code in ["01", "15", "19", "25", "37", "xx"] {
+        let paid = b"3720240903    1344500100BRLBV2.50|AOCPL|AA1|CG7|BKT-1|";
+        assert_eq!(Request::parse(paid, Version::V1), None);
+        let Some(Request::FeePaid(paid)) = Request::parse(paid, Version::V2) else {
+            panic!("not a payment");
+        };
+        assert_eq!(
+            (
+                paid.fee_type.as_str(),
+                paid.payment_type.as_str(),
+                paid.currency.as_str()
+            ),
+            ("01", "00", "BRL")
+        );
+        assert_eq!(paid.amount.as_deref(), Some("2.50"));
+        assert_eq!(
+            (paid.fee.as_deref(), paid.transaction.as_deref()),
+            (Some("7"), Some("T-1"))
+        );
+        for code in ["01", "15", "19", "25", "xx"] {
             assert_eq!(Request::parse(code.as_bytes(), Version::V2), None);
         }
         assert_eq!(Request::parse(b"9", Version::V2), None);

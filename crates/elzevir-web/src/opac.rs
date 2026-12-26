@@ -175,14 +175,14 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
 pub(crate) struct SearchParams {
     pub(crate) q: String,
     pub(crate) page: usize,
-    scope: OpacScope,
+    pub(crate) scope: OpacScope,
     collection: Option<DigitalCollectionId>,
     /// The rows, read as outside the staff: a staff-only field is `any`
     /// (advanced-search.md, item 35).
     rows: Rows,
     /// The rows joined, unless they are the plain search box.
     advanced: Option<FieldQuery>,
-    filters: Vec<Filter>,
+    pub(crate) filters: Vec<Filter>,
     /// What the index is given: `filters`, with the published deposits in the Repository
     /// scope (deposit.md, stage 5, item 22).
     searched: Vec<Filter>,
@@ -198,7 +198,7 @@ pub(crate) struct SearchParams {
 impl SearchParams {
     /// The search of `pairs`; the Repository scope only when the institution has a
     /// `repository`.
-    fn from_pairs(pairs: &[(String, String)], repository: bool) -> Self {
+    pub(crate) fn from_pairs(pairs: &[(String, String)], repository: bool) -> Self {
         let last = |name: &str| {
             pairs
                 .iter()
@@ -360,7 +360,7 @@ impl SearchParams {
     }
 
     /// What the index is asked, as the OPAC's search asks it (item 35), for the counts.
-    fn query(&self) -> SearchQuery<'_> {
+    pub(crate) fn query(&self) -> SearchQuery<'_> {
         // The panel counts the whole catalog while browsing.
         if self.browse.is_some() {
             return SearchQuery::words("");
@@ -399,7 +399,7 @@ impl SearchParams {
     }
 
     /// The search as its chips and links carry it, in its scope.
-    fn asked(&self) -> facets::Asked<'_> {
+    pub(crate) fn asked(&self) -> facets::Asked<'_> {
         facets::Asked {
             path: match self.scope {
                 OpacScope::Catalog => facets::OPAC_SEARCH,

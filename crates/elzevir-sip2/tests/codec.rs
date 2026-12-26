@@ -81,7 +81,7 @@ fn a_login_moves_to_2_00_and_the_acs_status_lists_the_messages_answered() {
     ));
     assert_eq!(
         text(channel.reply(&acs_status())),
-        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|\r\n")
+        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYYYNNNYY|\r\n")
     );
 
     let mut old = Channel::new(Terminator::Cr);
@@ -126,7 +126,7 @@ fn error_detection_checks_the_sum_and_signs_each_response() {
         request(&mut channel, status.as_bytes()),
         Request::ScStatus(_)
     ));
-    let status_text = format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|");
+    let status_text = format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYYYNNNYY|");
     let signed = with_checksum(&format!("{status_text}AY4AZ"));
     assert_eq!(text(channel.reply(&acs_status())), format!("{signed}\r"));
     let again = with_checksum("97AY5AZ");
@@ -142,11 +142,11 @@ fn error_detection_checks_the_sum_and_signs_each_response() {
     );
     assert_eq!(
         reply(&mut channel, b"97"),
-        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|\r")
+        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYYYNNNYY|\r")
     );
     assert_eq!(
         reply(&mut channel, b"97"),
-        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|\r")
+        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYYYNNNYY|\r")
     );
 }
 

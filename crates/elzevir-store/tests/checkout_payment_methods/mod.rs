@@ -73,6 +73,7 @@ pub(super) fn received(
         method,
         send: None,
         register: None,
+        terminal: None,
     };
     match submit(
         &library.store,

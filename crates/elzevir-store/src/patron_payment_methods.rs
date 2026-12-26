@@ -36,6 +36,18 @@ pub(crate) fn add_column(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute_batch("ALTER TABLE account_lines ADD COLUMN payment_method TEXT")
 }
 
+/// Whether the method `name` is cash, whatever the case of its letters; `None` when the
+/// register has none of that name.
+pub(crate) fn cash_of(connection: &Connection, name: &str) -> rusqlite::Result<Option<bool>> {
+    connection
+        .query_row(
+            "SELECT is_cash FROM patron_payment_methods WHERE name = ?1 COLLATE NOCASE",
+            [name],
+            |row| row.get(0),
+        )
+        .optional()
+}
+
 /// Adds, renames or removes a method (item 50).
 pub(crate) fn change(
     connection: &Connection,

@@ -45,6 +45,8 @@ struct TerminalSection {
     unit: String,
     terminator: Option<String>,
     encoding: Option<String>,
+    overpayment: Option<bool>,
+    writeoff_type: Option<String>,
 }
 
 /// `[sip2]`, checked.
@@ -63,6 +65,8 @@ pub(crate) struct TerminalSettings {
     pub(crate) unit: String,
     pub(crate) terminator: Terminator,
     pub(crate) encoding: Encoding,
+    pub(crate) keeps_excess: bool,
+    pub(crate) writeoff_type: Option<String>,
 }
 
 impl Sip2Section {
@@ -112,11 +116,21 @@ impl Sip2Section {
                     terminal.login
                 ));
             }
+            if let Some(code) = &terminal.writeoff_type
+                && (code.len() != 2 || !code.bytes().all(|byte| byte.is_ascii_digit()))
+            {
+                return Err(format!(
+                    "terminals[{index}]: writeoff_type {code:?} has two digits"
+                ));
+            }
             terminals.push(TerminalSettings {
                 login: terminal.login.clone(),
                 unit: terminal.unit.trim().to_owned(),
                 terminator,
                 encoding,
+                // Koha takes the excess unless the account has `disallow_overpayment`.
+                keeps_excess: terminal.overpayment.unwrap_or(true),
+                writeoff_type: terminal.writeoff_type.clone(),
             });
         }
         Ok(Sip2Settings {
@@ -186,6 +200,8 @@ pub(crate) fn start(
             institution: branch.name.clone(),
             terminator: terminal.terminator,
             encoding: terminal.encoding,
+            keeps_excess: terminal.keeps_excess,
+            writeoff_type: terminal.writeoff_type.clone(),
         });
     }
     let instance = instance.to_owned();
@@ -338,7 +354,7 @@ mod tests {
             "listen = \"127.0.0.1:6001\"\n\
              [[terminals]]\nlogin = \"term1\"\nunit = \" Central \"\n\
              [[terminals]]\nlogin = \"term2\"\nunit = \"Anexo\"\nterminator = \"cr\"\n\
-             encoding = \"utf-8\"\n",
+             encoding = \"utf-8\"\noverpayment = false\nwriteoff_type = \"06\"\n",
         )
         .unwrap();
         assert_eq!(read.timeout, DEFAULT_TIMEOUT);
@@ -351,12 +367,16 @@ mod tests {
                     unit: "Central".to_owned(),
                     terminator: Terminator::CrLf,
                     encoding: Encoding::Latin1,
+                    keeps_excess: true,
+                    writeoff_type: None,
                 },
                 TerminalSettings {
                     login: "term2".to_owned(),
                     unit: "Anexo".to_owned(),
                     terminator: Terminator::Cr,
                     encoding: Encoding::Utf8,
+                    keeps_excess: false,
+                    writeoff_type: Some("06".to_owned()),
                 },
             ]
         );
@@ -386,6 +406,10 @@ mod tests {
             (
                 "listen = \"127.0.0.1:6001\"\n[[terminals]]\nlogin = \"t\"\nunit = \"C\"\n[[terminals]]\nlogin = \"t\"\nunit = \"D\"",
                 "repeated",
+            ),
+            (
+                "listen = \"127.0.0.1:6001\"\n[[terminals]]\nlogin = \"t\"\nunit = \"C\"\nwriteoff_type = \"6\"",
+                "two digits",
             ),
             (
                 "listen = \"127.0.0.1:6001\"\n[[terminals]]\nlogin = \" \"\nunit = \"C\"",
