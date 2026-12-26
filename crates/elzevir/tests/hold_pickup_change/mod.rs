@@ -14,6 +14,7 @@ use super::*;
 mod any_edition;
 mod loan_notes;
 mod next_shelf;
+mod own_searches;
 mod page_problems;
 mod policy_consent;
 mod popular_titles;

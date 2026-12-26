@@ -279,7 +279,7 @@ async fn read_page(
     let index = Arc::clone(&state.inner.opac.index);
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let worker_state = state.clone();
-    let sharing = state.inner.config.list_sharing.is_some();
+    let sharing = sharing_address(state).is_some();
     let read = tokio::task::spawn_blocking(move || {
         let shown = own_list(&*lists, &*index, &*catalog, (patron, id), sort, page)?;
         let beside = beside(&worker_state, shown.as_ref().map(|shown| &shown.page));
@@ -367,7 +367,7 @@ fn list_page(
         }),
         sharees: shared_with(state, &shown.sharees),
     });
-    let leave = state.inner.config.list_sharing.is_some() && shown.standing == ListStanding::Sharee;
+    let leave = sharing_address(state).is_some() && shown.standing == ListStanding::Sharee;
     let href = page_of(shown.page.id);
     let (previous, next) = page_links(&href, &shown.page);
     let rows: Vec<_> = shown
@@ -576,7 +576,7 @@ pub(crate) async fn change(
     let Some(asked) = asked(&pairs) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    if asked.shares() && state.inner.config.list_sharing.is_none() {
+    if asked.shares() && sharing_address(&state).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
     if matches!(asked, Asked::Invite) {
@@ -666,6 +666,14 @@ async fn apply(
     Ok(None)
 }
 
+/// The OPAC's address the invitation links point to, when patrons share their lists and the
+/// server knows it (item 21).
+pub(crate) fn sharing_address(state: &AppState) -> Option<&str> {
+    let chosen = state.inner.i18n.portal().list_sharing;
+    let address = state.inner.config.list_sharing.as_deref();
+    address.filter(|_| chosen)
+}
+
 /// The owner makes an invitation link to list `id` and sees it once on the list's page,
 /// since the server keeps only its key's hash (item 22).
 async fn share(
@@ -674,8 +682,7 @@ async fn share(
     lists: Arc<dyn PatronLists>,
     id: ListId,
 ) -> Response {
-    let (Some(address), Ok(key)) = (state.inner.config.list_sharing.as_deref(), random_token())
-    else {
+    let (Some(address), Ok(key)) = (sharing_address(state), random_token()) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let change = PatronListChange::Invite {

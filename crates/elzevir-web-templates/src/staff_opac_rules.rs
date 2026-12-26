@@ -112,4 +112,6 @@ pub struct OpacRulesPage<'a> {
     pub popular: Option<OnOrderView>,
     /// The next shelf, when the shelves are connected.
     pub shelf: Option<crate::NextShelfView>,
+    /// The choice to list a visitor's own searches.
+    pub own_searches: Option<OnOrderView>,
 }

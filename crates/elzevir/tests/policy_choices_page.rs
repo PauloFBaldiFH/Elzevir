@@ -1430,3 +1430,42 @@ fn the_library_computers_are_typed_refused_and_undone() {
     assert_says(&now(), &["In force: 192.0.2.0/24 198.51.100.7, saved"]);
     drop(server);
 }
+
+/// A choice that is on says what the server's file still lacks for it to work
+/// (policy-choices.md, item 105).
+#[test]
+fn a_choice_that_is_on_says_what_the_server_still_needs() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let turn_on = |key: &str, version: &str| {
+        let (_server, address) = start(data.path());
+        let admin = sign_in(address, "admin");
+        let page = request(address, "GET", PAGE, &admin, "");
+        assert!(!page.contains("It is on, but the OPAC"), "{page}");
+        let token = csrf(&page);
+        let fields = [
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("choice", key),
+            ("action", "save"),
+            ("value", "yes"),
+        ];
+        assert_status(&post(address, &admin, PAGE, &fields), 303);
+        request(address, "GET", PAGE, &admin, "")
+    };
+    let both = turn_on("opac.account.password_reset", "1");
+    assert_says(
+        &both,
+        &["([opac] address) and the mail server ([notices.email])"],
+    );
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[opac]\naddress = \"https://opac.example.org\"\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let mail = request(address, "GET", PAGE, &admin, "");
+    assert_says(&mail, &["sets the mail server in elzevir.toml"]);
+    assert_eq!(mail.matches("It is on, but the OPAC").count(), 1);
+}

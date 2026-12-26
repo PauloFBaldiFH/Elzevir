@@ -185,12 +185,35 @@ fn choose(
              WHERE id = 1 AND row_version = ?2",
             params![shelf.as_text(), row_version],
         ),
+        CatalogChoice::OwnSearches(on) => connection.execute(
+            "UPDATE catalog_settings SET own_searches = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![on, row_version],
+        ),
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
         return Err(CommandFailed::Rejected(WriteRefusal::CatalogSettings(
             CatalogSettingsRefusal::Stale,
         )));
+    }
+    Ok(())
+}
+
+/// Adds the choice to list a visitor's searches, on as in a new Koha
+/// (docs/specs/opac/own-searches.md, item 1).
+pub(crate) fn add_own_searches(connection: &rusqlite::Connection) -> Result<(), StoreError> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('catalog_settings')
+                        WHERE name = 'own_searches')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(
+            "ALTER TABLE catalog_settings ADD COLUMN own_searches INTEGER NOT NULL
+                 DEFAULT 1 CHECK (own_searches IN (0, 1));",
+        )?;
     }
     Ok(())
 }
@@ -313,7 +336,7 @@ impl CatalogSettingsStore for ElzevirStore {
                 c.query_row(
                     "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order,
                             missed_search_days, harvest_items, record_reports, popular_titles,
-                            next_shelf, page_problems
+                            next_shelf, page_problems, own_searches
                      FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
@@ -345,6 +368,7 @@ impl CatalogSettingsStore for ElzevirStore {
                             page_problems: WhoReports::from_text(&row.get::<_, String>(10)?)
                                 .unwrap_or_default(),
                             popular_titles: row.get(8)?,
+                            own_searches: row.get(11)?,
                             next_shelf: NextShelf::from_text(&row.get::<_, String>(9)?)
                                 .unwrap_or_default(),
                         })

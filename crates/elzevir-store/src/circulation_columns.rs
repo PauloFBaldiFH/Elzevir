@@ -1795,6 +1795,27 @@ pub(crate) fn add_library_networks_column(connection: &Connection) -> rusqlite::
     )
 }
 
+/// Migration 425: adds whether patrons choose a new password from an e-mailed link and share
+/// their lists (docs/specs/operations/policy-choices.md, item 105), empty at first.
+pub(crate) fn add_password_reset_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "password_reset",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN password_reset INTEGER CHECK (password_reset IN (0, 1))",
+            ),
+            (
+                "list_sharing",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN list_sharing INTEGER CHECK (list_sharing IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// Migration 406: what patrons type to sign in on the OPAC, empty at first
 /// (docs/specs/opac/patron-account.md, item 5a).
 pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {

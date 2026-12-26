@@ -270,6 +270,9 @@ pub struct PrefsReport {
     /// The next shelf, from Koha's `OPACShelfBrowser` and the three `ShelfBrowserUses…`, when
     /// the dump has the first (docs/specs/opac/next-shelf.md, item 8).
     pub next_shelf: Option<crate::next_shelf::NextShelf>,
+    /// Whether the OPAC lists a visitor's searches, from Koha's `EnableOpacSearchHistory`,
+    /// when the dump has it (docs/specs/opac/own-searches.md, item 8).
+    pub own_searches: Option<bool>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -335,7 +338,7 @@ impl PrefsReport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListReview {
     /// `OpacAllowSharingPrivateLists` was on, but `OPACBaseURL` is no address invitation
-    /// links can point at, so `list_sharing` stays off.
+    /// links can point at, so the OPAC does not offer it yet.
     SharingWithoutAddress,
     /// `OpacAllowPublicListCreation` was on: patron lists are private here (item 16).
     PatronPublicLists,
@@ -585,7 +588,7 @@ struct Opac {
     mail: bool,
     /// A category or branch written as Koha's code.
     codes: bool,
-    /// Whether `list_sharing` is written, which needs `address`.
+    /// Whether patrons share their lists, which needs `address`.
     sharing: bool,
 }
 
@@ -651,24 +654,19 @@ fn self_registration(values: &mut Values, dump: &PrefsDump, opac: &mut Opac) {
     }
 }
 
-/// `[opac]`: password recovery written turned off, since it needs the mail server, and
-/// self-registration (patron-account.md, items 28 and 35 to 46).
+/// `[opac]`: the address of the links that change a password and share a list, and
+/// self-registration (patron-account.md, items 28 and 35 to 46; lists.md, item 21).
 fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
-    let mut opac = Opac::default();
-    if is_on(values.get("OpacResetPassword")) {
-        values.place("OpacResetPassword");
-        opac.settings
-            .push(("password_reset", Setting::Boolean(false)));
-        opac.mail = true;
-    }
+    // Both are choices the switch saves; the file has what they need.
+    let mut opac = Opac {
+        mail: is_on(values.get("OpacResetPassword")),
+        ..Opac::default()
+    };
     self_registration(values, dump, &mut opac);
     if let Some(count) = issue_count(values, "OPACSerialIssueDisplayCount") {
         opac.settings.push(("serial_issue_count", count));
     }
     opac.sharing = list_sharing(values);
-    if opac.sharing {
-        opac.settings.push(("list_sharing", Setting::Boolean(true)));
-    }
     if (opac.mail || opac.sharing)
         && let Some(base) = values.take("OPACBaseURL")
     {
@@ -683,13 +681,9 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
 ///
 /// Koha: `OpacAllowSharingPrivateLists`, whose e-mailed link is built on `OPACBaseURL`
 /// (`opac-shareshelf.pl`).
-fn list_sharing(values: &mut Values) -> bool {
-    let sharing = is_on(values.get("OpacAllowSharingPrivateLists"))
-        && crate::opac::public_address(values.get("OPACBaseURL")).is_some();
-    if sharing {
-        values.place("OpacAllowSharingPrivateLists");
-    }
-    sharing
+fn list_sharing(values: &Values) -> bool {
+    is_on(values.get("OpacAllowSharingPrivateLists"))
+        && crate::opac::public_address(values.get("OPACBaseURL")).is_some()
 }
 
 /// Koha's list preferences that Elzevir does not follow, by what the library should
@@ -992,7 +986,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if !opac.settings.is_empty() {
         let note = opac.mail.then_some(
             "Koha sent e-mail for these. Set the mail server of [notices.email], then \
-             turn password_reset or self_registration on.",
+             turn self_registration on if it is here.",
         );
         sections.push(Section {
             name: "opac",
@@ -1009,6 +1003,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         page_problems: page_problems(&values),
         popular_titles: popular_titles(&values),
         next_shelf: next_shelf(&values),
+        own_searches: own_searches(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1105,6 +1100,12 @@ fn next_shelf(values: &Values) -> Option<crate::next_shelf::NextShelf> {
             .map(|(part, _)| part),
         )
     })
+}
+
+/// Whether Koha's OPAC kept the searches of a visit.
+fn own_searches(values: &Values) -> Option<bool> {
+    let name = "EnableOpacSearchHistory";
+    values.has(name).then(|| koha_yes(values.get(name)))
 }
 
 /// Whether Koha's OPAC had the page of the most borrowed titles.

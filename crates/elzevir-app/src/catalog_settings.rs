@@ -54,6 +54,11 @@ pub enum CatalogChoice {
     ///
     /// Koha: `OPACShelfBrowser` and the three `ShelfBrowserUses…`.
     NextShelf(NextShelf),
+    /// Whether the OPAC lists for a visitor what they searched for in the visit
+    /// (docs/specs/opac/own-searches.md, item 1).
+    ///
+    /// Koha: `EnableOpacSearchHistory`.
+    OwnSearches(bool),
 }
 
 impl CatalogChoice {
@@ -70,6 +75,7 @@ impl CatalogChoice {
             Self::PageProblems(_) => CatalogChoiceKey::PageProblems,
             Self::PopularTitles(_) => CatalogChoiceKey::PopularTitles,
             Self::NextShelf(_) => CatalogChoiceKey::NextShelf,
+            Self::OwnSearches(_) => CatalogChoiceKey::OwnSearches,
         }
     }
 
@@ -86,6 +92,7 @@ impl CatalogChoice {
             CatalogChoiceKey::PageProblems => Self::PageProblems(WhoReports::Nobody),
             CatalogChoiceKey::PopularTitles => Self::PopularTitles(false),
             CatalogChoiceKey::NextShelf => Self::NextShelf(NextShelf::ALL),
+            CatalogChoiceKey::OwnSearches => Self::OwnSearches(true),
         }
     }
 }
@@ -132,7 +139,7 @@ pub fn last_choice(
     clippy::struct_excessive_bools,
     reason = "each one is a choice of the library, saved apart from the others"
 )]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CatalogSettings {
     /// The barcode format saved on the screen; `None` until the screen or the switch saves
     /// one, when `elzevir.toml` gives it.
@@ -156,8 +163,30 @@ pub struct CatalogSettings {
     pub popular_titles: bool,
     /// Whether the OPAC offers the next shelf, and how far a shelf goes.
     pub next_shelf: NextShelf,
+    /// Whether the OPAC lists for a visitor what they searched for in the visit.
+    pub own_searches: bool,
     /// Its version, for an edit.
     pub row_version: i64,
+}
+
+impl Default for CatalogSettings {
+    /// The settings of a library that saved none.
+    fn default() -> Self {
+        Self {
+            auto_barcode: None,
+            bin_period: None,
+            bin_auto_purge: false,
+            opac_on_order: false,
+            harvest_items: false,
+            missed_search_days: None,
+            record_reports: WhoReports::default(),
+            page_problems: WhoReports::default(),
+            popular_titles: false,
+            next_shelf: NextShelf::default(),
+            own_searches: true,
+            row_version: 0,
+        }
+    }
 }
 
 impl CatalogSettings {

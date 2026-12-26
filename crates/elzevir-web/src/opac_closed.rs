@@ -187,6 +187,8 @@ pub(crate) async fn gate(
         sign_in_with: policy.sign_in_with().value,
         reading_lists: policy.public_reading_lists().value,
         reading_list_instructors: policy.reading_list_instructors().value,
+        password_reset: policy.password_reset().value,
+        list_sharing: policy.list_sharing().value,
     };
     state.inner.i18n.set_portal(offers);
     let in_library = comes_from(&policy.library_networks().value, &request);

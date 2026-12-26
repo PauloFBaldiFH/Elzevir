@@ -50,7 +50,7 @@ fn key(text: &str) -> Option<&str> {
 fn opened(state: &AppState, headers: &HeaderMap, key: &str) -> Result<Opened, Box<Response>> {
     let (Some(lists), Some(_)) = (
         state.patron_lists.clone(),
-        state.inner.config.list_sharing.as_ref(),
+        crate::own_lists::sharing_address(state),
     ) else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };

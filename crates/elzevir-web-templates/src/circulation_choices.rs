@@ -86,6 +86,8 @@ pub struct ChoiceShown {
     pub saved: bool,
     /// Why this account cannot change it, as shown; `None` when it can.
     pub locked: Option<String>,
+    /// What the server still needs for what is chosen to work, when something is missing.
+    pub missing: Option<String>,
     /// The last change, as read.
     pub last: Option<String>,
     /// The value the undo button posts, `action:value`.

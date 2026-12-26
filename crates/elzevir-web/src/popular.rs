@@ -37,6 +37,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(PAGE, get(page))
         .route(CHOICE, post(change))
+        .merge(opac_rules::own_searches::routes())
 }
 
 impl AppState {

@@ -502,6 +502,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
         ChoiceKey::Savings => rows.opac.savings.is_some(),
         ChoiceKey::LibraryNetworks => rows.opac.library_networks.is_some(),
+        ChoiceKey::PasswordReset => rows.opac.password_reset.is_some(),
+        ChoiceKey::ListSharing => rows.opac.list_sharing.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -788,9 +790,28 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         saved: saved(&shown.rows, choice),
         row_version: shown.rows.version(choice),
         locked: None,
+        missing: None,
         undo: last.as_ref().map(|(_, undo)| undo.clone()),
         last: last.map(|(text, _)| text),
     }
+}
+
+/// What `elzevir.toml` still lacks for a choice that is on to work on the OPAC (item 89).
+fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<String> {
+    let config = &state.inner.config;
+    let (on, needs_mail) = match choice {
+        ChoiceKey::PasswordReset => (policy.opac.password_reset().value, true),
+        ChoiceKey::ListSharing => (policy.opac.list_sharing().value, false),
+        _ => return None,
+    };
+    let lacks_mail = needs_mail && !config.notices_by_email;
+    let key = match (config.list_sharing.is_none(), lacks_mail) {
+        (false, false) => return None,
+        (true, false) => "choice-missing-address",
+        (false, true) => "choice-missing-mail",
+        (true, true) => "choice-missing-address-and-mail",
+    };
+    on.then(|| state.inner.i18n.get(key))
 }
 
 /// Draws the page.
@@ -809,6 +830,7 @@ fn page(
         let group = choice.info().group;
         let one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),
+            missing: missing(state, choice, &shown.policy),
             ..choice_shown(t, shown, choice)
         };
         if let Some(existing) = group_keys

@@ -124,6 +124,7 @@ impl Guide<'_> {
                 "page-problems-option-anyone",
             ],
             CatalogChoiceKey::PopularTitles => &["popular-choice-no", "popular-choice-yes"],
+            CatalogChoiceKey::OwnSearches => &["own-searches-no", "own-searches-yes"],
             CatalogChoiceKey::NextShelf => &[
                 "next-shelf-part-shown",
                 "next-shelf-part-branch",
@@ -146,6 +147,7 @@ impl Guide<'_> {
                     | CatalogChoiceKey::RecordReports
                     | CatalogChoiceKey::PageProblems
                     | CatalogChoiceKey::PopularTitles
+                    | CatalogChoiceKey::OwnSearches
                     | CatalogChoiceKey::NextShelf => crate::opac_rules::PAGE,
                     CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
                 }
@@ -179,6 +181,7 @@ impl Guide<'_> {
                     CatalogChoice::PopularTitles(settings.popular_titles)
                 }
                 CatalogChoiceKey::NextShelf => CatalogChoice::NextShelf(settings.next_shelf),
+                CatalogChoiceKey::OwnSearches => CatalogChoice::OwnSearches(settings.own_searches),
             };
             bin_period::value_text(t, choice)
         });

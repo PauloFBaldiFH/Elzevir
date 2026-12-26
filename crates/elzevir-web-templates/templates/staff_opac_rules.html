@@ -135,5 +135,23 @@
   <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
 </form>
 {% endif %}
+{% if let Some(own) = own_searches %}
+<form method="post" action="/equipe/admin/visibilidade/minhas-buscas" class="policy-choice" id="minhas-buscas">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ own.row_version }}">
+  <h2>{{ t.get("own-searches-title") }}</h2>
+  <fieldset aria-describedby="own-searches-hint">
+    <legend>{{ t.get("choice-own-searches") }}</legend>
+    <label><input type="radio" name="mostra" value="nao"{% if !own.on %} checked{% endif %}> {{ t.get("own-searches-no") }}</label>
+    <label><input type="radio" name="mostra" value="sim"{% if own.on %} checked{% endif %}> {{ t.get("own-searches-yes") }}</label>
+  </fieldset>
+  <p class="form-hint" id="own-searches-hint">{{ own.titles }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &own.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
 </div>
 {% endblock %}

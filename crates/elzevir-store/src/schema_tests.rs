@@ -2196,6 +2196,16 @@ fn the_choices_of_the_showcases_and_of_the_next_shelf_stay_when_their_migrations
         })
         .unwrap();
     assert_eq!(kept, "shown,branch");
+    let searches = run_twice(
+        OWN_SEARCHES_VERSION,
+        "UPDATE catalog_settings SET own_searches = 0;",
+    );
+    let kept: bool = searches
+        .query_row("SELECT own_searches FROM catalog_settings", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert!(!kept);
 }
 
 #[test]

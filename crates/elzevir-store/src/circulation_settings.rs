@@ -159,6 +159,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldRequests => "hold_requests",
         ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::LibraryNetworks => "library_networks",
+        ChoiceKey::PasswordReset => "password_reset",
+        ChoiceKey::ListSharing => "list_sharing",
         ChoiceKey::VirtualCard => "virtual_card",
         ChoiceKey::VirtualCardCode => "virtual_card_code",
         ChoiceKey::Savings => "savings",

@@ -2,6 +2,10 @@
 //! The rules that hide copies from the public, under Administration
 //! (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 
+// Its choice is a form of this page. Declared here because `lib.rs` is at the size limit.
+#[path = "own_searches.rs"]
+pub(crate) mod own_searches;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -130,6 +134,8 @@ struct Read {
     popular: Option<OnOrderView>,
     /// The form of the next shelf.
     shelf: Option<NextShelfView>,
+    /// The form of the visitor's own searches.
+    own_searches: Option<OnOrderView>,
 }
 
 async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read, Box<Response>> {
@@ -170,6 +176,7 @@ async fn read_asking(
             who_reports: crate::report_choice::views(&worker_state),
             popular: crate::popular::view(&worker_state),
             shelf: crate::next_shelf::view(&worker_state),
+            own_searches: own_searches::view(&worker_state),
             rules,
         })
     };
@@ -441,6 +448,7 @@ fn page(
         who_reports: read.who_reports.clone(),
         popular: read.popular.clone(),
         shelf: read.shelf.clone(),
+        own_searches: read.own_searches.clone(),
     });
     (status, body).into_response()
 }
@@ -468,9 +476,9 @@ pub(crate) async fn form(
     let said = Said {
         notice: match params.feito.as_deref() {
             Some("salvo") => Some(state.inner.i18n.get("opac-rules-saved")),
-            Some("a-caminho" | "erros" | "problemas" | "populares" | "estante") => {
-                Some(state.inner.i18n.get("opac-on-order-saved"))
-            }
+            Some(
+                "a-caminho" | "erros" | "problemas" | "populares" | "estante" | "minhas-buscas",
+            ) => Some(state.inner.i18n.get("opac-on-order-saved")),
             Some("buscas") => Some(state.inner.i18n.get("missed-days-saved")),
             _ => None,
         },

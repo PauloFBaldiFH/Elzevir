@@ -140,6 +140,7 @@ pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
         CatalogChoice::BinAutoPurge(on)
         | CatalogChoice::OpacOnOrder(on)
         | CatalogChoice::PopularTitles(on)
+        | CatalogChoice::OwnSearches(on)
         | CatalogChoice::HarvestItems(on) => t.get(if on { "choice-yes" } else { "choice-no" }),
         CatalogChoice::RecordReports(who) | CatalogChoice::PageProblems(who) => {
             crate::report_choice::value_text(t, who)
@@ -419,6 +420,7 @@ pub(crate) async fn change(
                 | CatalogChoice::RecordReports(_)
                 | CatalogChoice::PageProblems(_)
                 | CatalogChoice::PopularTitles(_)
+                | CatalogChoice::OwnSearches(_)
                 | CatalogChoice::NextShelf(_) => "",
             };
             Redirect::to(&format!("{PAGE}?feito={done}")).into_response()

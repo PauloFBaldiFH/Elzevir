@@ -56,7 +56,7 @@ pub(crate) fn report(report: &PrefsReport, lines: &[PreferenceLine]) -> String {
     }
     if report.opac_to_review {
         text.push(
-            "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on"
+            "Koha sent e-mail for password recovery or self-registration: set [notices.email]; recovery then works by itself, and self_registration in [opac] is turned on by hand"
                 .to_owned(),
         );
     }
@@ -88,7 +88,7 @@ pub(crate) fn report(report: &PrefsReport, lines: &[PreferenceLine]) -> String {
 fn list_line(review: ListReview) -> &'static str {
     match review {
         ListReview::SharingWithoutAddress => {
-            "Koha let patrons share their lists, but OPACBaseURL is no http:// or https:// address: set [opac] address, then list_sharing = true"
+            "Koha let patrons share their lists, but OPACBaseURL is no http:// or https:// address: set [opac] address, and the OPAC offers it"
         }
         ListReview::PatronPublicLists => {
             "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists"

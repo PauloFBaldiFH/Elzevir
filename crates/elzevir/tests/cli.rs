@@ -490,8 +490,6 @@ fn koha_preferences_become_an_elzevir_toml() {
         "repository_name = \"Biblioteca Pública de Exemplo\"",
         "[opac]",
         "address = \"https://opac.example.org\"",
-        "password_reset = false",
-        "list_sharing = true",
         "[koha_legacy]",
         "OPACUserCSS = \"#logo { display: none; }\\n\"",
         "LocalPreference = \"x\"",
@@ -507,8 +505,8 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 14 read, 3 at Koha's default left out, 8 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
-        "  OpacAllowSharingPrivateLists -> [opac] list_sharing",
+        "system preferences: 14 read, 3 at Koha's default left out, 6 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "  OpacAllowSharingPrivateLists: policy choice opac.account.list_sharing, saved by switch-from-koha",
         "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
         "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
@@ -519,7 +517,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         "  OPACUserCSS: Elzevir does not have the setting for it yet",
         "  SMSSendPassword: a password or a key, not copied",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
-        "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on",
+        "Koha sent e-mail for password recovery or self-registration: set [notices.email]; recovery then works by itself, and self_registration in [opac] is turned on by hand",
     ] {
         assert!(
             report.lines().any(|found| found == line),

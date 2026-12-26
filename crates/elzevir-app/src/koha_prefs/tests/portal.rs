@@ -2,6 +2,7 @@
 //! Tests of what the switch reads of e-mail, lists, self-registration and the table itself.
 
 use super::*;
+use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
 
 #[test]
 fn e_mail_options_are_written_turned_off() {
@@ -16,8 +17,7 @@ fn e_mail_options_are_written_turned_off() {
     dump.categories = Some(names(&[("temp", "Waiting")]));
     let config = prefs_config(&dump);
     let expected = table(
-        "address = \"https://opac.example.org\"\npassword_reset = false\n\
-         self_registration = false\nself_registration_category = \"Waiting\"\n\
+        "address = \"https://opac.example.org\"\nself_registration = false\nself_registration_category = \"Waiting\"\n\
          self_registration_verify = true",
     );
     let toml = table(&config.toml);
@@ -28,6 +28,8 @@ fn e_mail_options_are_written_turned_off() {
     );
     assert!(config.toml.contains("# Koha sent e-mail for these."));
     assert!(config.report.opac_to_review);
+    let reset = (Choice(ChoiceKey::PasswordReset), ChoiceValue::Boolean(true));
+    assert!(config.report.policy_choices.contains(&reset));
     let opac_base_url = config
         .report
         .placed
@@ -37,21 +39,19 @@ fn e_mail_options_are_written_turned_off() {
 }
 
 #[test]
-fn list_sharing_is_written_with_the_address_its_links_need() {
+fn shared_lists_come_with_the_address_their_links_need() {
     let config = prefs_config(&preferences(&[
         ("OpacAllowSharingPrivateLists", "1"),
         ("OPACBaseURL", "https://opac.example.org/"),
     ]));
-    let expected = table("address = \"https://opac.example.org\"\nlist_sharing = true");
+    let expected = table("address = \"https://opac.example.org\"");
     assert_eq!(table(&config.toml)["opac"], expected.into());
     assert!(config.report.lists_review.is_empty());
     assert!(
         config
             .report
-            .placed
-            .iter()
-            .any(|(name, field)| name == "OpacAllowSharingPrivateLists"
-                && *field == "[opac] list_sharing")
+            .policy_choices
+            .contains(&(Choice(ChoiceKey::ListSharing), ChoiceValue::Boolean(true)))
     );
     for base in [
         None,
@@ -65,10 +65,6 @@ fn list_sharing_is_written_with_the_address_its_links_need() {
         assert_eq!(
             config.report.lists_review,
             [ListReview::SharingWithoutAddress]
-        );
-        assert_eq!(
-            table(&config.toml)["koha_legacy"]["OpacAllowSharingPrivateLists"],
-            "1".into()
         );
     }
 }

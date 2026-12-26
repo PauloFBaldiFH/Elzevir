@@ -182,7 +182,7 @@ fn sign_in_panel(
                 card,
                 error,
                 back,
-                recovery: state.recovery.is_some(),
+                recovery: crate::patron_recovery::recovery(state).is_some(),
                 registration: state.registration.is_some(),
             },
             Some(csrf),

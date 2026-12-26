@@ -171,6 +171,10 @@ pub struct OpacRow {
     pub reading_list_instructors: Option<bool>,
     /// `opac.portal.library_networks` (Koha: `RestrictedPageLocalIPs`).
     pub library_networks: Option<LibraryNetworks>,
+    /// `opac.account.password_reset` (Koha: `OpacResetPassword`).
+    pub password_reset: Option<bool>,
+    /// `opac.account.list_sharing` (Koha: `OpacAllowSharingPrivateLists`).
+    pub list_sharing: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -193,6 +197,8 @@ impl OpacRow {
         public_reading_lists: None,
         reading_list_instructors: None,
         library_networks: None,
+        password_reset: None,
+        list_sharing: None,
         row_version: 0,
     };
 
@@ -237,6 +243,10 @@ pub struct OpacFile {
     pub approve_details: Option<bool>,
     /// `password_change`.
     pub password_change: Option<bool>,
+    /// `password_reset`.
+    pub password_reset: Option<bool>,
+    /// `list_sharing`.
+    pub list_sharing: Option<bool>,
 }
 
 /// The policy of the patron's account in force, each value with its source.
@@ -257,6 +267,8 @@ pub struct OpacPolicy {
     public_reading_lists: Resolved<bool>,
     reading_list_instructors: Resolved<bool>,
     library_networks: Resolved<LibraryNetworks>,
+    password_reset: Resolved<bool>,
+    list_sharing: Resolved<bool>,
 }
 
 impl OpacPolicy {
@@ -281,6 +293,18 @@ impl OpacPolicy {
                 file.password_change,
                 "[opac] password_change",
                 koha_boolean(ChoiceKey::PasswordChange),
+            ),
+            password_reset: saved_or_file(
+                row.saved(row.password_reset),
+                file.password_reset,
+                "[opac] password_reset",
+                koha_boolean(ChoiceKey::PasswordReset),
+            ),
+            list_sharing: saved_or_file(
+                row.saved(row.list_sharing),
+                file.list_sharing,
+                "[opac] list_sharing",
+                koha_boolean(ChoiceKey::ListSharing),
             ),
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
@@ -345,6 +369,8 @@ impl OpacPolicy {
                 patron_details: None,
                 approve_details: None,
                 password_change: None,
+                password_reset: None,
+                list_sharing: None,
             },
             &OpacRow::EMPTY,
         )
@@ -361,6 +387,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn approve_details(&self) -> Resolved<bool> {
         self.approve_details
+    }
+
+    /// Whether a patron who forgot the password chooses a new one from a link sent by e-mail
+    /// (Koha: `OpacResetPassword`, off; docs/specs/opac/patron-account.md, item 28).
+    #[must_use]
+    pub const fn password_reset(&self) -> Resolved<bool> {
+        self.password_reset
+    }
+
+    /// Whether patrons share their lists by a link (Koha: `OpacAllowSharingPrivateLists`,
+    /// off; docs/specs/opac/lists.md, item 21).
+    #[must_use]
+    pub const fn list_sharing(&self) -> Resolved<bool> {
+        self.list_sharing
     }
 
     /// Whether signed-in patrons change their own password (Koha: `OpacPasswordChange`, on).
@@ -462,6 +502,7 @@ mod tests {
             patron_details: Some(false),
             approve_details: Some(true),
             password_change: None,
+            ..OpacFile::default()
         };
         let row = OpacRow {
             patron_details: Some(true),
