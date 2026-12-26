@@ -182,6 +182,10 @@ fn hold_data(library: &Library, hold: HoldId) {
         let changed = connection.execute(&sql, (hold.0, value)).unwrap();
         assert_eq!(changed, 1, "{column}");
     }
+    // Written past the commands, so the note of the change is left for none to read.
+    connection
+        .execute("DELETE FROM designation_changes", [])
+        .unwrap();
 }
 
 /// A hold in the middle of the queue and suspended until a day goes back to its place, one
