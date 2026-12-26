@@ -3,7 +3,7 @@ name: Public servers
 # Keeps the starting list of servers up to date (docs/specs/catalog/copy-cataloging.md,
 # items 40b to 40d): once a month it asks, slowly, the servers of the list and a third of
 # the candidates, and opens a pull request with what changed. By hand, it asks the part of
-# the candidates it is told, which may be those of the old directories (item 40g).
+# the candidates it is told.
 on:
   schedule:
     - cron: "40 3 5 * *"
@@ -12,14 +12,6 @@ on:
       part:
         description: Part of the candidates to ask, as 2/6
         default: "1/1"
-      candidates:
-        description: The file of candidates
-        type: choice
-        options:
-          - tools/server-candidates.json
-          - tools/server-candidates-old-1.json
-          - tools/server-candidates-old-2.json
-          - tools/server-candidates-old-3.json
 
 permissions: {}
 
@@ -57,13 +49,12 @@ jobs:
         id: round
         env:
           PART: ${{ inputs.part }}
-          CANDIDATES: ${{ inputs.candidates || 'tools/server-candidates.json' }}
         run: |
           day=$(date -u +%F)
           echo "day=$day" >> "$GITHUB_OUTPUT"
           mkdir round
           target/debug/elzevir starting-servers refresh data/elzevir/starting-servers.json \
-            --candidates "$CANDIDATES" \
+            --candidates tools/server-candidates.json \
             --part "${PART:-$(( (10#$(date -u +%m) - 1) % 3 + 1 ))/3}" \
             --day "$day" --report round/report.md
           cp data/elzevir/starting-servers.json round/
