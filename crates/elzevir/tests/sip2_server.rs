@@ -10,6 +10,7 @@
 )]
 
 mod oracle;
+mod sip2_payments;
 mod sip2_renew_all;
 
 use std::collections::BTreeSet;
@@ -195,6 +196,17 @@ fn zoned(at: &str) -> Zoned {
 
 /// Runs one connection at the moment `now`.
 fn converse_at(setup: &Setup, now: &str, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
+    converse_with(setup, now, (true, None), messages)
+}
+
+/// Runs one connection at the moment `now`, at a terminal that keeps what is paid in excess
+/// or not and forgives with a way of paying, if any.
+fn converse_with(
+    setup: &Setup,
+    now: &str,
+    (keeps_excess, writeoff_type): (bool, Option<&str>),
+    messages: &[&str],
+) -> (Vec<String>, Vec<SipEvent>) {
     let now = zoned(now);
     let log = Arc::new(Mutex::new(Vec::new()));
     let store = &setup.store;
@@ -206,7 +218,7 @@ fn converse_at(setup: &Setup, now: &str, messages: &[&str]) -> (Vec<String>, Vec
         self_check: Arc::clone(store) as _,
         policy: Arc::clone(store) as _,
         currency: Some("BRL".to_owned()),
-        terminals: ["term1", "reader"]
+        terminals: ["term1", "term2", "reader"]
             .into_iter()
             .map(|login| Terminal {
                 login: login.to_owned(),
@@ -214,6 +226,8 @@ fn converse_at(setup: &Setup, now: &str, messages: &[&str]) -> (Vec<String>, Vec
                 institution: "Central".to_owned(),
                 terminator: Terminator::Cr,
                 encoding: Encoding::Utf8,
+                keeps_excess,
+                writeoff_type: writeoff_type.map(str::to_owned),
             })
             .collect(),
         clock: Arc::new(move || now.clone()),
@@ -264,7 +278,7 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
     let greeting = "BHBRL|BV0|AFGreetings from Elzevir. |";
     let expected = [
         "941".to_owned(),
-        format!("98YYYYNN100005{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|"),
+        format!("98YYYYNN100005{NOW}2.00AOCentral|BXYYYNYYYYYYYNNNYY|"),
         // Koha joins the first name and the surname with a space, even without a first name.
         format!("24              001{NOW}AE Leitora|AA000001|BLY|CQY|{greeting}AOCentral|"),
         format!("121NNY{NOW}AOCentral|AA000001|AB1001|AJObra|AH20261210    235900|"),

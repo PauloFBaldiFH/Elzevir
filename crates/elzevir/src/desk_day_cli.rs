@@ -511,6 +511,7 @@ fn pay(
             method,
             send: None,
             register: None,
+            terminal: None,
         }),
     )?;
     let answer = match done {

@@ -3,7 +3,7 @@
 //! the patron a hold is for, and whether a patron is blocked
 //! (docs/specs/circulation/sip2.md, items 20, 25 and 27).
 
-use elzevir_domain::account::{DebtCheck, DebtSettings, check_debt};
+use elzevir_domain::account::{DebitType, DebtCheck, DebtSettings, check_debt};
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::checkout::FamilyDebt;
 use elzevir_domain::hold::HoldId;
@@ -67,6 +67,19 @@ pub struct HoldPatron {
     pub phone: Option<String>,
 }
 
+/// A charge that still has something to pay, as a terminal lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenCharge {
+    /// Why the patron owes it.
+    pub kind: DebitType,
+    /// What the staff wrote for the patron, on a charge made by hand.
+    pub reason: Option<String>,
+    /// The title of the Item it is about.
+    pub title: Option<String>,
+    /// What is left to pay.
+    pub outstanding: Money,
+}
+
 /// What a self-check terminal reads.
 pub trait SelfCheck: Send + Sync {
     /// The Item with `barcode`, and the holds that count on `today`.
@@ -86,6 +99,13 @@ pub trait SelfCheck: Send + Sync {
     ///
     /// When storage fails.
     fn hold_patron(&self, hold: HoldId) -> Result<Option<HoldPatron>, CirculationDeskError>;
+
+    /// The charges of `patron` with something left to pay, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn open_charges(&self, patron: PatronId) -> Result<Vec<OpenCharge>, CirculationDeskError>;
 
     /// The name of `branch`.
     ///

@@ -263,7 +263,7 @@ fn as_recorded(ours: &str) -> String {
 fn with_deviations(koha: &str) -> String {
     // DEV-0004: the greeting; DEV-0003: the messages Elzevir v0 does not support.
     koha.replace("Greetings from Koha.", "Greetings from Elzevir.")
-        .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYNYNNNYY|")
+        .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYYYNNNYY|")
 }
 
 #[test]
@@ -289,6 +289,8 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
             institution: recording.institution.clone(),
             terminator: Terminator::Cr,
             encoding: Encoding::Latin1,
+            keeps_excess: true,
+            writeoff_type: None,
         }],
         clock: Arc::new(|| {
             "2026-12-19T20:37:36-03:00[America/Sao_Paulo]"

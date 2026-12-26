@@ -2080,9 +2080,8 @@
       "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "numSearchRSSResults": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "A search cannot be followed by RSS. The card makes the catalog reach who is outside it, and a feed of a search belongs there."
+      "destino": "fixo",
+      "nota": "The feed of a search has the 50 titles last catalogued, as a new Koha (docs/specs/opac/search-feed.md, item 3). A program that reads feeds keeps what it has read, so a longer feed only weighs more."
     },
     "OAI-PMH": {
       "destino": "config",

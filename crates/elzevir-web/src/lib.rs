@@ -344,6 +344,7 @@ mod return_claims;
 mod return_when;
 mod saved_searches;
 mod screens;
+mod search_feed;
 mod security;
 mod see_references;
 mod self_renewal;
@@ -2624,6 +2625,7 @@ fn content_routes() -> Router<AppState> {
         .merge(popular::routes())
         .merge(next_shelf::routes())
         .merge(full_text::routes())
+        .merge(search_feed::routes())
         .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",

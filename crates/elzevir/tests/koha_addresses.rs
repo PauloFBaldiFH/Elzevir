@@ -210,4 +210,11 @@ fn a_koha_search_address_leads_to_the_same_search_in_the_opac() {
     assert_eq!(status, StatusCode::OK);
     assert!(page.contains("Farol do sul"));
     assert!(!page.contains("Farol do norte"));
+    // Who followed the search in Koha goes on following it (search-feed.md, item 9).
+    for format in ["rss", "rss2", "atom"] {
+        let address = format!("/cgi-bin/koha/opac-search.pl?q=farol&count=50&format={format}");
+        let (status, location) = answer(&app, &address);
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        assert_eq!(location, "/search/rss?q=farol");
+    }
 }

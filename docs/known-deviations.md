@@ -66,13 +66,13 @@ Koha's `tools/newHolidays.pl` does not save an entry on an existing holiday (`is
 ```deviation
 id: DEV-0003
 area: sip2
-koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable, C4::SIP::Sip::MsgType::handle_fee_paid
+koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable
 scenarios: crates/elzevir-sip2/tests/codec.rs, crates/elzevir/tests/sip2_oracle.rs
 decided_by: Paulo
 date: 2026-11-26
 ```
 
-Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), and payment (`37`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir handles login, terminal status, patron, item, checkout, check-in, renewal of one loan or of all, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
+Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), and enabling patrons (`25`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir handles login, terminal status, patron, item, checkout, check-in, renewal of one loan or of all, payment, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
 
 ## DEV-0004: SIP2 uses the Elzevir name in its greeting and branch names for branches
 
@@ -515,3 +515,16 @@ date: 2026-12-22
 ```
 
 Koha works out the fee of a hold on a title after placing it, from the Items the patron could still hold. The hold just placed counts against the patron's own limits, so with one hold allowed per record, Koha's default, or at the last hold the category allows, no Item is left and nothing is charged, though the portal had announced the fee. Koha also counts the Items that are lost. Elzevir works the fee out before placing the hold, from the Items that may answer it, and charges what it told the patron. These are 6 of the 120 recorded cases; the others are the same as Koha's ([hold fees](specs/circulation/hold-fees.md), item 7).
+
+## DEV-0038: A payment at a terminal goes where the patron meant, and only once
+
+```deviation
+id: DEV-0038
+area: sip2
+koha: C4::SIP::Sip::MsgType::handle_fee_paid, C4::SIP::ILS::Transaction::FeePayment::pay
+scenarios: crates/elzevir/tests/sip2_server.rs, crates/elzevir/tests/data/koha-sip2-money-and-holds-oracle.tsv
+decided_by: Paulo
+date: 2026-12-25
+```
+
+In three cases Koha answers that a payment was taken and records something else. A payment sent again after a dropped connection is recorded twice, although the terminal numbers it (`BK`). An amount with a comma, `1,50`, is recorded as 1.00. And with the number of a charge of someone else (`CG`), the patron's money pays that charge. Elzevir records a numbered payment once and answers `Y` to the repetition, reads the comma as a point, and refuses the charge of another patron. These are 3 of the 55 recorded messages about money; the others are the same as Koha's ([SIP2](specs/circulation/sip2.md), item 32a).
