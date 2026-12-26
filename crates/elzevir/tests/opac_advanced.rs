@@ -13,6 +13,11 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+    OptionName,
+};
+use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
@@ -44,6 +49,11 @@ impl MemoryProbe for NoCounters {
 
 /// The OPAC over the fictional catalog, imported and indexed.
 fn opac() -> (tempfile::TempDir, Router) {
+    let (dir, _store, app) = opac_and_store();
+    (dir, app)
+}
+
+fn opac_and_store() -> (tempfile::TempDir, Arc<ElzevirStore>, Router) {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(
         ElzevirStore::open(
@@ -61,28 +71,31 @@ fn opac() -> (tempfile::TempDir, Router) {
         batch: NonZeroUsize::new(1024).unwrap(),
     };
     index_pending(&*store, &*store, &*index, &options).unwrap();
-    let app = router(AppState::new(
-        Arc::clone(&store) as _,
-        Arc::new(NoCounters),
-        OpacPorts {
-            catalog: Arc::clone(&store) as _,
-            index: Arc::clone(&index) as _,
-        },
-        StaffPorts {
-            listing: Arc::clone(&store) as _,
-            records: Arc::clone(&store) as _,
-            editor: Arc::clone(&store) as _,
-            suggestions: Arc::clone(&store) as _,
-            items: Arc::clone(&store) as _,
-            statements: Arc::clone(&store) as _,
-            history: Arc::clone(&store) as _,
-            authorities: Arc::clone(&store) as _,
-            work_lists: Arc::clone(&store) as _,
-        },
-        I18n::english().unwrap(),
-        WebConfig::default(),
-    ));
-    (dir, app)
+    let app = router(
+        AppState::new(
+            Arc::clone(&store) as _,
+            Arc::new(NoCounters),
+            OpacPorts {
+                catalog: Arc::clone(&store) as _,
+                index: Arc::clone(&index) as _,
+            },
+            StaffPorts {
+                listing: Arc::clone(&store) as _,
+                records: Arc::clone(&store) as _,
+                editor: Arc::clone(&store) as _,
+                suggestions: Arc::clone(&store) as _,
+                items: Arc::clone(&store) as _,
+                statements: Arc::clone(&store) as _,
+                history: Arc::clone(&store) as _,
+                authorities: Arc::clone(&store) as _,
+                work_lists: Arc::clone(&store) as _,
+            },
+            I18n::english().unwrap(),
+            WebConfig::default(),
+        )
+        .with_circulation_settings(Arc::clone(&store) as _),
+    );
+    (dir, store, app)
 }
 
 /// One request, on a runtime of its own (the store's writer is waited for synchronously).
@@ -138,6 +151,11 @@ fn recorded(name: &str) -> BTreeSet<i64> {
 
 /// The Instances a results page lists.
 fn listed(page: &str) -> BTreeSet<i64> {
+    listed_in_order(page).into_iter().collect()
+}
+
+/// The same, as the page orders them.
+fn listed_in_order(page: &str) -> Vec<i64> {
     page.split("class=\"result-title\" href=\"/record/")
         .skip(1)
         .map(|rest| rest.split('"').next().unwrap().parse().unwrap())
@@ -528,4 +546,34 @@ fn the_api_reads_the_advanced_parameters_as_the_opac_does() {
         assert_eq!(api_found(&app, &parameters), plain, "{staff}");
     }
     assert!(!api_found(&app, "q=5&in=record").contains(&5));
+}
+
+/// docs/specs/catalog/advanced-search.md, item 10a.
+#[test]
+fn the_search_starts_in_the_order_the_library_chose_and_no_address_changes() {
+    let (_dir, store, app) = opac_and_store();
+    let asked = query("two languages");
+    let sorted = |by: &str| listed_in_order(&get(&app, &address(&format!("{asked}{by}"))));
+    let (before, by_title) = (sorted(""), sorted("&sort=title-desc"));
+    // Filters alone list by title until the library chooses.
+    assert_eq!(before, sorted("&sort=title"));
+    assert_ne!(before, by_title);
+
+    let command = WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+        choice: Choice(ChoiceKey::OpacSearchOrder),
+        value: ChoiceValue::Option(OptionName("title-desc")),
+        row_version: store.rows().unwrap().version(ChoiceKey::OpacSearchOrder),
+        reason: None,
+    });
+    store.submit(command).unwrap().wait().unwrap();
+    let page = get(&app, &address(asked));
+    assert_eq!(listed_in_order(&page), by_title);
+    assert!(!page.contains("sort=title-desc"), "{page}");
+    // What the visitor asks for wins, and with words too the order is the library's.
+    assert_eq!(sorted("&sort=title"), before);
+    let words = query("two words");
+    let ordered = |by: &str| listed_in_order(&get(&app, &address(&format!("{words}{by}"))));
+    assert_eq!(ordered(""), ordered("&sort=title-desc"));
+    // A search that asks nothing still lists nothing.
+    assert!(listed_in_order(&get(&app, "/search")).is_empty());
 }

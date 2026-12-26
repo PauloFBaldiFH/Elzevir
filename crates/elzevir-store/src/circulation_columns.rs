@@ -608,6 +608,29 @@ const LAST_ACTIVE_COLUMN: [(&str, &str); 1] = [(
     "ALTER TABLE patrons ADD COLUMN last_active_on TEXT",
 )];
 
+/// The order a search starts in, for the staff and on the OPAC (migration 441;
+/// policy-choices.md, item 119), empty at first.
+pub(crate) fn add_search_order_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "staff_settings",
+        &[(
+            "staff_search_order",
+            "ALTER TABLE staff_settings ADD COLUMN staff_search_order TEXT
+             CHECK (length(staff_search_order) <= 32)",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "opac_search_order",
+            "ALTER TABLE opac_account_settings ADD COLUMN opac_search_order TEXT
+             CHECK (length(opac_search_order) <= 32)",
+        )],
+    )
+}
+
 /// Migration 439: adds the choice above and the day it keeps.
 pub(crate) fn add_patron_activity_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_ACTIVITY_COLUMN)?;

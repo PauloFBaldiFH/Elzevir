@@ -1,3 +1,5 @@
+-- Undo migration 441 (the order a search starts in).
+-- What is not dropped here goes with its table, below.
 -- Undo migration 440 (the Items not found).
 DROP TRIGGER found_by_loan;
 DROP TRIGGER found_by_transfer;

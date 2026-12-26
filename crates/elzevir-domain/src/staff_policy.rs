@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::item_fields::ItemFields;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
+use crate::search_order::Sort;
 
 /// The day a week starts on in the calendars (Koha: `CalendarFirstDayOfWeek`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,6 +146,8 @@ pub struct StaffRow {
     pub hide_patron_contacts: Option<bool>,
     /// `staff.privacy.staff_see_history` (Koha: `intranetreadinghistory`).
     pub staff_see_history: Option<bool>,
+    /// `staff.catalog.staff_search_order` (Koha: `defaultSortField`, `defaultSortOrder`).
+    pub staff_search_order: Option<Sort>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -171,6 +174,7 @@ impl StaffRow {
         patron_suggestions: None,
         hide_patron_contacts: None,
         staff_see_history: None,
+        staff_search_order: None,
         row_version: 0,
     };
 
@@ -218,6 +222,7 @@ pub struct StaffPolicy {
     patron_suggestions: Resolved<bool>,
     hide_patron_contacts: Resolved<bool>,
     staff_see_history: Resolved<bool>,
+    staff_search_order: Resolved<Sort>,
 }
 
 impl StaffPolicy {
@@ -287,6 +292,7 @@ impl StaffPolicy {
                 row.staff_see_history,
                 koha_boolean(ChoiceKey::StaffSeeHistory),
             ),
+            staff_search_order: row.saved_or(row.staff_search_order, Sort::Relevance),
         }
     }
 
@@ -428,6 +434,14 @@ impl StaffPolicy {
     #[must_use]
     pub const fn staff_see_history(&self) -> Resolved<bool> {
         self.staff_see_history
+    }
+
+    /// The order a search of the staff's catalog starts in
+    /// (docs/specs/catalog/advanced-search.md, item 10a; Koha: `defaultSortField` and
+    /// `defaultSortOrder`, relevance).
+    #[must_use]
+    pub const fn staff_search_order(&self) -> Resolved<Sort> {
+        self.staff_search_order
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual

@@ -47,6 +47,7 @@ use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::rule_branch::{
     HoldRules, ItemBranch, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
 };
+use elzevir_domain::search_order::Sort;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -141,6 +142,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     library_networks, password_reset, list_sharing,
                     self_registration, self_registration_verify, self_registration_waiting_days,
                     EXISTS (SELECT 1 FROM patron_categories WHERE registration_waits = 1),
+                    opac_search_order,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -159,8 +161,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 20)?,
-                    reading_list_instructors: flag(row, 21)?,
+                    public_reading_lists: flag(row, 21)?,
+                    reading_list_instructors: flag(row, 22)?,
                     // The writer keeps only what is read; another text is no network.
                     library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
                     password_reset: flag(row, 14)?,
@@ -169,6 +171,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_verify: flag(row, 17)?,
                     self_registration_waiting_days: row.get(18)?,
                     registration_category_marked: row.get(19)?,
+                    opac_search_order: named(row, 20, Sort::from_name)?,
                 })
             },
         )
@@ -192,7 +195,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions,
                     requests_of_own_branches,
                     transfers_need_every_branch,
-                    hide_patron_contacts, staff_see_history,
+                    hide_patron_contacts, staff_see_history, staff_search_order,
                     branches_kept_apart
                FROM staff_settings WHERE id = 1",
             [],
@@ -217,9 +220,10 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     patron_suggestions: flag(row, 14)?,
                     requests_of_own_branches: flag(row, 15)?,
                     transfers_need_every_branch: flag(row, 16)?,
-                    branches_kept_apart: flag(row, 19)?,
+                    branches_kept_apart: flag(row, 20)?,
                     hide_patron_contacts: flag(row, 17)?,
                     staff_see_history: flag(row, 18)?,
+                    staff_search_order: named(row, 19, Sort::from_name)?,
                 })
             },
         )

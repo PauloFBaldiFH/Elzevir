@@ -4406,6 +4406,38 @@ const VIRTUAL_CARD_CODE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.catalog.opac_search_order`.
+const OPAC_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
+    key: "opac.catalog.opac_search_order",
+    domain: ChoiceDomain::Opac,
+    column: "opac_search_order",
+    value: ChoiceType::Options {
+        values: &[
+            "relevance",
+            "title",
+            "title-desc",
+            "author",
+            "author-desc",
+            "date",
+            "date-asc",
+            "newest",
+        ],
+        koha_default: "relevance",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACdefaultSortField", "OPACdefaultSortOrder"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-catalog",
+    question: "choice-opac-search-order",
+    search_words: "choice-opac-search-order-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `opac.portal.library_networks`.
 const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.library_networks",
@@ -4830,6 +4862,42 @@ const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `staff.catalog.staff_search_order`.
+const STAFF_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
+    key: "staff.catalog.staff_search_order",
+    domain: ChoiceDomain::Staff,
+    column: "staff_search_order",
+    value: ChoiceType::Options {
+        values: &[
+            "relevance",
+            "title",
+            "title-desc",
+            "author",
+            "author-desc",
+            "date",
+            "date-asc",
+            "newest",
+            "call-number",
+            "call-number-desc",
+            "acquired",
+            "acquired-desc",
+        ],
+        koha_default: "relevance",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["defaultSortField", "defaultSortOrder"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-catalog",
+    question: "choice-staff-search-order",
+    search_words: "choice-staff-search-order-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
 };
 
 /// `staff.interface.desk_sounds`.
@@ -5332,6 +5400,8 @@ pub enum ChoiceKey {
     VirtualCard,
     /// `opac.account.virtual_card_code`.
     VirtualCardCode,
+    /// `opac.catalog.opac_search_order`.
+    OpacSearchOrder,
     /// `opac.portal.library_networks`.
     LibraryNetworks,
     /// `opac.portal.maintenance`.
@@ -5370,6 +5440,8 @@ pub enum ChoiceKey {
     TransfersNeedEveryBranch,
     /// `staff.accounts.wrong_passwords_before_wait`.
     WrongPasswordsBeforeWait,
+    /// `staff.catalog.staff_search_order`.
+    StaffSearchOrder,
     /// `staff.interface.desk_sounds`.
     DeskSounds,
     /// `staff.interface.first_weekday`.
@@ -5386,7 +5458,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 209] = [
+    pub const ALL: [Self; 211] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5571,6 +5643,7 @@ impl ChoiceKey {
         Self::SignInWith,
         Self::VirtualCard,
         Self::VirtualCardCode,
+        Self::OpacSearchOrder,
         Self::LibraryNetworks,
         Self::Maintenance,
         Self::PatronAccounts,
@@ -5590,6 +5663,7 @@ impl ChoiceKey {
         Self::SessionMinutes,
         Self::TransfersNeedEveryBranch,
         Self::WrongPasswordsBeforeWait,
+        Self::StaffSearchOrder,
         Self::DeskSounds,
         Self::FirstWeekday,
         Self::OwnBranchItems,
@@ -5789,6 +5863,7 @@ impl ChoiceKey {
             Self::SignInWith => &SIGN_IN_WITH,
             Self::VirtualCard => &VIRTUAL_CARD,
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
+            Self::OpacSearchOrder => &OPAC_SEARCH_ORDER,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
@@ -5808,6 +5883,7 @@ impl ChoiceKey {
             Self::SessionMinutes => &SESSION_MINUTES,
             Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
+            Self::StaffSearchOrder => &STAFF_SEARCH_ORDER,
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,

@@ -1409,6 +1409,14 @@ fn choice_value(
             days => days,
         };
     }
+    if let Some((field, direction, staff)) = match choice {
+        ChoiceKey::StaffSearchOrder => Some(("defaultSortField", "defaultSortOrder", true)),
+        ChoiceKey::OpacSearchOrder => Some(("OPACdefaultSortField", "OPACdefaultSortOrder", false)),
+        _ => None,
+    } {
+        return crate::koha_addresses::koha_starting_order(read(field), read(direction), staff)
+            .map(|order| ChoiceValue::Option(OptionName(order.name())));
+    }
     if choice == ChoiceKey::NoticeEmail {
         return koha_notice_email(
             read("EmailFieldPrimary"),

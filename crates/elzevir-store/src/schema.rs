@@ -1700,6 +1700,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 440: the Items a branch did not find on its shelves (holds-to-pull.md, items 24 to 28).
     include_str!("items_not_found.sql"),
+    // 441: the order a search starts in (docs/specs/catalog/advanced-search.md, item 10a),
+    // columns added by `circulation_columns::add_search_order_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2084,6 +2087,9 @@ const LAST_BORROWERS_VERSION: i64 = 437;
 
 /// The migration that adds what counts as a patron being active and the day kept.
 const PATRON_ACTIVITY_VERSION: i64 = 439;
+
+/// The migration that adds the order a search starts in.
+const SEARCH_ORDER_VERSION: i64 = 441;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2607,6 +2613,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PATRON_ACTIVITY_VERSION {
         crate::circulation_columns::add_patron_activity_columns(connection)?;
+    }
+    if version == SEARCH_ORDER_VERSION {
+        crate::circulation_columns::add_search_order_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

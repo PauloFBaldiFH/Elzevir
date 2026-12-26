@@ -194,6 +194,9 @@ pub(crate) async fn gate(
         registration_category: policy.registration_category_marked(),
     };
     state.inner.i18n.set_portal(offers);
+    let order = policy.opac_search_order().value as u8;
+    let starts = &state.inner.opac_search_order;
+    starts.store(order, std::sync::atomic::Ordering::Relaxed);
     let in_library = comes_from(&policy.library_networks().value, &request);
     if in_library {
         let mark = HeaderValue::from_static("1");

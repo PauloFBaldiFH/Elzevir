@@ -1478,6 +1478,16 @@
     policy and has no key in the file. The switch from Koha saves it without
     `article`. Its effect is in [LGPD](../circulation/lgpd.md), items 61 to
     65.
+119. **The order a search starts in, in the new group "Catalog and search"**
+    (evolution roadmap item `W4-18`, group 3). Migration 441 adds
+    `staff_search_order` to `staff_settings` and `opac_search_order` to
+    `opac_account_settings`, empty at first:
+    `staff.catalog.staff_search_order` (Koha: `defaultSortField` with
+    `defaultSortOrder`, relevance) and `opac.catalog.opac_search_order`
+    (Koha: `OPACdefaultSortField` with `OPACdefaultSortOrder`, relevance).
+    They need the permission of the catalog policy and have no key in the
+    file. Their effect is in [advanced
+    search](../catalog/advanced-search.md), item 10a.
 
 ## 2. Koha origins
 

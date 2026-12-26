@@ -544,6 +544,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronSuggestions => rows.staff.patron_suggestions.is_some(),
         ChoiceKey::HidePatronContacts => rows.staff.hide_patron_contacts.is_some(),
         ChoiceKey::StaffSeeHistory => rows.staff.staff_see_history.is_some(),
+        ChoiceKey::StaffSearchOrder => rows.staff.staff_search_order.is_some(),
+        ChoiceKey::OpacSearchOrder => rows.opac.opac_search_order.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),

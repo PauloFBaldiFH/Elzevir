@@ -43,6 +43,43 @@ fn what_needs_e_mail_is_saved_and_the_file_has_its_address() {
     assert_eq!(opac_base_url.count(), 1);
 }
 
+/// docs/specs/catalog/advanced-search.md, item 10a.
+#[test]
+fn the_order_a_search_starts_in_reads_field_and_direction_together() {
+    let order = |field: &str, direction: &str| {
+        let config = prefs_config(&preferences(&[
+            ("defaultSortField", field),
+            ("defaultSortOrder", direction),
+            ("OPACdefaultSortField", field),
+            ("OPACdefaultSortOrder", direction),
+        ]));
+        [ChoiceKey::StaffSearchOrder, ChoiceKey::OpacSearchOrder].map(|key| {
+            let saved = config.report.policy_choices.iter();
+            saved
+                .filter(|(choice, _)| *choice == Choice(key))
+                .find_map(|(_, value)| match value {
+                    ChoiceValue::Option(name) => Some(name.0),
+                    _ => None,
+                })
+        })
+    };
+    for (field, direction, staff, opac) in [
+        ("relevance", "dsc", Some("relevance"), Some("relevance")),
+        ("pubdate", "dsc", Some("date"), Some("date")),
+        ("title", "za", Some("title-desc"), Some("title-desc")),
+        ("acqdate", "dsc", Some("acquired-desc"), Some("newest")),
+        ("acqdate", "asc", Some("acquired"), None),
+        ("call_number", "asc", Some("call-number"), None),
+        ("popularity", "dsc", None, None),
+    ] {
+        assert_eq!(
+            order(field, direction),
+            [staff, opac],
+            "{field} {direction}"
+        );
+    }
+}
+
 #[test]
 fn shared_lists_come_with_the_address_their_links_need() {
     let config = prefs_config(&preferences(&[

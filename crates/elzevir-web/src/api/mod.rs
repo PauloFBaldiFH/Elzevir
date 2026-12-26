@@ -236,7 +236,7 @@ async fn search(
     let found = tokio::task::spawn_blocking(move || {
         // The API searches the catalog; the repository scope is the OPAC's (deposit.md,
         // stage 5, item 4). A page that is not a number is read as the first one.
-        let params = crate::opac::SearchParams::of_api(&pairs);
+        let params = crate::opac::SearchParams::of_api(&pairs).starting(&state);
         let asked = opac::OpacSearch {
             text: &params.q,
             page: params.page,
