@@ -1468,4 +1468,18 @@ fn a_choice_that_is_on_says_what_the_server_still_needs() {
     let mail = request(address, "GET", PAGE, &admin, "");
     assert_says(&mail, &["sets the mail server in elzevir.toml"]);
     assert_eq!(mail.matches("It is on, but the OPAC").count(), 1);
+    // Accounts people create need the category they wait in (item 90).
+    let token = csrf(&mail);
+    let fields = [
+        ("csrf", token.as_str()),
+        ("row_version", "2"),
+        ("choice", "opac.account.self_registration"),
+        ("action", "save"),
+        ("value", "yes"),
+    ];
+    assert_status(&post(address, &admin, PAGE, &fields), 303);
+    assert_says(
+        &request(address, "GET", PAGE, &admin, ""),
+        &["([opac] self_registration_category)"],
+    );
 }

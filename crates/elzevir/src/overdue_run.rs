@@ -17,13 +17,15 @@
 use std::sync::Arc;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
-use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention};
+use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention, WaitingPatrons};
 use elzevir_app::return_claims::ReturnClaimCommand;
 use elzevir_app::tasks::TaskEnd;
 use elzevir_domain::long_overdue::LongOverdueSettings;
+use elzevir_domain::patron::PatronCategoryId;
 use elzevir_store::ElzevirStore;
 
 use crate::logging::{self, Event};
@@ -77,11 +79,20 @@ pub(crate) async fn forget_images(store: &Arc<ElzevirStore>, instance: &str) -> 
 pub(crate) async fn retain(
     store: &Arc<ElzevirStore>,
     today: jiff::civil::Date,
-    retention: Retention,
+    (mut retention, waiting): (Retention, Option<PatronCategoryId>),
     instance: &str,
 ) -> TaskEnd {
     let store = Arc::clone(store);
     let done = tokio::task::spawn_blocking(move || {
+        // Read at each run, so the library's choice holds without a restart
+        // (docs/specs/opac/patron-account.md, item 45). While it cannot be read nobody is
+        // removed, and tomorrow's run does it.
+        let days = store.policies_in_force().map_or(0, |policies| {
+            policies.opac.self_registration_waiting_days().value
+        });
+        retention.waiting = waiting
+            .filter(|_| days > 0)
+            .map(|category| WaitingPatrons { category, days });
         store
             .submit(WriteCommand::Patrons(PatronCommand::ApplyRetention {
                 today,

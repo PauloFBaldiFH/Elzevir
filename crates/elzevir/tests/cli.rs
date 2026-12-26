@@ -517,7 +517,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         "  OPACUserCSS: Elzevir does not have the setting for it yet",
         "  SMSSendPassword: a password or a key, not copied",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
-        "Koha sent e-mail for password recovery or self-registration: set [notices.email]; recovery then works by itself, and self_registration in [opac] is turned on by hand",
+        "Koha sent e-mail for password recovery or self-registration: set [notices.email]; both then work by themselves",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -784,7 +784,6 @@ const COVER_LINES: [&str; 4] = [
 /// server finds when it starts (koha-preferences.md, item 4).
 fn self_registration_after_the_switch(dir: &Path, toml: &str) {
     for line in [
-        "self_registration = true",
         "self_registration_category = \"Estudante\"",
         "self_registration_branches = [\"Ramal Norte\"]",
     ] {

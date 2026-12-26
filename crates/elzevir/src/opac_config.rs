@@ -18,8 +18,7 @@ pub(crate) struct OpacSection {
     password_reset: Option<bool>,
     /// Whether people create their own accounts (Koha: `PatronSelfRegistration`, off by
     /// default).
-    #[serde(default)]
-    self_registration: bool,
+    self_registration: Option<bool>,
     /// The patron category new patrons wait in, by name (Koha:
     /// `PatronSelfRegistrationDefaultCategory`).
     self_registration_category: Option<String>,
@@ -29,8 +28,7 @@ pub(crate) struct OpacSection {
     self_registration_branches: Vec<String>,
     /// Whether the patron exists only after opening a link sent to their e-mail (Koha:
     /// `PatronSelfRegistrationVerifyByEmail`, off by default).
-    #[serde(default)]
-    self_registration_verify: bool,
+    self_registration_verify: Option<bool>,
     /// Days after which a patron still in the waiting category is anonymized; never
     /// without it (Koha: `PatronSelfRegistrationExpireTemporaryAccountsDelay`).
     self_registration_waiting_days: Option<u32>,
@@ -62,8 +60,8 @@ pub(crate) struct SelfRegistrationNames {
     /// The OPAC's public address the verifying link points to, when the e-mail is
     /// verified first (item 41).
     pub(crate) verify: Option<String>,
-    /// Days a patron may wait in the category (item 45).
-    pub(crate) waiting_days: Option<u32>,
+    /// Whether the file turns self-registration on, which makes a wrong name an error.
+    pub(crate) on: bool,
 }
 
 /// The address of the links that change a password, which need a mail server too,
@@ -100,24 +98,32 @@ impl OpacSection {
             password_change: self.password_change,
             password_reset: self.password_reset,
             list_sharing: self.list_sharing,
+            self_registration: self.self_registration,
+            self_registration_verify: self.self_registration_verify,
+            self_registration_waiting_days: self.self_registration_waiting_days,
         }
     }
 
-    /// The names of self-registration when it is on, or what is wrong: it needs the
-    /// waiting category and, to verify the e-mail, the address and a mail server.
+    /// The names of self-registration when the file has the waiting category, or what is
+    /// wrong when the file turns it on: it needs the category and, to verify the e-mail, the
+    /// address and a mail server.
     pub(crate) fn self_registration(
         &self,
         has_mail: bool,
     ) -> Result<Option<SelfRegistrationNames>, String> {
-        if !self.self_registration {
-            return Ok(None);
-        }
+        let on = self.self_registration == Some(true);
         let category = self
             .self_registration_category
             .as_deref()
             .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .ok_or("self_registration needs self_registration_category, a patron category")?;
+            .filter(|name| !name.is_empty());
+        let Some(category) = category else {
+            return if on {
+                Err("self_registration needs self_registration_category, a patron category".into())
+            } else {
+                Ok(None)
+            };
+        };
         Ok(Some(SelfRegistrationNames {
             category: category.to_owned(),
             branches: self
@@ -125,12 +131,12 @@ impl OpacSection {
                 .iter()
                 .map(|name| name.trim().to_owned())
                 .collect(),
-            verify: if self.self_registration_verify {
+            verify: if on && self.self_registration_verify == Some(true) {
                 Some(self.public_address("self_registration_verify", has_mail)?)
             } else {
-                None
+                self.known_address().filter(|_| has_mail)
             },
-            waiting_days: self.self_registration_waiting_days.filter(|days| *days > 0),
+            on,
         }))
     }
 
@@ -194,7 +200,8 @@ mod tests {
         assert_eq!(OpacSection::default().choices(), OpacFile::default());
         let written = section(
             "patron_details = false\napprove_details = true\npassword_change = false\n\
-             password_reset = false\nlist_sharing = true",
+             password_reset = false\nlist_sharing = true\nself_registration = true\n\
+             self_registration_verify = false\nself_registration_waiting_days = 30",
         );
         assert_eq!(
             written.choices(),
@@ -204,6 +211,9 @@ mod tests {
                 password_change: Some(false),
                 password_reset: Some(false),
                 list_sharing: Some(true),
+                self_registration: Some(true),
+                self_registration_verify: Some(false),
+                self_registration_waiting_days: Some(30),
             }
         );
     }
@@ -255,7 +265,7 @@ mod tests {
                 category: "Visitante".to_owned(),
                 branches: vec!["Central".to_owned()],
                 verify: None,
-                waiting_days: None,
+                on: true,
             }))
         );
         let verify = section(
@@ -265,11 +275,15 @@ mod tests {
         );
         let names = verify.self_registration(true).unwrap().unwrap();
         assert_eq!(names.verify.as_deref(), Some("https://opac.example.org"));
-        assert_eq!(names.waiting_days, Some(30));
+        assert_eq!(verify.choices().self_registration_waiting_days, Some(30));
         assert!(
             verify.self_registration(false).is_err(),
             "needs a mail server"
         );
+        // The category alone is known, for the library to turn it on by the choice.
+        let category = section("self_registration_category = \"Visitante\"\n");
+        let known = category.self_registration(false).unwrap().unwrap();
+        assert!(!known.on && known.verify.is_none());
     }
 
     #[test]

@@ -56,7 +56,7 @@ pub(crate) fn report(report: &PrefsReport, lines: &[PreferenceLine]) -> String {
     }
     if report.opac_to_review {
         text.push(
-            "Koha sent e-mail for password recovery or self-registration: set [notices.email]; recovery then works by itself, and self_registration in [opac] is turned on by hand"
+            "Koha sent e-mail for password recovery or self-registration: set [notices.email]; both then work by themselves"
                 .to_owned(),
         );
     }

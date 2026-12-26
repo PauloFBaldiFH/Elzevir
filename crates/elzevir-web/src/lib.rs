@@ -1120,10 +1120,10 @@ impl AppState {
         self
     }
 
-    /// Turns on self-registration from the OPAC (docs/specs/opac/patron-account.md,
+    /// What self-registration from the OPAC needs (docs/specs/opac/patron-account.md,
     /// items 35 to 46): the writes, the category and branches new patrons go to, and,
-    /// to verify the e-mail first, the mail server and the OPAC's public address.
-    /// Without it, and without patron accounts, the sign-in panel has no link and
+    /// to verify the e-mail first, the mail server and the OPAC's public address. The
+    /// library's choices say whether it is offered; without it, and without patron accounts, the sign-in panel has no link and
     /// `/conta/cadastro` answers 404.
     #[must_use]
     pub fn with_self_registration(

@@ -17,6 +17,7 @@ use elzevir_app::tasks::{
     AskedRun, IndexState, Task, TaskEnd, TaskHistory as _, TaskRunner, TaskSchedule, TaskSwitch,
 };
 use elzevir_domain::long_overdue::LongOverdueSettings;
+use elzevir_domain::patron::PatronCategoryId;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{AppState, scheduled_reports_due};
 use jiff::tz::TimeZone;
@@ -87,6 +88,8 @@ pub(crate) struct WorkSettings {
     pub long_overdue: Option<LongOverdueSettings>,
     /// The retention periods of patrons' data.
     pub retention: Retention,
+    /// The category new patrons from the OPAC wait in, when the library has one.
+    pub waiting: Option<PatronCategoryId>,
     /// Whether the installation has the address of the library's privacy policy.
     pub policy_published: bool,
     /// Reads the numbers of issues staff never typed.
@@ -263,12 +266,10 @@ impl Works {
             Task::AccountClosing => {
                 overdue_run::close_accounts(store, at, settings.policy_published, instance).await
             }
-            Task::AgeMoves => {
-                let waiting = settings.retention.waiting.map(|waiting| waiting.category);
-                age_run::run(store, at, waiting, instance).await
-            }
+            Task::AgeMoves => age_run::run(store, at, settings.waiting, instance).await,
             Task::Retention => {
-                overdue_run::retain(store, at.date(), settings.retention, instance).await
+                let periods = (settings.retention, settings.waiting);
+                overdue_run::retain(store, at.date(), periods, instance).await
             }
             Task::LateIssues => {
                 let reading = (&settings.numbering, settings.carry_notes);

@@ -738,6 +738,10 @@ pub struct PortalOffers {
     pub password_reset: bool,
     /// Whether they share their lists (docs/specs/opac/lists.md, item 21).
     pub list_sharing: bool,
+    /// Whether people create their own accounts (item 35 of the same).
+    pub self_registration: bool,
+    /// Whether a link sent to their e-mail is opened first (item 41 of the same).
+    pub verify_registration: bool,
 }
 
 impl PortalOffers {
@@ -777,6 +781,8 @@ impl Default for PortalOffers {
             reading_list_instructors: true,
             password_reset: false,
             list_sharing: false,
+            self_registration: false,
+            verify_registration: false,
         }
     }
 }

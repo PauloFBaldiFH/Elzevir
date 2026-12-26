@@ -4126,9 +4126,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistration",
         default: "0",
-        field: Some("[opac] self_registration"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationAgeRestriction",
@@ -4182,9 +4182,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationExpireTemporaryAccountsDelay",
         default: "0",
-        field: Some("[opac] self_registration_waiting_days"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationLibraryList",
@@ -4203,9 +4203,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationVerifyByEmail",
         default: "0",
-        field: Some("[opac] self_registration_verify"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PatronsPerPage",

@@ -1816,6 +1816,35 @@ pub(crate) fn add_password_reset_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 428: adds whether people create their own accounts, with the e-mail verified
+/// first, and how long they may wait for the staff
+/// (docs/specs/operations/policy-choices.md, item 108), empty at first.
+pub(crate) fn add_self_registration_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "self_registration",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN self_registration INTEGER CHECK (self_registration IN (0, 1))",
+            ),
+            (
+                "self_registration_verify",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN self_registration_verify INTEGER
+                   CHECK (self_registration_verify IN (0, 1))",
+            ),
+            (
+                "self_registration_waiting_days",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN self_registration_waiting_days INTEGER
+                   CHECK (self_registration_waiting_days BETWEEN 0 AND 4294967295)",
+            ),
+        ],
+    )
+}
+
 /// Migration 406: what patrons type to sign in on the OPAC, empty at first
 /// (docs/specs/opac/patron-account.md, item 5a).
 pub(crate) fn add_sign_in_with_column(connection: &Connection) -> rusqlite::Result<()> {

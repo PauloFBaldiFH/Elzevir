@@ -504,6 +504,11 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LibraryNetworks => rows.opac.library_networks.is_some(),
         ChoiceKey::PasswordReset => rows.opac.password_reset.is_some(),
         ChoiceKey::ListSharing => rows.opac.list_sharing.is_some(),
+        ChoiceKey::SelfRegistration => rows.opac.self_registration.is_some(),
+        ChoiceKey::SelfRegistrationVerify => rows.opac.self_registration_verify.is_some(),
+        ChoiceKey::SelfRegistrationWaitingDays => {
+            rows.opac.self_registration_waiting_days.is_some()
+        }
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -804,6 +809,12 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
     let (on, needs_mail) = match choice {
         ChoiceKey::PasswordReset => (policy.opac.password_reset().value, true),
         ChoiceKey::ListSharing => (policy.opac.list_sharing().value, false),
+        ChoiceKey::SelfRegistrationVerify => (policy.opac.self_registration_verify().value, true),
+        ChoiceKey::SelfRegistration => {
+            let on = policy.opac.self_registration().value;
+            return (on && state.registration.is_none())
+                .then(|| state.inner.i18n.get("choice-missing-category"));
+        }
         _ => return None,
     };
     let lacks_mail = needs_mail && !config.notices_by_email;

@@ -7,7 +7,7 @@ use std::net::IpAddr;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
-use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
+use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
 use crate::symbology::CardCode;
 use crate::work_network::WorkNetwork;
 
@@ -175,6 +175,13 @@ pub struct OpacRow {
     pub password_reset: Option<bool>,
     /// `opac.account.list_sharing` (Koha: `OpacAllowSharingPrivateLists`).
     pub list_sharing: Option<bool>,
+    /// `opac.account.self_registration` (Koha: `PatronSelfRegistration`).
+    pub self_registration: Option<bool>,
+    /// `opac.account.self_registration_verify` (Koha: `PatronSelfRegistrationVerifyByEmail`).
+    pub self_registration_verify: Option<bool>,
+    /// `opac.account.self_registration_waiting_days` (Koha:
+    /// `PatronSelfRegistrationExpireTemporaryAccountsDelay`).
+    pub self_registration_waiting_days: Option<u32>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -199,6 +206,9 @@ impl OpacRow {
         library_networks: None,
         password_reset: None,
         list_sharing: None,
+        self_registration: None,
+        self_registration_verify: None,
+        self_registration_waiting_days: None,
         row_version: 0,
     };
 
@@ -247,6 +257,12 @@ pub struct OpacFile {
     pub password_reset: Option<bool>,
     /// `list_sharing`.
     pub list_sharing: Option<bool>,
+    /// `self_registration`.
+    pub self_registration: Option<bool>,
+    /// `self_registration_verify`.
+    pub self_registration_verify: Option<bool>,
+    /// `self_registration_waiting_days`.
+    pub self_registration_waiting_days: Option<u32>,
 }
 
 /// The policy of the patron's account in force, each value with its source.
@@ -269,11 +285,15 @@ pub struct OpacPolicy {
     library_networks: Resolved<LibraryNetworks>,
     password_reset: Resolved<bool>,
     list_sharing: Resolved<bool>,
+    self_registration: Resolved<bool>,
+    self_registration_verify: Resolved<bool>,
+    self_registration_waiting_days: Resolved<u32>,
 }
 
 impl OpacPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one field for each choice")]
     pub fn resolve(file: &OpacFile, row: &OpacRow) -> Self {
         Self {
             patron_details: saved_or_file(
@@ -305,6 +325,27 @@ impl OpacPolicy {
                 file.list_sharing,
                 "[opac] list_sharing",
                 koha_boolean(ChoiceKey::ListSharing),
+            ),
+            self_registration: saved_or_file(
+                row.saved(row.self_registration),
+                file.self_registration,
+                "[opac] self_registration",
+                koha_boolean(ChoiceKey::SelfRegistration),
+            ),
+            self_registration_verify: saved_or_file(
+                row.saved(row.self_registration_verify),
+                file.self_registration_verify,
+                "[opac] self_registration_verify",
+                koha_boolean(ChoiceKey::SelfRegistrationVerify),
+            ),
+            self_registration_waiting_days: saved_or_file(
+                row.self_registration_waiting_days.map(|value| Resolved {
+                    value,
+                    source: row.source(),
+                }),
+                file.self_registration_waiting_days,
+                "[opac] self_registration_waiting_days",
+                koha_whole_number(ChoiceKey::SelfRegistrationWaitingDays),
             ),
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
@@ -371,6 +412,9 @@ impl OpacPolicy {
                 password_change: None,
                 password_reset: None,
                 list_sharing: None,
+                self_registration: None,
+                self_registration_verify: None,
+                self_registration_waiting_days: None,
             },
             &OpacRow::EMPTY,
         )
@@ -401,6 +445,27 @@ impl OpacPolicy {
     #[must_use]
     pub const fn list_sharing(&self) -> Resolved<bool> {
         self.list_sharing
+    }
+
+    /// Whether people create their own accounts (Koha: `PatronSelfRegistration`, off;
+    /// docs/specs/opac/patron-account.md, item 35).
+    #[must_use]
+    pub const fn self_registration(&self) -> Resolved<bool> {
+        self.self_registration
+    }
+
+    /// Whether the patron exists only after opening a link sent to their e-mail (Koha:
+    /// `PatronSelfRegistrationVerifyByEmail`, off; item 41 of the same).
+    #[must_use]
+    pub const fn self_registration_verify(&self) -> Resolved<bool> {
+        self.self_registration_verify
+    }
+
+    /// The days after which a patron whom nobody confirmed is anonymized, `0` for never
+    /// (Koha: `PatronSelfRegistrationExpireTemporaryAccountsDelay`; item 45 of the same).
+    #[must_use]
+    pub const fn self_registration_waiting_days(&self) -> Resolved<u32> {
+        self.self_registration_waiting_days
     }
 
     /// Whether signed-in patrons change their own password (Koha: `OpacPasswordChange`, on).

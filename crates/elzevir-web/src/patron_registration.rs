@@ -31,26 +31,38 @@ use crate::patron_password::refusal_key;
 use crate::security::random_token;
 use crate::{AppState, render};
 
-/// What self-registration needs: the writes and where new patrons go.
+/// What self-registration needs: the writes and where new patrons go. The server knows it
+/// whether or not the library offers it now, which [`in_force`] says.
+#[derive(Clone)]
 pub(crate) struct Registration {
     pub(crate) patrons: Arc<dyn SelfRegistrations>,
     pub(crate) offer: RegistrationOffer,
-    /// The mail server and the OPAC's public address, when the e-mail is verified first
-    /// (item 41).
+    /// The mail server and the OPAC's public address, with which the e-mail is verified
+    /// first (item 41).
     pub(crate) verify: Option<Verify>,
 }
 
 /// Verifying the e-mail before the patron exists (items 41 to 43).
+#[derive(Clone)]
 pub(crate) struct Verify {
     pub(crate) mail: Arc<dyn MailNow>,
     /// Where the e-mailed link points, without a trailing `/`.
     pub(crate) address: String,
 }
 
-/// Self-registration, when the library turned it on and patrons have accounts (item 35).
-fn registration(state: &AppState) -> Option<Arc<Registration>> {
+/// Self-registration as the library offers it now, when patrons have accounts (item 35):
+/// with `verify` only while the e-mail is verified first. A library that verifies it and
+/// has no way to send the link offers nothing, so nobody enters unverified (item 41).
+pub(crate) fn in_force(state: &AppState) -> Option<Arc<Registration>> {
     state.accounts.as_ref()?;
-    state.registration.clone()
+    let chosen = state.inner.i18n.portal();
+    let known = state.registration.as_ref()?;
+    if !chosen.self_registration || (chosen.verify_registration && known.verify.is_none()) {
+        return None;
+    }
+    let mut offered = Registration::clone(known);
+    offered.verify = offered.verify.filter(|_| chosen.verify_registration);
+    Some(Arc::new(offered))
 }
 
 fn page(state: &AppState, step: RegistrationStep, status: StatusCode) -> Response {
@@ -102,7 +114,7 @@ async fn form_page(
 
 /// `GET /conta/cadastro`.
 pub(crate) async fn form(State(state): State<AppState>) -> Response {
-    let Some(registration) = registration(&state) else {
+    let Some(registration) = in_force(&state) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let values = RegistrationValues {
@@ -237,7 +249,7 @@ pub(crate) async fn register(
     headers: HeaderMap,
     Form(fields): Form<RegistrationFields>,
 ) -> Response {
-    let Some(registration) = registration(&state) else {
+    let Some(registration) = in_force(&state) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if !form_token_matches(&headers, &fields.csrf) {
@@ -387,11 +399,6 @@ fn send_link(registration: &Registration, person: SelfRegistration, mail: Mail) 
     Outcome::Sent
 }
 
-/// Self-registration with the e-mail verified first, when it is on (item 41).
-fn verifying(state: &AppState) -> Option<Arc<Registration>> {
-    registration(state).filter(|registration| registration.verify.is_some())
-}
-
 /// The key of a link: `None` for one that cannot be real.
 fn key_of(text: &str) -> Option<String> {
     (!text.is_empty() && text.len() <= MAX_KEY_TEXT).then(|| key_hash(text))
@@ -413,7 +420,7 @@ pub(crate) async fn confirm_form(
     State(state): State<AppState>,
     Query(query): Query<KeyQuery>,
 ) -> Response {
-    let Some(registration) = verifying(&state) else {
+    let Some(registration) = in_force(&state) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let working = match key_of(&query.chave) {
@@ -452,7 +459,7 @@ pub(crate) async fn confirm(
     headers: HeaderMap,
     Form(fields): Form<ConfirmFields>,
 ) -> Response {
-    let Some(registration) = verifying(&state) else {
+    let Some(registration) = in_force(&state) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if !form_token_matches(&headers, &fields.csrf) {
