@@ -167,6 +167,11 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             set_barcode_prefix(connection, branch, prefix.as_deref())?;
             Some(RegistryEntry::Branch(branch))
         }
+        RegistryChange::Registration { branch, offered } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            crate::self_registration::offer_branch(connection, branch, offered)?;
+            Some(RegistryEntry::Branch(branch))
+        }
         RegistryChange::WorkNetwork { branch, network } => {
             exists(connection, &BRANCHES, branch.0)?;
             set_work_network(connection, branch.0, network.as_deref())?;

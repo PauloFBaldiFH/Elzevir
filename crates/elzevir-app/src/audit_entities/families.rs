@@ -500,6 +500,7 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         | CategoryChange::SetGuarantee { category, .. }
         | CategoryChange::SetLongOverdue { category, .. }
         | CategoryChange::SetShelfPickup { category, .. }
+        | CategoryChange::SetWaiting { category, .. }
         | CategoryChange::SetExpiryNotice { category, .. }
         | CategoryChange::SetSelfRenewal { category, .. }
         | CategoryChange::SetAges { category, .. } => one(E::PatronCategory, category.0),
@@ -567,6 +568,7 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
         RegistryChange::Contact { branch, .. }
         | RegistryChange::BarcodePrefix { branch, .. }
         | RegistryChange::WorkNetwork { branch, .. }
+        | RegistryChange::Registration { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
         RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };

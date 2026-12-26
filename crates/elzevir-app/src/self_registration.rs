@@ -187,7 +187,7 @@ impl RegistrationRequest {
 /// How long a request waits for its link to be opened (item 42).
 pub const REQUEST_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(48);
 
-/// Where the OPAC may put a new patron, found when the server starts (item 35).
+/// Where the OPAC may put a new patron (item 35).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrationOffer {
     /// The category new patrons wait in.
@@ -227,6 +227,19 @@ pub struct WaitingPage {
 
 /// Self-registration as the OPAC writes it and the staff read it.
 pub trait SelfRegistrations: Send + Sync {
+    /// The category the library marked for new patrons to wait in (item 35).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn waiting_category(&self) -> Result<Option<PatronCategoryId>, PatronAccountError>;
+
+    /// Where new patrons go by the library's marks: the category and the branches marked,
+    /// or every branch when none is; `None` when no category is marked (item 35).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn marked(&self) -> Result<Option<RegistrationOffer>, PatronAccountError>;
+
     /// Enrols the person through the writer, with no staff actor (item 38).
     ///
     /// # Errors

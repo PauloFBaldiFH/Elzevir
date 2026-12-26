@@ -363,6 +363,18 @@ fn the_choices_open_and_close_registration_over_the_file() {
     choose(data.path(), &[(ChoiceKey::SelfRegistration, yes.clone())]);
     assert!(offered(named));
     assert!(!offered(""), "no category to wait in");
+    let mark = |waits: i64| {
+        Connection::open(data.path().join("elzevir.db"))
+            .unwrap()
+            .execute(
+                "UPDATE patron_categories SET registration_waits = ?1 WHERE name = 'Visitante'",
+                [waits],
+            )
+            .unwrap()
+    };
+    assert_eq!(mark(1), 1);
+    assert!(offered(""), "the category the library marked");
+    mark(0);
     assert!(
         !offered("[opac]\nself_registration_category = \"Ninguem\"\n"),
         "a name that is no category, not turned on in the file, stops nothing"

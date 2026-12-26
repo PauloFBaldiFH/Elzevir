@@ -57,9 +57,6 @@ pub(crate) struct SelfRegistrationNames {
     pub(crate) category: String,
     /// The branches offered; every branch when empty.
     pub(crate) branches: Vec<String>,
-    /// The OPAC's public address the verifying link points to, when the e-mail is
-    /// verified first (item 41).
-    pub(crate) verify: Option<String>,
     /// Whether the file turns self-registration on, which makes a wrong name an error.
     pub(crate) on: bool,
 }
@@ -105,8 +102,8 @@ impl OpacSection {
     }
 
     /// The names of self-registration when the file has the waiting category, or what is
-    /// wrong when the file turns it on: it needs the category and, to verify the e-mail, the
-    /// address and a mail server.
+    /// wrong when the file turns it on with the e-mail verified: it needs the address and a
+    /// mail server. Without the category here, the library marks one.
     pub(crate) fn self_registration(
         &self,
         has_mail: bool,
@@ -117,25 +114,16 @@ impl OpacSection {
             .as_deref()
             .map(str::trim)
             .filter(|name| !name.is_empty());
-        let Some(category) = category else {
-            return if on {
-                Err("self_registration needs self_registration_category, a patron category".into())
-            } else {
-                Ok(None)
-            };
-        };
-        Ok(Some(SelfRegistrationNames {
+        if on && self.self_registration_verify == Some(true) {
+            self.public_address("self_registration_verify", has_mail)?;
+        }
+        Ok(category.map(|category| SelfRegistrationNames {
             category: category.to_owned(),
             branches: self
                 .self_registration_branches
                 .iter()
                 .map(|name| name.trim().to_owned())
                 .collect(),
-            verify: if on && self.self_registration_verify == Some(true) {
-                Some(self.public_address("self_registration_verify", has_mail)?)
-            } else {
-                self.known_address().filter(|_| has_mail)
-            },
             on,
         }))
     }
@@ -245,15 +233,14 @@ mod tests {
     }
 
     #[test]
-    fn self_registration_is_off_by_default_and_needs_a_category() {
+    fn self_registration_is_off_by_default_and_the_category_may_be_marked() {
         assert_eq!(
             OpacSection::default().settings(true),
             Ok((None, None, None))
         );
-        assert!(
-            section("self_registration = true\n")
-                .self_registration(true)
-                .is_err()
+        assert_eq!(
+            section("self_registration = true\n").self_registration(true),
+            Ok(None)
         );
         let on = section(
             "self_registration = true\nself_registration_category = \" Visitante \"\n\
@@ -264,7 +251,6 @@ mod tests {
             Ok(Some(SelfRegistrationNames {
                 category: "Visitante".to_owned(),
                 branches: vec!["Central".to_owned()],
-                verify: None,
                 on: true,
             }))
         );
@@ -273,8 +259,7 @@ mod tests {
              self_registration_verify = true\nself_registration_waiting_days = 30\n\
              address = \"https://opac.example.org/\"\n",
         );
-        let names = verify.self_registration(true).unwrap().unwrap();
-        assert_eq!(names.verify.as_deref(), Some("https://opac.example.org"));
+        assert!(verify.self_registration(true).unwrap().unwrap().on);
         assert_eq!(verify.choices().self_registration_waiting_days, Some(30));
         assert!(
             verify.self_registration(false).is_err(),
@@ -283,7 +268,7 @@ mod tests {
         // The category alone is known, for the library to turn it on by the choice.
         let category = section("self_registration_category = \"Visitante\"\n");
         let known = category.self_registration(false).unwrap().unwrap();
-        assert!(!known.on && known.verify.is_none());
+        assert!(!known.on);
     }
 
     #[test]

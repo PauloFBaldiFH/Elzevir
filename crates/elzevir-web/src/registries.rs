@@ -78,6 +78,9 @@ pub(crate) struct RegistryForm {
     #[serde(default)]
     barcode_prefix: Option<String>,
     network: Option<String>,
+    /// Ticked when who enrols on the OPAC may choose the branch.
+    #[serde(default)]
+    registration: Option<String>,
     /// The shelving place where new Items start, empty for none.
     #[serde(default)]
     new_item_place: String,
@@ -123,6 +126,10 @@ fn change_of(form: RegistryForm) -> Option<RegistryChange> {
         "prefix" if form.list == "branches" => Some(RegistryChange::BarcodePrefix {
             branch: BranchId(form.id?),
             prefix: form.barcode_prefix,
+        }),
+        "registration" if form.list == "branches" => Some(RegistryChange::Registration {
+            branch: BranchId(form.id?),
+            offered: form.registration.is_some(),
         }),
         "network" if form.list == "branches" => Some(RegistryChange::WorkNetwork {
             branch: BranchId(form.id?),
@@ -300,6 +307,7 @@ fn branches(codes: &CodeLists) -> Vec<BranchPart> {
                     .get(&branch.id)
                     .map(ToString::to_string)
                     .unwrap_or_default(),
+                registration: codes.registration_branches.contains(&branch.id),
                 new_item_place: codes
                     .new_item_places
                     .get(&branch.id)

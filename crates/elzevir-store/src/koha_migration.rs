@@ -128,6 +128,7 @@ fn save_branch(
         )?;
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         save_network(connection, id, branch)?;
+        offer_registration(connection, id, branch)?;
         done.branches_updated += 1;
     } else {
         connection.execute(
@@ -138,6 +139,7 @@ fn save_branch(
         set_code(connection, Coded::Branch, id, &branch.code)?;
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         save_network(connection, id, branch)?;
+        offer_registration(connection, id, branch)?;
         done.branches_created += 1;
     }
     Ok(())
@@ -150,6 +152,19 @@ fn save_network(connection: &Connection, id: i64, branch: &KohaBranch) -> Result
         Some(network) => crate::registries::set_work_network(connection, id, Some(network)),
         None => Ok(()),
     }
+}
+
+/// Marks the branch for who enrols on the OPAC to choose, when Koha listed it; otherwise the
+/// library's own mark stays (patron-account.md, item 35).
+fn offer_registration(
+    connection: &Connection,
+    id: i64,
+    branch: &KohaBranch,
+) -> Result<(), StoreError> {
+    if branch.registration_offered {
+        crate::self_registration::offer_branch(connection, BranchId(id), true)?;
+    }
+    Ok(())
 }
 
 /// Item 7: a category migrated before stays; one with the name is used; else a new one.
@@ -224,6 +239,9 @@ fn save_category(
     }
     if category.shelf_pickup_allowed {
         crate::shelf_pickup::allow(connection, PatronCategoryId(id), true)?;
+    }
+    if category.registration_waits {
+        crate::self_registration::mark_category(connection, PatronCategoryId(id), true)?;
     }
     Ok(())
 }

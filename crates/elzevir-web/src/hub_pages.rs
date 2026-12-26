@@ -235,13 +235,10 @@ impl Counts {
 /// to who answers any of its three kinds, and shows each its own.
 fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
     match count {
-        Count::DetailRequests | Count::EnrolmentsEnding | Count::GrownPatrons => {
-            crate::staff_bar::manages_patrons(state, session)
-        }
-        // A library that takes no registration has no such list.
-        Count::SelfRegistrations => {
-            state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
-        }
+        Count::DetailRequests
+        | Count::EnrolmentsEnding
+        | Count::GrownPatrons
+        | Count::SelfRegistrations => crate::staff_bar::manages_patrons(state, session),
         Count::ErasureRequests => crate::patron_erasure::answers(state, session),
         Count::DischargeRequests => crate::discharge_requests::answers(state, session),
         _ => true,
@@ -381,7 +378,16 @@ const DESK: [&str; 2] = ["circulation", "patrons"];
 /// (docs/specs/interface/assistant.md, section 5.8).
 pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> DeskCounts {
     let t = &state.inner.i18n;
-    let desk = || PENDING.iter().filter(|line| DESK.contains(&line.hub));
+    // A library that takes no registration has no such list.
+    let registers = crate::patron_registration::waiting_category(state)
+        .await
+        .is_some();
+    let desk = || {
+        PENDING.iter().filter(|line| {
+            DESK.contains(&line.hub)
+                && (registers || !matches!(line.count, Count::SelfRegistrations))
+        })
+    };
     let lines: Vec<&PendingEntry> = desk()
         .filter(|line| (line.allowed)(state, session) && answers(line.count, state, session))
         .collect();

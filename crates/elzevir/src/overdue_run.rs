@@ -23,6 +23,7 @@ use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention, WaitingPatrons};
 use elzevir_app::return_claims::ReturnClaimCommand;
+use elzevir_app::self_registration::SelfRegistrations as _;
 use elzevir_app::tasks::TaskEnd;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::patron::PatronCategoryId;
@@ -90,7 +91,14 @@ pub(crate) async fn retain(
         let days = store.policies_in_force().map_or(0, |policies| {
             policies.opac.self_registration_waiting_days().value
         });
-        retention.waiting = waiting
+        let marked = if days > 0 {
+            store.waiting_category()
+        } else {
+            Ok(None)
+        };
+        retention.waiting = marked
+            .ok()
+            .and_then(|marked| marked.or(waiting))
             .filter(|_| days > 0)
             .map(|category| WaitingPatrons { category, days });
         store

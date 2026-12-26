@@ -802,6 +802,9 @@ fn self_registration_after_the_switch(dir: &Path, toml: &str) {
         .registration_offer("Estudante", &["Ramal Norte".to_owned()])
         .unwrap();
     assert_eq!(offer.branches.len(), 1);
+    // The marks name the same, and stand over the file (patron-account.md, item 35).
+    let marked = elzevir_app::self_registration::SelfRegistrations::marked(&store).unwrap();
+    assert_eq!(marked, Some(offer));
     // Koha's `LibraryName` is the library's name (appearance.md, item 8).
     let appearance = elzevir_app::appearance::AppearanceSettings::appearance(&store).unwrap();
     assert_eq!(

@@ -28,6 +28,7 @@
       <label><input type="checkbox" name="expiry_notice" value="1"{% if category.expiry_notice %} checked{% endif %}> {{ t.get("patron-category-expiry-notice") }}</label>
       <label><input type="checkbox" name="long_overdue_spared" value="1"{% if category.long_overdue_spared %} checked{% endif %}> {{ t.get("patron-category-long-overdue") }}</label>
       <label><input type="checkbox" name="shelf_pickup_allowed" value="1"{% if category.shelf_pickup_allowed %} checked{% endif %}> {{ t.get("patron-category-shelf-pickup") }}</label>
+      <label><input type="checkbox" name="registration_waits" value="1"{% if category.registration_waits %} checked{% endif %}> {{ t.get("patron-category-registration-waits") }}</label>
       <span class="form-hint">{{ category.patrons }}</span>{% if let Some(fee) = category.fee %}
       <span class="form-hint">{{ fee }}</span>{% endif %}
       <button type="submit" name="action" value="update">{{ t.get("registries-save") }}</button>

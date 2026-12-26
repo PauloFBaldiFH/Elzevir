@@ -42,6 +42,8 @@ pub struct BranchPart {
     pub barcode_prefix: String,
     /// The addresses of its computers; empty when it has no network.
     pub network: String,
+    /// Whether who enrols on the OPAC may choose it.
+    pub registration: bool,
     /// The shelving place where its new Items start; 0 when it chose none.
     pub new_item_place: i64,
     /// Its shelving places, in name order.

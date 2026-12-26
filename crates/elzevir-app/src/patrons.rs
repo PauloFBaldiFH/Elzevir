@@ -298,6 +298,14 @@ pub enum CategoryChange {
         /// They may.
         allowed: bool,
     },
+    /// Whether new patrons who enrol themselves on the OPAC wait in the category; marking one
+    /// unmarks the one marked before (docs/specs/opac/patron-account.md, item 35).
+    SetWaiting {
+        /// The category.
+        category: PatronCategoryId,
+        /// They wait here.
+        waits: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -1027,7 +1035,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
         change @ (CategoryChange::SetExpiryNotice { .. }
         | CategoryChange::SetLongOverdue { .. }
-        | CategoryChange::SetShelfPickup { .. }) => change,
+        | CategoryChange::SetShelfPickup { .. }
+        | CategoryChange::SetWaiting { .. }) => change,
         CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
             category,
             rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
@@ -1309,6 +1318,9 @@ pub struct PatronCategory {
     /// Whether its patrons may pick a hold up where the title is on the shelf, whatever the
     /// library chose.
     pub shelf_pickup_allowed: bool,
+    /// Whether new patrons who enrol themselves on the OPAC wait here
+    /// (docs/specs/opac/patron-account.md, item 35).
+    pub registration_waits: bool,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,

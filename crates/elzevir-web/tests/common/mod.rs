@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fakes shared by the HTTP tests.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -273,6 +273,7 @@ impl CatalogReader for Catalog {
             contacts: Vec::new(),
             barcode_prefixes: Vec::new(),
             work_networks: BTreeMap::new(),
+            registration_branches: BTreeSet::new(),
             new_item_places: BTreeMap::from([(BranchId(1), SublocationId(1))]),
             branches: vec![
                 Named {

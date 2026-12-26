@@ -1668,6 +1668,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("staff_search_combinations.sql"),
     // 430: the exceptions of a choice by branch or patron category (policy-choices.md, item 109).
     include_str!("policy_exceptions.sql"),
+    // 431: the patron category who enrols on the OPAC waits in and the branches they may
+    // choose (docs/specs/opac/patron-account.md, item 35), columns added by
+    // `self_registration::add_mark_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2030,6 +2034,9 @@ const COURSE_END_VERSION: i64 = 426;
 
 /// The migration that adds the choices of accounts people create themselves.
 const SELF_REGISTRATION_VERSION: i64 = 428;
+
+/// The migration that adds where they wait and the branches they may choose.
+const REGISTRATION_MARKS_VERSION: i64 = 431;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2539,6 +2546,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == SELF_REGISTRATION_VERSION {
         crate::circulation_columns::add_self_registration_columns(connection)?;
+    }
+    if version == REGISTRATION_MARKS_VERSION {
+        crate::self_registration::add_mark_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

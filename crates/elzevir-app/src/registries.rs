@@ -89,6 +89,14 @@ pub enum RegistryChange {
         /// The prefix as typed, or `None` to remove it.
         prefix: Option<String>,
     },
+    /// Whether who enrols on the OPAC may choose the branch; with none marked, any
+    /// (docs/specs/opac/patron-account.md, item 35).
+    Registration {
+        /// The branch.
+        branch: BranchId,
+        /// It is offered.
+        offered: bool,
+    },
     /// Sets or removes the network the computers of a branch are on
     /// (docs/specs/operations/staff-profiles.md, item 57).
     WorkNetwork {
@@ -182,7 +190,10 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
             entry,
             name: name(typed)?,
         },
-        change @ (RegistryChange::Delete(_) | RegistryChange::NewItemPlace { .. }) => change,
+        // Nothing was typed.
+        change @ (RegistryChange::Delete(_)
+        | RegistryChange::NewItemPlace { .. }
+        | RegistryChange::Registration { .. }) => change,
         RegistryChange::KohaNewItemPlace { code } => {
             RegistryChange::KohaNewItemPlace { code: name(code)? }
         }

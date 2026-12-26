@@ -829,8 +829,12 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
         ChoiceKey::SelfRegistrationVerify => (policy.opac.self_registration_verify().value, true),
         ChoiceKey::SelfRegistration => {
             let on = policy.opac.self_registration().value;
-            return (on && state.registration.is_none())
-                .then(|| state.inner.i18n.get("choice-missing-category"));
+            let lacks = !policy.opac.registration_category_marked()
+                && state
+                    .registration
+                    .as_ref()
+                    .is_none_or(|door| door.file.is_none());
+            return (on && lacks).then(|| state.inner.i18n.get("choice-missing-category"));
         }
         _ => return None,
     };
