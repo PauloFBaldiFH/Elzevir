@@ -128,11 +128,26 @@ fn the_library_chooses_to_be_told_and_where() {
     assert_status(&all.switch_module("interlibrary_loan", true), 303);
     says(&ana.get("/conta"), &["name=\"pedido\" value=\"1\" checked"]);
     let page = all.get(CHOICES);
-    says(&page, &["ILLSendStaffNotices", "ILLDefaultStaffEmail"]);
+    says(
+        &page,
+        &[
+            "ILLSendStaffNotices",
+            "ILLDefaultStaffEmail",
+            "E-mail address",
+        ],
+    );
 
     let choose = |what: &str, action: &str| {
         let page = all.get(CHOICES);
-        let (token, version) = (all.token(), value_of(&page, "row_version").clone());
+        // Each form has the version of its own group.
+        let one = what
+            .split_once('&')
+            .unwrap()
+            .0
+            .replacen("choice=", "value=\"", 1);
+        let before = page.split_once(&one).unwrap().0;
+        let form = before.rsplit_once("<form").unwrap().1;
+        let (token, version) = (all.token(), value_of(form, "row_version").clone());
         let body = format!("csrf={token}&row_version={version}&action={action}&{what}");
         all.post(CHOICES, &body)
     };
