@@ -33,6 +33,10 @@ pub enum RequestState {
     Sent,
     /// The partner will send it.
     Promised,
+    /// The book of the partner is here, or with the patron (item 34).
+    Received,
+    /// The book went back to the partner.
+    SentBack,
     /// The copy was delivered.
     Delivered,
     /// It will not be done.
@@ -43,11 +47,13 @@ pub enum RequestState {
 
 impl RequestState {
     /// Every state.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Asked,
         Self::Approved,
         Self::Sent,
         Self::Promised,
+        Self::Received,
+        Self::SentBack,
         Self::Delivered,
         Self::Refused,
         Self::Cancelled,
@@ -61,6 +67,8 @@ impl RequestState {
             Self::Approved => "approved",
             Self::Sent => "sent",
             Self::Promised => "promised",
+            Self::Received => "received",
+            Self::SentBack => "sent_back",
             Self::Delivered => "delivered",
             Self::Refused => "refused",
             Self::Cancelled => "cancelled",
@@ -78,7 +86,7 @@ impl RequestState {
     pub const fn is_open(self) -> bool {
         matches!(
             self,
-            Self::Asked | Self::Approved | Self::Sent | Self::Promised
+            Self::Asked | Self::Approved | Self::Sent | Self::Promised | Self::Received
         )
     }
 }
@@ -96,6 +104,10 @@ pub enum Step {
     PartnerAccepts,
     /// The partner cannot.
     PartnerRefuses,
+    /// The book of the partner arrived.
+    Receive,
+    /// The book goes back to the partner.
+    SendBack,
     /// The copy was delivered.
     Deliver,
     /// It is given up.
@@ -106,9 +118,11 @@ pub enum Step {
 
 impl Step {
     /// Every step, in the order a page offers them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::Approve,
         Self::Ask,
+        Self::Receive,
+        Self::SendBack,
         Self::PartnerAccepts,
         Self::PartnerRefuses,
         Self::Deliver,
@@ -154,6 +168,11 @@ pub const fn after(
             K::Copy => Some(S::Delivered),
             K::Loan => None,
         },
+        (Step::Receive, D::Ours, S::Sent | S::Promised) => match kind {
+            K::Loan => Some(S::Received),
+            K::Copy => None,
+        },
+        (Step::SendBack, D::Ours, S::Received) => Some(S::SentBack),
         (Step::Cancel, _, open) if open.is_open() => Some(S::Cancelled),
         (Step::Reopen, D::Theirs, S::Refused | S::Cancelled) => Some(S::Asked),
         _ => None,
@@ -195,12 +214,13 @@ mod tests {
         assert_eq!(fit((Ours, Loan), S::Approved), [T::Ask, T::Cancel]);
         assert_eq!(
             fit((Ours, Loan), S::Sent),
-            [T::PartnerAccepts, T::PartnerRefuses, T::Cancel]
+            [T::Receive, T::PartnerAccepts, T::PartnerRefuses, T::Cancel]
         );
         assert_eq!(
             fit((Ours, Copy), S::Promised),
             [T::PartnerRefuses, T::Deliver, T::Cancel]
         );
+        assert_eq!(fit((Ours, Loan), S::Received), [T::SendBack, T::Cancel]);
         assert_eq!(fit((Theirs, Loan), S::Approved), [T::Refuse, T::Cancel]);
         assert_eq!(
             fit((Theirs, Copy), S::Approved),
@@ -208,6 +228,7 @@ mod tests {
         );
         for what in EVERY {
             assert_eq!(fit(what, S::Delivered), []);
+            assert_eq!(fit(what, S::SentBack), []);
             assert_eq!(fit(what, S::Refused), [T::Reopen]);
             assert_eq!(fit(what, S::Cancelled), [T::Reopen]);
         }
@@ -229,7 +250,13 @@ mod tests {
     fn a_partner_that_asks_us_is_never_asked() {
         for state in RequestState::ALL {
             for kind in [RequestKind::Loan, RequestKind::Copy] {
-                for step in [Step::Ask, Step::PartnerAccepts, Step::PartnerRefuses] {
+                for step in [
+                    Step::Ask,
+                    Step::PartnerAccepts,
+                    Step::PartnerRefuses,
+                    Step::Receive,
+                    Step::SendBack,
+                ] {
                     assert_eq!(after((Direction::Theirs, kind), state, step), None);
                 }
             }

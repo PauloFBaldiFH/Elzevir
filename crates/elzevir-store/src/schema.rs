@@ -1708,6 +1708,8 @@ const MIGRATIONS: &[&str] = &[
     // 443: the order of a host's parts (docs/specs/catalog/parts-and-host.md, item 20a), a
     // column added by `circulation_columns::add_part_order_column`.
     "",
+    // 444: the book of a partner that arrived (circulation/interlibrary-loan.md, section 4).
+    include_str!("interlibrary_arrivals.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -2,11 +2,15 @@
 //! Interlibrary loan at the staff side: the partner libraries and the requests
 //! (docs/specs/circulation/interlibrary-loan.md, sections 2 and 3).
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::routing::get;
 use elzevir_app::interlibrary::InterlibraryCommand;
+use elzevir_app::interlibrary::requests::{PartnerBook, Place};
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::I18n;
+use elzevir_domain::catalog::InstanceId;
+use elzevir_web_templates::{I18n, Notice};
 
 use crate::AppState;
 use crate::session::ActiveSession;
@@ -83,4 +87,31 @@ pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str
         InterlibraryCommand::Partner(command) => partners::logged(t, command),
         InterlibraryCommand::Request(command) => words::logged(t, command, asked),
     }
+}
+
+/// What the desk does with the book of a partner it has just read (item 38).
+pub(crate) fn at_the_desk(t: &I18n, book: &PartnerBook) -> Notice {
+    let number = book.request.0.to_string();
+    let key = match book.place {
+        Place::Waits => "checkin-partner-book-waits",
+        Place::Lent | Place::Back => "checkin-partner-book",
+    };
+    crate::circulation::refused(
+        t.get_texts(key, &[("partner", &book.partner), ("number", &number)]),
+    )
+}
+
+/// Whose the record `instance` is, for the pages of the catalog, when a partner library lent
+/// the book (item 33). When it cannot be read, the page goes without it.
+pub(crate) async fn lender(state: &AppState, instance: InstanceId) -> Option<String> {
+    let port = Arc::clone(state.modules.requests()?);
+    let book = tokio::task::spawn_blocking(move || port.lender(instance))
+        .await
+        .ok()?
+        .ok()??;
+    let number = book.request.0.to_string();
+    Some(state.inner.i18n.get_texts(
+        "ill-lender-book",
+        &[("partner", &book.partner), ("number", &number)],
+    ))
 }

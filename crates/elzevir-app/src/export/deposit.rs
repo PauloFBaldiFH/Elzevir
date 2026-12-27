@@ -94,6 +94,10 @@ where
         }
     }
 
+    fn of_partner(&self, instance: InstanceId) -> Result<bool, CatalogReadError> {
+        self.source.of_partner(instance)
+    }
+
     fn hidden_items(
         &self,
         instance: InstanceId,

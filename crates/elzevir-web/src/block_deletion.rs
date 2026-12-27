@@ -413,7 +413,7 @@ pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> Obstacl
                 "/equipe/circulacao/transferencias".to_owned(),
                 "delete-block-open-transfers",
             )),
-            DeleteRefusal::Linked | DeleteRefusal::OtherBranch => None,
+            DeleteRefusal::Linked | DeleteRefusal::OtherBranch | DeleteRefusal::OfPartner => None,
         },
         KeptFor::Subscription(id) => Some((
             format!("/equipe/periodicos/assinaturas/{id}"),

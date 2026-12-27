@@ -35,6 +35,7 @@ use crate::cached::CachedStatements;
 use crate::catalog::{exists, record_changed, refused};
 use crate::instance_deletion::take_instance;
 use crate::instance_move::{take_hub, take_works};
+use crate::interlibrary::not_ours;
 use crate::record_bin::{entity, instance_now, write_instance};
 use crate::statements::{
     changed, current_version, kind_number, kind_of, read_description, store_description,
@@ -66,6 +67,9 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
     }
     if related(connection, kept, absorbed)? {
         return Err(stopped(MergeRefusal::Related));
+    }
+    if not_ours(connection, record(kept))? || not_ours(connection, record(absorbed))? {
+        return Err(stopped(MergeRefusal::OfPartner));
     }
     if deposited(connection, kept)? && deposited(connection, absorbed)? {
         return Err(stopped(MergeRefusal::BothDeposited));

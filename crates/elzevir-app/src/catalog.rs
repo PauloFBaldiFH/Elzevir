@@ -1576,6 +1576,10 @@ pub enum CatalogRefusal {
     /// The Instance already belongs to this Work.
     #[error("the instance already belongs to work {}", .0.0)]
     InstanceAlreadyThere(WorkId),
+    /// One of the two has a book of a partner library, which is not mixed with ours
+    /// (docs/specs/circulation/interlibrary-loan.md, item 33).
+    #[error("the book of a partner library stays in its own record")]
+    OfPartner,
     /// Another Work relates to this Work, so it cannot be removed.
     #[error("another work relates to work {}", .0.0)]
     WorkStillRelated(WorkId),

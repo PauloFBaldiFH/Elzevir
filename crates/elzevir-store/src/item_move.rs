@@ -8,6 +8,7 @@ use elzevir_domain::catalog::{InstanceId, ItemId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{exists, record_changed, refused};
+use crate::interlibrary::of_partner;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// Moves the Item and the current holds that name it to the destination Instance; both
@@ -45,6 +46,11 @@ pub(crate) fn move_item(
         movement.to.0,
     )? {
         return Err(refused(CatalogRefusal::UnknownInstance(movement.to)));
+    }
+    for record in [InstanceId(from), movement.to] {
+        if of_partner(connection, record).map_err(StoreError::from)? {
+            return Err(refused(CatalogRefusal::OfPartner));
+        }
     }
     connection
         .execute(

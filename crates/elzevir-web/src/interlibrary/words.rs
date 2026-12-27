@@ -3,7 +3,7 @@
 //! (docs/specs/circulation/interlibrary-loan.md, section 3).
 
 use elzevir_app::interlibrary::requests::{
-    Act, Asker, AskerSeen, Next, RequestCommand, RequestField, RequestRefusal,
+    Act, Asker, AskerSeen, Next, Place, RequestCommand, RequestField, RequestRefusal,
 };
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_web_templates::I18n;
@@ -18,13 +18,23 @@ pub(super) fn kind(t: &I18n, kind: RequestKind) -> String {
 }
 
 /// Where a request is, by what the staff waits for.
-pub(super) fn state(t: &I18n, direction: Direction, state: RequestState) -> String {
+pub(super) fn state(
+    t: &I18n,
+    direction: Direction,
+    (state, place): (RequestState, Option<Place>),
+) -> String {
     t.get(match (state, direction) {
         (RequestState::Asked, _) => "ill-state-asked",
         (RequestState::Approved, Direction::Ours) => "ill-state-approved",
         (RequestState::Approved, Direction::Theirs) => "ill-state-to-send",
         (RequestState::Sent, _) => "ill-state-sent",
         (RequestState::Promised, _) => "ill-state-promised",
+        (RequestState::Received, _) => match place {
+            Some(Place::Waits) => "ill-state-waits",
+            Some(Place::Lent) => "ill-state-lent",
+            Some(Place::Back) | None => "ill-state-back",
+        },
+        (RequestState::SentBack, _) => "ill-state-sent-back",
         (RequestState::Delivered, _) => "ill-state-delivered",
         (RequestState::Refused, _) => "ill-state-refused",
         (RequestState::Cancelled, _) => "ill-state-cancelled",
@@ -38,6 +48,9 @@ pub(super) const fn tab(next: Next) -> (&'static str, &'static str) {
         Next::Ask => ("pedir", "ill-tab-ask"),
         Next::Answer => ("resposta", "ill-tab-answer"),
         Next::Arrival => ("chegada", "ill-tab-arrival"),
+        Next::HandOver => ("entregar", "ill-tab-hand-over"),
+        Next::Return => ("com-leitor", "ill-tab-return"),
+        Next::SendBack => ("devolver", "ill-tab-send-back"),
         Next::Supply => ("atender", "ill-tab-supply"),
         Next::Finished => ("encerrados", "ill-tab-finished"),
     }
@@ -51,6 +64,8 @@ pub(super) const fn step(step: Step) -> (&'static str, &'static str) {
         Step::Ask => ("pedir", "ill-do-ask"),
         Step::PartnerAccepts => ("vai-enviar", "ill-do-accepts"),
         Step::PartnerRefuses => ("nao-pode", "ill-do-refuses"),
+        Step::Receive => ("chegou", "ill-do-receive"),
+        Step::SendBack => ("devolver", "ill-do-send-back"),
         Step::Deliver => ("entregue", "ill-do-deliver"),
         Step::Cancel => ("cancelar", "ill-do-cancel"),
         Step::Reopen => ("retomar", "ill-do-reopen"),
@@ -100,12 +115,14 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
             "ill-refused-now",
             &[
                 ("step", &t.get(step(*tried).1)),
-                ("state", &state(t, direction, *at)),
+                ("state", &state(t, direction, (*at, None))),
             ],
         ),
-        RequestRefusal::Ended(at) => {
-            t.get_with("ill-refused-ended", "state", &state(t, direction, *at))
-        }
+        RequestRefusal::Ended(at) => t.get_with(
+            "ill-refused-ended",
+            "state",
+            &state(t, direction, (*at, None)),
+        ),
         RequestRefusal::Missing(missing) => {
             t.get_with("ill-refused-missing", "field", &t.get(field(*missing)))
         }
@@ -131,6 +148,15 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         ),
         RequestRefusal::UnknownBranch => t.get("ill-refused-branch"),
         RequestRefusal::OtherBranch => t.get("ill-refused-other-branch"),
+        RequestRefusal::BadBarcode => t.get("ill-refused-barcode"),
+        RequestRefusal::BarcodeTaken { title } => {
+            t.get_with("ill-refused-barcode-taken", "title", title)
+        }
+        RequestRefusal::UnknownPolicy => t.get("ill-refused-policy"),
+        RequestRefusal::NoBook => t.get("ill-refused-no-book"),
+        RequestRefusal::BookLent => t.get("ill-refused-lent"),
+        RequestRefusal::BookOnTheWay => t.get("ill-refused-on-the-way"),
+        RequestRefusal::BookStays => t.get("ill-refused-stays"),
     }
 }
 
@@ -158,11 +184,19 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
                 }
                 Act::PartnerAccepts { .. } => t.get("trail-ill-promised"),
                 Act::PartnerRefuses { reason } => why("trail-ill-partner-refused", reason),
+                Act::Receive(arrival) => {
+                    t.get_with("trail-ill-received", "barcode", arrival.barcode.trim())
+                }
+                Act::SendBack => t.get("trail-ill-sent-back"),
                 Act::Deliver => t.get("trail-ill-delivered"),
                 Act::Cancel { reason } => why("trail-ill-cancelled", reason),
                 Act::Reopen => t.get("trail-ill-reopened"),
             }
         }
+        RequestCommand::WantBack { day, .. } => match day {
+            Some(day) => t.get_with("trail-ill-wanted-back", "day", &shown(t, *day)),
+            None => t.get("trail-ill-wanted-back-none"),
+        },
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
     }
 }

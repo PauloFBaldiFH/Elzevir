@@ -824,6 +824,7 @@ pub(crate) const fn field_refusal(
         CatalogRefusal::NotAWordOfTheTitle(_) => ("title-order", "edit-error-title-order"),
         CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
         CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
+        CatalogRefusal::OfPartner => ("to", "move-of-partner"),
         CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
         CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
         CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),

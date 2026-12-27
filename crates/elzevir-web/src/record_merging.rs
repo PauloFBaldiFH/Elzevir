@@ -318,6 +318,7 @@ pub(crate) fn refusal_text(t: &I18n, refusal: &CatalogRefusal) -> String {
         ),
         MergeRefusal::Related => t.get("merge-record-related"),
         MergeRefusal::BothDeposited => t.get("merge-record-both-deposited"),
+        MergeRefusal::OfPartner => t.get("merge-record-of-partner"),
         MergeRefusal::Emptied(_) => t.get("merge-record-emptied"),
         MergeRefusal::EmptiedKept(by) => {
             t.get_with("merge-record-emptied-kept", "title", &by.title)
@@ -541,6 +542,7 @@ fn view<'a>(
             t.get(match hindrance {
                 Hindrance::Related => "merge-record-related",
                 Hindrance::BothDeposited => "merge-record-both-deposited",
+                Hindrance::OfPartner => "merge-record-of-partner",
                 Hindrance::TooMuch => "merge-record-too-much",
             })
         })

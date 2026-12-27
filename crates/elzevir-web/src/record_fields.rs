@@ -112,7 +112,10 @@ pub(crate) async fn record_fields(
         },
         Level::Instance => RecordFields {
             t,
-            groups: vec![instance_group(t, &record)],
+            groups: vec![with_lender(
+                instance_group(t, &record),
+                crate::interlibrary::lender(&state, InstanceId(id)).await,
+            )],
             items: record
                 .items
                 .marc()
@@ -122,6 +125,21 @@ pub(crate) async fn record_fields(
         },
     };
     render(&page)
+}
+
+/// The fields of an Instance, first of them whose book it is when a partner library lent it
+/// (docs/specs/circulation/interlibrary-loan.md, item 33).
+fn with_lender(mut group: FieldGroup, lender: Option<String>) -> FieldGroup {
+    if let Some(lender) = lender {
+        group.fields.insert(
+            0,
+            FieldEntry {
+                label_key: "ill-lender",
+                values: vec![plain(&lender)],
+            },
+        );
+    }
+    group
 }
 
 /// The titles of the Works the record's Work relates to, for showing a relation by its
@@ -519,6 +537,7 @@ async fn form(
     let own = crate::incomplete::filled_here(&missed, entity);
     crate::incomplete::mark_fields(&mut form.sections, &own);
     form.missing = crate::incomplete::mark(t, &own, entity);
+    form.borrowed = crate::interlibrary::lender(state, instance).await;
     render(&form)
 }
 

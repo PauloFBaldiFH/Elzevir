@@ -68,7 +68,9 @@ fn a_report_is_one_statement_with_each_relation_joined_once() {
          JOIN works t3 ON t3.id = t2.work_id\n\
          LEFT JOIN agents t4 ON t4.id = (SELECT t5.agent_id FROM contributions t5 \
          WHERE t5.work_id = t3.id AND t5.is_primary <> 0 ORDER BY t5.position LIMIT 1)\n\
-         WHERE ((NOT (t1.withdrawn <> 0)) AND (t3.title = ?1 AND t3.title <> '') \
+         WHERE t1.id NOT IN (SELECT item_id FROM interlibrary_arrivals \
+         WHERE item_id IS NOT NULL) \
+         AND ((NOT (t1.withdrawn <> 0)) AND (t3.title = ?1 AND t3.title <> '') \
          AND (t1.last_seen < ?2 AND date(t1.last_seen) = t1.last_seen))\n\
          ORDER BY t1.id\n\
          LIMIT ?3 OFFSET ?4"
@@ -83,7 +85,9 @@ fn a_report_is_one_statement_with_each_relation_joined_once() {
          FROM items t1\n\
          JOIN instances t2 ON t2.id = t1.instance_id\n\
          JOIN works t3 ON t3.id = t2.work_id\n\
-         WHERE ((NOT (t1.withdrawn <> 0)) AND (t3.title = ?1 AND t3.title <> '') \
+         WHERE t1.id NOT IN (SELECT item_id FROM interlibrary_arrivals \
+         WHERE item_id IS NOT NULL) \
+         AND ((NOT (t1.withdrawn <> 0)) AND (t3.title = ?1 AND t3.title <> '') \
          AND (t1.last_seen < ?2 AND date(t1.last_seen) = t1.last_seen))"
     );
     assert_eq!(query.total().values, asked);
@@ -188,6 +192,8 @@ fn a_row_out_of_reach_leaves_the_row_that_points_to_it() {
          LEFT JOIN instances t2 ON t2.id = t1.instance_id \
          AND t2.of_branch IN (SELECT value FROM json_each(?1))\n\
          LEFT JOIN works t3 ON t3.id = t2.work_id\n\
+         WHERE t1.id NOT IN (SELECT item_id FROM interlibrary_arrivals \
+         WHERE item_id IS NOT NULL)\n\
          ORDER BY t1.id"
     );
     assert_eq!(query.lines.values, [Bound::Text("[4,6]".into())]);
@@ -439,6 +445,8 @@ fn an_item_says_whether_it_is_on_loan_to_whoever_sees_it() {
          ((SELECT count(*) FROM loans t3 WHERE t3.item_id = t1.id) \
          + (SELECT count(*) FROM returned_loans t4 WHERE t4.item_id = t1.id))\n\
          FROM items t1\n\
+         WHERE t1.id NOT IN (SELECT item_id FROM interlibrary_arrivals \
+         WHERE item_id IS NOT NULL)\n\
          ORDER BY t1.id"
     );
     assert!(!counts.of_branches());

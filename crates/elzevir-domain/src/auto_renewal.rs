@@ -27,6 +27,8 @@ pub enum AutoRenewalRefusal {
     /// The library does not renew loans of Items like this one (Koha:
     /// `item_denied_renewal`).
     LeftOut,
+    /// The partner library the Item is of wants it back. Koha renews it.
+    WantedBack,
     /// The patron's enrolment ended, and the library renews nothing for such a patron
     /// (Koha: `auto_account_expired`).
     Expired,
@@ -51,9 +53,10 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::OnSite,
         Self::LeftOut,
+        Self::WantedBack,
         Self::Expired,
         Self::TooLate,
         Self::DebtFirst,
@@ -71,6 +74,7 @@ impl AutoRenewalRefusal {
         match self {
             Self::OnSite => "onsite_checkout",
             Self::LeftOut => "item_denied_renewal",
+            Self::WantedBack => "partner_wants_back",
             Self::Expired => "auto_account_expired",
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
@@ -148,6 +152,7 @@ impl AutoRenewal {
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
                         | AutoRenewalRefusal::LeftOut
+                        | AutoRenewalRefusal::WantedBack
                         | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
@@ -296,6 +301,14 @@ pub fn auto_renewal(
     }
     if soonest_automatic(facts, *settings).is_some_and(|soonest| soonest > facts.now) {
         return AutoRenewal::Refused(Why::TooSoon);
+    }
+    // Asked once it is time, for such a loan is due that day from the start.
+    if facts
+        .wanted_back
+        .as_ref()
+        .is_some_and(|by| *by <= facts.due)
+    {
+        return AutoRenewal::Refused(Why::WantedBack);
     }
     if let Err(refusal) = limits(facts, settings) {
         return AutoRenewal::Refused(match refusal {
@@ -447,6 +460,7 @@ mod tests {
             balance: Money(0),
             on_hold: false,
             left_out: None,
+            wanted_back: None,
             now,
         };
         change(&mut facts);

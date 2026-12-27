@@ -226,7 +226,8 @@ pub(crate) fn hold_answered(
     item: &Item,
     (at, until, policy): (BranchId, Date, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
-    if item.withdrawn != 0 {
+    // The book of a partner goes back to it, whoever waits (interlibrary-loan.md, item 38).
+    if item.withdrawn != 0 || crate::interlibrary::lent(connection, ItemId(item.id))?.is_some() {
         return Ok(None);
     }
     let there = CheckinItem {
@@ -588,6 +589,8 @@ pub(crate) fn checkin_with(
         .map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
     let course = course_place(connection, item.id, request).map_err(storage)?;
+    let partner_book =
+        crate::interlibrary::at_the_desk(connection, ItemId(item.id)).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -610,6 +613,7 @@ pub(crate) fn checkin_with(
             status,
             place,
             course: course.map(Box::new),
+            partner_book: partner_book.map(Box::new),
         },
     )))
 }

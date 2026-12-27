@@ -26,6 +26,9 @@ pub struct RecordForm<'a> {
     /// For an authority's block, what saving changes and where else it is identified
     /// (docs/specs/catalog/authorities.md).
     pub authority: Option<AuthorityNote>,
+    /// For the record of a book a partner library lent, whose it is
+    /// (docs/specs/circulation/interlibrary-loan.md, item 33).
+    pub borrowed: Option<String>,
     /// What the block misses, for the mark on its heading, read again with the form
     /// (docs/specs/catalog/quality-rules.md, item 18).
     pub missing: Option<MissingMark>,

@@ -352,7 +352,8 @@ impl<'a> Builder<'a> {
             }
             _ => self.scope(entity, &alias),
         };
-        let within = belongs.into_iter().chain(scope);
+        let ours = of.is_none().then(|| ours(entity, &alias)).flatten();
+        let within = belongs.into_iter().chain(scope).chain(ours);
         From {
             within: within.reduce(|belongs, scope| format!("{belongs} AND {scope}")),
             tables: vec![format!("{} {alias}", rows(entity, of))],
@@ -433,6 +434,24 @@ impl<'a> Builder<'a> {
         ));
         reached
     }
+}
+
+/// What keeps the rows of the collection to what is of the library: the book a partner lent
+/// is in the catalog only to be lent (docs/specs/circulation/interlibrary-loan.md, item 33).
+/// Its loans are read as any other.
+fn ours(entity: &Entity, alias: &str) -> Option<String> {
+    let lent = match entity.stored.table()? {
+        "items" => "SELECT item_id FROM interlibrary_arrivals WHERE item_id IS NOT NULL",
+        "instances" => {
+            "SELECT instance_id FROM interlibrary_arrivals WHERE instance_id IS NOT NULL"
+        }
+        "works" => {
+            "SELECT i.work_id FROM interlibrary_arrivals a JOIN instances i ON i.id = a.instance_id \
+             WHERE NOT EXISTS (SELECT 1 FROM instances o WHERE o.work_id = i.work_id AND o.id <> i.id)"
+        }
+        _ => return None,
+    };
+    Some(format!("{alias}.id NOT IN ({lent})"))
 }
 
 /// Where the rows of an entity are read, all of them or those of a list, whose column has this

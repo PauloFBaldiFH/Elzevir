@@ -76,7 +76,40 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
     )
     .unwrap();
     describe_all(&db);
+    a_book_of_a_partner(&db);
     (dir, db)
+}
+
+/// A printed text that is in the library for a while, and is of another library. No report
+/// of what the library has counts it (docs/specs/circulation/interlibrary-loan.md, item 33).
+fn a_book_of_a_partner(db: &rusqlite::Connection) {
+    db.execute_batch(
+        "INSERT INTO partner_libraries (id, name, lends_books, sends_copies)
+             VALUES (1, 'Another library', 1, 0);
+         INSERT INTO works (id, title) VALUES (120, 'Book of another library');
+         INSERT INTO instances (id, work_id, title) VALUES (220, 120, 'Book of another library');
+         INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id,
+                            acquired_on)
+             VALUES (20, 220, 'ILL-1', 1, 1, 1, '2020-01-01');
+         INSERT INTO interlibrary_requests (id, direction, kind, state, partner_id, branch_id,
+                                            title, searched, asked_on)
+             VALUES (1, 'ours', 'loan', 'received', 1, 1, 'Book of another library', '',
+                     '2025-01-01');
+         INSERT INTO interlibrary_arrivals (request_id, item_id, instance_id, barcode,
+                                            received_on)
+             VALUES (1, 20, 220, 'ILL-1', '2025-01-02');",
+    )
+    .unwrap();
+    for (entity, id, class) in [
+        (EntityKind::Work, 120, "Text"),
+        (EntityKind::Instance, 220, "Print"),
+    ] {
+        let described = Description {
+            classes: vec![class.to_owned()],
+            statements: Vec::new(),
+        };
+        crate::statements::store_description(db, EntityRef { entity, id }, &described).unwrap();
+    }
 }
 
 /// What each Work and each Instance of the library is.
@@ -219,14 +252,14 @@ fn a_loan_to_take_home_counts_by_the_day_it_was_made() {
 }
 
 /// The three counts and the list to check divide the titles each library had on the day: none is in two, and
-/// what is in none is a thesis or was not in the library.
+/// what is in none is a thesis, was not in the library, or is of another library.
 #[test]
 fn every_title_of_the_day_is_in_one_place() {
     let (_dir, db) = library();
     let held: i64 = db
         .query_row(
             "SELECT count(*) FROM (SELECT DISTINCT home_branch, instance_id FROM items
-              WHERE id NOT IN (14, 15, 17))",
+              WHERE id NOT IN (14, 15, 17, 20))",
             [],
             |row| row.get(0),
         )

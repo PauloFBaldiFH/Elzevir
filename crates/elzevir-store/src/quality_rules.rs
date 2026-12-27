@@ -113,11 +113,16 @@ fn missed(rule: &QualityRule, name: usize) -> String {
                  AND s.parent IS NULL AND trim(coalesce(s.literal, 'value')) <> ''
                  AND s.property = (SELECT id FROM ontology_names WHERE name = ?{name})))"
     );
-    if rule.entity() == EntityKind::Item {
+    let missed = if rule.entity() == EntityKind::Item {
         format!("EXISTS (SELECT 1 FROM items t WHERE t.instance_id = i.id AND {absent})")
     } else {
         absent
-    }
+    };
+    // The book of a partner is not ours to catalogue (interlibrary-loan.md, item 33).
+    format!(
+        "({missed} AND NOT EXISTS (SELECT 1 FROM interlibrary_arrivals a
+                                   WHERE a.instance_id = i.id))"
+    )
 }
 
 /// A rule as stored.

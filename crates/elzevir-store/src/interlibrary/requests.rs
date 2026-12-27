@@ -6,7 +6,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::interlibrary::InterlibraryRefusal;
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
-    Act, Asker, RequestCommand, RequestDetails, RequestField, RequestId, RequestRefusal,
+    Act, Asker, RequestCommand, RequestDetails, RequestField, RequestId, RequestRefusal, WorkAsked,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::interlibrary::{
@@ -21,15 +21,15 @@ use crate::cached::CachedStatements;
 use crate::items_apart::kept_to;
 use crate::{CommandFailed, StoreError, WriteTx};
 
-type Failed = CommandFailed<WriteRefusal>;
+pub(super) type Failed = CommandFailed<WriteRefusal>;
 
-const fn refused(refusal: RequestRefusal) -> Failed {
+pub(super) const fn refused(refusal: RequestRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::Interlibrary(InterlibraryRefusal::Request(
         refusal,
     )))
 }
 
-fn storage(error: rusqlite::Error) -> Failed {
+pub(super) fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
 }
 
@@ -67,13 +67,18 @@ pub(super) fn apply(tx: &WriteTx<'_>, command: &RequestCommand) -> Result<Reques
             act,
             on,
         } => take(tx, (*request, *row_version), act, *on),
+        RequestCommand::WantBack {
+            request,
+            row_version,
+            day,
+        } => want_back(tx, (*request, *row_version), *day),
         RequestCommand::Comment { request, text, on } => comment(tx, *request, text, *on),
     }
 }
 
 /// What a step looks at.
-struct Kept {
-    id: RequestId,
+pub(super) struct Kept {
+    pub(super) id: RequestId,
     direction: Direction,
     kind: RequestKind,
     state: RequestState,
@@ -270,6 +275,55 @@ fn change(
     Ok(kept.id)
 }
 
+/// What was asked for, and at which branch.
+fn described(connection: &Connection, request: RequestId) -> Result<(WorkAsked, BranchId), Failed> {
+    connection
+        .query_row_cached(
+            "SELECT title, author, publisher, year, edition, number, branch_id
+             FROM interlibrary_requests WHERE id = ?1",
+            params![request.0],
+            |row| {
+                let work = WorkAsked {
+                    title: row.get(0)?,
+                    author: row.get(1)?,
+                    publisher: row.get(2)?,
+                    year: row.get(3)?,
+                    edition: row.get(4)?,
+                    number: row.get(5)?,
+                    ..WorkAsked::default()
+                };
+                Ok((work, BranchId(row.get(6)?)))
+            },
+        )
+        .map_err(storage)
+}
+
+/// Whether `step` can be taken with nobody left to receive what was asked for (item 28):
+/// the book of the partner still goes back.
+const fn alone(step: Step) -> bool {
+    matches!(step, Step::Cancel | Step::SendBack)
+}
+
+/// The partner wants its book on another day (item 37).
+fn want_back(
+    tx: &WriteTx<'_>,
+    read: (RequestId, i64),
+    day: Option<Date>,
+) -> Result<RequestId, Failed> {
+    let kept = at(tx, read)?;
+    if kept.state != RequestState::Received {
+        return Err(refused(RequestRefusal::NoBook));
+    }
+    super::arrivals::want_back(tx.connection(), kept.id, day)?;
+    tx.connection()
+        .execute_cached(
+            "UPDATE interlibrary_requests SET row_version = row_version + 1 WHERE id = ?1",
+            params![kept.id.0],
+        )
+        .map_err(storage)?;
+    Ok(kept.id)
+}
+
 /// Takes a step (item 19).
 fn take(
     tx: &WriteTx<'_>,
@@ -286,7 +340,7 @@ fn take(
             state: kept.state,
         })
     })?;
-    if kept.direction == Direction::Ours && kept.patron.is_none() && step != Step::Cancel {
+    if kept.direction == Direction::Ours && kept.patron.is_none() && !alone(step) {
         return Err(refused(RequestRefusal::NoPatron));
     }
     let reason = act
@@ -315,7 +369,21 @@ fn take(
         Act::Deliver if kept.state == RequestState::Sent => {
             answered(connection, kept.id, (true, ""), on)?;
         }
-        Act::Approve | Act::Refuse { .. } | Act::Deliver | Act::Cancel { .. } | Act::Reopen => {}
+        Act::Receive(arrival) => {
+            refer(connection, kept.id, &arrival.reference)?;
+            answered(connection, kept.id, (true, ""), on)?;
+            let asked = described(connection, kept.id)?;
+            super::arrivals::receive(tx, &kept, (&asked.0, asked.1), arrival, on)?;
+        }
+        Act::SendBack | Act::Cancel { .. } if kept.state == RequestState::Received => {
+            super::arrivals::take_off(tx, kept.id)?;
+        }
+        Act::Approve
+        | Act::Refuse { .. }
+        | Act::SendBack
+        | Act::Deliver
+        | Act::Cancel { .. }
+        | Act::Reopen => {}
     }
     // What a partner said of one ask is on the ask; the request keeps why it ended.
     let ended = !next.is_open();

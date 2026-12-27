@@ -17,9 +17,25 @@
   {% if step.asks == IllAsks::Partner %}{% if partners.is_empty() %}<p>{{ t.get("ill-no-supplier") }}</p>{% else %}<label>{{ t.get("ill-partner") }} <select name="parceira" required><option value="">{{ t.get("ill-choose") }}</option>{% for one in partners %}<option value="{{ one.id }}">{{ one.name }}</option>{% endfor %}</select></label>{% endif %}{% endif %}
   {% if step.asks == IllAsks::Partner && !partners.is_empty() || step.asks == IllAsks::Reference %}<label>{{ t.get("ill-reference") }} <input type="text" name="referencia" maxlength="60" autocomplete="off"></label>{% endif %}
   {% if step.asks == IllAsks::Reason %}<label>{{ t.get("ill-reason") }} <input type="text" name="motivo" value="{{ typed }}" maxlength="500" required autocomplete="off"></label>{% endif %}
+  {% if step.asks == IllAsks::Arrival %}{% if let Some(arrival) = arrival %}
+  <label>{{ t.get("ill-arrival-barcode") }} <input type="text" name="codigo" value="{{ arrival.barcode }}" maxlength="64" required autocomplete="off" aria-describedby="ill-arrival-barcode-hint"></label>
+  <p class="muted" id="ill-arrival-barcode-hint">{{ t.get("ill-arrival-barcode-hint") }}</p>
+  <label>{{ t.get("ill-arrival-policy") }} <select name="politica" required><option value="">{{ t.get("ill-choose") }}</option>{% for one in arrival.policies %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("ill-wanted-back") }} <input type="date" name="devolver" value="{{ arrival.wanted_back }}" aria-describedby="ill-wanted-back-hint"></label>
+  <p class="muted" id="ill-wanted-back-hint">{{ t.get("ill-wanted-back-hint") }}</p>
+  <label>{{ t.get("ill-reference") }} <input type="text" name="referencia" value="{{ arrival.reference }}" maxlength="60" autocomplete="off"></label>
+  {% endif %}{% endif %}
   {% if step.asks != IllAsks::Partner || !partners.is_empty() %}<div class="form-actions"><button type="submit" name="acao" value="{{ step.act }}"{% if !step.forward %} class="quiet"{% endif %}>{{ step.label }}</button></div>{% endif %}
 </form>
 {% endfor %}</section>{% endif %}
+{% if let Some((day, lent)) = wanted_back %}<section aria-labelledby="ill-day"><h2 id="ill-day">{{ t.get("ill-day-title") }}</h2>
+{% if let Some(lent) = lent %}<p>{{ lent }}</p>{% endif %}
+<form method="post" action="{{ url }}" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("ill-wanted-back") }} <input type="date" name="devolver" value="{{ day }}"></label>
+  <div class="form-actions"><button type="submit" name="acao" value="prazo" class="quiet">{{ t.get("ill-day-save") }}</button></div>
+</form></section>{% endif %}
 <section aria-labelledby="ill-facts"><h2 id="ill-facts">{{ t.get("ill-facts") }}</h2>
 <dl class="account-facts">{% for fact in facts %}<dt>{{ fact.label }}</dt><dd>{% if let Some(href) = fact.href %}<a href="{{ href }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd>{% endfor %}</dl>
 {% if !note.is_empty() %}<h3>{{ t.get("ill-note") }}</h3><p class="ill-text">{{ note }}</p>{% endif %}

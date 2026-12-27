@@ -149,6 +149,7 @@ fn the_automatic_renewal_refuses_a_debt_where_koha_refuses_it() {
             balance: Money(debt.parse::<i64>().unwrap() * 100),
             on_hold: false,
             left_out: None,
+            wanted_back: None,
             now: now.clone(),
         };
         let decided = auto_renewal(&facts, &policy.renewal(), &moment("2026-11-01 10:00:00"));

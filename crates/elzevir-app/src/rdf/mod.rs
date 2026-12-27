@@ -139,6 +139,9 @@ pub fn export_rdf_catalog<W: Write, S: RecordSource + ?Sized>(
         };
         after = Some(last.instance);
         for stored in &records {
+            if source.of_partner(stored.instance)? {
+                continue;
+            }
             let items = source.held_items(stored.instance)?;
             let covers = source.cover_ids(stored.instance)?;
             let deposit = source.deposit(stored.instance)?;

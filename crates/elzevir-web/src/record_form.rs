@@ -439,6 +439,7 @@ pub(crate) fn work_form<'a>(
     version: i64,
 ) -> RecordForm<'a> {
     RecordForm {
+        borrowed: None,
         t,
         endpoint: format!("/equipe/acervo/obra/{work}"),
         version,
@@ -457,6 +458,7 @@ pub(crate) fn instance_form<'a>(
     version: i64,
 ) -> RecordForm<'a> {
     RecordForm {
+        borrowed: None,
         t,
         endpoint: format!("/equipe/acervo/instancia/{instance}"),
         version,
@@ -926,6 +928,7 @@ mod tests {
         );
         let t = I18n::english().unwrap();
         let form = RecordForm {
+            borrowed: None,
             t: &t,
             endpoint: String::new(),
             version: 1,
@@ -957,6 +960,7 @@ mod tests {
             record.classification = Some("340.08".to_owned());
             record.classification_scheme = scheme.map(str::to_owned);
             RecordForm {
+                borrowed: None,
                 t: &t,
                 endpoint: String::new(),
                 version: 1,

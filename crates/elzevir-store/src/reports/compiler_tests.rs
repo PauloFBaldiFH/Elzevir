@@ -1597,6 +1597,14 @@ fn steps(db: &Connection, mut statement: Statement) -> Vec<String> {
         .collect()
 }
 
+/// What keeps the books of the partner libraries out of a report of the collection: their few
+/// rows, read once from an index.
+const OURS: [&str; 3] = [
+    "LIST SUBQUERY 1",
+    "SEARCH interlibrary_arrivals USING COVERING INDEX interlibrary_arrivals_by_item (item_id>?)",
+    "CREATE BLOOM FILTER",
+];
+
 #[test]
 fn each_text_rule_reads_its_own_table_once() {
     let (_dir, db) = catalog();
@@ -1608,11 +1616,15 @@ fn each_text_rule_reads_its_own_table_once() {
         })
     };
     let joined = [
-        "SCAN t1",
-        "SEARCH t2 USING INTEGER PRIMARY KEY (rowid=?)",
-        "SEARCH t3 USING INTEGER PRIMARY KEY (rowid=?)",
-        "USE TEMP B-TREE FOR ORDER BY",
-    ];
+        &["SCAN t1"][..],
+        &OURS,
+        &[
+            "SEARCH t2 USING INTEGER PRIMARY KEY (rowid=?)",
+            "SEARCH t3 USING INTEGER PRIMARY KEY (rowid=?)",
+            "USE TEMP B-TREE FOR ORDER BY",
+        ],
+    ]
+    .concat();
     let found = is("call_number", serde_json::json!({"contains": text("869")}));
     assert_eq!(plan(&db, &of_items(found, "call_number")), joined);
     let range = is("call_number", serde_json::json!({"at_least": text("869")}));
@@ -1636,7 +1648,14 @@ fn each_text_rule_reads_its_own_table_once() {
             "show": {"rows": {"columns": [{"field": "id"}]}}
         });
         // By the key of the table, so a page stops when it is full.
-        assert_eq!(plan(&db, &body), ["SCAN t1"]);
+        let steps = plan(&db, &body);
+        assert_eq!(steps[0], "SCAN t1");
+        assert!(
+            !steps
+                .iter()
+                .any(|step| step.contains("SCAN i") || step.contains("ORDER BY")),
+            "{steps:?}"
+        );
     }
 }
 
@@ -1703,5 +1722,5 @@ fn a_percentage_reads_the_whole_once_and_a_total_sorts_nothing() {
     });
     let report = definition::open(&rows.to_string()).unwrap();
     let total = compile(&report, &[]).unwrap().total().clone();
-    assert_eq!(steps(&db, total), ["SCAN t1"]);
+    assert_eq!(steps(&db, total), [&["SCAN t1"][..], &OURS].concat());
 }

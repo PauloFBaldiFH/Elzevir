@@ -113,6 +113,8 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Ok(()) => "ok",
         Err(RenewalRefusal::OnSite) => "onsite_checkout",
         Err(RenewalRefusal::LeftOut { .. }) => "item_denied_renewal",
+        // Koha has no such refusal: it renews past the day the partner wants the book.
+        Err(RenewalRefusal::WantedBack { .. }) => "partner_wants_back",
         Err(RenewalRefusal::TooMany { .. }) => "too_many",
         Err(RenewalRefusal::Restricted { .. }) => "restriction",
         Err(RenewalRefusal::Overdue { .. }) => "overdue",

@@ -81,11 +81,23 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 
 **Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. Statuses named by the library, batches, and the cost come with pull requests 5 and 6.
 
-## 4. What comes next
+## 4. The book that arrives (pull request 3)
+
+31. **Receiving** is the step of a loan we asked for that was sent or promised. The desk says the barcode, proposed as `ILL-` and the number of the request, as in Koha, or the partner's own label; the circulation policy; the day the partner wants it back, proposed from the partner's days of loan; and the partner's number. A barcode another Item has is refused with the title that has it. A copy is never received: it is delivered.
+32. **What is created**, in the same command: an ordinary Work, Instance and Item from what was described, at the branch of the request, which is also its home. The record is hidden from the public from the first moment and is not on the list of the cataloger. Nobody shows it to the public, not even from the record's form. A number that is no ISBN stays on the request alone.
+33. **It is not ours**, so the record is in no export of the catalog, protocol, or list of what is missing in a record; the inventory does not expect the Item on a shelf; and a report of Items, Instances or Works does not count it, while one of loans counts its loans. A report that lists the Items under something else, such as those of a branch, still counts it. No import, order or copied record is taken for it by its numbers or its title. The staff find it by its barcode and by its title, and its fields in the catalog, the return page and the request say whose it is. **It is not mixed with ours**: the record is not merged, neither the Item nor the record moves to another, nothing of ours moves to it, and the catalog does not delete them, each time with the reason. It leaves by its request alone.
+34. **Where the book is** follows from its loans, and is never written twice: at the library, waiting for the patron; with the patron, until a day; or back, to be sent. So a return can only change the request of the Item returned, a checkout that is undone undoes itself here too, and the queue has three more steps, "to hand to the patron", "with the patron" and "to send back". A book whose patron is no longer there is one to send back. Koha marks the first request of the record (item 3).
+35. **Lending** is the ordinary checkout, with every rule of the desk, and only to the patron who asked: another one is refused, with nothing said of who asked. **The loan is due on the day the partner wants it back**, at 23:59, whatever the policy says and whatever date the desk chose, as in Koha (item 1). A day that has passed asks to be confirmed, which Koha does not do. With no day, the policy decides.
+36. **Renewing never goes past that day.** A renewal that would is cut to it, and one that would gain nothing is refused with the day, at the desk, in the portal, by SIP2, and in the automatic renewal. It is a deviation from Koha (item 2, DEV-0049), where the book would be late at the partner with nobody told.
+37. **The partner gives more time**, or asks for it sooner: the day is changed on the request, with the History saying from which to which. A loan under way keeps its due date until it is renewed, and the page says so.
+38. **At the return**, the desk is told to send the book back, and to whom. A hold does not keep it. Read before the patron took it, the page says for which request it came.
+39. **Sending back** ends the request. It is refused while the book is lent or on the way between branches, and while a hold or another record names it. The Item and its record go to the bin, as any other deleted one, and the request keeps its description, its days, and its partner.
+40. **A book that will not go back**, because it was lost here, ends by cancelling the request with the reason, which is possible only while the book is not lent. What the patron owes for it is of the loan. An open request with a book here is not cancelled in any other way.
+
+## 5. What comes next
 
 | Pull request | What it brings |
 |---|---|
-| 3 | The temporary Item: received, lent up to the partner's date, returned, and sent back |
 | 4 | Lending ours to a partner |
 | 5 | The request in the portal with who may ask and how many, what the library already has, the notices, and the cost |
 | 6 | Batches, statuses named by the library, the switch from Koha, the reports, and what Koha does with the Item compared rule by rule |

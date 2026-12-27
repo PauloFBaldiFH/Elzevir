@@ -630,6 +630,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             status: None,
             place: None,
             course: None,
+            partner_book: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);

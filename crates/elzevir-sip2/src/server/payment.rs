@@ -203,7 +203,9 @@ const fn why(refusal: &RenewRefusal) -> &'static str {
             RenewalRefusal::TooSoon { .. } => "Cannot yet be renewed",
             RenewalRefusal::Restricted { .. } => "Patron is currently restricted",
             RenewalRefusal::OnSite => "Item is an onsite checkout",
-            RenewalRefusal::LeftOut { .. } => "Item is not allowed renewal",
+            RenewalRefusal::LeftOut { .. } | RenewalRefusal::WantedBack { .. } => {
+                "Item is not allowed renewal"
+            }
             RenewalRefusal::AutomaticExpired { .. } => {
                 "Scheduled for automatic renewal and cannot be renewed because the patron's account has expired"
             }

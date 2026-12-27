@@ -6,12 +6,13 @@ use elzevir_app::authority_duplicates::folded;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::interlibrary::partners::{Partner, PartnerId};
 use elzevir_app::interlibrary::requests::{
-    AskMade, AskerSeen, CommentMade, Next, Queue, QueueQuery, REQUESTS_PAGE_SIZE, Request,
-    RequestCommand, RequestDetails, RequestError, RequestId, RequestRow, Requests, WorkAsked,
+    AskMade, AskerSeen, CommentMade, Next, PartnerBook, Place, Queue, QueueQuery,
+    REQUESTS_PAGE_SIZE, Request, RequestCommand, RequestDetails, RequestError, RequestId,
+    RequestRow, Requests, WorkAsked,
 };
 use elzevir_app::interlibrary::{InterlibraryCommand, InterlibraryOutput, InterlibraryRefusal};
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
@@ -49,7 +50,7 @@ pub(super) fn kind_at(row: &Row<'_>, column: usize) -> rusqlite::Result<RequestK
     }
 }
 
-fn day_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date>> {
+pub(super) fn day_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date>> {
     row.get::<_, Option<String>>(column)?
         .map(|day| {
             day.parse().map_err(|error: jiff::Error| {
@@ -59,18 +60,49 @@ fn day_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date>> {
         .transpose()
 }
 
-fn a_day_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Date> {
+pub(super) fn a_day_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Date> {
     day_at(row, column)?.ok_or_else(|| unknown(column, ""))
 }
 
+/// Where the book of a partner is, by its loans (item 34); `r` is the request. With nobody
+/// left to take it, it goes back.
+macro_rules! place {
+    () => {
+        "(SELECT CASE
+             WHEN EXISTS (SELECT 1 FROM loans o WHERE o.item_id = a.item_id) THEN 'lent'
+             WHEN r.patron_id IS NULL
+                  OR EXISTS (SELECT 1 FROM returned_loans o WHERE o.item_id = a.item_id)
+                 THEN 'back'
+             ELSE 'waits' END
+         FROM interlibrary_arrivals a WHERE a.request_id = r.id AND a.item_id IS NOT NULL)"
+    };
+}
+pub(super) use place;
+
+pub(super) fn place_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Place>> {
+    Ok(match row.get::<_, Option<String>>(column)?.as_deref() {
+        None => None,
+        Some("waits") => Some(Place::Waits),
+        Some("lent") => Some(Place::Lent),
+        Some("back") => Some(Place::Back),
+        Some(other) => return Err(unknown(column, other)),
+    })
+}
+
 /// The place of [`Next`] a request waits at, as [`Next::of`] says; a test compares the two.
-const NEXT: &str = "CASE
+const NEXT: &str = concat!(
+    "CASE
         WHEN r.state = 'asked' THEN 0
         WHEN r.state = 'approved' AND r.direction = 'ours' THEN 1
         WHEN r.state = 'sent' THEN 2
         WHEN r.state = 'promised' THEN 3
-        WHEN r.state = 'approved' THEN 4
-        ELSE 5 END";
+        WHEN r.state = 'received' THEN CASE ",
+    place!(),
+    "
+            WHEN 'waits' THEN 4 WHEN 'lent' THEN 5 ELSE 6 END
+        WHEN r.state = 'approved' THEN 7
+        ELSE 8 END"
+);
 
 /// Those of the words (`?1`, a JSON list), number (`?2`), card (`?3`), branch (`?4`) and
 /// branches of the account (`?5`) asked for. The card finds only who the account sees
@@ -85,14 +117,19 @@ const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
      AND (?5 IS NULL OR r.branch_id IN (SELECT value FROM json_each(?5)))";
 
 /// What [`row_at`] reads. `?6` is the branches whose patrons the account sees.
-const ROW: &str = "SELECT r.id, r.kind, r.direction, r.state, r.title, r.author, r.patron_id,
+const ROW: &str = concat!(
+    "SELECT r.id, r.kind, r.direction, r.state, r.title, r.author, r.patron_id,
             coalesce(p.preferred_name, p.first_name), p.surname, p.cardnumber,
             ?6 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?6)),
-            r.partner_id, l.name, b.name, r.asked_on, r.needed_by
+            r.partner_id, l.name, b.name, r.asked_on, r.needed_by,
+            CASE WHEN r.state = 'received' THEN ",
+    place!(),
+    " END
      FROM interlibrary_requests r
      JOIN branches b ON b.id = r.branch_id
      LEFT JOIN patrons p ON p.id = r.patron_id
-     LEFT JOIN partner_libraries l ON l.id = r.partner_id";
+     LEFT JOIN partner_libraries l ON l.id = r.partner_id"
+);
 
 fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
     let direction = direction_at(row, 2)?;
@@ -116,6 +153,7 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
         branch: row.get(13)?,
         asked_on: a_day_at(row, 14)?,
         needed_by: day_at(row, 15)?,
+        place: place_at(row, 16)?,
     })
 }
 
@@ -151,7 +189,7 @@ fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreErro
     let card = (!asked.is_empty()).then_some(asked);
     let branch = query.branch.map(|branch| branch.0);
     // `FILTERED`, `NEXT` and `ROW` are constants of this module, never external text.
-    let mut counts = [0_u64; 6];
+    let mut counts = [0_u64; Next::ALL.len()];
     let mut counted = connection.prepare_cached(&format!(
         "SELECT {NEXT}, count(*) FROM interlibrary_requests r WHERE {FILTERED} GROUP BY 1"
     ))?;
@@ -173,7 +211,7 @@ fn queue(connection: &Connection, query: &QueueQuery) -> Result<Queue, StoreErro
         .map(|(place, _)| place);
     let page = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
     let mut statement = connection.prepare_cached(&format!(
-        "{ROW} WHERE {FILTERED} AND CASE WHEN ?7 IS NULL THEN {NEXT} < 5 ELSE {NEXT} = ?7 END
+        "{ROW} WHERE {FILTERED} AND CASE WHEN ?7 IS NULL THEN {NEXT} < 8 ELSE {NEXT} = ?7 END
          ORDER BY r.finished_on DESC, r.needed_by IS NULL, r.needed_by, r.asked_on, r.id
          LIMIT ?8 OFFSET ?9"
     ))?;
@@ -241,6 +279,7 @@ fn one(
                 reference: found.get(13)?,
                 reason: found.get(14)?,
                 finished_on: day_at(found, 15)?,
+                arrived: None,
                 asks: Vec::new(),
                 comments: Vec::new(),
                 row_version: found.get(16)?,
@@ -250,6 +289,7 @@ fn one(
         return Ok(None);
     }
     Ok(Some(Request {
+        arrived: super::arrivals::arrived(connection, request)?,
         asks: asks(connection, request)?,
         comments: comments(connection, request)?,
         ..read
@@ -306,6 +346,37 @@ fn patron_of_card(
     })
 }
 
+fn policies(connection: &Connection) -> Result<Vec<(PolicyId, String)>, StoreError> {
+    let mut found: Vec<(PolicyId, String)> = connection
+        .prepare_cached("SELECT id, name FROM circulation_policies")?
+        .query_map([], |row| Ok((PolicyId(row.get(0)?), row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    found.sort_by_cached_key(|(id, name)| (folded(name), id.0));
+    Ok(found)
+}
+
+fn proposed(
+    connection: &Connection,
+    request: RequestId,
+) -> Result<(Option<u16>, Option<PolicyId>), StoreError> {
+    let days = connection
+        .prepare_cached(
+            "SELECT l.loan_days FROM interlibrary_requests r
+             JOIN partner_libraries l ON l.id = r.partner_id WHERE r.id = ?1",
+        )?
+        .query_row([request.0], |row| row.get(0))
+        .optional()?
+        .flatten();
+    let policy = connection
+        .prepare_cached(
+            "SELECT t.policy_id FROM interlibrary_arrivals a JOIN items t ON t.id = a.item_id
+             ORDER BY a.request_id DESC LIMIT 1",
+        )?
+        .query_row([], |row| row.get(0).map(PolicyId))
+        .optional()?;
+    Ok((days, policy))
+}
+
 /// Those of `partners` in use that supply `kind`, by name.
 fn in_use_for(partners: Vec<Partner>, kind: Option<RequestKind>) -> Vec<(PartnerId, String)> {
     let mut named: Vec<_> = partners
@@ -344,6 +415,27 @@ impl Requests for ElzevirStore {
     fn patron_of_card(&self, actor: StaffId, card: &str) -> Result<Option<PatronId>, RequestError> {
         self.readers()
             .read(|connection| patron_of_card(connection, actor, card))
+            .map_err(unavailable)
+    }
+
+    fn lender(&self, instance: InstanceId) -> Result<Option<PartnerBook>, RequestError> {
+        self.readers()
+            .read(|connection| {
+                super::arrivals::lender(connection, instance).map_err(StoreError::from)
+            })
+            .map_err(unavailable)
+    }
+
+    fn policies(&self) -> Result<Vec<(PolicyId, String)>, RequestError> {
+        self.readers().read(policies).map_err(unavailable)
+    }
+
+    fn proposed(
+        &self,
+        request: RequestId,
+    ) -> Result<(Option<u16>, Option<PolicyId>), RequestError> {
+        self.readers()
+            .read(|connection| proposed(connection, request))
             .map_err(unavailable)
     }
 
@@ -391,18 +483,27 @@ mod tests {
     #[test]
     fn the_queue_and_the_rule_place_each_request_alike() {
         let connection = Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE interlibrary_arrivals (request_id, item_id);
+                 CREATE TABLE loans (item_id); CREATE TABLE returned_loans (item_id);",
+            )
+            .unwrap();
         for direction in [Direction::Ours, Direction::Theirs] {
             for state in RequestState::ALL {
                 let place: i64 = connection
                     .query_row(
-                        &format!("SELECT {NEXT} FROM (SELECT ?1 AS direction, ?2 AS state) r"),
+                        &format!(
+                            "SELECT {NEXT} FROM
+                             (SELECT 1 AS id, 1 AS patron_id, ?1 AS direction, ?2 AS state) r"
+                        ),
                         [direction_name(direction), state.as_str()],
                         |row| row.get(0),
                     )
                     .unwrap();
                 assert_eq!(
                     Next::ALL.get(usize::try_from(place).unwrap()),
-                    Some(&Next::of(direction, state)),
+                    Some(&Next::of(direction, state, None)),
                     "{direction:?} {state:?}"
                 );
             }

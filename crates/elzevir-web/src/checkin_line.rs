@@ -145,6 +145,9 @@ pub(crate) fn facts(
         }
     }
     notices.extend((done.course.as_deref()).map(|course| crate::courses::at_the_desk(t, course)));
+    notices.extend(
+        (done.partner_book.as_deref()).map(|book| crate::interlibrary::at_the_desk(t, book)),
+    );
     if done.set_aside.is_some() {
         notices.push(ok(t.get("hold-set-aside-done")));
     }
@@ -188,6 +191,9 @@ pub(crate) fn next_step(
         })),
         (Destination::Sent { to: branch, .. }, None) => attention(to("checkin-send", branch)),
         (Destination::Needs { to: branch, .. }, None) => attention(to("checkin-needs", branch)),
+        (Destination::Stays | Destination::Arrived { .. }, None) if done.partner_book.is_some() => {
+            attention(t.get("checkin-next-partner-book"))
+        }
         (Destination::Stays | Destination::Arrived { .. }, None) => match marked {
             Some(kind) => {
                 attention(t.get_with("checkin-next-look", "status", &t.get(generic_key(kind))))

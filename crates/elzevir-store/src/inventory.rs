@@ -30,7 +30,8 @@ pub(crate) const ITEMS: &str =
             i.sublocation_id, i.collection_id, i.call_number, i.lost, i.withdrawn, i.last_seen,
             EXISTS (SELECT 1 FROM loans WHERE item_id = i.id),
             EXISTS (SELECT 1 FROM holds WHERE item_id = i.id AND found = 'W'),
-            n.title, i.damaged, i.not_for_loan, i.policy_id
+            n.title, i.damaged, i.not_for_loan, i.policy_id,
+            EXISTS (SELECT 1 FROM interlibrary_arrivals WHERE item_id = i.id)
      FROM items i JOIN instances n ON n.id = i.instance_id";
 
 /// An Item as the inventory sees it.
@@ -51,6 +52,9 @@ pub(crate) struct Shelved {
     damaged: i64,
     not_for_loan: i64,
     policy: Option<i64>,
+    /// Of a partner library: nobody expects it on our shelves (interlibrary-loan.md, item
+    /// 33).
+    of_partner: bool,
 }
 
 /// What an inventory counts, ready to compare.
@@ -79,6 +83,7 @@ impl Shelved {
             damaged: row.get(14)?,
             not_for_loan: row.get(15)?,
             policy: row.get(16)?,
+            of_partner: row.get(17)?,
         })
     }
 
@@ -112,7 +117,9 @@ impl Shelved {
     /// Item 4: in the area and expected on the shelf.
     pub(crate) fn expected(&self, counted: &Counted<'_>) -> bool {
         let filters = counted.filters;
-        self.in_area(counted)
+        // Nobody expects the book of a partner on our shelves.
+        let ours = !self.of_partner;
+        ours && self.in_area(counted)
             && !(filters.skip_on_loan && self.on_loan)
             && !(filters.skip_waiting_holds && self.waiting)
             && filters.not_seen_since.is_none_or(|day| {

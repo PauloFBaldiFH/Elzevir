@@ -201,6 +201,9 @@ pub enum Hindrance {
     Related,
     /// Both have a deposit in the repository (item 10).
     BothDeposited,
+    /// One has a book of a partner library, which is not ours (docs/specs/circulation/
+    /// interlibrary-loan.md, item 33).
+    OfPartner,
     /// The two say more than one record holds.
     TooMuch,
 }
