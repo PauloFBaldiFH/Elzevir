@@ -37,10 +37,16 @@ fn values(choice: ChoiceKey) -> Vec<ChoiceValue> {
             .filter(|set| set[..] != *koha_default)
             .filter_map(|set| OptionSet::of(set).map(ChoiceValue::OptionSet))
             .collect(),
-        ChoiceType::Text { format, .. } => ["10.0.0.1", "library@example.org", "Shelf 1"]
-            .into_iter()
-            .filter_map(|text| text_value(format, text).map(ChoiceValue::Text))
-            .collect(),
+        ChoiceType::Text { format, .. } => [
+            "10.0.0.1",
+            "library@example.org",
+            "Shelf 1",
+            "505",
+            "https://example.org/{TERM}",
+        ]
+        .into_iter()
+        .filter_map(|text| text_value(format, text).map(ChoiceValue::Text))
+        .collect(),
     }
 }
 
