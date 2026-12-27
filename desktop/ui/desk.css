@@ -38,6 +38,34 @@
   gap: 12px;
 }
 
+.desk-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.desk-send label {
+  display: grid;
+  gap: 4px;
+}
+
+.desk select {
+  min-height: 36px;
+  font: inherit;
+}
+
+.desk button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.desk summary {
+  width: fit-content;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
 .desk-acts,
 .desk-form .desk-buttons {
   grid-column: 1 / -1;

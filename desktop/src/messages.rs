@@ -12,6 +12,7 @@ use unic_langid::langid;
 use crate::journal::JournalError;
 use crate::journal::act::Fault;
 use crate::panel::PanelError;
+use crate::sending::SendError;
 
 /// A language of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +87,7 @@ pub(crate) struct Labels {
 }
 
 /// Texts of the desk without a server, by the names its script uses.
-const DESK: [&str; 33] = [
+const DESK: [&str; 42] = [
     "desk-open",
     "desk-open-kept",
     "desk-leave",
@@ -120,6 +121,15 @@ const DESK: [&str; 33] = [
     "desk-erase-yes",
     "desk-erased",
     "desk-set-aside",
+    "desk-send-now",
+    "desk-send-again",
+    "desk-branch",
+    "desk-sign-in",
+    "desk-confirm",
+    "desk-received",
+    "desk-wait",
+    "desk-file",
+    "desk-file-hint",
 ];
 
 /// Formatted messages of one language.
@@ -298,6 +308,25 @@ impl Messages {
         }
     }
 
+    /// Why the journal was not sent.
+    pub(crate) fn send_error(&self, error: &SendError) -> String {
+        let because = |reason: String| self.format("send-error", &[("reason", reason)]);
+        match error {
+            SendError::Stopped | SendError::SignIn => self.format("send-error-stopped", &[]),
+            SendError::Denied => self.format("send-error-denied", &[]),
+            SendError::ModuleOff => self.format("send-error-module", &[]),
+            SendError::NoBranch => self.format("send-error-branch", &[]),
+            SendError::Answer(_) | SendError::Connection(_) | SendError::Address => {
+                because(error.to_string())
+            }
+        }
+    }
+
+    /// The notice after the server received what was sent.
+    pub(crate) fn received(&self) -> String {
+        self.format("desk-received", &[])
+    }
+
     /// The field that keeps an act from being recorded.
     pub(crate) fn fault(&self, fault: Fault) -> String {
         let key = match fault {
@@ -318,7 +347,12 @@ impl Messages {
 mod tests {
     use super::*;
 
-    const KEYS: [&str; 43] = [
+    const KEYS: [&str; 48] = [
+        "send-error",
+        "send-error-stopped",
+        "send-error-denied",
+        "send-error-module",
+        "send-error-branch",
         "offline-error-keychain",
         "offline-error-unreadable",
         "offline-error-in-use",

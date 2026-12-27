@@ -629,6 +629,13 @@ pub trait OfflineDesk: Send + Sync {
     /// [`OfflineError`].
     fn offline_file(&self, file: OfflineFileId) -> Result<Option<OfflineFileView>, OfflineError>;
 
+    /// Whether a file with this digest ([`file_digest`]) was received, so that the desk that
+    /// keeps its own copy may erase it (item 57).
+    ///
+    /// # Errors
+    /// [`OfflineError`].
+    fn was_received(&self, digest: &str) -> Result<bool, OfflineError>;
+
     /// The open loans of `patron` that an offline desk made, each with when its file was sent
     /// (item 34).
     ///
