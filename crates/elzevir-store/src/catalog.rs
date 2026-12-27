@@ -65,6 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
 
 fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
+    crate::cataloging_rules::check_command(tx, command)?;
     // What the command saves, as it was, for undoing it (undo.md, item 3).
     let before = crate::record_bin::before(tx, command)?;
     let output = match command {
@@ -83,14 +84,8 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         {
             CatalogOutput::Imported(crate::biblivre::confirm(tx, record, biblivre)?)
         }
-        CatalogCommand::AddRecord(record) => {
-            crate::cataloging_rules::check_record(tx, None, record)?;
-            added(tx, record, &[])?
-        }
-        CatalogCommand::AddPart(part) => {
-            crate::cataloging_rules::check_record(tx, None, &part.record)?;
-            added(tx, &part.record, &part.hosts)?
-        }
+        CatalogCommand::AddRecord(record) => added(tx, record, &[])?,
+        CatalogCommand::AddPart(part) => added(tx, &part.record, &part.hosts)?,
         CatalogCommand::ImportRecord(import) => {
             CatalogOutput::Imported(crate::matching::import_record(tx, import)?)
         }
@@ -106,10 +101,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         }
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
         CatalogCommand::AddInstance(new) => add_instance_of_work(tx, new)?,
-        CatalogCommand::AddWork(record) => {
-            crate::cataloging_rules::check_record(tx, None, record)?;
-            work_alone(connection, record)?
-        }
+        CatalogCommand::AddWork(record) => work_alone(connection, record)?,
         CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
