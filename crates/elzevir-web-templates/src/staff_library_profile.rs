@@ -86,6 +86,8 @@ pub struct LibraryProfilePage<'a> {
     pub undoable: Option<i64>,
     /// Every profile.
     pub offers: Vec<ProfileOffer>,
+    /// Whether the person creates the staff profiles or the patron categories of one.
+    pub people: bool,
     /// The profile being looked at.
     pub preview: Option<ProfilePreview>,
     /// The undoing being looked at.

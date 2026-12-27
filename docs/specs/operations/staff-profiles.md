@@ -247,7 +247,7 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
     - for an account that has it: giving another profile, replacing the password, disabling or enabling, and changing the reach.
 
     The refusal names the choice that decides and who can make the change. Everything else about accounts stays with who manages them. Work without a staff account behind it (`elzevir add-staff`, the switch from Koha) is not refused, so an installation always has a way in. Koha guards only the flag (`Koha::Patron::set_permissions`): whoever replaces the password of a superlibrarian becomes one, and here that is refused too, by the same choice. Both choices of the group belong to the **system** permission: who manages accounts and does not have it cannot turn the protection off. An account with that permission alone opens the choices page, where the other choices show locked (item 43d).
-49. **Profiles by segment.** The setup profiles (school, public, university, network) bring staff profiles that use the split, such as a desk assistant without exceptions and without money. They are delivered with the setup profiles (`W4-19`), not by `W2-06`.
+49. **Profiles by segment.** The setup profiles (school, public, university, network) bring staff profiles that use the split, such as a desk assistant without exceptions and without money. They come with the library profiles of `W4-19` ([library profiles](library-profiles.md), items 22 to 28): the library marks the ones it wants, and each becomes an ordinary profile.
 
 ### The session's active branch (evolution roadmap `W2-02`)
 

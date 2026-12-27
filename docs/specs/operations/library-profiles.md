@@ -2,9 +2,10 @@
 
 > Status: evolution roadmap card `W4-19`. Pull request 1 (items 1 to 8) keeps the
 > profiles as data, which `elzevir init` and the setup screens read. Pull request
-> 2 (items 9 to 21) applies and undoes a profile on a screen. The next ones bring
-> the staff profiles and patron categories of each kind of library, and the
-> export and import of a library's choices. The card closes at N2, awaiting N4.
+> 2 (items 9 to 21) applies and undoes a profile on a screen. Pull request 3
+> (items 22 to 28) creates the staff profiles and patron categories of each kind
+> of library. The next one brings the library without fines, and the export and
+> import of a library's choices. The card closes at N2, awaiting N4.
 
 ## 1. What a profile is
 
@@ -141,7 +142,54 @@
     the profile's value, and the application stops counting. An answer with
     another value is the library's own and stays.
 
-## 8. Proof
+## 8. Staff profiles and patron categories to start with
+
+22. **Where.** Administration > Staff profiles and patron categories to start
+    with (`/equipe/admin/perfil-da-biblioteca/cadastros`), also linked from each
+    profile on the page of item 10. It opens for who manages staff accounts or
+    edits patrons. A row the account may not create names the permission it
+    needs, and a form made by hand is refused.
+23. **The data.** `staff_profiles` and `categories` in the registry, which each
+    profile names in `staff` and `categories`. A staff profile is a list of
+    permissions, or `all`. A category has the months of an enrolment, whether
+    its patrons have guarantors, and whether they may be guarantors. The
+    generator refuses an entry that is not there, a repeated one, and an empty
+    list of permissions; a test of the application refuses a permission that
+    does not exist, and a profile that could not sign in.
+24. **What each kind offers**, from the audit's proposal (document 60, S-SEG-04):
+
+    | Kind | Staff profiles | Patron categories |
+    |---|---|---|
+    | Public | Librarian, Desk, Technical processing, Volunteer | Adult, Child |
+    | School | Librarian, Assistant | Student, Teacher, Staff member, Parent or guardian |
+    | University | Librarian, Reference librarian, Circulation, Circulation with exceptions, Technical processing, Acquisitions, Serials, Data protection officer, Direction | Undergraduate, Graduate, Teacher, Staff member, Visitor |
+    | Specialized | Librarian, Assistant | Staff member, Visitor |
+    | Any, with several branches | Network coordination, besides | |
+
+    Only "Circulation with exceptions" goes past a limit, only the data
+    protection officer anonymizes, and apart from the librarian no profile
+    writes off a debt, merges patrons, or empties the bin. Like the values of
+    item 5, nobody of these libraries has read the lists.
+25. **The person marks each one.** Nothing comes marked. A row shows the
+    permissions by name and points out the ones to give knowingly
+    ([staff profiles](staff-profiles.md), item 44). A name the library already
+    uses, without regard to case, says so and has no box. A staff profile whose
+    modules are all off is not offered.
+26. **What is created is the library's.** Each one is made by the command of its
+    own page, with that command's checks and History, under the name in the
+    language of the installation. Nothing ties it to the profile of the
+    library: undoing the profile (item 16) does not touch it, and it is changed
+    or deleted on its own page. The page creates in its order and stops at the
+    first refusal, which it names; what was created before stays.
+27. **The volunteer only looks up.** The proposal gives a volunteer the return
+    of Items too. That needs the permission to operate the desk, which also
+    opens patron records, with the full ID number. The profile leaves it out,
+    and its row says how to add it.
+28. **The installation creates none.** A new library has one account, which may do
+    everything, and its first category belongs to whoever registers the first
+    patron. The page is there when the library needs it.
+
+## 9. Proof
 
 | Items | Where |
 |---|---|
@@ -149,6 +197,7 @@
 | 7, 8, 20 | `crates/elzevir/tests/init.rs`; `crates/elzevir-panel/src/setup.rs` |
 | 10 to 19 | `crates/elzevir/tests/library_profile/mod.rs`; `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
 | 21 | `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
+| 22 to 27 | `xtask/src/library_people.rs`; `crates/elzevir-app/src/library_people.rs`; `crates/elzevir/tests/library_profile/people.rs` |
 
 Koha has no equivalent: its web installer asks for one rule and leaves the
 preferences at their defaults. There is no parity to prove. The values written

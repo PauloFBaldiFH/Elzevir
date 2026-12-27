@@ -1,5 +1,5 @@
 {
-  "_comment": "The profiles a library can start from (evolution roadmap item W4-19; docs/specs/operations/library-profiles.md). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/library_profiles.rs. `starting_rules` are the circulation rules of a new library whose kind was not given, for any branch, category and policy; a profile's `rules` replace some of them or add to them. `choices` are values of the choice registry, as the settings row stores them: `1` or `0`, cents, the name of an option, a number; every profile answers the same choices. `checked` says whether a librarian of that kind of library read the values: until then they are a proposal. No code, name or address of any institution goes here.",
+  "_comment": "The profiles a library can start from (evolution roadmap item W4-19; docs/specs/operations/library-profiles.md). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/library_profiles.rs. `starting_rules` are the circulation rules of a new library whose kind was not given, for any branch, category and policy; a profile's `rules` replace some of them or add to them. `choices` are values of the choice registry, as the settings row stores them: `1` or `0`, cents, the name of an option, a number; every profile answers the same choices. `checked` says whether a librarian of that kind of library read the values: until then they are a proposal. `staff_profiles` are named sets of staff permissions, `all` for every one, and `categories` are patron categories: `months` of enrolment, `guarantors` one of `never`, `allowed` and `required`, and `may_guarantee` whether its patrons answer for others. A profile names in `staff` and in `categories` what it offers to create, and `network_staff` is offered besides to a library with several branches. No code, name or address of any institution goes here.",
   "starting_rules": {
     "maxissueqty": "5",
     "issuelength": "14",
@@ -21,7 +21,9 @@
         "circulation.desk_blocks.allow_too_many_override": "1",
         "opac.account.self_registration": "1",
         "opac.account.self_registration_verify": "1"
-      }
+      },
+      "staff": ["librarian", "desk", "processing", "volunteer"],
+      "categories": ["adult", "child"]
     },
     {
       "key": "school",
@@ -33,7 +35,9 @@
         "circulation.desk_blocks.allow_too_many_override": "0",
         "opac.account.self_registration": "0",
         "opac.account.self_registration_verify": "0"
-      }
+      },
+      "staff": ["librarian", "assistant"],
+      "categories": ["student", "teacher", "staff", "guardian"]
     },
     {
       "key": "university",
@@ -45,7 +49,9 @@
         "circulation.desk_blocks.allow_too_many_override": "1",
         "opac.account.self_registration": "0",
         "opac.account.self_registration_verify": "0"
-      }
+      },
+      "staff": ["librarian", "reference", "circulation", "exceptions", "processing", "acquisitions", "serials", "privacy", "direction"],
+      "categories": ["undergraduate", "graduate", "teacher", "staff", "visitor"]
     },
     {
       "key": "specialized",
@@ -57,7 +63,36 @@
         "circulation.desk_blocks.allow_too_many_override": "1",
         "opac.account.self_registration": "0",
         "opac.account.self_registration_verify": "0"
-      }
+      },
+      "staff": ["librarian", "assistant"],
+      "categories": ["staff", "visitor"]
     }
+  ],
+  "network_staff": ["network"],
+  "staff_profiles": [
+    { "key": "librarian", "permissions": "all" },
+    { "key": "assistant", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons"] },
+    { "key": "desk", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons", "edit_patrons", "receive_payments", "issue_discharges"] },
+    { "key": "volunteer", "permissions": ["staff_interface"] },
+    { "key": "reference", "permissions": ["staff_interface", "see_patrons", "holds", "purchase_suggestions", "public_lists", "run_reports"] },
+    { "key": "circulation", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons", "edit_patrons", "receive_payments", "issue_discharges", "offline_operations"] },
+    { "key": "exceptions", "permissions": ["staff_interface", "operate_desk", "holds", "see_patrons", "edit_patrons", "receive_payments", "issue_discharges", "offline_operations", "desk_exception", "choose_due_date", "manage_restrictions", "circulation_back_office", "reorder_holds", "manual_charges"] },
+    { "key": "processing", "permissions": ["staff_interface", "cataloguing", "labels_and_cards", "delete_items", "delete_records", "merge_records"] },
+    { "key": "acquisitions", "permissions": ["staff_interface", "purchase_suggestions", "vendors", "contracts", "currencies", "budgets", "funds", "orders", "invoices", "receive", "basket_groups", "gifts"] },
+    { "key": "serials", "permissions": ["staff_interface", "serial_settings", "create_subscriptions", "edit_subscriptions", "receive_issues", "claim_issues", "renew_subscriptions", "check_expiry", "routing_lists"] },
+    { "key": "privacy", "permissions": ["staff_interface", "see_patrons", "patron_privacy", "anonymize_patrons", "privacy_policy"] },
+    { "key": "direction", "permissions": ["staff_interface", "run_reports"] },
+    { "key": "network", "permissions": ["staff_interface", "see_patrons", "see_other_branch_patrons", "circulation_policy", "notices_policy", "staff_accounts", "run_reports"] }
+  ],
+  "categories": [
+    { "key": "adult", "months": 24, "guarantors": "never", "may_guarantee": true },
+    { "key": "child", "months": 24, "guarantors": "allowed", "may_guarantee": false },
+    { "key": "student", "months": 12, "guarantors": "allowed", "may_guarantee": false },
+    { "key": "teacher", "months": 12, "guarantors": "never", "may_guarantee": false },
+    { "key": "staff", "months": 12, "guarantors": "never", "may_guarantee": false },
+    { "key": "guardian", "months": 12, "guarantors": "never", "may_guarantee": true },
+    { "key": "undergraduate", "months": 12, "guarantors": "never", "may_guarantee": false },
+    { "key": "graduate", "months": 24, "guarantors": "never", "may_guarantee": false },
+    { "key": "visitor", "months": 6, "guarantors": "never", "may_guarantee": false }
   ]
 }
