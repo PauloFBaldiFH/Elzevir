@@ -465,6 +465,16 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The profile of a kind of library was applied or undone
+    /// (docs/specs/operations/library-profiles.md, item 19).
+    Profile {
+        /// The profile.
+        profile: elzevir_data::library_profile::LibraryProfile,
+        /// Each answer, before and after.
+        changes: Vec<crate::library_profiles::ProfileChange>,
+        /// The reason given; empty for the installation.
+        reason: String,
+    },
     /// The rules of what the public does not see were saved (docs/specs/catalog/
     /// opac-visibility.md, item 21).
     HidFromPublic {
@@ -1096,6 +1106,22 @@ fn settings(kind: &str, change: &crate::circulation_settings::CirculationSetting
             ..
         } => excepted(choice, *level, Some(value.clone())),
         C::RemoveException { choice, level, .. } => excepted(choice, *level, None),
+        crate::circulation_settings::CirculationSettingsCommand::ApplyProfile {
+            profile,
+            changes,
+            reason,
+            ..
+        }
+        | crate::circulation_settings::CirculationSettingsCommand::UndoProfile {
+            profile,
+            changes,
+            reason,
+            ..
+        } => What::Profile {
+            profile: *profile,
+            changes: changes.clone(),
+            reason: reason.clone(),
+        },
         _ => What::Chose {
             kind: kind.to_owned(),
             choices: chosen(change),
@@ -1126,7 +1152,11 @@ fn chosen(
             .iter()
             .map(|(Choice(key), value)| (*key, Some(value.clone())))
             .collect(),
-        C::SaveException { .. } | C::RemoveException { .. } | C::ExceptionReason(_) => Vec::new(),
+        C::SaveException { .. }
+        | C::RemoveException { .. }
+        | C::ExceptionReason(_)
+        | C::ApplyProfile { .. }
+        | C::UndoProfile { .. } => Vec::new(),
     }
 }
 

@@ -577,7 +577,7 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
     assert!(
         report
             .lines()
-            .any(|line| line == "starting rules of the new library taken out: 8"),
+            .any(|line| line == "starting rules of the new library taken out: 9"),
         "{report}"
     );
     let store = open_store(&data);

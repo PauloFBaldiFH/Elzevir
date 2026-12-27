@@ -1,0 +1,83 @@
+{# The profile of the library (docs/specs/operations/library-profiles.md, items 9 to 20). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("profile-title") }}{% endblock %}
+{% macro reason_field() %}
+<label for="profile-reason">{{ t.get("choice-reason") }}</label>
+<textarea id="profile-reason" name="reason" maxlength="500" rows="2" required aria-describedby="profile-reason-hint">{{ reason }}</textarea>
+<p class="form-hint" id="profile-reason-hint">{{ t.get("profile-reason-hint") }}</p>
+{% endmacro %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("profile-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/escolhas/historico">{{ t.get("trail-item-link") }}</a> · <a href="/equipe/admin/configuracao">{{ t.get("configuration-title") }}</a></p>
+<p class="form-hint">{{ t.get("profile-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert rules-answer" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused rules-answer" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(current) = current %}<p>{{ current }}{% if let Some(id) = undoable %} <a href="/equipe/admin/perfil-da-biblioteca?desfazer={{ id }}">{{ t.get("profile-undo-ask") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(undo) = undo %}
+<form method="post" action="/equipe/admin/perfil-da-biblioteca">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="desfazer" value="{{ undo.id }}">
+  <section class="rules-answer" aria-labelledby="profile-undo" tabindex="-1"{% if refused.is_none() %} autofocus{% endif %}>
+    <h2 id="profile-undo">{{ undo.heading }}</h2>
+    {% if undo.back.is_empty() %}<p>{{ t.get("profile-undo-nothing") }}</p>{% else %}
+    <table class="notice-table">
+      <thead><tr><th scope="col">{{ t.get("configuration-what") }}</th><th scope="col">{{ t.get("profile-now") }}</th><th scope="col">{{ t.get("profile-back-to") }}</th></tr></thead>
+      <tbody>{% for (what, now, then) in undo.back %}<tr><th scope="row">{{ what }}</th><td>{{ now }}</td><td>{{ then }}</td></tr>{% endfor %}</tbody>
+    </table>{% endif %}
+    {% if !undo.left.is_empty() %}<p>{{ t.get("profile-undo-left") }}</p>
+    <ul>{% for what in undo.left %}<li>{{ what }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% call reason_field() %}{% endcall %}
+  <div class="form-actions">
+    <button type="submit">{{ t.get("profile-undo-do") }}</button>
+    <a href="/equipe/admin/perfil-da-biblioteca">{{ t.get("profile-cancel") }}</a>
+  </div>
+</form>
+{% else if let Some(preview) = preview %}
+<form method="post" action="/equipe/admin/perfil-da-biblioteca">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="perfil" value="{{ preview.offer.key }}">
+  <input type="hidden" name="lido" value="{{ preview.read }}">
+  <section class="rules-answer" aria-labelledby="profile-preview" tabindex="-1"{% if refused.is_none() %} autofocus{% endif %}>
+    <h2 id="profile-preview">{{ preview.offer.name }}</h2>
+    <p>{{ preview.offer.about }}</p>
+    <p>{{ preview.summary }}</p>
+    <p class="form-hint">{{ t.get("profile-unchecked") }}</p>
+  </section>
+  {% for group in preview.groups %}
+  <table class="notice-table">
+    <caption>{{ group.heading }}</caption>
+    <thead><tr><th scope="col">{{ t.get("profile-mark") }}</th><th scope="col">{{ t.get("configuration-what") }}</th><th scope="col">{{ t.get("profile-now") }}</th><th scope="col">{{ t.get("profile-then") }}</th></tr></thead>
+    <tbody>
+    {% for row in group.rows %}
+      <tr><td>{% if let Some(permission) = row.lacks %}{{ permission }}{% else %}<input type="checkbox" name="marcar" value="{{ row.key }}" id="profile-{{ row.key }}" aria-labelledby="profile-{{ row.key }}-what"{% if row.marked %} checked{% endif %}>{% endif %}</td><th scope="row"><label id="profile-{{ row.key }}-what" for="profile-{{ row.key }}">{{ row.what }}</label>{% if let Some(note) = row.note %}<br><span class="form-hint">{{ note }}</span>{% endif %}</th><td>{{ row.now }}</td><td>{{ row.then }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  {% if !preview.same.is_empty() %}
+  <details><summary>{{ t.get("profile-same") }}</summary><ul>{% for what in preview.same %}<li>{{ what }}</li>{% endfor %}</ul></details>
+  {% endif %}
+  {% if !preview.groups.is_empty() %}
+  {% call reason_field() %}{% endcall %}
+  <div class="form-actions">
+    <button type="submit">{{ t.get("profile-apply") }}</button>
+    <a href="/equipe/admin/perfil-da-biblioteca">{{ t.get("profile-cancel") }}</a>
+  </div>
+  {% else %}
+  <p><a href="/equipe/admin/perfil-da-biblioteca">{{ t.get("profile-other") }}</a></p>
+  {% endif %}
+</form>
+{% else %}
+{% for offer in offers %}
+<section class="policy-choice" aria-labelledby="profile-{{ offer.key }}">
+  <h2 id="profile-{{ offer.key }}">{{ offer.name }}</h2>
+  <p>{{ offer.about }}</p>
+  <p><a href="/equipe/admin/perfil-da-biblioteca?perfil={{ offer.key }}">{{ t.get("profile-look") }}<span class="visually-hidden"> {{ offer.name }}</span></a></p>
+</section>
+{% endfor %}
+{% endif %}
+</div>
+{% endblock %}

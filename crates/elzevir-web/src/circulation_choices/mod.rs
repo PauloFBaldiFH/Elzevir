@@ -103,7 +103,7 @@ pub(crate) fn open_for(
 }
 
 /// A value of `choice` as read: yes, no, or the file's or Koha's when nothing is saved.
-fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String {
+pub(crate) fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String {
     match value {
         Some(ChoiceValue::Boolean(true)) => t.get("choice-yes"),
         Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
@@ -1251,7 +1251,7 @@ fn command(fields: &ChoiceFields) -> Result<Asked, Unasked> {
 }
 
 /// The refusal's message: what happened, and what to do next.
-fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
     match refusal {
         CirculationSettingsRefusal::Stale => t.get("choices-error-stale"),
         CirculationSettingsRefusal::OtherRow(Choice(key))
@@ -1275,6 +1275,14 @@ fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
             "choices-error-reason",
             "choice",
             &t.get(key.info().question),
+        ),
+        CirculationSettingsRefusal::NothingInProfile => t.get("profile-error-nothing"),
+        CirculationSettingsRefusal::ProfileReason => t.get("profile-error-reason"),
+        CirculationSettingsRefusal::NotUndoable => t.get("profile-error-undo"),
+        CirculationSettingsRefusal::ProfileRule(kind) => t.get_with(
+            "profile-error-rule",
+            "rule",
+            &crate::circulation_rules::label(t, kind),
         ),
         // The register of exception reasons has its own page, which names the reason.
         CirculationSettingsRefusal::ExceptionReason(refusal) => t.get_texts(

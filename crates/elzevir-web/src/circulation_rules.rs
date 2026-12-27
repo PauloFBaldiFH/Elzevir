@@ -416,7 +416,8 @@ fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> String {
     t.get_with(refusal.message_key(), "rule", &rule)
 }
 
-fn label(t: &I18n, kind: RuleKind) -> String {
+/// The name of a rule kind.
+pub(crate) fn label(t: &I18n, kind: RuleKind) -> String {
     t.get(&format!("rule-kind-{}", kind.koha_name()))
 }
 

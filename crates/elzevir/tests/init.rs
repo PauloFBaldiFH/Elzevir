@@ -425,18 +425,61 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
     output
 }
 
+/// The library answers its choices as the profile it started from, which nobody undoes, and
+/// without a profile answers none (library-profiles.md, item 20).
+fn answers_as(store: &ElzevirStore, profile: Option<&str>) {
+    use elzevir_app::circulation_rules::RuleBook as _;
+    use elzevir_app::circulation_settings::{ChoiceKey, CirculationSettingsStore as _, in_force};
+    use elzevir_app::library_profiles::{Standing, answers, undoable};
+    use elzevir_data::library_profile::LibraryProfile;
+    use elzevir_domain::policy::Source;
+    let applications = store.profile_applications().unwrap();
+    let Some(profile) = profile else {
+        assert_eq!(applications, []);
+        let policies = store.policies_in_force().unwrap();
+        // Three choices start answered in every library, because Koha's own value would end a
+        // session too late, show the reading history or write a code nobody chose
+        // (policy-choices.md).
+        let answered: Vec<_> = (ChoiceKey::ALL.into_iter())
+            .filter(|choice| in_force(&policies, *choice).source != Source::KohaDefault)
+            .collect();
+        assert_eq!(
+            answered,
+            [
+                ChoiceKey::SessionMinutes,
+                ChoiceKey::OrganizationCode,
+                ChoiceKey::StaffSeeHistory
+            ]
+        );
+        return;
+    };
+    let profile = LibraryProfile::from_key(profile).unwrap();
+    let [application] = applications.as_slice() else {
+        panic!("{applications:?}");
+    };
+    assert!(application.origin && application.profile == profile);
+    assert_eq!(undoable(&applications), None);
+    for answer in answers(
+        profile,
+        &store.policies_in_force().unwrap(),
+        &store.rules().unwrap(),
+    ) {
+        assert_eq!(answer.standing, Standing::Same, "{profile:?}: {answer:?}");
+    }
+}
+
 #[test]
 fn a_new_library_lends_its_first_item_for_two_weeks_without_a_confirmation() {
     // rules.md, items 20 to 22: every new library starts with a loan rule, with or without
     // a setup profile.
     use elzevir_app::circulation_rules::{CirculationOutput, RuleBook};
     use elzevir_domain::circulation_rules::RuleScopeKey;
-    for (profile, loans) in [
-        (None, "5"),
-        (Some("public"), "5"),
-        (Some("school"), "3"),
-        (Some("university"), "5"),
-        (Some("specialized"), "5"),
+    for (profile, loans, suspends) in [
+        (None, "5", false),
+        (Some("public"), "5", true),
+        (Some("school"), "3", true),
+        (Some("university"), "5", true),
+        (Some("specialized"), "5", false),
     ] {
         let root = tempfile::tempdir().unwrap();
         let extra: Vec<&str> = profile
@@ -472,9 +515,15 @@ fn a_new_library_lends_its_first_item_for_two_weeks_without_a_confirmation() {
             ("renewalperiod", "14"),
             ("renewalsallowed", "3"),
             ("reservesallowed", loans),
-        ]
-        .map(|(kind, value)| (kind, value.to_owned()));
+        ];
+        let mut expected: Vec<_> = expected
+            .into_iter()
+            .chain(suspends.then_some(("finedays", "1")))
+            .map(|(kind, value)| (kind, value.to_owned()))
+            .collect();
+        expected.sort();
         assert_eq!(rules, expected, "{profile:?}");
+        answers_as(&store, profile);
 
         let CirculationOutput::CheckedOut(loan) = first_loan(&store) else {
             panic!("a checkout lends");

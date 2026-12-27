@@ -147,6 +147,7 @@ pub mod label_batches;
 pub mod label_printing;
 pub mod label_reading;
 pub mod late_orders;
+pub mod library_profiles;
 pub mod linking;
 pub mod listing;
 pub mod loan_notes;

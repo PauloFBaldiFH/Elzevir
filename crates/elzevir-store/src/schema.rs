@@ -1765,6 +1765,8 @@ const MIGRATIONS: &[&str] = &[
     // 463: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
     // section 8), columns added by `circulation_columns::add_ask_columns`.
     "",
+    // 464: the profiles of a kind of library applied here (library-profiles.md, item 15).
+    include_str!("library_profiles.sql"),
 ];
 
 /// The migration that creates `match_keys`.

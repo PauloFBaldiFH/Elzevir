@@ -304,6 +304,17 @@ impl<'a> Words<'a> {
             what @ (What::Chose { .. } | What::Excepted { .. }) => {
                 (self.of_choice(&what, said), Vec::new())
             }
+            What::Profile {
+                profile,
+                changes,
+                reason,
+            } => {
+                let key = key.as_deref().unwrap_or("history-other");
+                (
+                    crate::library_profile::said(t, key, profile, &reason),
+                    crate::library_profile::trail(t, &changes),
+                )
+            }
             What::ChoseForCatalog(choice) => (
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),

@@ -1768,6 +1768,9 @@ impl WriteCommand {
                         .needs()
                         .is_none_or(|needed| granted.contains(&needed))
             }
+            // A profile answers choices and rules of several permissions
+            // (library-profiles.md, item 13).
+            Self::CirculationSettings(command) => command.allowed(granted),
             // A batch of any operator may hold patrons and loans, so removing one needs
             // what reads such sources (import-recipe.md, step 4m, point 10).
             Self::CancelImportBatch(_) => crate::staff::can_inventory_sources(granted),
