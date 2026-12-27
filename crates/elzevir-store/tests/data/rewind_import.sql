@@ -1,5 +1,9 @@
--- Undo migration 462 (how each partner was asked): its columns go with `interlibrary_asks`,
+-- Undo migration 463 (how each partner was asked): its columns go with `interlibrary_asks`,
 -- below.
+-- Undo migration 462 (the branches in the OPAC).
+DROP TABLE branches_not_public;
+ALTER TABLE opac_account_settings DROP COLUMN news_of_any_branch;
+ALTER TABLE opac_account_settings DROP COLUMN branch_pages;
 -- Undo migration 461 (the choices about the printed order).
 ALTER TABLE technical_settings DROP COLUMN order_text;
 ALTER TABLE technical_settings DROP COLUMN order_columns;

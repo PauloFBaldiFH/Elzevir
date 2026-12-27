@@ -1759,7 +1759,10 @@ const MIGRATIONS: &[&str] = &[
     // 461: the choices about the printed order (policy-choices.md, item 132), columns added by
     // `circulation_columns::add_printing_choice_columns`.
     "",
-    // 462: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
+    // 462: the branches in the OPAC; the columns and the table are added by
+    // `circulation_columns::add_branch_page_columns`.
+    "",
+    // 463: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
     // section 8), columns added by `circulation_columns::add_ask_columns`.
     "",
 ];
@@ -1924,6 +1927,8 @@ const NOTICE_BRANCH_VERSION: i64 = 454;
 const ITEM_PLACE_VERSION: i64 = 457;
 /// The migration of where a search looks (R-05).
 const SEARCH_PLACE_VERSION: i64 = 460;
+/// The migration of the branches in the OPAC (R-05).
+const BRANCH_PAGE_VERSION: i64 = 462;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2186,7 +2191,7 @@ const REQUEST_NOTICES_VERSION: i64 = 459;
 const PRINTING_CHOICES_VERSION: i64 = 461;
 
 /// The migration that adds how each partner was asked.
-const ASKS_VERSION: i64 = 462;
+const ASKS_VERSION: i64 = 463;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2648,6 +2653,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
+        BRANCH_PAGE_VERSION => {
+            crate::circulation_columns::add_branch_page_columns(connection)?;
+        }
         SEARCH_PLACE_VERSION => {
             crate::circulation_columns::add_search_place_columns(connection)?;
         }

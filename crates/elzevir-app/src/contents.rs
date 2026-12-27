@@ -1188,6 +1188,11 @@ pub enum ContentReader {
         /// (docs/specs/opac/restricted-pages.md, item 2).
         restricted: bool,
     },
+    /// The OPAC, whose visitor chose whose contents to see besides the ones for every
+    /// branch: those of one branch, or no other (docs/specs/opac/branches.md, item 13).
+    OpacBranch(Option<BranchId>),
+    /// The OPAC, whose visitor may choose any branch and opens one content by its address.
+    OpacAnyBranch,
 }
 
 impl ContentReader {
@@ -1212,6 +1217,8 @@ impl ContentReader {
         match self {
             Self::Staff => true,
             Self::Opac { restricted, .. } => restricted,
+            // They read the news, which are for anyone.
+            Self::OpacBranch(_) | Self::OpacAnyBranch => false,
         }
     }
 
@@ -1220,7 +1227,9 @@ impl ContentReader {
     pub const fn audiences(self) -> [ContentAudience; 2] {
         match self {
             Self::Staff => [ContentAudience::Staff, ContentAudience::Both],
-            Self::Opac { .. } => [ContentAudience::Opac, ContentAudience::Both],
+            Self::Opac { .. } | Self::OpacBranch(_) | Self::OpacAnyBranch => {
+                [ContentAudience::Opac, ContentAudience::Both]
+            }
         }
     }
 }

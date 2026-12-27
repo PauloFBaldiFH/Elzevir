@@ -668,9 +668,10 @@ impl ContentLibrary for ElzevirStore {
 
     fn visible(&self, reader: ContentReader, today: Date) -> Result<Vec<Content>, ContentError> {
         let [first, second] = reader.audiences();
-        let (staff, patron) = match reader {
-            ContentReader::Staff => (true, None),
-            ContentReader::Opac { patron, .. } => (false, patron.map(|patron| patron.0)),
+        let (every, patron, chosen) = match reader {
+            ContentReader::Staff | ContentReader::OpacAnyBranch => (true, None, None),
+            ContentReader::Opac { patron, .. } => (false, patron.map(|patron| patron.0), None),
+            ContentReader::OpacBranch(branch) => (false, None, branch.map(|branch| branch.0)),
         };
         // The audience and the branch are picked here; the days by `Content::shown`, the
         // one place that rule lives. A patron who is gone has no branch, so they see
@@ -682,16 +683,18 @@ impl ContentLibrary for ElzevirStore {
                     "SELECT {COLUMNS}
                      WHERE contents.kind <> 'block' AND contents.audience IN (?1, ?2)
                        AND (?3 OR contents.branch_id IS NULL
+                            OR contents.branch_id = ?5
                             OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?4))
-                       AND (?5 OR contents.restricted = 0)"
+                       AND (?6 OR contents.restricted = 0)"
                 ))?;
                 statement
                     .query_map(
                         params![
                             first.as_str(),
                             second.as_str(),
-                            staff,
+                            every,
                             patron,
+                            chosen,
                             reader.restricted()
                         ],
                         content,

@@ -4592,6 +4592,26 @@ const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.portal.branch_pages`.
+const BRANCH_PAGES: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.branch_pages",
+    domain: ChoiceDomain::Opac,
+    column: "branch_pages",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACShowLibraries"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-branch-pages",
+    search_words: "choice-branch-pages-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.copies_show`.
 const COPIES_SHOW: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.copies_show",
@@ -4655,6 +4675,28 @@ const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     group: "choice-group-portal",
     question: "choice-opac-maintenance",
     search_words: "choice-opac-maintenance-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.portal.news_of_any_branch`.
+const NEWS_OF_ANY_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.news_of_any_branch",
+    domain: ChoiceDomain::Opac,
+    column: "news_of_any_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacNewsLibrarySelect"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-news-of-any-branch",
+    search_words: "choice-news-of-any-branch-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac],
@@ -6532,12 +6574,16 @@ pub enum ChoiceKey {
     RequestMails,
     /// `opac.portal.branch_facets`.
     BranchFacets,
+    /// `opac.portal.branch_pages`.
+    BranchPages,
     /// `opac.portal.copies_show`.
     CopiesShow,
     /// `opac.portal.library_networks`.
     LibraryNetworks,
     /// `opac.portal.maintenance`.
     Maintenance,
+    /// `opac.portal.news_of_any_branch`.
+    NewsOfAnyBranch,
     /// `opac.portal.own_branch_first`.
     OwnBranchFirst,
     /// `opac.portal.patron_accounts`.
@@ -6670,7 +6716,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 259] = [
+    pub const ALL: [Self; 261] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6863,9 +6909,11 @@ impl ChoiceKey {
         Self::RequestMailAddress,
         Self::RequestMails,
         Self::BranchFacets,
+        Self::BranchPages,
         Self::CopiesShow,
         Self::LibraryNetworks,
         Self::Maintenance,
+        Self::NewsOfAnyBranch,
         Self::OwnBranchFirst,
         Self::PatronAccounts,
         Self::PlaceLooksAt,
@@ -7131,9 +7179,11 @@ impl ChoiceKey {
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
             Self::BranchFacets => &BRANCH_FACETS,
+            Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
+            Self::NewsOfAnyBranch => &NEWS_OF_ANY_BRANCH,
             Self::OwnBranchFirst => &OWN_BRANCH_FIRST,
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PlaceLooksAt => &PLACE_LOOKS_AT,

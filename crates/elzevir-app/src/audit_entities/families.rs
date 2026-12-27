@@ -570,7 +570,8 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
         | RegistryChange::BarcodePrefix { branch, .. }
         | RegistryChange::WorkNetwork { branch, .. }
         | RegistryChange::Registration { branch, .. }
-        | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
+        | RegistryChange::NewItemPlace { branch, .. }
+        | RegistryChange::InTheOpac { branch, .. } => Some(RegistryEntry::Branch(*branch)),
         RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
     match entry {

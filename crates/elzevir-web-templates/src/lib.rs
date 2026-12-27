@@ -159,6 +159,8 @@ mod staff_purchase_overview;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod opac_branches;
+pub use opac_branches::{BranchLine, OpacBranch, OpacBranches};
 mod opac_discharges;
 mod opac_interlibrary;
 mod page_problems;
@@ -269,9 +271,9 @@ pub use circulation_choices::{
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentLanguage, ContentLanguages,
     ContentPreview, ContentPreviewFrame, ContentRow, ContentTab, DrawnBlock, DrawnButton,
-    DrawnCard, DrawnCell, DrawnContact, DrawnLink, EditorTexts, FoundPage, LanguageState, NewsCard,
-    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
-    StaffContentForm, StaffContentPage, StaffContents, VersionLine,
+    DrawnCard, DrawnCell, DrawnContact, DrawnLink, EditorTexts, FoundPage, LanguageState,
+    NewsBranch, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm,
+    ReadContent, ShowcaseTexts, StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
@@ -781,6 +783,10 @@ pub struct PortalOffers {
     pub place_looks_at: ItemPlace,
     /// Whether a signed-in patron searches their own branch first (item 9 of the same).
     pub own_branch_first: bool,
+    /// Whether the OPAC has a page of the branches (item 10 of the same).
+    pub branch_pages: bool,
+    /// Whether a visitor chooses whose news to read (item 13 of the same).
+    pub news_of_any_branch: bool,
 }
 
 impl PortalOffers {
@@ -830,6 +836,8 @@ impl Default for PortalOffers {
             branch_facets: ItemPlace::Holding,
             place_looks_at: ItemPlace::Home,
             own_branch_first: false,
+            branch_pages: false,
+            news_of_any_branch: false,
         }
     }
 }

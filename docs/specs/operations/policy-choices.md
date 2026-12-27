@@ -1641,6 +1641,11 @@
     templates of `[printing]` and the librarian of the catalog card stay in the
     file, since they name files of the server. Their effect is in
     [orders](../acquisitions/orders.md), item 9.
+130. **The branches and their news, in the same group.** Migration 462 adds
+    `opac.portal.branch_pages` (Koha: `OPACShowLibraries`, yes) and
+    `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`, no) to
+    the same table, empty at first, as in item 128. Their effect is in items
+    10 and 13 of that document.
 
 ## 2. Koha origins
 

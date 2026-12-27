@@ -272,6 +272,7 @@ impl CatalogReader for Catalog {
         Ok(CodeLists {
             contacts: Vec::new(),
             groups: Vec::new(),
+            not_public: BTreeSet::new(),
             barcode_prefixes: Vec::new(),
             work_networks: BTreeMap::new(),
             registration_branches: BTreeSet::new(),

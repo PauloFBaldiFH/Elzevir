@@ -59,6 +59,7 @@ mod calendar;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
+mod branch_pages;
 mod branch_shipments;
 mod call_batches;
 mod card_batch_entries;
@@ -2677,6 +2678,7 @@ fn content_routes() -> Router<AppState> {
         .merge(library_lists::routes())
         .merge(own_lists::routes())
         .merge(own_list_adding::routes())
+        .merge(branch_pages::routes())
         .merge(opac_several_holds::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
