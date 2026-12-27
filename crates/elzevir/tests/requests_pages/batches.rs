@@ -24,6 +24,24 @@ fn refuses_the_lines(all: &Person, fill: &str, ask: &dyn Fn(&str) -> String) {
     says(&answer, &["Line 1 has more columns"]);
 }
 
+/// A request leaves the batch at `one` and comes back, and its History says so.
+fn leaves_and_comes_back(all: &Person, one: &str) {
+    let request = format!("{REQUESTS}/1");
+    let page = step(all, &request, "lote&lote=");
+    says(&page, &["Batch of the request saved."]);
+    never(&page, &["Batch: History 101"]);
+    let page = step(all, &request, "lote&lote=1");
+    says(&page, &["Batch: History 101", &format!("href=\"{one}\"")]);
+    says(
+        all.get(&format!("{request}/historico")),
+        &[
+            "Request number 1 was put in batch number 1",
+            "Request number 1 was taken out of the batch",
+            "2 requests made together, in the batch",
+        ],
+    );
+}
+
 #[test]
 fn a_batch_is_made_filled_followed_and_deleted() {
     let data = tempfile::tempdir().unwrap();
@@ -92,21 +110,7 @@ fn a_batch_is_made_filled_followed_and_deleted() {
     );
     assert_status(&all.get(&format!("{REQUESTS}?lote=9")), 404);
 
-    // One request leaves it and comes back.
-    let request = format!("{REQUESTS}/1");
-    let page = step(&all, &request, "lote&lote=");
-    says(&page, &["Batch of the request saved."]);
-    never(&page, &["Batch: History 101"]);
-    let page = step(&all, &request, "lote&lote=1");
-    says(&page, &["Batch: History 101", &format!("href=\"{one}\"")]);
-    says(
-        &all.get(&format!("{request}/historico")),
-        &[
-            "Request number 1 was put in batch number 1",
-            "Request number 1 was taken out of the batch",
-            "2 requests made together, in the batch",
-        ],
-    );
+    leaves_and_comes_back(&all, &one);
 
     // Who only sees the requests sees the batch, and changes nothing.
     let page = sees.get(&one);
