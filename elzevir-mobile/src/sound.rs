@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The beep of a reading.
+//! The beep and the vibration of a reading.
 
 use wasm_bindgen::JsValue;
 use web_sys::AudioContext;
@@ -17,6 +17,14 @@ pub(crate) fn beep(taken: bool) {
             let _ = play(context, if taken { 1200.0 } else { 300.0 });
         }
     });
+}
+
+/// The short vibration of a reading taken.
+pub(crate) fn vibrate() {
+    if let Some(window) = web_sys::window() {
+        // A device that cannot vibrate answers `false`; the beep is enough there.
+        window.navigator().vibrate_with_duration(50);
+    }
 }
 
 fn play(context: &AudioContext, frequency: f32) -> Result<(), JsValue> {

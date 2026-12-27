@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The screens of the phone app (docs/specs/interface/phone-app.md) in a browser, with the app
-// behind them and the camera simulated: reading in a row, a repeated item, a QR code ignored,
-// stopping, a failed send that keeps the list, taking a line off, and the cover shown before
+// behind them simulated and a film of barcodes in the place of the camera, which the app's own
+// reader reads: the camera refused, reading in a row, an item shown again, stopping, a failed send that keeps the list, taking a line off, and the cover shown before
 // it is sent.
 //
 // Usage: node phone-app.mjs <dist folder made by trunk>
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { chromium } from "playwright";
 
@@ -22,13 +23,54 @@ const server = createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
-// What the Rust side and the barcode plugin answer.
+// Code 39, narrow and wide elements ("1" is wide), bar first.
+const code39 = {
+  0: "000110100", 1: "100100001", 2: "001100001", 3: "101100000", 4: "000110001",
+  5: "100110000", 6: "001110000", 7: "000100101", 8: "100100100", 9: "001100100",
+  "*": "010010100",
+};
+
+// One picture of the film: a label on a gray table, or only the table.
+function picture(width, height, code) {
+  const light = Buffer.alloc(width * height, 128);
+  if (code) {
+    const bars = [];
+    for (const letter of `*${code}*`) {
+      [...code39[letter]].forEach((wide, at) => {
+        for (let n = 0; n < (wide === "1" ? 7 : 3); n += 1) bars.push(at % 2 === 0 ? 30 : 225);
+      });
+      bars.push(225, 225, 225);
+    }
+    const label = Buffer.from([...Array(40).fill(225), ...bars, ...Array(40).fill(225)]);
+    for (let y = height / 3; y < (2 * height) / 3; y += 1) {
+      label.copy(light, y * width + Math.floor((width - label.length) / 2));
+    }
+  }
+  return Buffer.concat([light, Buffer.alloc((width * height) / 2, 128)]);
+}
+
+// The film repeats: item 101, the table, item 102, the table.
+const folder = mkdtempSync(join(tmpdir(), "elzevir-phone-"));
+const film = join(folder, "camera.y4m");
+const [across, down] = [640, 480];
+const file = openSync(film, "w");
+writeSync(file, `YUV4MPEG2 W${across} H${down} F10:1 Ip A1:1 C420\n`);
+for (const code of ["101", null, "102", null]) {
+  const frame = picture(across, down, code);
+  for (let n = 0; n < 18; n += 1) {
+    writeSync(file, "FRAME\n");
+    writeSync(file, frame);
+  }
+}
+closeSync(file);
+
+// What the Rust side answers.
 function simulate() {
-  const state = { calls: [], denied: true, waiting: null };
+  const state = { calls: [] };
   let queue = [];
   let next = 0;
   const answers = {
-    start: () => ({ config: { base_url: "http://library.test", api_token: null, unit_id: null }, camera: true }),
+    start: () => ({ base_url: "http://library.test", api_token: null, unit_id: null }),
     list_inventory_queue: () => [...queue],
     queue_inventory_scan: ({ barcode, shelfLocation }) => {
       const added = !queue.some((scan) => scan.barcode === barcode);
@@ -45,11 +87,6 @@ function simulate() {
     sync_inventory: () => Promise.reject({ kind: "unconfirmed", sent: 2, confirmed: 1 }),
     lookup_barcode: ({ barcode }) => ({ record_id: "9", barcode, title: "Dom Casmurro", author: "Machado de Assis", call_number: null, status: "available" }),
     upload_book_cover: () => null,
-    "plugin:barcode-scanner|check_permissions": () => ({ camera: "prompt" }),
-    "plugin:barcode-scanner|request_permissions": () => ({ camera: state.denied ? "denied" : "granted" }),
-    "plugin:barcode-scanner|scan": () => new Promise((resolve, reject) => { state.waiting = { resolve, reject }; }),
-    "plugin:barcode-scanner|cancel": () => state.waiting?.reject("cancelled"),
-    "plugin:barcode-scanner|vibrate": () => undefined,
   };
   window.phone = state;
   window.__TAURI__ = {
@@ -62,7 +99,11 @@ function simulate() {
   };
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  // The full browser: the smaller one Playwright starts by default has no camera.
+  channel: "chromium",
+  args: ["--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${film}`],
+});
 try {
   const context = await browser.newContext({ locale: "pt-BR", viewport: { width: 400, height: 800 } });
   const page = await context.newPage();
@@ -71,19 +112,11 @@ try {
   await page.addInitScript(simulate);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
 
-  const says = (text) => page.getByRole("status").filter({ hasText: text }).waitFor({ timeout: 5000 });
+  const says = (text, timeout = 5000) =>
+    page.getByRole("status").filter({ hasText: text }).waitFor({ timeout });
   const press = (name) => page.getByRole("button", { name }).click();
   const calls = (command) =>
     page.evaluate((wanted) => window.phone.calls.filter(([name]) => name === wanted), command);
-  const scans = async () => (await calls("plugin:barcode-scanner|scan")).length;
-  const cameraOpens = (count) =>
-    page.waitForFunction(
-      (wanted) => window.phone.calls.filter(([name]) => name.endsWith("|scan")).length === wanted,
-      count,
-      { timeout: 5000 },
-    );
-  const show = (content, format) =>
-    page.evaluate((reading) => window.phone.waiting.resolve(reading), { content, format });
   const lines = page.getByRole("listitem");
 
   await says("Pronto");
@@ -92,30 +125,27 @@ try {
   // Inventory with the camera.
   await press("Inventário");
   await page.getByLabel("Estante").fill("800");
+  // Granting only something else refuses the camera.
+  await context.grantPermissions(["geolocation"]);
   await press("Ler com a câmera");
   await says("não está liberada");
-  assert.equal(await scans(), 0);
-  await page.evaluate(() => { window.phone.denied = false; });
+  await context.grantPermissions(["camera"]);
   await press("Ler com a câmera");
-  await cameraOpens(1);
+  await says("Aponte a câmera");
   assert.ok(await page.locator("nav").isHidden());
-  const behind = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  assert.equal(behind, "rgba(0, 0, 0, 0)", "the camera shows behind the page");
-  await show("101", "CODE_39");
-  await says("101 na lista. Total: 1");
-  await cameraOpens(2);
-  await show("101", "CODE_39");
-  await says("101 já está na lista");
-  await cameraOpens(3);
-  await show("https://library.test", "QR_CODE");
-  await cameraOpens(4);
-  await show("102", "CODABAR");
-  await says("102 na lista. Total: 2");
-  await cameraOpens(5);
+  assert.ok(await page.locator("video").isVisible());
+  await page.waitForFunction(() => document.querySelectorAll("li").length === 2, null, { timeout: 15000 });
+  await says(/10[12] já está na lista/, 15000);
   await press("Parar a câmera");
   await page.locator("nav").waitFor();
+  assert.ok(await page.locator("video").isHidden());
+  // The camera is closed, not only hidden.
+  await page.waitForFunction(() => document.querySelector("video").srcObject === null, null, { timeout: 5000 });
+  const queued = (await calls("queue_inventory_scan")).map(([, given]) => given.barcode);
+  assert.deepEqual([...new Set(queued)].sort(), ["101", "102"]);
+  assert.ok(queued.every((code, at) => code !== queued[at - 1]), "an item in view counts once");
   assert.equal(await lines.count(), 2);
-  assert.match(await lines.first().innerText(), /102.*\d:\d\d.*800/s);
+  assert.match(await lines.first().innerText(), /10[12].*\d:\d\d.*800/s);
 
   // A send that fails keeps the list, and a line can be taken off.
   await press("Enviar a lista (2)");
@@ -131,14 +161,13 @@ try {
   await field.press("Enter");
   await says("103 na lista");
   assert.equal(await field.inputValue(), "");
-  assert.equal(await scans(), 5, "the camera stays closed after the stop");
 
   // The cover is shown before it is sent.
   await press("Capa");
   await press("Ler com a câmera");
-  await cameraOpens(6);
-  await show("9788535910000", "EAN_13");
-  await says("Encontrado: Dom Casmurro");
+  await says("Encontrado: Dom Casmurro", 15000);
+  assert.match(await field.inputValue(), /^10[12]$/);
+  assert.ok(await page.locator("video").isHidden(), "one reading closes the camera");
   const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.locator("input[type=file]").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: picture });
   await page.getByAltText("Capa a enviar").waitFor();
@@ -153,4 +182,5 @@ try {
 } finally {
   await browser.close();
   server.close();
+  rmSync(folder, { recursive: true });
 }

@@ -34,10 +34,10 @@
       nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); padding-bottom: env(safe-area-inset-bottom); }
       nav button { border: 0; border-top: 3px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 10px 2px; font-size: 0.8rem; }
       nav button[aria-current] { color: var(--accent); border-top-color: var(--accent); }
-      /* The camera shows behind the page: only the status and the stop button stay. */
-      html:has(body.camera), body.camera { background: transparent; }
+      /* While the camera is open only its picture, the status and the stop button stay. */
       .camera main, .camera nav, .camera header { visibility: hidden; }
-      .camera .status { background: var(--bg); }
+      .camera .status { position: relative; z-index: 1; background: var(--bg); }
+      video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
       .stop { position: fixed; inset: auto 16px calc(24px + env(safe-area-inset-bottom)); width: auto; }
     </style>
   </head>

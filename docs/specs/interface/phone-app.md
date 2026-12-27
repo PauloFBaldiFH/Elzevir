@@ -38,8 +38,11 @@ change it and whether a reading counts.
    everything.
 8. **A damaged list file** is renamed, never erased, and the person is told its new
    name.
-9. **Barcodes read:** EAN-13, EAN-8, UPC-A, Code 39, Code 128 and Codabar. A QR code
-   is ignored.
+9. **Barcodes read:** EAN-13, EAN-8, UPC-A, Code 39, Code 128 and Codabar, across or
+   along the picture. The reading happens in the app, with
+   [`rxing`](https://crates.io/crates/rxing) (Apache-2.0), and no picture leaves the
+   phone. A code counts when two pictures in a row agree, because Code 39 and
+   Codabar have no check digit. A book left in front of the camera counts once.
 10. Text is in English and pt-BR, by the language of the phone. The page can be
     zoomed.
 
@@ -68,13 +71,6 @@ apart, so a new route must be listed there.
   Until the app asks, the person allows it in the phone's settings.
 - iPhone: the code allows it, and nobody has built it.
 
-## Open question
-
-The camera reader (`tauri-plugin-barcode-scanner`) brings Google ML Kit into the
-Android package. The plugin is MIT or Apache-2.0; ML Kit is not free software.
-Before the app is given to anyone, decide whether that fits the GPL of Elzevir or
-the reader has to change.
-
 ## Tests
 
 - Rust, in `elzevir-mobile/src-tauri`: the list (a reading during a send, a failed
@@ -82,4 +78,7 @@ the reader has to change.
   the photograph (turned, shrunk, refused), the connection (the key never written,
   addresses refused, a code that tries to change the route), and the requests
   against a local server, one of them with the contract Elzevir publishes.
-- `e2e/phone-app.mjs`: the screens in a browser with a simulated camera.
+- Rust, in `elzevir-mobile/src`: each kind of barcode drawn straight, turned and blurred,
+  a picture without one, and when a code counts as a reading.
+- `e2e/phone-app.mjs`: the screens in a browser, with a film of barcodes in the place of
+  the camera.

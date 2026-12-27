@@ -23,9 +23,11 @@ pub(crate) struct Shared {
     pub(crate) config: RwSignal<ServerConfig>,
     pub(crate) queue: RwSignal<Vec<InventoryScan>>,
     pub(crate) shelf: RwSignal<String>,
-    /// The phone has the barcode reader.
-    pub(crate) has_camera: RwSignal<bool>,
-    /// The camera is open behind the page.
+    /// The device lets the app open a camera.
+    pub(crate) has_camera: bool,
+    /// Where the picture of the camera shows.
+    pub(crate) viewer: NodeRef<leptos::html::Video>,
+    /// The camera is open.
     pub(crate) reading: RwSignal<bool>,
 }
 

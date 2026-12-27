@@ -10,8 +10,9 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use super::{Field, Shared};
 use crate::bridge::{ItemLookup, call};
+use crate::camera::Camera;
+use crate::sound;
 use crate::text::{t, t_with};
-use crate::{camera, sound};
 
 /// Reads a file as a `data:` address, which serves the preview and the send.
 async fn data_url(file: web_sys::File) -> Option<String> {
@@ -30,30 +31,12 @@ async fn data_url(file: web_sys::File) -> Option<String> {
 
 /// Opens the camera until one barcode is read or the person stops it.
 async fn read_one(shared: Shared) -> Option<String> {
-    if let Err(error) = camera::allow().await {
-        shared.status.set(error);
-        return None;
-    }
-    shared.status.set(t("camera-aim"));
-    shared.reading.set(true);
-    let mut barcode = None;
-    while barcode.is_none() && shared.reading.get_untracked() {
-        match camera::read().await {
-            Ok(reading) => barcode = reading,
-            Err(error) => {
-                // Stopping the camera ends the reading with an error too.
-                let stopped = !shared.reading.get_untracked();
-                shared.status.set(if stopped { t("ready") } else { error });
-                break;
-            }
-        }
-    }
-    shared.reading.set(false);
-    if barcode.is_some() {
-        sound::beep(true);
-        camera::vibrate().await;
-    }
-    barcode
+    let mut camera = Camera::open(shared).await?;
+    let barcode = camera.read().await?;
+    sound::beep(true);
+    sound::vibrate();
+    shared.status.set(t("cover-finding"));
+    Some(barcode)
 }
 
 #[component]
@@ -132,7 +115,7 @@ pub(crate) fn CoverScreen(shared: Shared) -> impl IntoView {
     view! {
         <form class="card" on:submit=submit>
             <h2>{t("cover-title")}</h2>
-            <button type="button" hidden=move || !shared.has_camera.get() on:click=read>
+            <button type="button" hidden=!shared.has_camera on:click=read>
                 {t("camera-read")}
             </button>
             <Field label=t("cover-code") value=code />

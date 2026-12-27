@@ -22,12 +22,6 @@ pub(crate) struct ServerConfig {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct Start {
-    pub(crate) config: ServerConfig,
-    pub(crate) camera: bool,
-}
-
-#[derive(Deserialize)]
 pub(crate) struct Connection {
     pub(crate) latency_ms: u32,
     pub(crate) lookup: bool,

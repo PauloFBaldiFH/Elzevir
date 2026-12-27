@@ -51,6 +51,8 @@ unic-langid.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 leptos = { version = "0.7", features = ["csr"] }
+# Reads the barcodes, a port of ZXing in Rust; Apache-2.0.
+rxing = { version = "0.9", default-features = false, features = ["decoders", "encoding_rs", "oned", "wasm_support"] }
 serde-wasm-bindgen = "0.6"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
@@ -58,10 +60,16 @@ js-sys = "0.3"
 gloo-timers = { version = "0.3", features = ["futures"] }
 web-sys = { version = "0.3", features = [
   "AudioContext", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioScheduledSourceNode",
-  "Blob", "Document", "DomTokenList", "Element", "Event", "File", "FileList", "FileReader",
-  "GainNode", "HtmlElement", "HtmlInputElement", "Location", "Navigator", "OscillatorNode",
+  "Blob", "CanvasRenderingContext2d", "Document", "DomException", "DomTokenList", "Element", "Event", "File", "FileList", "FileReader",
+  "GainNode", "HtmlCanvasElement", "HtmlElement", "HtmlInputElement", "HtmlMediaElement",
+  "HtmlVideoElement", "ImageData", "Location", "MediaDevices", "MediaStream",
+  "MediaStreamConstraints", "MediaStreamTrack", "MediaStreamTrackState", "Navigator", "OscillatorNode",
   "SubmitEvent", "Window",
 ] }
+
+[dev-dependencies]
+# The tests draw the barcodes they read.
+rxing = { version = "0.9", default-features = false, features = ["encoders"] }
 
 [lints]
 workspace = true
@@ -70,8 +78,10 @@ workspace = true
 lto = "thin"
 codegen-units = 1
 
-# A photograph takes many seconds to open without this, and the package for a
+# Barcodes and photographs take far too long to read without this, and the package for a
 # library's own `http` network is a debug one (README.md).
+[profile.dev.package.rxing]
+opt-level = 3
 [profile.dev.package.image]
 opt-level = 3
 [profile.dev.package.zune-jpeg]

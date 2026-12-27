@@ -5,7 +5,6 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use reqwest::Client;
-use serde::Serialize;
 use std::path::PathBuf;
 use tauri::State;
 use tokio::sync::RwLock;
@@ -28,20 +27,9 @@ pub struct AppState {
     pub folder: PathBuf,
 }
 
-/// What the screens need to open.
-#[derive(Serialize)]
-pub struct Start {
-    config: ServerConfig,
-    /// `false` on a computer, where codes are typed.
-    camera: bool,
-}
-
 #[tauri::command]
-pub async fn start(state: State<'_, AppState>) -> Result<Start, AppError> {
-    Ok(Start {
-        config: state.config.read().await.clone(),
-        camera: cfg!(mobile),
-    })
+pub async fn start(state: State<'_, AppState>) -> Result<ServerConfig, AppError> {
+    Ok(state.config.read().await.clone())
 }
 
 #[tauri::command]

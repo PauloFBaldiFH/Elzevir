@@ -58,6 +58,7 @@ inventory-empty = No readings waiting.
 camera-read = Read with the camera
 camera-stop = Stop the camera
 camera-aim = Point the camera at the barcode.
+camera-failed = The camera could not be opened. Close other apps that use it and try again.
 camera-denied = The camera is not allowed. Allow it for this app in the phone's settings.
 
 error-invalid-address = The server address is not valid. It looks like http://192.168.0.10:7398.

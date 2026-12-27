@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The screens of the Elzevir phone app.
 
+mod barcode;
 mod bridge;
 mod camera;
 mod screens;
@@ -11,7 +12,7 @@ use leptos::prelude::*;
 use serde_json::json;
 use wasm_bindgen_futures::spawn_local;
 
-use bridge::{ServerConfig, Start, call};
+use bridge::{ServerConfig, call};
 use screens::{ConnectionScreen, CoverScreen, InventoryScreen, Shared, WebScreen};
 use text::t;
 
@@ -34,11 +35,8 @@ const TABS: [(Tab, &str); 4] = [
 /// before is already in the field.
 async fn open(shared: Shared, ready: RwSignal<bool>) {
     let mut problem = None;
-    match call::<Start>("start", json!({})).await {
-        Ok(start) => {
-            shared.config.set(start.config);
-            shared.has_camera.set(start.camera);
-        }
+    match call::<ServerConfig>("start", json!({})).await {
+        Ok(config) => shared.config.set(config),
         Err(error) => problem = Some(error),
     }
     match call("list_inventory_queue", json!({})).await {
@@ -58,12 +56,13 @@ fn App() -> impl IntoView {
         config: RwSignal::new(ServerConfig::default()),
         queue: RwSignal::new(Vec::new()),
         shelf: RwSignal::new(String::new()),
-        has_camera: RwSignal::new(false),
+        has_camera: camera::exists(),
+        viewer: NodeRef::new(),
         reading: RwSignal::new(false),
     };
     spawn_local(open(shared, ready));
 
-    // While the camera is open it shows behind a transparent page.
+    // While the camera is open its picture takes the place of the screens.
     Effect::new(move |_| {
         let reading = shared.reading.get();
         if let Some(body) = document().body() {
@@ -72,15 +71,17 @@ fn App() -> impl IntoView {
         }
     });
 
-    let stop = move |_| {
-        shared.reading.set(false);
-        spawn_local(camera::stop());
-    };
-
     view! {
         <header><h1>{t("app-title")}</h1></header>
         <p class="status" role="status">{move || shared.status.get()}</p>
-        <button type="button" class="stop" hidden=move || !shared.reading.get() on:click=stop>
+        <video
+            node_ref=shared.viewer
+            muted
+            playsinline
+            aria-hidden="true"
+            hidden=move || !shared.reading.get()
+        ></video>
+        <button type="button" class="stop" hidden=move || !shared.reading.get() on:click=move |_| shared.reading.set(false)>
             {t("camera-stop")}
         </button>
         <main>

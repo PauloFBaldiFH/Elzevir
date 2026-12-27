@@ -28,7 +28,8 @@ cd elzevir-mobile
 cargo tauri dev
 ```
 
-There is no camera reader on a computer: type the codes.
+The camera button works where the system's web view allows a camera (Windows
+does). Elsewhere, type the codes.
 
 ## Try it on an Android phone
 
@@ -64,11 +65,11 @@ release build does not even declare that permission.
 ```sh
 trunk build --release
 cargo fmt --all --check
-cargo clippy -p elzevir-mobile --all-targets --locked -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy -p elzevir-mobile-ui --target wasm32-unknown-unknown --locked -- -D warnings
-cargo test -p elzevir-mobile --locked
+cargo test --workspace --locked
 node ../e2e/phone-app.mjs dist
 ```
 
 `trunk build` comes first: the app's own build reads what it makes. The last one needs `npm install` in `e2e/`. It drives the screens in a browser
-with a simulated camera.
+with a film of barcodes in the place of the camera.

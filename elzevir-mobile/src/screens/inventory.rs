@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Reads many items in a row and sends them together.
 
-use std::time::Duration;
-
-use gloo_timers::future::sleep;
 use leptos::ev::SubmitEvent;
 use leptos::prelude::*;
 use serde_json::json;
@@ -12,11 +9,9 @@ use wasm_bindgen_futures::spawn_local;
 
 use super::{Field, Shared};
 use crate::bridge::{InventoryScan, Queued, SyncResult, call};
+use crate::camera::Camera;
+use crate::sound;
 use crate::text::{language, t, t_with};
-use crate::{camera, sound};
-
-/// The pause between readings: time to move the phone to the next book.
-const PAUSE: Duration = Duration::from_millis(900);
 
 /// The hour of a reading, as the phone's clock shows it.
 fn hour(instant: &str) -> String {
@@ -40,8 +35,8 @@ async fn add(shared: Shared, barcode: String) -> bool {
                 t_with("inventory-repeated", [("barcode", barcode)])
             });
             shared.queue.set(queued.items);
-            if queued.added && shared.has_camera.get_untracked() {
-                camera::vibrate().await;
+            if queued.added {
+                sound::vibrate();
             }
             true
         }
@@ -53,32 +48,15 @@ async fn add(shared: Shared, barcode: String) -> bool {
 }
 
 async fn read_in_a_row(shared: Shared) {
-    if let Err(error) = camera::allow().await {
-        shared.status.set(error);
+    let Some(mut camera) = Camera::open(shared).await else {
         return;
-    }
-    shared.status.set(t("camera-aim"));
-    shared.reading.set(true);
-    while shared.reading.get_untracked() {
-        match camera::read().await {
-            Ok(Some(barcode)) => {
-                if !add(shared, barcode).await {
-                    // The reading was not kept: stop, so the person sees it.
-                    break;
-                }
-                sleep(PAUSE).await;
-            }
-            Ok(None) => sleep(PAUSE).await,
-            Err(error) => {
-                // Stopping the camera ends the reading with an error too.
-                if shared.reading.get_untracked() {
-                    shared.status.set(error);
-                }
-                break;
-            }
+    };
+    while let Some(barcode) = camera.read().await {
+        if !add(shared, barcode).await {
+            // The reading was not kept: stop, so the person sees it.
+            break;
         }
     }
-    shared.reading.set(false);
 }
 
 async fn send(shared: Shared) {
@@ -133,7 +111,7 @@ pub(crate) fn InventoryScreen(shared: Shared) -> impl IntoView {
             <Field label=t("inventory-shelf") value=shared.shelf />
             <button
                 type="button"
-                hidden=move || !shared.has_camera.get()
+                hidden=!shared.has_camera
                 on:click=move |_| spawn_local(read_in_a_row(shared))
             >
                 {t("camera-read")}

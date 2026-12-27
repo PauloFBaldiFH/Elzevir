@@ -23,10 +23,7 @@ use queue::InventoryQueue;
 ///
 /// When the system refuses the window or the app's folder.
 pub fn start() -> tauri::Result<()> {
-    let builder = tauri::Builder::default();
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
-    builder
+    tauri::Builder::default()
         .setup(|app| {
             let folder = app.path().app_data_dir()?;
             app.manage(AppState {

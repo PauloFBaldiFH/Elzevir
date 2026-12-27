@@ -58,6 +58,7 @@ inventory-empty = Nenhuma leitura esperando.
 camera-read = Ler com a câmera
 camera-stop = Parar a câmera
 camera-aim = Aponte a câmera para o código de barras.
+camera-failed = Não foi possível abrir a câmera. Feche outros apps que a usam e tente de novo.
 camera-denied = A câmera não está liberada. Libere para este app nos ajustes do celular.
 
 error-invalid-address = O endereço do servidor não é válido. Ele é parecido com http://192.168.0.10:7398.
