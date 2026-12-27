@@ -40,6 +40,27 @@ thiserror = "2"
 # The window's own updates: signed manifest check, download and install
 # (desktop-app.md, item 9). Pinned with tauri; MIT or Apache-2.0.
 tauri-plugin-updater = "=2.14.1"
+# The journal of what a desk does without the server (offline.md, section 7): the
+# key in the keychain of the system, MIT or Apache-2.0, with one store for each
+# system below, because `keyring` 4 brings a zbus with RUSTSEC-2026-0724;
+keyring-core = "1"
+# its encryption, MIT or Apache-2.0;
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+# its random key and nonces, MIT or Apache-2.0;
+getrandom = "0.4"
+# the key wiped from memory, MIT or Apache-2.0;
+zeroize = "1"
+# and the clock of the desk, MIT or the Unlicense.
+jiff = { version = "0.2", features = ["serde"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1"
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Elzevir Mobile",
+  "version": "0.1.0",
+  "identifier": "org.elzevir.mobile",
+  "build": {
+    "beforeDevCommand": "trunk serve",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "trunk build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Elzevir Mobile",
+        "width": 420,
+        "height": 840
+      }
+    ]
+  }
+}
