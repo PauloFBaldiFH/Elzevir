@@ -103,7 +103,9 @@ async function check(name, browser, base, dir) {
   const press = (selector) => page.locator(selector).press("Enter");
   const state = () => page.getAttribute("[data-ai-state]", "data-ai-state");
   const offered = async () => {
+    // The address sends the browser to the catalog, which opens the form.
     await page.goto(`${base}/equipe/acervo/nova`);
+    await page.waitForSelector(".new-record-panel .record-form");
     const found = await page.locator('[data-action="photo-open"]').count();
     await page.goto(base + center);
     return found > 0;
