@@ -1808,7 +1808,7 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_columns::add_hidden_from_public_columns`.
     "",
     // 477: what the library asks of who catalogs (docs/specs/catalog/quality-rules.md, items
-    // 34 to 40); the columns are added by `circulation_columns::add_cataloging_choice_columns`.
+    // 34 to 40); the columns are added by `catalog_columns::add_cataloging_choice_columns`.
     "",
     // 478: the fields the copy of a subscription leaves empty (docs/specs/serials/
     // subscriptions.md, item 23.11), a column added by
@@ -1816,11 +1816,11 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 479: the field of the files with the content warnings and the address of the help for
     // the fields of the forms (docs/specs/catalog/editing.md, items 69 and 70), columns added
-    // by `circulation_columns::add_catalog_form_columns`.
+    // by `catalog_columns::add_catalog_form_columns`.
     "",
     // 480: the broader and narrower terms of an authority, with whether their tree shows and
     // whether a search follows the links (docs/specs/catalog/authorities.md, items 74 to
-    // 80), made by `circulation_columns::add_authority_relation_columns`.
+    // 80), made by `catalog_columns::add_authority_relation_columns`.
     "",
     // 481: the uses an authority record says its heading is for, what it says of a person or
     // an organization, and the three choices about them. The columns are added in code when
