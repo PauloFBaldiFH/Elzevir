@@ -67,6 +67,7 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod pull_order;
 mod purchase_fields;
 mod registration;
 mod rental_fees;
@@ -772,6 +773,8 @@ pub struct KohaPlan {
     pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.
     pub replacement_costs_off: usize,
+    /// The branches that Koha asks for the copy of a hold, by code and in their order.
+    pub pull_order: Vec<String>,
     /// Limit rows left out, by why.
     pub transfer_limits_left: BTreeMap<TransferLimitsLeft, usize>,
     /// The open transfers that come, one per Item (transfers.md, item 17).
@@ -1089,6 +1092,7 @@ fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     rules::read(rows, plan);
     overdue_rules::read(rows, plan);
     transfer_limits::read(rows, plan);
+    pull_order::read(rows, plan);
     loss_charges::read(rows, plan);
     rental_fees::read(rows, plan);
     desk_statuses::read(rows, plan);

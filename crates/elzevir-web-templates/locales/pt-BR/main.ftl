@@ -1300,6 +1300,7 @@ koha-switch-to-rules = Abrir as regras de circulação
 koha-switch-field = Gravada em { $field } no elzevir.toml.
 koha-switch-field-refuses = { $field } não aceita este valor; ele fica em [koha_legacy] para revisão.
 koha-switch-choice = Salva como a escolha de política "{ $choice }"; veja Administração > Escolhas de política.
+koha-switch-step-pull-order = Lida pela troca para a ordem em que as unidades são chamadas a separar o exemplar de uma reserva.
 koha-switch-step-transfer-limits = Lida pela troca para os limites de transferência entre unidades.
 koha-switch-step-guarantors = Lida pela troca para os responsáveis.
 koha-switch-step-covers = Lida pela troca para as capas.

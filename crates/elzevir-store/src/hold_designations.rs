@@ -86,14 +86,31 @@ pub(crate) fn order(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> 
         .collect()
 }
 
-fn store_order(connection: &Connection, order: &[BranchId]) -> rusqlite::Result<()> {
+/// Whether the network has an order of its own.
+pub(crate) fn has_order(connection: &Connection) -> rusqlite::Result<bool> {
+    connection.query_row("SELECT EXISTS (SELECT 1 FROM hold_pull_order)", [], |row| {
+        row.get(0)
+    })
+}
+
+/// Writes the order, and answers the names of the branches it leaves out, which are asked last.
+pub(crate) fn store_order(
+    connection: &Connection,
+    order: &[BranchId],
+) -> rusqlite::Result<Vec<String>> {
     connection.execute("DELETE FROM hold_pull_order", [])?;
     let mut insert = connection
         .prepare_cached("INSERT INTO hold_pull_order (place, branch_id) VALUES (?1, ?2)")?;
     for (place, branch) in (1_i64..).zip(order) {
         insert.execute([place, branch.0])?;
     }
-    Ok(())
+    connection
+        .prepare_cached(
+            "SELECT name FROM branches WHERE id NOT IN (SELECT branch_id FROM hold_pull_order)
+             ORDER BY name, id",
+        )?
+        .query_map([], |row| row.get(0))?
+        .collect()
 }
 
 /// Applies `circ.set_pull_order`.

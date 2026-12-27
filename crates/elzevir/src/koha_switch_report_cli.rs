@@ -86,6 +86,7 @@ fn preference_reason(fate: &PreferenceFate) -> String {
 
 const fn step_name(step: SwitchStep) -> &'static str {
     match step {
+        SwitchStep::PullOrder => "order of the branches that pull for holds",
         SwitchStep::TransferLimits => "branch transfer limits",
         SwitchStep::Guarantors => "guarantors",
         SwitchStep::Covers => "covers",

@@ -37,6 +37,8 @@ impl Outcome {
 pub enum SwitchStep {
     /// Branch transfer limits (transfers.md, item 14).
     TransferLimits,
+    /// The order of the branches that pull for holds (holds-to-pull.md, item 29).
+    PullOrder,
     /// Guarantors (guarantors.md, item 15).
     Guarantors,
     /// Local cover images (covers.md).
@@ -70,6 +72,7 @@ pub enum SwitchStep {
 const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("UseBranchTransferLimits", SwitchStep::TransferLimits),
     ("BranchTransferLimitsType", SwitchStep::TransferLimits),
+    ("StaticHoldsQueueWeight", SwitchStep::PullOrder),
     ("ChildNeedsGuarantor", SwitchStep::Guarantors),
     ("borrowerRelationship", SwitchStep::Guarantors),
     ("NoIssuesChargeGuarantees", SwitchStep::Guarantors),

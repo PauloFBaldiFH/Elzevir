@@ -1136,3 +1136,66 @@ fn a_hold_travels_in_a_shipment() {
     submit(&library.store, deletion).unwrap();
     assert_eq!(states(), of(ShipmentItemState::Left));
 }
+
+/// The measure ADR 0033 asks for: choosing the branches again for a title with 200 holds
+/// and 100 Items. Run with `cargo test --release -p elzevir-store --test holds_to_pull
+/// measure -- --ignored --nocapture`; the numbers are in
+/// `docs/performance/r-04-designation.md`.
+#[test]
+#[ignore = "a measure, run by hand"]
+fn measure_a_title_with_200_holds_and_100_items() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Network::open(&dir);
+    let library = &network.library;
+    for item in 0..100 {
+        let branch = ["B1", "B2", "B3"][item % 3];
+        library.item(
+            &format!("9{item:04}"),
+            branch,
+            "869 A1",
+            ItemStatus::default(),
+        );
+    }
+    for patron in 0..200 {
+        let patron = library.patron(&format!("9{patron:04}"), &format!("Leitor {patron}"));
+        library.hold(patron, "90000", HoldLevel::Record);
+    }
+    network.answer();
+    let chosen = [library.central, library.annex, network.third].map(|b| network.at(b).len());
+    println!("holds at each branch: {chosen:?}");
+    let (mut read, mut written) = (Vec::new(), Vec::new());
+    for _ in 0..50 {
+        let title = [library.instance];
+        let start = std::time::Instant::now();
+        let today = date(2026, 11, 20);
+        assert!(
+            library
+                .store
+                .titles_to_designate(&title, today)
+                .unwrap()
+                .is_empty()
+        );
+        read.push(start.elapsed());
+        network
+            .db
+            .execute("DELETE FROM hold_designations", [])
+            .unwrap();
+        let command = CirculationCommand::DesignateHolds {
+            instances: title.to_vec(),
+            at: AT.parse().unwrap(),
+        };
+        let start = std::time::Instant::now();
+        submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+        written.push(start.elapsed());
+    }
+    for (name, mut times) in [
+        ("nothing changed", read),
+        ("every hold chosen again", written),
+    ] {
+        times.sort_unstable();
+        println!(
+            "{name}: median {:?}, 95th percentile {:?}",
+            times[25], times[47]
+        );
+    }
+}

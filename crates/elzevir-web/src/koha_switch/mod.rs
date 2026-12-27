@@ -264,6 +264,7 @@ fn preference_row(t: &I18n, line: &PreferenceLine) -> SwitchRow {
 
 const fn step_key(step: SwitchStep) -> &'static str {
     match step {
+        SwitchStep::PullOrder => "koha-switch-step-pull-order",
         SwitchStep::TransferLimits => "koha-switch-step-transfer-limits",
         SwitchStep::Guarantors => "koha-switch-step-guarantors",
         SwitchStep::Covers => "koha-switch-step-covers",

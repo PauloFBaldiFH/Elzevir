@@ -873,6 +873,7 @@ const TRANSFERS: &[&str] = &[
 pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseBranchTransferLimits",
     "BranchTransferLimitsType",
+    "StaticHoldsQueueWeight",
     "ChildNeedsGuarantor",
     "borrowerRelationship",
     "NoIssuesChargeGuarantees",
