@@ -127,6 +127,16 @@ rc_mutex = "deny"
 clone_on_ref_ptr = "deny"
 self_named_module_files = "deny"
 
+[profile.dev.package."*"]
+# Dependencies are optimized in debug and test builds too; the crates of the workspace
+# are not. They compile once and stay in the cache, and hashing one password without
+# optimization cost more than most tests do. Debug assertions and overflow checks stay on.
+opt-level = 2
+
+[profile.dev.package.libsqlite3-sys]
+# As before: SQLite is to be replaced one day, so its build is left alone (Paulo, 2026-12-24).
+opt-level = 0
+
 [profile.test]
 # No debug info in test executables: smaller CI caches and faster linking. Debug
 # a test locally with CARGO_PROFILE_TEST_DEBUG=1 (or "full").
