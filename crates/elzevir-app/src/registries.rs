@@ -6,6 +6,7 @@
 //! new Items start (docs/specs/catalog/items.md, items 44 to 47), and the network its computers
 //! are on (docs/specs/operations/staff-profiles.md, item 57).
 
+use elzevir_data::policy_choice::TextFormat;
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::work_network::WorkNetwork;
@@ -105,6 +106,14 @@ pub enum RegistryChange {
         /// Its addresses as typed, or `None` for no network.
         network: Option<String>,
     },
+    /// Sets or removes the address a branch reads the messages about requests to other
+    /// libraries at (docs/specs/circulation/interlibrary-loan.md, item 99).
+    RequestsMail {
+        /// The branch.
+        branch: BranchId,
+        /// Its address as typed, or `None` for no other than its e-mail.
+        email: Option<String>,
+    },
     /// Sets or removes the shelving place where the new Items of a branch start
     /// (docs/specs/catalog/items.md, item 44).
     NewItemPlace {
@@ -145,6 +154,8 @@ pub enum RegistryRefusal {
     PrefixTaken,
     /// The network of a branch has a part that is not an address, or too many parts.
     BadNetwork,
+    /// The address for requests to other libraries is not one e-mail address.
+    BadRequestsMail,
 }
 
 impl RegistryRefusal {
@@ -159,6 +170,7 @@ impl RegistryRefusal {
             Self::BadPrefix => "registries-error-prefix",
             Self::PrefixTaken => "registries-error-prefix-taken",
             Self::BadNetwork => "registries-error-network",
+            Self::BadRequestsMail => "registries-error-requests-mail",
         }
     }
 }
@@ -170,8 +182,8 @@ impl RegistryRefusal {
 /// # Errors
 ///
 /// [`RegistryRefusal::BadName`] when a name is empty or a text is too long, and
-/// [`RegistryRefusal::BadPrefix`] or [`RegistryRefusal::BadNetwork`] when a typed prefix or
-/// network is not one.
+/// [`RegistryRefusal::BadPrefix`], [`RegistryRefusal::BadNetwork`] or
+/// [`RegistryRefusal::BadRequestsMail`] when a typed prefix, network or address is not one.
 pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal> {
     let name = |name: String| {
         let trimmed = name.trim();
@@ -219,6 +231,15 @@ pub fn checked(change: RegistryChange) -> Result<RegistryChange, RegistryRefusal
             network: WorkNetwork::parse(network.as_deref().unwrap_or_default())
                 .map_err(|_| RegistryRefusal::BadNetwork)?
                 .map(|network| network.to_string()),
+        },
+        RegistryChange::RequestsMail { branch, email } => RegistryChange::RequestsMail {
+            branch,
+            email: crate::circulation_settings::text_value(
+                TextFormat::Email,
+                email.as_deref().unwrap_or_default(),
+            )
+            .map(|email| Some(email).filter(|email| !email.is_empty()))
+            .ok_or(RegistryRefusal::BadRequestsMail)?,
         },
         RegistryChange::BarcodePrefix { branch, prefix } => RegistryChange::BarcodePrefix {
             branch,
@@ -276,6 +297,29 @@ mod tests {
         assert_eq!(contact.address.as_deref(), Some("Rua A, 1"));
         assert_eq!(contact.phone, None);
         assert_eq!(contact.url.as_deref(), Some("https://biblioteca.example"));
+    }
+
+    #[test]
+    fn an_address_for_requests_is_one_address_or_none() {
+        let email = |typed: &str| {
+            let change = checked(RegistryChange::RequestsMail {
+                branch: BranchId(1),
+                email: Some(typed.to_owned()),
+            })?;
+            match change {
+                RegistryChange::RequestsMail { email, .. } => Ok(email),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(
+            email(" pedidos@example.org "),
+            Ok(Some("pedidos@example.org".to_owned()))
+        );
+        assert_eq!(email(" "), Ok(None));
+        assert_eq!(
+            email("a@example.org, b@example.org"),
+            Err(RegistryRefusal::BadRequestsMail)
+        );
     }
 
     #[test]

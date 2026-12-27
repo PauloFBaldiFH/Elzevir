@@ -1936,6 +1936,9 @@ pub struct CodeLists {
     /// The network of each branch that has one
     /// (docs/specs/operations/staff-profiles.md, item 57).
     pub work_networks: BTreeMap<BranchId, WorkNetwork>,
+    /// The address each branch that has one reads the messages about requests to other
+    /// libraries at (docs/specs/circulation/interlibrary-loan.md, item 99).
+    pub requests_mails: BTreeMap<BranchId, String>,
     /// The branches marked for who enrols on the OPAC to choose; none marked, any
     /// (docs/specs/opac/patron-account.md, item 35).
     pub registration_branches: BTreeSet<BranchId>,

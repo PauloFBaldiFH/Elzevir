@@ -569,6 +569,7 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
         RegistryChange::Contact { branch, .. }
         | RegistryChange::BarcodePrefix { branch, .. }
         | RegistryChange::WorkNetwork { branch, .. }
+        | RegistryChange::RequestsMail { branch, .. }
         | RegistryChange::Registration { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. }
         | RegistryChange::InTheOpac { branch, .. } => Some(RegistryEntry::Branch(*branch)),

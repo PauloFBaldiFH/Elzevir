@@ -265,6 +265,10 @@ jobs:
         if: matrix.part == 2
         working-directory: e2e
         run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
+      - name: Check that every staff screen answers the ten interaction questions as the report says, in Chromium
+        if: matrix.part == 2
+        working-directory: e2e
+        run: npm run screen-conformance -- ../target/debug/elzevir
       - name: Check that the patron list pages and is walked by keyboard in Chromium and Firefox
         if: matrix.part == 3
         working-directory: e2e

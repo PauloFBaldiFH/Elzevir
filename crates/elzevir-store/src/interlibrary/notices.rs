@@ -108,22 +108,23 @@ pub(super) fn tell_patron(
     Ok(Reach::Reached)
 }
 
-/// The address the library reads the messages about requests of `branch` at: the one it
-/// chose, or that of the branch (item 64).
+/// The address the library reads the messages about requests of `branch` at: the one the
+/// branch has only for them, the one the library chose, or that of the branch (item 64).
 fn library_address(
     connection: &Connection,
     choices: &OpacPolicy,
     branch: i64,
 ) -> rusqlite::Result<Option<String>> {
-    if let Some(chosen) = given(Some(&choices.request_mail_address().value)) {
-        return Ok(Some(chosen.to_owned()));
-    }
-    let of_branch: Option<String> = connection.query_row_cached(
-        "SELECT email FROM branches WHERE id = ?1",
+    let (for_requests, of_branch): (Option<String>, Option<String>) = connection.query_row_cached(
+        "SELECT requests_email, email FROM branches WHERE id = ?1",
         [branch],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    Ok(given(of_branch.as_deref()).map(ToOwned::to_owned))
+    let chosen = &choices.request_mail_address().value;
+    Ok(given(for_requests.as_deref())
+        .or_else(|| given(Some(chosen)))
+        .or_else(|| given(of_branch.as_deref()))
+        .map(ToOwned::to_owned))
 }
 
 /// Where a partner answers what is asked for a request of `branch` (item 70).
@@ -193,5 +194,19 @@ pub(crate) fn mail_impact(connection: &Connection) -> rusqlite::Result<Option<Im
     if given(Some(&choices.request_mail_address().value)).is_some() {
         return Ok(None);
     }
-    crate::hold_placed_notices::impact(connection).map(Some)
+    connection
+        .query_row(
+            "SELECT count(*), count(*) FILTER (
+                        WHERE trim(coalesce(email, '')) = ''
+                          AND trim(coalesce(requests_email, '')) = '')
+             FROM branches",
+            [],
+            |row| {
+                Ok(Impact::BranchesWithoutEmail {
+                    branches: super::count_at(row, 0)?,
+                    without: super::count_at(row, 1)?,
+                })
+            },
+        )
+        .map(Some)
 }
