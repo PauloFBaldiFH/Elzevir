@@ -550,6 +550,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LoanTermsAnswers => rows.opac.loan_terms_answers.is_some(),
         ChoiceKey::CopyTerms => rows.opac.copy_terms.is_some(),
         ChoiceKey::CopyTermsAnswers => rows.opac.copy_terms_answers.is_some(),
+        ChoiceKey::StatusNames => rows.opac.status_names.is_some(),
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),

@@ -1,4 +1,4 @@
--- Undo migration 470 (the copy of a patron's notices to their guarantors).
+-- Undo migration 471 (the copy of a patron's notices to their guarantors).
 ALTER TABLE notices DROP COLUMN guarantors;
 ALTER TABLE circulation_settings DROP COLUMN copy_to_guarantors;
 -- Undo migration 469 (what a desk exception renews past).

@@ -809,6 +809,45 @@ pub(crate) fn add_terms_columns(connection: &Connection) -> rusqlite::Result<()>
     )
 }
 
+/// Migration 470: the library's own names for where a request is, the one a request has, and
+/// the address of a branch for the messages about requests (interlibrary-loan.md, section
+/// 12), empty at first.
+pub(crate) fn add_label_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "status_names",
+            "ALTER TABLE opac_account_settings
+               ADD COLUMN status_names TEXT CHECK (length(status_names) <= 4100)",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[
+            (
+                "label",
+                "ALTER TABLE interlibrary_requests ADD COLUMN label TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "public_label",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN public_label TEXT NOT NULL DEFAULT ''",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "branches",
+        &[(
+            "requests_email",
+            "ALTER TABLE branches
+               ADD COLUMN requests_email TEXT CHECK (length(requests_email) <= 254)",
+        )],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1764,15 +1803,15 @@ pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
-/// Whether the notices of a patron also go to their guarantors (migration 470;
-/// policy-choices.md, item 139), empty at first.
+/// Whether the notices of a patron also go to their guarantors (migration 471;
+/// policy-choices.md, item 140), empty at first.
 const GUARANTOR_COPY_COLUMNS: [(&str, &str); 1] = [(
     "copy_to_guarantors",
     "ALTER TABLE circulation_settings ADD COLUMN copy_to_guarantors INTEGER
          CHECK (copy_to_guarantors IN (0, 1))",
 )];
 
-/// Migration 470: adds the column of the choice above, and to each notice to how many
+/// Migration 471: adds the column of the choice above, and to each notice to how many
 /// guarantors it went (guarantors.md, item 25). No notice of before went to any.
 pub(crate) fn add_guarantor_copy_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &GUARANTOR_COPY_COLUMNS)?;
