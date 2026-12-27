@@ -1,130 +1,199 @@
-use crate::queue::InventoryScan;
-use crate::state::ServerConfig;
-use reqwest::multipart;
-use serde::{Deserialize, Serialize};
-use std::time::Instant;
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Everything the app asks of the Elzevir server, in one place.
+//!
+//! The server publishes its contract at `/api/v1/openapi.json`, which lists
+//! every route it has. The three staff routes below are **proposed**: Elzevir
+//! does not have them yet, and the app says so when they are missing.
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct HealthStatus {
-    pub ok: bool,
-    pub latency_ms: u128,
-    pub server_url: String,
+use std::time::{Duration, Instant};
+
+use reqwest::{Client, RequestBuilder, Response, StatusCode, multipart};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::config::ServerConfig;
+use crate::error::AppError;
+use crate::queue::InventoryScan;
+
+const CONTRACT: &[&str] = &["api", "v1", "openapi.json"];
+/// `GET`: the item that has a barcode.
+const LOOKUP: &str = "/api/v1/items/barcode/{barcode}";
+/// `POST`, multipart, part `file`: the picture of a cover.
+const COVER: &str = "/api/v1/records/{id}/cover";
+/// `POST`, JSON: a batch of inventory readings.
+const INVENTORY: &str = "/api/v1/inventory/batch";
+
+/// What the connection test found.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Connection {
+    /// How long the server took to answer.
+    pub latency_ms: u64,
+    /// It has the route that finds an item by barcode.
+    pub lookup: bool,
+    /// It has the route that takes a cover.
+    pub cover: bool,
+    /// It has the route that takes the inventory.
+    pub inventory: bool,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+/// An item found by barcode.
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemLookup {
+    /// The record the cover goes to.
     pub record_id: String,
+    /// The barcode of the item.
     pub barcode: String,
+    /// The title.
     pub title: String,
+    /// The author, when there is one.
     pub author: Option<String>,
+    /// The call number, when there is one.
     pub call_number: Option<String>,
+    /// Where the item stands, in the words of the server.
     pub status: String,
 }
 
-#[derive(Debug, Serialize)]
-struct InventoryBatchPayload<'a> {
+/// How the server accounted for a batch.
+#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncResult {
+    /// Readings it recorded.
+    pub accepted: usize,
+    /// Readings it already had, by their keys.
+    pub duplicates: usize,
+}
+
+#[derive(Serialize)]
+struct Batch<'a> {
     unit_id: Option<&'a str>,
     scans: &'a [InventoryScan],
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct SyncResult {
-    pub accepted: usize,
-    pub duplicates: usize,
+/// The HTTP client the whole app shares.
+pub fn client() -> reqwest::Result<Client> {
+    Client::builder().timeout(Duration::from_secs(20)).build()
 }
 
-fn build_url(cfg: &ServerConfig, path: &str) -> String {
-    format!("{}/{}", cfg.base_url.trim_end_matches('/'), path.trim_start_matches('/'))
-}
-
-fn apply_auth(req: reqwest::RequestBuilder, cfg: &ServerConfig) -> reqwest::RequestBuilder {
-    match &cfg.api_token {
-        Some(token) if !token.trim().is_empty() => req.bearer_auth(token.trim()),
-        _ => req,
-    }
-}
-
-pub async fn check_health(http: &reqwest::Client, cfg: &ServerConfig) -> Result<HealthStatus, String> {
-    let url = build_url(cfg, "/api/health");
+/// Checks that the address is of an Elzevir server and what it offers.
+pub async fn test_connection(http: &Client, config: &ServerConfig) -> Result<Connection, AppError> {
     let started = Instant::now();
-    let resp = apply_auth(http.get(&url), cfg)
-        .send()
-        .await
-        .map_err(|e| format!("sem conexão com o servidor: {e}"))?;
-
-    Ok(HealthStatus {
-        ok: resp.status().is_success(),
-        latency_ms: started.elapsed().as_millis(),
-        server_url: cfg.base_url.clone(),
+    let contract = contract(http, config).await?;
+    let latency = started.elapsed().as_millis();
+    let has = |route| {
+        contract
+            .pointer("/paths")
+            .and_then(|p| p.get(route))
+            .is_some()
+    };
+    Ok(Connection {
+        latency_ms: u64::try_from(latency).unwrap_or(u64::MAX),
+        lookup: has(LOOKUP),
+        cover: has(COVER),
+        inventory: has(INVENTORY),
     })
 }
 
-pub async fn lookup_by_barcode(
-    http: &reqwest::Client,
-    cfg: &ServerConfig,
+/// Finds the item that has a barcode.
+pub async fn lookup(
+    http: &Client,
+    config: &ServerConfig,
     barcode: &str,
-) -> Result<ItemLookup, String> {
-    let url = build_url(cfg, &format!("/api/v1/items/barcode/{}", barcode.trim()));
-    let resp = apply_auth(http.get(&url), cfg)
-        .send()
-        .await
-        .map_err(|e| format!("erro na consulta: {e}"))?;
-
-    if !resp.status().is_success() {
-        return Err(format!("servidor respondeu {}", resp.status()));
+) -> Result<ItemLookup, AppError> {
+    let barcode = barcode.trim();
+    if barcode.is_empty() {
+        return Err(AppError::EmptyBarcode);
     }
-
-    resp.json::<ItemLookup>()
-        .await
-        .map_err(|e| format!("resposta inesperada do servidor: {e}"))
+    let url = config.address(&["api", "v1", "items", "barcode", barcode])?;
+    let answer = send(http, config, http.get(url), LOOKUP).await?;
+    Ok(answer.json().await?)
 }
 
+/// Sends the picture of a cover, already compressed.
 pub async fn upload_cover(
-    http: &reqwest::Client,
-    cfg: &ServerConfig,
+    http: &Client,
+    config: &ServerConfig,
     record_id: &str,
-    jpeg_bytes: Vec<u8>,
-) -> Result<(), String> {
-    let url = build_url(cfg, &format!("/api/v1/records/{}/cover", record_id.trim()));
-    let part = multipart::Part::bytes(jpeg_bytes)
+    jpeg: Vec<u8>,
+) -> Result<(), AppError> {
+    let url = config.address(&["api", "v1", "records", record_id.trim(), "cover"])?;
+    let picture = multipart::Part::bytes(jpeg)
         .file_name("cover.jpg")
-        .mime_str("image/jpeg")
-        .map_err(|e| e.to_string())?;
-
-    let form = multipart::Form::new().part("file", part);
-
-    let resp = apply_auth(http.post(&url).multipart(form), cfg)
-        .send()
-        .await
-        .map_err(|e| format!("erro ao enviar capa: {e}"))?;
-
-    if !resp.status().is_success() {
-        return Err(format!("upload recusado: {}", resp.status()));
-    }
+        .mime_str("image/jpeg")?;
+    let form = multipart::Form::new().part("file", picture);
+    send(http, config, http.post(url).multipart(form), COVER).await?;
     Ok(())
 }
 
-pub async fn sync_inventory_batch(
-    http: &reqwest::Client,
-    cfg: &ServerConfig,
+/// Sends a batch of inventory readings.
+pub async fn sync_inventory(
+    http: &Client,
+    config: &ServerConfig,
     scans: &[InventoryScan],
-) -> Result<SyncResult, String> {
-    let url = build_url(cfg, "/api/v1/inventory/batch");
-    let payload = InventoryBatchPayload {
-        unit_id: cfg.unit_id.as_deref(),
+) -> Result<SyncResult, AppError> {
+    let url = config.address(&["api", "v1", "inventory", "batch"])?;
+    let batch = Batch {
+        unit_id: config.unit_id.as_deref(),
         scans,
     };
-
-    let resp = apply_auth(http.post(&url).json(&payload), cfg)
-        .send()
-        .await
-        .map_err(|e| format!("erro ao sincronizar inventário: {e}"))?;
-
-    if !resp.status().is_success() {
-        return Err(format!("lote recusado: {}", resp.status()));
-    }
-
-    resp.json::<SyncResult>()
-        .await
-        .map_err(|e| format!("resposta inválida no sync: {e}"))
+    let answer = send(http, config, http.post(url).json(&batch), INVENTORY).await?;
+    Ok(answer.json().await?)
 }
+
+/// Sends a request with the access key and turns a refusal into its reason.
+async fn send(
+    http: &Client,
+    config: &ServerConfig,
+    request: RequestBuilder,
+    route: &str,
+) -> Result<Response, AppError> {
+    let request = match &config.api_token {
+        Some(key) => request.bearer_auth(key),
+        None => request,
+    };
+    let answer = request.send().await?;
+    match answer.status() {
+        status if status.is_success() => Ok(answer),
+        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(AppError::AccessRefused),
+        // The server answers 404 both for an unknown item and for a route it
+        // does not have. Its contract tells the two apart.
+        StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED => {
+            let contract = contract(http, config).await?;
+            if contract
+                .pointer("/paths")
+                .and_then(|p| p.get(route))
+                .is_some()
+            {
+                Err(AppError::NotFound)
+            } else {
+                Err(AppError::NotOffered)
+            }
+        }
+        status => Err(AppError::Server {
+            status: status.as_u16(),
+        }),
+    }
+}
+
+/// Reads the public contract. The access key is not sent, so a mistyped
+/// address never receives it from the connection test.
+async fn contract(http: &Client, config: &ServerConfig) -> Result<Value, AppError> {
+    let answer = http.get(config.address(CONTRACT)?).send().await?;
+    match answer.status() {
+        status if status.is_success() => {}
+        StatusCode::NOT_FOUND => return Err(AppError::NotElzevir),
+        status => {
+            return Err(AppError::Server {
+                status: status.as_u16(),
+            });
+        }
+    }
+    let contract: Value = answer.json().await.map_err(|_| AppError::NotElzevir)?;
+    if contract.pointer("/info/title").and_then(Value::as_str) == Some("Elzevir API") {
+        Ok(contract)
+    } else {
+        Err(AppError::NotElzevir)
+    }
+}
+
+#[cfg(test)]
+#[path = "api_tests.rs"]
+mod tests;

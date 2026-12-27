@@ -66,6 +66,16 @@ pub(crate) struct Operation {
     pub(crate) act: Act,
 }
 
+/// The last file made for the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Handed {
+    /// The last record that went into it.
+    pub(crate) upto: u32,
+    /// The digest of its bytes, by which the server says that it has it.
+    #[serde(default)]
+    pub(crate) digest: String,
+}
+
 /// What one record says.
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "record", rename_all = "snake_case")]
@@ -75,7 +85,7 @@ enum Record {
     /// What the record `number` says was a mistake.
     Undone { number: u32 },
     /// Every act up to the record `upto` went into a file for the server.
-    Handed { upto: u32 },
+    Handed(Handed),
 }
 
 /// The journal of this computer, open.
@@ -90,8 +100,7 @@ pub(crate) struct Journal {
     last: u32,
     operations: Vec<Operation>,
     unread: u32,
-    /// The last record that went into a file for the server.
-    handed: Option<u32>,
+    handed: Option<Handed>,
 }
 
 /// To the second, which is all that a line of the server has.
@@ -223,9 +232,9 @@ impl Journal {
             Record::Undone { number } => {
                 self.operations.retain(|done| done.number != number);
                 // The file no longer says what the desk did; another has to be made.
-                self.handed = self.handed.filter(|upto| *upto < number);
+                self.handed = self.handed.take().filter(|handed| handed.upto < number);
             }
-            Record::Handed { upto } => self.handed = Some(upto),
+            Record::Handed(handed) => self.handed = Some(handed),
         }
     }
 
@@ -285,22 +294,27 @@ impl Journal {
         Ok(())
     }
 
-    /// Notes that every act recorded so far went into a file for the server.
-    pub(crate) fn hand(&mut self) -> Result<(), JournalError> {
-        let upto = self.last;
-        self.append(Record::Handed { upto }).map(drop)
+    /// Notes that every act recorded up to `upto` went into the file with this `digest`.
+    pub(crate) fn hand(&mut self, upto: u32, digest: String) -> Result<(), JournalError> {
+        self.append(Record::Handed(Handed { upto, digest }))
+            .map(drop)
     }
 
-    /// The last record that went into a file for the server.
-    pub(crate) fn handed(&self) -> Option<u32> {
-        self.handed
+    /// The last file made for the server.
+    pub(crate) fn handed(&self) -> Option<&Handed> {
+        self.handed.as_ref()
+    }
+
+    /// The number of the last record.
+    pub(crate) fn last(&self) -> u32 {
+        self.last
     }
 
     /// Erases the acts that went into a file, once the server has them, and closes the
     /// journal. What was recorded afterwards stays. With nothing left, the file and its key
     /// go, so that not even the disk says who took what.
     pub(crate) fn erase_handed(self, folder: &Path, keys: &dyn Keys) -> Result<(), JournalError> {
-        let Some(upto) = self.handed else {
+        let Some(upto) = self.handed.as_ref().map(|handed| handed.upto) else {
             return Ok(());
         };
         let Self {

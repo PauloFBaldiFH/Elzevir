@@ -48,6 +48,14 @@
   <p id="desk-unread" class="desk-failure" hidden></p>
   <section aria-labelledby="desk-send-title">
     <h2 id="desk-send-title" data-text="desk-send"></h2>
+    <form id="desk-send" class="desk-send">
+      <label id="desk-branch-field" hidden><span data-text="desk-branch"></span><select id="desk-branch"></select></label>
+      <button type="submit" id="desk-send-now" data-text="desk-send-now"></button>
+    </form>
+    <p id="desk-wait" class="desk-hint" data-text="desk-wait" hidden></p>
+    <details>
+    <summary data-text="desk-file"></summary>
+    <p class="desk-hint" data-text="desk-file-hint"></p>
     <div class="desk-buttons">
       <button type="button" id="desk-save" data-text="desk-save"></button>
       <button type="button" id="desk-erase" data-text="desk-erase" hidden></button>
@@ -61,6 +69,7 @@
         <button type="button" id="desk-erase-yes" data-text="desk-erase-yes"></button>
       </div>
     </div>
+    </details>
   </section>
   <section aria-labelledby="desk-count">
     <h2 id="desk-count"></h2>
