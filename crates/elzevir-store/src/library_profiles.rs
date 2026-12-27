@@ -4,9 +4,12 @@
 
 use elzevir_app::circulation_settings::CirculationSettingsRefusal as Refusal;
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::library_profiles::{ProfileApplication, ProfileChange, undoable};
+use elzevir_app::library_profiles::{
+    Applied, OpenFines, ProfileApplication, ProfileChange, charges, undoable,
+};
 use elzevir_data::RuleKind;
-use elzevir_data::library_profile::LibraryProfile;
+use elzevir_domain::account::DebitType;
+use elzevir_domain::circulation_rules::RuleScopeKey;
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::circulation_settings::{refused, saved_value, stored, write};
@@ -17,7 +20,7 @@ type Written = Result<(), CommandFailed<WriteRefusal>>;
 /// Applies `profile` over the values its changes say were there.
 pub(crate) fn apply(
     connection: &Connection,
-    (profile, origin): (LibraryProfile, bool),
+    (profile, origin): (Applied, bool),
     changes: &[ProfileChange],
     at: jiff::Timestamp,
 ) -> Written {
@@ -27,7 +30,7 @@ pub(crate) fn apply(
         .execute(
             "INSERT INTO library_profile_applications (profile, origin, applied_at, changes)
              VALUES (?1, ?2, ?3, ?4)",
-            params![profile.info().key, origin, at.to_string(), logged],
+            params![profile.key(), origin, at.to_string(), logged],
         )
         .map_err(StoreError::from)?;
     Ok(())
@@ -37,7 +40,7 @@ pub(crate) fn apply(
 /// replaced, and what it leaves out stays.
 pub(crate) fn undo(
     connection: &Connection,
-    (id, profile): (i64, LibraryProfile),
+    (id, profile): (i64, Applied),
     changes: &[ProfileChange],
     at: jiff::Timestamp,
 ) -> Written {
@@ -78,8 +81,13 @@ fn change(connection: &Connection, changes: &[ProfileChange]) -> Written {
                 }
                 write(connection, *choice, after.clone(), None)?;
             }
-            ProfileChange::Rule { rule, before, .. } => {
-                if general_rule(connection, rule).map_err(StoreError::from)? != *before {
+            ProfileChange::Rule {
+                rule,
+                scope,
+                before,
+                ..
+            } => {
+                if rule_at(connection, rule, *scope).map_err(StoreError::from)? != *before {
                     return Err(refused(Refusal::Stale));
                 }
                 write_rule(connection, rule, change)?;
@@ -101,16 +109,48 @@ fn write_rule(connection: &Connection, rule: &str, change: &ProfileChange) -> Wr
     }
 }
 
-/// The rule for any branch, category and policy.
-fn general_rule(connection: &Connection, rule: &str) -> rusqlite::Result<Option<String>> {
+/// The rule saved for exactly `scope`.
+fn rule_at(
+    connection: &Connection,
+    rule: &str,
+    scope: RuleScopeKey,
+) -> rusqlite::Result<Option<String>> {
     connection
         .query_row(
             "SELECT value FROM circulation_rules
-              WHERE kind = ?1 AND branch_id IS NULL AND category_id IS NULL AND policy_id IS NULL",
-            [rule],
+              WHERE kind = ?1 AND branch_id IS ?2 AND category_id IS ?3 AND policy_id IS ?4",
+            params![
+                rule,
+                scope.branch.map(|branch| branch.0),
+                scope.category.map(|category| category.0),
+                scope.policy.map(|policy| policy.0),
+            ],
             |row| row.get(0),
         )
         .optional()
+}
+
+/// The overdue fines still owed, by how many patrons, and whether a rule charges one
+/// (item 31).
+pub(crate) fn open_fines(connection: &Connection) -> rusqlite::Result<OpenFines> {
+    let mut charged = false;
+    let mut values = connection
+        .prepare_cached("SELECT DISTINCT value FROM circulation_rules WHERE kind = ?1")?;
+    for value in values.query_map([RuleKind::Fine.koha_name()], |row| row.get::<_, String>(0))? {
+        charged |= charges(&value?);
+    }
+    connection.query_row(
+        "SELECT count(*), count(DISTINCT patron_id) FROM account_lines
+          WHERE debit_type = ?1 AND outstanding > 0",
+        [DebitType::Overdue.code()],
+        |row| {
+            Ok(OpenFines {
+                fines: row.get::<_, i64>(0)?.unsigned_abs(),
+                patrons: row.get::<_, i64>(1)?.unsigned_abs(),
+                charged,
+            })
+        },
+    )
 }
 
 /// Takes out the choices of the profile the installation applied, which a library that
@@ -148,7 +188,7 @@ pub(crate) fn read(connection: &Connection) -> rusqlite::Result<Vec<ProfileAppli
             text.parse::<jiff::Timestamp>()
                 .map_err(|error| invalid(column, error.into()))
         };
-        let Some(profile) = LibraryProfile::from_key(&row.get::<_, String>(1)?) else {
+        let Some(profile) = Applied::from_key(&row.get::<_, String>(1)?) else {
             // A profile this program does not know came from a newer one.
             return Ok(None);
         };

@@ -6,7 +6,6 @@
 use elzevir_data::RuleScope;
 use std::collections::BTreeSet;
 
-use elzevir_data::library_profile::LibraryProfile;
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{
@@ -417,7 +416,7 @@ pub enum CirculationSettingsCommand {
     ApplyProfile {
         /// The profile.
         #[serde(with = "crate::library_profiles::key")]
-        profile: LibraryProfile,
+        profile: crate::library_profiles::Applied,
         /// The answers it changes.
         changes: Vec<ProfileChange>,
         /// Whether the installation applies it to a new library.
@@ -433,7 +432,7 @@ pub enum CirculationSettingsCommand {
         application: i64,
         /// The profile it applied.
         #[serde(with = "crate::library_profiles::key")]
-        profile: LibraryProfile,
+        profile: crate::library_profiles::Applied,
         /// The answers that go back, each from what the application left.
         changes: Vec<ProfileChange>,
         /// Why.
@@ -1816,6 +1815,12 @@ pub trait CirculationSettingsStore: Send + Sync {
     fn profile_applications(
         &self,
     ) -> Result<Vec<crate::library_profiles::ProfileApplication>, CirculationSettingsError>;
+
+    /// The overdue fines still owed (library-profiles.md, item 31).
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn open_fines(&self) -> Result<crate::library_profiles::OpenFines, CirculationSettingsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

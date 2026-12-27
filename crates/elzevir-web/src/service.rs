@@ -345,6 +345,12 @@ mod tests {
             Self::unread()
         }
 
+        fn open_fines(
+            &self,
+        ) -> Result<elzevir_app::library_profiles::OpenFines, CirculationSettingsError> {
+            Self::unread()
+        }
+
         fn change(
             &self,
             _: StaffId,

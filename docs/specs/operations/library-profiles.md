@@ -4,8 +4,8 @@
 > profiles as data, which `elzevir init` and the setup screens read. Pull request
 > 2 (items 9 to 21) applies and undoes a profile on a screen. Pull request 3
 > (items 22 to 28) creates the staff profiles and patron categories of each kind
-> of library. The next one brings the library without fines, and the export and
-> import of a library's choices. The card closes at N2, awaiting N4.
+> of library. Pull request 4 (items 29 to 38) brings the library without fines, and the
+> export and import of a library's choices. The card closes at N2, awaiting N4.
 
 ## 1. What a profile is
 
@@ -189,14 +189,74 @@
     everything, and its first category belongs to whoever registers the first
     patron. The page is there when the library needs it.
 
-## 9. Proof
+## 9. A library without fines
+
+29. **What it is.** "Library without fines" is offered beside the kinds of
+    library and adds to any of them. It proposes zero for every circulation rule
+    that charges an overdue fine, wherever the rule holds, and no limit for what
+    a patron may owe before a loan, a renewal, and a hold. It is previewed,
+    applied, undone, and kept in the History like a profile (items 10 to 19). A
+    rule for one branch, category, or policy shows which.
+30. **Marked.** Each rule that charges comes marked, even though the library wrote
+    it: who asks for a library without fines asks for the end of each. A limit
+    the library decided comes unmarked, as in item 10, because it also stops who
+    owes for a lost Item.
+31. **It forgives nothing.** The preview counts the overdue fines still owed and
+    the patrons who owe them, says that writing off belongs to the account of
+    each patron, and leads to the reports. It names no patron.
+32. **What says nothing without fines.** While no rule charges one, the choices
+    about the cap of a fine, fines on closed days, and renewing an Item whose
+    fine is paid say on their page that they have no effect. They stay in sight,
+    so that a library that starts to charge finds them. Fees, lost Items, and
+    suspension by days have their own rules, and none of this touches them.
+
+## 10. The choices of another library
+
+33. **The file.** "Download my library's choices" gives a JSON file with what the
+    library answered, on the screen or in `elzevir.toml`, and its circulation
+    rules for any branch, category, and policy:
+
+    ```json
+    {
+      "elzevir_profile": 1,
+      "choices": { "circulation.due_date.return_before_expiry": "1" },
+      "rules": { "issuelength": "14" }
+    }
+    ```
+
+    An answer the library never gave is not in the file. The choices of the
+    catalog and of the modules are not in it either: they depend on the
+    collection.
+34. **Nothing that is of one library.** A choice whose answer is a text, such as an
+    e-mail address, a network, or an organization code, stays out, and so does
+    every rule for a branch, a category, or a policy. The page counts both. No
+    secret is a policy choice, so none can be there.
+35. **Bringing one.** The page takes a file of up to 256 KB and shows the same
+    preview as a profile. Nothing changes before the person applies it. What
+    the library already answered comes unmarked, and applying needs the same
+    permissions and the reason. The application is kept as "Choices of another
+    library", and undone like any other.
+36. **From a newer version.** An answer or a rule this version does not know, a
+    value its choice does not take, and a text are named and stay out; the rest
+    is offered. A file in a newer form is refused, and the message says to
+    update.
+37. **Refused.** What is not a file of choices, what is over the limit, and a file
+    with nothing this version knows, each with its message. A rule value goes
+    through the checks of the rules screen when it is applied, and one that does
+    not pass refuses the whole application.
+38. The preview sends the file back with the form, so the server keeps no
+    file. The form is read again when it is applied, and an answer that changed
+    since the preview is refused as in item 14.
+
+## 11. Proof
 
 | Items | Where |
 |---|---|
-| 3, 4, 6 | `xtask/src/library_profiles.rs`; `crates/elzevir-domain/src/starting_rules.rs`; `crates/elzevir-app/src/library_profiles.rs` |
+| 3, 4, 6 | `xtask/src/library_profiles.rs`; `crates/elzevir-domain/src/starting_rules.rs`; `crates/elzevir-app/src/library_profiles/mod.rs` |
 | 7, 8, 20 | `crates/elzevir/tests/init.rs`; `crates/elzevir-panel/src/setup.rs` |
 | 10 to 19 | `crates/elzevir/tests/library_profile/mod.rs`; `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
 | 21 | `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
+| 29 to 32, 34 to 38 | `crates/elzevir-app/src/library_profiles/`; `crates/elzevir/tests/library_profile/without_fines.rs`; `crates/elzevir/tests/library_profile/file.rs`; `crates/elzevir-store/tests/checkout_policy_choices/library_profiles.rs` |
 | 22 to 27 | `xtask/src/library_people.rs`; `crates/elzevir-app/src/library_people.rs`; `crates/elzevir/tests/library_profile/people.rs` |
 
 Koha has no equivalent: its web installer asks for one rule and leaves the

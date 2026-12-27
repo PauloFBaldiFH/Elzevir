@@ -14,6 +14,8 @@ pub struct ProfileOffer {
     pub name: String,
     /// What kind of library it is for.
     pub about: String,
+    /// Whether it is of a kind of library, which has staff profiles and categories too.
+    pub kind: bool,
 }
 
 /// One answer of the profile beside what the library has.
@@ -57,6 +59,12 @@ pub struct ProfilePreview {
     pub same: Vec<String>,
     /// What the page read, which the form sends back.
     pub read: String,
+    /// The file of another library, which the form sends back; empty without one.
+    pub file: String,
+    /// The names in the file this program does not take.
+    pub unknown: Vec<String>,
+    /// What happens to the fines still owed, for a library without fines.
+    pub fines: Option<String>,
 }
 
 /// What undoing the last application does, before it happens.
@@ -88,6 +96,8 @@ pub struct LibraryProfilePage<'a> {
     pub offers: Vec<ProfileOffer>,
     /// Whether the person creates the staff profiles or the patron categories of one.
     pub people: bool,
+    /// What the file of this library's choices leaves out.
+    pub left_out: Option<String>,
     /// The profile being looked at.
     pub preview: Option<ProfilePreview>,
     /// The undoing being looked at.

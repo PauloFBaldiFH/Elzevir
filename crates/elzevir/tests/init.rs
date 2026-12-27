@@ -430,7 +430,7 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
 fn answers_as(store: &ElzevirStore, profile: Option<&str>) {
     use elzevir_app::circulation_rules::RuleBook as _;
     use elzevir_app::circulation_settings::{ChoiceKey, CirculationSettingsStore as _, in_force};
-    use elzevir_app::library_profiles::{Standing, answers, undoable};
+    use elzevir_app::library_profiles::{Applied, Proposal, Standing, answers, undoable};
     use elzevir_data::library_profile::LibraryProfile;
     use elzevir_domain::policy::Source;
     let applications = store.profile_applications().unwrap();
@@ -457,10 +457,10 @@ fn answers_as(store: &ElzevirStore, profile: Option<&str>) {
     let [application] = applications.as_slice() else {
         panic!("{applications:?}");
     };
-    assert!(application.origin && application.profile == profile);
+    assert!(application.origin && application.profile == Applied::Kind(profile));
     assert_eq!(undoable(&applications), None);
     for answer in answers(
-        profile,
+        Proposal::of(profile),
         &store.policies_in_force().unwrap(),
         &store.rules().unwrap(),
     ) {

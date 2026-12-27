@@ -40,11 +40,15 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="perfil" value="{{ preview.offer.key }}">
   <input type="hidden" name="lido" value="{{ preview.read }}">
+  {% if !preview.file.is_empty() %}<input type="hidden" name="conteudo" value="{{ preview.file }}">{% endif %}
   <section class="rules-answer" aria-labelledby="profile-preview" tabindex="-1"{% if refused.is_none() %} autofocus{% endif %}>
     <h2 id="profile-preview">{{ preview.offer.name }}</h2>
     <p>{{ preview.offer.about }}</p>
     <p>{{ preview.summary }}</p>
-    <p class="form-hint">{{ t.get("profile-unchecked") }}</p>
+    {% if let Some(fines) = preview.fines %}<p>{{ fines }} <a href="/equipe/relatorios/estudio/modelos">{{ t.get("profile-fines-report") }}</a></p>{% endif %}
+    {% if preview.offer.kind %}<p class="form-hint">{{ t.get("profile-unchecked") }}</p>{% endif %}
+    {% if !preview.unknown.is_empty() %}<p>{{ t.get("profile-file-unknown") }}</p>
+    <ul>{% for name in preview.unknown %}<li><code>{{ name }}</code></li>{% endfor %}</ul>{% endif %}
   </section>
   {% for group in preview.groups %}
   <table class="notice-table">
@@ -75,9 +79,20 @@
 <section class="policy-choice" aria-labelledby="profile-{{ offer.key }}">
   <h2 id="profile-{{ offer.key }}">{{ offer.name }}</h2>
   <p>{{ offer.about }}</p>
-  <p><a href="/equipe/admin/perfil-da-biblioteca?perfil={{ offer.key }}">{{ t.get("profile-look") }}<span class="visually-hidden"> {{ offer.name }}</span></a>{% if people %} · <a href="/equipe/admin/perfil-da-biblioteca/cadastros?perfil={{ offer.key }}">{{ t.get("profile-people-title") }}<span class="visually-hidden"> {{ offer.name }}</span></a>{% endif %}</p>
+  <p><a href="/equipe/admin/perfil-da-biblioteca?perfil={{ offer.key }}">{{ t.get("profile-look") }}<span class="visually-hidden"> {{ offer.name }}</span></a>{% if people && offer.kind %} · <a href="/equipe/admin/perfil-da-biblioteca/cadastros?perfil={{ offer.key }}">{{ t.get("profile-people-title") }}<span class="visually-hidden"> {{ offer.name }}</span></a>{% endif %}</p>
 </section>
 {% endfor %}
+<section class="policy-choice" aria-labelledby="profile-file">
+  <h2 id="profile-file">{{ t.get("profile-file-title") }}</h2>
+  <p>{{ t.get("profile-file-about") }}{% if let Some(left) = left_out %} {{ left }}{% endif %}</p>
+  <p><a href="/equipe/admin/perfil-da-biblioteca/baixar" download>{{ t.get("profile-file-download") }}</a></p>
+  <form method="post" action="/equipe/admin/perfil-da-biblioteca/arquivo" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="profile-file-chosen">{{ t.get("profile-file-choose") }}</label>
+    <input id="profile-file-chosen" type="file" name="arquivo" accept=".json,application/json" required>
+    <div class="form-actions"><button type="submit">{{ t.get("profile-file-look") }}</button></div>
+  </form>
+</section>
 {% endif %}
 </div>
 {% endblock %}

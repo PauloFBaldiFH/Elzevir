@@ -469,7 +469,7 @@ pub enum What {
     /// (docs/specs/operations/library-profiles.md, item 19).
     Profile {
         /// The profile.
-        profile: elzevir_data::library_profile::LibraryProfile,
+        profile: crate::library_profiles::Applied,
         /// Each answer, before and after.
         changes: Vec<crate::library_profiles::ProfileChange>,
         /// The reason given; empty for the installation.
