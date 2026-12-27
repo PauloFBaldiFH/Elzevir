@@ -15,6 +15,7 @@ use elzevir_app::circulation_rules::{
     CirculationDeskError, CirculationRefusal, RuleBook, RuleChange, RuleKind,
 };
 use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal};
+use elzevir_app::registries::BranchContact;
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
@@ -424,6 +425,8 @@ struct Shown {
 #[derive(Default)]
 pub(crate) struct Names {
     pub(crate) branches: Vec<Named<BranchId>>,
+    /// How people reach each branch that says it.
+    pub(crate) contacts: Vec<(BranchId, BranchContact)>,
     pub(crate) categories: Vec<(PatronCategoryId, String)>,
     pub(crate) policies: Vec<Named<PolicyId>>,
     /// The shelving locations of every branch.
@@ -518,6 +521,7 @@ pub(crate) async fn names(state: &AppState) -> Option<Names> {
     };
     Some(Names {
         branches: codes.branches,
+        contacts: codes.contacts,
         categories,
         policies: codes.policies,
         locations: codes.locations,

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::account_messages::PaymentAbout;
 use crate::notice_center::{DailyRun, NoticeAsk, NoticesPage};
+use crate::registries::BranchContact;
 use crate::staff::StaffId;
 
 /// `notices.id`.
@@ -255,6 +256,8 @@ pub struct PendingNotice {
     pub name: String,
     /// The branch it comes from.
     pub library: String,
+    /// How people reach that branch.
+    pub contact: BranchContact,
     /// The branch's e-mail address, for replies.
     pub reply_to: Option<String>,
     /// What it is about.

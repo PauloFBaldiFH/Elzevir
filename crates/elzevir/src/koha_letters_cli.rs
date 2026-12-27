@@ -94,6 +94,7 @@ fn translations(
             .submit(WriteCommand::Circulation(
                 CirculationCommand::SetNoticeText {
                     kind,
+                    branch: None,
                     language: Some(language),
                     text: Some(text),
                 },

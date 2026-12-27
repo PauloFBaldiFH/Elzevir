@@ -3549,6 +3549,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.accounts.notice_texts_at_session_branch",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["DefaultToLoggedInLibraryNoticesSlips"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-notice-texts-at-session-branch",
+      "search_words": "choice-notice-texts-at-session-branch-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.accounts.requests_of_own_branches",
       "type": "boolean",
       "koha_default": false,
@@ -3873,6 +3888,22 @@
       "permission": "privacy_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.branches.overdue_notice_of",
+      "type": "options",
+      "options": ["cron", "item-homebranch", "patron-homebranch"],
+      "koha_default": "cron",
+      "exceptions": [],
+      "koha_origin": ["OverdueNoticeFrom"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-branches",
+      "question": "choice-overdue-notice-of",
+      "search_words": "choice-overdue-notice-of-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["periodic_run"]
     }
   ]
 }

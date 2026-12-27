@@ -124,6 +124,8 @@ pub struct StaffRow {
     pub loan_rules_at_session_branch: Option<bool>,
     /// `staff.accounts.overdue_notices_at_session_branch` (Koha: `DefaultToLoggedInLibraryOverdueTriggers`).
     pub overdue_notices_at_session_branch: Option<bool>,
+    /// `staff.accounts.notice_texts_at_session_branch` (Koha: `DefaultToLoggedInLibraryNoticesSlips`).
+    pub notice_texts_at_session_branch: Option<bool>,
     /// `staff.accounts.requests_of_own_branches`
     /// (Koha: `IndependentBranchesPatronModifications`).
     pub requests_of_own_branches: Option<bool>,
@@ -170,6 +172,7 @@ impl StaffRow {
         branch_only_from_network: None,
         loan_rules_at_session_branch: None,
         overdue_notices_at_session_branch: None,
+        notice_texts_at_session_branch: None,
         requests_of_own_branches: None,
         transfers_need_every_branch: None,
         branches_kept_apart: None,
@@ -220,6 +223,7 @@ pub struct StaffPolicy {
     branch_only_from_network: Resolved<bool>,
     loan_rules_at_session_branch: Resolved<bool>,
     overdue_notices_at_session_branch: Resolved<bool>,
+    notice_texts_at_session_branch: Resolved<bool>,
     requests_of_own_branches: Resolved<bool>,
     transfers_need_every_branch: Resolved<bool>,
     branches_kept_apart: Resolved<bool>,
@@ -270,6 +274,10 @@ impl StaffPolicy {
             overdue_notices_at_session_branch: row.saved_or(
                 row.overdue_notices_at_session_branch,
                 koha_boolean(ChoiceKey::OverdueNoticesAtSessionBranch),
+            ),
+            notice_texts_at_session_branch: row.saved_or(
+                row.notice_texts_at_session_branch,
+                koha_boolean(ChoiceKey::NoticeTextsAtSessionBranch),
             ),
             requests_of_own_branches: row.saved_or(
                 row.requests_of_own_branches,
@@ -374,6 +382,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn overdue_notices_at_session_branch(&self) -> Resolved<bool> {
         self.overdue_notices_at_session_branch
+    }
+
+    /// Whether the texts of the notices open at the branch the session is at
+    /// (Koha: `DefaultToLoggedInLibraryNoticesSlips`, off).
+    #[must_use]
+    pub const fn notice_texts_at_session_branch(&self) -> Resolved<bool> {
+        self.notice_texts_at_session_branch
     }
 
     /// Whether an account finds only the changes of details asked for at the branches where it works

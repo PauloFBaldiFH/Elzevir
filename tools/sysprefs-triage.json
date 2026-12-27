@@ -953,9 +953,8 @@
       "nota": "`staff.accounts.loan_rules_at_session_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 61), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultToLoggedInLibraryNoticesSlips": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "The text of a notice is the institution's, with no text by branch, so there is no branch to open at. It comes with the texts of each branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.notice_texts_at_session_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 61), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultToLoggedInLibraryOverdueTriggers": {
       "destino": "escolha",
@@ -2688,9 +2687,8 @@
       "nota": "`circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverdueNoticeFrom": {
-      "destino": "planejada",
-      "item": "R-05",
-      "nota": "The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch."
+      "destino": "escolha",
+      "nota": "`circulation.branches.overdue_notice_of` of data/elzevir/policy-choices.json, in the group \"Rules between branches\" (docs/specs/circulation/notices.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had, with `cron` as the branch of the checkout."
     },
     "OverduesBlockCirc": {
       "destino": "escolha",

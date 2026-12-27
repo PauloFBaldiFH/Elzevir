@@ -230,6 +230,10 @@ pub enum CirculationCommand {
     SetNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without a text of its own
+        /// (docs/specs/circulation/notices.md, item 56).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's
         /// (docs/specs/circulation/notice-language.md, item 5).
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -245,6 +249,10 @@ pub enum CirculationCommand {
     SetShortNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without a text of its own
+        /// (docs/specs/circulation/notices.md, item 56).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         language: Option<Language>,
@@ -506,6 +514,11 @@ pub struct NoticeRules {
     pub other_texts: Vec<(Language, NoticeTextKind, NoticeText)>,
     /// The short texts for the phone the library wrote in other languages.
     pub other_short_texts: Vec<(Language, NoticeTextKind, String)>,
+    /// The texts a branch has of its own, in the library's language or in another
+    /// (docs/specs/circulation/notices.md, item 56).
+    pub branch_texts: Vec<(BranchId, Option<Language>, NoticeTextKind, NoticeText)>,
+    /// The short texts for the phone a branch has of its own.
+    pub branch_short_texts: Vec<(BranchId, Option<Language>, NoticeTextKind, String)>,
     /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
@@ -526,6 +539,8 @@ pub enum NoticeChange {
     Text {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without its own.
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's.
         language: Option<Language>,
         /// The text; `None` is the built-in one.
@@ -535,6 +550,8 @@ pub enum NoticeChange {
     ShortText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The branch whose notices say it; `None` is every branch without its own.
+        branch: Option<BranchId>,
         /// The language it is written in; `None` is the library's.
         language: Option<Language>,
         /// The text; `None` is the built-in one.
@@ -550,19 +567,23 @@ impl NoticeChange {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
             Self::Text {
                 kind,
+                branch,
                 language,
                 text,
             } => CirculationCommand::SetNoticeText {
                 kind,
+                branch,
                 language,
                 text,
             },
             Self::ShortText {
                 kind,
+                branch,
                 language,
                 text,
             } => CirculationCommand::SetShortNoticeText {
                 kind,
+                branch,
                 language,
                 text,
             },

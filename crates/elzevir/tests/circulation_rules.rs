@@ -765,7 +765,7 @@ fn the_serial_alert_has_a_text_and_a_short_text() {
     assert!(
         page.contains("New serial issue")
             && page.contains("value=\"New issue available: {title}\"")
-            && page.contains("Placeholders: {name} {library} {title} {issue} {published} {branch}"),
+            && page.contains("Placeholders: {name} {library} {address} {phone} {email} {site} {title} {issue} {published} {branch}"),
         "{page}"
     );
     // One form for the e-mail text and one for the phone.

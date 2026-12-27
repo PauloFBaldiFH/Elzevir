@@ -165,7 +165,8 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
     }
 }
 
-/// The value of each placeholder of a notice, with `items` already written: the last day of
+/// The value of each placeholder of a notice, with `items` already written: how people reach
+/// the branch, empty for what it does not have; the last day of
 /// a hold or of an enrolment, a suggestion's title, author and reason, the last two said as not given when
 /// empty (docs/specs/acquisitions/suggestions.md, item 24), and a serial issue's title,
 /// number, published date, said as not given when unknown, and branch
@@ -181,6 +182,15 @@ pub(crate) fn values_of(
         ("library", notice.library.clone()),
         ("items", items.to_owned()),
     ];
+    let contact = &notice.contact;
+    for (name, value) in [
+        ("address", &contact.address),
+        ("phone", &contact.phone),
+        ("email", &contact.email),
+        ("site", &contact.url),
+    ] {
+        values.push((name, value.clone().unwrap_or_default()));
+    }
     match &notice.about {
         NoticeAbout::HoldWaiting(day)
         | NoticeAbout::HoldReminder(day)

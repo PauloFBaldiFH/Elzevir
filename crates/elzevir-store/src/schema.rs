@@ -1734,6 +1734,11 @@ const MIGRATIONS: &[&str] = &[
     // 452: the rules of the patrons' purchase suggestions (suggestions.md, items 4 to 5),
     // columns added by `circulation_columns::add_suggestion_rule_columns`.
     "",
+    // 453: the texts of notices of a branch (docs/specs/circulation/notices.md, item 56).
+    include_str!("branch_notice_texts.sql"),
+    // 454: the branch an overdue notice is of, and where the texts of the notices open; the
+    // columns are added by `circulation_columns::add_notice_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1890,6 +1895,8 @@ const LOSS_BRANCH_VERSION: i64 = 420;
 const RENEWAL_BRANCH_VERSION: i64 = 423;
 /// The migration with the days until a transfer is late.
 const LATE_TRANSFER_VERSION: i64 = 445;
+/// The migration of the branch an overdue notice is of (R-05).
+const NOTICE_BRANCH_VERSION: i64 = 454;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2600,6 +2607,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
+        NOTICE_BRANCH_VERSION => {
+            crate::circulation_columns::add_notice_branch_columns(connection)?;
+        }
         LATE_TRANSFER_VERSION => {
             crate::circulation_columns::add_late_transfer_column(connection)?;
         }

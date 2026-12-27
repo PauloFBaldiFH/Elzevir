@@ -1,3 +1,6 @@
+-- Undo migration 454 (the branch an overdue notice is of).
+ALTER TABLE staff_settings DROP COLUMN notice_texts_at_session_branch;
+ALTER TABLE circulation_settings DROP COLUMN overdue_notice_of;
 -- Undo migration 452 (the rules of the patrons' purchase suggestions; its choices go with
 -- `opac_account_settings`, below).
 ALTER TABLE patron_categories DROP COLUMN may_suggest;

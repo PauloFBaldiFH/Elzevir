@@ -10,6 +10,7 @@ use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
     PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
 };
+use elzevir_app::registries::BranchContact;
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
@@ -43,6 +44,8 @@ pub(crate) struct Sample<'a> {
     pub(crate) now: Zoned,
     /// The branch's name, which counts in the length of a text.
     pub(crate) library: String,
+    /// How people reach it.
+    pub(crate) contact: BranchContact,
 }
 
 impl Sample<'_> {
@@ -193,6 +196,7 @@ impl Sample<'_> {
                 self.t.get("card-sample-1-surname")
             ),
             library: self.library.clone(),
+            contact: self.contact.clone(),
             reply_to: None,
             about,
             items,
@@ -393,6 +397,10 @@ mod tests {
                 .parse()
                 .unwrap(),
             library: "Central".to_owned(),
+            contact: BranchContact {
+                address: Some("Rua das Flores, 10".to_owned()),
+                ..BranchContact::default()
+            },
         }
     }
 

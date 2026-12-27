@@ -536,8 +536,8 @@ pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
-    NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
-    StaffPrintNotices,
+    NoticeTextBranch, NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice,
+    StaffNoticeRules, StaffPrintNotices,
 };
 pub use staff_offline::{
     OfflineAccept, OfflineDecision, OfflineDoneRow, OfflineFact, OfflineField, OfflineFilePage,
