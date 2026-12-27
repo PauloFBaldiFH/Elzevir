@@ -1027,8 +1027,8 @@ record-batch-left-itself = { $count ->
    *[other] { $count } are left out: the Work would be related to itself
 }
 record-batch-left-heading-not-in-catalog = { $count ->
-    [one] { $count } is left out: the value is not an authority of the catalog, and the library has cataloguers choose one it has
-   *[other] { $count } are left out: the value is not an authority of the catalog, and the library has cataloguers choose one it has
+    [one] { $count } is left out: the value is not an authority of the catalog, and the library lets whoever catalogs only choose one it has
+   *[other] { $count } are left out: the value is not an authority of the catalog, and the library lets whoever catalogs only choose one it has
 }
 record-batch-do = { $count ->
     [one] Change { $count } record
@@ -1663,7 +1663,7 @@ staff-relation-work = Work { $id }
 ## Editing refusals
 edit-error-title-empty = The title cannot be empty.
 edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
-edit-error-heading-not-in-catalog = “{ $heading }” is not an authority of the catalog, and the library has cataloguers choose one it already has. Choose it from the suggestions, or ask someone who changes the catalog’s policy choices to create it.
+edit-error-heading-not-in-catalog = “{ $heading }” is not an authority of the catalog, and the library lets whoever catalogs only choose one it already has. Choose it from the suggestions, or ask someone who changes the catalog’s policy choices to create it.
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-search-terms = Write at most 50 terms of up to 200 characters each. Remove or shorten some of them.
 edit-error-search-term-name = “{ $term }” is already a name of this authority ({ $name }), and the search finds it by that name. Remove it from the list.
@@ -3775,7 +3775,7 @@ choice-order-columns-with_taxes = Those, with the discount, the tax rate and the
 choice-order-text = Which text of the library's does the printed order have above the titles? Empty prints none.
 choice-order-text-search = print, order, PDF, basket, vendor, text, legal, notice, 1PageOrderPDFText
 choice-group-cataloging = Cataloging
-choice-existing-headings-only = Do cataloguers only choose authorities the catalog already has?
+choice-existing-headings-only = Do the people who catalog only choose authorities the catalog already has?
 choice-existing-headings-only-search = authority, heading, name, subject, contribution, vocabulary, create, choose, RequireChoosingExistingAuthority
 choice-unique-inventory-number = Does each inventory number belong to one Item only?
 choice-unique-inventory-number-search = inventory number, accession, Item, unique, repeated, duplicate, UniqueItemFields
@@ -14957,7 +14957,7 @@ assistant-edit-saved = The record was changed.
 assistant-edit-undo = Undo this change…
 assistant-edit-changed = The record or the subject changed after this was shown, so nothing was changed. Ask again to have it as it is now.
 assistant-edit-refused = The catalog did not accept this change, and nothing was changed. Open the record and change it in its form, which shows what each field needs.
-assistant-edit-new-heading = This would create an authority, and the library has cataloguers choose one the catalog already has. Choose an authority of the catalog, or ask someone who changes the catalog’s policy choices to create it.
+assistant-edit-new-heading = This would create an authority, and the library lets whoever catalogs only choose one the catalog already has. Choose an authority of the catalog, or ask someone who changes the catalog’s policy choices to create it.
 assistant-edit-busy = The system is busy, and nothing was changed. Ask again in a moment.
 assistant-edit-unsure = The change did not end as expected. Open the record to see whether it was changed before trying again.
 assistant-name-title = Correction of a name:
@@ -18657,7 +18657,7 @@ order-line-error-fund-not-yours = You may not order from this fund.
 order-line-error-fund-closed = This fund's budget is not active or is locked, so it takes no new orders.
 order-line-error-unknown-currency = This currency is not offered. Choose another.
 order-line-error-record-refused = The catalog refused this record. Check its fields and try again.
-order-line-error-author-not-in-catalog = This author is not an authority of the catalog, and the library has cataloguers choose one it already has. Write the name as the catalog has it, leave it empty, or ask someone who changes the catalog’s policy choices to create the authority.
+order-line-error-author-not-in-catalog = This author is not an authority of the catalog, and the library lets whoever catalogs only choose one it already has. Write the name as the catalog has it, leave it empty, or ask someone who changes the catalog’s policy choices to create the authority.
 order-line-error-unknown-suggestion = This suggestion no longer exists.
 order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
 order-line-error-unknown-subscription = This subscription no longer exists.
