@@ -547,11 +547,11 @@ impl Sent {
         self.confirmar.clear();
     }
 
-    /// Until which day it is of use; `None` when what was typed is not a day.
-    pub(super) fn needed_by(&self) -> Option<Option<Date>> {
+    /// Until which day it is of use; an error when what was typed is not a day.
+    pub(super) fn needed_by(&self) -> Result<Option<Date>, jiff::Error> {
         match self.ate.trim() {
-            "" => Some(None),
-            day => day.parse().ok().map(Some),
+            "" => Ok(None),
+            day => day.parse().map(Some),
         }
     }
 
@@ -644,7 +644,7 @@ impl Sent {
     /// What it says; `None` when the day is not one, which the field of a browser never
     /// sends.
     pub(super) fn details(&self) -> Option<RequestDetails> {
-        let needed_by = self.needed_by()?;
+        let needed_by = self.needed_by().ok()?;
         Some(RequestDetails {
             work: WorkAsked {
                 title: self.titulo.clone(),
