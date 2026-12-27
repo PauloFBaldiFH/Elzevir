@@ -211,8 +211,8 @@ fn says_more(kind: SubjectKind, subfields: &[elzevir_marc::Subfield], read: bool
 
 /// The uses in `008/14-16`, when the field is long enough to hold them.
 fn uses(fixed: &[u8]) -> Option<HeadingUse> {
-    let codes = fixed.get(14..17)?;
-    Some(HeadingUse::read([codes[0], codes[1], codes[2]]))
+    let codes: [u8; 3] = fixed.get(14..17)?.try_into().ok()?;
+    Some(HeadingUse::read(codes))
 }
 
 /// What a record says besides its headings and its sources.
