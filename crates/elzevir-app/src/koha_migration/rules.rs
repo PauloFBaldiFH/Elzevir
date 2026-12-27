@@ -65,6 +65,9 @@ pub struct KohaRulesBatch {
     /// The branch transfer limits (transfers.md, item 14).
     #[serde(default)]
     pub transfer_limits: Vec<super::KohaTransferLimit>,
+    /// The branches asked for the copy of a hold, by code (holds-to-pull.md, item 29).
+    #[serde(default)]
+    pub pull_order: Vec<String>,
     /// What the item types say of their lost items (lost-items.md, item 4a).
     #[serde(default)]
     pub loss_charges: Vec<super::KohaLossCharge>,
@@ -98,6 +101,13 @@ pub struct KohaRulesMigrated {
     pub transfer_limits: usize,
     /// Limits left out at the writer: a branch or item type the Elzevir does not have.
     pub transfer_limits_unknown: usize,
+    /// Branches that got a place in the order of who pulls.
+    pub pull_order: usize,
+    /// Codes of that order the Elzevir has no branch for.
+    pub pull_order_unknown: Vec<String>,
+    /// The branches Koha's list leaves out, by name: Koha never asks them, and here they are
+    /// asked last.
+    pub pull_order_last: Vec<String>,
     /// Policies that got what their item type says of lost items. An item type that no Item
     /// and no rule has is no policy here, so it gets nothing.
     pub loss_charges: usize,
@@ -287,6 +297,7 @@ impl KohaPlan {
                 .cloned()
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
+            pull_order: self.pull_order.clone(),
             loss_charges: self.loss_charges.clone(),
             desk_statuses: self.desk_statuses.clone(),
             statuses_without_holds: self.statuses_without_holds.clone(),

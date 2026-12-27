@@ -658,7 +658,7 @@ fn switch_dump() -> (String, String) {
                  (3,12,'marcxml','MARC21','{}');\n\
                  CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
                  INSERT INTO `systempreferences` VALUES ('PatronAnonymizeDelay','1095'),('LocalPreference','x'),\
-                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype'),\
+                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype'),('StaticHoldsQueueWeight','NRT, LUA,NRT'),\
                  ('PatronSelfRegistration','1'),('PatronSelfRegistrationDefaultCategory','est'),\
                  ('PatronSelfRegistrationLibraryList','NRT|ZZZ'),('LibraryName','Biblioteca<br>Exemplo'),\
                  ('OPACUserJS','alert(1)');\n\
@@ -731,8 +731,10 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 23] = [
+const SWITCH_LINES: [&str; 24] = [
     LIMITS_LINE,
+    // NRT is named twice and counts once, and CTR is not in Koha's list (holds-to-pull.md, item 29).
+    "order of the branches that pull for holds: 1 set, not in the Elzevir: LUA, and asked last, because Koha's list never asks them: Biblioteca Central",
     // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
     "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
     "collections: 1 named as in Koha, 0 already named, 0 in Koha's list that nothing uses, which do not come",

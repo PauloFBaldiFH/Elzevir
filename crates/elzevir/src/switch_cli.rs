@@ -650,6 +650,7 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     lines.extend(rental_fee_lines(plan));
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
+    lines.extend(pull_order_line(plan, done));
     lines.push(format!(
         "charges of lost items by item type: {} set, {} default replacement costs left out \
          because useDefaultReplacementCost is off",
@@ -719,6 +720,30 @@ fn migrate_rental_calendar(store: &ElzevirStore, plan: &KohaPlan) -> Result<(), 
         .wait()
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// The order of the branches that pull, when Koha has one (holds-to-pull.md, item 29).
+fn pull_order_line(plan: &KohaPlan, done: &KohaRulesMigrated) -> Option<String> {
+    if plan.pull_order.is_empty() {
+        return None;
+    }
+    let names = |list: &[String]| match list {
+        [] => "none".to_owned(),
+        list => list.join(", "),
+    };
+    if done.pull_order == 0 && done.pull_order_unknown.is_empty() {
+        return Some(
+            "order of the branches that pull for holds: the one the Elzevir has was kept"
+                .to_owned(),
+        );
+    }
+    Some(format!(
+        "order of the branches that pull for holds: {} set, not in the Elzevir: {}, and asked \
+         last, because Koha's list never asks them: {}",
+        done.pull_order,
+        names(&done.pull_order_unknown),
+        names(&done.pull_order_last)
+    ))
 }
 
 /// The branch transfer limits set and left out (transfers.md, item 14).
