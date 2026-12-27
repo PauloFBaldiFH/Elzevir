@@ -20,7 +20,7 @@ use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::patron_activity::Activity;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
+use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew, can_renew_by_exception};
 use elzevir_domain::rental_fee::RentalFees;
 use elzevir_domain::rule_branch::LoanPlaces;
 use elzevir_domain::suspension::RestrictionKind;
@@ -406,24 +406,14 @@ pub(crate) fn renew(
         None => request.desk,
     };
     let at = loan.rules_at(category, desk, policy);
-    let mut decided = check(
-        connection,
-        &rules,
-        &loan,
-        at,
-        &request.at,
-        (request.override_limit, policy),
-    )
-    .map_err(storage)?;
-    // The exception passes the overdue row only: the check runs again as if overdues did
-    // not block, so every other reason still refuses (desk-exceptions.md, item 17).
-    if request.exception.is_some() && matches!(decided, Err(RenewalRefusal::Overdue { .. })) {
-        decided = can_renew(
-            &facts(connection, &rules, &loan, at, (&request.at, policy)).map_err(storage)?,
-            &policy.renewal().overdues_passed(),
-            false,
-        );
-    }
+    let read = facts(connection, &rules, &loan, at, (&request.at, policy)).map_err(storage)?;
+    // The exception passes the rows the library opened, and every other reason still refuses
+    // (desk-exceptions.md, items 17 and 46).
+    let decided = if request.exception.is_some() && !request.override_limit {
+        can_renew_by_exception(&read, &policy.renewal())
+    } else {
+        can_renew(&read, &policy.renewal(), request.override_limit)
+    };
     decided.map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
     let applied = apply(
         connection,

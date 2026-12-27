@@ -47,17 +47,82 @@ fn late(data: &Path) -> i64 {
                 .unwrap(),
         })),
     );
+    store.shutdown().unwrap();
+    save(
+        data,
+        1,
+        ChoiceKey::OverduesBlockRenewing,
+        ChoiceValue::Option(OptionName("blockitem")),
+    );
+    patron
+}
+
+/// Saves a choice of the library, whose row is at `row_version`.
+fn save(data: &Path, row_version: i64, key: ChoiceKey, value: ChoiceValue) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
     submit(
         &store,
         WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
-            choice: Choice(ChoiceKey::OverduesBlockRenewing),
-            value: ChoiceValue::Option(OptionName("blockitem")),
-            row_version: 1,
+            choice: Choice(key),
+            value,
+            row_version,
             reason: Some("board decision".to_owned()),
         }),
     );
     store.shutdown().unwrap();
-    patron
+}
+
+/// With no renewal left, the desk offers an exception only once the library lets one pass
+/// the count, and the account without the permission reads whom to ask (items 44 and 46).
+#[test]
+fn the_desk_offers_an_exception_only_for_a_row_the_library_opened() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = late(data.path());
+    save(
+        data.path(),
+        2,
+        ChoiceKey::OverduesBlockRenewing,
+        ChoiceValue::Option(OptionName("allow")),
+    );
+    let (server, address) = start(data.path());
+    let at_desk = desk(address, patron, "exc");
+    for _ in 0..2 {
+        let renewed = at_desk("renew%3A0001", "");
+        assert!(renewed.contains("Renewed until"), "{renewed}");
+    }
+    let closed = at_desk("renew%3A0001", "");
+    assert!(closed.contains("the item and lend it again"), "{closed}");
+    assert!(!closed.contains("renew-except"), "{closed}");
+    assert!(!closed.contains("renews it anyway"), "{closed}");
+    drop(server);
+
+    save(
+        data.path(),
+        3,
+        ChoiceKey::AllowRenewalLimitOverride,
+        ChoiceValue::Boolean(true),
+    );
+    let (server, address) = start(data.path());
+    let asked = desk(address, patron, "cir")("renew%3A0001", "");
+    assert!(
+        asked.contains("Someone with the Desk exceptions permission can renew it anyway."),
+        "{asked}"
+    );
+    let at_desk = desk(address, patron, "exc");
+    let open = at_desk("renew%3A0001", "");
+    assert!(
+        open.contains("A desk exception with its reason renews it anyway."),
+        "{open}"
+    );
+    assert!(open.contains("value=\"renew-except:0001\""), "{open}");
+    let renewed = at_desk("renew-except%3A0001", "&exception_note=Coursework");
+    assert!(renewed.contains("Renewed until"), "{renewed}");
+    drop(server);
 }
 
 #[test]

@@ -943,6 +943,9 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UpdateItemLocationOnCheckout",
     "SIP2SortBinMapping",
     "AllowHoldPolicyOverride",
+    "AllowRenewalLimitOverride",
+    "AllowFineOverrideRenewing",
+    "AllowRenewalOnHoldOverride",
     "ItemsDeniedRenewal",
     "IndependentBranches",
 ];

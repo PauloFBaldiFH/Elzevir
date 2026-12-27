@@ -1734,6 +1734,36 @@ pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
 }
 
+/// What a desk exception renews past (migration 469; policy-choices.md, item 138), empty at
+/// first.
+const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
+    (
+        "allow_renewal_limit_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_limit_override INTEGER
+             CHECK (allow_renewal_limit_override IN (0, 1))",
+    ),
+    (
+        "allow_renewal_debt_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_debt_override INTEGER
+             CHECK (allow_renewal_debt_override IN (0, 1))",
+    ),
+    (
+        "allow_renewal_on_hold_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_on_hold_override INTEGER
+             CHECK (allow_renewal_on_hold_override IN (0, 1))",
+    ),
+    (
+        "renewal_exception_passes_rest",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_exception_passes_rest INTEGER
+             CHECK (renewal_exception_passes_rest IN (0, 1))",
+    ),
+];
+
+/// Migration 469: adds the columns of the choices above.
+pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
+}
+
 /// Whether the Item of an expired hold goes to the next one (migration 363;
 /// policy-choices.md, item 63), empty at first.
 const PASS_ON_COLUMNS: [(&str, &str); 1] = [(

@@ -223,41 +223,35 @@ fn too_late<'a>(facts: &RenewalFacts<'a>, made: &Zoned) -> Option<&'a Circulatio
 /// What stops a loan that renews itself, made at `made`, whoever renews it: the ended
 /// enrolment, the rule that ends automatic renewals and the debt looked at first. With
 /// `FineNoRenewalsBlockAutoRenew` on and no limit, any debt refuses, as Perl compares it
-/// with an empty string.
-///
-/// # Errors
-///
-/// [`RenewalRefusal::AutomaticExpired`], [`RenewalRefusal::AutomaticTooLate`] or
-/// [`RenewalRefusal::AutomaticDebt`], in Koha's order.
+/// with an empty string. [`RenewalRefusal::AutomaticExpired`],
+/// [`RenewalRefusal::AutomaticTooLate`] and [`RenewalRefusal::AutomaticDebt`], in Koha's
+/// order.
 ///
 /// Koha: `C4::Circulation::_CanBookBeAutoRenewed`.
-pub(crate) fn ends_automatic(
+pub(crate) fn automatic_ends(
     facts: &RenewalFacts<'_>,
     settings: &RenewalSettings,
     made: &Zoned,
-) -> Result<(), RenewalRefusal> {
-    if facts.expired && settings.expired_stops_automatic.value {
-        return Err(RenewalRefusal::AutomaticExpired {
-            origin: settings.expired_stops_automatic.source,
-        });
-    }
-    if let Some(rule) = too_late(facts, made) {
-        return Err(RenewalRefusal::AutomaticTooLate {
-            rule: Box::new(rule.clone()),
-        });
-    }
+) -> [Option<RenewalRefusal>; 3] {
+    let expired = facts.expired && settings.expired_stops_automatic.value;
     let limit = settings
         .fine_limit
         .value
         .map_or(Money(0), |limit| Money(limit.0.max(0)));
-    if settings.debt_first_when_automatic.value && facts.balance > limit {
-        return Err(RenewalRefusal::AutomaticDebt {
+    let owing = settings.debt_first_when_automatic.value && facts.balance > limit;
+    [
+        expired.then_some(RenewalRefusal::AutomaticExpired {
+            origin: settings.expired_stops_automatic.source,
+        }),
+        too_late(facts, made).map(|rule| RenewalRefusal::AutomaticTooLate {
+            rule: Box::new(rule.clone()),
+        }),
+        owing.then_some(RenewalRefusal::AutomaticDebt {
             owed: facts.balance,
             limit,
             origin: settings.debt_first_when_automatic.source,
-        });
-    }
-    Ok(())
+        }),
+    ]
 }
 
 /// The soonest moment of an automatic renewal: by `noautorenewalbefore`, or the due date.
@@ -292,7 +286,11 @@ pub fn auto_renewal(
     if facts.left_out.is_some() {
         return AutoRenewal::Refused(Why::LeftOut);
     }
-    if let Err(refusal) = ends_automatic(facts, settings, made) {
+    if let Some(refusal) = automatic_ends(facts, settings, made)
+        .into_iter()
+        .flatten()
+        .next()
+    {
         return AutoRenewal::Refused(match refusal {
             RenewalRefusal::AutomaticExpired { .. } => Why::Expired,
             RenewalRefusal::AutomaticTooLate { .. } => Why::TooLate,
@@ -310,7 +308,7 @@ pub fn auto_renewal(
     {
         return AutoRenewal::Refused(Why::WantedBack);
     }
-    if let Err(refusal) = limits(facts, settings) {
+    if let Some(refusal) = limits(facts, settings).into_iter().flatten().next() {
         return AutoRenewal::Refused(match refusal {
             RenewalRefusal::Restricted { .. } => Why::Restricted,
             RenewalRefusal::Overdue { .. } => Why::Overdue,

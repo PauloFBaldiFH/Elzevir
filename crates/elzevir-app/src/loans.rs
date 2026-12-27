@@ -317,9 +317,9 @@ pub struct RenewRequest {
     /// The staff override the renewal count, the overdue block and the earliest date
     /// (Koha: `override_limit`); only an account with the desk exception permission.
     pub override_limit: bool,
-    /// The desk exception that lets an overdue loan renew, with its reason
-    /// (docs/specs/circulation/desk-exceptions.md, item 17). It passes the overdue row
-    /// only: the count, the debt and the earliest date still refuse.
+    /// The desk exception that renews past an overdue loan and past what else the library lets
+    /// it, with its reason (docs/specs/circulation/desk-exceptions.md, items 17 and 46).
+    /// Every other reason still refuses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exception: Option<crate::desk_exceptions::DeskException>,
     /// The branch the renewal was made at: the session's active branch at a staff desk

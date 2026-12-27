@@ -28,7 +28,6 @@ use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::{HoldMatch, HoldPickup};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
@@ -1385,7 +1384,7 @@ fn desk_command(
             automatic_renewal: form.automatic_renewal.is_some(),
             at,
         }),
-        // The exception passes the overdue row only (desk-exceptions.md, item 17).
+        // The exception passes the rows the library opened (desk-exceptions.md, item 46).
         Some(("renew-except", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: false,
@@ -1811,7 +1810,11 @@ async fn refused_checkout(
         notices: crate::loan_refusals::explained(state, session, refusal).await,
         ..Outcome::default()
     };
-    let Some(pending) = pending(refusal) else {
+    let waits = match pending(refusal) {
+        None => pending_renewal(state, refusal).await,
+        waits => waits,
+    };
+    let Some(pending) = waits else {
         // What the catalog has comes first; the book may also be one nobody cataloged.
         outcome.found = crate::desk_search::offer(state, refusal, &code).await;
         if form.op == "lend" && is_unknown_code(refusal) {
@@ -1883,6 +1886,18 @@ async fn already_lent(
     }))
 }
 
+/// The exception a refused renewal waits for, when the library lets one pass its reason
+/// (desk-exceptions.md, item 46).
+async fn pending_renewal(state: &AppState, refusal: &CirculationRefusal) -> Option<Pending> {
+    let CirculationRefusal::Renew(RenewRefusal::Refused(reason)) = refusal else {
+        return None;
+    };
+    crate::loan_refusals::renewal_exceptions(state)
+        .await
+        .pass(reason)
+        .then_some(Pending::Exception("renew-except"))
+}
+
 /// What `refusal` waits for, if a checkout can still go through.
 pub(crate) fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
     match refusal {
@@ -1898,10 +1913,9 @@ pub(crate) fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
             | CheckoutRefusal::ExceptionNotPermitted(_)
             | CheckoutRefusal::ExceptionReason(_),
         ) => Some(Pending::Exception("except")),
-        CirculationRefusal::Renew(
-            RenewRefusal::Refused(RenewalRefusal::Overdue { .. })
-            | RenewRefusal::ExceptionReason(_),
-        ) => Some(Pending::Exception("renew-except")),
+        CirculationRefusal::Renew(RenewRefusal::ExceptionReason(_)) => {
+            Some(Pending::Exception("renew-except"))
+        }
         _ => None,
     }
 }

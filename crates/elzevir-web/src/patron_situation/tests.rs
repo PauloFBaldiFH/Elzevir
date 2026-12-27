@@ -7,7 +7,7 @@ use elzevir_app::restrictions::RuleRestriction;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{Owed, Passed};
 use elzevir_domain::policy::Source;
-use elzevir_domain::renewal::RenewalRefusal;
+use elzevir_domain::renewal::{RenewalExceptions, RenewalRefusal};
 use elzevir_domain::suspension::SuspensionEnd;
 use jiff::civil::date;
 
@@ -105,6 +105,7 @@ fn every_line_states_operation_fact_source_and_next_step_in_both_languages() {
             may_change_rules: false,
             may_change_choices: false,
             may_open_exception: false,
+            renewals: RenewalExceptions::NONE,
         };
         let allowed = Allowed {
             renew_enrolment: true,
@@ -144,6 +145,7 @@ fn an_account_without_the_permission_gets_no_action() {
         may_change_rules: false,
         may_change_choices: false,
         may_open_exception: false,
+        renewals: RenewalExceptions::NONE,
     };
     let allowed = Allowed {
         renew_enrolment: false,
