@@ -2383,7 +2383,6 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
-/// Migration 478: adds which fields the copy of a subscription leaves empty
 /// Migration 479: adds the field of the files with the content warnings
 /// (docs/specs/catalog/marc21-mapping.md, "Content warnings") and the address of the help for
 /// the fields of the forms (docs/specs/catalog/editing.md, item 70), empty at first.
@@ -2406,6 +2405,7 @@ pub(crate) fn add_catalog_form_columns(connection: &Connection) -> rusqlite::Res
     )
 }
 
+/// Migration 478: adds which fields the copy of a subscription leaves empty
 /// (docs/specs/serials/subscriptions.md, item 23.11), none at first.
 pub(crate) fn add_subscription_copy_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
