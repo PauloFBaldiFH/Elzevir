@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::fmt::Write as _;
+
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
@@ -132,19 +134,23 @@ fn recorded() -> (KohaPlan, Vec<&'static str>) {
                         "NULL".to_owned()
                     }
                 };
-                rows += &format!(
-                    "INSERT INTO `illrequests` VALUES ({id},NULL,'A','{status}',{},{},{},{},NULL,'note');\n",
+                writeln!(
+                    rows,
+                    "INSERT INTO `illrequests` VALUES ({id},NULL,'A','{status}',{},{},{},{},NULL,'note');",
                     or_null(placed == "yes", "2026-11-01"),
                     or_null(completed == "yes", "2026-11-20"),
                     or_null(medium != "-", medium),
                     or_null(order != "-", &id.to_string()),
-                );
+                )
+                .unwrap();
             }
             ["said", _, name, value] => {
-                rows += &format!(
-                    "INSERT INTO `illrequestattributes` VALUES ({},'{name}','{value}');\n",
+                writeln!(
+                    rows,
+                    "INSERT INTO `illrequestattributes` VALUES ({},'{name}','{value}');",
                     cases.len()
-                );
+                )
+                .unwrap();
             }
             _ => panic!("{line}"),
         }
