@@ -1659,18 +1659,18 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         let syspref = koha_syspref(name);
         // A policy choice goes to the institution row, never to a file.
         if let Some(choice) = choice_of(name) {
-            if choice_value(choice, name, values).is_none() {
-                report.lines.push(PreferenceLine {
-                    name: name.to_owned(),
-                    fate: PreferenceFate::FieldRefuses(choice.key().to_owned()),
-                });
-            } else if syspref.is_none_or(|syspref| syspref.default != value) {
-                report.lines.push(PreferenceLine {
-                    name: name.to_owned(),
-                    fate: PreferenceFate::Choice(choice.key().to_owned()),
-                });
-            } else {
+            if syspref.is_some_and(|syspref| syspref.default == value) {
                 report.at_default += 1;
+            } else {
+                let key = choice.key().to_owned();
+                report.lines.push(PreferenceLine {
+                    name: name.to_owned(),
+                    fate: if choice_value(choice, name, values).is_none() {
+                        PreferenceFate::FieldRefuses(key)
+                    } else {
+                        PreferenceFate::Choice(key)
+                    },
+                });
             }
             continue;
         }
