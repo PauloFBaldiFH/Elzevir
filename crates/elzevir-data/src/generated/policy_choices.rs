@@ -4998,6 +4998,75 @@ const COPIES_SHOW: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.hidden_notes`.
+const HIDDEN_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.hidden_notes",
+    domain: ChoiceDomain::Opac,
+    column: "hidden_notes",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "general",
+            "contents",
+            "local",
+            "with",
+            "biblio",
+            "report",
+            "issuance",
+            "computer",
+            "addphys",
+            "repro",
+            "orig",
+            "fundinfo",
+            "related",
+            "adminhist",
+            "biogdata",
+            "lang",
+            "issuing",
+            "finding",
+            "index",
+            "doc",
+            "exhibit",
+            "descsource",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotesToHide"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-hidden-notes",
+    search_words: "choice-hidden-notes-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `opac.portal.hidden_records_networks`.
+const HIDDEN_RECORDS_NETWORKS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.hidden_records_networks",
+    domain: ChoiceDomain::Opac,
+    column: "hidden_records_networks",
+    value: ChoiceType::Text {
+        format: TextFormat::Networks,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacSuppressionByIPRange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-hidden-records-networks",
+    search_words: "choice-hidden-records-networks-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.library_networks`.
 const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.library_networks",
@@ -6996,6 +7065,10 @@ pub enum ChoiceKey {
     BranchPages,
     /// `opac.portal.copies_show`.
     CopiesShow,
+    /// `opac.portal.hidden_notes`.
+    HiddenNotes,
+    /// `opac.portal.hidden_records_networks`.
+    HiddenRecordsNetworks,
     /// `opac.portal.library_networks`.
     LibraryNetworks,
     /// `opac.portal.maintenance`.
@@ -7136,7 +7209,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 277] = [
+    pub const ALL: [Self; 280] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7347,6 +7420,8 @@ impl ChoiceKey {
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
+        Self::HiddenNotes,
+        Self::HiddenRecordsNetworks,
         Self::LibraryNetworks,
         Self::Maintenance,
         Self::NewsOfAnyBranch,
@@ -7634,6 +7709,8 @@ impl ChoiceKey {
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,
+            Self::HiddenNotes => &HIDDEN_NOTES,
+            Self::HiddenRecordsNetworks => &HIDDEN_RECORDS_NETWORKS,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::NewsOfAnyBranch => &NEWS_OF_ANY_BRANCH,
