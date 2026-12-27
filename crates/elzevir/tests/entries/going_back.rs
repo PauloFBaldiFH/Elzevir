@@ -4,9 +4,9 @@
 //! previous and the next result (docs/specs/catalog/listing.md, items 51 to 55). Every name
 //! is fictional.
 
+use super::super::csrf;
 use super::preferences::choose;
 use super::{request, sign_in, start, status, with_accounts};
-use super::super::csrf;
 
 const LAST: &str = "/equipe/leitores/ultimos";
 const FORGET: &str = "/equipe/leitores/ultimos/esquecer";
@@ -25,8 +25,12 @@ fn patrons(data: &std::path::Path) -> [i64; 2] {
     )
     .unwrap();
     ["V-901", "V-902"].map(|card| {
-        db.query_row("SELECT id FROM patrons WHERE cardnumber = ?1", [card], |r| r.get(0))
-            .unwrap()
+        db.query_row(
+            "SELECT id FROM patrons WHERE cardnumber = ?1",
+            [card],
+            |r| r.get(0),
+        )
+        .unwrap()
     })
 }
 
@@ -60,7 +64,10 @@ fn a_session_goes_back_to_the_last_patrons_it_opened_and_no_other_does() {
     let at = |text: &str| menu.find(text).unwrap_or_else(|| panic!("{text}: {menu}"));
     assert!(at("Vinda, Caio") < at("Volta, Íris"), "{menu}");
     assert!(menu.contains("V-901"), "{menu}");
-    assert!(menu.contains(&format!(r#"href="/equipe/leitores/{volta}""#)), "{menu}");
+    assert!(
+        menu.contains(&format!(r#"href="/equipe/leitores/{volta}""#)),
+        "{menu}"
+    );
     // Another session of the same account opened nobody.
     assert!(!get(&other, LAST).contains("Volta"));
     // Who may not see patrons has neither the menu nor the list.
@@ -133,7 +140,12 @@ fn an_open_record_has_the_next_result_when_the_library_wants_it() {
     }
     choose(address, &adm, "staff.interface.browse_results", "yes");
     let page = catalog();
-    for part in [r#"data-walk-step="-1""#, r#"data-walk-step="1""#, "selection-walk", "elzevir-walk.js"] {
+    for part in [
+        r#"data-walk-step="-1""#,
+        r#"data-walk-step="1""#,
+        "selection-walk",
+        "elzevir-walk.js",
+    ] {
         assert!(page.contains(part), "{part}: {page}");
     }
     let script = request(address, "GET", "/static/elzevir-walk.js", "", "");

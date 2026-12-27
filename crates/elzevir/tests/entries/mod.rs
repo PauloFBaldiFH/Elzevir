@@ -14,8 +14,8 @@ use super::{library, open, request, start, stock, submit};
 
 mod authorities;
 mod context;
-mod hubs;
 mod going_back;
+mod hubs;
 mod last_fields;
 mod map;
 mod permissions;

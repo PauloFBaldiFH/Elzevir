@@ -312,10 +312,7 @@ impl StaffPolicy {
             ),
             browse_results: row
                 .saved_or(row.browse_results, koha_boolean(ChoiceKey::BrowseResults)),
-            last_patrons: row.saved_or(
-                row.last_patrons,
-                koha_whole_number(ChoiceKey::LastPatrons),
-            ),
+            last_patrons: row.saved_or(row.last_patrons, koha_whole_number(ChoiceKey::LastPatrons)),
             patron_suggestions: row.saved_or(
                 row.patron_suggestions,
                 koha_boolean(ChoiceKey::PatronSuggestions),
