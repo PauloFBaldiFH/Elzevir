@@ -1783,6 +1783,13 @@ const MIGRATIONS: &[&str] = &[
     // 469: what a desk exception renews past; the columns are added by
     // `circulation_columns::add_renewal_exception_columns`.
     "",
+    // 470: the library's own names for where a request is, and the address of a branch for
+    // the messages about requests (circulation/interlibrary-loan.md, section 12), columns
+    // added by `circulation_columns::add_label_columns`.
+    "",
+    // 471: the copy of a patron's notices to their guarantors; the columns are added by
+    // `circulation_columns::add_guarantor_copy_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2117,6 +2124,8 @@ const CASH_CHOICES_VERSION: i64 = 398;
 const TERMINAL_CHOICES_VERSION: i64 = 411;
 /// The migration of what a desk exception renews past.
 const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
+/// The migration of the copy of a patron's notices to their guarantors.
+const GUARANTOR_COPY_VERSION: i64 = 471;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2219,6 +2228,9 @@ const ASKS_VERSION: i64 = 463;
 
 /// The migration that adds the terms to accept and what a request costs.
 const TERMS_VERSION: i64 = 466;
+
+/// The migration of the names of the library for where a request is (W6-03, part 11).
+const LABELS_VERSION: i64 = 470;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2798,6 +2810,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     if version == TERMS_VERSION {
         crate::circulation_columns::add_terms_columns(connection)?;
     }
+    if version == LABELS_VERSION {
+        crate::circulation_columns::add_label_columns(connection)?;
+    }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;
     }
@@ -2833,6 +2848,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         TERMINAL_CHOICES_VERSION => crate::circulation_columns::add_terminal_columns(connection)?,
         RENEWAL_EXCEPTIONS_VERSION => {
             crate::circulation_columns::add_renewal_exception_columns(connection)?;
+        }
+        GUARANTOR_COPY_VERSION => {
+            crate::circulation_columns::add_guarantor_copy_columns(connection)?;
         }
         _ => {}
     }

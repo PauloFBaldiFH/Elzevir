@@ -10,6 +10,7 @@
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::notices::{NoticeId, NoticeOutcome, NoticeQueue as _};
 use elzevir_app::password_recovery::{PasswordRecoveries, RecoveryKey};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronField, PatronFields, PatronOutput,
@@ -165,6 +166,44 @@ impl Library {
             .unwrap();
         statement
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    /// The e-mail notices that wait: where each goes, and who gets it in copy.
+    fn waiting(&self) -> Vec<(Option<String>, Vec<String>)> {
+        let pending = self.store.pending_emails(10).unwrap();
+        pending
+            .into_iter()
+            .map(|notice| (notice.to, notice.copies))
+            .collect()
+    }
+
+    fn mark(&self, notice: NoticeId, outcome: NoticeOutcome) {
+        let at = date(2026, 12, 21)
+            .at(9, 0, 0, 0)
+            .in_tz("America/Bahia")
+            .unwrap();
+        let command = CirculationCommand::MarkNotice {
+            notice,
+            outcome,
+            at,
+        };
+        submit(&self.store, WriteCommand::Circulation(command)).unwrap();
+    }
+
+    /// The address each notice keeps, and to how many guarantors it went, by card.
+    fn guarantors_told(&self) -> Vec<(Option<String>, i64)> {
+        let connection = self.sql();
+        let mut statement = connection
+            .prepare(
+                "SELECT n.to_address, n.guarantors FROM notices n
+                 JOIN patrons p ON p.id = n.patron_id ORDER BY p.cardnumber",
+            )
+            .unwrap();
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap()
@@ -344,4 +383,124 @@ fn the_migration_adds_the_columns() {
         .sql()
         .execute("UPDATE circulation_settings SET notice_email = 'MULTI'", []);
     assert!(refused.is_err(), "only the five names");
+}
+
+/// A patron with an address and three guarantors, one without an address; one without an
+/// address and two guarantors, whose id it gives; and one with neither.
+fn guaranteed(library: &Library) -> PatronId {
+    let add = |card: &str, first, second| library.add(library.fields(card, first, second)).unwrap();
+    let mother = add("mother", Some("mother@home.example"), None);
+    let father = add("father", None, Some("father@work.example"));
+    let aunt = add("aunt", None, None);
+    let [child, young, alone] = [("child", HOME), ("young", None), ("zoe", None)]
+        .map(|(card, first)| add(card, first, None));
+    for patron in [child, young, alone] {
+        library.wants_the_end(patron);
+    }
+    for (guarantee, guarantor) in [
+        (child, aunt),
+        (child, mother),
+        (child, father),
+        (young, mother),
+        (young, father),
+    ] {
+        library
+            .sql()
+            .execute(
+                "INSERT INTO patron_guarantors (guarantee_id, guarantor_id, relationship)
+                 VALUES (?1, ?2, 'family')",
+                [guarantee.0, guarantor.0],
+            )
+            .unwrap();
+    }
+    young
+}
+
+fn copy_to_guarantors(library: &Library, on: bool) {
+    library
+        .sql()
+        .execute(
+            "UPDATE circulation_settings SET copy_to_guarantors = ?1",
+            [on],
+        )
+        .unwrap();
+}
+
+/// guarantors.md, items 21 and 22: the guarantors get what the patron gets, and one of them
+/// in the place of a patron without an address.
+#[test]
+fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
+    let library = library();
+    let young = guaranteed(&library);
+    let owned = |text: &str| Some(text.to_owned());
+    let to = |card: &str, address: Option<String>| {
+        let way = if address.is_some() { "email" } else { "print" };
+        (card.to_owned(), way.to_owned(), address)
+    };
+    let address = || library.store.patron(young).unwrap().unwrap().notice_email;
+    // Off, as in Koha: the guarantors are not told, and the young one's waits on paper.
+    let child = to("child", owned("ana@home.example"));
+    assert_eq!(
+        library.told(),
+        [child.clone(), to("young", None), to("zoe", None)]
+    );
+    assert_eq!(library.waiting(), [(child.2.clone(), Vec::new())]);
+    assert_eq!(address(), None);
+
+    copy_to_guarantors(&library, true);
+    let mother = owned("mother@home.example");
+    assert_eq!(
+        library.told(),
+        [child.clone(), to("young", mother.clone()), to("zoe", None)]
+    );
+    let father = "father@work.example".to_owned();
+    assert_eq!(
+        library.waiting(),
+        [
+            (
+                child.2,
+                vec!["mother@home.example".to_owned(), father.clone()]
+            ),
+            (mother.clone(), vec![father])
+        ]
+    );
+    assert_eq!(address(), mother);
+}
+
+/// guarantors.md, item 25: the notice keeps to how many guarantors it went, and no address of
+/// theirs once it goes.
+#[test]
+fn a_notice_keeps_how_many_guarantors_got_it_and_not_where() {
+    let library = library();
+    let young = guaranteed(&library);
+    let owned = |text: &str| Some(text.to_owned());
+    copy_to_guarantors(&library, true);
+    library.told();
+    for copies in [2, 1] {
+        let notice = library.store.pending_emails(1).unwrap()[0].id;
+        library.mark(notice, NoticeOutcome::SentWithCopies(copies));
+    }
+    assert_eq!(
+        library.guarantors_told(),
+        [(owned("ana@home.example"), 2), (None, 2), (None, 0)]
+    );
+    // Sent again, it counts from the start.
+    let notice: i64 = library
+        .sql()
+        .query_row(
+            "SELECT id FROM notices WHERE patron_id = ?1",
+            [young.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let notice = NoticeId(notice);
+    let again = CirculationCommand::ResendNotice { notice };
+    submit(&library.store, WriteCommand::Circulation(again)).unwrap();
+    let mother = owned("mother@home.example");
+    assert_eq!(library.guarantors_told()[1], (mother.clone(), 0));
+    // The library stops: what waits for the first guarantor goes to that one alone.
+    copy_to_guarantors(&library, false);
+    assert_eq!(library.waiting(), [(mother, Vec::new())]);
+    library.mark(notice, NoticeOutcome::Sent);
+    assert_eq!(library.guarantors_told()[1], (None, 1));
 }

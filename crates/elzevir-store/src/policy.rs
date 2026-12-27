@@ -167,7 +167,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                        FROM branches
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
                     loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
-                    results_show
+                    results_show,
+                    status_names
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -204,6 +205,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     loan_terms_answers: text(row, 54)?,
                     copy_terms: text(row, 55)?,
                     copy_terms_answers: text(row, 56)?,
+                    status_names: text(row, 58)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -441,7 +443,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     late_after_days, overdue_notice_of,
                     send_when_cancelled,
                     allow_renewal_limit_override, allow_renewal_debt_override,
-                    allow_renewal_on_hold_override, renewal_exception_passes_rest
+                    allow_renewal_on_hold_override, renewal_exception_passes_rest,
+                    copy_to_guarantors
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -644,6 +647,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     allow_renewal_debt_override: flag(row, 175)?,
                     allow_renewal_on_hold_override: flag(row, 176)?,
                     renewal_exception_passes_rest: flag(row, 177)?,
+                    copy_to_guarantors: flag(row, 178)?,
                 })
             },
         )

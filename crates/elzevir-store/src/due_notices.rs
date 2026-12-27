@@ -246,7 +246,7 @@ fn loans_and_patrons(
     while let Some(row) = rows.next()? {
         let patron = PatronId(row.get(0)?);
         let (first, second): (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
-        let email = choice.pick(first.as_deref(), second.as_deref());
+        let email = choice.of(connection, patron, (first.as_deref(), second.as_deref()))?;
         let wanted = DuePatron {
             home: BranchId(row.get(1)?),
             notices: read(connection, DueNoticeOwner::Patron(patron))?,

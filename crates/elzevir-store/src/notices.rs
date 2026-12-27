@@ -338,7 +338,11 @@ fn loans_out(connection: &Connection, of: OverdueNoticeOf) -> rusqlite::Result<V
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 category: row.get(2)?,
-                email: choice.pick(first.as_deref(), second.as_deref()),
+                email: choice.of(
+                    connection,
+                    PatronId(row.get(0)?),
+                    (first.as_deref(), second.as_deref()),
+                )?,
                 item: row.get(4)?,
                 due,
             })
@@ -561,32 +565,49 @@ pub(crate) fn mark(
     outcome: NoticeOutcome,
     at: &Zoned,
 ) -> Applied {
-    let marked: Option<(String, i64)> = connection
+    let marked: Option<(String, i64, String)> = connection
         .query_row(
             "UPDATE notices SET status = ?2, sent_at = ?3
              WHERE id = ?1 AND status = 'pending'
-             RETURNING kind, patron_id",
+             RETURNING kind, patron_id, transport",
             params![notice.0, outcome.as_str(), at.to_string()],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()
         .map_err(storage)?;
-    if outcome == NoticeOutcome::Sent {
+    if let Some(copies) = outcome.copies() {
+        if let Some((_, patron, _)) = marked.as_ref().filter(|(kind, _, transport)| {
+            transport == Transport::Email.as_str() && goes_to_guarantors(kind)
+        }) {
+            crate::notice_destinations::record_guarantors(
+                connection,
+                notice.0,
+                PatronId(*patron),
+                copies,
+            )
+            .map_err(storage)?;
+        }
         crate::hold_cancellation_notice::forget_sent(connection, notice).map_err(storage)?;
     }
     // The message to the library tells nothing about the patron's own address.
     let undelivered = marked
-        .filter(|(kind, _)| {
+        .filter(|(kind, _, _)| {
             !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library)
         })
-        .filter(|_| outcome != NoticeOutcome::Sent)
-        .map(|(_, patron)| PatronId(patron));
+        .filter(|_| outcome.copies().is_none())
+        .map(|(_, patron, _)| PatronId(patron));
     if let Some(patron) = undelivered.filter(|_| outcome.is_about_the_address()) {
         restrict_for_failed_notice(connection, patron, &at.to_string()).map_err(storage)?;
     }
     Ok(WriteOutput::Circulation(CirculationOutput::NoticeMarked {
         undelivered,
     }))
+}
+
+/// Whether a message of `kind` goes to the patron's guarantors too: one to a branch of the
+/// library does not (docs/specs/circulation/guarantors.md, item 23).
+fn goes_to_guarantors(kind: &str) -> bool {
+    !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library)
 }
 
 /// The query of [`pending`].
@@ -602,7 +623,7 @@ fn pending_sql() -> String {
                 coalesce(nullif(trim(p.email), ''), p.second_email), g.hold,
                 p.notice_language, coalesce(bv.subject, v.subject, ''),
                 coalesce(bv.body, v.body, bw.body, w.body), b.address, b.phone, b.url,
-                u.request_id, u.title, u.author, u.said
+                u.request_id, u.title, u.author, u.said, n.patron_id
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -662,6 +683,7 @@ fn pending(
     let mut statement = connection.prepare_cached(&pending_sql())?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let offered = crate::notice_languages::offered(connection)?;
+    let addresses = crate::notice_destinations::notice_email(connection)?;
     let notices = statement
         .query_map(params![limit, transport.as_str(), sight], |row| {
             let first: Option<String> = row.get(2)?;
@@ -672,9 +694,16 @@ fn pending(
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
             })?;
+            let to: Option<String> = row.get(1)?;
+            let copies = if transport == Transport::Email && goes_to_guarantors(&kind) {
+                addresses.copies(connection, PatronId(row.get(42)?), to.as_deref())?
+            } else {
+                Vec::new()
+            };
             Ok(PendingNotice {
                 id: NoticeId(row.get(0)?),
-                to: row.get(1)?,
+                to,
+                copies,
                 address: row
                     .get::<_, Option<String>>(8)?
                     .filter(|address| !address.trim().is_empty()),

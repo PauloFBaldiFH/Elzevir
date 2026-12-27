@@ -509,7 +509,17 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
         branch: line.branch.clone(),
         channel: channel_name(t, line.channel),
         state: state_text(t, line),
-        because: line.because.map(|because| because_text(t, line, because)),
+        because: line
+            .because
+            .map(|because| because_text(t, line, because))
+            .or_else(|| {
+                (line.guarantors > 0).then(|| {
+                    t.get_numbers(
+                        "notice-center-to-guarantors",
+                        &[("guarantors", u64::from(line.guarantors))],
+                    )
+                })
+            }),
         again: match line.state {
             NoticeState::ToSend | NoticeState::ToPrint => None,
             NoticeState::Sent | NoticeState::Failed => {
@@ -627,6 +637,7 @@ mod tests {
                 done: None,
                 because: Some(because),
                 to: Some("ana@example.org".to_owned()),
+                guarantors: 0,
             };
             for because in [
                 FailedBecause::NoAddress,

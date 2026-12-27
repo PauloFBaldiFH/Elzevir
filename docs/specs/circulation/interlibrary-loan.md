@@ -1,6 +1,6 @@
 # Interlibrary loan
 
-> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in thirteen pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
+> Status: v0, evolution roadmap item `W6-03` ([doc 03](../../architecture/03-reconstruction-strategy.md)), in fourteen pull requests. Decision: [ADR 0040](../../adr/0040-interlibrary-loan.md). Study: [Koha modules left out of the roadmap](../../architecture/koha-modules-study.md), section 3. Based on Koha 26.05.06 `Koha/ILL/*` and `C4/Circulation.pm`.
 
 A patron needs a book the library does not have, and another library does. The library asks for it, receives it, lends it for no longer than the other one allows, and sends it back. The other direction is the same: a library asks for a book of ours.
 
@@ -83,7 +83,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_loan.
 29. **History.** Each request has its own: who wrote it, each step with its partner and reason, each change, and each comment. It names no patron.
 30. **Switching the module off** with open requests is refused, and says how many, for nobody would see them.
 
-**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. The cost is in section 9, and statuses named by the library and batches with pull request 11.
+**Not in Koha, or not the same.** Koha has one graph for both kinds, a cost in text, and one permission. The cost is in section 9, the names a library gives to where a request is in section 12, and batches come with pull request 12.
 
 ## 4. The book that arrives (pull request 3)
 
@@ -161,7 +161,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
 61. **Who is not reached.** The page of the request says so in place of the box, when the patron does not want the message or has neither the address nor the number for it, so that somebody calls. Koha says it only after the button fails.
 62. **From where.** The branch of the request, where the book is picked up, and not the patron's own, as in Koha.
 63. **News** is what the staff write, up to 1,000 characters, while the request has its patron. It is kept as a comment too, marked as told to the patron, so the page has everything that was said. When the patron is not reached it is refused, and says why.
-64. **To the library**, two choices under Administration ([policy choices](../operations/policy-choices.md), item 131): which of the two messages go (Koha: `ILLSendStaffNotices`, none), and the address they go to (Koha: `ILLDefaultStaffEmail`, empty). Without an address they go to the e-mail of the branch of the request; with neither, to nobody, and the page of the choice says how many branches have none. Koha asks in the same order. The address a branch of Koha has only for requests (`branchillemail`) comes with the switch, in pull request 11. While a message waits to go, a second change of the note replaces its text.
+64. **To the library**, two choices under Administration ([policy choices](../operations/policy-choices.md), item 131): which of the two messages go (Koha: `ILLSendStaffNotices`, none), and the address they go to (Koha: `ILLDefaultStaffEmail`, empty). A branch with an address only for requests (item 99) gets them there first. Without an address they go to the e-mail of the branch of the request; with none of the three, to nobody, and the page of the choice says how many branches have none. Koha asks in the same order. While a message waits to go, a second change of the note replaces its text.
 65. **Privacy.** The notice keeps the title, author, and what was said only until it goes, as that of a hold; one that failed keeps them to go again. Forgetting the patron forgets them too, and they are in the patron's own data. The message to the library has the patron's card and not their name.
 66. **What Koha queues** was recorded on the oracle (`tools/koha-parity/interlibrary_notices.pl`, 88 cases, replayed by `crates/elzevir-store/tests/interlibrary_requests/notices.rs`): by which ways each letter goes to the patron, from which branch, and to which address each goes in the library. One case differs: a patron who wants the letter by e-mail and has no address gets a letter in Koha's queue that then fails to go; here none is queued, and the page says beforehand that the patron is not reached (item 61).
 
@@ -223,7 +223,7 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
     A book of ours that a partner has is not known in Koha, so none of theirs is sent by the switch: whoever has it in hand says which Item went.
 89. **Whom it was asked of.** Koha keeps one text with the e-mails. Each is looked for among the partners. For one that is of nobody, and for a request that was sent and says no partner, a partner named "Koha" stands, made only when needed and not in use. Koha keeps no answer: with the book here or gone back, the last one said yes; while it waits, all do.
 90. **The book that is here.** The Item with the label `ILL-` and the number, alone in its record, is of the partner: it is told from ours as one received here (items 32 and 33), its record leaves the OPAC, and its day back is the one Koha had. An Item with another label is not guessed, because sending back deletes it: it stays in the catalog as ours, and the request is ended without it. Koha makes a hidden record for every request of a book, and leaves it in the catalog, with its Item, when the request ends. They come as they are there, hidden from the public, and the report counts them for the library to decide.
-91. **Nothing is lost.** What has no field here is the first comment of the request, one thing in each line with the name Koha gives it: the status, its own name (`ILL_STATUS_ALIAS`), the batch, the program, the type, the note of the staff, an amount that is not one, and any other thing that was asked. The comments of the staff follow, each with its day and, when the person has a login that came, who said it. All of them leave with the patron (item 28).
+91. **Nothing is lost.** What has no field here is the first comment of the request, one thing in each line with the name Koha gives it: the status, its own name when the list no longer has it (`ILL_STATUS_ALIAS`), the batch, the program, the type, the note of the staff, an amount that is not one, and any other thing that was asked. The comments of the staff follow, each with its day and, when the person has a login that came, who said it. All of them leave with the patron (item 28).
 92. **The module** is turned on when `ILLModule` is on in Koha.
 93. **What Koha keeps** was recorded on the oracle (`tools/koha-parity/interlibrary_switch.pl`: the eight types of its form and six steps of a book), replayed by the tests of `crates/elzevir-app/src/koha_migration/interlibrary/`, which also check that no value it kept is lost.
 
@@ -236,12 +236,20 @@ What follows was recorded on the oracle by `tools/koha-parity/interlibrary_lendi
     - What a request of Koha accepted (its date and its answer) is in its first comment (item 91), for Koha did not keep the text.
 95. **The texts** of the six letters of the module `ill` become the library's texts of the messages of items 58 and 71, by the rule of every letter ([cutover](../migration/koha-cutover.md), item 9d): only when all they say has a placeholder here. The number, the title, the author, the card, the note, the news and the whole description have one. So do the branch's name, phone, e-mail, page and address, as in every letter, and the letter of one branch becomes that branch's text. The branch's address for requests (`branchillemail`) has none, and neither has the whole description in a message to the library, so none of Koha's samples comes and a library that never wrote its own keeps those of Elzevir. The report names each letter left out and why. No letter brings the name of the patron to a message that goes to a partner or to the library.
 
-## 12. What comes next
+## 12. Names of the library's own, and the address of a branch (pull request 11)
 
-The ninth pull request was planned with what is now in four, the last two of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
+96. **A name of the library's own** says more of where a request is than its state does: "at the binder", "the partner asked for the postage first". The library writes the list under Administration ([policy choices](../operations/policy-choices.md), item 139), one on each line, up to 20. After a vertical bar comes what the patron reads. With no list, nothing about names shows anywhere. In Koha the list is the authorised values of `ILL_STATUS_ALIAS`.
+97. **On the request**, whoever handles requests gives it one of the names, or takes it off, in any state. The queue and the page show it beside the state, never in its place, for a name is not a state (ADR 0040): no step, count or limit looks at it. Typing it in the search of the queue finds the requests that have it. **The next step takes it off**, and so does the patron giving the request up, for it was said of where the request was. A change, a comment, a cost or a day leaves it. The History says each. A name that leaves the list stays on the requests that have it until their next step, and is given to no other; Koha hides it from them at once.
+98. **The patron** reads, on the OPAC, what comes after the bar. A name without it is of the staff alone. Koha shows the patron the code of the authorised value then, which was written for nobody to read. What Koha shows and when the name leaves was recorded on the oracle (`tools/koha-parity/interlibrary_labels.pl`), and `crates/elzevir-store/tests/interlibrary_requests/labels.rs` replays it with the two differences above and a third: when a request is marked as completed, Koha changes the name in memory and does not save it, so the old one is still read; here every step takes it off.
+99. **The address of a branch** only for requests (Koha: `branchillemail`) is on the page of the registries, while the module is on. The messages of item 64 and the answers of the partners (item 70) go to it first, then to the address of the policy choice, and then to the e-mail of the branch, as in Koha. The recording of item 66 is now replayed whole.
+100. **From Koha** come the list, the name of each request, and the address of each branch. The code of a name that left the list, which Koha does not show, is in the first comment (item 91). When the list does not fit the 20 lines, or one is over 200 characters, the report says which choice is to be written, and the requests keep their names. Koha may keep a name to some branches; here every branch has the whole list, for a name decides nothing and a request may change branch.
+
+## 13. What comes next
+
+The ninth pull request was planned with what is now in five, the last three of them below. It was divided, because each is a subject of its own and together they pass what can be reviewed at once.
 
 | Pull request | What it brings |
 |---|---|
-| 11 | Batches, statuses named by the library, and the address of a branch only for requests |
-| 12 | The reports, and what Koha does with the Item compared rule by rule |
-| 13 | ISO 18626, the side that asks |
+| 12 | Batches of requests |
+| 13 | The reports, and what Koha does with the Item compared rule by rule |
+| 14 | ISO 18626, the side that asks |

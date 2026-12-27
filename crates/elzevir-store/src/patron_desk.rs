@@ -59,6 +59,22 @@ pub(crate) const PATRON: &str =
                       JOIN patron_categories c ON c.id = p.category_id
                       WHERE p.id = ?1 AND p.anonymized_at IS NULL";
 
+/// The address the notices of `patron` go to: their own, or a guarantor's while the library
+/// sends them there (docs/specs/circulation/guarantors.md, item 22).
+fn notice_address(
+    connection: &rusqlite::Connection,
+    patron: &Patron,
+) -> rusqlite::Result<Option<String>> {
+    crate::notice_destinations::notice_email(connection)?.of(
+        connection,
+        patron.id,
+        (
+            patron.fields.email.as_deref(),
+            patron.fields.second_email.as_deref(),
+        ),
+    )
+}
+
 pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
     let cpf: Option<String> = row.get(5)?;
     let (email, second_email): (Option<String>, Option<String>) = (row.get(7)?, row.get(23)?);
@@ -395,6 +411,7 @@ impl PatronDesk for ElzevirStore {
                 let Some(mut patron) = c.query_row(PATRON, [id.0], patron_of).optional()? else {
                     return Ok::<_, rusqlite::Error>(None);
                 };
+                patron.notice_email = notice_address(c, &patron)?;
                 patron.fields.extra = crate::patron_fields::values_of(c, id.0)?;
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, false)?;
                 patron.guarantors = crate::guarantors::read(c, id)?;
@@ -700,6 +717,7 @@ impl PatronAccounts for ElzevirStore {
                 else {
                     return Ok(None);
                 };
+                patron.notice_email = notice_address(c, &patron)?;
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, true)?;
                 patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
                 let view = crate::guarantors::opac_view(c, id)?;

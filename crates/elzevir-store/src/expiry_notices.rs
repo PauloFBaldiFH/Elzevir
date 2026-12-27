@@ -111,7 +111,11 @@ fn read(
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 expires: row.get(2)?,
-                email: choice.pick(first.as_deref(), second.as_deref()),
+                email: choice.of(
+                    connection,
+                    PatronId(row.get(0)?),
+                    (first.as_deref(), second.as_deref()),
+                )?,
                 mobile: given(row.get(4)?),
                 required: row.get(5)?,
                 wanted: match wanted {

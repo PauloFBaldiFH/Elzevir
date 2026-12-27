@@ -2011,6 +2011,21 @@
       "consumers": ["desk", "opac", "periodic_run"]
     },
     {
+      "key": "circulation.enrolment.copy_to_guarantors",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RedirectGuaranteeEmail"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-copy-to-guarantors",
+      "search_words": "choice-copy-to-guarantors-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "periodic_run"]
+    },
+    {
       "key": "circulation.enrolment.fee_on_category_change",
       "type": "boolean",
       "koha_default": true,
@@ -3146,6 +3161,23 @@
       "group": "choice-group-interlibrary",
       "question": "choice-copy-terms-answers",
       "search_words": "choice-copy-terms-answers-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "opac.interlibrary.status_names",
+      "type": "text",
+      "format": "lines",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-status-names-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-status-names",
+      "search_words": "choice-status-names-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac"]

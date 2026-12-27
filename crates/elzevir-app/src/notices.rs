@@ -26,6 +26,9 @@ pub struct NoticeId(pub i64);
 pub enum NoticeOutcome {
     /// The mail server took it.
     Sent,
+    /// The mail server took it, for this many of the patron's guarantors too
+    /// (docs/specs/circulation/guarantors.md, item 25).
+    SentWithCopies(u32),
     /// It failed, in an entry written before the reason was recorded.
     Failed,
     /// It will not go out, and why.
@@ -82,8 +85,19 @@ impl NoticeOutcome {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Sent => "sent",
+            Self::Sent | Self::SentWithCopies(_) => "sent",
             Self::Failed | Self::NotDelivered(_) => "failed",
+        }
+    }
+
+    /// To how many guarantors a notice that was sent went in copy; `None` for one that was
+    /// not sent.
+    #[must_use]
+    pub const fn copies(self) -> Option<u32> {
+        match self {
+            Self::Sent => Some(0),
+            Self::SentWithCopies(copies) => Some(copies),
+            Self::Failed | Self::NotDelivered(_) => None,
         }
     }
 }
@@ -272,6 +286,9 @@ pub struct PendingNotice {
     pub id: NoticeId,
     /// The e-mail address or mobile number it goes to; `None` on paper.
     pub to: Option<String>,
+    /// The e-mail addresses of the patron's guarantors, who get it in copy while the library
+    /// chose so (docs/specs/circulation/guarantors.md, item 21).
+    pub copies: Vec<String>,
     /// The patron's postal address, for a printed notice.
     pub address: Option<String>,
     /// The patron's name, first name first.
