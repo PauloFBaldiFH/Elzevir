@@ -87,6 +87,16 @@ pub(crate) fn change_item_list(
         {
             problems.push((ItemColumn::HomeBranch, RowProblem::InCourse));
         }
+        if let Some(problem) = crate::cataloging_rules::list_number(
+            connection,
+            item,
+            listed.fields.inventory_number.as_deref(),
+            after.inventory_number.as_deref(),
+        )
+        .map_err(StoreError::from)?
+        {
+            problems.push(problem);
+        }
         let columns = listed.fields.changed(&after);
         let withdraws = after.status.withdrawn != 0 && columns.contains(&ListColumn::Withdrawn);
         let kept = if withdraws {

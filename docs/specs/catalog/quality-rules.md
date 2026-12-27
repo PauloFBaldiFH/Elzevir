@@ -75,20 +75,33 @@
     - A Koha in UNIMARC, told by the title it keeps in `200`: the same numbers mean other things there, and `switch-from-koha` reads MARC21.
 33. **Broader than the field, never narrower.** A property gathers what MARC spreads over several fields, so `100$a` suggests a contribution, which an entry in `700` also meets, and `020$a` suggests an identifier, which an ISSN also meets.
 
-## 7. Out of scope
+## 7. What the library asks of who catalogs
+
+The marks of sections 1 to 6 never stop a save. These two choices of the library do, and both are off until it turns them on, under Administration > Policy choices > Cataloging ([policy choices](../operations/policy-choices.md), item 144).
+
+34. **One inventory number, one Item** (`technical.cataloging.unique_inventory_number`; Koha: `UniqueItemFields`). While it is on, no Item gets the inventory number another Item has. The barcode is unique in every library, in the database, and is no choice.
+35. **Where it is checked.** In the grid of Items, on each row that changes its number or is new: the cell is refused when another Item has the number, unless that Item lets go of it in the same save, and when two rows have it. In a change of a list of Items: the first Item takes the number, and each of the others is left out with the reason. An Item that keeps the number it had is never refused, so one that shared a number before the rule can still be edited.
+36. **What it does not refuse.** The preview counts the Items that share their number with another one today; they stay as they are. An import, the switch from Koha, restoring from the bin and undoing write the number each Item had: refusing there would lose an Item for a number. The preview shows them the next time it is opened.
+37. **Only authorities the catalog has** (`technical.cataloging.existing_headings_only`; Koha: `RequireChoosingExistingAuthority`). While it is on, who catalogs chooses the contributions and the subjects of a Work among the authorities the catalog has. A heading that would create an authority is refused, and nothing of what was sent is written: in the forms of a new record, a part, another edition or a related Work, in an edit, when an authority is linked to a Work, when an authority gets another name in one Work, and in the brief record of an order or of a gift. In a batch, the records that would need the new authority are left out and counted. An uncontrolled subject comes from no list, so it stays free. A heading the Work already has stays, whatever else changes.
+38. **Who and what still brings authorities in.** Accounts that change the catalog's policy choices create them as before. A heading approved from an authority source brings its identifier and enters. Imported records, copy cataloging, the switch from Koha and the minimal record of the desk bring the headings they have: the desk lends the book now, and the cataloger reviews the record later ([minimal record](../circulation/desk-record.md), item 15).
+39. **On the screen.** The suggestions no longer offer to create the typed name to who cannot; the search of the authority sources stays. A refused heading is told beside its row, by name, with what to do: choose one of the suggestions, or ask who may create it.
+40. **How it differs from Koha.** Koha makes the field read-only in the browser and checks nothing when the record is saved; here the write checks. Koha applies it to every account, and an authority is created on the authorities' pages by who has that permission; here an authority is born with the first record that names it, so the permission over the catalog's policies takes that place.
+
+## 8. Out of scope
 
 - A rule by content or carrier type ("sound recordings need a duration"). It needs a condition beside the property; the first version asks the same of every record.
 - A rule about the value: a format, a list, a minimum number of subjects.
 - Required fields that stop a save, as in Koha (item 2).
 
-## 8. Source in Koha
+## 9. Source in Koha
 
 - `marc_subfield_structure.mandatory` and `marc_tag_structure.mandatory`: a field a framework requires. `cataloguing/addbiblio.pl` marks it in the form, and the check runs in the browser before the form is sent, so that a record that comes by import or through the API is never held to it. The suggestion of section 6 reads both.
 - `marc_subfield_structure.defaultvalue`: the default values of a new record are in [creating from the screen](record-creation.md), items 37 to 46.
+- `UniqueItemFields`: columns of `items` that `acqui/check_uniqueness.pl` looks for when an order or a receipt makes Items; the page asks before it sends, and no other way in is checked. `RequireChoosingExistingAuthority`: `Koha::UI::Form::Builder::Biblio` makes a field linked to an authority read-only in the forms of a record and of an order.
 - Koha keeps no list of the records that miss a required field, nor of the titles received that wait for cataloging.
 
-## 9. Parity
+## 10. Parity
 
-`livre`: configuration and interface. Intentional differences: the rule cites the ontology and not a MARC tag; there is one set and not one per framework; the rule marks and never blocks; and it holds for every record, whichever way it came in.
+`livre`: configuration and interface. Intentional differences: the rule cites the ontology and not a MARC tag; there is one set and not one per framework; the rule marks and never blocks, except the two choices of section 7; and it holds for every record, whichever way it came in.
 
 Tests: `crates/elzevir-domain/src/quality.rs` (what a rule may name), `crates/elzevir-store/tests/quality_rules.rs` (each kind of place a value lives in, the marks after every way of changing a record, slices, removal, refusals, and the preview against what saving marks) `crates/elzevir/tests/quality_rules_page.rs` (the page, its preview, refusals, permission and History; the marks of the blocks, the filter and the form through the server), `crates/elzevir-web/src/incomplete.rs` (every property a block may miss has its field in the form) and, in the browser, `e2e/quality-marks.mjs`.

@@ -21,6 +21,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::ExpiredPatronBlocks;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
+use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
@@ -35,7 +36,6 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::opac_policy::{ItemPlace, LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
@@ -261,7 +261,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     carry_notes, previous_issue_loanable, renewal_adds_suggestion, routing_lists,
                     routing_adds_holds, staff_issue_count, opac_issue_count,
                     claims_from, claims_reply_to,
-                    order_columns, order_text
+                    order_columns, order_text,
+                    unique_inventory_number, existing_headings_only
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -283,6 +284,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     claims_reply_to: row.get(14)?,
                     order_columns: named(row, 15, OrderColumns::from_name)?,
                     order_text: row.get(16)?,
+                    unique_inventory_number: flag(row, 17)?,
+                    existing_headings_only: flag(row, 18)?,
                 })
             },
         )

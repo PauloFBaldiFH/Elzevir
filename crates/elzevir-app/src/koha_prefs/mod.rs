@@ -1571,6 +1571,13 @@ fn koha_choice_value(
         }
         ChoiceKey::LoanCountFields => return loan_count_fields(text),
         ChoiceKey::HiddenNotes => return hidden_notes(text),
+        // Koha: `acqui/check_uniqueness.pl`: columns of `items`, between bars.
+        ChoiceKey::UniqueInventoryNumber => {
+            let mut fields = text.split(|c: char| !(c.is_alphanumeric() || c == '_'));
+            return Some(ChoiceValue::Boolean(
+                fields.any(|name| name == "stocknumber"),
+            ));
+        }
         ChoiceKey::AskPreviousLoan => {
             return AskPreviousLoan::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.koha_name())));

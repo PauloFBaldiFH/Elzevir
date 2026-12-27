@@ -207,6 +207,7 @@ impl Refused {
             | GiftChangeRefusal::AlreadyWaiting
             | GiftChangeRefusal::UnknownRecord
             | GiftChangeRefusal::RecordRefused
+            | GiftChangeRefusal::AuthorNotInCatalog
             | GiftChangeRefusal::Items(_) => (t.get(key), ""),
         };
         Self { text, field }

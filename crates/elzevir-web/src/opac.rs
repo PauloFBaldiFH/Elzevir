@@ -27,8 +27,8 @@ use elzevir_app::search::{
     YearRange, file_format,
 };
 use elzevir_app::search_place::{SearchPlace, placed};
-use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::catalog::{BranchId, InstanceId, NoteKind, WorkId};
+use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::ItemPlace;
 use elzevir_domain::patron::PatronId;
@@ -39,11 +39,11 @@ use elzevir_web_templates::{
     ResultsPanel, SearchKeeping, url_encode, with_words,
 };
 
-use crate::opac_rules::Viewer;
 use crate::catalog::family_line;
 use crate::contents_shown::LibraryPagesLookup;
 use crate::facets::{self, FILTER_PARAM};
 use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
+use crate::opac_rules::Viewer;
 use crate::patrons::shown;
 use crate::record_data::{self, Data};
 use crate::{AppState, render};

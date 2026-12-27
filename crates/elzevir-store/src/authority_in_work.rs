@@ -84,11 +84,15 @@ pub(crate) fn name_in_work(
         [] if heading == change.heading => {
             return Err(refused(CatalogRefusal::SameName(heading)));
         }
-        [] => connection
-            .query_row(class.create, params![from, change.heading], |row| {
-                row.get(0)
-            })
-            .map_err(StoreError::from)?,
+        [] => {
+            let subject = matches!(change.authority, LinkedAuthority::Subject(_));
+            crate::cataloging_rules::check_new(tx, subject, &change.heading)?;
+            connection
+                .query_row(class.create, params![from, change.heading], |row| {
+                    row.get(0)
+                })
+                .map_err(StoreError::from)?
+        }
         [other] => *other,
         _ => {
             return Err(refused(CatalogRefusal::SeveralNamed(

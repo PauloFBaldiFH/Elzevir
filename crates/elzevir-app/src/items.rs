@@ -86,6 +86,8 @@ pub enum ItemColumn {
     Row,
     /// Barcode.
     Barcode,
+    /// Inventory number.
+    InventoryNumber,
     /// Home branch.
     HomeBranch,
     /// Holding branch.
@@ -116,6 +118,11 @@ pub enum RowProblem {
     UnknownPolicy,
     /// Another Item, in the catalog or in the batch, has this barcode.
     BarcodeTaken,
+    /// Another Item has this inventory number, and the library gives each to one Item alone
+    /// (docs/specs/catalog/quality-rules.md, item 34).
+    InventoryNumberTaken,
+    /// The number would go to more than one Item of what was sent (item 35 of the same).
+    InventoryNumberShared,
     /// No Item of this Instance has this id.
     UnknownItem,
     /// The Item is of a branch where the account does not work, and the library keeps the
@@ -139,6 +146,7 @@ impl ItemColumn {
         match self {
             Self::Row => "row",
             Self::Barcode => "barcode",
+            Self::InventoryNumber => "inventory_number",
             Self::HomeBranch => "home_branch",
             Self::HoldingBranch => "holding_branch",
             Self::Policy => "policy",
@@ -160,6 +168,8 @@ impl RowProblem {
             Self::NotInBranch => "items-error-not-in-branch",
             Self::UnknownPolicy => "items-error-policy",
             Self::BarcodeTaken => "items-error-barcode-taken",
+            Self::InventoryNumberTaken => "items-error-inventory-number-taken",
+            Self::InventoryNumberShared => "items-error-inventory-number-shared",
             Self::UnknownItem => "items-error-unknown-item",
             Self::OtherBranch => "items-error-other-branch",
             Self::InCourse => "items-error-in-course",

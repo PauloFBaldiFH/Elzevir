@@ -4579,6 +4579,37 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.cataloging.existing_headings_only",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RequireChoosingExistingAuthority"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-existing-headings-only",
+      "search_words": "choice-existing-headings-only-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.cataloging.unique_inventory_number",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["UniqueItemFields"],
+      "koha_defaults": { "UniqueItemFields": "barcode" },
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-cataloging",
+      "question": "choice-unique-inventory-number",
+      "search_words": "choice-unique-inventory-number-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "technical.printing.order_columns",
       "type": "options",
       "options": ["plain", "with_taxes"],

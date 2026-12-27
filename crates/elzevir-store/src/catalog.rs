@@ -83,8 +83,14 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         {
             CatalogOutput::Imported(crate::biblivre::confirm(tx, record, biblivre)?)
         }
-        CatalogCommand::AddRecord(record) => added(tx, record, &[])?,
-        CatalogCommand::AddPart(part) => added(tx, &part.record, &part.hosts)?,
+        CatalogCommand::AddRecord(record) => {
+            crate::cataloging_rules::check_record(tx, None, record)?;
+            added(tx, record, &[])?
+        }
+        CatalogCommand::AddPart(part) => {
+            crate::cataloging_rules::check_record(tx, None, &part.record)?;
+            added(tx, &part.record, &part.hosts)?
+        }
         CatalogCommand::ImportRecord(import) => {
             CatalogOutput::Imported(crate::matching::import_record(tx, import)?)
         }
@@ -100,7 +106,10 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         }
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
         CatalogCommand::AddInstance(new) => add_instance_of_work(tx, new)?,
-        CatalogCommand::AddWork(record) => work_alone(connection, record)?,
+        CatalogCommand::AddWork(record) => {
+            crate::cataloging_rules::check_record(tx, None, record)?;
+            work_alone(connection, record)?
+        }
         CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
@@ -204,6 +213,7 @@ pub(crate) fn add_record_for(
     tx: &WriteTx<'_>,
     record: &NewRecord,
 ) -> Result<InstanceId, CommandFailed<WriteRefusal>> {
+    crate::cataloging_rules::check_record(tx, None, record)?;
     let (work, instance, _) = add_record_parts(tx.connection(), record)?;
     reindex(tx, instance)?;
     mark_touched(

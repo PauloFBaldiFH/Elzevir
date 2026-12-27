@@ -15,8 +15,8 @@ use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{CardDialog, CardView};
 use serde::Deserialize;
 
-use crate::opac_rules::Viewer;
 use crate::AppState;
+use crate::opac_rules::Viewer;
 use crate::staff::current_session;
 
 /// `?format=`.

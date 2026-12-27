@@ -728,3 +728,73 @@ fn the_values_kept_from_the_form_start_the_next_records() {
     ));
     assert!(has_status(&cataloger.get(DEFAULTS), 403));
 }
+
+const CHOICES: &str = "/equipe/admin/escolhas";
+
+/// The version of the choices of the technical services that the page of choices sends with
+/// `choice`.
+fn choice_version(page: &str, choice: &str) -> String {
+    let (_, form) = page
+        .split_once(&format!("name=\"choice\" value=\"{choice}\""))
+        .unwrap_or_else(|| panic!("{choice}: {page}"));
+    let (_, rest) = form
+        .split_once("name=\"row_version\" value=\"")
+        .unwrap_or_else(|| panic!("{form}"));
+    rest.split('"').next().unwrap().to_owned()
+}
+
+/// What the library asks of who catalogs, from its choice to the answer of the form
+/// (quality-rules.md, items 34 to 39).
+#[test]
+fn who_catalogs_is_told_to_choose_an_authority_and_a_free_number() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let chief = Desk::new(address);
+    let (session, csrf) = sign_in(address, "catalogo", PASSWORD);
+    let cataloger = Desk {
+        address,
+        session,
+        csrf,
+    };
+    let suggestions = "/equipe/acervo/sugestoes/agentes?q=Souza&kind=person";
+    assert!(cataloger.get(suggestions).contains("\"create\":true"));
+
+    let headers = format!(
+        "{}Content-Type: application/x-www-form-urlencoded\r\n",
+        chief.session
+    );
+    for choice in [
+        "technical.cataloging.existing_headings_only",
+        "technical.cataloging.unique_inventory_number",
+    ] {
+        let version = choice_version(&chief.get(CHOICES), choice);
+        let body = format!(
+            "csrf={}&choice={choice}&row_version={version}&action=save&value=yes",
+            chief.csrf
+        );
+        let saved = request(address, "POST", CHOICES, &headers, &body);
+        assert!(has_status(&saved, 303), "{choice}: {saved}");
+    }
+    let page = chief.get(CHOICES);
+    assert!(page.contains("<h2>Cataloging</h2>"), "{page}");
+
+    // The list offers no new authority, and the form's answer names each heading and row.
+    assert!(!cataloger.get(suggestions).contains("\"create\":true"));
+    let family = r#"{"work": [{"Title": "Mar alto"},
+        {"Contributions": [{"kind": "person", "heading": "Souza, Rui", "role": null, "primary": true}]},
+        {"Subjects": [{"kind": "topic", "heading": "Barcos", "thesaurus": null}]}],
+        "instance": []}"#;
+    let refused = cataloger.send(NEW, family);
+    assert!(has_status(&refused, 422), "{refused}");
+    for told in [
+        r#""field":"contributions""#,
+        r#""field":"subjects""#,
+        r#""row":0"#,
+        "“Souza, Rui” is not an authority of the catalog",
+        "“Barcos” is not an authority of the catalog",
+        "Choose it from the suggestions",
+    ] {
+        assert!(refused.contains(told), "{told}: {refused}");
+    }
+}

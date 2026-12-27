@@ -2975,9 +2975,8 @@
       "nota": "`circulation.cash.require_cash_session` of data/elzevir/policy-choices.json, in the group \"Cash register\" (docs/specs/circulation/cash-register.md, item 34), set under Administration > Policy choices while the module is on; the switch saves the value Koha had."
     },
     "RequireChoosingExistingAuthority": {
-      "destino": "planejada",
-      "item": "W3-15",
-      "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.existing_headings_only` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/quality-rules.md, items 37 to 40), set under Administration > Policy choices; the switch saves the value Koha had. Who manages the catalog policies still creates authorities, and a heading approved from an authority source enters."
     },
     "RequirePaymentType": {
       "destino": "escolha",
@@ -3615,9 +3614,8 @@
       "nota": "A new record takes the language and the place of the previous one, marked as inherited until confirmed (record-creation.md, item 17). A fixed default would fill in, unseen, a language nobody checked."
     },
     "UniqueItemFields": {
-      "destino": "planejada",
-      "item": "W3-15",
-      "nota": "The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.unique_inventory_number` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/quality-rules.md, items 34 to 36). The barcode is unique for every library, in the database. The switch turns the choice on when Koha's list names `stocknumber`; no other field of an Item identifies it."
     },
     "UnseenRenewals": {
       "destino": "fora-v1",

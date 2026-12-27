@@ -2306,6 +2306,27 @@ const PRINTING_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// Migration 475: adds what the library asks of who catalogs
+/// (docs/specs/operations/policy-choices.md, item 144), empty at first.
+pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[
+            (
+                "unique_inventory_number",
+                "ALTER TABLE technical_settings ADD COLUMN unique_inventory_number INTEGER
+                   CHECK (unique_inventory_number IN (0, 1))",
+            ),
+            (
+                "existing_headings_only",
+                "ALTER TABLE technical_settings ADD COLUMN existing_headings_only INTEGER
+                   CHECK (existing_headings_only IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// Migration 461: adds the columns of the choices about the printed order that are missing.
 pub(crate) fn add_printing_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "technical_settings", &PRINTING_COLUMNS)

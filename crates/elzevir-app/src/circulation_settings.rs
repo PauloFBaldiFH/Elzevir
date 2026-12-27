@@ -980,6 +980,15 @@ pub enum Impact {
         /// How many.
         baskets: u64,
     },
+    /// Items that already have the inventory number of another one, which stay so
+    /// (docs/specs/catalog/quality-rules.md, item 36).
+    SharedInventoryNumbers {
+        /// The Items that share their inventory number with another one.
+        items: u64,
+    },
+    /// Who and what still brings new authorities in (docs/specs/catalog/quality-rules.md,
+    /// item 38).
+    NewHeadings,
     /// Routing lists that staff and patrons would no longer see, kept as they are
     /// (docs/specs/serials/routing-lists.md, item 7).
     RoutingListsHidden {
@@ -1214,6 +1223,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OrdersReplyTo => written(policies.technical.orders_reply_to()),
         ChoiceKey::OrderColumns => named_by(policies.technical.order_columns(), OrderColumns::name),
         ChoiceKey::OrderText => written(policies.technical.order_text()),
+        ChoiceKey::UniqueInventoryNumber => boolean(policies.technical.unique_inventory_number()),
+        ChoiceKey::ExistingHeadingsOnly => boolean(policies.technical.existing_headings_only()),
         ChoiceKey::CarryNotes => boolean(policies.technical.carry_notes()),
         ChoiceKey::PreviousIssueLoanable => boolean(policies.technical.previous_issue_loanable()),
         ChoiceKey::RenewalAddsSuggestion => boolean(policies.technical.renewal_adds_suggestion()),

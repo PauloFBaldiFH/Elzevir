@@ -1419,12 +1419,27 @@ pub enum CatalogOutput {
     },
 }
 
+/// A heading that would create an authority.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewHeading {
+    /// Whether it is a subject's; a contributor's otherwise.
+    pub subject: bool,
+    /// Its place among the contributors or the subjects sent, from 0.
+    pub row: usize,
+    /// The heading, as typed.
+    pub heading: String,
+}
+
 /// Why a catalog command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CatalogRefusal {
     /// The identifier needs another review before it can change.
     #[error("identifier review conflict")]
     IdentifierConflict,
+    /// Headings of no authority, where the library has who catalogs choose one it has
+    /// (docs/specs/catalog/quality-rules.md, item 37).
+    #[error("{} headings are not in the catalog", .0.len())]
+    HeadingsNotInCatalog(Vec<NewHeading>),
     /// Host entries that cannot be stored, all of them (docs/specs/catalog/
     /// parts-and-host.md, item 4).
     #[error("{} host entries were refused", .0.len())]

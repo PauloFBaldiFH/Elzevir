@@ -228,7 +228,15 @@ async fn form(
     let Some(session) = current_patron(&state, &headers) else {
         return sign_in_then(&address(&asked));
     };
-    match read(&state, session.identity.id, viewer(&state, &headers), asks, asked).await {
+    match read(
+        &state,
+        session.identity.id,
+        viewer(&state, &headers),
+        asks,
+        asked,
+    )
+    .await
+    {
         Ok((titles, pickups)) => {
             let titles = titles.into_iter().map(|title| shown(title, None)).collect();
             page(
@@ -304,7 +312,15 @@ async fn place(
     let Some((from, until)) = typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
-    let (titles, mut pickups) = match read(&state, session.identity.id, viewer(&state, &headers), asks, asked).await {
+    let (titles, mut pickups) = match read(
+        &state,
+        session.identity.id,
+        viewer(&state, &headers),
+        asks,
+        asked,
+    )
+    .await
+    {
         Ok(read) => read,
         Err(status) => return status.into_response(),
     };

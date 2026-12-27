@@ -1915,6 +1915,16 @@ choice-order-columns-plain = Título, ISBN, exemplares, preço e total
 choice-order-columns-with_taxes = Essas, mais o desconto, a alíquota de imposto e o total sem imposto
 choice-order-text = Que texto da biblioteca o pedido impresso traz acima dos títulos? Vazio não imprime nenhum.
 choice-order-text-search = imprimir, pedido, PDF, cesta, fornecedor, texto, legal, aviso, 1PageOrderPDFText
+choice-group-cataloging = Catalogação
+choice-existing-headings-only = Quem cataloga só escolhe autoridades que o catálogo já tem?
+choice-existing-headings-only-search = autoridade, nome, assunto, contribuição, vocabulário, criar, escolher, RequireChoosingExistingAuthority
+choice-unique-inventory-number = Cada número de tombo pertence a um exemplar só?
+choice-unique-inventory-number-search = tombo, número de tombo, patrimônio, exemplar, único, repetido, duplicado, UniqueItemFields
+choice-preview-inventory-numbers = { $items ->
+    [0] Hoje não há dois exemplares com o mesmo número de tombo.
+   *[other] { $items } exemplares dividem hoje o número de tombo com outro. Eles ficam como estão; o número é recusado quando alguém o der a mais um exemplar.
+}
+choice-preview-new-headings = Quem muda as políticas do catálogo continua criando autoridades, e uma autoridade aprovada de uma fonte externa continua entrando. Registros importados trazem as suas.
 choice-group-purchase-suggestions = Sugestões de compra
 choice-group-interlibrary = Livros de outras bibliotecas
 choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?
@@ -11464,6 +11474,10 @@ record-batch-left-itself = { $count ->
     [one] { $count } fica de fora: a obra ficaria ligada a ela mesma
    *[other] { $count } ficam de fora: a obra ficaria ligada a ela mesma
 }
+record-batch-left-heading-not-in-catalog = { $count ->
+    [one] { $count } fica de fora: o valor não é uma autoridade do catálogo, e a biblioteca escolheu que quem cataloga use só as que já existem
+   *[other] { $count } ficam de fora: o valor não é uma autoridade do catálogo, e a biblioteca escolheu que quem cataloga use só as que já existem
+}
 record-batch-do = { $count ->
     [one] Mudar { $count } registro
    *[other] Mudar { $count } registros
@@ -12098,6 +12112,7 @@ staff-relation-continuation-of = continuação de
 staff-relation-work = Obra { $id }
 edit-error-title-empty = O título não pode ficar vazio.
 edit-error-title-order = O título mudou e não há palavra nesse ponto. Escolha a palavra de novo depois de salvar o título.
+edit-error-heading-not-in-catalog = “{ $heading }” não é uma autoridade do catálogo, e a biblioteca escolheu que quem cataloga use só as que já existem. Escolha nas sugestões ou peça a quem muda as políticas do catálogo que crie a autoridade.
 edit-error-heading-empty = O nome autorizado não pode ficar vazio.
 edit-error-search-terms = Escreva no máximo 50 termos, cada um com até 200 caracteres. Tire ou encurte alguns.
 edit-error-search-term-name = “{ $term }” já é um nome desta autoridade ({ $name }), e a busca já a encontra por ele. Tire-o da lista.
@@ -12573,6 +12588,8 @@ items-error-branch = Nenhuma unidade tem esse ID.
 items-error-not-in-branch = Essa localização ou coleção não existe na unidade de origem.
 items-error-policy = Nenhuma política de circulação tem esse ID.
 items-error-barcode-taken = Outro exemplar já tem esse código de barras.
+items-error-inventory-number-taken = Outro exemplar tem este número de tombo, e a biblioteca dá cada número a um exemplar só. Digite outro ou deixe vazio.
+items-error-inventory-number-shared = Este número de tombo está em mais de uma linha, e a biblioteca dá cada número a um exemplar só. Deixe-o em uma delas.
 items-error-unknown-item = Este exemplar não pertence a esta edição.
 items-error-no-barcode-prefix = A unidade desta linha não tem prefixo de código de barras, que os códigos automáticos usam. Digite um código ou dê um prefixo à unidade em Unidades e políticas.
 items-error-no-automatic-barcode = Não sobra código de barras automático para esta linha. Digite um código.
@@ -14924,6 +14941,7 @@ assistant-edit-saved = O registro foi mudado.
 assistant-edit-undo = Desfazer esta mudança…
 assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
 assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
+assistant-edit-new-heading = Isto criaria uma autoridade, e a biblioteca escolheu que quem cataloga use só as que já existem. Escolha uma autoridade do catálogo ou peça a quem muda as políticas do catálogo que crie a autoridade.
 assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
 assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
 assistant-name-title = Correção de um nome:
@@ -18626,6 +18644,7 @@ order-line-error-fund-not-yours = Você não pode encomendar deste fundo.
 order-line-error-fund-closed = O orçamento deste fundo não está ativo ou está bloqueado, então não aceita encomendas novas.
 order-line-error-unknown-currency = Esta moeda não é oferecida. Escolha outra.
 order-line-error-record-refused = O catálogo recusou este registro. Confira os campos e tente de novo.
+order-line-error-author-not-in-catalog = Este autor não é uma autoridade do catálogo, e a biblioteca escolheu que quem cataloga use só as que já existem. Escreva o nome como está no catálogo, deixe vazio ou peça a quem muda as políticas do catálogo que crie a autoridade.
 order-line-error-unknown-suggestion = Esta sugestão não existe mais.
 order-line-error-suggestion-not-accepted = Esta sugestão não está mais aceita, então não se faz linha para ela.
 order-line-error-unknown-subscription = Esta assinatura não existe mais.

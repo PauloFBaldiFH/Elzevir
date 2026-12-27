@@ -1,3 +1,6 @@
+-- Undo migration 475 (what the library asks of who catalogs).
+ALTER TABLE technical_settings DROP COLUMN existing_headings_only;
+ALTER TABLE technical_settings DROP COLUMN unique_inventory_number;
 -- Undo migration 474 (what the OPAC leaves out): its columns go with
 -- `opac_account_settings`, below.
 -- Undo migration 473 (the parts of an Item).

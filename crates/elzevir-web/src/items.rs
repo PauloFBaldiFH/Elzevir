@@ -1311,6 +1311,8 @@ mod tests {
             RowProblem::UnknownPolicy,
             RowProblem::NotInBranch,
             RowProblem::BarcodeTaken,
+            RowProblem::InventoryNumberTaken,
+            RowProblem::InventoryNumberShared,
             RowProblem::UnknownItem,
             RowProblem::InCourse,
         ] {

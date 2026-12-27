@@ -1723,6 +1723,17 @@
     have no key in the file, and the switch from Koha saves them. Their
     effect is in [OPAC visibility](../catalog/opac-visibility.md), items 30
     to 32.
+144. **What the library asks of who catalogs, in the group "Cataloging"**
+    (evolution roadmap item `W3-15`). Migration 475 adds two choices to
+    `technical_settings`, empty at first, changed with the permission
+    `catalog_policy`: `technical.cataloging.unique_inventory_number` (Koha:
+    `UniqueItemFields`, off) and `technical.cataloging.existing_headings_only`
+    (Koha: `RequireChoosingExistingAuthority`, off). They have no key in the
+    file. The switch from Koha saves them: the first is on when Koha's list
+    names `stocknumber`, and the other columns of the list have no equivalent.
+    Koha installs that list with `barcode`, which is unique here in every
+    library, so `koha_defaults` records it. Their effect is in
+    [quality rules](../catalog/quality-rules.md), items 34 to 40.
 
 ## 2. Koha origins
 

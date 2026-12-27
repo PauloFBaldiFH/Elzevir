@@ -192,6 +192,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OrdersReplyTo => "orders_reply_to",
         ChoiceKey::OrderColumns => "order_columns",
         ChoiceKey::OrderText => "order_text",
+        ChoiceKey::UniqueInventoryNumber => "unique_inventory_number",
+        ChoiceKey::ExistingHeadingsOnly => "existing_headings_only",
         ChoiceKey::CarryNotes => "carry_notes",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",
@@ -392,7 +394,10 @@ pub(crate) fn write(
     );
     let stored = stored(choice, value);
     let written = connection.execute(&sql, params![stored, row_version])? == 1;
-    if written && choice.0 == ChoiceKey::HiddenRecordsNetworks && stored != rusqlite::types::Value::Null {
+    if written
+        && choice.0 == ChoiceKey::HiddenRecordsNetworks
+        && stored != rusqlite::types::Value::Null
+    {
         crate::opac_rules::flagged_again(connection)?;
     }
     Ok(written)
@@ -793,6 +798,13 @@ impl ElzevirStore {
                 Ok(Some(Impact::BasketsWithoutMoment {
                     baskets: baskets.unsigned_abs(),
                 }))
+            }
+            (ChoiceKey::UniqueInventoryNumber, ChoiceValue::Boolean(true)) => {
+                crate::cataloging_rules::shared_numbers(connection)
+                    .map(|items| Some(Impact::SharedInventoryNumbers { items }))
+            }
+            (ChoiceKey::ExistingHeadingsOnly, ChoiceValue::Boolean(true)) => {
+                Ok(Some(Impact::NewHeadings))
             }
             (ChoiceKey::RoutingLists, ChoiceValue::Boolean(false)) => {
                 let lists: i64 =

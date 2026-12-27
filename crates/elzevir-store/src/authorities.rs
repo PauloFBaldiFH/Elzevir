@@ -397,7 +397,9 @@ pub(crate) fn link_authority(
                 "SELECT coalesce(max(position) + 1, 0) FROM contributions WHERE work_id = ?1",
                 work.0,
             )?;
-            link_contributions_at(connection, work.0, next, &[contribution])?;
+            let contributions = [contribution];
+            crate::cataloging_rules::check(tx, Some(work.0), &contributions, &[])?;
+            link_contributions_at(connection, work.0, next, &contributions)?;
         }
         AuthorityRole::Subject {
             kind,
@@ -431,7 +433,9 @@ pub(crate) fn link_authority(
                 "SELECT coalesce(max(position) + 1, 0) FROM work_subjects WHERE work_id = ?1",
                 work.0,
             )?;
-            link_subjects_at(connection, work.0, next, &[subject])?;
+            let subjects = [subject];
+            crate::cataloging_rules::check(tx, Some(work.0), &[], &subjects)?;
+            link_subjects_at(connection, work.0, next, &subjects)?;
         }
         AuthorityRole::PublicationPlace { instance, heading } => {
             return publication_place(tx, link.work, *instance, heading);

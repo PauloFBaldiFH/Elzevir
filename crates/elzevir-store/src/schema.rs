@@ -1800,6 +1800,9 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/opac-visibility.md, items 30 and 31); the columns are added by
     // `circulation_columns::add_hidden_from_public_columns`.
     "",
+    // 475: what the library asks of who catalogs (docs/specs/catalog/quality-rules.md, items
+    // 34 to 40); the columns are added by `circulation_columns::add_cataloging_choice_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2144,6 +2147,8 @@ const REGISTRATION_MAILS_VERSION: i64 = 472;
 const ITEM_PARTS_VERSION: i64 = 473;
 /// The migration of the notes and the records the public does not see.
 const HIDDEN_FROM_PUBLIC_VERSION: i64 = 474;
+/// The migration of what the library asks of who catalogs.
+const CATALOGING_CHOICES_VERSION: i64 = 475;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2875,6 +2880,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
+        }
+        CATALOGING_CHOICES_VERSION => {
+            crate::circulation_columns::add_cataloging_choice_columns(connection)?;
         }
         _ => {}
     }

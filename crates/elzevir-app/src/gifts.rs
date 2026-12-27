@@ -280,6 +280,10 @@ pub enum GiftChangeRefusal {
     /// The catalog refused the new record.
     #[error("the record was refused")]
     RecordRefused,
+    /// The author typed is no authority of the catalog, where the library has who catalogs
+    /// choose one (docs/specs/catalog/quality-rules.md, item 37).
+    #[error("the author is not an authority of the catalog")]
+    AuthorNotInCatalog,
     /// A rule of the Items.
     #[error("the items were refused")]
     Items(ItemsRefusal),
@@ -308,6 +312,7 @@ impl GiftChangeRefusal {
             Self::HasItems { .. } => "gift-error-has-items",
             Self::UnknownRecord => "gift-error-record-gone",
             Self::RecordRefused => "order-line-error-record-refused",
+            Self::AuthorNotInCatalog => "order-line-error-author-not-in-catalog",
             Self::Items(refusal) => refusal.message_key(),
         }
     }

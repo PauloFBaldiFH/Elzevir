@@ -326,6 +326,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::RoutingListsHidden { lists } => {
             return t.get_numbers("choice-preview-routing-lists", &[("lists", lists)]);
         }
+        Impact::SharedInventoryNumbers { items } => {
+            return t.get_numbers("choice-preview-inventory-numbers", &[("items", items)]);
+        }
+        Impact::NewHeadings => return t.get("choice-preview-new-headings"),
         Impact::FundsInUse { funds } => {
             return t.get_numbers("choice-preview-funds", &[("funds", funds)]);
         }
@@ -564,6 +568,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OrderText => rows.technical.order_text.is_some(),
         ChoiceKey::CarryNotes => rows.technical.carry_notes.is_some(),
         ChoiceKey::PreviousIssueLoanable => rows.technical.previous_issue_loanable.is_some(),
+        ChoiceKey::UniqueInventoryNumber => rows.technical.unique_inventory_number.is_some(),
+        ChoiceKey::ExistingHeadingsOnly => rows.technical.existing_headings_only.is_some(),
         ChoiceKey::RenewalAddsSuggestion => rows.technical.renewal_adds_suggestion.is_some(),
         ChoiceKey::RoutingLists => rows.technical.routing_lists.is_some(),
         ChoiceKey::RoutingAddsHolds => rows.technical.routing_adds_holds.is_some(),

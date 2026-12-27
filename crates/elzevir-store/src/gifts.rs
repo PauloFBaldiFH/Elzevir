@@ -2,6 +2,7 @@
 //! The entries without a purchase on SQLite (docs/specs/acquisitions/gifts.md, items 17
 //! to 26).
 
+use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::donors::{DonorId, DonorName};
 use elzevir_app::entity_image::SourceImage;
@@ -385,6 +386,9 @@ fn accept(
         }
         AcceptedAs::New(record) => {
             crate::catalog::add_record_for(tx, record).map_err(|failure| match failure {
+                CommandFailed::Rejected(WriteRefusal::Catalog(
+                    CatalogRefusal::HeadingsNotInCatalog(_),
+                )) => refused(GiftChangeRefusal::AuthorNotInCatalog),
                 CommandFailed::Rejected(_) => refused(GiftChangeRefusal::RecordRefused),
                 failure => failure,
             })?

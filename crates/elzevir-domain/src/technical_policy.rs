@@ -77,6 +77,11 @@ pub struct TechnicalRow {
     pub order_columns: Option<OrderColumns>,
     /// `technical.printing.order_text` (Koha: `1PageOrderPDFText`).
     pub order_text: Option<String>,
+    /// `technical.cataloging.unique_inventory_number` (Koha: `UniqueItemFields`).
+    pub unique_inventory_number: Option<bool>,
+    /// `technical.cataloging.existing_headings_only` (Koha:
+    /// `RequireChoosingExistingAuthority`).
+    pub existing_headings_only: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -100,6 +105,8 @@ impl TechnicalRow {
         claims_reply_to: None,
         order_columns: None,
         order_text: None,
+        unique_inventory_number: None,
+        existing_headings_only: None,
         row_version: 0,
     };
 
@@ -187,12 +194,18 @@ pub struct TechnicalPolicy {
     claims_reply_to: Resolved<String>,
     order_columns: Resolved<OrderColumns>,
     order_text: Resolved<String>,
+    unique_inventory_number: Resolved<bool>,
+    existing_headings_only: Resolved<bool>,
 }
 
 impl TechnicalPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
     pub fn resolve(file: &TechnicalFile, row: &TechnicalRow) -> Self {
+        let off = Resolved {
+            value: false,
+            source: Source::KohaDefault,
+        };
         Self {
             create_items: saved_or_file(
                 row.saved(row.create_items),
@@ -288,6 +301,8 @@ impl TechnicalPolicy {
                     source: Source::KohaDefault,
                 },
             },
+            unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
+            existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
         }
     }
 
@@ -415,6 +430,20 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn order_text(&self) -> &Resolved<String> {
         &self.order_text
+    }
+
+    /// Whether no two Items have the same inventory number (Koha: `UniqueItemFields`;
+    /// docs/specs/catalog/quality-rules.md, item 34).
+    #[must_use]
+    pub const fn unique_inventory_number(&self) -> Resolved<bool> {
+        self.unique_inventory_number
+    }
+
+    /// Whether who catalogs only chooses headings the catalog has (Koha:
+    /// `RequireChoosingExistingAuthority`; docs/specs/catalog/quality-rules.md, item 37).
+    #[must_use]
+    pub const fn existing_headings_only(&self) -> Resolved<bool> {
+        self.existing_headings_only
     }
 }
 
