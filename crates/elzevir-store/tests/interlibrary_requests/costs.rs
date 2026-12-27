@@ -42,7 +42,7 @@ impl Library {
         })
     }
 
-    fn count(&self, table: &str) -> i64 {
+    fn rows(&self, table: &str) -> i64 {
         rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
             .unwrap()
             .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
@@ -111,7 +111,7 @@ fn the_terms_of_the_kind_are_accepted_as_they_are_now_and_kept_once() {
         asked(library.with_terms(ana, copy, accepts("The law", "Perhaps"))),
         ("The law".to_owned(), 2)
     );
-    assert_eq!(library.count("interlibrary_requests"), 0);
+    assert_eq!(library.rows("interlibrary_requests"), 0);
     // What else is wrong is said first.
     assert!(matches!(
         library.create(ana, loan, details(" ", library.central)),
@@ -127,7 +127,7 @@ fn the_terms_of_the_kind_are_accepted_as_they_are_now_and_kept_once() {
     let third = library
         .with_terms(ana, copy, accepts("The law", "Ask me"))
         .unwrap();
-    assert_eq!(library.count("interlibrary_terms"), 2);
+    assert_eq!(library.rows("interlibrary_terms"), 2);
     let kept = |text: &str, answer: &str| {
         Some(TermsKept {
             on: TODAY,
@@ -233,7 +233,7 @@ fn a_charge_is_tied_to_the_request_of_its_patron_alone() {
         library.charge((library.ana, Some(request)), 0, 4),
         Err(ManualEntryRefusal::NotPositive)
     );
-    assert_eq!(library.count("account_lines"), 0);
+    assert_eq!(library.rows("account_lines"), 0);
 
     library
         .charge((library.ana, Some(request)), 500, 5)
@@ -280,18 +280,18 @@ fn forgetting_the_patron_unties_the_charges_and_the_log() {
     let read = library.read(request);
     assert_eq!(read.row.asker, AskerSeen::Forgotten);
     assert!(read.charges.is_empty());
-    assert_eq!(library.count("interlibrary_charges"), 0);
-    assert_eq!(library.count("account_lines"), 1);
+    assert_eq!(library.rows("interlibrary_charges"), 0);
+    assert_eq!(library.rows("account_lines"), 1);
     // No line of the log says of which request the charge was.
     assert_eq!(
-        library.count(
+        library.rows(
             "audit_log WHERE kind = 'circ.charge_request'
              AND json_extract(command, '$.Circulation.ChargeRequest.request') IS NOT NULL"
         ),
         0
     );
     assert_eq!(
-        library.count(&format!(
+        library.rows(&format!(
             "audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
              WHERE l.kind = 'circ.charge_request' AND e.entity_kind = {}",
             AuditEntity::InterlibraryRequest.number()
