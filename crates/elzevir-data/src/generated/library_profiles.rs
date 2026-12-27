@@ -4,7 +4,7 @@
 //! The profiles a library can start from.
 
 use crate::RuleKind;
-use crate::library_profile::ProfileInfo;
+use crate::library_profile::{ProfileInfo, StarterCategory, StarterGuarantors, StarterStaff};
 use crate::policy_choice::ChoiceKey;
 
 /// The rules of a new library whose kind was not given, for any branch, category and policy.
@@ -18,6 +18,20 @@ pub const STARTING_RULES: &[(RuleKind, &str)] = &[
     (RuleKind::Renewalsallowed, "3"),
     (RuleKind::Reservesallowed, "5"),
 ];
+
+/// The staff profiles a library with several branches is offered besides.
+pub const NETWORK_STAFF: &[StarterStaff] = &[StarterStaff {
+    key: "network",
+    permissions: Some(&[
+        "staff_interface",
+        "see_patrons",
+        "see_other_branch_patrons",
+        "circulation_policy",
+        "notices_policy",
+        "staff_accounts",
+        "run_reports",
+    ]),
+}];
 
 /// A profile of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,93 +59,349 @@ impl LibraryProfile {
     #[must_use]
     pub const fn info(self) -> &'static ProfileInfo {
         match self {
-            Self::Public => &ProfileInfo {
-                key: "public",
-                checked: false,
-                rules: &[
-                    (RuleKind::Finedays, "1"),
-                    (RuleKind::HoldsPerRecord, "1"),
-                    (RuleKind::Issuelength, "14"),
-                    (RuleKind::Lengthunit, "days"),
-                    (RuleKind::Maxissueqty, "5"),
-                    (RuleKind::Onshelfholds, "1"),
-                    (RuleKind::Renewalperiod, "14"),
-                    (RuleKind::Renewalsallowed, "3"),
-                    (RuleKind::Reservesallowed, "5"),
-                ],
-                choices: &[
-                    (ChoiceKey::AllowTooManyOverride, "1"),
-                    (ChoiceKey::OverduesBlockRenewing, "block"),
-                    (ChoiceKey::ReturnBeforeExpiry, "0"),
-                    (ChoiceKey::SelfRegistration, "1"),
-                    (ChoiceKey::SelfRegistrationVerify, "1"),
-                ],
-            },
-            Self::School => &ProfileInfo {
-                key: "school",
-                checked: false,
-                rules: &[
-                    (RuleKind::Finedays, "1"),
-                    (RuleKind::HoldsPerRecord, "1"),
-                    (RuleKind::Issuelength, "14"),
-                    (RuleKind::Lengthunit, "days"),
-                    (RuleKind::Maxissueqty, "3"),
-                    (RuleKind::Onshelfholds, "1"),
-                    (RuleKind::Renewalperiod, "14"),
-                    (RuleKind::Renewalsallowed, "3"),
-                    (RuleKind::Reservesallowed, "3"),
-                ],
-                choices: &[
-                    (ChoiceKey::AllowTooManyOverride, "0"),
-                    (ChoiceKey::OverduesBlockRenewing, "block"),
-                    (ChoiceKey::ReturnBeforeExpiry, "1"),
-                    (ChoiceKey::SelfRegistration, "0"),
-                    (ChoiceKey::SelfRegistrationVerify, "0"),
-                ],
-            },
-            Self::University => &ProfileInfo {
-                key: "university",
-                checked: false,
-                rules: &[
-                    (RuleKind::Finedays, "1"),
-                    (RuleKind::HoldsPerRecord, "1"),
-                    (RuleKind::Issuelength, "14"),
-                    (RuleKind::Lengthunit, "days"),
-                    (RuleKind::Maxissueqty, "5"),
-                    (RuleKind::Onshelfholds, "1"),
-                    (RuleKind::Renewalperiod, "14"),
-                    (RuleKind::Renewalsallowed, "3"),
-                    (RuleKind::Reservesallowed, "5"),
-                ],
-                choices: &[
-                    (ChoiceKey::AllowTooManyOverride, "1"),
-                    (ChoiceKey::OverduesBlockRenewing, "block"),
-                    (ChoiceKey::ReturnBeforeExpiry, "1"),
-                    (ChoiceKey::SelfRegistration, "0"),
-                    (ChoiceKey::SelfRegistrationVerify, "0"),
-                ],
-            },
-            Self::Specialized => &ProfileInfo {
-                key: "specialized",
-                checked: false,
-                rules: &[
-                    (RuleKind::HoldsPerRecord, "1"),
-                    (RuleKind::Issuelength, "14"),
-                    (RuleKind::Lengthunit, "days"),
-                    (RuleKind::Maxissueqty, "5"),
-                    (RuleKind::Onshelfholds, "1"),
-                    (RuleKind::Renewalperiod, "14"),
-                    (RuleKind::Renewalsallowed, "3"),
-                    (RuleKind::Reservesallowed, "5"),
-                ],
-                choices: &[
-                    (ChoiceKey::AllowTooManyOverride, "1"),
-                    (ChoiceKey::OverduesBlockRenewing, "allow"),
-                    (ChoiceKey::ReturnBeforeExpiry, "0"),
-                    (ChoiceKey::SelfRegistration, "0"),
-                    (ChoiceKey::SelfRegistrationVerify, "0"),
-                ],
-            },
+            Self::Public => &PUBLIC,
+            Self::School => &SCHOOL,
+            Self::University => &UNIVERSITY,
+            Self::Specialized => &SPECIALIZED,
         }
     }
 }
+
+/// The profile `public`.
+const PUBLIC: ProfileInfo = ProfileInfo {
+    key: "public",
+    checked: false,
+    rules: &[
+        (RuleKind::Finedays, "1"),
+        (RuleKind::HoldsPerRecord, "1"),
+        (RuleKind::Issuelength, "14"),
+        (RuleKind::Lengthunit, "days"),
+        (RuleKind::Maxissueqty, "5"),
+        (RuleKind::Onshelfholds, "1"),
+        (RuleKind::Renewalperiod, "14"),
+        (RuleKind::Renewalsallowed, "3"),
+        (RuleKind::Reservesallowed, "5"),
+    ],
+    choices: &[
+        (ChoiceKey::AllowTooManyOverride, "1"),
+        (ChoiceKey::OverduesBlockRenewing, "block"),
+        (ChoiceKey::ReturnBeforeExpiry, "0"),
+        (ChoiceKey::SelfRegistration, "1"),
+        (ChoiceKey::SelfRegistrationVerify, "1"),
+    ],
+    staff: &[
+        StarterStaff {
+            key: "librarian",
+            permissions: None,
+        },
+        StarterStaff {
+            key: "desk",
+            permissions: Some(&[
+                "staff_interface",
+                "operate_desk",
+                "holds",
+                "see_patrons",
+                "edit_patrons",
+                "receive_payments",
+                "issue_discharges",
+            ]),
+        },
+        StarterStaff {
+            key: "processing",
+            permissions: Some(&[
+                "staff_interface",
+                "cataloguing",
+                "labels_and_cards",
+                "delete_items",
+                "delete_records",
+                "merge_records",
+            ]),
+        },
+        StarterStaff {
+            key: "volunteer",
+            permissions: Some(&["staff_interface"]),
+        },
+    ],
+    categories: &[
+        StarterCategory {
+            key: "adult",
+            months: 24,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: true,
+        },
+        StarterCategory {
+            key: "child",
+            months: 24,
+            guarantors: StarterGuarantors::Allowed,
+            may_guarantee: false,
+        },
+    ],
+};
+
+/// The profile `school`.
+const SCHOOL: ProfileInfo = ProfileInfo {
+    key: "school",
+    checked: false,
+    rules: &[
+        (RuleKind::Finedays, "1"),
+        (RuleKind::HoldsPerRecord, "1"),
+        (RuleKind::Issuelength, "14"),
+        (RuleKind::Lengthunit, "days"),
+        (RuleKind::Maxissueqty, "3"),
+        (RuleKind::Onshelfholds, "1"),
+        (RuleKind::Renewalperiod, "14"),
+        (RuleKind::Renewalsallowed, "3"),
+        (RuleKind::Reservesallowed, "3"),
+    ],
+    choices: &[
+        (ChoiceKey::AllowTooManyOverride, "0"),
+        (ChoiceKey::OverduesBlockRenewing, "block"),
+        (ChoiceKey::ReturnBeforeExpiry, "1"),
+        (ChoiceKey::SelfRegistration, "0"),
+        (ChoiceKey::SelfRegistrationVerify, "0"),
+    ],
+    staff: &[
+        StarterStaff {
+            key: "librarian",
+            permissions: None,
+        },
+        StarterStaff {
+            key: "assistant",
+            permissions: Some(&["staff_interface", "operate_desk", "holds", "see_patrons"]),
+        },
+    ],
+    categories: &[
+        StarterCategory {
+            key: "student",
+            months: 12,
+            guarantors: StarterGuarantors::Allowed,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "teacher",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "staff",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "guardian",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: true,
+        },
+    ],
+};
+
+/// The profile `university`.
+const UNIVERSITY: ProfileInfo = ProfileInfo {
+    key: "university",
+    checked: false,
+    rules: &[
+        (RuleKind::Finedays, "1"),
+        (RuleKind::HoldsPerRecord, "1"),
+        (RuleKind::Issuelength, "14"),
+        (RuleKind::Lengthunit, "days"),
+        (RuleKind::Maxissueqty, "5"),
+        (RuleKind::Onshelfholds, "1"),
+        (RuleKind::Renewalperiod, "14"),
+        (RuleKind::Renewalsallowed, "3"),
+        (RuleKind::Reservesallowed, "5"),
+    ],
+    choices: &[
+        (ChoiceKey::AllowTooManyOverride, "1"),
+        (ChoiceKey::OverduesBlockRenewing, "block"),
+        (ChoiceKey::ReturnBeforeExpiry, "1"),
+        (ChoiceKey::SelfRegistration, "0"),
+        (ChoiceKey::SelfRegistrationVerify, "0"),
+    ],
+    staff: &[
+        StarterStaff {
+            key: "librarian",
+            permissions: None,
+        },
+        StarterStaff {
+            key: "reference",
+            permissions: Some(&[
+                "staff_interface",
+                "see_patrons",
+                "holds",
+                "purchase_suggestions",
+                "public_lists",
+                "run_reports",
+            ]),
+        },
+        StarterStaff {
+            key: "circulation",
+            permissions: Some(&[
+                "staff_interface",
+                "operate_desk",
+                "holds",
+                "see_patrons",
+                "edit_patrons",
+                "receive_payments",
+                "issue_discharges",
+                "offline_operations",
+            ]),
+        },
+        StarterStaff {
+            key: "exceptions",
+            permissions: Some(&[
+                "staff_interface",
+                "operate_desk",
+                "holds",
+                "see_patrons",
+                "edit_patrons",
+                "receive_payments",
+                "issue_discharges",
+                "offline_operations",
+                "desk_exception",
+                "choose_due_date",
+                "manage_restrictions",
+                "circulation_back_office",
+                "reorder_holds",
+                "manual_charges",
+            ]),
+        },
+        StarterStaff {
+            key: "processing",
+            permissions: Some(&[
+                "staff_interface",
+                "cataloguing",
+                "labels_and_cards",
+                "delete_items",
+                "delete_records",
+                "merge_records",
+            ]),
+        },
+        StarterStaff {
+            key: "acquisitions",
+            permissions: Some(&[
+                "staff_interface",
+                "purchase_suggestions",
+                "vendors",
+                "contracts",
+                "currencies",
+                "budgets",
+                "funds",
+                "orders",
+                "invoices",
+                "receive",
+                "basket_groups",
+                "gifts",
+            ]),
+        },
+        StarterStaff {
+            key: "serials",
+            permissions: Some(&[
+                "staff_interface",
+                "serial_settings",
+                "create_subscriptions",
+                "edit_subscriptions",
+                "receive_issues",
+                "claim_issues",
+                "renew_subscriptions",
+                "check_expiry",
+                "routing_lists",
+            ]),
+        },
+        StarterStaff {
+            key: "privacy",
+            permissions: Some(&[
+                "staff_interface",
+                "see_patrons",
+                "patron_privacy",
+                "anonymize_patrons",
+                "privacy_policy",
+            ]),
+        },
+        StarterStaff {
+            key: "direction",
+            permissions: Some(&["staff_interface", "run_reports"]),
+        },
+    ],
+    categories: &[
+        StarterCategory {
+            key: "undergraduate",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "graduate",
+            months: 24,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "teacher",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "staff",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "visitor",
+            months: 6,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+    ],
+};
+
+/// The profile `specialized`.
+const SPECIALIZED: ProfileInfo = ProfileInfo {
+    key: "specialized",
+    checked: false,
+    rules: &[
+        (RuleKind::HoldsPerRecord, "1"),
+        (RuleKind::Issuelength, "14"),
+        (RuleKind::Lengthunit, "days"),
+        (RuleKind::Maxissueqty, "5"),
+        (RuleKind::Onshelfholds, "1"),
+        (RuleKind::Renewalperiod, "14"),
+        (RuleKind::Renewalsallowed, "3"),
+        (RuleKind::Reservesallowed, "5"),
+    ],
+    choices: &[
+        (ChoiceKey::AllowTooManyOverride, "1"),
+        (ChoiceKey::OverduesBlockRenewing, "allow"),
+        (ChoiceKey::ReturnBeforeExpiry, "0"),
+        (ChoiceKey::SelfRegistration, "0"),
+        (ChoiceKey::SelfRegistrationVerify, "0"),
+    ],
+    staff: &[
+        StarterStaff {
+            key: "librarian",
+            permissions: None,
+        },
+        StarterStaff {
+            key: "assistant",
+            permissions: Some(&["staff_interface", "operate_desk", "holds", "see_patrons"]),
+        },
+    ],
+    categories: &[
+        StarterCategory {
+            key: "staff",
+            months: 12,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+        StarterCategory {
+            key: "visitor",
+            months: 6,
+            guarantors: StarterGuarantors::Never,
+            may_guarantee: false,
+        },
+    ],
+};

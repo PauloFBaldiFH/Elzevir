@@ -1,0 +1,33 @@
+{# What a kind of library creates to start with (docs/specs/operations/library-profiles.md, items 22 to 28). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("profile-people-title") }}{% endblock %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("profile-people-title") }}</h1>
+<p class="entity-history-link">{% if policy %}<a href="/equipe/admin/perfil-da-biblioteca">{{ t.get("profile-title") }}</a>{% endif %}{% if staff %} · <a href="/equipe/admin/perfis">{{ t.get("tool-staff-profiles") }}</a>{% endif %}{% if patrons %} · <a href="/equipe/leitores/categorias">{{ t.get("patron-categories-title") }}</a>{% endif %}</p>
+<p class="form-hint">{{ t.get("profile-people-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert rules-answer" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused rules-answer" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+<h2>{{ name }}</h2>
+<p>{{ t.get("profile-people-others") }}{% for (key, other) in others %}{% if !loop.first %} ·{% endif %} <a href="/equipe/admin/perfil-da-biblioteca/cadastros?perfil={{ key }}">{{ other }}</a>{% endfor %}</p>
+<p class="form-hint">{{ t.get("profile-people-unchecked") }}</p>
+<form method="post" action="/equipe/admin/perfil-da-biblioteca/cadastros">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="perfil" value="{{ profile }}">
+  {% for group in groups %}{% if !group.rows.is_empty() %}
+  <table class="notice-table">
+    <caption>{{ group.heading }}</caption>
+    <thead><tr><th scope="col">{{ t.get("profile-people-create") }}</th><th scope="col">{{ t.get("profile-people-name") }}</th><th scope="col">{{ t.get("profile-people-about") }}</th></tr></thead>
+    <tbody>
+    {% for row in group.rows %}
+      <tr><td>{% if row.there %}{{ t.get("profile-people-there") }}{% else if let Some(permission) = row.lacks %}{{ permission }}{% else %}<input type="checkbox" name="criar" value="{{ row.key }}" id="{{ row.id }}" aria-describedby="{{ row.id }}-about"{% if row.marked %} checked{% endif %}>{% endif %}</td><th scope="row">{% if row.there || row.lacks.is_some() %}{{ row.name }}{% else %}<label for="{{ row.id }}">{{ row.name }}</label>{% endif %}</th><td><span id="{{ row.id }}-about">{{ row.about }}{% if let Some(risk) = row.risk %} {{ risk }}{% endif %}</span>{% if !row.brings.is_empty() %}
+        <details><summary>{{ t.get_numbers("profile-people-permissions", [("count", row.brings.len() as u64)]) }}</summary><ul>{% for permission in row.brings %}<li>{{ permission }}</li>{% endfor %}</ul></details>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}{% endfor %}
+  <div class="form-actions"><button type="submit">{{ t.get("profile-people-do") }}</button></div>
+</form>
+</div>
+{% endblock %}

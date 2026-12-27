@@ -177,6 +177,12 @@ fn library(data: &Path) {
         ("privacy", &[Permission::PrivacyPolicy]),
         // The choices about staff accounts belong to who has the installation's permission.
         ("system", &[Permission::System]),
+        // Who creates staff profiles and patron categories.
+        (
+            "people",
+            &[Permission::StaffAccounts, Permission::EditPatrons],
+        ),
+        ("registrar", &[Permission::EditPatrons]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {

@@ -16,7 +16,7 @@ use serde_json::Value;
 pub(crate) const JSON: &str = "data/elzevir/library-profiles.json";
 
 /// The fields of a profile, all required.
-const FIELDS: [&str; 4] = ["key", "checked", "rules", "choices"];
+const FIELDS: [&str; 6] = ["key", "checked", "rules", "choices", "staff", "categories"];
 
 /// Values by the name of what they answer: a rule kind, or the key of a choice.
 type Rules = BTreeMap<String, String>;
@@ -34,7 +34,9 @@ pub(crate) struct Names<K, C> {
 pub(crate) struct Profiles {
     /// The rules of a new library whose kind was not given.
     starting_rules: Rules,
-    profiles: Vec<Profile>,
+    entries: Vec<Profile>,
+    /// The staff profiles for a library with several branches, as Rust values.
+    network: String,
 }
 
 /// One profile, with its rules laid over the starting ones.
@@ -44,6 +46,8 @@ struct Profile {
     checked: bool,
     rules: Rules,
     choices: Rules,
+    /// The staff profiles and the patron categories it offers, as Rust values.
+    people: (String, String),
 }
 
 /// Reads and validates the registry.
@@ -58,9 +62,10 @@ where
         .and_then(Value::as_array)
         .filter(|entries| !entries.is_empty())
         .ok_or_else(|| format!("{JSON}: /profiles is missing or empty"))?;
+    let people = crate::library_people::read(json)?;
     let mut profiles: Vec<Profile> = Vec::with_capacity(entries.len());
     for entry in entries {
-        let profile = profile(entry, &starting_rules, names)?;
+        let profile = profile(entry, &starting_rules, names, &people)?;
         if profiles.iter().any(|other| other.key == profile.key) {
             return Err(format!("{JSON}: {} is there twice", profile.key));
         }
@@ -78,11 +83,17 @@ where
     }
     Ok(Profiles {
         starting_rules,
-        profiles,
+        entries: profiles,
+        network: people.network(),
     })
 }
 
-fn profile<K, C>(entry: &Value, starting: &Rules, names: &Names<K, C>) -> Result<Profile, String>
+fn profile<K, C>(
+    entry: &Value,
+    starting: &Rules,
+    names: &Names<K, C>,
+    people: &crate::library_people::People,
+) -> Result<Profile, String>
 where
     K: Fn(&str) -> Option<String>,
     C: Fn(&str) -> Option<String>,
@@ -109,6 +120,7 @@ where
         checked,
         rules: all,
         choices: rules(fields.get("choices"), key, &names.choice)?,
+        people: people.offered(entry, key)?,
     })
 }
 
@@ -147,27 +159,35 @@ where
     writeln!(
         out,
         "//! The profiles a library can start from.\n\n\
-         use crate::RuleKind;\nuse crate::library_profile::ProfileInfo;\nuse crate::policy_choice::ChoiceKey;\n\n\
+         use crate::RuleKind;\nuse crate::library_profile::{{ProfileInfo, StarterCategory, StarterGuarantors, StarterStaff}};\nuse crate::policy_choice::ChoiceKey;\n\n\
          /// The rules of a new library whose kind was not given, for any branch, category and policy.\n\
          pub const STARTING_RULES: &[(RuleKind, &str)] = &[{}];\n\n\
+         /// The staff profiles a library with several branches is offered besides.\n\
+         pub const NETWORK_STAFF: &[StarterStaff] = &[{}];\n\n\
          /// A profile of the registry.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\n\
          pub enum LibraryProfile {{",
-        listed(&registry.starting_rules, "RuleKind", &names.kind)?
+        listed(&registry.starting_rules, "RuleKind", &names.kind)?,
+        registry.network
     )
     .map_err(|e| e.to_string())?;
-    let (mut all, mut arms) = (String::new(), String::new());
-    for profile in &registry.profiles {
+    let (mut all, mut arms, mut consts) = (String::new(), String::new(), String::new());
+    for profile in &registry.entries {
         let variant = variant(&profile.key);
         writeln!(out, "    /// `{}`.\n    {variant},", profile.key).map_err(|e| e.to_string())?;
         write!(all, "Self::{variant}, ").map_err(|e| e.to_string())?;
+        let constant = profile.key.to_uppercase();
+        writeln!(arms, "Self::{variant} => &{constant},").map_err(|e| e.to_string())?;
         writeln!(
-            arms,
-            "Self::{variant} => &ProfileInfo {{ key: {:?}, checked: {}, rules: &[{}], choices: &[{}] }},",
+            consts,
+            "\n/// The profile `{}`.\nconst {constant}: ProfileInfo = ProfileInfo {{ key: {:?}, checked: {}, rules: &[{}], choices: &[{}], staff: &[{}], categories: &[{}] }};",
+            profile.key,
             profile.key,
             profile.checked,
             listed(&profile.rules, "RuleKind", &names.kind)?,
-            listed(&profile.choices, "ChoiceKey", &names.choice)?
+            listed(&profile.choices, "ChoiceKey", &names.choice)?,
+            profile.people.0,
+            profile.people.1
         )
         .map_err(|e| e.to_string())?;
     }
@@ -177,10 +197,10 @@ where
          pub const ALL: [Self; {}] = [{all}];\n\n    \
          /// What the registry declares of it.\n    #[must_use]\n    \
          pub const fn info(self) -> &'static ProfileInfo {{\n        match self {{\n{arms}        }}\n    }}\n}}",
-        registry.profiles.len()
+        registry.entries.len()
     )
     .map_err(|e| e.to_string())?;
-    Ok(out)
+    Ok(out + &consts)
 }
 
 /// `values` as an array of pairs, each name by its variant of `of`.
@@ -230,20 +250,21 @@ mod tests {
     fn a_profile_replaces_only_the_rules_it_names() {
         let json = json!({
             "starting_rules": { "issuelength": "14" },
+            "network_staff": [], "staff_profiles": [], "categories": [],
             "profiles": [
-                { "key": "public", "checked": false, "rules": {}, "choices": { "a.b.c": "1" } },
-                { "key": "school", "checked": true, "rules": { "issuelength": "7" }, "choices": { "a.b.c": "0" } },
+                { "key": "public", "checked": false, "rules": {}, "choices": { "a.b.c": "1" }, "staff": [], "categories": [] },
+                { "key": "school", "checked": true, "rules": { "issuelength": "7" }, "choices": { "a.b.c": "0" }, "staff": [], "categories": [] },
             ],
         });
         let source = generate(&read(&json, &NAMES).unwrap(), &NAMES, "").unwrap();
-        assert!(source.contains(r#"Public => &ProfileInfo { key: "public", checked: false, rules: &[(RuleKind::Issuelength, "14")], choices: &[(ChoiceKey::C, "1")]"#));
-        assert!(source.contains(r#"School => &ProfileInfo { key: "school", checked: true, rules: &[(RuleKind::Issuelength, "7")], choices: &[(ChoiceKey::C, "0")]"#));
+        assert!(source.contains(r#"const PUBLIC: ProfileInfo = ProfileInfo { key: "public", checked: false, rules: &[(RuleKind::Issuelength, "14")], choices: &[(ChoiceKey::C, "1")]"#));
+        assert!(source.contains(r#"const SCHOOL: ProfileInfo = ProfileInfo { key: "school", checked: true, rules: &[(RuleKind::Issuelength, "7")], choices: &[(ChoiceKey::C, "0")]"#));
     }
 
     #[test]
     fn a_wrong_registry_is_refused_by_what_is_wrong() {
-        let with = |profiles: Value| json!({ "starting_rules": {}, "profiles": profiles });
-        let named = |key: &str, rules: Value, choices: Value| json!({ "key": key, "checked": false, "rules": rules, "choices": choices });
+        let with = |profiles: Value| json!({ "starting_rules": {}, "profiles": profiles, "network_staff": [], "staff_profiles": [], "categories": [] });
+        let named = |key: &str, rules: Value, choices: Value| json!({ "key": key, "checked": false, "rules": rules, "choices": choices, "staff": [], "categories": [] });
         let one = |rules: Value| named("a", rules, json!({}));
         assert!(refusal(&with(json!([]))).contains("missing or empty"));
         assert!(refusal(&with(json!([one(json!({})), one(json!({}))]))).contains("twice"));

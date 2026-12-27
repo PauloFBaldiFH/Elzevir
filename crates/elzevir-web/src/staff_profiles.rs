@@ -314,7 +314,7 @@ async fn command_of(asked: Asked) -> Result<(ProfileCommand, &'static str), &'st
     })
 }
 
-fn refusal_text(t: &I18n, refusal: &ProfileRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: &ProfileRefusal) -> String {
     let key = refusal.message_key();
     match refusal {
         ProfileRefusal::NameTaken(name) | ProfileRefusal::LoginTaken(name) => {

@@ -34,6 +34,7 @@ mod glossary;
 mod i18n;
 mod layers;
 mod ledger;
+mod library_people;
 mod library_profiles;
 mod marc_framework;
 mod modules;

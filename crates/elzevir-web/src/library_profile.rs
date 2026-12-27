@@ -352,6 +352,7 @@ fn page(state: &AppState, session: &ActiveSession, library: &Library, shown: Sho
             .into_iter()
             .map(|profile| offer(t, profile))
             .collect(),
+        people: crate::library_people::offered(state, session),
         preview,
         undo,
         reason: shown.reason,

@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod people;
+
 const PROFILE: &str = "/equipe/admin/perfil-da-biblioteca";
 
 /// The hidden mark of what a preview read.
