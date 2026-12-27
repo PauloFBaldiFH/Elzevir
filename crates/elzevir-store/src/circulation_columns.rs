@@ -750,6 +750,65 @@ pub(crate) fn add_ask_columns(connection: &Connection) -> rusqlite::Result<()> {
     )
 }
 
+/// Migration 466: the terms to accept and what a request costs (interlibrary-loan.md,
+/// section 9), empty at first.
+pub(crate) fn add_terms_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "loan_terms",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN loan_terms TEXT CHECK (length(loan_terms) <= 2000)",
+            ),
+            (
+                "loan_terms_answers",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN loan_terms_answers TEXT CHECK (length(loan_terms_answers) <= 4100)",
+            ),
+            (
+                "copy_terms",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copy_terms TEXT CHECK (length(copy_terms) <= 2000)",
+            ),
+            (
+                "copy_terms_answers",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN copy_terms_answers TEXT CHECK (length(copy_terms_answers) <= 4100)",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[
+            (
+                "terms_id",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN terms_id INTEGER REFERENCES interlibrary_terms(id)",
+            ),
+            (
+                "terms_answer",
+                "ALTER TABLE interlibrary_requests
+                   ADD COLUMN terms_answer TEXT NOT NULL DEFAULT ''",
+            ),
+            (
+                "terms_on",
+                "ALTER TABLE interlibrary_requests ADD COLUMN terms_on TEXT",
+            ),
+            (
+                "cost",
+                "ALTER TABLE interlibrary_requests ADD COLUMN cost INTEGER CHECK (cost >= 0)",
+            ),
+            (
+                "paid",
+                "ALTER TABLE interlibrary_requests ADD COLUMN paid INTEGER CHECK (paid >= 0)",
+            ),
+        ],
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1675,7 +1734,7 @@ pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
 }
 
-/// What a desk exception renews past (migration 466; policy-choices.md, item 137), empty at
+/// What a desk exception renews past (migration 468; policy-choices.md, item 137), empty at
 /// first.
 const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     (
@@ -1700,12 +1759,12 @@ const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 466: adds the columns of the choices above.
+/// Migration 468: adds the columns of the choices above.
 pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
-/// Whether the notices of a patron also go to their guarantors (migration 467;
+/// Whether the notices of a patron also go to their guarantors (migration 469;
 /// policy-choices.md, item 138), empty at first.
 const GUARANTOR_COPY_COLUMNS: [(&str, &str); 1] = [(
     "copy_to_guarantors",
@@ -1713,7 +1772,7 @@ const GUARANTOR_COPY_COLUMNS: [(&str, &str); 1] = [(
          CHECK (copy_to_guarantors IN (0, 1))",
 )];
 
-/// Migration 467: adds the column of the choice above, and to each notice to how many
+/// Migration 469: adds the column of the choice above, and to each notice to how many
 /// guarantors it went (guarantors.md, item 25). No notice of before went to any.
 pub(crate) fn add_guarantor_copy_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &GUARANTOR_COPY_COLUMNS)?;

@@ -48,6 +48,8 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
 
+#[path = "order_receipts/among_branches.rs"]
+mod among_branches;
 #[path = "order_receipts/on_the_way.rs"]
 mod on_the_way;
 
@@ -261,6 +263,7 @@ fn library() -> Library {
 
 fn receipt(line: i64, line_version: i64, copies: u16, price: &str) -> LineReceipt {
     LineReceipt {
+        branches: None,
         line: LineId(line),
         line_version,
         invoice: InvoiceId(1),

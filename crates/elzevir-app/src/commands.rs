@@ -2136,7 +2136,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         })
         | CirculationCommand::VoidCredit(_) => Permission::WriteOff,
         // Koha: `updatecharges.manual_invoice` and `manual_credit`.
-        CirculationCommand::PostManual(_) => Permission::ManualCharges,
+        CirculationCommand::PostManual(_) | CirculationCommand::ChargeRequest(_) => {
+            Permission::ManualCharges
+        }
         // Koha: `updatecharges.discount`, and `refund` with its payout.
         CirculationCommand::ReduceCharge(request) => match request.reduction {
             Reduction::Discount => Permission::Discount,

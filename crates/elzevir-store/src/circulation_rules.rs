@@ -92,6 +92,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             accounts::void(connection, request, demand(tx.modules(), &policy))
         }
         CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry, &policy),
+        CirculationCommand::ChargeRequest(charge) => {
+            accounts::charge_request(connection, charge, &policy)
+        }
         CirculationCommand::ReduceCharge(change) => {
             account_reductions::reduce(connection, change, &policy, demand(tx.modules(), &policy))
         }

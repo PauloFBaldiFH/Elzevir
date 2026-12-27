@@ -146,9 +146,14 @@ const LISTS: &[(&str, &str)] = &[
                 r.number, r.container, r.volume, r.issue, r.pages, r.needed_by, r.note,
                 r.patron_note, r.cancel_asked_on, r.reason, r.asked_on, r.finished_on, b.name AS branch, l.name AS partner,
                 (SELECT group_concat(c.said_on || ': ' || c.text, char(10))
-                 FROM interlibrary_comments c WHERE c.request_id = r.id) AS comments
+                 FROM interlibrary_comments c WHERE c.request_id = r.id) AS comments,
+                r.terms_on, k.text AS terms, r.terms_answer,
+                (SELECT sum(a.amount) FROM interlibrary_charges c
+                 JOIN account_lines a ON a.id = c.line_id
+                 WHERE c.request_id = r.id) AS charged
          FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id
          LEFT JOIN partner_libraries l ON l.id = r.partner_id
+         LEFT JOIN interlibrary_terms k ON k.id = r.terms_id
          WHERE r.patron_id = ?1 ORDER BY r.id",
     ),
     // The mistakes they reported and signed (docs/specs/opac/record-reports.md, item 17).

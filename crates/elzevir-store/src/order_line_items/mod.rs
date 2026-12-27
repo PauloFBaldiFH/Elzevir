@@ -13,9 +13,10 @@ use elzevir_app::order_line_items::{
 use elzevir_app::order_lines::{LineChangeRefusal, LineId};
 use elzevir_app::serial_items::{ItemsProblem, copy_barcodes};
 use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::distribution::{BranchCopies, Distribution};
 use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::barcode_format::AutomaticRefusal;
-use elzevir_domain::catalog::{InstanceId, ItemId, Money};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId, Money, SublocationId};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -23,7 +24,7 @@ use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, record_changed};
 use crate::items::check_places;
 use crate::registries::{barcode_prefix, with_first_place};
-use crate::{CommandFailed, StoreError, WriteTx};
+use crate::{CommandFailed, StoreError, WriteTx, order_line_branches};
 
 mod file_copies;
 
@@ -78,6 +79,11 @@ pub(crate) fn make(
             Ok(())
         };
     }
+    let plan = order_line_branches::plan(connection, line)?;
+    let made = order_line_branches::of_items(connection, line, None)?;
+    if !plan.is_empty() && !plan.holds(&made, quantity) {
+        return Err(refused(ItemsRefusal::MadeElsewhere));
+    }
     let needed = quantity - existing;
     if needed == 0 {
         return Ok(());
@@ -88,7 +94,13 @@ pub(crate) fn make(
             ..
         } => link_all(
             connection,
-            &make_copies(connection, instance, copies, (needed, ON_ORDER))?,
+            &make_shared(
+                connection,
+                instance,
+                copies,
+                &plan.after(&made, needed),
+                (needed, ON_ORDER),
+            )?,
             line,
         )?,
         OrderItems::File { copies, .. } => {
@@ -113,10 +125,105 @@ pub(crate) fn make_received(
     line: LineId,
     instance: InstanceId,
     copies: &LineCopies,
-    needed: u16,
+    (shares, needed): (&Distribution, u16),
 ) -> Checked<()> {
-    let items = make_copies(connection, instance, copies, (needed, 0))?;
+    let items = make_shared(connection, instance, copies, shares, (needed, 0))?;
     link_all(connection, &items, line)
+}
+
+/// Makes `needed` copies as [`make_copies`], each in the branch `shares` gives it and the
+/// others in the branch typed (item 18a). In another branch than the typed one a copy
+/// takes the shelving place and the collection of the same name there, or none.
+fn make_shared(
+    connection: &Connection,
+    instance: InstanceId,
+    copies: &LineCopies,
+    shares: &Distribution,
+    (needed, status): (u16, i64),
+) -> Checked<Vec<ItemId>> {
+    let mut runs: Vec<BranchCopies> = shares.shares().to_vec();
+    let undecided = needed.saturating_sub(shares.shared());
+    if undecided > 0 {
+        let branch = copies.fields.home_branch;
+        match runs.iter_mut().find(|run| run.branch == branch) {
+            Some(run) => run.copies = run.copies.saturating_add(undecided),
+            None => runs.push(BranchCopies {
+                branch,
+                copies: undecided,
+            }),
+        }
+    }
+    let mut items = Vec::with_capacity(usize::from(needed));
+    for run in runs {
+        let mut there = in_branch(connection, copies, run.branch).map_err(storage)?;
+        // The barcode typed is the first copy's; the others count on from it in every
+        // branch.
+        if let Some(last) = items.last()
+            && copies.barcode().is_some()
+        {
+            there.fields.barcode = Some(next_barcode(connection, &there, *last)?);
+        }
+        items.extend(make_copies(
+            connection,
+            instance,
+            &there,
+            (run.copies, status),
+        )?);
+    }
+    Ok(items)
+}
+
+/// The barcode after the one of Item `last`, by the format of `there`'s branch.
+fn next_barcode(connection: &Connection, there: &LineCopies, last: ItemId) -> Checked<String> {
+    let rule = CopiesFormat {
+        format: there.auto_barcode,
+        today: there.acquired_on,
+        prefix: barcode_prefix(connection, there.fields.home_branch).map_err(storage)?,
+    };
+    let last: Option<String> = connection
+        .query_row("SELECT barcode FROM items WHERE id = ?1", [last.0], |row| {
+            row.get(0)
+        })
+        .map_err(storage)?;
+    last.and_then(|barcode| rule.next(&barcode))
+        .ok_or_else(|| refused(ItemsRefusal::Copies(ItemsProblem::CopiesNeedDigits)))
+}
+
+/// `copies` as they are in `branch`.
+fn in_branch(
+    connection: &Connection,
+    copies: &LineCopies,
+    branch: BranchId,
+) -> rusqlite::Result<LineCopies> {
+    let mut there = copies.clone();
+    if branch == copies.fields.home_branch {
+        return Ok(there);
+    }
+    let same_name = |sql: &str, id: i64| {
+        connection
+            .query_row(sql, params![id, branch.0], |row| row.get::<_, i64>(0))
+            .optional()
+    };
+    let fields = &mut there.fields;
+    fields.home_branch = branch;
+    fields.holding_branch = branch;
+    if let Some(location) = fields.location {
+        fields.location = same_name(
+            "SELECT there.id FROM sublocations here JOIN sublocations there
+                 ON there.name = here.name AND there.branch_id = ?2 WHERE here.id = ?1",
+            location.0,
+        )?
+        .map(SublocationId);
+    }
+    if let Some(collection) = fields.collection {
+        fields.collection = same_name(
+            "SELECT there.id FROM collections here JOIN collections there
+                 ON there.name = here.name AND there.branch_id = ?2 WHERE here.id = ?1",
+            collection.0,
+        )?
+        .map(CollectionId);
+    }
+    Ok(there)
 }
 
 /// Links each of `items` to line `line`.

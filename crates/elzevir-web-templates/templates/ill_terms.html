@@ -1,0 +1,7 @@
+{# The terms to accept before a request is sent (docs/specs/circulation/interlibrary-loan.md, items 75 to 77). #}
+{% if let Some(terms) = terms %}<input type="hidden" name="termos" value="{{ terms.text }}">
+{% if let Some(given) = &terms.given %}<input type="hidden" name="resposta" value="{{ given }}">{% else %}<fieldset class="ill-terms"><legend>{{ t.get("ill-terms") }}</legend>
+  <p class="ill-text" id="ill-terms-text" tabindex="-1" autofocus>{{ terms.text }}</p>
+  {% for answer in terms.answers %}<label><input type="radio" name="resposta" value="{{ answer }}" required aria-describedby="ill-terms-text"> {{ answer }}</label>
+  {% endfor %}{% if terms.answers.is_empty() %}<label><input type="checkbox" name="resposta" value="1" required aria-describedby="ill-terms-text"> {{ terms.accept }}</label>{% endif %}
+</fieldset>{% endif %}{% endif %}

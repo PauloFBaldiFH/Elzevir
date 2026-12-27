@@ -10,6 +10,7 @@
 
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::{CurrencyCode, ExchangeRate};
+use elzevir_domain::acquisitions::distribution::BranchCopies;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{
     LineDraft, LinePrices, LineRefusal, LineStatus, LineTerms,
@@ -50,6 +51,9 @@ pub struct LineOrder {
     /// The Items the line makes now, when its basket makes them on ordering (item 18).
     #[serde(default)]
     pub items: OrderItems,
+    /// How many of its copies go to each branch (item 18a); `None` keeps what the line has.
+    #[serde(default)]
+    pub branches: Option<Vec<BranchCopies>>,
 }
 
 /// Whether the writer warns before saving a line that takes its fund past what it has
@@ -511,6 +515,8 @@ pub struct StoredLine {
     pub items: u16,
     /// The subscription it pays for, if any (item 25).
     pub subscription: Option<SubscriptionId>,
+    /// How many of its copies still to come go to each branch (item 18a).
+    pub branches: Vec<BranchCopies>,
 }
 
 /// A line that pays for a subscription, with its basket's name, as the subscription's

@@ -55,6 +55,7 @@ impl Library {
             kind: RequestKind::Loan,
             details: Box::new(details),
             on: TODAY,
+            terms: None,
         })
     }
 
@@ -174,6 +175,7 @@ fn a_patron_asks_and_one_over_the_limit_waits_or_is_refused() {
             details: details("O terceiro", library.central),
             on: TODAY,
             past_limit,
+            terms: None,
         })
     };
     assert_eq!(ask(false), Err(over));

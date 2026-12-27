@@ -36,8 +36,8 @@ use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
     BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineCancelling,
     OrderLineChoice, OrderLineDuplicate, OrderLineForm, OrderLineFund, OrderLineItems,
-    OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
-    SuggestionChoice,
+    OrderLineMove, OrderLineRemoval, OrderLineRow, OrderLineShares, StaffOrderLine,
+    StaffOrderLinePick, SuggestionChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -48,6 +48,7 @@ use crate::circulation::{now, ok, refused};
 use crate::currencies::shown_rate;
 use crate::order_line_items::{self, ItemsTyped};
 use crate::order_line_record::{TypedRecord, duplicates, field_of};
+use crate::order_line_shares::{self, SharesTyped};
 use crate::order_line_source::{self, Asked, RecordSearch};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -291,6 +292,8 @@ struct Posted {
     fund_confirmed: bool,
     /// The fields of the Items the line makes on ordering (item 18).
     items: ItemsTyped,
+    /// How many copies go to each branch (item 18a).
+    shares: SharesTyped,
 }
 
 /// `text` as an amount; empty is `None`.
@@ -310,11 +313,17 @@ fn optional_amount(
 impl Posted {
     /// The fields as posted; `None` for too many fields.
     fn read(pairs: Vec<(String, String)>) -> Option<Self> {
-        if pairs.len() > MAX_FIELDS {
-            return None;
-        }
         let mut posted = Self::default();
+        let mut read = 0;
         for (name, value) in pairs {
+            // The branches have their own limit.
+            if posted.shares.read(&name, &value) {
+                continue;
+            }
+            read += 1;
+            if read > MAX_FIELDS {
+                return None;
+            }
             if posted.typed.read(&name, &value) || posted.items.read(&name, &value) {
                 continue;
             }
@@ -427,6 +436,7 @@ impl Posted {
                 .delivery_on
                 .map(|day| day.to_string())
                 .unwrap_or_default(),
+            shares: SharesTyped::of(&line.branches),
             ..Self::default()
         }
     }
@@ -452,6 +462,7 @@ impl Posted {
     ) -> Result<LineOrder, Refusal> {
         let copies = self
             .items
+            .or_branch(self.shares.first())
             .copies(format.auto_barcode, format.today)
             .map_err(|field| Refusal::new(field, "receive-items-required"))?;
         Ok(LineOrder {
@@ -502,6 +513,8 @@ impl Posted {
             },
             // The form's Item fields come with the next part (item 18).
             items: OrderItems::Unchecked,
+            branches: (self.shares.shares())
+                .map_err(|field| Refusal::new(field, "order-line-shares-number"))?,
             terms: LineDraft {
                 quantity,
                 list_price,
@@ -579,6 +592,7 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         fund_url: None,
         fund_in_view: None,
         items: None,
+        shares: None,
     }
 }
 
@@ -776,6 +790,14 @@ async fn line_page(
         }
     }
     read_only(t, changes, &mut notices);
+    let shares = match line {
+        Some(line) => order_line_shares::facts(state, line).await,
+        None => Ok(Vec::new()),
+    };
+    let shares = match shares {
+        Ok(shares) => shares,
+        Err(response) => return *response,
+    };
     let claimed = crate::late_orders::claim_facts(state, line.map(|line| line.id)).await;
     let held = match &shown {
         Shown::New { record, .. } => order_line_source::held(state, &reader, *record).await,
@@ -786,7 +808,7 @@ async fn line_page(
         Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
-            [facts(t, line, &choices), actions.cancelled, claimed].concat(),
+            [facts(t, line, &choices), shares, actions.cancelled, claimed].concat(),
             changes.then(|| OrderLineRemoval {
                 action: format!("{}/remover", line_page_of(line.id)),
                 row_version: line.row_version,
@@ -882,6 +904,7 @@ async fn complete(
         .and_then(|posted| posted.draft.as_deref())
         .and_then(|key| order_line_source::shown(state, key));
     form.items = items_part(state, basket, line, posted).await?;
+    form.shares = shares_part(state, basket, line, posted).await?;
     form.fund_url = state
         .purchases
         .overview
@@ -1017,6 +1040,36 @@ async fn stored_line_fund(
         }
         Err(response) => *response,
     }
+}
+
+/// The part of a line's form that shares out its copies among the branches (item 18a);
+/// none in a standing basket, whose lines have no number of copies, for a subscription,
+/// and in a library of one branch.
+async fn shares_part(
+    state: &AppState,
+    basket: &StoredBasket,
+    line: Option<&StoredLine>,
+    posted: Option<&Posted>,
+) -> Result<Option<OrderLineShares>, Box<Response>> {
+    let pays_subscription = posted.is_some_and(|posted| posted.subscription.is_some())
+        || line.is_some_and(|line| line.subscription.is_some());
+    if basket.basket.standing || pays_subscription {
+        return Ok(None);
+    }
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let codes = blocking(move || catalog.codes()).await?;
+    let typed = match (posted, line) {
+        (Some(posted), _) => posted.shares.clone(),
+        (None, Some(line)) => SharesTyped::of(&line.branches),
+        (None, None) => SharesTyped::default(),
+    };
+    let copies = match (posted, line) {
+        (Some(posted), _) => posted.quantity.clone(),
+        (None, line) => line.map_or(1, |line| line.terms.quantity).to_string(),
+    };
+    let t = &state.inner.i18n;
+    let hint = "order-line-shares-hint";
+    Ok(order_line_shares::part(t, &codes, &typed, (&copies, hint)))
 }
 
 /// The Items' part of a line's form, when `basket` makes them on ordering (item 18):
@@ -2025,6 +2078,7 @@ mod tests {
             created_on: jiff::civil::date(2027, 1, 1),
             items: 0,
             subscription: None,
+            branches: Vec::new(),
         }
     }
 }

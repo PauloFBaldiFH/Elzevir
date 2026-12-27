@@ -23,8 +23,8 @@ use serde::{Deserialize, Serialize};
 use crate::account_messages::AccountMessage;
 use crate::accounts::{
     CreditsUsed, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal, PaymentRequest,
-    ReduceCharge, ReduceRefusal, Reduced, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
-    Voided,
+    ReduceCharge, ReduceRefusal, Reduced, RequestCharge, UseCredits, UseCreditsRefusal,
+    VoidRefusal, VoidRequest, Voided,
 };
 use crate::calendar::CalendarChange;
 use crate::holds::{
@@ -79,6 +79,9 @@ pub enum CirculationCommand {
     VoidCredit(VoidRequest),
     /// Posts a manual charge or credit (docs/specs/circulation/account.md, items 38 to 42).
     PostManual(ManualEntry),
+    /// Posts a manual charge about a request to another library
+    /// (docs/specs/circulation/interlibrary-loan.md, item 81).
+    ChargeRequest(RequestCharge),
     /// Discounts a charge or refunds what was paid of it
     /// (docs/specs/circulation/account.md, items 45 to 49).
     ReduceCharge(ReduceCharge),
@@ -372,6 +375,7 @@ impl CirculationCommand {
             Self::Pay(request) => Some(request.desk),
             Self::VoidCredit(request) => Some(request.desk),
             Self::PostManual(entry) => Some(entry.desk),
+            Self::ChargeRequest(charge) => Some(charge.entry.desk),
             Self::ReduceCharge(request) => Some(request.desk),
             Self::UseCredits(request) => Some(request.desk),
             Self::SetHoldAside(aside) => Some(aside.desk),
@@ -414,6 +418,7 @@ impl CirculationCommand {
                 ..
             }) => "circ.manual_charge",
             Self::PostManual(_) => "circ.manual_credit",
+            Self::ChargeRequest(_) => "circ.charge_request",
             Self::ReduceCharge(ReduceCharge {
                 reduction: Reduction::Discount,
                 ..

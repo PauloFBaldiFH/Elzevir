@@ -4,8 +4,8 @@
 use elzevir_app::accounts::{
     AccountLine, AccountLineId, AlreadyRecorded, CreditsUsed, LineKind, MAX_LINES_PER_PAYMENT,
     MAX_VOID_NOTE_CHARS, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PaidRenewal,
-    PayRefusal, PaymentRequest, SendId, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
-    Voided,
+    PayRefusal, PaymentRequest, RequestCharge, SendId, UseCredits, UseCreditsRefusal, VoidRefusal,
+    VoidRequest, Voided,
 };
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::cash::NoCashSession;
@@ -722,6 +722,36 @@ pub(crate) fn post_manual(
     )))
 }
 
+/// Applies `circ.charge_request`: a manual charge, tied to the request of the patron it is
+/// about (interlibrary-loan.md, items 81 and 82).
+pub(crate) fn charge_request(
+    connection: &Connection,
+    charge: &RequestCharge,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let request = charge.request.map(|request| request.0);
+    let theirs = connection
+        .prepare_cached("SELECT 1 FROM interlibrary_requests WHERE id = ?1 AND patron_id = ?2")
+        .and_then(|mut found| found.exists(params![request, charge.entry.patron.0]))
+        .map_err(storage)?;
+    if !theirs || charge.entry.kind != ManualKind::Charge {
+        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::Manual(ManualEntryRefusal::NotTheirRequest),
+        )));
+    }
+    let output = post_manual(connection, &charge.entry, policy)?;
+    if let WriteOutput::Circulation(CirculationOutput::ManualPosted(posted)) = &output {
+        connection
+            .execute(
+                "INSERT INTO interlibrary_charges (line_id, request_id) VALUES (?1, ?2)",
+                params![posted.line.0, request],
+            )
+            .map_err(storage)?;
+    }
+    Ok(output)
+}
+
 /// Applies `circ.use_credits`: the credits waiting pay the debts, both oldest first
 /// (account.md, item 40).
 ///
@@ -952,10 +982,12 @@ pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqli
              WHEN 'circ.void' THEN json_remove(command, '$.Circulation.VoidCredit.note')
              WHEN 'circ.discount' THEN json_set(command, '$.Circulation.ReduceCharge.reason', '')
              WHEN 'circ.refund' THEN json_set(command, '$.Circulation.ReduceCharge.reason', '')
+             WHEN 'circ.charge_request'
+                 THEN json_set(command, '$.Circulation.ChargeRequest.entry.reason', '')
              ELSE json_set(command, '$.Circulation.PostManual.reason', '')
              END
          WHERE kind IN ('circ.void', 'circ.manual_charge', 'circ.manual_credit', 'circ.discount',
-                        'circ.refund')
+                        'circ.refund', 'circ.charge_request')
            AND seq IN (SELECT audit_seq FROM audit_entities
                        WHERE entity_kind = ?2 AND entity_id = ?1)",
         params![patron.0, AuditEntity::Patron.number()],

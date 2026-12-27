@@ -110,6 +110,8 @@ pub enum TextFormat {
     Email,
     /// Sentences of the library's own, in one or more lines.
     Paragraph,
+    /// What somebody chooses one of, one in each line.
+    Lines,
 }
 
 impl ChoiceType {

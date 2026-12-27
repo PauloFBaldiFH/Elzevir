@@ -4613,6 +4613,98 @@ const APPROVED_AT_ONCE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.interlibrary.copy_terms`.
+const COPY_TERMS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.copy_terms",
+    domain: ChoiceDomain::Opac,
+    column: "copy_terms",
+    value: ChoiceType::Text {
+        format: TextFormat::Paragraph,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-interlibrary-terms-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copy-terms",
+    search_words: "choice-copy-terms-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.interlibrary.copy_terms_answers`.
+const COPY_TERMS_ANSWERS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.copy_terms_answers",
+    domain: ChoiceDomain::Opac,
+    column: "copy_terms_answers",
+    value: ChoiceType::Text {
+        format: TextFormat::Lines,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-interlibrary-terms-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-copy-terms-answers",
+    search_words: "choice-copy-terms-answers-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.interlibrary.loan_terms`.
+const LOAN_TERMS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.loan_terms",
+    domain: ChoiceDomain::Opac,
+    column: "loan_terms",
+    value: ChoiceType::Text {
+        format: TextFormat::Paragraph,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-interlibrary-terms-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-loan-terms",
+    search_words: "choice-loan-terms-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.interlibrary.loan_terms_answers`.
+const LOAN_TERMS_ANSWERS: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.loan_terms_answers",
+    domain: ChoiceDomain::Opac,
+    column: "loan_terms_answers",
+    value: ChoiceType::Text {
+        format: TextFormat::Lines,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-interlibrary-terms-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-loan-terms-answers",
+    search_words: "choice-loan-terms-answers-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `opac.interlibrary.over_limit_waits`.
 const OVER_LIMIT_WAITS: ChoiceInfo = ChoiceInfo {
     key: "opac.interlibrary.over_limit_waits",
@@ -6686,6 +6778,14 @@ pub enum ChoiceKey {
     OpacSearchOrder,
     /// `opac.interlibrary.approved_at_once`.
     ApprovedAtOnce,
+    /// `opac.interlibrary.copy_terms`.
+    CopyTerms,
+    /// `opac.interlibrary.copy_terms_answers`.
+    CopyTermsAnswers,
+    /// `opac.interlibrary.loan_terms`.
+    LoanTerms,
+    /// `opac.interlibrary.loan_terms_answers`.
+    LoanTermsAnswers,
     /// `opac.interlibrary.over_limit_waits`.
     OverLimitWaits,
     /// `opac.interlibrary.request_mail_address`.
@@ -6836,7 +6936,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 266] = [
+    pub const ALL: [Self; 270] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7030,6 +7130,10 @@ impl ChoiceKey {
         Self::VirtualCardCode,
         Self::OpacSearchOrder,
         Self::ApprovedAtOnce,
+        Self::CopyTerms,
+        Self::CopyTermsAnswers,
+        Self::LoanTerms,
+        Self::LoanTermsAnswers,
         Self::OverLimitWaits,
         Self::RequestMailAddress,
         Self::RequestMails,
@@ -7305,6 +7409,10 @@ impl ChoiceKey {
             Self::VirtualCardCode => &VIRTUAL_CARD_CODE,
             Self::OpacSearchOrder => &OPAC_SEARCH_ORDER,
             Self::ApprovedAtOnce => &APPROVED_AT_ONCE,
+            Self::CopyTerms => &COPY_TERMS,
+            Self::CopyTermsAnswers => &COPY_TERMS_ANSWERS,
+            Self::LoanTerms => &LOAN_TERMS,
+            Self::LoanTermsAnswers => &LOAN_TERMS_ANSWERS,
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,

@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, IllChoice, IllTyped, Notice};
+use crate::{I18n, IllChoice, IllTerms, IllTyped, Notice};
 
 /// A request, as who asked sees it (item 53).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,6 +82,10 @@ pub struct OpacIllForm<'a> {
     pub over: Option<String>,
     /// What may make it needless; sending again confirms.
     pub found: Vec<OpacIllFound>,
+    /// Whether they were already told of that, and send it all the same.
+    pub confirmed: bool,
+    /// The terms they accept.
+    pub terms: Option<IllTerms>,
     /// The form.
     pub typed: IllTyped,
     /// Where it is picked up.
