@@ -29,6 +29,7 @@ use elzevir_app::import::authority::koha::{
 use elzevir_app::import::authority::{self, Plan};
 use elzevir_app::import::{ImportOptions, import_marcxml};
 use elzevir_app::rdf::{IriBase, MADSRDF, Node, Object, RdfFormat, read_turtle};
+use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, NamePartKind, SubjectId, SubjectKind,
 };
@@ -548,9 +549,17 @@ fn the_rdf_holds_the_same_authorities_and_its_links_stay_inside() {
         let expected: Vec<String> = stored.variants.iter().map(|v| v.heading.clone()).collect();
         assert_eq!(variants, expected);
         assert_eq!(of("hasSource").len(), stored.sources.len());
-        assert_eq!(of("hasRelatedAuthority").len(), stored.links.len());
-        for link in of("hasRelatedAuthority") {
-            assert!(matches!(link, Object::Iri(iri) if iris.contains(iri.as_str())));
+        // Each relation goes out by its own name, and only under it.
+        for (relation, property) in [
+            (AuthorityRelation::Related, "hasRelatedAuthority"),
+            (AuthorityRelation::Broader, "hasBroaderAuthority"),
+            (AuthorityRelation::Narrower, "hasNarrowerAuthority"),
+        ] {
+            let links = stored.links.iter().filter(|link| link.relation == relation);
+            assert_eq!(of(property).len(), links.count(), "{property}");
+            for link in of(property) {
+                assert!(matches!(link, Object::Iri(iri) if iris.contains(iri.as_str())));
+            }
         }
     }
     // An identifier that only the catalog's headings carry goes out too.
