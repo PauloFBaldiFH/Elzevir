@@ -78,7 +78,7 @@ pub(crate) fn of_instance(
                JOIN agents a ON a.id = c.agent_id
                LEFT JOIN authority_nodes n ON n.agent_id = a.id
               WHERE i.id = ?1
-              GROUP BY a.id ORDER BY min(c.rowid)",
+              GROUP BY a.id ORDER BY min(c.position)",
         )?
         .query_map([instance.0], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
