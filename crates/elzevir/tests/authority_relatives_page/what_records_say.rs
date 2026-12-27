@@ -34,8 +34,8 @@ fn people(data: &Path) {
                 <subfield code=\"s\">1990</subfield></datafield>";
     let plan = koha_authorities(
         &[
-            person(1, "Lagoa, Iara", "abb", more),
-            person(2, "Lagoa, Rui", "bab", ""),
+            person(11, "Lagoa, Iara", "abb", more),
+            person(12, "Lagoa, Rui", "bab", ""),
         ],
         Some("XX-Lib"),
     );
@@ -46,33 +46,6 @@ fn people(data: &Path) {
     let command = WriteCommand::MigrateKohaAuthorities(Box::new(batch));
     store.submit(command).unwrap().wait().unwrap();
     store.shutdown().unwrap();
-}
-
-/// Links the author of the record that titles name to the authority record.
-fn link(address: SocketAddr, session: &str, csrf: &str) {
-    let page = request(
-        address,
-        "GET",
-        "/equipe/acervo/autoridades/ligar",
-        session,
-        "",
-    );
-    let field = |name: &str| {
-        let (_, rest) = page
-            .split_once(&format!("name=\"{name}\" value=\""))
-            .unwrap_or_else(|| panic!("{name}: {page}"));
-        rest.split('"').next().unwrap().to_owned()
-    };
-    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
-    let body = format!("csrf={csrf}&stamp={}", field("stamp"));
-    let linked = request(
-        address,
-        "POST",
-        "/equipe/acervo/autoridades/ligar",
-        &headers,
-        &body,
-    );
-    assert!(linked.starts_with("HTTP/1.0 303 "), "{linked}");
 }
 
 #[test]
