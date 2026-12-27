@@ -2015,10 +2015,9 @@ fn routes(state: AppState) -> Router {
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
         .route("/equipe/acervo/contagem", get(advanced_panel::count))
-        .merge(report_studio::routes())
+        .merge(report_studio::routes().merge(last_patrons::routes()))
         .route("/equipe/leitores", get(patrons::search))
         .route(patron_suggestions::PATH, get(patron_suggestions::suggest))
-        .merge(last_patrons::routes())
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
         .route(
             "/equipe/leitores/categorias",
