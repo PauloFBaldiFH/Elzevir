@@ -72,6 +72,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "identity",
         "tells apart equal headings when linking",
     ),
+    (
+        "branches",
+        "requests_email",
+        "where the messages about requests go, a setting of the branch",
+    ),
     ("branches", "row_version", "edit control"),
     (
         "branches",
@@ -194,6 +199,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "notices",
         "expires",
         "part of the text of an enrolment notice; the patron has the day",
+    ),
+    (
+        "notices",
+        "guarantors",
+        "to how many guarantors the copy went, which the notice centre says",
     ),
     (
         "subscriptions",

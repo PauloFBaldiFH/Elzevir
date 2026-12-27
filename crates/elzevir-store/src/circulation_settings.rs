@@ -181,6 +181,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LoanTermsAnswers => "loan_terms_answers",
         ChoiceKey::CopyTerms => "copy_terms",
         ChoiceKey::CopyTermsAnswers => "copy_terms_answers",
+        ChoiceKey::StatusNames => "status_names",
         ChoiceKey::OthersSuggestions => "others_suggestions",
         ChoiceKey::VisitorSuggestions => "visitor_suggestions",
         ChoiceKey::NewSuggestionMail => "new_suggestion_mail",

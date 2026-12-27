@@ -1680,15 +1680,24 @@
     Koha has no preference for it), which a library turns on to renew in
     silence past the other reasons. Their effect and proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
-139. **The copy of a patron's notices to their guarantors, in the group
-    "Enrolment"** (evolution roadmap item `W2-25`). Migration 470 adds
+139. **The library's own names for where a request is, in the group "Books from
+    other libraries"** (evolution roadmap item `W6-03`, eleventh part), shown
+    while the module `interlibrary_loan` is on. Migration 470 adds
+    `opac.interlibrary.status_names`, of the format `lines`, empty at first:
+    one name in each line, and after a vertical bar what the patron reads. It
+    names no Koha origin, for in Koha these are the authorised values of
+    `ILL_STATUS_ALIAS`, which the switch brings. It has no key in the file.
+    Its effect is in [interlibrary loan](../circulation/interlibrary-loan.md),
+    items 96 to 98.
+140. **The copy of a patron's notices to their guarantors, in the group
+    "Enrolment"** (evolution roadmap item `W2-25`). Migration 471 adds
     `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`,
     off), empty at first, changed with the permission `privacy_policy`. It has
     no key in the file, and the switch from Koha saves it. The same migration
     adds to each notice how many guarantors it went to. Its effect is in
     [guarantors](../circulation/guarantors.md), items 21 to 26.
-140. **What a return tells of the patron** (evolution roadmap item `W2-15`).
-    Migration 471 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
+141. **What a return tells of the patron** (evolution roadmap item `W2-15`).
+    Migration 472 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
     group "Holds" (Koha: `WaitingNotifyAtCheckin`, off), and
     `circulation.loans.tell_debt_at_checkin`, in the group "Loans and due
     dates" (Koha: `FineNotifyAtCheckin`, off), empty at first. They have no key

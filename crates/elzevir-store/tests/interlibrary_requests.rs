@@ -38,6 +38,8 @@ use jiff::civil::{Date, date};
 mod arrivals;
 #[path = "interlibrary_requests/costs.rs"]
 mod costs;
+#[path = "interlibrary_requests/labels.rs"]
+mod labels;
 #[path = "interlibrary_requests/notices.rs"]
 mod notices;
 #[path = "interlibrary_requests/own.rs"]

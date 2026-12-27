@@ -1,0 +1,13 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/interlibrary_labels.pl
+read	Na encadernacao	Em preparo	Na encadernacao	Em preparo
+read	Na encadernacao	-	Na encadernacao	the code
+read	-	Em preparo	the code	Em preparo
+read	-	-	the code	the code
+after	COMP	a note is written	yes
+after	REQ	another status	yes
+after	REQ	another status, saved again	no
+after	REQ	the same status, saved again	no
+after	REQ	the patron gives up	no
+after	REQ	a note is written	yes
+after	REQ	the name is taken off	no
+after	REQ	the name leaves the list	no

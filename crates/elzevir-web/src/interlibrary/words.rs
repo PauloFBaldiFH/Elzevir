@@ -175,6 +175,7 @@ pub(super) fn refusal(t: &I18n, direction: Direction, refusal: &RequestRefusal) 
         ),
         RequestRefusal::StillWaits(name) => t.get_with("ill-refused-still-waits", "name", name),
         RequestRefusal::WhichPartner => t.get("ill-refused-which"),
+        RequestRefusal::UnknownName(name) => t.get_with("ill-refused-name", "name", name),
         RequestRefusal::NotAsked => t.get("ill-refused-not-asked"),
         RequestRefusal::NobodyChosen => t.get("ill-refused-nobody"),
         RequestRefusal::NoPartnerMail(name) => t.get_with("ill-refused-no-mail", "name", name),
@@ -316,6 +317,8 @@ pub(super) fn logged(t: &I18n, command: &RequestCommand, asked: Option<&str>) ->
             let said = (said(*cost), said(*paid));
             t.get_texts("trail-ill-priced", &[("cost", &said.0), ("paid", &said.1)])
         }
+        RequestCommand::Name { name, .. } if name.trim().is_empty() => t.get("trail-ill-name-off"),
+        RequestCommand::Name { name, .. } => t.get_with("trail-ill-named", "name", name.trim()),
         RequestCommand::Comment { .. } => t.get("trail-ill-commented"),
         RequestCommand::Tell { .. } => t.get("trail-ill-told"),
     }

@@ -1,9 +1,13 @@
--- Undo migration 471 (what a return tells of the patron).
+-- Undo migration 472 (what a return tells of the patron).
 ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;
--- Undo migration 470 (the copy of a patron's notices to their guarantors).
+-- Undo migration 471 (the copy of a patron's notices to their guarantors).
 ALTER TABLE notices DROP COLUMN guarantors;
 ALTER TABLE circulation_settings DROP COLUMN copy_to_guarantors;
+-- Undo migration 470 (the library's own names for where a request is, and the address of a
+-- branch for the messages about requests): its other columns go with
+-- `opac_account_settings` and `interlibrary_requests`, below.
+ALTER TABLE branches DROP COLUMN requests_email;
 -- Undo migration 469 (what a desk exception renews past).
 ALTER TABLE circulation_settings DROP COLUMN renewal_exception_passes_rest;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;
