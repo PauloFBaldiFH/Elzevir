@@ -299,7 +299,9 @@ fn an_update_cut_short_blocks_another_and_can_be_recovered() {
     let program = std::fs::read(&library.program).unwrap();
     let package = library.package(&broken("exec sleep 300"));
     let mut updating = library.update(&package).spawn().unwrap();
-    let deadline = Instant::now() + Duration::from_mins(1);
+    // Before the program is replaced the server ends and the database is copied, which has
+    // taken over a minute on a slow machine of CI.
+    let deadline = Instant::now() + Duration::from_mins(4);
     // The new version is in place and is asked to start: the moment of the power cut.
     while library.runs(&program) {
         assert!(Instant::now() < deadline, "the program was not replaced");

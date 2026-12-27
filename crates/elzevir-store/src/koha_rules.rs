@@ -68,6 +68,7 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
         done.transfer_limits += added;
     }
+    pull_order(connection, &batch.pull_order, &mut done)?;
     for loss in &batch.loss_charges {
         if let Some(policy) = by_code(connection, Coded::Policy, &loss.item_type)? {
             crate::loss_charges::write(connection, PolicyId(policy), &loss.charge)
@@ -110,6 +111,34 @@ pub(crate) fn apply(
             .map_err(StoreError::from)?;
     }
     Ok(PatronOutput::KohaRulesMigrated(done))
+}
+
+/// Gives the network Koha's order of who pulls, unless it already has one: an order put right
+/// here is not undone by a second run (holds-to-pull.md, item 29).
+fn pull_order(
+    connection: &Connection,
+    codes: &[String],
+    done: &mut KohaRulesMigrated,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if codes.is_empty()
+        || crate::hold_designations::has_order(connection).map_err(StoreError::from)?
+    {
+        return Ok(());
+    }
+    let mut order = Vec::new();
+    for code in codes {
+        match by_code(connection, Coded::Branch, code)? {
+            Some(branch) => order.push(BranchId(branch)),
+            None => done.pull_order_unknown.push(code.clone()),
+        }
+    }
+    if order.is_empty() {
+        return Ok(());
+    }
+    done.pull_order = order.len();
+    done.pull_order_last =
+        crate::hold_designations::store_order(connection, &order).map_err(StoreError::from)?;
+    Ok(())
 }
 
 /// Sets one overdue notice rule as `circ.set_overdue_notice_rules` does, unless its scope
