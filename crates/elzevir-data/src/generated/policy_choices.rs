@@ -4932,6 +4932,29 @@ const REQUEST_MAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.interlibrary.status_names`.
+const STATUS_NAMES: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.status_names",
+    domain: ChoiceDomain::Opac,
+    column: "status_names",
+    value: ChoiceType::Text {
+        format: TextFormat::Lines,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-status-names-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-interlibrary",
+    question: "choice-status-names",
+    search_words: "choice-status-names-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `opac.portal.branch_facets`.
 const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.branch_facets",
@@ -6990,6 +7013,8 @@ pub enum ChoiceKey {
     RequestMailAddress,
     /// `opac.interlibrary.request_mails`.
     RequestMails,
+    /// `opac.interlibrary.status_names`.
+    StatusNames,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.branch_pages`.
@@ -7344,6 +7369,7 @@ impl ChoiceKey {
         Self::OverLimitWaits,
         Self::RequestMailAddress,
         Self::RequestMails,
+        Self::StatusNames,
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
@@ -7631,6 +7657,7 @@ impl ChoiceKey {
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
+            Self::StatusNames => &STATUS_NAMES,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,

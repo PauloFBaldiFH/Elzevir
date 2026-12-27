@@ -1,12 +1,12 @@
--- Undo migration 473 (the parts of an Item).
+-- Undo migration 474 (the parts of an Item).
 ALTER TABLE circulation_settings DROP COLUMN confirm_parts;
--- Undo migration 472 (who hears of the registrations on the OPAC): its columns go with
+-- Undo migration 473 (who hears of the registrations on the OPAC): its columns go with
 -- `opac_account_settings`, below.
 DROP TABLE registration_mails;
--- Undo migration 471 (what a return tells of the patron).
+-- Undo migration 472 (what a return tells of the patron).
 ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;
--- Undo migration 470 (the copy of a patron's notices to their guarantors).
+-- Undo migration 471 (the copy of a patron's notices to their guarantors).
 ALTER TABLE notices DROP COLUMN guarantors;
 ALTER TABLE circulation_settings DROP COLUMN copy_to_guarantors;
 -- Undo migration 469 (what a desk exception renews past).
