@@ -143,6 +143,33 @@ fn turn_on(address: SocketAddr, session: &str, csrf: &str, choice: &str) {
     assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
 }
 
+/// Links the authorities the titles name to the authority records of the same heading.
+fn link(address: SocketAddr, session: &str, csrf: &str) {
+    let page = request(
+        address,
+        "GET",
+        "/equipe/acervo/autoridades/ligar",
+        session,
+        "",
+    );
+    let field = |name: &str| {
+        let (_, rest) = page
+            .split_once(&format!("name=\"{name}\" value=\""))
+            .unwrap_or_else(|| panic!("{name}: {page}"));
+        rest.split('"').next().unwrap().to_owned()
+    };
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    let body = format!("csrf={csrf}&stamp={}", field("stamp"));
+    let linked = request(
+        address,
+        "POST",
+        "/equipe/acervo/autoridades/ligar",
+        &headers,
+        &body,
+    );
+    assert!(linked.starts_with("HTTP/1.0 303 "), "{linked}");
+}
+
 /// The page at `path` once it holds `text`, or as it is after 20 seconds.
 fn once(address: SocketAddr, path: &str, text: &str) -> String {
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -159,12 +186,13 @@ fn once(address: SocketAddr, path: &str, text: &str) -> String {
 fn the_terms_around_an_authority_show_in_its_block_and_in_the_opac() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
+    let (_server, address) = start(data.path());
+    let (session, csrf) = sign_in(address, "chefe", PASSWORD);
+    link(address, &session, &csrf);
     let block = format!(
         "/equipe/acervo/assunto/{}/campos",
         subject(data.path(), "Animais")
     );
-    let (_server, address) = start(data.path());
-    let (session, csrf) = sign_in(address, "chefe", PASSWORD);
 
     // The block says them in every library; the tree and the OPAC, where it chose so.
     let page = request(address, "GET", &block, &session, "");
