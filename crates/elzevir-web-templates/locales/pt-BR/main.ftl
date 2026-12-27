@@ -1538,7 +1538,6 @@ koha-left-topic-vendor-sites = sites e contas de fornecedores
 koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
 koha-left-topic-order-watchers = pessoas avisadas quando uma linha de pedido chega
 koha-left-topic-desks = balcões
-koha-left-topic-branch-groups = grupos de unidades
 koha-left-topic-branch-limits = valores, políticas de circulação e categorias restritos a unidades
 koha-left-topic-transfer-costs = limites de flutuação e custos de transferência
 koha-left-topic-silenced-messages = empréstimos e devoluções que não enviam mensagem
@@ -1951,6 +1950,10 @@ choice-branch-facets-search = rede, unidade, filial, biblioteca, filtro, faceta,
 choice-branch-facets-holding = Aquelas onde os exemplares estão agora
 choice-branch-facets-home = Aquelas a que os exemplares pertencem
 choice-branch-facets-both = As duas, em duas listas
+choice-results-show = Na lista de resultados, qual unidade aparece para os exemplares disponíveis?
+choice-results-show-search = rede, unidade, filial, biblioteca, resultados, busca, disponível, exemplares, OPACResultsLibrary
+choice-results-show-homebranch = A unidade a que pertencem
+choice-results-show-holdingbranch = A unidade onde estão agora
 choice-place-looks-at = Quando a busca fica em uma unidade ou em um grupo de unidades, quais exemplares contam como de lá?
 choice-place-looks-at-search = rede, unidade, filial, grupo, biblioteca, busca, limite, onde, SearchLimitLibrary
 choice-place-looks-at-homebranch = Os que pertencem a ela
@@ -2246,6 +2249,8 @@ choice-pull-shuffled = Com uma unidade separando cada reserva, a ordem das unida
 choice-pull-shuffled-search = rede, unidade, biblioteca, reserva, separar, ordem, sorteio, aleatório, RandomizeHoldsQueueWeight
 choice-late-after-days = Depois de quantos dias a caminho de outra unidade um exemplar conta como atrasado?
 choice-late-after-days-search = transferência, trânsito, atraso, dias, remessa, rede, unidade, TransfersMaxDaysWarning
+choice-send-when-cancelled = Quando a equipe cancela uma reserva na lista das que aguardam retirada, o exemplar de outra unidade já começa a viagem de volta? Sem isso, ele é enviado quando o código de barras é lido.
+choice-send-when-cancelled-search = rede, unidade, biblioteca, reserva, aguardando, cancelar, transferência, enviar, TransferWhenCancelAllWaitingHolds
 choice-pull-skips-closed = Com uma unidade separando cada reserva, a unidade fechada hoje fica de fora? A reserva que só unidades fechadas podem atender espera até uma delas abrir.
 choice-pull-skips-closed-search = rede, unidade, biblioteca, reserva, separar, fechada, feriado, calendário, HoldsQueueSkipClosed
 choice-pull-not-found = A lista de reservas a separar pode marcar como perdido um exemplar que não está na estante?
@@ -3176,6 +3181,10 @@ waiting-last-day-changed = { $count ->
 waiting-cancelled = { $count ->
     [one] Cancelada: 1 reserva. Retire o exemplar da estante de reservas.
    *[other] Canceladas: { $count } reservas. Retire os exemplares da estante de reservas.
+  }
+waiting-sent = { $count ->
+    [one] 1 destes exemplares é de outra unidade, e a transferência dele já começou: envie-o para lá.
+   *[other] { $count } destes exemplares são de outras unidades, e as transferências deles já começaram: envie-os para lá.
   }
 waiting-refused-not-waiting = { $count ->
     [one] 1 reserva marcada já não aguarda: foi retirada, cancelada ou voltou à fila depois que a lista foi lida. Origem: a reserva. Próximo passo: nada a fazer; a lista abaixo foi lida de novo.

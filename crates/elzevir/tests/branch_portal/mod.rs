@@ -423,3 +423,37 @@ fn the_public_reads_where_the_branches_are_and_whose_news_it_chose() {
     assert!(get(address, "/unidades", "").contains("Central"));
     assert!(!get(address, "/", "").contains("href=\"/unidades\""));
 }
+
+#[test]
+fn the_results_say_at_which_branch_a_copy_is_available() {
+    let data = tempfile::tempdir().unwrap();
+    network(data.path());
+    let store = open(data.path());
+    let two = record(&store, "Farol repetido");
+    for (barcode, home) in [
+        ("FAROL-4", "Vila"),
+        ("FAROL-5", "Vila"),
+        ("FAROL-6", "Central"),
+    ] {
+        item_at(&store, two, barcode, home, home);
+    }
+    store.shutdown().unwrap();
+    let said = |address, title: &str| -> String {
+        let page = request(address, "GET", "/search?q=farol", "", "");
+        let hit = page
+            .split("<li class=\"result opac-hit")
+            .find(|hit| hit.contains(title))
+            .unwrap_or_else(|| panic!("no {title}: {page}"));
+        let (_, rest) = hit.split_once("opac-hit-branches muted\">").unwrap();
+        rest.split_once('<').unwrap().0.to_owned()
+    };
+    let (server, address) = start(data.path());
+    indexed(address, "FAROL-6");
+    // The branch a copy belongs to, Koha's default.
+    assert_eq!(said(address, TRAVELLER), "Central");
+    assert_eq!(said(address, "Farol repetido"), "Central, Vila (2)");
+    drop(server);
+    choose_option(data.path(), ChoiceKey::ResultsShow, "holdingbranch");
+    let (_server, address) = start(data.path());
+    assert_eq!(said(address, TRAVELLER), "Vila");
+}
