@@ -1,0 +1,147 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- The fictional library that `screen-conformance.mjs` walks: at least one of everything a
+-- staff screen shows, always with the number 1, so that a screen's address is its route with
+-- 1 in place of the parameter. Lists that may grow have more rows than a page, to show
+-- whether the screen tells the total. What depends on today counts from today, so that the walk
+-- answers the same on any day. Every person here is invented.
+
+CREATE TEMP TABLE n (i INTEGER PRIMARY KEY);
+WITH RECURSIVE count (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM count WHERE i < 130) INSERT INTO n SELECT i FROM count;
+
+INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'South');
+INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Stacks');
+INSERT INTO circulation_policies (id, name) VALUES (1, 'Books');
+INSERT INTO circulation_rules (kind, value) VALUES ('issuelength', '14'), ('lengthunit', 'days'), ('maxissueqty', '50'),
+  ('renewalsallowed', '1'), ('renewalperiod', '7'), ('onshelfholds', '1'), ('reservesallowed', '50');
+INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Reader of the library', 12);
+INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires)
+  SELECT i, printf('9003%02d', i), 'Fictional ' || i, 'Ana', 1, 1, '2020-01-31', '2099-12-31' FROM n;
+UPDATE patrons SET email = 'fictional@example.org' WHERE id = 1;
+UPDATE patrons SET expires = date('now', '+10 days') WHERE id > 60;
+
+INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id, call_number)
+  SELECT id, id, printf('%06d', id), 1, 1, 1, '869.3 F' || id FROM instances;
+INSERT INTO loans (id, item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
+  SELECT i, i, 1, 1, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]', '2026-11-15T23:59:00-03:00[America/Sao_Paulo]', 0, 0
+  FROM n WHERE i <= 60;
+INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, created_at)
+  SELECT i, 2, 60 + i, 1, 1, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM n WHERE i <= 60;
+INSERT INTO holds (id, patron_id, instance_id, pickup_id, priority, placed_on, created_at)
+  VALUES (61, 3, 1, 1, 1, '2026-12-01', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO account_lines (id, patron_id, debit_type, status, amount, outstanding, created_at, updated_at)
+  SELECT i, 1, 'OVERDUE', 'RETURNED', 600, 600, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
+    '2026-11-01T10:00:00-03:00[America/Sao_Paulo]' FROM n WHERE i <= 60;
+INSERT INTO return_claims (id, patron_id, loan_id, item_id, made_at, note, charged)
+  VALUES (1, 1, 1, 1, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'Says it was returned', 0);
+INSERT INTO shipments (id, from_branch, to_branch, sent_at) VALUES (1, 1, 2, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO transfers (id, item_id, from_branch, to_branch, reason, sent_at)
+  VALUES (1, 130, 1, 2, 'manual', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO shipment_items (shipment_id, item_id, transfer_id) VALUES (1, 130, 1);
+
+-- Circulation modules: cash, courses, interlibrary loan, offline desks.
+INSERT INTO cash_registers (id, branch_id, name, is_default) VALUES (1, 1, 'Front desk', 1);
+INSERT INTO cash_sessions (id, register_id, float, opened_by, opened_at)
+  VALUES (1, 1, 5000, 1, '2026-12-20T08:00:00-03:00[America/Sao_Paulo]');
+INSERT INTO courses (id, department, number, name) SELECT i, 'Letters', 'L' || i, 'Fictional course ' || i FROM n WHERE i <= 60;
+INSERT INTO course_offerings (id, course_id, first_day, last_day, term) SELECT i, i, '2026-08-01', '2099-12-20', 'Second term' FROM n WHERE i <= 60;
+INSERT INTO course_entries (id, offering_id, position, instance_id, title, had_record) VALUES (1, 1, 1, 1, 'Fictional reading', 1);
+INSERT INTO partner_libraries (id, name, email, lends_books, sends_copies)
+  SELECT i, 'Partner library ' || i, 'partner@example.org', 1, 1 FROM n WHERE i <= 60;
+INSERT INTO interlibrary_requests (id, direction, kind, state, patron_id, partner_id, branch_id, title, searched, asked_on)
+  SELECT i, 'ours', 'loan', 'approved', 1, 1, 1, 'Fictional work ' || i, 'fictional work ' || i, '2026-12-10' FROM n WHERE i <= 60;
+INSERT INTO offline_files (id, branch_id, sent_by, sent_at, digest, lines_read, lines_new, unread)
+  VALUES (1, 1, 1, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', 'fictional', 1, 1, 0);
+INSERT INTO offline_lines (id, file_id, identity, branch_id, made_at, act, card, barcode, is_repeat, state, waits)
+  VALUES (1, 1, 'fictional', 1, '2026-12-20T09:00:00-03:00[America/Sao_Paulo]', 'checkout', '900399', '000140', 0, 'waiting', '');
+
+-- Acquisitions.
+INSERT INTO vendors (id, name, active, notes) SELECT i, 'Fictional Books ' || i, 1, '' FROM n WHERE i <= 60;
+INSERT INTO vendor_contracts (id, vendor_id, name, start_day, end_day) VALUES (1, 1, 'Yearly', date('now', '-100 days'), date('now', '+200 days'));
+INSERT INTO budgets (id, description, first_day, last_day, active, locked) VALUES
+  (1, 'Fictional budget', date('now', '-100 days'), date('now', '+200 days'), 1, 0),
+  (2, 'Next budget', date('now', '+201 days'), date('now', '+500 days'), 1, 0);
+INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+  SELECT i, 1, 'F' || i, 'f' || i, 'Fictional fund ' || i, 100000, 'anyone' FROM n WHERE i <= 60;
+INSERT INTO baskets (id, vendor_id, name, creator_id, created_on, closed_on, items_made)
+  SELECT i, 1, 'Fictional basket ' || i, 1, '2026-01-05', CASE WHEN i = 2 THEN '2026-01-06' END, 'receiving' FROM n WHERE i <= 60;
+INSERT INTO basket_groups (id, vendor_id, name) VALUES (1, 1, 'Fictional group');
+INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate, list_includes_tax, list_price, discount, tax_rate,
+    retail, replacement, estimated, unit, retail_tax_included, retail_tax_excluded, estimated_tax_included,
+    estimated_tax_excluded, unit_tax_included, unit_tax_excluded, tax_value, status, creator_id, created_on)
+  SELECT i, CASE WHEN i % 2 THEN 1 ELSE 2 END, i, 1, 1, 100000000, 1, 1000, 0, 0, 1000, 1000, 1000, 0, 1000, 1000, 1000, 1000, 0, 0, 0,
+    CASE WHEN i % 2 THEN 'new' ELSE 'ordered' END, 1, '2026-01-05' FROM n WHERE i <= 120;
+INSERT INTO invoices (id, vendor_id, number, number_key) SELECT i, 1, 'INV ' || i, 'inv ' || i FROM n WHERE i <= 60;
+INSERT INTO order_sheet_models (id, name, format, columns) VALUES (1, 'Fictional sheet', 'xlsx', '[]');
+INSERT INTO purchase_fields (id, place, name, kind, repeatable, searchable) VALUES
+  (1, 'basket', 'Process number', 'text', 0, 1), (2, 'invoice', 'Commitment', 'text', 0, 1);
+INSERT INTO donors (id, kind, name, created_on) SELECT i, 'person', 'Fictional donor ' || i, '2026-01-05' FROM n WHERE i <= 60;
+INSERT INTO gift_entries (id, kind, donor_id, branch_id, received_on) SELECT i, 'gift', 1, 1, '2026-01-05' FROM n WHERE i <= 60;
+INSERT INTO gift_titles (id, entry_id, title, copies) VALUES (1, 1, 'Fictional gift', 1);
+INSERT INTO suggestions (id, patron_id, title, branch_id, suggested_on) SELECT i, 1, 'Fictional suggestion ' || i, 1, '2026-12-01' FROM n WHERE i <= 60;
+
+-- Serials.
+INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id, value_x, value_y, value_z, inner_x, inner_y,
+    inner_z, first_issue, start_date, length_unit, length)
+  SELECT i, i, 1, 7, 1, 11, 0, 0, 0, 0, 0, date('now', '-100 days'), date('now', '-100 days'), 'issues', 480 FROM n WHERE i <= 60;
+INSERT INTO subscription_vendors (subscription_id, vendor_id) SELECT id, 1 FROM subscriptions;
+INSERT INTO serial_issues (id, subscription_id, status, planned, published, value_x, value_y, value_z)
+  SELECT i, 1, CASE WHEN i = 60 THEN 'expected' ELSE 'arrived' END, date('now', '-20 days'), date('now', '-20 days'), i, 0, 0 FROM n WHERE i <= 60;
+INSERT INTO routing_lists (subscription_id, note) VALUES (1, 'Fictional list');
+
+-- Batches: 1 is the import of the records; one of each other kind.
+INSERT INTO operation_batches (id, domain, change, author_id, started_at, finished_at, asked, changed) VALUES
+  (901, 'records', '{"shown_to_public":true}', 1, 1766000000, 1766000001, 1, 1),
+  (902, 'patrons', '{"expires":"2099-12-31"}', 1, 1766000000, 1766000001, 1, 1),
+  (903, 'subscriptions', '"renew"', 1, 1766000000, 1766000001, 1, 1),
+  (904, 'items', '{}', 1, 1766000000, 1766000001, 1, 1);
+INSERT INTO record_batches (batch_id, entity_kind) VALUES (901, 3);
+INSERT INTO record_batch_rows (batch_id, entity_id, state) VALUES (901, 1, 1);
+INSERT INTO patron_batch_rows (batch_id, patron_id, before, after, state) VALUES (902, 1, '"2099-01-31"', '"2099-12-31"', 1);
+INSERT INTO call_batches (batch_id, rules) VALUES (904, '{}');
+INSERT INTO call_batch_rows (batch_id, item_id, state, after) VALUES (904, 1, 1, '869.3 F1');
+INSERT INTO printer_adjustments (id, name, unit, offset_across, offset_down, creep_across, creep_down)
+  VALUES (1, 'Fictional printer', 'mm', 0, 0, 0, 0);
+INSERT INTO print_images (id, name, media_type, bytes, sha256, width, height)
+  VALUES (1, 'Fictional image', 'image/png', x'89504E47', printf('%064d', 1), 1, 1);
+INSERT INTO label_batches (id, description, created_at, changed_at)
+  SELECT i, 'Fictional labels ' || i, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]' FROM n WHERE i <= 60;
+INSERT INTO label_batch_entries (batch_id, position, item_id) SELECT 1, i, i FROM n WHERE i <= 60;
+INSERT INTO card_batches (id, description, created_at, changed_at)
+  SELECT i, 'Fictional cards ' || i, '2026-12-20T10:00:00-03:00[America/Sao_Paulo]', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]' FROM n WHERE i <= 60;
+INSERT INTO card_batch_entries (batch_id, position, patron_id) SELECT 1, i, i FROM n WHERE i <= 60;
+
+-- Portal and lists.
+INSERT INTO contents (id, kind, title, body, audience, published_on, author_id, updated_at)
+  SELECT i, 'news', 'Fictional news ' || i, 'Fictional text.', 'both', '2026-12-01', 1, 1766000000 FROM n WHERE i <= 60;
+INSERT INTO contents (id, kind, title, body, audience, author_id, updated_at, slug, state, on_home, in_footer)
+  VALUES (61, 'page', 'Fictional page', 'Fictional text.', 'staff', 1, 1766000000, 'fictional-page', 'published', 0, 0);
+INSERT INTO record_lists (id, name, sort, published, created_at, changed_at)
+  SELECT i, 'Fictional list ' || i, 'title', 1, 1766000000, 1766000000 FROM n WHERE i <= 60;
+INSERT INTO record_reports (id, instance_id, note, patron_id, reported_at) SELECT i, i, 'Fictional report', 1, 1766000000 FROM n WHERE i <= 60;
+INSERT INTO page_problems (id, page, note, reported_at) SELECT i, '/', 'Fictional problem', 1766000000 FROM n WHERE i <= 60;
+INSERT INTO missed_searches (day, term, searches) SELECT date('now', '-2 days'), 'fictional term ' || i, 3 FROM n;
+
+INSERT INTO board_notes (id, kind, audience, text, author_id, day) VALUES (1, 'staff', 'staff', 'Fictional note', 1, '2026-12-20');
+
+-- Reports.
+INSERT INTO report_definitions (id, owner, revision, name) VALUES (1, 1, 1, 'Fictional report'), (3, 2, 1, 'Fictional report of another account');
+INSERT INTO report_definitions (id, owner, revision, name) VALUES (2, NULL, 1, 'Report of the institution');
+INSERT INTO report_revisions (report_id, revision, mode, body, saved_by) VALUES
+  (1, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
+  (2, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 1),
+  (3, 1, 'blocks', '{"version":2,"entity":"instance","show":{"rows":{"columns":[{"field":"title"}]}}}', 2);
+INSERT INTO report_shares (report_id, revision, recipient) VALUES (3, 1, 1);
+INSERT INTO report_destinations (id, name, email) VALUES (1, 'Fictional office', 'office@example.org');
+
+-- Administration.
+INSERT INTO staff_profiles (id, name) VALUES (1, 'Fictional profile');
+INSERT INTO sip_terminals (id, name, staff_id, branch_id, terminator, encoding, keeps_excess, active)
+  VALUES (1, 'Fictional terminal', 2, 1, 'cr', 'utf-8', 0, 1);
+INSERT INTO sip_sort_rules (id, position, branch_id, bin) VALUES (1, 1, 1, 'A');
+INSERT INTO source_servers (id, position, name, records, state, timeout_seconds, kind, url, version, record_schema)
+  VALUES (1, 1, 'Fictional server', 'bibliographic', 'in_use', 10, 'sru', 'https://example.org/sru', '1.2', 'marcxml');
+INSERT INTO oai_sets (id, spec, name, search) VALUES (1, 'fictional', 'Fictional set', 'fictional');
+DROP TABLE n;
+
+-- The first patron keeps the list of what was read.
+UPDATE patrons SET reading_history = 1 WHERE id = 1;
