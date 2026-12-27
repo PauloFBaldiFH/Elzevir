@@ -196,6 +196,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "part of the text of an enrolment notice; the patron has the day",
     ),
     (
+        "notices",
+        "guarantors",
+        "to how many guarantors the copy went, which the notice centre says",
+    ),
+    (
         "subscriptions",
         "frequency_id",
         "a frequency of the product has its name in the language of the screen",
