@@ -18,7 +18,7 @@ Task 8.2 is delivered in five parts:
 
 ## 1. Behavior
 
-1. **Messages.** The Elzevir has ten messages a patron may want: eight of Koha's `message_attributes`, the library's answer to a purchase suggestion, and the alert of a new serial issue. Koha sends these two by e-mail to every reader without a preference ([suggestions](../acquisitions/suggestions.md), item 24, and [serial alerts](../serials/history-and-alerts.md), item 28):
+1. **Messages.** The Elzevir has eleven messages a patron may want: eight of Koha's `message_attributes`, one for its three of interlibrary loan ([interlibrary loan](interlibrary-loan.md), item 60), the library's answer to a purchase suggestion, and the alert of a new serial issue. Koha sends these two by e-mail to every reader without a preference ([suggestions](../acquisitions/suggestions.md), item 24, and [serial alerts](../serials/history-and-alerts.md), item 28):
 
    | Message | Koha | Digest | Days |
    |---|---|---|---|
@@ -32,8 +32,9 @@ Task 8.2 is delivered in five parts:
    | hold still waiting for pickup ([hold reminder](hold-reminder.md)) | `Hold_Reminder` | no | no |
    | purchase suggestion | none | no | no |
    | new serial issue | none | no | no |
+   | requests to other libraries | `Ill_ready`, `Ill_unavailable`, `Ill_update` | no | no |
 
-   Koha's other messages (interlibrary loans and recalls) belong to modules the Elzevir does not have yet.
+   Koha's other messages (recalls) belong to a module the Elzevir does not have yet.
 2. **Transports.** Each preference names its transports: e-mail, SMS, or both (Koha's `borrower_message_transport_preferences`). A preference with no transport is no preference. Koha's `phone` and `itiva` transports need telephone services the Elzevir does not have.
 3. **Patron and category.** A patron and a patron category each have at most one preference per message, with its transports, its digest where the message has one, and its days for the notice before the due date. A new patron starts with a copy of the category's (Koha: `SetMessagingPreferencesFromDefaults`); a later change to the category does not change its patrons ([due notices](due-notices.md), item 2).
 4. **Writes.** `patrons.set_due_notices` replaces all of a patron's preferences, with the patrons permission or by the patron on the OPAC; `circ.set_due_notices` replaces a category's, with the notices permission ([due notices](due-notices.md), item 3). Days outside 1 to 30, a digest for the checkout, the check-in, the purchase suggestion, the new serial issue, the enrolment that ends or the hold reminder, or an unknown patron or category are refused without writes.
