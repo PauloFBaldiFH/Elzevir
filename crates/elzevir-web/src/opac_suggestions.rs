@@ -20,7 +20,6 @@ use elzevir_app::purchase_suggestions::{
 use elzevir_app::suggestion_catalog::{find_duplicate, prefill};
 use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::catalog::{BranchId, InstanceId};
-use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::{LimitRefusal, OwnSuggestion, SuggestionStatus, check_limits};
 use elzevir_web_templates::{
     I18n, Notice, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, SuggestionChoice,
