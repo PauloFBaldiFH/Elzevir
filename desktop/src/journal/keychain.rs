@@ -33,6 +33,8 @@ pub(crate) trait Keys: Send + Sync {
     fn read(&self) -> Result<Option<Key>, KeychainError>;
     /// Keeps `key` in the place of the one before it.
     fn keep(&self, key: &Key) -> Result<(), KeychainError>;
+    /// Erases the key.
+    fn erase(&self) -> Result<(), KeychainError>;
 }
 
 /// The keychain of the person signed in to the system.
@@ -63,5 +65,12 @@ impl Keys for Keychain {
         Self::entry()?
             .set_secret(key.as_slice())
             .map_err(|error| KeychainError(error.to_string()))
+    }
+
+    fn erase(&self) -> Result<(), KeychainError> {
+        match Self::entry()?.delete_credential() {
+            Ok(()) | Err(Error::NoEntry) => Ok(()),
+            Err(error) => Err(KeychainError(error.to_string())),
+        }
     }
 }

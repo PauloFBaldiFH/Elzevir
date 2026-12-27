@@ -38,7 +38,8 @@ the index or the configuration itself.
      because the panel uses the mouse itself.
 4. **Views.** Without a running server the window opens on the panel. With one,
    it opens on the catalog. The gear in the top-left corner switches between
-   the two. The web view is hidden, never navigated away, when the panel is
+   the two; the [desk without a server](../circulation/offline.md) is the third, with a
+   button of its own (items 47 to 54 there). The web view is hidden, never navigated away, when the panel is
    shown, so pending edits survive the switch.
 5. **Server changes.** When a catalog address appears or changes, the web view
    loads it. The first time a server comes up after the window opened without
