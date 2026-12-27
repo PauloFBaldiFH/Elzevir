@@ -103,6 +103,18 @@ async function check(name, browser, base, language) {
   await page.keyboard.type(title);
   assert.equal(await form.locator(".form-index-filled").first().isVisible(), true, `${at}: the title has a value`);
 
+  // F1 opens, in another tab, the page that says what the field is; the form keeps the focus
+  // and what was typed (item 70). The page is the ontology's, so an empty one answers here.
+  const explains = await form.locator('.form-field[data-term="title"] .form-term a').first().getAttribute("href");
+  assert.ok(explains.startsWith("https://id.loc.gov/ontologies/bibframe"), `${at}: ${explains}`);
+  await context.route("https://id.loc.gov/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>A field</title>" }));
+  const [opened] = await Promise.all([context.waitForEvent("page"), page.keyboard.press("F1")]);
+  await opened.waitForURL(explains);
+  await opened.close();
+  await page.bringToFront();
+  assert.equal((await focused(page)).term, "title", `${at}: F1 keeps the focus`);
+  assert.equal(await form.locator('[data-term="title"] input').first().inputValue(), title, `${at}: F1 keeps what was typed`);
+
   // From group to group, both ways, and the index stays in view (items 65 and 66).
   await page.keyboard.press("Alt+PageDown");
   assert.equal((await focused(page)).group, index.groups[1], `${at}: the next group`);
