@@ -218,6 +218,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::close_stop,
             commands::show_panel,
             commands::show_web,
+            commands::show_desk,
             commands::panel_start,
             commands::panel_write,
             commands::panel_resize,
@@ -225,7 +226,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             offline::journal_open,
             offline::journal_record,
             offline::journal_undo,
-            offline::journal_set_aside
+            offline::journal_set_aside,
+            offline::journal_save,
+            offline::journal_erase
         ])
         .setup(move |app| {
             open_window(app.handle())?;
@@ -333,7 +336,7 @@ pub(crate) fn switch(window: &Window, shell: &Shell, view: View) -> tauri::Resul
     arrange(window)?;
     let focused = match view {
         View::Web => WEB,
-        View::Panel => BAR,
+        View::Panel | View::Desk => BAR,
     };
     if let Some(webview) = window.get_webview(focused) {
         webview.set_focus()?;
