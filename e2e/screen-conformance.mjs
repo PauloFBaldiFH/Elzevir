@@ -95,7 +95,8 @@ async function serve(dir) {
 }
 
 async function signIn(browser, base, login) {
-  const context = await browser.newContext({ locale: "en-US" });
+  // The desk without the network keeps a worker, which would answer for the server.
+  const context = await browser.newContext({ locale: "en-US", serviceWorkers: "block" });
   const page = await context.newPage();
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", login);
@@ -104,6 +105,15 @@ async function signIn(browser, base, login) {
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
   await page.close();
   return context;
+}
+
+/** Opens `address`. An answer 503 asks to wait: the imports read one file at a time. */
+async function visit(page, address) {
+  for (let left = 10; ; left--) {
+    const response = await page.goto(address).catch(() => null);
+    if (response?.status() !== 503 || left === 0) return response;
+    await page.waitForTimeout(100);
+  }
 }
 
 /** Runs `work` for every one of `all`, on four pages of `context` at once. */
@@ -288,7 +298,7 @@ async function walk(browser, base) {
   const seen = new Map();
   const status = new Map();
   await each(context, registry.screens, async (page, screen) => {
-    const response = await page.goto(base + addressOf(screen)).catch(() => null);
+    const response = await visit(page, base + addressOf(screen));
     status.set(screen.route, response?.status() ?? 0);
     // A page only for printing, or an answer that is no page of the staff frame, stays unseen.
     if (response?.status() !== 200) return;
@@ -322,7 +332,7 @@ async function walk(browser, base) {
   }
   const refused = new Map();
   await each(newcomer, registry.screens, async (page, screen) => {
-    const response = await page.goto(base + addressOf(screen)).catch(() => null);
+    const response = await visit(page, base + addressOf(screen));
     if (response?.status() === 200) return refused.set(screen.route, "n/a");
     if (response?.status() !== 403) return refused.set(screen.route, status.get(screen.route) === 200 ? "no" : "?");
     const explains = await page.evaluate(() => document.querySelector("#bar-query") !== null && document.querySelectorAll("main h1").length === 1);
