@@ -388,6 +388,7 @@
   ],
   "support": [
     { "route": "/equipe/circulacao/offline/planilha", "serves": "/equipe/circulacao/offline" },
+    { "route": "/equipe/admin/perfil-da-biblioteca/baixar", "serves": "/equipe/admin/perfil-da-biblioteca" },
     { "route": "/equipe/admin/servidores/exportar", "serves": "/equipe/admin/servidores" },
     { "route": "/equipe/admin/servidores/lista-inicial", "serves": "/equipe/admin/servidores" },
     { "route": "/equipe/acervo/autoridades/exportar/arquivo", "serves": "/equipe/acervo/autoridades/exportar" },

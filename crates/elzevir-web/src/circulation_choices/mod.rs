@@ -451,6 +451,8 @@ struct Shown {
     /// What the file and Koha's defaults alone give (item 30).
     file: Policies,
     changes: Vec<LoggedChange>,
+    /// Whether some circulation rule charges an overdue fine.
+    fines: bool,
     /// The preview of each choice and the value it previews: for a yes-or-no choice the
     /// value other than the one in force; for an amount, the one the person asked to see.
     impacts: Vec<(ChoiceKey, ChoiceValue, Option<Impact>)>,
@@ -512,6 +514,7 @@ async fn read(
             policy,
             file: store.file_policies(),
             changes: store.changes()?,
+            fines: store.open_fines()?.charged,
             impacts,
             typed,
             exceptions: store.exceptions()?,
@@ -1002,6 +1005,14 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
     on.then(|| state.inner.i18n.get(key))
 }
 
+/// The choices that say nothing to a library where no rule charges an overdue fine
+/// (docs/specs/operations/library-profiles.md, item 32).
+const ONLY_ABOUT_FINES: [ChoiceKey; 3] = [
+    ChoiceKey::OverdueFineCap,
+    ChoiceKey::ChargeFinesOnClosedDays,
+    ChoiceKey::RenewWhenFineIsPaid,
+];
+
 /// Draws the page.
 async fn page(
     state: &AppState,
@@ -1019,11 +1030,14 @@ async fn page(
     let there = |choice: &ChoiceKey| state.modules.has_choice(choice.info().key);
     for choice in ChoiceKey::ALL.into_iter().filter(there) {
         let group = choice.info().group;
-        let one = ChoiceShown {
+        let mut one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),
             missing: missing(state, choice, &shown.policy),
             ..choice_shown(t, &names, shown, choice)
         };
+        if !shown.fines && ONLY_ABOUT_FINES.contains(&choice) && one.hidden.is_none() {
+            one.hidden = Some(t.get("choice-without-fines"));
+        }
         if let Some(existing) = group_keys
             .iter()
             .position(|key| *key == group)

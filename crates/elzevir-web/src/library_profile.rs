@@ -1,29 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/admin/perfil-da-biblioteca`: applying the profile of a kind of library, with
 //! what it changes shown before, and undoing it
-//! (docs/specs/operations/library-profiles.md, items 9 to 20).
+//! (docs/specs/operations/library-profiles.md, items 9 to 20 and 29 to 38).
 
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::Arc;
 
-use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::multipart::MultipartRejection;
+use axum::extract::{DefaultBodyLimit, Multipart, Query, State};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::circulation_rules::RuleBook;
 use elzevir_app::circulation_settings::{
     CirculationSettingsCommand, CirculationSettingsError, CirculationSettingsRefusal,
     CirculationSettingsStore, Policies,
 };
+use elzevir_app::library_profiles::file::{FileUnread, MAX_FILE_BYTES, export, import};
 use elzevir_app::library_profiles::{
-    Now, ProfileAnswer, ProfileApplication, ProfileChange, Standing, answers, undoable,
+    Applied, Now, OpenFines, ProfileAnswer, ProfileApplication, ProfileChange, Proposal, Standing,
+    answers, undoable,
 };
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
 use elzevir_data::library_profile::LibraryProfile;
-use elzevir_domain::circulation_rules::CirculationRule;
+use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::policy::Source;
 use elzevir_web_templates::{
     I18n, LibraryProfilePage, ProfileAnswerGroup, ProfileAnswerRow, ProfileOffer, ProfilePreview,
@@ -32,7 +35,7 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use crate::circulation_choices::{refusal_text, value_text};
-use crate::circulation_rules::label;
+use crate::circulation_rules::{Names, label, names};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -40,9 +43,23 @@ use crate::{AppState, render};
 /// The address of the page.
 const PAGE: &str = "/equipe/admin/perfil-da-biblioteca";
 
+/// The most bytes of an upload: the file and the form around it.
+const MAX_UPLOAD: usize = MAX_FILE_BYTES + 16 * 1024;
+
 /// The page; its History is with the choices'.
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route("/equipe/admin/perfil-da-biblioteca", get(show).post(change))
+    Router::new()
+        .route(
+            "/equipe/admin/perfil-da-biblioteca",
+            get(show)
+                .post(change)
+                .layer(DefaultBodyLimit::max(4 * MAX_UPLOAD)),
+        )
+        .route(
+            "/equipe/admin/perfil-da-biblioteca/arquivo",
+            post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD)),
+        )
+        .route("/equipe/admin/perfil-da-biblioteca/baixar", get(download))
 }
 
 /// Whether the operator opens the page.
@@ -53,15 +70,16 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 }
 
 /// The name of a profile.
-fn name(t: &I18n, profile: LibraryProfile) -> String {
-    t.get(&format!("profile-{}", profile.info().key))
+fn name(t: &I18n, profile: Applied) -> String {
+    t.get(&format!("profile-{}", profile.key()))
 }
 
-fn offer(t: &I18n, profile: LibraryProfile) -> ProfileOffer {
+fn offer(t: &I18n, profile: Applied) -> ProfileOffer {
     ProfileOffer {
-        key: profile.info().key,
+        key: profile.key(),
         name: name(t, profile),
-        about: t.get(&format!("profile-{}-about", profile.info().key)),
+        about: t.get(&format!("profile-{}-about", profile.key())),
+        kind: matches!(profile, Applied::Kind(_)),
     }
 }
 
@@ -77,21 +95,28 @@ struct Library {
     policies: Policies,
     rules: Vec<CirculationRule>,
     applications: Vec<ProfileApplication>,
+    fines: OpenFines,
+    /// The branches, categories and policies a rule may name.
+    names: Names,
 }
 
 impl Ports {
-    async fn read(&self) -> Result<Library, Box<Response>> {
+    async fn read(&self, state: &AppState) -> Result<Library, Box<Response>> {
         let ports = self.clone();
+        let unread = || Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response());
+        let names = names(state).await.ok_or_else(unread)?;
         let read = tokio::task::spawn_blocking(move || {
             Some(Library {
                 policies: ports.settings.policies_in_force().ok()?,
                 rules: ports.rules.rules().ok()?,
                 applications: ports.settings.profile_applications().ok()?,
+                fines: ports.settings.open_fines().ok()?,
+                names,
             })
         });
         match read.await {
             Ok(Some(library)) => Ok(library),
-            Ok(None) | Err(_) => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+            Ok(None) | Err(_) => Err(unread()),
         }
     }
 }
@@ -106,12 +131,32 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Ports),
     Ok((session, Ports { settings, rules }))
 }
 
-/// The question a change answers, as its own page asks it.
-fn question(t: &I18n, change: &ProfileChange) -> String {
+/// The question a change answers, as its own page asks it, with where a rule holds when it
+/// does not hold everywhere.
+fn question(t: &I18n, names: Option<&Names>, change: &ProfileChange) -> String {
     match change {
         ProfileChange::Choice { choice, .. } => t.get(choice.0.info().question),
-        ProfileChange::Rule { rule, .. } => {
-            RuleKind::from_koha_name(rule).map_or_else(|| rule.clone(), |kind| label(t, kind))
+        ProfileChange::Rule { rule, scope, .. } => {
+            let what =
+                RuleKind::from_koha_name(rule).map_or_else(|| rule.clone(), |kind| label(t, kind));
+            if *scope == RuleScopeKey::default() {
+                return what;
+            }
+            match names {
+                Some(names) => {
+                    let [branch, category, policy] = names.scope(t, scope);
+                    t.get_texts(
+                        "profile-rule-at",
+                        &[
+                            ("rule", &what),
+                            ("branch", &branch),
+                            ("category", &category),
+                            ("policy", &policy),
+                        ],
+                    )
+                }
+                None => t.get_with("profile-rule-somewhere", "rule", &what),
+            }
         }
     }
 }
@@ -140,14 +185,14 @@ pub(crate) fn trail(t: &I18n, changes: &[ProfileChange]) -> Vec<TrailChange> {
     changes
         .iter()
         .map(|change| TrailChange {
-            part: question(t, change),
+            part: question(t, None, change),
             values: Some(sides(t, change)),
         })
         .collect()
 }
 
 /// The sentence of that line, with the reason given.
-pub(crate) fn said(t: &I18n, key: &str, profile: LibraryProfile, reason: &str) -> String {
+pub(crate) fn said(t: &I18n, key: &str, profile: Applied, reason: &str) -> String {
     let line = t.get_with(key, "profile", &name(t, profile));
     if reason.is_empty() {
         line
@@ -180,7 +225,8 @@ fn lacks(t: &I18n, session: &ActiveSession, change: &ProfileChange) -> Option<St
 fn row(
     t: &I18n,
     session: &ActiveSession,
-    answer: &ProfileAnswer,
+    names: &Names,
+    (profile, answer): (Applied, &ProfileAnswer),
     marked: Option<&BTreeSet<String>>,
 ) -> ProfileAnswerRow {
     let (_, then) = sides(t, &answer.change);
@@ -214,13 +260,15 @@ fn row(
             (text, (!notes.is_empty()).then(|| notes.join(" ")))
         }
     };
-    let key = answer.change.name().to_owned();
+    let key = answer.change.name();
+    // Who asks for a library without fines asks for the end of each one.
+    let asked = profile == Applied::WithoutFines && answer.change.as_rule().is_some();
     ProfileAnswerRow {
-        what: question(t, &answer.change),
+        what: question(t, Some(names), &answer.change),
         now,
         then,
         // What the library already decided stays, unless the person marks it.
-        marked: marked.map_or(!answered, |marked| marked.contains(&key)),
+        marked: marked.map_or(!answered || asked, |marked| marked.contains(&key)),
         lacks: lacks(t, session, &answer.change),
         note,
         key,
@@ -231,22 +279,22 @@ fn row(
 fn preview(
     t: &I18n,
     session: &ActiveSession,
-    profile: LibraryProfile,
-    found: &[ProfileAnswer],
+    names: &Names,
+    (profile, found): (Applied, &[ProfileAnswer]),
     marked: Option<&BTreeSet<String>>,
 ) -> ProfilePreview {
     let mut groups: Vec<ProfileAnswerGroup> = Vec::new();
     let mut same = Vec::new();
     for answer in found {
         if answer.standing == Standing::Same {
-            same.push(question(t, &answer.change));
+            same.push(question(t, Some(names), &answer.change));
             continue;
         }
         let heading = t.get(match &answer.change {
             ProfileChange::Choice { choice, .. } => choice.0.info().group,
             ProfileChange::Rule { .. } => "tool-rules",
         });
-        let row = row(t, session, answer, marked);
+        let row = row(t, session, names, (profile, answer), marked);
         match groups.iter_mut().find(|group| group.heading == heading) {
             Some(group) => group.rows.push(row),
             None => groups.push(ProfileAnswerGroup {
@@ -275,13 +323,18 @@ fn preview(
         groups,
         same,
         read: mark(found),
+        file: String::new(),
+        unknown: Vec::new(),
+        fines: None,
     }
 }
 
 /// What the page shows besides what the library has.
 #[derive(Default)]
 struct Shown {
-    profile: Option<LibraryProfile>,
+    profile: Option<Applied>,
+    /// The file of another library, when that is what is looked at.
+    file: String,
     undo: bool,
     marked: Option<BTreeSet<String>>,
     reason: String,
@@ -318,10 +371,51 @@ fn current(t: &I18n, library: &Library) -> Option<String> {
     })
 }
 
+/// What `profile` proposes to the library, and the names of its file that are not known.
+fn propose(
+    profile: Applied,
+    file: &str,
+    library: &Library,
+) -> Result<(Proposal, Vec<String>), FileUnread> {
+    match profile {
+        Applied::Kind(kind) => Ok((Proposal::of(kind), Vec::new())),
+        Applied::WithoutFines => Ok((Proposal::without_fines(&library.rules), Vec::new())),
+        Applied::Imported => import(file).map(|read| (read.proposal, read.unknown)),
+    }
+}
+
+/// What the file of this library's choices leaves out, when it leaves something.
+fn left_out(t: &I18n, library: &Library) -> Option<String> {
+    let file = export(&library.policies, &library.rules);
+    let count = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    (!file.texts.is_empty() || file.rules > 0).then(|| {
+        t.get_numbers(
+            "profile-file-left-out",
+            &[
+                ("texts", count(file.texts.len())),
+                ("rules", count(file.rules)),
+            ],
+        )
+    })
+}
+
+/// The fines patrons still owe, which stay owed (item 31).
+fn open_fines(t: &I18n, open: OpenFines) -> String {
+    if open.fines == 0 {
+        t.get("profile-fines-none")
+    } else {
+        t.get_numbers(
+            "profile-fines-open",
+            &[("fines", open.fines), ("patrons", open.patrons)],
+        )
+    }
+}
+
 /// Draws the page.
 fn page(state: &AppState, session: &ActiveSession, library: &Library, shown: Shown) -> Response {
     let t = &state.inner.i18n;
     let last = undoable(&library.applications);
+    let names = &library.names;
     let undo = last.filter(|_| shown.undo).map(|last| {
         let plan = last.undo_plan(&library.policies, &library.rules);
         ProfileUndo {
@@ -332,15 +426,25 @@ fn page(state: &AppState, session: &ActiveSession, library: &Library, shown: Sho
                 .iter()
                 .map(|change| {
                     let (now, then) = sides(t, change);
-                    (question(t, change), now, then)
+                    (question(t, Some(names), change), now, then)
                 })
                 .collect(),
-            left: plan.left.iter().map(|change| question(t, change)).collect(),
+            left: (plan.left.iter())
+                .map(|change| question(t, Some(names), change))
+                .collect(),
         }
     });
-    let preview = shown.profile.map(|profile| {
-        let found = answers(profile, &library.policies, &library.rules);
-        preview(t, session, profile, &found, shown.marked.as_ref())
+    let looked = shown
+        .profile
+        .and_then(|profile| Some((profile, propose(profile, &shown.file, library).ok()?)));
+    let preview = looked.map(|(profile, (proposal, unknown))| {
+        let found = answers(proposal, &library.policies, &library.rules);
+        ProfilePreview {
+            fines: (profile == Applied::WithoutFines).then(|| open_fines(t, library.fines)),
+            unknown,
+            file: shown.file,
+            ..preview(t, session, names, (profile, &found), shown.marked.as_ref())
+        }
     });
     let (status, refused) = shown.refused.unzip();
     let body = render(&LibraryProfilePage {
@@ -350,9 +454,12 @@ fn page(state: &AppState, session: &ActiveSession, library: &Library, shown: Sho
         undoable: last.map(|last| last.id),
         offers: LibraryProfile::ALL
             .into_iter()
+            .map(Applied::Kind)
+            .chain([Applied::WithoutFines])
             .map(|profile| offer(t, profile))
             .collect(),
         people: crate::library_people::offered(state, session),
+        left_out: left_out(t, library),
         preview,
         undo,
         reason: shown.reason,
@@ -387,13 +494,14 @@ async fn show(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let library = match ports.read().await {
+    let library = match ports.read(&state).await {
         Ok(library) => library,
         Err(response) => return *response,
     };
     let t = &state.inner.i18n;
     let shown = Shown {
-        profile: LibraryProfile::from_key(&asked.perfil),
+        // A file comes by its own form, never by the address.
+        profile: Applied::from_key(&asked.perfil).filter(|profile| *profile != Applied::Imported),
         undo: undoable(&library.applications)
             .is_some_and(|last| last.id.to_string() == asked.desfazer),
         notice: match asked.feito.as_str() {
@@ -409,7 +517,8 @@ async fn show(
 /// The form as sent: the marked answers repeat one name.
 struct Posted {
     csrf: String,
-    profile: Option<LibraryProfile>,
+    profile: Option<Applied>,
+    file: String,
     application: Option<i64>,
     read: String,
     reason: String,
@@ -421,6 +530,7 @@ impl Posted {
         let mut posted = Self {
             csrf: String::new(),
             profile: None,
+            file: String::new(),
             application: None,
             read: String::new(),
             reason: String::new(),
@@ -429,7 +539,8 @@ impl Posted {
         for (field, value) in fields {
             match field.as_str() {
                 "csrf" => posted.csrf = value,
-                "perfil" => posted.profile = LibraryProfile::from_key(&value),
+                "perfil" => posted.profile = Applied::from_key(&value),
+                "conteudo" => posted.file = value,
                 "desfazer" => posted.application = value.parse().ok(),
                 "lido" => posted.read = value,
                 "reason" => value.trim().clone_into(&mut posted.reason),
@@ -464,7 +575,9 @@ impl Posted {
         let profile = self
             .profile
             .ok_or(CirculationSettingsRefusal::NothingInProfile)?;
-        let found = answers(profile, &library.policies, &library.rules);
+        let (proposal, _) = propose(profile, &self.file, library)
+            .map_err(|_| CirculationSettingsRefusal::NothingInProfile)?;
+        let found = answers(proposal, &library.policies, &library.rules);
         if mark(&found) != self.read {
             return Err(CirculationSettingsRefusal::Stale);
         }
@@ -473,7 +586,7 @@ impl Posted {
             changes: found
                 .into_iter()
                 .filter(|answer| answer.standing != Standing::Same)
-                .filter(|answer| self.marked.contains(answer.change.name()))
+                .filter(|answer| self.marked.contains(&answer.change.name()))
                 .map(|answer| answer.change)
                 .collect(),
             origin: false,
@@ -497,7 +610,7 @@ async fn change(
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let library = match ports.read().await {
+    let library = match ports.read(&state).await {
         Ok(library) => library,
         Err(response) => return *response,
     };
@@ -546,7 +659,7 @@ async fn refused(
     posted: Posted,
     refusal: CirculationSettingsRefusal,
 ) -> Response {
-    let library = match ports.read().await {
+    let library = match ports.read(state).await {
         Ok(library) => library,
         Err(response) => return *response,
     };
@@ -558,6 +671,7 @@ async fn refused(
     };
     let shown = Shown {
         profile: posted.profile.filter(|_| posted.application.is_none()),
+        file: posted.file,
         undo: posted.application.is_some(),
         marked: Some(posted.marked),
         reason: posted.reason,
@@ -565,4 +679,94 @@ async fn refused(
         refused: Some((status, refusal_text(&state.inner.i18n, refusal))),
     };
     page(state, session, &library, shown)
+}
+
+/// The token and the file of an upload; the file is `None` when it is too big or not text.
+async fn sent(form: &mut Multipart) -> Option<(String, Option<String>)> {
+    let mut token = String::new();
+    while let Ok(Some(field)) = form.next_field().await {
+        match field.name() {
+            Some("csrf") => {
+                token = String::from_utf8(crate::patron_sheet::bytes(field, 256).await?).ok()?;
+            }
+            // The page writes the token before the file.
+            Some("arquivo") => {
+                let file = crate::patron_sheet::bytes(field, MAX_FILE_BYTES).await;
+                return Some((token, file.and_then(|file| String::from_utf8(file).ok())));
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `POST /equipe/admin/perfil-da-biblioteca/arquivo`: what the choices of another library
+/// would change here; nothing changes yet (item 35).
+async fn upload(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    form: Result<Multipart, MultipartRejection>,
+) -> Response {
+    let (session, ports) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Ok(mut form) = form else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some((token, file)) = sent(&mut form).await else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if !tokens_match(&session.csrf, &token) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let library = match ports.read(&state).await {
+        Ok(library) => library,
+        Err(response) => return *response,
+    };
+    let read = file.ok_or(FileUnread::NotOne);
+    let shown = match read.and_then(|file| import(&file).map(|_| file)) {
+        Ok(file) => Shown {
+            profile: Some(Applied::Imported),
+            file,
+            ..Shown::default()
+        },
+        Err(why) => {
+            let text = state.inner.i18n.get(match why {
+                FileUnread::NotOne => "profile-file-not-one",
+                FileUnread::Newer => "profile-file-newer",
+                FileUnread::Nothing => "profile-file-nothing",
+            });
+            Shown {
+                refused: Some((StatusCode::UNPROCESSABLE_ENTITY, text)),
+                ..Shown::default()
+            }
+        }
+    };
+    page(&state, &session, &library, shown)
+}
+
+/// `GET /equipe/admin/perfil-da-biblioteca/baixar`: the library's choices as a file
+/// (item 33).
+async fn download(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let (_, ports) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let library = match ports.read(&state).await {
+        Ok(library) => library,
+        Err(response) => return *response,
+    };
+    let file = export(&library.policies, &library.rules);
+    (
+        [
+            (header::CONTENT_TYPE, "application/json; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"elzevir-choices.json\"",
+            ),
+        ],
+        file.json,
+    )
+        .into_response()
 }

@@ -15247,6 +15247,38 @@ profile-error-nothing = Nada foi marcado, e nada mudou. Marque pelo menos uma re
 profile-error-reason = Nada mudou: escreva o motivo, com até 500 caracteres.
 profile-error-undo = Nada mudou: este perfil não é o último aplicado, ou já foi desfeito.
 profile-error-rule = Nada mudou: a regra “{ $rule }” não aceita o valor do perfil.
+profile-without-fines = Biblioteca sem multa
+profile-without-fines-about = Para qualquer tipo de biblioteca. O atraso não cobra nada, e o que um leitor deve não impede emprestar, renovar nem reservar.
+profile-imported = Escolhas de outra biblioteca
+profile-imported-about = As respostas do arquivo que você enviou. As regras de uma unidade, de uma categoria ou de uma política não vêm nele.
+profile-rule-at = { $rule } (unidade: { $branch }; categoria: { $category }; política: { $policy })
+profile-rule-somewhere = { $rule } (de uma unidade, uma categoria ou uma política)
+profile-fines-none = Nenhum leitor deve multa agora.
+profile-fines-open = { $fines ->
+    [one] Ainda há { $fines } multa em aberto
+   *[other] Ainda há { $fines } multas em aberto
+}, de { $patrons ->
+    [one] { $patrons } leitor
+   *[other] { $patrons } leitores
+}. O perfil não as perdoa: quem tem a permissão de abonar faz isso na conta de cada leitor.
+profile-fines-report = O relatório "Os 50 leitores que mais devem" começa por quem deve mais.
+profile-file-title = Levar ou trazer as escolhas de uma biblioteca
+profile-file-about = O arquivo guarda o que a sua biblioteca respondeu e serve a outra biblioteca. Não leva leitor, nome, endereço nem senha.
+profile-file-left-out = Ficam de fora { $texts ->
+    [one] { $texts } texto
+   *[other] { $texts } textos
+} e { $rules ->
+    [one] { $rules } regra
+   *[other] { $rules } regras
+} que são só da sua biblioteca.
+profile-file-download = Baixar as escolhas da minha biblioteca
+profile-file-choose = Arquivo de outra biblioteca
+profile-file-look = Ver o que mudaria
+profile-file-unknown = Esta versão não aceita estas respostas do arquivo, e elas ficam de fora:
+profile-file-not-one = Nada foi lido: este não é um arquivo de escolhas de uma biblioteca, ou passa de 256 KB.
+profile-file-newer = Nada foi lido: uma versão mais nova do Elzevir escreveu este arquivo. Atualize esta antes.
+profile-file-nothing = Nada foi lido: esta versão não conhece nenhuma resposta do arquivo.
+choice-without-fines = Não faz efeito agora: nenhuma regra de circulação da sua biblioteca cobra multa por atraso.
 profile-people-title = Perfis da equipe e categorias de leitor para começar
 profile-people-intro = Cada tipo de biblioteca costuma precisar dos mesmos perfis da equipe e das mesmas categorias de leitor. Marque os que quer criar. Depois eles são seus: altere, mude o nome ou apague nas páginas deles.
 profile-people-unchecked = Isto é uma sugestão: nenhum bibliotecário desse tipo de biblioteca conferiu ainda.

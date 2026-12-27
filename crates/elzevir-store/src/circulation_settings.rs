@@ -1006,6 +1006,14 @@ impl CirculationSettingsStore for ElzevirStore {
             .map_err(|e| unavailable(&e))
     }
 
+    fn open_fines(
+        &self,
+    ) -> Result<elzevir_app::library_profiles::OpenFines, CirculationSettingsError> {
+        self.readers()
+            .read(crate::library_profiles::open_fines)
+            .map_err(|e| unavailable(&e))
+    }
+
     fn changes(&self) -> Result<Vec<LoggedChange>, CirculationSettingsError> {
         let rows: Vec<(i64, Option<String>, Option<String>, String)> = self
             .readers()
