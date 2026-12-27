@@ -164,6 +164,8 @@ mod tests {
                     returns: false,
                     public_search: true,
                     staff_search: false,
+                    patrons_seen: false,
+                    items_changed: false,
                     branches: vec![BranchId(1), BranchId(3)],
                 },
             }],

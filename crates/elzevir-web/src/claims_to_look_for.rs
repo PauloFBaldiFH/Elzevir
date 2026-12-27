@@ -25,9 +25,12 @@ const MAX_PAGE: usize = 100_000;
 pub(crate) struct Params {
     #[serde(default)]
     pagina: String,
+    /// The branch, when it is not the session's.
+    #[serde(default)]
+    biblioteca: String,
 }
 
-/// `GET /equipe/circulacao/alegacoes?pagina=`.
+/// `GET /equipe/circulacao/alegacoes?pagina=&biblioteca=`.
 pub(crate) async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -45,10 +48,8 @@ pub(crate) async fn list(
         return StatusCode::NOT_FOUND.into_response();
     };
     let page = params.pagina.trim().parse().unwrap_or(1).clamp(1, MAX_PAGE);
-    let branch = crate::active_branch::branches(&state, &session)
-        .await
-        .into_iter()
-        .find(|branch| branch.selected);
+    let named = params.biblioteca.trim().parse().ok();
+    let branch = crate::active_branch::named_or_active(&state, &session, named).await;
     let at = branch.as_ref().map(|branch| BranchId(branch.id));
     let read = tokio::task::spawn_blocking(move || claims.looked_for(at, page)).await;
     let Ok(Ok(read)) = read else {
@@ -56,7 +57,7 @@ pub(crate) async fn list(
     };
     let last = pages(read.total);
     if page > last {
-        return Redirect::to(&address(last)).into_response();
+        return Redirect::to(&address(last, named)).into_response();
     }
     let opens_item = crate::item_status::marks_items(&state, &session);
     let t = &state.inner.i18n;
@@ -68,8 +69,8 @@ pub(crate) async fn list(
         } else {
             range(t, page, read.rows.len(), read.total)
         },
-        previous_url: (page > 1).then(|| address(page - 1)),
-        next_url: (page < last).then(|| address(page + 1)),
+        previous_url: (page > 1).then(|| address(page - 1, named)),
+        next_url: (page < last).then(|| address(page + 1, named)),
         rows: read
             .rows
             .iter()
@@ -78,10 +79,11 @@ pub(crate) async fn list(
     })
 }
 
-/// The address of `page` of the list.
-fn address(page: usize) -> String {
-    if page > 1 {
-        format!("{PATH}?pagina={page}")
+/// The address of `page` of the list, at the branch `named`.
+fn address(page: usize, named: Option<i64>) -> String {
+    let branch = crate::active_branch::naming(named);
+    if page > 1 || named.is_some() {
+        format!("{PATH}?pagina={page}{branch}")
     } else {
         PATH.to_owned()
     }

@@ -1,0 +1,22 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("network-page-title") }}{% endblock %}
+{% block content %}
+<div class="reports">
+<nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
+<h1>{{ t.get("network-page-title") }}</h1>
+<p class="form-hint">{{ t.get("network-page-hint") }}</p>
+{% if !page.groups.is_empty() %}<form method="get">
+<label>{{ t.get("network-page-group") }} <select name="grupo"><option value="">{{ t.get("network-page-every") }}</option>{% for group in page.groups %}<option value="{{ group.id }}"{% if group.selected %} selected{% endif %}>{{ group.name }}</option>{% endfor %}</select></label>
+<button>{{ t.get("network-page-show") }}</button>
+</form>{% endif %}
+{% if let Some(scope) = page.scope %}<p role="status">{{ scope }}</p>
+{% else if page.lines.is_empty() %}<p role="status">{{ t.get("network-page-no-branch") }}</p>
+{% else %}<table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("network-branch") }}</th>{% for heading in page.headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for line in page.lines %}<tr><th scope="row">{{ line.name }}</th>{% for number in line.numbers %}<td>{% if let Some(href) = number.href %}<a href="{{ href }}">{{ number.count }}</a>{% else %}<span title="{{ t.get("network-page-closed") }}">{{ number.count }}</span>{% endif %}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+{% if page.lines.len() > 1 %}<tfoot><tr><th scope="row">{{ t.get("network-page-total") }}</th>{% for total in page.totals %}<td><strong>{{ total }}</strong></td>{% endfor %}</tr></tfoot>{% endif %}
+</table>{% endif %}
+</div>
+{% endblock %}

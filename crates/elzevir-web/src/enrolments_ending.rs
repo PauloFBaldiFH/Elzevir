@@ -12,7 +12,9 @@ use elzevir_app::enrolments_ending::{
     ENDING_PAGE, EndingEnrolment, EndingFilter, EndingOrder, EndingPage,
 };
 use elzevir_app::pending::HubPending;
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{EndingRow, I18n, OverdueSort, PendingChip, StaffEnrolmentsEnding};
 use serde::Deserialize;
 
@@ -41,6 +43,9 @@ pub(crate) struct EndingParams {
     ordem: String,
     #[serde(default)]
     pagina: String,
+    /// The branch, when it is not the session's.
+    #[serde(default)]
+    biblioteca: String,
 }
 
 /// What the list reads: the port, the filter, or none while the library asks for no
@@ -51,27 +56,28 @@ struct Asked {
     branch: Option<String>,
 }
 
+/// The enrolments the screens warn about today, at every branch; `None` while the library
+/// asks for no warning.
+pub(crate) async fn warned(state: &AppState, policy: &CirculationPolicy) -> Option<EndingFilter> {
+    let days = policy.notify_borrower_departure().value;
+    let waiting = crate::patron_registration::waiting_category(state).await;
+    EndingFilter::warned(today(state), days).map(|filter| EndingFilter { waiting, ..filter })
+}
+
 /// The list as it opens for `session`: the days of the choice and the active branch
 /// (items 17 and 18). `None` when they cannot be read.
-async fn asked(state: &AppState, session: &ActiveSession) -> Option<Asked> {
+async fn asked(state: &AppState, session: &ActiveSession, named: Option<i64>) -> Option<Asked> {
     let reader = state.pending.clone()?;
     let settings = state.circulation_settings.clone()?;
     let policy = tokio::task::spawn_blocking(move || settings.policy_in_force())
         .await
         .ok()?
         .ok()?;
-    let branch = crate::active_branch::branches(state, session)
-        .await
-        .into_iter()
-        .find(|branch| branch.selected);
-    let waiting = crate::patron_registration::waiting_category(state).await;
-    let filter = EndingFilter::warned(today(state), policy.notify_borrower_departure().value).map(
-        |filter| EndingFilter {
-            branch: branch.as_ref().map(|branch| BranchId(branch.id)),
-            waiting,
-            ..filter
-        },
-    );
+    let branch = crate::active_branch::named_or_active(state, session, named).await;
+    let filter = warned(state, &policy).await.map(|filter| EndingFilter {
+        branch: branch.as_ref().map(|branch| BranchId(branch.id)),
+        ..filter
+    });
     Some(Asked {
         reader,
         filter,
@@ -79,7 +85,7 @@ async fn asked(state: &AppState, session: &ActiveSession) -> Option<Asked> {
     })
 }
 
-/// `GET /equipe/leitores/vencimentos?ordem=&pagina=`.
+/// `GET /equipe/leitores/vencimentos?ordem=&pagina=&biblioteca=`.
 pub(crate) async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -89,7 +95,19 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(asked) = asked(&state, &session).await else {
+    let named = params.biblioteca.trim().parse().ok();
+    if let Some(branch) = named
+        && let Err(refusal) = crate::patron_sight::work_at(
+            &state,
+            &session,
+            Some(BranchId(branch)),
+            Permission::EditPatrons,
+        )
+        .await
+    {
+        return refusal;
+    }
+    let Some(asked) = asked(&state, &session, named).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -119,7 +137,7 @@ pub(crate) async fn list(
     };
     let last = pages(read.total);
     if page > last {
-        return Redirect::to(&address(order, last)).into_response();
+        return Redirect::to(&address(order, last, named)).into_response();
     }
     let opens_record = opens_record(&state, &session);
     render(&StaffEnrolmentsEnding {
@@ -133,7 +151,7 @@ pub(crate) async fn list(
         .into_iter()
         .map(|(one, key)| OverdueSort {
             text: t.get(key),
-            href: address(one, 1),
+            href: address(one, 1, named),
             current: one == order,
         })
         .collect(),
@@ -145,8 +163,8 @@ pub(crate) async fn list(
             }
             .address()
         }),
-        previous_url: (page > 1).then(|| address(order, page - 1)),
-        next_url: (page < last).then(|| address(order, page + 1)),
+        previous_url: (page > 1).then(|| address(order, page - 1, named)),
+        next_url: (page < last).then(|| address(order, page + 1, named)),
         rows: read
             .rows
             .into_iter()
@@ -163,13 +181,17 @@ fn pages(total: u64) -> usize {
         .max(1)
 }
 
-/// The address of `page` of the list in `order`.
-fn address(order: EndingOrder, page: usize) -> String {
-    match (order, page) {
-        (EndingOrder::Day, 0 | 1) => format!("{PATH}?ordem={BY_DAY}"),
-        (EndingOrder::Day, page) => format!("{PATH}?ordem={BY_DAY}&pagina={page}"),
-        (EndingOrder::Name, 0 | 1) => format!("{PATH}?ordem={BY_NAME}"),
-        (EndingOrder::Name, page) => format!("{PATH}?ordem={BY_NAME}&pagina={page}"),
+/// The address of `page` of the list in `order`, at the branch `named`.
+fn address(order: EndingOrder, page: usize, named: Option<i64>) -> String {
+    let order = match order {
+        EndingOrder::Day => BY_DAY,
+        EndingOrder::Name => BY_NAME,
+    };
+    let named = crate::active_branch::naming(named);
+    if page > 1 {
+        format!("{PATH}?ordem={order}&pagina={page}{named}")
+    } else {
+        format!("{PATH}?ordem={order}{named}")
     }
 }
 
@@ -213,7 +235,7 @@ fn row(t: &I18n, patron: EndingEnrolment, opens_record: bool) -> EndingRow {
 /// How many patrons the list has as it opens for `session` (item 21); `None` when it
 /// cannot be read, or the library asks for no warning.
 pub(crate) async fn opening_count(state: &AppState, session: &ActiveSession) -> Option<u64> {
-    let asked = asked(state, session).await?;
+    let asked = asked(state, session, None).await?;
     let filter = asked.filter?;
     tokio::task::spawn_blocking(move || asked.reader.enrolments_ending_count(filter).ok())
         .await
@@ -246,15 +268,21 @@ mod tests {
 
     #[test]
     fn addresses_always_name_the_order() {
-        assert_eq!(address(EndingOrder::Day, 1), format!("{PATH}?ordem=dia"));
         assert_eq!(
-            address(EndingOrder::Day, 2),
+            address(EndingOrder::Day, 1, None),
+            format!("{PATH}?ordem=dia")
+        );
+        assert_eq!(
+            address(EndingOrder::Day, 2, None),
             format!("{PATH}?ordem=dia&pagina=2")
         );
-        assert_eq!(address(EndingOrder::Name, 1), format!("{PATH}?ordem=nome"));
         assert_eq!(
-            address(EndingOrder::Name, 3),
-            format!("{PATH}?ordem=nome&pagina=3")
+            address(EndingOrder::Name, 1, None),
+            format!("{PATH}?ordem=nome")
+        );
+        assert_eq!(
+            address(EndingOrder::Name, 3, Some(4)),
+            format!("{PATH}?ordem=nome&pagina=3&biblioteca=4")
         );
         assert_eq!([0, 1, 50, 51].map(pages), [1, 1, 1, 2]);
     }

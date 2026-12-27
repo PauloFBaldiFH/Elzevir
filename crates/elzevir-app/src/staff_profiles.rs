@@ -107,7 +107,9 @@ impl Reach {
     /// `granted` sees (item 42b). This is the whole rule: searches, records, lists and the
     /// writer all ask it.
     ///
-    /// Koha: `Koha::Patron::libraries_where_can_see_patrons`, without library groups.
+    /// The groups of branches come after it ([`Self::with_groups`]).
+    ///
+    /// Koha: `Koha::Patron::libraries_where_can_see_patrons`.
     #[must_use]
     pub fn over_patrons(self, granted: &BTreeSet<Permission>) -> Self {
         if granted.contains(&Permission::SeeOtherBranchPatrons) {
@@ -115,6 +117,21 @@ impl Reach {
         } else {
             self
         }
+    }
+
+    /// This reach and every branch of each of `groups` where it has a branch.
+    #[must_use]
+    pub fn with_groups<'a>(self, groups: impl IntoIterator<Item = &'a [BranchId]>) -> Self {
+        let Self::Only(own) = self else {
+            return self;
+        };
+        let mut all = own.clone();
+        for group in groups {
+            if group.iter().any(|branch| own.contains(branch)) {
+                all.extend(group.iter().copied());
+            }
+        }
+        Self::Only(all)
     }
 }
 
@@ -340,6 +357,12 @@ pub trait StaffProfiles: Send + Sync {
     /// # Errors
     /// [`ProfileError::Unavailable`] when storage fails.
     fn reach(&self, staff: StaffId) -> Result<Reach, ProfileError>;
+
+    /// The home branches whose patrons `staff` sees (item 42b).
+    ///
+    /// # Errors
+    /// [`ProfileError::Unavailable`] when storage fails.
+    fn patrons_seen(&self, staff: StaffId) -> Result<Reach, ProfileError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

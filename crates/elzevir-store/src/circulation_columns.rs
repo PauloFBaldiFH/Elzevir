@@ -2564,6 +2564,27 @@ pub(crate) fn add_branch_page_columns(connection: &Connection) -> rusqlite::Resu
     )
 }
 
+/// Migration 465: what the staff of a group of branches see and change together
+/// (docs/specs/operations/branch-groups.md, items 11b and 11c), nothing at first.
+pub(crate) fn add_group_staff_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "branch_groups",
+        &[
+            (
+                "patrons_seen",
+                "ALTER TABLE branch_groups ADD COLUMN patrons_seen INTEGER NOT NULL
+                 DEFAULT 0 CHECK (patrons_seen IN (0, 1))",
+            ),
+            (
+                "items_changed",
+                "ALTER TABLE branch_groups ADD COLUMN items_changed INTEGER NOT NULL
+                 DEFAULT 0 CHECK (items_changed IN (0, 1))",
+            ),
+        ],
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

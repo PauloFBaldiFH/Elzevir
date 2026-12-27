@@ -575,6 +575,8 @@ fn content(name: &str, (holds, returns): (bool, bool), branches: &[BranchId]) ->
         returns,
         public_search: false,
         staff_search: false,
+        patrons_seen: false,
+        items_changed: false,
         branches: branches.to_vec(),
     }
 }

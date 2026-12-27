@@ -1767,6 +1767,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 464: the profiles of a kind of library applied here (library-profiles.md, item 15).
     include_str!("library_profiles.sql"),
+    // 465: what the staff of a group of branches see and change together; the columns are
+    // added by `circulation_columns::add_group_staff_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1931,6 +1934,8 @@ const ITEM_PLACE_VERSION: i64 = 457;
 const SEARCH_PLACE_VERSION: i64 = 460;
 /// The migration of the branches in the OPAC (R-05).
 const BRANCH_PAGE_VERSION: i64 = 462;
+/// The migration of what the staff of a group see and change together (R-05).
+const GROUP_STAFF_VERSION: i64 = 465;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2655,6 +2660,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
+        GROUP_STAFF_VERSION => {
+            crate::circulation_columns::add_group_staff_columns(connection)?;
+        }
         BRANCH_PAGE_VERSION => {
             crate::circulation_columns::add_branch_page_columns(connection)?;
         }

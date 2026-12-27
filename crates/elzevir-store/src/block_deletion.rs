@@ -103,7 +103,7 @@ pub(crate) fn delete(
             max: MAX_DELETION,
         });
     }
-    let reach = crate::items_apart::kept_to(tx)?;
+    let reach = crate::items_apart::items_kept_to(tx)?;
     let obstacles = obstacles(connection, &reach, &contents)?;
     if !obstacles.is_empty() {
         return refuse(DeletionRefusal::Kept(obstacles));

@@ -525,6 +525,97 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     assert_eq!(opened, 0);
 }
 
+/// The branches side by side (docs/specs/operations/branch-groups.md, items 11b and 13 to
+/// 17), for an account that works at one branch and coordinates two: each number opens its
+/// list only where the account opens it, and a group that sees its patrons together opens
+/// the rest.
+#[test]
+fn a_coordinator_sees_the_work_of_the_branches_side_by_side() {
+    let data = library();
+    let database = data.path().join("elzevir.db");
+    let query = "SELECT branch_id FROM patrons WHERE id = 1";
+    let branch: i64 = Connection::open(&database)
+        .unwrap()
+        .query_row(query, [], |row| row.get(0))
+        .unwrap();
+    on_every_list(&database, branch);
+    let coordinates = "INSERT INTO branches (id, name)
+                 VALUES (9001, 'Unidade Fictícia'), (9002, 'Unidade Distante');
+             INSERT INTO staff_reach (staff_id)
+                 SELECT id FROM staff_accounts WHERE login = 'all';
+             INSERT INTO staff_reach_branches (staff_id, branch_id)
+                 SELECT id, 9001 FROM staff_accounts WHERE login = 'all';
+             DELETE FROM staff_permissions
+                 WHERE permission = 'see_other_branch_patrons'
+                   AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'all');
+             INSERT INTO branch_groups (id, name) VALUES (1, 'Rede'), (2, 'Longe');
+             INSERT INTO branch_group_members (group_id, branch_id) VALUES (1, 9001), (2, 9002);";
+    let connection = Connection::open(&database).unwrap();
+    connection.execute_batch(coordinates).unwrap();
+    let join = "INSERT INTO branch_group_members (group_id, branch_id) VALUES (1, ?1)";
+    connection.execute(join, [branch]).unwrap();
+    drop(connection);
+
+    let page = "/equipe/relatorios/unidades";
+    let ending = format!("/equipe/leitores/vencimentos?biblioteca={branch}");
+    let shelf = format!("<a href=\"/equipe/circulacao/aguardando?biblioteca={branch}\">1</a>");
+    let overdue = format!("/equipe/circulacao/atrasados?biblioteca={branch}");
+    let late = format!("<a href=\"{overdue}\">1</a>");
+    let get = |address, path: &str, session: &str| request(address, "GET", path, session, "");
+
+    // Without report branches, the page says who grants them.
+    let (server, address) = start(data.path());
+    let (session, _) = sign_in(address, "all", "synthetic-password");
+    let empty = get(address, page, &session);
+    assert!(empty.contains("no report branches"), "{empty}");
+    drop(server);
+    let grant = "INSERT INTO report_branch_grants (staff_id, branch_id)
+             SELECT s.id, b.id FROM staff_accounts s, branches b
+             WHERE s.login = 'all' AND b.id IN (?1, 9001)";
+    let connection = Connection::open(&database).unwrap();
+    connection.execute(grant, [branch]).unwrap();
+    drop(connection);
+
+    let (server, address) = start(data.path());
+    let (session, _) = sign_in(address, "all", "synthetic-password");
+    let html = format!("{session}Accept: text/html\r\n");
+    let both = get(address, page, &html);
+    assert!(both.contains("Unidade Fictícia"), "{both}");
+    assert!(!both.contains("Unidade Distante"), "{both}");
+    // The list that names no patron opens; the ones that do are only counted.
+    assert!(both.contains(&late), "{both}");
+    assert!(!both.contains(&shelf) && both.contains("<strong>1</strong>"));
+    assert!(both.contains("value=\"1\"") && !both.contains(">Longe<"));
+    let list = get(address, &overdue, &html);
+    assert!(list.starts_with("HTTP/1.0 200"), "{list}");
+    assert!(
+        list.contains("ordem=titulo&#38;biblioteca=")
+            || list.contains("ordem=titulo&amp;biblioteca="),
+        "{list}"
+    );
+    assert!(get(address, &ending, &html).starts_with("HTTP/1.0 403"));
+    assert!(get(address, "/equipe/leitores/1", &html).starts_with("HTTP/1.0 403"));
+    drop(server);
+
+    let together = "UPDATE branch_groups SET patrons_seen = 1 WHERE id = 1";
+    let connection = Connection::open(&database).unwrap();
+    connection.execute(together, []).unwrap();
+    drop(connection);
+    let (_server, address) = start(data.path());
+    let (session, _) = sign_in(address, "all", "synthetic-password");
+    let html = format!("{session}Accept: text/html\r\n");
+    let group = get(address, &format!("{page}?grupo=1"), &html);
+    assert!(group.contains(&shelf) && group.contains(&late), "{group}");
+    assert!(group.contains("<option value=\"1\" selected>"), "{group}");
+    assert!(get(address, &ending, &html).contains("Quintanilha"));
+    assert!(get(address, "/equipe/leitores/1", &html).starts_with("HTTP/1.0 200"));
+    let far = get(address, &format!("{page}?grupo=2"), &html);
+    assert!(
+        !far.contains("Unidade Distante") || far.contains("another group"),
+        "{far}"
+    );
+}
+
 /// The barcode of Item 1, on loan to the patron, and of a returnable Item whose record the
 /// patron is given a hold on here, so a check-in finds it.
 fn barcodes(database: &Path, branch: i64) -> [String; 2] {

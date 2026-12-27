@@ -55,7 +55,7 @@ pub(crate) fn change_item_list(
             ListRefusal::NotForAccount(field),
         )));
     }
-    let reach = crate::items_apart::kept_to(tx)?;
+    let reach = crate::items_apart::items_kept_to(tx)?;
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();
     for &item in &change.items {

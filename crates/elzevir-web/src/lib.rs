@@ -218,6 +218,7 @@ mod missed_searches;
 mod module_pages;
 mod modules;
 mod move_search;
+mod network_page;
 mod new_record;
 mod new_work;
 mod next_shelf;
