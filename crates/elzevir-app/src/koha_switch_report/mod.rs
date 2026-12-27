@@ -56,6 +56,8 @@ pub enum SwitchStep {
     NoticeLanguages,
     /// The module of the cash registers (cash-register.md, item 45).
     CashRegisters,
+    /// The interlibrary loans and their module (interlibrary-loan.md, item 92).
+    InterlibraryLoan,
     /// The module of the course reserves (course-reserves.md, item 30a).
     CourseReserves,
     /// Where the new Items of each branch start (items.md, item 47).
@@ -100,6 +102,9 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("TranslateNotices", SwitchStep::NoticeLanguages),
     ("UseCashRegisters", SwitchStep::CashRegisters),
     ("UseCourseReserves", SwitchStep::CourseReserves),
+    ("ILLModule", SwitchStep::InterlibraryLoan),
+    ("ILLPartnerCode", SwitchStep::InterlibraryLoan),
+    ("ILLHiddenRequestStatuses", SwitchStep::InterlibraryLoan),
     ("NewItemsDefaultLocation", SwitchStep::NewItems),
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),

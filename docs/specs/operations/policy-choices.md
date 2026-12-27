@@ -1658,8 +1658,17 @@
     preference (`ILLModuleDisclaimerByType`), which the ninth part brings. They
     have no key in the file. Their effect is in [interlibrary
     loan](../circulation/interlibrary-loan.md), items 75 to 77.
-137. **What a desk exception renews past, in the group "Desk blocks and
-    exceptions"** (evolution roadmap item `W2-17`). Migration 468 adds
+137. **The last two choices of a network** (evolution roadmap item `R-05`, sixth
+    part). Migration 468 adds `opac.portal.results_show` (Koha:
+    `OPACResultsLibrary`, `homebranch`), in the group "Portal", to
+    `opac_account_settings`, and `circulation.holds.send_when_cancelled`
+    (Koha: `TransferWhenCancelAllWaitingHolds`, no), in the group "Holds", to
+    `circulation_settings`, empty at first. They have no key in the file, and
+    the switch from Koha saves them. Their effect is in
+    [the branches in the OPAC](../opac/branches.md), item 1a, and in
+    [holds](../circulation/holds.md), item 35.
+138. **What a desk exception renews past, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-17`). Migration 469 adds
     `circulation.desk_blocks.allow_renewal_limit_override` (Koha:
     `AllowRenewalLimitOverride`, off),
     `circulation.desk_blocks.allow_renewal_debt_override` (Koha:
@@ -1671,15 +1680,15 @@
     Koha has no preference for it), which a library turns on to renew in
     silence past the other reasons. Their effect and proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
-138. **The copy of a patron's notices to their guarantors, in the group
-    "Enrolment"** (evolution roadmap item `W2-25`). Migration 469 adds
+139. **The copy of a patron's notices to their guarantors, in the group
+    "Enrolment"** (evolution roadmap item `W2-25`). Migration 470 adds
     `circulation.enrolment.copy_to_guarantors` (Koha: `RedirectGuaranteeEmail`,
     off), empty at first, changed with the permission `privacy_policy`. It has
     no key in the file, and the switch from Koha saves it. The same migration
     adds to each notice how many guarantors it went to. Its effect is in
     [guarantors](../circulation/guarantors.md), items 21 to 26.
-139. **What a return tells of the patron** (evolution roadmap item `W2-15`).
-    Migration 470 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
+140. **What a return tells of the patron** (evolution roadmap item `W2-15`).
+    Migration 471 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
     group "Holds" (Koha: `WaitingNotifyAtCheckin`, off), and
     `circulation.loans.tell_debt_at_checkin`, in the group "Loans and due
     dates" (Koha: `FineNotifyAtCheckin`, off), empty at first. They have no key

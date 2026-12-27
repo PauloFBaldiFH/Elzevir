@@ -842,6 +842,9 @@ pub(crate) struct BesideRows {
     covers: BTreeMap<InstanceId, ShownCover>,
     /// What it says of the copies on the way.
     on_the_way: BTreeMap<i64, String>,
+    /// The names of the branches and which one of a copy to say, in a network
+    /// (docs/specs/opac/branches.md, item 1a).
+    branches: Option<(CodeLists, ItemPlace)>,
     /// The ways to the full text (docs/specs/opac/full-text.md, item 2).
     full_text: Arc<elzevir_app::full_text::FullText>,
 }
@@ -854,8 +857,34 @@ impl BesideRows {
                 .and_then(|covers| covers.main_covers(instances).ok())
                 .unwrap_or_default(),
             on_the_way: crate::opac_on_order::texts(state, instances),
+            branches: (state.inner.opac.catalog.codes().ok())
+                .filter(|codes| codes.branches.len() > 1)
+                .map(|codes| (codes, state.inner.i18n.portal().results_show)),
             full_text: state.full_text(),
         }
+    }
+
+    /// The branches with a copy of `row` available, in the order of the list of branches,
+    /// with how many when there is more than one: "Central (2), Bairro".
+    ///
+    /// Koha: `MARC21slim2OPACResults.xsl`, with `OPACResultsLibrary`.
+    fn where_available(&self, row: &ResultRow) -> Option<String> {
+        let (codes, shows) = self.branches.as_ref()?;
+        let said: Vec<String> = codes
+            .branches
+            .iter()
+            .filter_map(|branch| {
+                let there = |(home, holding): &&(BranchId, BranchId)| {
+                    branch.id == if shows.home() { *home } else { *holding }
+                };
+                match row.places.iter().filter(there).count() {
+                    0 => None,
+                    1 => Some(branch.name.clone()),
+                    copies => Some(format!("{} ({copies})", branch.name)),
+                }
+            })
+            .collect();
+        (!said.is_empty()).then(|| said.join(", "))
     }
 }
 
@@ -874,6 +903,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
         items: row.items,
         available: row.available,
         read_here: row.read_here,
+        where_available: beside.where_available(row),
         online: row.online.as_ref().map(|address| {
             let proxy = beside.full_text.proxy.as_ref();
             (proxy.and_then(|proxy| proxy.through(address))).unwrap_or_else(|| address.clone())

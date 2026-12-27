@@ -1294,6 +1294,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::CopiesShow => named_by(policies.opac.copies_show(), ItemPlace::name),
         ChoiceKey::BranchFacets => named_by(policies.opac.branch_facets(), ItemPlace::name),
+        ChoiceKey::ResultsShow => named_by(policies.opac.results_show(), ItemPlace::column),
         ChoiceKey::PlaceLooksAt => named_by(policies.opac.place_looks_at(), ItemPlace::column),
         ChoiceKey::OwnBranchFirst => boolean(policies.opac.own_branch_first()),
         ChoiceKey::BranchPages => boolean(policies.opac.branch_pages()),
@@ -1431,6 +1432,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LateAfterDays => whole(policy.transfer_late_after_days()),
         ChoiceKey::PullShuffled => boolean(policy.pull_shuffled()),
         ChoiceKey::PullSkipsClosed => boolean(policy.pull_skips_closed()),
+        ChoiceKey::SendWhenCancelled => boolean(policy.send_when_cancelled()),
         ChoiceKey::PullBy => pull_by(policy.pull_by()),
         ChoiceKey::HoldOtherBranches => boolean(policy.hold_other_branches()),
         ChoiceKey::ReturnRulesOf => named_by(policy.return_rules_of(), ReturnRules::koha_name),

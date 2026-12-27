@@ -39,8 +39,10 @@ pub struct KohaLetter {
 /// Why a letter does not come.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LetterLeftOut {
-    /// It is for one branch; Elzevir keeps one text for the whole library.
+    /// It is for one branch and goes to a vendor: those have only the library's text.
     Branch,
+    /// It is for a branch the Elzevir does not have.
+    UnknownBranch,
     /// It is for another transport than e-mail.
     Transport,
     /// It is for one language Elzevir has no interface in, or that Koha did not use.
@@ -63,8 +65,25 @@ pub struct LettersPlan {
     /// The texts of a language, with Koha's key, one per notice and language: none unless
     /// `TranslateNotices` was on (docs/specs/opac/language.md, item 27).
     pub translations: Vec<(u64, NoticeTextKind, Language, NoticeText)>,
+    /// The texts of one branch (docs/specs/circulation/notices.md, item 58).
+    pub of_branches: Vec<BranchLetter>,
     /// The letters left out, with Koha's key, module and code.
     pub left: Vec<(u64, String, String, LetterLeftOut)>,
+}
+
+/// A letter that one branch has of its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BranchLetter {
+    /// Koha's key.
+    pub id: u64,
+    /// `branchcode`.
+    pub branch: String,
+    /// The notice.
+    pub kind: NoticeTextKind,
+    /// The language; none for the text of every language.
+    pub language: Option<Language>,
+    /// The text.
+    pub text: NoticeText,
 }
 
 /// The modules whose letters the switch reads, all of them: those with no notice are
@@ -132,6 +151,19 @@ impl KohaPlan {
                 .filter(|code| self.notices_by_language && *code != "default")
                 .and_then(language_of);
             let answer = match language {
+                _ if !letter.branch.is_empty() => {
+                    branch_letter(letter, language).and_then(|letter| {
+                        let same = |known: &BranchLetter| {
+                            (&known.branch, known.kind, known.language)
+                                == (&letter.branch, letter.kind, letter.language)
+                        };
+                        if plan.of_branches.iter().any(same) {
+                            return Err(LetterLeftOut::Language);
+                        }
+                        plan.of_branches.push(letter);
+                        Ok(())
+                    })
+                }
                 None => letter_text(letter).map(|(kind, text)| {
                     plan.texts.push((letter.id, kind, text));
                 }),
@@ -151,6 +183,31 @@ impl KohaPlan {
         }
         plan
     }
+}
+
+/// The text of a letter of one branch, read as the library's is.
+fn branch_letter(
+    letter: &KohaLetter,
+    language: Option<Language>,
+) -> Result<BranchLetter, LetterLeftOut> {
+    let library = KohaLetter {
+        branch: String::new(),
+        ..letter.clone()
+    };
+    let (kind, text) = match language {
+        Some(_) => translated_letter(&library)?,
+        None => letter_text(&library)?,
+    };
+    if !kind.of_a_branch() {
+        return Err(LetterLeftOut::Branch);
+    }
+    Ok(BranchLetter {
+        id: letter.id,
+        branch: letter.branch.clone(),
+        kind,
+        language,
+        text,
+    })
 }
 
 /// [`letter_text`] of a letter of one language, read as the one of every language is.
@@ -246,6 +303,21 @@ fn counterpart(kind: NoticeTextKind, syntax: Syntax, name: &str) -> Option<&'sta
         {
             Some("library")
         }
+        (Syntax::Angles, "branches.branchphone") | (Syntax::Template, "branch.branchphone")
+            if suggestion || cancelled =>
+        {
+            Some("phone")
+        }
+        (Syntax::Angles, "branches.branchemail") | (Syntax::Template, "branch.branchemail")
+            if suggestion || cancelled =>
+        {
+            Some("email")
+        }
+        (Syntax::Angles, "branches.branchurl") | (Syntax::Template, "branch.branchurl")
+            if suggestion || cancelled =>
+        {
+            Some("site")
+        }
         (_, "biblio.title") if cancelled => Some("title"),
         // Koha writes the reason's code here; Elzevir writes its name.
         (Syntax::Angles, "reserves.cancellation_reason")
@@ -284,6 +356,43 @@ fn counterpart(kind: NoticeTextKind, syntax: Syntax, name: &str) -> Option<&'sta
     }
 }
 
+/// The parts of a branch's address in Koha, which Elzevir keeps as one text.
+const ADDRESS_PARTS: [&str; 7] = [
+    "branchaddress1",
+    "branchaddress2",
+    "branchaddress3",
+    "branchcity",
+    "branchstate",
+    "branchzip",
+    "branchcountry",
+];
+
+/// Whether a placeholder names a part of the branch's address.
+fn address_part(syntax: Syntax, name: &str) -> bool {
+    let part = match syntax {
+        Syntax::Angles => name.strip_prefix("branches."),
+        Syntax::Template => name.strip_prefix("branch."),
+    };
+    part.is_some_and(|part| ADDRESS_PARTS.contains(&part))
+}
+
+/// How many pieces after `index` go on with the address that starts there: its other parts,
+/// with nothing between them but spaces, line ends and signs.
+fn address_after(pieces: &[Piece<'_>], index: usize) -> usize {
+    let mut end = 0;
+    for (at, piece) in pieces.iter().enumerate().skip(index + 1) {
+        match piece {
+            Piece::Placeholder(_, syntax, name) if address_part(*syntax, name) => end = at - index,
+            Piece::Text(between)
+                if between
+                    .chars()
+                    .all(|c| c.is_whitespace() || ",;.-/()–".contains(c)) => {}
+            _ => break,
+        }
+    }
+    end
+}
+
 /// Whether a placeholder names the patron's first name or surname.
 fn patron_part(syntax: Syntax, name: &str, part: &str) -> bool {
     match syntax {
@@ -317,6 +426,9 @@ fn translated(kind: NoticeTextKind, text: &str) -> Result<String, LetterLeftOut>
                 {
                     out.push_str("{name}");
                     index += skip;
+                } else if kind.placeholders().contains(&"address") && address_part(syntax, name) {
+                    out.push_str("{address}");
+                    index += address_after(&pieces, index);
                 } else if let Some(placeholder) = counterpart(kind, syntax, name) {
                     out.push('{');
                     out.push_str(placeholder);

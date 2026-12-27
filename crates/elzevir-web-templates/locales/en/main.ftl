@@ -3180,6 +3180,7 @@ koha-switch-step-appearance = Read by the switch for the Appearance page.
 koha-switch-step-languages = Read by the switch for the languages of the OPAC and the way dates, times and amounts are written.
 koha-switch-step-notice-languages = Read by the switch for the language of the notices of each patron.
 koha-switch-step-cash-registers = Read by the switch to turn on the module Cash register.
+koha-switch-step-interlibrary = Read by the switch to bring the partner libraries and the requests, and to turn on the module Interlibrary loan.
 koha-switch-step-course-reserves = Read by the switch to turn on the module Course reserves.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
@@ -3360,7 +3361,7 @@ koha-left-topic-patron-changes = patron changes and registrations waiting for ap
 koha-left-topic-unsent-notices = notices written and not sent
 koha-left-topic-mail-servers = mail servers
 koha-left-topic-sip-accounts = SIP2 terminal accounts
-koha-left-topic-interlibrary-loans = interlibrary loan requests
+koha-left-topic-interlibrary-loans = messages other library systems sent about interlibrary loans
 koha-left-topic-recalls = recalls
 koha-left-topic-bookings = item bookings
 koha-left-topic-article-requests = article requests
@@ -3386,7 +3387,6 @@ koha-left-topic-vendor-sites = sites and accounts of vendors
 koha-left-topic-vendor-issues = issues noted about vendors
 koha-left-topic-order-watchers = people told when an order line arrives
 koha-left-topic-desks = desks
-koha-left-topic-branch-groups = branch groups
 koha-left-topic-branch-limits = values, circulation policies and categories limited to branches
 koha-left-topic-transfer-costs = float limits and transfer costs
 koha-left-topic-silenced-messages = checkouts and returns that send no message
@@ -3799,6 +3799,10 @@ choice-branch-facets-search = network, branch, library, filter, facet, narrow, s
 choice-branch-facets-holding = The ones where the items are now
 choice-branch-facets-home = The ones the items belong to
 choice-branch-facets-both = Both, in two lists
+choice-results-show = In the list of results, which branch is named for the copies available?
+choice-results-show-search = network, branch, library, results, search, available, copies, OPACResultsLibrary
+choice-results-show-homebranch = The one they belong to
+choice-results-show-holdingbranch = The one where they are now
 choice-place-looks-at = When a search is kept to a branch or to a group of branches, which items count as being there?
 choice-place-looks-at-search = network, branch, group, library, search, limit, where, SearchLimitLibrary
 choice-place-looks-at-homebranch = The ones that belong to it
@@ -4102,6 +4106,8 @@ choice-pull-shuffled = With one branch pulling for each hold, is the order of th
 choice-pull-shuffled-search = network, branch, library, hold, pull, order, random, shuffle, RandomizeHoldsQueueWeight
 choice-late-after-days = After how many days on its way to another branch does an item count as late?
 choice-late-after-days-search = transfer, transit, late, days, shipment, network, branch, TransfersMaxDaysWarning
+choice-send-when-cancelled = When the staff cancel a hold on the list of waiting holds, does an item of another branch start its way there at once? Without it, the item is sent when its barcode is read.
+choice-send-when-cancelled-search = network, branch, library, hold, waiting, cancel, transfer, send, TransferWhenCancelAllWaitingHolds
 choice-pull-skips-closed = With one branch pulling for each hold, is a branch closed today left out? A hold that only closed branches can send waits until one opens.
 choice-pull-skips-closed-search = network, branch, library, hold, pull, closed, holiday, calendar, HoldsQueueSkipClosed
 choice-pull-not-found = May the list of holds to pull mark as lost an item that is not on the shelf?
@@ -5040,6 +5046,10 @@ waiting-last-day-changed = { $count ->
 waiting-cancelled = { $count ->
     [one] Cancelled: 1 hold. Take its Item off the hold shelf.
    *[other] Cancelled: { $count } holds. Take their Items off the hold shelf.
+  }
+waiting-sent = { $count ->
+    [one] 1 of these items belongs to another branch, and its transfer has started: send it there.
+   *[other] { $count } of these items belong to other branches, and their transfers have started: send them there.
   }
 waiting-refused-not-waiting = { $count ->
     [one] 1 ticked hold no longer waits: it was picked up, cancelled or sent back to the queue after the list was read. Source: the hold. Next: nothing to do; the list below is read again.

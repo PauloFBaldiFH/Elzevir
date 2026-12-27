@@ -166,7 +166,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                             OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
                        FROM branches
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
-                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers
+                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
+                    results_show
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -225,6 +226,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     branch_pages: flag(row, 50)?,
                     news_of_any_branch: flag(row, 51)?,
                     branches_to_show: row.get(52)?,
+                    results_show: named(row, 57, ItemPlace::from_name)?,
                 })
             },
         )
@@ -437,6 +439,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_by,
                     pull_shuffled, pull_skips_closed,
                     late_after_days, overdue_notice_of,
+                    send_when_cancelled,
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin
@@ -637,13 +640,14 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_skips_closed: flag(row, 170)?,
                     transfer_late_after_days: whole(row, 171)?,
                     overdue_notice_of: named(row, 172, OverdueNoticeOf::from_koha)?,
-                    allow_renewal_limit_override: flag(row, 173)?,
-                    allow_renewal_debt_override: flag(row, 174)?,
-                    allow_renewal_on_hold_override: flag(row, 175)?,
-                    renewal_exception_passes_rest: flag(row, 176)?,
-                    copy_to_guarantors: flag(row, 177)?,
-                    tell_waiting_holds_at_checkin: flag(row, 178)?,
-                    tell_debt_at_checkin: flag(row, 179)?,
+                    send_when_cancelled: flag(row, 173)?,
+                    allow_renewal_limit_override: flag(row, 174)?,
+                    allow_renewal_debt_override: flag(row, 175)?,
+                    allow_renewal_on_hold_override: flag(row, 176)?,
+                    renewal_exception_passes_rest: flag(row, 177)?,
+                    copy_to_guarantors: flag(row, 178)?,
+                    tell_waiting_holds_at_checkin: flag(row, 179)?,
+                    tell_debt_at_checkin: flag(row, 180)?,
                 })
             },
         )

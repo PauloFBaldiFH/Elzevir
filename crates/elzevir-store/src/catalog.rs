@@ -13,9 +13,9 @@ use crate::record_bin::restore_deletion;
 use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
-    CodeLists, HubLink, InstanceView, ItemData, ItemNotes, ItemState, ItemStatus, ItemView,
-    Movement, NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote,
-    NewRecord, NewSubject, NewWorkRelation, RecentInstance,
+    CodeLists, CopyNow, HubLink, InstanceView, ItemData, ItemNotes, ItemState, ItemStatus,
+    ItemView, Movement, NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork,
+    NewNote, NewRecord, NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::listing::{filing_key, hub_nonsort, sort_key};
@@ -1766,7 +1766,7 @@ impl CatalogReader for ElzevirStore {
         &self,
         instances: &[InstanceId],
         sight: OpacSight,
-    ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError> {
+    ) -> Result<Vec<CopyNow>, CatalogReadError> {
         if instances.is_empty() {
             return Ok(Vec::new());
         }
@@ -1780,7 +1780,7 @@ impl CatalogReader for ElzevirStore {
         };
         let sql = format!(
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
-                    {DUE} IS NOT NULL, {MOVEMENT}
+                    {DUE} IS NOT NULL, home_branch, holding_branch, {MOVEMENT}
              FROM items
              WHERE items.instance_id IN ({placeholders}) {seen}
              ORDER BY items.id"
@@ -1792,14 +1792,16 @@ impl CatalogReader for ElzevirStore {
                     .query_map(
                         rusqlite::params_from_iter(instances.iter().map(|id| id.0)),
                         |row| {
-                            Ok((
-                                InstanceId(row.get(0)?),
-                                ItemState {
+                            Ok(CopyNow {
+                                instance: InstanceId(row.get(0)?),
+                                home: BranchId(row.get(7)?),
+                                holding: BranchId(row.get(8)?),
+                                state: ItemState {
                                     status: status_at(row, 1)?,
                                     on_loan: row.get(6)?,
-                                    movement: movement_at(row, 7)?,
+                                    movement: movement_at(row, 9)?,
                                 },
-                            ))
+                            })
                         },
                     )?
                     .collect::<Result<Vec<_>, _>>()

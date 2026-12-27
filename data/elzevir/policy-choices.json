@@ -1187,6 +1187,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.holds.send_when_cancelled",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["TransferWhenCancelAllWaitingHolds"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-send-when-cancelled",
+      "search_words": "choice-send-when-cancelled-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.holds.can_mark_holds_to_pull_as_lost",
       "type": "options",
       "options": ["do_not_allow", "allow", "allow_and_notify"],
@@ -3550,6 +3565,22 @@
       "group": "choice-group-portal",
       "question": "choice-copies-show",
       "search_words": "choice-copies-show-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.results_show",
+      "type": "options",
+      "options": ["homebranch", "holdingbranch"],
+      "koha_default": "homebranch",
+      "exceptions": [],
+      "koha_origin": ["OPACResultsLibrary"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-results-show",
+      "search_words": "choice-results-show-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["opac"]

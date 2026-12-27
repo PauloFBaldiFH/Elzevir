@@ -3201,6 +3201,28 @@ const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.send_when_cancelled`.
+const SEND_WHEN_CANCELLED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.send_when_cancelled",
+    domain: ChoiceDomain::Circulation,
+    column: "send_when_cancelled",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["TransferWhenCancelAllWaitingHolds"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-send-when-cancelled",
+    search_words: "choice-send-when-cancelled-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.several_items`.
 const SEVERAL_ITEMS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.several_items",
@@ -5033,6 +5055,29 @@ const PUBLIC_CATALOG: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.results_show`.
+const RESULTS_SHOW: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.results_show",
+    domain: ChoiceDomain::Opac,
+    column: "results_show",
+    value: ChoiceType::Options {
+        values: &["homebranch", "holdingbranch"],
+        koha_default: "homebranch",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACResultsLibrary"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-results-show",
+    search_words: "choice-results-show-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.reading_lists.public_reading_lists`.
 const PUBLIC_READING_LISTS: ChoiceInfo = ChoiceInfo {
     key: "opac.reading_lists.public_reading_lists",
@@ -6696,6 +6741,8 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
     RequiredDays,
+    /// `circulation.holds.send_when_cancelled`.
+    SendWhenCancelled,
     /// `circulation.holds.several_items`.
     SeveralItems,
     /// `circulation.holds.several_titles`.
@@ -6860,6 +6907,8 @@ pub enum ChoiceKey {
     PlaceLooksAt,
     /// `opac.portal.public_catalog`.
     PublicCatalog,
+    /// `opac.portal.results_show`.
+    ResultsShow,
     /// `opac.reading_lists.public_reading_lists`.
     PublicReadingLists,
     /// `opac.reading_lists.reading_list_instructors`.
@@ -7115,6 +7164,7 @@ impl ChoiceKey {
         Self::PullSkipsClosed,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
+        Self::SendWhenCancelled,
         Self::SeveralItems,
         Self::SeveralTitles,
         Self::TellWaitingHoldsAtCheckin,
@@ -7197,6 +7247,7 @@ impl ChoiceKey {
         Self::PatronAccounts,
         Self::PlaceLooksAt,
         Self::PublicCatalog,
+        Self::ResultsShow,
         Self::PublicReadingLists,
         Self::ReadingListInstructors,
         Self::MaxOpenSuggestions,
@@ -7396,6 +7447,7 @@ impl ChoiceKey {
             Self::PullSkipsClosed => &PULL_SKIPS_CLOSED,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
+            Self::SendWhenCancelled => &SEND_WHEN_CANCELLED,
             Self::SeveralItems => &SEVERAL_ITEMS,
             Self::SeveralTitles => &SEVERAL_TITLES,
             Self::TellWaitingHoldsAtCheckin => &TELL_WAITING_HOLDS_AT_CHECKIN,
@@ -7478,6 +7530,7 @@ impl ChoiceKey {
             Self::PatronAccounts => &PATRON_ACCOUNTS,
             Self::PlaceLooksAt => &PLACE_LOOKS_AT,
             Self::PublicCatalog => &PUBLIC_CATALOG,
+            Self::ResultsShow => &RESULTS_SHOW,
             Self::PublicReadingLists => &PUBLIC_READING_LISTS,
             Self::ReadingListInstructors => &READING_LIST_INSTRUCTORS,
             Self::MaxOpenSuggestions => &MAX_OPEN_SUGGESTIONS,
