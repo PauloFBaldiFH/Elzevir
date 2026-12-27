@@ -3,6 +3,7 @@
 
 mod arrivals;
 mod asks;
+mod batches;
 mod costs;
 pub(crate) mod koha;
 mod labels;
@@ -37,6 +38,7 @@ pub(crate) fn apply(
         }
         InterlibraryCommand::Request(command) => requests::apply(tx, command)?,
         InterlibraryCommand::Own(command) => own::apply(tx, command)?,
+        InterlibraryCommand::Batch(command) => batches::apply(tx, command)?,
     };
     Ok(WriteOutput::Interlibrary(output))
 }

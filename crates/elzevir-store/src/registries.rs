@@ -49,6 +49,7 @@ const BRANCHES: Table = Table {
                     WHERE json_extract(profile, '$.scope') = CAST(?1 AS TEXT))
                  + (SELECT count(*) FROM patrons WHERE branch_id = ?1)
                  + (SELECT count(*) FROM interlibrary_requests WHERE branch_id = ?1)
+                 + (SELECT count(*) FROM interlibrary_batches WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sip_terminals WHERE branch_id = ?1)
                  + (SELECT count(*) FROM sip_sort_rules
                     WHERE branch_id = ?1 OR home_branch = ?1)
