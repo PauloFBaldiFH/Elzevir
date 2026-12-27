@@ -34,6 +34,9 @@ const fn situation_key(situation: MatrixSituation) -> &'static str {
         MatrixSituation::WithdrawnOnLoan => "block-matrix-withdraw-on-loan",
         MatrixSituation::WithdrawnInTransit => "block-matrix-withdraw-in-transit",
         MatrixSituation::HoldRefused => "block-matrix-hold-refused",
+        MatrixSituation::RenewalLimit => "block-matrix-renewal-limit",
+        MatrixSituation::DebtAtRenewal => "block-matrix-debt-renewal",
+        MatrixSituation::HeldAtRenewal => "block-matrix-held-renewal",
     }
 }
 

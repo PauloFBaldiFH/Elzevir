@@ -55,6 +55,7 @@ mod opac_account;
 mod other_copies;
 mod overdue_ends;
 mod overdue_renewals;
+mod renewal_exceptions;
 mod patron_blocks;
 mod previous_loan;
 mod read_back;

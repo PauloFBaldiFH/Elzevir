@@ -1646,6 +1646,17 @@
     `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`, no) to
     the same table, empty at first, as in item 134. Their effect is in items
     10 and 13 of that document.
+137. **What a desk exception renews past, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-17`). Migration 466 adds
+    `circulation.desk_blocks.allow_renewal_limit_override` (Koha:
+    `AllowRenewalLimitOverride`, off),
+    `circulation.desk_blocks.allow_renewal_debt_override` (Koha:
+    `AllowFineOverrideRenewing`, off) and
+    `circulation.desk_blocks.allow_renewal_on_hold_override` (Koha:
+    `AllowRenewalOnHoldOverride`, off), empty at first. They have no key in
+    the file, a change needs its reason, and the switch from Koha saves them.
+    Their effect and proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
 
 ## 2. Koha origins
 

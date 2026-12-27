@@ -277,6 +277,14 @@ pub enum MatrixSituation {
     WithdrawnInTransit,
     /// The rules refuse a hold the staff place (Koha: `AllowHoldPolicyOverride`).
     HoldRefused,
+    /// A loan renewed as often as the rules allow, or asked to renew before its earliest date
+    /// (Koha: `AllowRenewalLimitOverride`).
+    RenewalLimit,
+    /// A renewal for a patron who owes more than the renewal limit (Koha:
+    /// `AllowFineOverrideRenewing`).
+    DebtAtRenewal,
+    /// A renewal of an Item a hold waits for (Koha: `AllowRenewalOnHoldOverride`).
+    HeldAtRenewal,
 }
 
 /// One row of the block matrix: the situation, the desk's answer in force, the answers the
@@ -492,14 +500,13 @@ const fn had_before_row(policy: &elzevir_domain::policy::CirculationPolicy) -> M
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 18] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 21] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
     let limit = policy.allow_too_many_override();
     let not_for_loan = policy.allow_not_for_loan_override();
     let auto_return = policy.auto_return_checked_out();
-    let restricted = policy.restriction_blocks_renewing();
     let withdrawn = policy.block_withdrawn_returns();
     let lost_back = policy.block_lost_returns();
     [
@@ -553,17 +560,7 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
         overdue_checkout_row(policy),
         too_young_row(policy),
         had_before_row(policy),
-        row(
-            MatrixSituation::RestrictedAtRenewal,
-            if restricted.value {
-                MatrixAnswer::Blocks
-            } else {
-                MatrixAnswer::Allows
-            },
-            &[MatrixAnswer::Allows, MatrixAnswer::Blocks],
-            ChoiceKey::RestrictionBlocksRenewing,
-            restricted.source,
-        ),
+        restricted_renewal_row(policy),
         row(
             MatrixSituation::WithdrawnAtCheckin,
             block_or_warning(withdrawn.value),
@@ -589,7 +586,58 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             WithdrawalBlock::InTransit,
         ),
         refused_hold_row(policy),
+        renewal_row(
+            MatrixSituation::RenewalLimit,
+            ChoiceKey::AllowRenewalLimitOverride,
+            policy.allow_renewal_limit_override(),
+        ),
+        renewal_row(
+            MatrixSituation::DebtAtRenewal,
+            ChoiceKey::AllowRenewalDebtOverride,
+            policy.allow_renewal_debt_override(),
+        ),
+        renewal_row(
+            MatrixSituation::HeldAtRenewal,
+            ChoiceKey::AllowRenewalOnHoldOverride,
+            policy.allow_renewal_on_hold_override(),
+        ),
     ]
+}
+
+/// A reason against a renewal that the library may let an exception pass (items 44 and 45).
+const fn renewal_row(
+    situation: MatrixSituation,
+    choice: crate::circulation_settings::ChoiceKey,
+    opened: elzevir_domain::policy::Resolved<bool>,
+) -> MatrixRow {
+    row(
+        situation,
+        exception_or_block(opened.value),
+        &[MatrixAnswer::Blocks, MatrixAnswer::NeedsException],
+        choice,
+        opened.source,
+    )
+}
+
+/// The row of a suspended or restricted patron at a renewal: where the restriction stops it,
+/// the exception that passes the limits passes it too (item 44).
+const fn restricted_renewal_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    let restricted = policy.restriction_blocks_renewing();
+    row(
+        MatrixSituation::RestrictedAtRenewal,
+        if restricted.value {
+            exception_or_block(policy.allow_renewal_limit_override().value)
+        } else {
+            MatrixAnswer::Allows
+        },
+        &[
+            MatrixAnswer::Allows,
+            MatrixAnswer::Blocks,
+            MatrixAnswer::NeedsException,
+        ],
+        crate::circulation_settings::ChoiceKey::RestrictionBlocksRenewing,
+        restricted.source,
+    )
 }
 
 /// A hold the rules refuse (item 37).
@@ -638,6 +686,9 @@ mod tests {
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
+                MatrixAnswer::Blocks,
+                MatrixAnswer::Blocks,
+                MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks
             ]
         );
@@ -647,6 +698,9 @@ mod tests {
             allow_too_many_override: Some(false),
             allow_not_for_loan_override: Some(true),
             allow_hold_policy_override: Some(true),
+            allow_renewal_limit_override: Some(true),
+            allow_renewal_debt_override: Some(true),
+            allow_renewal_on_hold_override: Some(true),
             lost_item_checkout: Some(LostItemCheckout::Confirm),
             overdues_block_checkout: Some(elzevir_domain::checkout::OverduesBlockCheckout::Block),
             restriction_blocks_renewing: Some(true),
@@ -678,11 +732,14 @@ mod tests {
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::AsksToConfirm,
-                MatrixAnswer::Blocks,
+                MatrixAnswer::NeedsException,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
+                MatrixAnswer::NeedsException,
+                MatrixAnswer::NeedsException,
+                MatrixAnswer::NeedsException,
                 MatrixAnswer::NeedsException
             ]
         );

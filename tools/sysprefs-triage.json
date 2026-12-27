@@ -140,9 +140,8 @@
       "nota": "`circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowFineOverrideRenewing": {
-      "destino": "planejada",
-      "item": "W2-17",
-      "nota": "The card brings the renewal by exception, with its reason, for the patron over the debt limit too."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_renewal_debt_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 45), set under Administration."
     },
     "AllowHoldCheckoutOverride": {
       "destino": "escolha",
@@ -215,14 +214,12 @@
       "nota": "`circulation.holds.renew_when_copies_fill_holds` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2a), set under Administration."
     },
     "AllowRenewalLimitOverride": {
-      "destino": "planejada",
-      "item": "W2-17",
-      "nota": "The card brings the renewal by exception, with its reason, past the limit or before the earliest day."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_renewal_limit_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 44), set under Administration."
     },
     "AllowRenewalOnHoldOverride": {
-      "destino": "planejada",
-      "item": "W2-17",
-      "nota": "A hold always blocks the renewal today (renewal.md, item 3). The renewal by exception includes this case, as its own answer."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_renewal_on_hold_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 45), set under Administration."
     },
     "AllowReturnToBranch": {
       "destino": "escolha",

@@ -1366,6 +1366,72 @@ const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.allow_renewal_debt_override`.
+const ALLOW_RENEWAL_DEBT_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_renewal_debt_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_renewal_debt_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowFineOverrideRenewing"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-renewal-debt-override",
+    search_words: "choice-allow-renewal-debt-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.desk_blocks.allow_renewal_limit_override`.
+const ALLOW_RENEWAL_LIMIT_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_renewal_limit_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_renewal_limit_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowRenewalLimitOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-renewal-limit-override",
+    search_words: "choice-allow-renewal-limit-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.desk_blocks.allow_renewal_on_hold_override`.
+const ALLOW_RENEWAL_ON_HOLD_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_renewal_on_hold_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_renewal_on_hold_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowRenewalOnHoldOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-renewal-on-hold-override",
+    search_words: "choice-allow-renewal-on-hold-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.allow_several_copies`.
 const ALLOW_SEVERAL_COPIES: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_several_copies",
@@ -6288,6 +6354,12 @@ pub enum ChoiceKey {
     AllowHoldPolicyOverride,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
+    /// `circulation.desk_blocks.allow_renewal_debt_override`.
+    AllowRenewalDebtOverride,
+    /// `circulation.desk_blocks.allow_renewal_limit_override`.
+    AllowRenewalLimitOverride,
+    /// `circulation.desk_blocks.allow_renewal_on_hold_override`.
+    AllowRenewalOnHoldOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
     AllowSeveralCopies,
     /// `circulation.desk_blocks.allow_too_many_override`.
@@ -6716,7 +6788,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 261] = [
+    pub const ALL: [Self; 264] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6766,6 +6838,9 @@ impl ChoiceKey {
         Self::AllowHeldItemCheckout,
         Self::AllowHoldPolicyOverride,
         Self::AllowNotForLoanOverride,
+        Self::AllowRenewalDebtOverride,
+        Self::AllowRenewalLimitOverride,
+        Self::AllowRenewalOnHoldOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
         Self::AskPreviousLoan,
@@ -7034,6 +7109,9 @@ impl ChoiceKey {
             Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
             Self::AllowHoldPolicyOverride => &ALLOW_HOLD_POLICY_OVERRIDE,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
+            Self::AllowRenewalDebtOverride => &ALLOW_RENEWAL_DEBT_OVERRIDE,
+            Self::AllowRenewalLimitOverride => &ALLOW_RENEWAL_LIMIT_OVERRIDE,
+            Self::AllowRenewalOnHoldOverride => &ALLOW_RENEWAL_ON_HOLD_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
             Self::AskPreviousLoan => &ASK_PREVIOUS_LOAN,

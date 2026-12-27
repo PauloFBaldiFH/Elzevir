@@ -1,3 +1,7 @@
+-- Undo migration 466 (what a desk exception renews past).
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_debt_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_limit_override;
 -- Undo migration 465 (what the staff of a group of branches see and change together).
 ALTER TABLE branch_groups DROP COLUMN items_changed;
 ALTER TABLE branch_groups DROP COLUMN patrons_seen;

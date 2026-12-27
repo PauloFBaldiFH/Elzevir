@@ -53,7 +53,7 @@ use crate::patron_form::{FormFields, PatronForm};
 use crate::policy_consent::PolicyConsent;
 use crate::previous_loan::AskPreviousLoan;
 use crate::receipt_number::{NumberedCredits, ReceiptNumbering};
-use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
+use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalExceptions, RenewalSettings};
 use crate::return_claim::ClaimCharge;
 use crate::rule_branch::{
     HoldRules, ItemBranch, LoanBranches, LoanRules, RenewalCounted, ReturnAt, ReturnRules,
@@ -217,6 +217,15 @@ pub struct CirculationRow {
     /// `circulation.desk_blocks.allow_hold_policy_override` (Koha:
     /// `AllowHoldPolicyOverride`).
     pub allow_hold_policy_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_renewal_limit_override` (Koha:
+    /// `AllowRenewalLimitOverride`).
+    pub allow_renewal_limit_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_renewal_debt_override` (Koha:
+    /// `AllowFineOverrideRenewing`).
+    pub allow_renewal_debt_override: Option<bool>,
+    /// `circulation.desk_blocks.allow_renewal_on_hold_override` (Koha:
+    /// `AllowRenewalOnHoldOverride`).
+    pub allow_renewal_on_hold_override: Option<bool>,
     /// `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
     /// `AllowNotForLoanOverride`).
     pub allow_not_for_loan_override: Option<bool>,
@@ -611,6 +620,9 @@ impl CirculationRow {
         all_fines_need_override: None,
         allow_too_many_override: None,
         allow_hold_policy_override: None,
+        allow_renewal_limit_override: None,
+        allow_renewal_debt_override: None,
+        allow_renewal_on_hold_override: None,
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
         auto_return_checked_out: None,
@@ -840,6 +852,9 @@ pub struct CirculationPolicy {
     all_fines_need_override: Resolved<bool>,
     allow_too_many_override: Resolved<bool>,
     allow_hold_policy_override: Resolved<bool>,
+    allow_renewal_limit_override: Resolved<bool>,
+    allow_renewal_debt_override: Resolved<bool>,
+    allow_renewal_on_hold_override: Resolved<bool>,
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
     auto_return_checked_out: Resolved<bool>,
@@ -1064,6 +1079,18 @@ impl CirculationPolicy {
             allow_hold_policy_override: saved_or_koha(
                 row.saved(row.allow_hold_policy_override),
                 koha_boolean(ChoiceKey::AllowHoldPolicyOverride),
+            ),
+            allow_renewal_limit_override: saved_or_koha(
+                row.saved(row.allow_renewal_limit_override),
+                koha_boolean(ChoiceKey::AllowRenewalLimitOverride),
+            ),
+            allow_renewal_debt_override: saved_or_koha(
+                row.saved(row.allow_renewal_debt_override),
+                koha_boolean(ChoiceKey::AllowRenewalDebtOverride),
+            ),
+            allow_renewal_on_hold_override: saved_or_koha(
+                row.saved(row.allow_renewal_on_hold_override),
+                koha_boolean(ChoiceKey::AllowRenewalOnHoldOverride),
             ),
             allow_not_for_loan_override: saved_or_koha(
                 row.saved(row.allow_not_for_loan_override),
@@ -1651,6 +1678,27 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn allow_hold_policy_override(&self) -> Resolved<bool> {
         self.allow_hold_policy_override
+    }
+
+    /// Whether a desk exception renews past the count, the earliest date and a restriction
+    /// (Koha: `AllowRenewalLimitOverride`, off).
+    #[must_use]
+    pub const fn allow_renewal_limit_override(&self) -> Resolved<bool> {
+        self.allow_renewal_limit_override
+    }
+
+    /// Whether a desk exception renews for a patron who owes more than the renewal limit
+    /// (Koha: `AllowFineOverrideRenewing`, off).
+    #[must_use]
+    pub const fn allow_renewal_debt_override(&self) -> Resolved<bool> {
+        self.allow_renewal_debt_override
+    }
+
+    /// Whether a desk exception renews an Item a hold waits for (Koha:
+    /// `AllowRenewalOnHoldOverride`, off).
+    #[must_use]
+    pub const fn allow_renewal_on_hold_override(&self) -> Resolved<bool> {
+        self.allow_renewal_on_hold_override
     }
 
     /// Whether the desk may lend an Item not for loan through an exception (Koha:
@@ -2761,6 +2809,11 @@ impl CirculationPolicy {
                 value: self.expired_patron_may_not.value.contains(OwnAction::Renew),
                 source: self.expired_patron_may_not.source,
             },
+            exceptions: RenewalExceptions {
+                limit: self.allow_renewal_limit_override.value,
+                debt: self.allow_renewal_debt_override.value,
+                hold: self.allow_renewal_on_hold_override.value,
+            },
         }
     }
 
@@ -2940,6 +2993,10 @@ mod desk_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_overdue_oracle.rs"]
 mod overdue_oracle;
+
+#[cfg(test)]
+#[path = "policy_renewal_exceptions_oracle.rs"]
+mod renewal_exceptions_oracle;
 
 #[cfg(test)]
 #[path = "policy_fines_oracle.rs"]

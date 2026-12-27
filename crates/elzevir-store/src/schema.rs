@@ -1770,6 +1770,9 @@ const MIGRATIONS: &[&str] = &[
     // 465: what the staff of a group of branches see and change together; the columns are
     // added by `circulation_columns::add_group_staff_columns`.
     "",
+    // 466: what a desk exception renews past; the columns are added by
+    // `circulation_columns::add_renewal_exception_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2100,6 +2103,8 @@ const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 const CASH_CHOICES_VERSION: i64 = 398;
 /// The migration of the choices about the self-service terminals (W4-16).
 const TERMINAL_CHOICES_VERSION: i64 = 411;
+/// The migration of what a desk exception renews past.
+const RENEWAL_EXCEPTIONS_VERSION: i64 = 466;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2805,6 +2810,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
             crate::circulation_columns::add_previous_loan_columns(connection)?;
         }
         TERMINAL_CHOICES_VERSION => crate::circulation_columns::add_terminal_columns(connection)?,
+        RENEWAL_EXCEPTIONS_VERSION => {
+            crate::circulation_columns::add_renewal_exception_columns(connection)?;
+        }
         _ => {}
     }
     if version == RENTAL_FEES_VERSION {

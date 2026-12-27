@@ -140,9 +140,9 @@ becomes data.
     like the checkout (items 11 and 12): the server refuses it from an
     account without the permission ("does not have the Desk exceptions
     permission", nothing renewed) and checks its reason against the
-    register. The exception passes the overdue row only: the renewal count,
-    the earliest date (`norenewalbefore`), the balance over `FineNoRenewals`
-    and a hold still refuse, each with its own line. Koha's
+    register. The exception passes the overdue row and those of items 44 and
+    45 that the library opened; every other reason still refuses, with its
+    own line (item 46). Koha's
     `override_limit`, which the desk never sends, needs the same permission
     when an active staff account sends it; a command run from the command
     line, with no account, keeps it. The renewal line shows the button "Open
@@ -398,13 +398,62 @@ becomes data.
 43. **Enter in the password field** opens the exception it was typed for, and
     not the button "Lend" that comes first on the page.
 
+44. **The renewal limit** (evolution roadmap item `W2-17`). The choice
+    `circulation.desk_blocks.allow_renewal_limit_override` (Koha:
+    `AllowRenewalLimitOverride`, default no) decides whether the desk renews
+    past what the rules set for a renewal: the number of renewals, the
+    earliest date (`norenewalbefore`), the restriction, where the library
+    made it stop renewals (item 29), and, for a loan that renews itself, the
+    ended enrolment and the end of its automatic renewals ([renewal](renewal.md),
+    item 2c). Off, they **block**; on, they **need an exception**. It is
+    one choice for these reasons, as in Koha. The row of a suspended patron
+    shows the answer that results from the two choices.
+45. **The debt and the hold at a renewal.** Two more choices, each off at
+    first, as in Koha:
+    - `circulation.desk_blocks.allow_renewal_debt_override` (Koha:
+      `AllowFineOverrideRenewing`): a patron who owes more than the renewal
+      debt limit, for a loan that renews itself too.
+    - `circulation.desk_blocks.allow_renewal_on_hold_override` (Koha:
+      `AllowRenewalOnHoldOverride`): an Item a hold waits for. The hold stays
+      in its queue, as it was.
+46. **One exception, only the open rows.** One exception, with one reason,
+    goes past every row the library opened, the overdue row included (item
+    17). The first reason that no open row covers still refuses, and nothing
+    is renewed: with only the debt open, a loan with a debt and a waiting hold
+    tells of the hold. Koha asks about the first reason alone and renews
+    without a word of the others (DEV-0051).
+    - An on-site loan, an Item the library does not renew ([renewal](renewal.md),
+      item 9b) and a partner's book wanted back never pass.
+    - On the patron's record the refusal of an open row says who renews it
+      anyway, and the form of the exception opens under it, as for the
+      overdue row (items 17 and 39). The refusal of a closed row offers no
+      form.
+    - The OPAC, the API, SIP2 and the automatic renewal never open one
+      (item 3).
+47. **Proof against the oracle.** `tools/koha-parity/renewal_overrides.pl`
+    asks Koha to renew a loan with nothing against it, with each of six
+    reasons and with six pairs of them: plainly and with `override_limit`
+    through `CanBookBeRenewed`, and with the override of the debt through
+    Koha's own renewal API, with `AllowFineOverrideRenewing` off and on, in
+    one transaction that is undone (52 lines, recorded on Koha 26.05.06 on
+    2026-12-27, in `koha-renewal-overrides-oracle.tsv`). The domain test
+    replays them. The plain answers and those of `override_limit` are all
+    Koha's. Of the answers to the override of the debt, those with a second
+    reason behind the debt differ on purpose (DEV-0051), and an overdue loan
+    passes as item 17 says. Koha's override of the hold is a step of
+    `circ/renew.pl` with no function to call, so its row is proved by
+    execution. Exit class: N3 for the limit and debt rows, N2 for the hold
+    row and the form.
+
 ## 2. Out of scope
+
+- A due date typed with the renewal past a hold, which Koha's page offers
+  (`renewonholdduedate`): no renewal in Elzevir takes a date yet. It follows
+  in a pull request of its own.
 
 - Requests in a queue, answered from another place (form C of S-SEG-02): the
   network study.
 - The list of codes, the bar and the renewal desk open no exception; the
   patron's record does.
-- The other rows of the matrix: the renewal limit and the earliest renewal
-  date, with the renewal by exception of `W2-17`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

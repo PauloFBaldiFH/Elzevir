@@ -1339,6 +1339,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
         ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
         ChoiceKey::AllowHoldPolicyOverride => boolean(policy.allow_hold_policy_override()),
+        ChoiceKey::AllowRenewalLimitOverride => boolean(policy.allow_renewal_limit_override()),
+        ChoiceKey::AllowRenewalDebtOverride => boolean(policy.allow_renewal_debt_override()),
+        ChoiceKey::AllowRenewalOnHoldOverride => boolean(policy.allow_renewal_on_hold_override()),
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
             named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)

@@ -431,7 +431,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_other_branches,
                     pull_by,
                     pull_shuffled, pull_skips_closed,
-                    late_after_days, overdue_notice_of
+                    late_after_days, overdue_notice_of,
+                    allow_renewal_limit_override, allow_renewal_debt_override,
+                    allow_renewal_on_hold_override
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -629,6 +631,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_skips_closed: flag(row, 170)?,
                     transfer_late_after_days: whole(row, 171)?,
                     overdue_notice_of: named(row, 172, OverdueNoticeOf::from_koha)?,
+                    allow_renewal_limit_override: flag(row, 173)?,
+                    allow_renewal_debt_override: flag(row, 174)?,
+                    allow_renewal_on_hold_override: flag(row, 175)?,
                 })
             },
         )

@@ -21,7 +21,7 @@ const ALLOW: Choice = Choice(ChoiceKey::AllowFineOverride);
 const ALL: Choice = Choice(ChoiceKey::AllFinesNeedOverride);
 const AT: &str = "2026-11-11T10:00:00-03:00[America/Sao_Paulo]";
 
-fn turn(library: &Library, choice: Choice, on: bool) {
+pub(super) fn turn(library: &Library, choice: Choice, on: bool) {
     save_money(
         library,
         choice,
