@@ -96,6 +96,7 @@ pub mod entity_image;
 pub mod export;
 pub mod expression;
 pub mod field_search;
+pub mod file_keys;
 pub mod file_ordering;
 pub mod found_by;
 pub mod full_text;
