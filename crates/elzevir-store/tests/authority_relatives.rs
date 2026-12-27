@@ -83,7 +83,7 @@ impl Library {
     }
 
     /// The records of `rows`, with how many links are brought and left.
-    fn of(rows: &[KohaAuthorityRow], links: (usize, u64)) -> Self {
+    fn of(rows: &[KohaAuthorityRow], links: (usize, usize)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = ElzevirStore::open(
             &dir.path().join("elzevir.db"),
