@@ -1005,15 +1005,20 @@ fn course(output: &WriteOutput) -> Touched {
         .or(Untouched::Internal)
 }
 
-/// The partner library, the batch, or the request. No line of a request touches its patron: it would say
-/// what they want to read (docs/specs/circulation/interlibrary-loan.md, item 29).
+/// The partner library, the batch, or the request. No line of a request touches its patron: it
+/// would say what they want to read (docs/specs/circulation/interlibrary-loan.md, item 29).
 fn interlibrary(output: &WriteOutput) -> Touched {
     use crate::interlibrary::InterlibraryOutput;
     let output = as_variant!(output, WriteOutput::Interlibrary);
     let (requests, batches) = match output {
         Some(InterlibraryOutput::Placed(request, batches)) => (vec![*request], batches.clone()),
         Some(InterlibraryOutput::Batch(batch, requests)) => (requests.clone(), vec![*batch]),
-        _ => (Vec::new(), Vec::new()),
+        Some(
+            InterlibraryOutput::Partner(_)
+            | InterlibraryOutput::Request(_)
+            | InterlibraryOutput::Ours(..),
+        )
+        | None => (Vec::new(), Vec::new()),
     };
     let (partner, request, item) = match output {
         Some(InterlibraryOutput::Partner(partner)) => (Some(partner.0), None, None),
