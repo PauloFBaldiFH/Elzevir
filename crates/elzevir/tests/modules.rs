@@ -23,12 +23,14 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::courses::{
     CourseCommand, CourseDesk as _, CourseDetails, CourseId, OfferingDetails,
 };
+use elzevir_app::interlibrary::partner_mail::{AskMail, AskMessage};
 use elzevir_app::interlibrary::partners::{PartnerCommand, PartnerDetails, Partners as _};
 use elzevir_app::interlibrary::requests::{
     Asker, RequestCommand, RequestDetails, Requests as _, WorkAsked,
 };
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::modules::ModuleSwitches;
+use elzevir_app::notices::MailNowError;
 use elzevir_app::offline::{OfflineDesk as _, SentFile, file_digest};
 use elzevir_app::repository as r;
 use elzevir_app::staff::{Permission, StaffDirectory as _, StaffId, StaffIdentity, hash_password};
@@ -111,6 +113,16 @@ struct Site {
     admin: String,
     instance: i64,
     _dir: tempfile::TempDir,
+}
+
+/// A mail server nothing is sent to: with none, no partner is asked by e-mail and the
+/// address of it is not there.
+struct NoMail;
+
+impl AskMail for NoMail {
+    fn send_ask(&self, _: &AskMessage) -> Result<(), MailNowError> {
+        Ok(())
+    }
 }
 
 /// What an address answered.
@@ -198,6 +210,7 @@ fn built() -> Site {
     .with_partners(Arc::clone(&store) as _)
     .with_interlibrary_requests(Arc::clone(&store) as _)
     .with_own_interlibrary_requests(Arc::clone(&store) as _)
+    .with_ask_mail(Arc::new(NoMail))
     .with_patron_accounts(Arc::clone(&store) as _)
     .with_reading_lists(Arc::clone(&store) as _);
     let state = state.with_module_switches(modules.clone());
