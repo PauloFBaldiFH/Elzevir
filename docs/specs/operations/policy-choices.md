@@ -1697,14 +1697,14 @@
     adds to each notice how many guarantors it went to. Its effect is in
     [guarantors](../circulation/guarantors.md), items 21 to 26.
 141. **What a return tells of the patron** (evolution roadmap item `W2-15`).
-    Migration 472 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
+    Migration 473 adds `circulation.holds.tell_waiting_holds_at_checkin`, in the
     group "Holds" (Koha: `WaitingNotifyAtCheckin`, off), and
     `circulation.loans.tell_debt_at_checkin`, in the group "Loans and due
     dates" (Koha: `FineNotifyAtCheckin`, off), empty at first. They have no key
     in the file, and the switch from Koha saves them. Their effect is in
     [check-in](../circulation/check-in.md), item 33.
 142. **The registrations on the OPAC, in the group of the patron's account**
-    (evolution roadmap item `W2-24`). Migration 473 adds three columns to
+    (evolution roadmap item `W2-24`). Migration 474 adds three columns to
     `opac_account_settings`, empty at first:
     `opac.account.self_registration_unique_email` (Koha:
     `PatronSelfRegistrationEmailMustBeUnique`, no),

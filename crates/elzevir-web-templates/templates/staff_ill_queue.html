@@ -3,15 +3,19 @@
 {% block title %}{{ t.get("ill-title") }}{% endblock %}
 {% block content %}
 <div class="registries record-batch">
+{% if let Some((href, _)) = of_batch %}<p class="back-link"><a href="{{ href }}">{{ t.get("ill-batch-go") }}</a></p>{% endif %}
 <h1>{{ t.get("ill-title") }}</h1>
+{% if let Some((_, name)) = of_batch %}<p><strong>{{ t.get_with("ill-batch-only", "name", name) }}</strong> <a href="/equipe/circulacao/emprestimo-entre-bibliotecas">{{ t.get("ill-batch-all") }}</a></p>{% endif %}
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
 <p class="form-hint">{{ t.get("ill-hint") }}</p>
 {% if handles %}<p><a href="/equipe/circulacao/emprestimo-entre-bibliotecas/nova">{{ t.get("ill-new-ours") }}</a> · <a href="/equipe/circulacao/emprestimo-entre-bibliotecas/nova?de=parceira">{{ t.get("ill-new-theirs") }}</a></p>{% endif %}
+{% if batches %}<p><a href="/equipe/circulacao/emprestimo-entre-bibliotecas/lotes">{{ t.get("ill-batches-title") }}</a></p>{% endif %}
 <nav class="worklist-tabs" aria-label="{{ t.get("ill-tabs") }}">
 {% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="worklist-count">{{ tab.count }}</span></a>{% endfor %}
 </nav>
 <form class="worklist-filter" method="get" action="/equipe/circulacao/emprestimo-entre-bibliotecas" role="search">
   <input type="hidden" name="passo" value="{{ step }}">
+  {% if !batch.is_empty() %}<input type="hidden" name="lote" value="{{ batch }}">{% endif %}
   <label class="worklist-search">{{ t.get("ill-search") }}
     <input type="search" name="q" value="{{ asked }}" maxlength="200" autocomplete="off" aria-describedby="ill-search-hint" autofocus></label>
   <p class="form-hint worklist-search-hint" id="ill-search-hint">{{ t.get("ill-search-hint") }}</p>

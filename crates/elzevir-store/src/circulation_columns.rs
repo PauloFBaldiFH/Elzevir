@@ -848,6 +848,23 @@ pub(crate) fn add_label_columns(connection: &Connection) -> rusqlite::Result<()>
     )
 }
 
+/// Migration 472: the batch a request is in (interlibrary-loan.md, section 13).
+pub(crate) fn add_batch_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "interlibrary_requests",
+        &[(
+            "batch_id",
+            "ALTER TABLE interlibrary_requests ADD COLUMN batch_id INTEGER
+               REFERENCES interlibrary_batches(id) ON DELETE SET NULL",
+        )],
+    )?;
+    connection.execute_batch(
+        "CREATE INDEX IF NOT EXISTS interlibrary_requests_by_batch
+             ON interlibrary_requests(batch_id) WHERE batch_id IS NOT NULL;",
+    )
+}
+
 /// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1803,7 +1820,7 @@ pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
-/// What a return tells the desk of the patron who had the Item (migration 472;
+/// What a return tells the desk of the patron who had the Item (migration 473;
 /// policy-choices.md, item 141), empty at first.
 const CHECKIN_TOLD_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1818,7 +1835,7 @@ const CHECKIN_TOLD_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 472: adds the columns of the choices above.
+/// Migration 473: adds the columns of the choices above.
 pub(crate) fn add_checkin_told_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CHECKIN_TOLD_COLUMNS)
 }
@@ -2851,7 +2868,7 @@ pub(crate) fn add_course_end_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// Migration 473: adds whether an e-mail address registers once on the OPAC and who hears of
+/// Migration 474: adds whether an e-mail address registers once on the OPAC and who hears of
 /// the registrations (docs/specs/operations/policy-choices.md, item 142), empty at first.
 pub(crate) fn add_registration_mail_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(

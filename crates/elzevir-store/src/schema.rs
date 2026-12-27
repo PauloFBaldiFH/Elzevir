@@ -1790,10 +1790,13 @@ const MIGRATIONS: &[&str] = &[
     // 471: the copy of a patron's notices to their guarantors; the columns are added by
     // `circulation_columns::add_guarantor_copy_columns`.
     "",
-    // 472: what a return tells of the patron; the columns are added by
+    // 472: batches of requests between libraries (section 13 of the same); the batch of a
+    // request is added by `circulation_columns::add_batch_column`.
+    include_str!("interlibrary_batches.sql"),
+    // 473: what a return tells of the patron; the columns are added by
     // `circulation_columns::add_checkin_told_columns`.
     "",
-    // 473: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
+    // 474: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
     // with columns added by `circulation_columns::add_registration_mail_columns`.
     include_str!("registration_mails.sql"),
 ];
@@ -2133,9 +2136,9 @@ const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 /// The migration of the copy of a patron's notices to their guarantors.
 const GUARANTOR_COPY_VERSION: i64 = 471;
 /// The migration of what a return tells of the patron.
-const CHECKIN_TOLD_VERSION: i64 = 472;
+const CHECKIN_TOLD_VERSION: i64 = 473;
 /// The migration of who hears of the registrations on the OPAC.
-const REGISTRATION_MAILS_VERSION: i64 = 473;
+const REGISTRATION_MAILS_VERSION: i64 = 474;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2241,6 +2244,9 @@ const TERMS_VERSION: i64 = 466;
 
 /// The migration of the names of the library for where a request is (W6-03, part 11).
 const LABELS_VERSION: i64 = 470;
+
+/// The migration of the batches of requests (W6-03, part 12).
+const BATCHES_VERSION: i64 = 472;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2822,6 +2828,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == LABELS_VERSION {
         crate::circulation_columns::add_label_columns(connection)?;
+    }
+    if version == BATCHES_VERSION {
+        crate::circulation_columns::add_batch_column(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

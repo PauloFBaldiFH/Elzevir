@@ -33,6 +33,15 @@ pub(crate) fn bring(
                 done.partners += 1;
             }
         }
+        KohaInterlibraryBatch::Batches(batches) => {
+            for koha in batches {
+                if super::batches::bring(tx.connection(), koha)? {
+                    done.batches += 1;
+                } else {
+                    done.batches_without_branch += 1;
+                }
+            }
+        }
         KohaInterlibraryBatch::Requests(requests) => {
             for koha in requests {
                 request(tx, koha, &mut done)?;
@@ -100,9 +109,10 @@ fn request(
                  (id, direction, kind, state, patron_id, partner_id, branch_id, title, author,
                   publisher, year, edition, number, container, volume, issue, pages, searched,
                   note, asked_on, finished_on, reference, over_limit, cancel_asked_on, cost, paid,
-                  label, public_label)
+                  label, public_label, batch_id)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28)",
+                     ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28,
+                     (SELECT id FROM interlibrary_batches WHERE id = ?29))",
             params![
                 id.0,
                 direction_name(direction),
@@ -131,7 +141,8 @@ fn request(
                 koha.cost.map(|amount| amount.0),
                 koha.paid.map(|amount| amount.0),
                 koha.label.name,
-                koha.label.public
+                koha.label.public,
+                koha.batch
             ],
         )
         .map_err(storage)?;
