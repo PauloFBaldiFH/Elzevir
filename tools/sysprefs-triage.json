@@ -3390,9 +3390,8 @@
       "nota": "A new row takes the branch, location, collection and policy of the last one, and the barcode and the accession number are never repeated (items.md, items 19 and 22)."
     },
     "SubscriptionDuplicateDroppedInput": {
-      "destino": "planejada",
-      "item": "W3-21",
-      "nota": "A subscription cannot be duplicated yet. The work on several subscriptions at once brings the copy, and which fields it leaves empty is decided with it."
+      "destino": "escolha",
+      "nota": "`technical.serials.copy_leaves_empty` of data/elzevir/policy-choices.json, in the group \"Serials\" (docs/specs/serials/subscriptions.md, item 23.11)."
     },
     "SubscriptionHistory": {
       "destino": "fixo",

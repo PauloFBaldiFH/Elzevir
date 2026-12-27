@@ -4517,6 +4517,22 @@
       "consumers": ["catalog"]
     },
     {
+      "key": "technical.serials.copy_leaves_empty",
+      "type": "option_set",
+      "options": ["instance", "branch", "sublocation", "collection", "item_policy", "previous_policy", "vendor", "call_number", "note", "staff_note", "staff_issue_count", "opac_issue_count", "offers_alerts", "frequency", "pattern", "counters", "language", "first_issue", "start", "length", "end", "grace_days"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["SubscriptionDuplicateDroppedInput"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-serials",
+      "question": "choice-copy-leaves-empty",
+      "search_words": "choice-copy-leaves-empty-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
       "key": "technical.serials.staff_issue_count",
       "type": "whole_number",
       "koha_default": "3",

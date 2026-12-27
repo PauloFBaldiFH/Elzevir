@@ -1571,6 +1571,11 @@ fn koha_choice_value(
         }
         ChoiceKey::LoanCountFields => return loan_count_fields(text),
         ChoiceKey::HiddenNotes => return hidden_notes(text),
+        ChoiceKey::CopyLeavesEmpty => {
+            return elzevir_domain::subscription_copy::LeftEmpty::from_koha(text)
+                .and_then(|empty| OptionSet::of(empty.names()))
+                .map(ChoiceValue::OptionSet);
+        }
         // Koha: `acqui/check_uniqueness.pl`: columns of `items`, between bars.
         ChoiceKey::UniqueInventoryNumber => {
             let mut fields = text.split(|c: char| !(c.is_alphanumeric() || c == '_'));

@@ -9,6 +9,7 @@ use crate::acquisitions::basket::ItemsMade;
 use crate::acquisitions::totals::{FundValues, PriceRounding};
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::serial::history::IssueCount;
+use crate::subscription_copy::LeftEmpty;
 
 /// Which columns the printed order of a basket group has
 /// (docs/specs/acquisitions/orders.md, item 9).
@@ -82,6 +83,8 @@ pub struct TechnicalRow {
     /// `technical.cataloging.existing_headings_only` (Koha:
     /// `RequireChoosingExistingAuthority`).
     pub existing_headings_only: Option<bool>,
+    /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
+    pub copy_leaves_empty: Option<LeftEmpty>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -107,6 +110,7 @@ impl TechnicalRow {
         order_text: None,
         unique_inventory_number: None,
         existing_headings_only: None,
+        copy_leaves_empty: None,
         row_version: 0,
     };
 
@@ -196,6 +200,7 @@ pub struct TechnicalPolicy {
     order_text: Resolved<String>,
     unique_inventory_number: Resolved<bool>,
     existing_headings_only: Resolved<bool>,
+    copy_leaves_empty: Resolved<LeftEmpty>,
 }
 
 impl TechnicalPolicy {
@@ -303,6 +308,10 @@ impl TechnicalPolicy {
             },
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
+            copy_leaves_empty: row.saved(row.copy_leaves_empty).unwrap_or(Resolved {
+                value: LeftEmpty::default(),
+                source: Source::KohaDefault,
+            }),
         }
     }
 
@@ -430,6 +439,12 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn order_text(&self) -> &Resolved<String> {
         &self.order_text
+    }
+
+    /// The fields that the copy of a subscription leaves empty.
+    #[must_use]
+    pub const fn copy_leaves_empty(&self) -> Resolved<LeftEmpty> {
+        self.copy_leaves_empty
     }
 
     /// Whether no two Items have the same inventory number (Koha: `UniqueItemFields`;

@@ -566,6 +566,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OrdersReplyTo => rows.technical.orders_reply_to.is_some(),
         ChoiceKey::OrderColumns => rows.technical.order_columns.is_some(),
         ChoiceKey::OrderText => rows.technical.order_text.is_some(),
+        ChoiceKey::CopyLeavesEmpty => rows.technical.copy_leaves_empty.is_some(),
         ChoiceKey::CarryNotes => rows.technical.carry_notes.is_some(),
         ChoiceKey::PreviousIssueLoanable => rows.technical.previous_issue_loanable.is_some(),
         ChoiceKey::UniqueInventoryNumber => rows.technical.unique_inventory_number.is_some(),

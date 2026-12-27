@@ -103,6 +103,7 @@ pub mod sort_bin;
 pub mod staff_policy;
 pub mod starting_rules;
 pub mod statement;
+pub mod subscription_copy;
 pub mod suggestion;
 pub mod suspension;
 pub mod symbology;

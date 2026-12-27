@@ -27,6 +27,7 @@ use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::{
     LengthUnit, MAX_IRREGULAR, TermsForm, TermsRefusal, starting_values,
 };
+use elzevir_domain::subscription_copy::LeftEmpty;
 use elzevir_web_templates::{
     ChoiceGroup, ContentChoice, I18n, StaffSubscriptionForm, StaffSubscriptionPick,
     SubscriptionChoice, SubscriptionCounter, SubscriptionInstance,
@@ -121,6 +122,8 @@ struct Fields {
     csrf: String,
     row_version: i64,
     instance: String,
+    /// The subscription a new one was copied from (item 23.11); empty when none.
+    copied_from: String,
     branch: String,
     sublocation: String,
     collection: String,
@@ -218,6 +221,7 @@ impl Fields {
                 "csrf" => fields.csrf = value,
                 "row_version" => fields.row_version = value.trim().parse().unwrap_or(0),
                 "instance" => fields.instance = value,
+                "copied_from" => fields.copied_from = value,
                 "branch" => fields.branch = value,
                 "sublocation" => fields.sublocation = value,
                 "collection" => fields.collection = value,
@@ -327,6 +331,62 @@ impl Fields {
             expected_on: shown_date(subscription.expected.and_then(|issue| issue.planned)),
             ..Self::default()
         }
+    }
+
+    /// A new subscription of `instance` with what `subscription` says, but for the fields the
+    /// library leaves empty (item 23.11).
+    ///
+    /// Koha: `subscription-add.js`, `subscription-add.pl` with `op=dup`
+    fn copy_of(subscription: &Subscription, instance: InstanceId, empty: LeftEmpty) -> Self {
+        let mut fields = Self {
+            row_version: 0,
+            instance: instance.0.to_string(),
+            copied_from: subscription.id.0.to_string(),
+            expected_on: String::new(),
+            ..Self::of(subscription)
+        };
+        for name in empty.names() {
+            fields.clear(name);
+        }
+        fields
+    }
+
+    /// Empties the field that the library's choice calls `name`.
+    fn clear(&mut self, name: &str) {
+        let field = match name {
+            "branch" => &mut self.branch,
+            "sublocation" => &mut self.sublocation,
+            "collection" => &mut self.collection,
+            "item_policy" => &mut self.item_policy,
+            "previous_policy" => &mut self.previous_policy,
+            "vendor" => &mut self.vendor,
+            "call_number" => &mut self.call_number,
+            "note" => &mut self.note,
+            "staff_note" => &mut self.staff_note,
+            "staff_issue_count" => &mut self.history.staff_count,
+            "opac_issue_count" => &mut self.history.opac_count,
+            "frequency" => {
+                // The positions that do not come out are the frequency's.
+                self.irregular.clear();
+                &mut self.frequency
+            }
+            "pattern" => &mut self.pattern,
+            // The form then takes the pattern's own starting values.
+            "counters" => &mut self.counters_for,
+            "language" => &mut self.language,
+            "first_issue" => &mut self.first_issue,
+            "start" => &mut self.start,
+            "length" => &mut self.length,
+            "end" => &mut self.end,
+            "grace_days" => &mut self.grace_days,
+            "offers_alerts" => {
+                self.history.alerts = false;
+                return;
+            }
+            // The Instance is chosen before the form opens.
+            _ => return,
+        };
+        field.clear();
     }
 
     fn length_unit(&self) -> LengthUnit {
@@ -833,6 +893,15 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
             Some(NEW.to_owned()),
         ),
     };
+    let copied_from = id_of(&fields.copied_from).filter(|_| page.stored.is_none());
+    let (heading_key, cancel, change_instance) = match copied_from {
+        Some(source) => (
+            "subscription-copy",
+            format!("{LIST}/{source}"),
+            Some(format!("{NEW}?copiar={source}&busca=")),
+        ),
+        None => (heading_key, cancel, change_instance),
+    };
     let body = render(&StaffSubscriptionForm {
         t,
         csrf: &page.session.csrf,
@@ -840,6 +909,7 @@ fn form_page(state: &AppState, page: &Page<'_>, fields: &Fields, refusals: Refus
         action,
         cancel,
         change_instance,
+        copied_from,
         instance: SubscriptionInstance {
             id: id_of(&fields.instance).unwrap_or_default(),
             title: page.heading.title.clone(),
@@ -955,10 +1025,13 @@ async fn stored(ports: &Ports, id: &str) -> Result<Subscription, Box<Response>> 
 pub(crate) struct NewParams {
     instancia: Option<String>,
     busca: Option<String>,
+    /// The subscription to copy (item 23.11).
+    copiar: Option<String>,
 }
 
 /// `GET /equipe/periodicos/assinaturas/nova`: the choice of the Instance, or the form for
-/// the one chosen (items 23.2 and 23.7).
+/// the one chosen, blank or with what another subscription says (items 23.2, 23.7 and
+/// 23.11).
 pub(crate) async fn new_form(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -968,8 +1041,23 @@ pub(crate) async fn new_form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(instance) = params.instancia.as_deref().and_then(id_of).map(InstanceId) else {
-        return pick(&state, params.busca.as_deref().unwrap_or_default()).await;
+    let source = match params.copiar.as_deref() {
+        Some(id) => match stored(&ports, id).await {
+            Ok(source) => Some(source),
+            Err(response) => return *response,
+        },
+        None => None,
+    };
+    let empty = state.technical().copy_leaves_empty().value;
+    let chosen = params.instancia.as_deref().and_then(id_of).map(InstanceId);
+    // A copy keeps its title, unless another was asked for or the library leaves it empty.
+    let kept = source
+        .as_ref()
+        .filter(|_| params.busca.is_none() && !empty.has("instance"))
+        .map(|source| source.draft.instance);
+    let Some(instance) = chosen.or(kept) else {
+        let copied = source.map(|source| source.id);
+        return pick(&state, params.busca.as_deref().unwrap_or_default(), copied).await;
     };
     let shown = async {
         let heading = heading(&ports, instance).await?;
@@ -984,7 +1072,10 @@ pub(crate) async fn new_form(
                 heading,
                 stored: None,
             };
-            let mut fields = Fields::blank(instance, today(&state));
+            let mut fields = match &source {
+                Some(source) => Fields::copy_of(source, instance, empty),
+                None => Fields::blank(instance, today(&state)),
+            };
             // A library with one branch has nothing to choose (item 23.7).
             if let [only] = settings.codes.branches.as_slice() {
                 fields.branch = only.id.0.to_string();
@@ -996,7 +1087,7 @@ pub(crate) async fn new_form(
 }
 
 /// The Instances the search finds, each leading to its form (item 23.2).
-async fn pick(state: &AppState, search: &str) -> Response {
+async fn pick(state: &AppState, search: &str, copied: Option<SubscriptionId>) -> Response {
     let search: String = search.trim().chars().take(MAX_SEARCH_CHARS).collect();
     let index = Arc::clone(&state.inner.opac.index);
     let text = search.clone();
@@ -1017,7 +1108,10 @@ async fn pick(state: &AppState, search: &str) -> Response {
         .filter(|hit| seen.insert(hit.instance))
         .take(CHOICES)
         .map(|hit| SubscriptionChoice {
-            url: format!("{NEW}?instancia={}", hit.instance.0),
+            url: match copied {
+                Some(source) => format!("{NEW}?instancia={}&copiar={}", hit.instance.0, source.0),
+                None => format!("{NEW}?instancia={}", hit.instance.0),
+            },
             detail: [hit.main_contributor, hit.date]
                 .into_iter()
                 .flatten()
@@ -1029,6 +1123,7 @@ async fn pick(state: &AppState, search: &str) -> Response {
     render(&StaffSubscriptionPick {
         t: &state.inner.i18n,
         search,
+        copied_from: copied.map(|source| source.0),
         choices,
     })
 }

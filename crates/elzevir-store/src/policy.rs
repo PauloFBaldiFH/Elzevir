@@ -22,6 +22,7 @@ use elzevir_domain::expired_patron::ExpiredPatronBlocks;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::hidden_notes::HiddenNotes;
+use elzevir_domain::subscription_copy::LeftEmpty;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
@@ -262,7 +263,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     routing_adds_holds, staff_issue_count, opac_issue_count,
                     claims_from, claims_reply_to,
                     order_columns, order_text,
-                    unique_inventory_number, existing_headings_only
+                    unique_inventory_number, existing_headings_only, copy_leaves_empty
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -286,6 +287,7 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     order_text: row.get(16)?,
                     unique_inventory_number: flag(row, 17)?,
                     existing_headings_only: flag(row, 18)?,
+                    copy_leaves_empty: text(row, 19)?.as_deref().map(LeftEmpty::from_text),
                 })
             },
         )

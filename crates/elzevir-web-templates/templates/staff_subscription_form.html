@@ -12,7 +12,8 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
   <input type="hidden" name="instance" value="{{ instance.id }}">
-  {# Enter in a field shows the preview; saving is the button at the end. #}
+  {% if let Some(source) = copied_from %}<input type="hidden" name="copied_from" value="{{ source }}">
+  {% endif %}  {# Enter in a field shows the preview; saving is the button at the end. #}
   <button type="submit" name="intent" value="preview" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ t.get("subscription-preview-refresh") }}</button>
   <fieldset class="subscription-step">
     <legend>{{ t.get("subscription-form-step-delivery") }}</legend>

@@ -2327,6 +2327,20 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 476: adds which fields the copy of a subscription leaves empty
+/// (docs/specs/serials/subscriptions.md, item 23.11), none at first.
+pub(crate) fn add_subscription_copy_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[(
+            "copy_leaves_empty",
+            "ALTER TABLE technical_settings ADD COLUMN copy_leaves_empty TEXT
+               CHECK (length(copy_leaves_empty) <= 400)",
+        )],
+    )
+}
+
 /// Migration 461: adds the columns of the choices about the printed order that are missing.
 pub(crate) fn add_printing_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "technical_settings", &PRINTING_COLUMNS)

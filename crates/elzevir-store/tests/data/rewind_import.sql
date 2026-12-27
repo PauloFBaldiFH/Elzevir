@@ -1,3 +1,5 @@
+-- Undo migration 476 (the fields the copy of a subscription leaves empty).
+ALTER TABLE technical_settings DROP COLUMN copy_leaves_empty;
 -- Undo migration 475 (what the library asks of who catalogs).
 ALTER TABLE technical_settings DROP COLUMN existing_headings_only;
 ALTER TABLE technical_settings DROP COLUMN unique_inventory_number;

@@ -1734,6 +1734,14 @@
     Koha installs that list with `barcode`, which is unique here in every
     library, so `koha_defaults` records it. Their effect is in
     [quality rules](../catalog/quality-rules.md), items 34 to 40.
+145. **What the copy of a subscription leaves empty, in the group "Serials"**
+    (evolution roadmap item `W3-21`). Migration 476 adds
+    `technical.serials.copy_leaves_empty` to `technical_settings` (Koha:
+    `SubscriptionDuplicateDroppedInput`, none), a set of fields of the
+    subscription form, empty at first, changed with the permission
+    `catalog_policy`. It has no key in the file, and the switch from Koha
+    saves it. Its effect is in [subscriptions](../serials/subscriptions.md),
+    item 23.11.
 
 ## 2. Koha origins
 

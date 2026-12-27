@@ -1803,6 +1803,10 @@ const MIGRATIONS: &[&str] = &[
     // 475: what the library asks of who catalogs (docs/specs/catalog/quality-rules.md, items
     // 34 to 40); the columns are added by `circulation_columns::add_cataloging_choice_columns`.
     "",
+    // 476: the fields the copy of a subscription leaves empty (docs/specs/serials/
+    // subscriptions.md, item 23.11), a column added by
+    // `circulation_columns::add_subscription_copy_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2149,6 +2153,8 @@ const ITEM_PARTS_VERSION: i64 = 473;
 const HIDDEN_FROM_PUBLIC_VERSION: i64 = 474;
 /// The migration of what the library asks of who catalogs.
 const CATALOGING_CHOICES_VERSION: i64 = 475;
+/// The migration of the fields the copy of a subscription leaves empty.
+const SUBSCRIPTION_COPY_VERSION: i64 = 476;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2880,6 +2886,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
+        }
+        SUBSCRIPTION_COPY_VERSION => {
+            crate::circulation_columns::add_subscription_copy_column(connection)?;
         }
         CATALOGING_CHOICES_VERSION => {
             crate::circulation_columns::add_cataloging_choice_columns(connection)?;

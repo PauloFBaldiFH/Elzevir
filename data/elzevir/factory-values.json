@@ -287,6 +287,7 @@
     "technical.serials.carry_notes": true,
     "technical.serials.claims_from": "",
     "technical.serials.claims_reply_to": "",
+    "technical.serials.copy_leaves_empty": "",
     "technical.serials.opac_issue_count": "3",
     "technical.serials.previous_issue_loanable": false,
     "technical.serials.renewal_adds_suggestion": false,

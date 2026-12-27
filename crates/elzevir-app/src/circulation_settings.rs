@@ -1225,6 +1225,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OrderText => written(policies.technical.order_text()),
         ChoiceKey::UniqueInventoryNumber => boolean(policies.technical.unique_inventory_number()),
         ChoiceKey::ExistingHeadingsOnly => boolean(policies.technical.existing_headings_only()),
+        ChoiceKey::CopyLeavesEmpty => {
+            let empty = policies.technical.copy_leaves_empty();
+            set_of(empty.value.names(), empty.source)
+        }
         ChoiceKey::CarryNotes => boolean(policies.technical.carry_notes()),
         ChoiceKey::PreviousIssueLoanable => boolean(policies.technical.previous_issue_loanable()),
         ChoiceKey::RenewalAddsSuggestion => boolean(policies.technical.renewal_adds_suggestion()),

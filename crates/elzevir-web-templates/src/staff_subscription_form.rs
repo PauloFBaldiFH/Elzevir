@@ -104,6 +104,8 @@ pub struct StaffSubscriptionForm<'a> {
     pub cancel: String,
     /// The address that chooses another Instance; none when editing.
     pub change_instance: Option<String>,
+    /// The subscription a new one copies.
+    pub copied_from: Option<i64>,
     /// The Instance.
     pub instance: SubscriptionInstance,
     /// The version read; 0 when new.
@@ -188,6 +190,19 @@ pub struct StaffSubscriptionPick<'a> {
     pub t: &'a I18n,
     /// What was typed.
     pub search: String,
+    /// The subscription a new one copies.
+    pub copied_from: Option<i64>,
     /// What it found.
     pub choices: Vec<SubscriptionChoice>,
+}
+
+impl StaffSubscriptionPick<'_> {
+    /// Fluent key of the heading.
+    const fn heading_key(&self) -> &'static str {
+        if self.copied_from.is_some() {
+            "subscription-copy"
+        } else {
+            "subscription-new"
+        }
+    }
 }
