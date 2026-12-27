@@ -4162,6 +4162,10 @@
       "type": "whole_number",
       "koha_default": "0",
       "exceptions": [],
+      "koha_defaults": {
+        "showLastPatron": "0",
+        "showLastPatronCount": "10"
+      },
       "koha_origin": ["showLastPatron", "showLastPatronCount"],
       "effect": "decides",
       "moment": "next_operations",

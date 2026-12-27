@@ -6196,6 +6196,28 @@ const STAFF_SEARCH_ORDER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `staff.interface.browse_results`.
+const BROWSE_RESULTS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.browse_results",
+    domain: ChoiceDomain::Staff,
+    column: "browse_results",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BrowseResultSelection"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-browse-results",
+    search_words: "choice-browse-results-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `staff.interface.desk_sounds`.
 const DESK_SOUNDS: ChoiceInfo = ChoiceInfo {
     key: "staff.interface.desk_sounds",
@@ -6236,6 +6258,26 @@ const FIRST_WEEKDAY: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-interface",
     question: "choice-first-weekday",
     search_words: "choice-first-weekday-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.interface.last_patrons`.
+const LAST_PATRONS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.last_patrons",
+    domain: ChoiceDomain::Staff,
+    column: "last_patrons",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["showLastPatron", "showLastPatronCount"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-last-patrons",
+    search_words: "choice-last-patrons-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -7420,10 +7462,14 @@ pub enum ChoiceKey {
     PartOrder,
     /// `staff.catalog.staff_search_order`.
     StaffSearchOrder,
+    /// `staff.interface.browse_results`.
+    BrowseResults,
     /// `staff.interface.desk_sounds`.
     DeskSounds,
     /// `staff.interface.first_weekday`.
     FirstWeekday,
+    /// `staff.interface.last_patrons`.
+    LastPatrons,
     /// `staff.interface.own_branch_items`.
     OwnBranchItems,
     /// `staff.interface.patron_suggestions`.
@@ -7486,7 +7532,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 290] = [
+    pub const ALL: [Self; 292] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7746,8 +7792,10 @@ impl ChoiceKey {
         Self::OrganizationCode,
         Self::PartOrder,
         Self::StaffSearchOrder,
+        Self::BrowseResults,
         Self::DeskSounds,
         Self::FirstWeekday,
+        Self::LastPatrons,
         Self::OwnBranchItems,
         Self::PatronSuggestions,
         Self::HidePatronContacts,
@@ -8045,8 +8093,10 @@ impl ChoiceKey {
             Self::OrganizationCode => &ORGANIZATION_CODE,
             Self::PartOrder => &PART_ORDER,
             Self::StaffSearchOrder => &STAFF_SEARCH_ORDER,
+            Self::BrowseResults => &BROWSE_RESULTS,
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
+            Self::LastPatrons => &LAST_PATRONS,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
             Self::PatronSuggestions => &PATRON_SUGGESTIONS,
             Self::HidePatronContacts => &HIDE_PATRON_CONTACTS,
