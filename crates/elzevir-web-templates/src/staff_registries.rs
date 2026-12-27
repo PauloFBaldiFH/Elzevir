@@ -18,6 +18,8 @@ pub struct StaffRegistries<'a> {
     pub branches: Vec<BranchPart>,
     /// Circulation policies, in name order.
     pub policies: Vec<RegistryRow>,
+    /// Whether the library asks other libraries for books.
+    pub asks_elsewhere: bool,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Message key of why the last change was refused.
@@ -42,6 +44,8 @@ pub struct BranchPart {
     pub barcode_prefix: String,
     /// The addresses of its computers; empty when it has no network.
     pub network: String,
+    /// Where it reads the messages about requests to other libraries; empty for its e-mail.
+    pub requests_email: String,
     /// Whether who enrols on the OPAC may choose it.
     pub registration: bool,
     /// The shelving place where its new Items start; 0 when it chose none.

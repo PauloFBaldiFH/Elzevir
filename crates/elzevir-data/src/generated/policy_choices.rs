@@ -4932,37 +4932,27 @@ const REQUEST_MAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
-/// `opac.portal.author_information`.
-const AUTHOR_INFORMATION: ChoiceInfo = ChoiceInfo {
-    key: "opac.portal.author_information",
+/// `opac.interlibrary.status_names`.
+const STATUS_NAMES: ChoiceInfo = ChoiceInfo {
+    key: "opac.interlibrary.status_names",
     domain: ChoiceDomain::Opac,
-    column: "author_information",
-    value: ChoiceType::OptionSet {
-        values: &[
-            "identifiers",
-            "activity",
-            "occupation",
-            "associated_group",
-            "place_of_birth",
-            "place_of_death",
-            "address",
-            "email_address",
-            "uri",
-        ],
-        koha_default: &[],
+    column: "status_names",
+    value: ChoiceType::Text {
+        format: TextFormat::Lines,
+        koha_default: "",
     },
     exceptions: NO_EXCEPTION,
-    koha_origin: &["OPACAuthorIdentifiersAndInformation"],
+    koha_origin: &[],
     koha_job: None,
-    no_koha_origin: None,
+    no_koha_origin: Some("choice-status-names-no-origin"),
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
-    group: "choice-group-portal",
-    question: "choice-author-information",
-    search_words: "choice-author-information-search",
-    permission: ChoicePermission::CatalogPolicy,
+    group: "choice-group-interlibrary",
+    question: "choice-status-names",
+    search_words: "choice-status-names-search",
+    permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Opac],
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `opac.portal.branch_facets`.
@@ -7316,8 +7306,8 @@ pub enum ChoiceKey {
     RequestMailAddress,
     /// `opac.interlibrary.request_mails`.
     RequestMails,
-    /// `opac.portal.author_information`.
-    AuthorInformation,
+    /// `opac.interlibrary.status_names`.
+    StatusNames,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.branch_pages`.
@@ -7694,7 +7684,7 @@ impl ChoiceKey {
         Self::OverLimitWaits,
         Self::RequestMailAddress,
         Self::RequestMails,
-        Self::AuthorInformation,
+        Self::StatusNames,
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
@@ -7993,7 +7983,7 @@ impl ChoiceKey {
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
-            Self::AuthorInformation => &AUTHOR_INFORMATION,
+            Self::StatusNames => &STATUS_NAMES,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,

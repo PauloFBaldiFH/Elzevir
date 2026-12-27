@@ -25,6 +25,7 @@
 mod bibframe;
 mod charsets;
 mod codegen;
+mod conformance;
 mod currencies;
 mod deviations;
 mod entries;

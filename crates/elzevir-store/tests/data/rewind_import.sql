@@ -1,34 +1,38 @@
--- Undo migration 479 (what an authority record says of its heading and of a person).
+-- Undo migration 480 (what an authority record says of its heading and of a person).
 DROP TABLE authority_facts;
 ALTER TABLE opac_account_settings DROP COLUMN author_information;
 ALTER TABLE technical_settings DROP COLUMN show_heading_use;
 ALTER TABLE technical_settings DROP COLUMN consider_heading_use;
 ALTER TABLE authority_nodes DROP COLUMN heading_use;
--- Undo migration 478 (the broader and narrower terms); the wider check of the links
+-- Undo migration 479 (the broader and narrower terms); the wider check of the links
 -- stays, and refuses none of those from before.
 ALTER TABLE technical_settings DROP COLUMN related_terms_in_search;
 ALTER TABLE technical_settings DROP COLUMN authority_hierarchy;
--- Undo migration 477 (the content warnings' field and the help for the fields).
+-- Undo migration 478 (the content warnings' field and the help for the fields).
 ALTER TABLE technical_settings DROP COLUMN field_help_address;
 ALTER TABLE technical_settings DROP COLUMN content_warning_field;
--- Undo migration 476 (the fields the copy of a subscription leaves empty).
+-- Undo migration 477 (the fields the copy of a subscription leaves empty).
 ALTER TABLE technical_settings DROP COLUMN copy_leaves_empty;
--- Undo migration 475 (what the library asks of who catalogs).
+-- Undo migration 476 (what the library asks of who catalogs).
 ALTER TABLE technical_settings DROP COLUMN existing_headings_only;
 ALTER TABLE technical_settings DROP COLUMN unique_inventory_number;
--- Undo migration 474 (what the OPAC leaves out): its columns go with
+-- Undo migration 475 (what the OPAC leaves out): its columns go with
 -- `opac_account_settings`, below.
--- Undo migration 473 (the parts of an Item).
+-- Undo migration 474 (the parts of an Item).
 ALTER TABLE circulation_settings DROP COLUMN confirm_parts;
--- Undo migration 472 (who hears of the registrations on the OPAC): its columns go with
+-- Undo migration 473 (who hears of the registrations on the OPAC): its columns go with
 -- `opac_account_settings`, below.
 DROP TABLE registration_mails;
--- Undo migration 471 (what a return tells of the patron).
+-- Undo migration 472 (what a return tells of the patron).
 ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;
--- Undo migration 470 (the copy of a patron's notices to their guarantors).
+-- Undo migration 471 (the copy of a patron's notices to their guarantors).
 ALTER TABLE notices DROP COLUMN guarantors;
 ALTER TABLE circulation_settings DROP COLUMN copy_to_guarantors;
+-- Undo migration 470 (the library's own names for where a request is, and the address of a
+-- branch for the messages about requests): its other columns go with
+-- `opac_account_settings` and `interlibrary_requests`, below.
+ALTER TABLE branches DROP COLUMN requests_email;
 -- Undo migration 469 (what a desk exception renews past).
 ALTER TABLE circulation_settings DROP COLUMN renewal_exception_passes_rest;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;

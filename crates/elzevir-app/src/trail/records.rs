@@ -160,6 +160,8 @@ pub(super) fn registry(kind: &str, change: &RegistryChange) -> What {
             network: Some(_), ..
         } => done("network"),
         RegistryChange::WorkNetwork { network: None, .. } => done("no_network"),
+        RegistryChange::RequestsMail { email: Some(_), .. } => done("requests_mail"),
+        RegistryChange::RequestsMail { email: None, .. } => done("no_requests_mail"),
         RegistryChange::Registration { offered: true, .. } => done("registration"),
         RegistryChange::Registration { .. } => done("no_registration"),
         RegistryChange::NewItemPlace { place: Some(_), .. }

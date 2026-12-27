@@ -4,7 +4,7 @@
 
 This is the interaction contract for every staff module. The [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md) stays the contract for the catalog (listings, search, cataloging, the item grid, merging); the other modules (Circulation, Patrons, Serials, Acquisitions, Reports, Administration) had none. The twelve patterns below hold for all of them, and the catalog already follows most of them: for each pattern, "Reference" names the screen that sets the example.
 
-The ten interaction questions of the Definition of Done in `CLAUDE.md` refer to these patterns. Each pattern names the roadmap items of [doc 03](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit) that bring existing screens to it. A new or changed screen follows the patterns from the start; screens no wave touches are brought to them by the conformance track (`T-CONF-01`).
+The ten interaction questions of the Definition of Done in `CLAUDE.md` refer to these patterns. Each pattern names the roadmap items of [doc 03](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit) that bring existing screens to it. A new or changed screen follows the patterns from the start; screens no wave touches are brought to them by the conformance track (`T-CONF-01`), whose report says where each screen stands ([screen conformance](screen-conformance.md)).
 
 ## 1. The twelve patterns
 
