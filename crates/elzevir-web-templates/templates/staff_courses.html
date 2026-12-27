@@ -17,7 +17,7 @@
 </form>
 <p class="form-hint" id="courses-search-hint">{{ t.get("courses-search-hint") }}</p>
 {% if keeps %}<p><a href="/equipe/circulacao/cursos/novo"{% if starts %} autofocus{% endif %}>{{ t.get("courses-new") }}</a></p>{% endif %}
-<p class="muted" role="status">{{ total }}</p>
+<p class="muted" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-courses") }}</span></p>
 {% if rows.is_empty() %}<p>{% if !asked.is_empty() %}{{ t.get("courses-none-found") }}{% else if keeps %}{{ t.get("courses-none-keep") }}{% else %}{{ t.get("courses-none-ask") }}{% endif %}</p>
 {% else %}
 <div class="table-scroll"><table class="waiting-table">

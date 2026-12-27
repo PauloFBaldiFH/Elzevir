@@ -15,7 +15,7 @@
   <button type="submit" class="quiet">{{ t.get("missed-count-again") }}</button>
 </form>{% endif %}</div>{% endif %}
 <nav class="duplicate-pages" aria-label="{{ t.get("missed-period") }}">{% for period in periods %}<a href="{{ period.href }}"{% if period.current %} aria-current="page"{% endif %}>{{ period.text }}</a>{% endfor %}</nav>
-<p class="muted">{{ total }}</p>
+<p class="muted"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-missed") }}</span></p>
 {% if !rows.is_empty() %}
 <table class="bin-table">
   <thead><tr>

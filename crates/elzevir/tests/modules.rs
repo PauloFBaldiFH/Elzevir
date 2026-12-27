@@ -636,7 +636,11 @@ async fn the_other_pages_say_nothing_of_a_repository_that_is_off() {
         before.push(answer.status);
     }
     assert!(with_marks > 20, "the marks are in {with_marks} pages");
+    // The register of deposits has a History only while they exist.
+    let history = "/equipe/historico/deposits";
+    assert_eq!(site.get(history).await.status, StatusCode::OK);
     site.modules.set(Module::Repository, false);
+    assert_eq!(site.get(history).await.status, StatusCode::NOT_FOUND);
     for (page, status) in pages.iter().zip(before) {
         let answer = site.get(page).await;
         assert_eq!(answer.status, status, "{page}");

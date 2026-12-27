@@ -17,7 +17,7 @@
   <div class="form-actions"><button type="submit" name="acao" value="mudar">{{ t.get("courses-save") }}</button> <a href="{{ url }}?pagina={{ page }}">{{ t.get("courses-cancel") }}</a></div>
 </form></section>
 {% else %}
-{% if sets_aside %}<form method="post" action="{{ url }}" class="course-aside">
+{% if sets_aside %}<form method="post" action="{{ url }}" class="course-aside" data-earlier-readings="{{ t.get("readings-earlier") }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="pull-filter">{% let chosen = choices %}{% include "course_choices.html" %}</div>
   <p class="form-hint">{{ t.get("courses-aside-hint") }}</p>

@@ -19,7 +19,7 @@
   </label>
   <button type="submit" class="tool-btn">{{ t.get("donors-filter-apply") }}</button>
 </form>
-<p class="vendors-count" role="status">{{ count }}</p>
+<p class="vendors-count" role="status"><span>{{ count }}</span> · <span data-order>{{ t.get("list-order-name") }}</span></p>
 {% if !rows.is_empty() %}
 <table class="currency-table vendor-table">
   <thead><tr>

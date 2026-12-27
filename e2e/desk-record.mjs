@@ -70,12 +70,14 @@ const focused = async (page) => {
   });
 };
 
-/** What the reader does: a code and Enter, wherever the focus is. */
+/** What the reader does: a code and Enter, wherever the focus is. The answer comes as a page, or in its place. */
 async function scan(page, code) {
   await page.keyboard.type(code);
-  const answered = page.waitForNavigation();
+  await page.evaluate(() => {
+    document.querySelector("main").dataset.before = "";
+  });
   await page.keyboard.press("Enter");
-  await answered;
+  await page.waitForFunction(() => document.readyState === "complete" && document.querySelector("main:not([data-before])"));
 }
 
 async function lend(page, base) {

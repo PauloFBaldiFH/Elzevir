@@ -337,6 +337,12 @@ impl StaffBar<'_> {
         self.t.get_with("bar-strip-failed", "code", "{code}")
     }
 
+    /// The line for a reading made after the session ended, with `{code}` for the code.
+    #[must_use]
+    pub fn strip_ended(&self) -> String {
+        self.t.get_with("bar-strip-ended", "code", "{code}")
+    }
+
     /// The line for a pasted list with too many codes, with `{count}` for how many.
     #[must_use]
     pub fn strip_over(&self) -> String {

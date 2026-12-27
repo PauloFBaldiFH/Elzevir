@@ -14,7 +14,7 @@
     <label class="currency-field"><span>{{ t.get("order-sheet-format") }}</span><select name="format">{% for choice in formats %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
   </div>
   <p class="form-hint" id="order-sheet-columns-hint">{{ t.get("order-sheet-columns-hint") }}</p>
-  <table class="currency-table" aria-describedby="order-sheet-columns-hint">
+  <table class="currency-table" aria-describedby="order-sheet-columns-hint" data-fixed-order="{{ t.get("list-order-sheet") }}">
     <thead><tr><th scope="col">{{ t.get("order-sheet-column") }}</th><th scope="col">{{ t.get("order-sheet-position") }}</th><th scope="col">{{ t.get("order-sheet-heading") }}</th></tr></thead>
     <tbody>
     {% for column in columns %}<tr><th scope="row" id="column-{{ column.name }}">{{ column.label }}</th><td data-label="{{ t.get("order-sheet-position") }}"><span class="currency-field"><input type="number" name="position-{{ column.name }}" value="{{ column.position }}" min="1" max="999" aria-label="{{ t.get_with("order-sheet-position-of", "column", column.label) }}"{% if column.refused %} aria-invalid="true"{% endif %}></span></td><td data-label="{{ t.get("order-sheet-heading") }}"><span class="currency-field"><input type="text" name="heading-{{ column.name }}" value="{{ column.heading }}" maxlength="100" autocomplete="off" aria-label="{{ t.get_with("order-sheet-heading-of", "column", column.label) }}"{% if column.refused %} aria-invalid="true"{% endif %}></span></td></tr>{% endfor %}

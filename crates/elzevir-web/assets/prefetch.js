@@ -81,8 +81,29 @@
 
   // Pages with document-lifetime editors or embedded scripts need a fresh script context, and
   // a form that warns before losing what was typed needs a real navigation to be asked.
-  const fullPage = 'main script, .wall, form[data-unsaved], form[data-warn-unsaved], script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"], script[src*="elzevir-shelf.js"], script[src*="elzevir-items.js"]';
-  const needsFullPage = () => document.querySelector(fullPage) || window.elzevirTyped?.();
+  const ownContext = '.wall, form[data-unsaved]';
+  const fullPage = 'main script, form[data-warn-unsaved], script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"], script[src*="elzevir-shelf.js"], script[src*="elzevir-items.js"]';
+  const needsFullPage = () => document.querySelector(`${fullPage}, ${ownContext}`) || window.elzevirTyped?.();
+  // Puts the page of `html` in the place of this one; throws when it needs to load whole. A
+  // `desk` answers a reading with the same screen, whose script starts again by the event.
+  function show(html, url, push, desk = false) {
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const main = page.querySelector("main"), header = page.querySelector("body > header");
+    const oldHeader = document.querySelector("body > header");
+    if (!main || !header || !oldHeader || !page.title || page.querySelector(fullPage) ||
+        (desk ? window.elzevirTyped?.() : needsFullPage() || page.querySelector(ownContext)) || page.documentElement.lang !== document.documentElement.lang ||
+        header.matches(".staff-bar") !== oldHeader.matches(".staff-bar")) throw Error("Full page required");
+    if (push) history.pushState({elzevir: true}, "", url);
+    document.title = page.title;
+    document.querySelector("main").replaceWith(main);
+    oldHeader.replaceWith(header);
+    window.htmx?.process(header);
+    window.htmx?.process(main);
+    window.scrollTo(0, 0);
+    document.dispatchEvent(new CustomEvent("elzevir:navigate", {detail: {url}}));
+  }
+  // The desks show the answer to a reading the same way (elzevir-staff.js, operating by code).
+  window.elzevirShow = show;
   async function navigate(url, push) {
     navigation?.abort();
     const reuse = pending?.url === url ? pending : null;
@@ -92,20 +113,7 @@
     try {
       const html = cached(url) ?? await (reuse?.promise ?? load(url, controller));
       if (controller.signal.aborted) return;
-      const page = new DOMParser().parseFromString(html, "text/html");
-      const main = page.querySelector("main"), header = page.querySelector("body > header");
-      const oldHeader = document.querySelector("body > header");
-      if (!main || !header || !oldHeader || !page.title || page.querySelector(fullPage) ||
-          needsFullPage() || page.documentElement.lang !== document.documentElement.lang ||
-          header.matches(".staff-bar") !== oldHeader.matches(".staff-bar")) throw Error("Full page required");
-      if (push) history.pushState({elzevir: true}, "", url);
-      document.title = page.title;
-      document.querySelector("main").replaceWith(main);
-      oldHeader.replaceWith(header);
-      window.htmx?.process(header);
-      window.htmx?.process(main);
-      window.scrollTo(0, 0);
-      document.dispatchEvent(new CustomEvent("elzevir:navigate", {detail: {url}}));
+      show(html, url, push);
     } catch {
       if (!controller.signal.aborted) window.location.href = url;
     }
@@ -188,7 +196,7 @@
     [...form.elements].filter(written).length > 1;
   const lost = form => form !== sending && (form.dataset.warnUnsaved === "typed" ||
     ((form.hasAttribute("data-warn-unsaved") || (typed.has(form) && asks(form))) && [...form.elements].some(changed)));
-  const anyLost = () => [...document.forms].some(lost);
+  const anyLost = (but) => [...document.forms].some(form => form !== but && lost(form));
   // A link of this page then loads the next one whole, so that the browser asks.
   window.elzevirTyped = anyLost;
   for (const kind of ["input", "change"]) {

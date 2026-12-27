@@ -762,7 +762,8 @@ fn with_header(
     drawn.push_str(page.get(end..)?);
     Some(match at.path.zip(at.screen()) {
         Some((path, screen)) => {
-            crate::screen_trail::with_trail(drawn, path, screen, (state, session))
+            let drawn = crate::screen_trail::with_trail(drawn, path, screen, (state, session));
+            crate::register_trail::with_history(drawn, screen, (state, session))
         }
         None => drawn,
     })

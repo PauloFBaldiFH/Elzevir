@@ -23,7 +23,7 @@
     <select name="unidade"><option value="">{{ t.get("ill-branch-all") }}</option>{% for one in branches %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>{% endif %}
   <button type="submit">{{ t.get("ill-search-button") }}</button>
 </form>
-<p class="muted" role="status">{{ total }}</p>
+<p class="muted" role="status"><span>{{ total }}</span> · <span data-order>{{ t.get("list-order-interlibrary") }}</span></p>
 {% if rows.is_empty() %}<p>{% if filtered %}{{ t.get("ill-none-found") }}{% else %}{{ t.get("ill-none") }}{% endif %}</p>
 {% else %}
 <div class="table-scroll"><table class="waiting-table">

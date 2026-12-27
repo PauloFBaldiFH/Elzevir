@@ -46,6 +46,16 @@ impl Browser {
         let (head, mut body) = response.into_parts();
         Response::from_parts(head, body.read_to_string().unwrap())
     }
+    /// `path` as a browser opens it, asking for HTML by name.
+    fn opened(&self, path: &str) -> Response {
+        let response = (self.agent.get(format!("{}{path}", self.host)))
+            .header("Cookie", &self.session)
+            .header("Accept", "text/html,*/*;q=0.8")
+            .call()
+            .unwrap();
+        let (head, mut body) = response.into_parts();
+        Response::from_parts(head, body.read_to_string().unwrap())
+    }
     /// The header fragment as the page at `page` asks for it: htmx names the page, whose
     /// keys the keyboard help lists (interface §13).
     fn bar_for(&self, path: &str, page: &str) -> String {
@@ -290,8 +300,27 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     );
     browser.sign_in("reader");
     status(&browser.request(&download, None), 403);
+    refusals_in_the_frame(&mut browser, path);
     drop(server);
     verify_audit(fixture.path());
+}
+
+/// The deposit screens refuse in the staff frame, and say what it takes to pass.
+fn refusals_in_the_frame(browser: &mut Browser, path: &str) {
+    for screen in [path, "/equipe/acervo/instancia/1/deposito"] {
+        let refused = browser.opened(screen);
+        status(&refused, 403);
+        assert!(refused.body().contains("id=\"staff-bar\""), "{screen}");
+        assert!(
+            (refused.body()).contains("The account reader does not have the permission"),
+            "{screen}"
+        );
+        assert!((refused.body()).contains("asks for"), "{screen}");
+    }
+    browser.sign_in("cataloguer");
+    let nothing = browser.opened(&format!("{ROOT}/{:032x}", 7));
+    status(&nothing, 404);
+    assert!(nothing.body().contains("id=\"staff-bar\""));
 }
 
 #[test]

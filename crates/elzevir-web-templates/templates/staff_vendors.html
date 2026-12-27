@@ -24,7 +24,7 @@
   </label>
   <button type="submit" class="tool-btn">{{ t.get("vendors-filter-apply") }}</button>
 </form>
-<p class="vendors-count" role="status">{{ count }}{% if let Some(range) = range %} · {{ range }}{% endif %}</p>
+<p class="vendors-count" role="status"><span>{{ count }}</span> · <span data-order>{% if let Some(range) = range %}{{ range }}{% else %}{{ t.get("list-order-name") }}{% endif %}</span></p>
 {% if !rows.is_empty() %}
 <table class="currency-table vendor-table">
   <thead><tr>

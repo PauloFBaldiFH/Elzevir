@@ -10,7 +10,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="key" value="{{ key }}">
   <label for="shelf-barcode">{{ t.get("checkout-barcode") }}</label>
-  <input type="text" id="shelf-barcode" name="barcode" maxlength="64" autocomplete="off" spellcheck="false" autofocus>
+  <input type="text" id="shelf-barcode" name="barcode" maxlength="64" autocomplete="off" spellcheck="false" autofocus data-scan-own>
   <button type="submit">{{ t.get("shelf-read") }}</button>
 </form>{% endif %}
 <p class="shelf-counts">{{ session.counts }}</p>

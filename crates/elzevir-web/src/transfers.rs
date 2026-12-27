@@ -48,6 +48,7 @@ pub(crate) struct TransferForm {
 #[derive(Default)]
 struct View {
     notices: Vec<Notice>,
+    refused: Option<String>,
     anyway: Option<String>,
     to: Option<BranchId>,
 }
@@ -200,6 +201,7 @@ async fn page(
         desks,
         destinations,
         notices: view.notices,
+        refused: view.refused,
         anyway: view.anyway,
         incoming: incoming
             .into_iter()
@@ -295,6 +297,7 @@ pub(crate) async fn change(
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            view.refused = Some(barcode).filter(|code| !code.is_empty());
             view.notices = crate::loan_refusals::explained(&state, &session, &refusal).await;
         }
         Ok(Err(CirculationDeskError::Busy)) => {

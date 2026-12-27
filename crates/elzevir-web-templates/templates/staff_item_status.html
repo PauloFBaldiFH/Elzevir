@@ -6,7 +6,7 @@
 <h1>{{ t.get("item-status-title") }}</h1>
 <form method="get" action="/equipe/circulacao/exemplar" class="checkout-box">
   <label for="status-barcode">{{ t.get("checkout-barcode") }}</label>
-  <input type="text" id="status-barcode" name="codigo" maxlength="64" autocomplete="off" value="{{ barcode }}"{% if item.is_none() %} autofocus{% endif %}>
+  <input type="text" id="status-barcode" name="codigo" maxlength="64" autocomplete="off" value="{{ barcode }}"{% if item.is_none() %} autofocus{% endif %} data-scan-look>
   <button type="submit">{{ t.get("item-status-find") }}</button>
 </form>
 <p class="form-hint">{{ t.get("item-status-hint") }} <a href="/equipe/circulacao/situacoes">{{ t.get("status-names-title") }}</a></p>

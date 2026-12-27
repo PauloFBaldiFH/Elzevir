@@ -393,6 +393,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .items-found-apart { font-weight: 600; }
 .inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
+.earlier-readings { margin-block: 12px; }
+.earlier-readings h2 { margin: 0 0 6px; font-size: 14px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
 .cover-line { border-left-color: var(--elzevir-color-signal-available); }
 .cover-line[data-outcome="again"] { border-left-color: var(--elzevir-color-muted); }
@@ -481,6 +483,14 @@ a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir
 .drawer-pins kbd { margin-left: auto; }
 /* The heading has the focus only so that Tab starts from the content. */
 main h1:focus, main section:focus { outline: none; }
+/* The headings that sort a whole list (interaction patterns, 1.1). */
+.sort-heading { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.sort-heading:hover { text-decoration: underline; }
+.sort-heading::after { content: " \2195"; opacity: 0.45; }
+[aria-sort="ascending"] > .sort-heading::after { content: " \2191"; opacity: 1; }
+[aria-sort="descending"] > .sort-heading::after { content: " \2193"; opacity: 1; }
+.list-total { margin: 12px 0 4px; font-size: 0.85rem; }
+@media print { .sort-heading::after { content: none; } }
 /* The way back of a screen, at the start of its content. */
 .screen-trail { margin: 0 0 8px; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 main:has(.wide) > .screen-trail { margin: 0; padding: 10px 16px 0; }

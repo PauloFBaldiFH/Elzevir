@@ -2278,6 +2278,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::board::keeps_notes,
     },
     Screen {
+        route: "/equipe/historico/{register}",
+        name_key: "trail-patron-title",
+        hub: "home",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::any_staff,
+    },
+    Screen {
         route: "/equipe/navegacao",
         name_key: "nav-title",
         hub: "home",

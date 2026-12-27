@@ -514,7 +514,8 @@ async function returnDates(name, browser, base, dir) {
   await page.keyboard.press("Shift+F6");
   assert.equal(await mode(desk), "agora", `${name}: Shift+F6 goes back`);
   await page.keyboard.press("F6");
-  await Promise.all([page.waitForEvent("load"), scan(page, boxed)]);
+  await scan(page, boxed);
+  await until(page, async () => (await notices(page)).some((text) => text.includes(boxed)), `the desk answers ${boxed}`);
   assert.deepEqual([await mode(desk), await mode(bar)], ["caixa", "caixa"], `${name}: the mode stays for the next reading`);
   // The band fits a phone.
   await page.setViewportSize({ width: 390, height: 840 });
@@ -677,6 +678,99 @@ async function words(name, browser, base, dir) {
   db.close();
 }
 
+/**
+ * Readings that come faster than the answers, at the check-in desk and on the record of a
+ * patron with a message, whose buttons come before the field: each reaches the server once and
+ * alone, and the lines of the earlier ones stay (barcode-scan.md, items 32 to 34).
+ */
+async function bursts(name, browser, base) {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+  const codes = ["999991", "999992", "999993"];
+  const sent = [];
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") {
+      sent.push(new URLSearchParams(route.request().postData()).get("barcode"));
+      await new Promise((done) => setTimeout(done, 400));
+    }
+    await route.continue().catch(() => {});
+  });
+  const burst = async (field, where) => {
+    sent.length = 0;
+    await ready(page, field, `${name}: ${where} before the readings`);
+    for (const code of codes) await scan(page, code);
+    const earlier = page.locator(".earlier-readings li");
+    await until(page, async () => (await earlier.count()) === 2, `the two readings before the last, ${where}`);
+    await ready(page, field, `${name}: ${where} after the readings`);
+    assert.deepEqual(sent, codes, `${name}: ${where}, each reading once, alone and in order`);
+    assert.ok((await notices(page)).some((text) => text.includes(codes[2])), `${name}: ${where}, the last has its line`);
+    const before = await earlier.allTextContents();
+    assert.ok(before[0].includes(codes[1]) && before[1].includes(codes[0]), `${name}: ${where}, the newest first: ${before}`);
+  };
+  await page.goto(`${base}/equipe/circulacao/devolucao`);
+  await burst("checkin-barcode", "check-in desk");
+  // Loading the page again starts another sequence, and repeats nothing.
+  await page.reload();
+  await ready(page, "checkin-barcode", `${name}: the desk loaded again`);
+  assert.equal(await page.locator(".earlier-readings").count(), 0, name);
+  assert.equal(sent.length, codes.length, `${name}: loading the desk again sends nothing`);
+
+  const record = `${base}/equipe/leitores/902`;
+  await page.goto(record);
+  const draft = page.locator('textarea[form="patron-message-actions"]').first();
+  await page.locator("details:has(textarea[form=patron-message-actions]) > summary").first().click();
+  await draft.fill("Synthetic message");
+  await page.locator('button[form="patron-message-actions"][value="write"]').click();
+  await until(page, async () => (await page.locator('button[form="patron-message-actions"][value^="end:"]').count()) > 0, "the message on the record");
+  await page.goto(record);
+  await burst("checkout-barcode", "record with a message");
+
+  // A message typed and not kept is not lost to a reading: the browser asks first.
+  await page.locator("details:has(textarea[form=patron-message-actions]) > summary").first().click();
+  await draft.fill("Not kept yet");
+  await page.locator("#checkout-barcode").focus();
+  // The key press ends only once the question is answered.
+  const dialog = page.waitForEvent("dialog");
+  const reading = scan(page, codes[0]);
+  const asked = await dialog;
+  assert.equal(asked.type(), "beforeunload", name);
+  await asked.dismiss();
+  await reading;
+  assert.equal(await draft.inputValue(), "Not kept yet", `${name}: the message typed stays`);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await draft.fill("");
+
+  // What was not read stays in sight with its code, and the desk stays open: the network that
+  // fails for one reading of three, a server too busy, and a session that ended.
+  await page.goto(`${base}/equipe/circulacao/devolucao`);
+  await page.route("**/devolucao", async (route) => {
+    const body = route.request().postData() ?? "";
+    await new Promise((done) => setTimeout(done, 200));
+    if (body.includes(codes[1])) await route.abort();
+    else if (body.includes("999994")) await route.fulfill({ status: 503, body: "" });
+    else await route.continue();
+  });
+  const earlier = page.locator(".earlier-readings li");
+  await ready(page, "checkin-barcode", `${name}: the desk before the network fails`);
+  for (const code of [...codes, "999994"]) await scan(page, code);
+  await until(page, async () => (await earlier.count()) === 3, "the four readings, one of them lost");
+  assert.match((await earlier.allTextContents())[1], /999992: the server did not answer; read it again\./, name);
+  assert.ok((await notices(page))[0].includes("999994: the server did not answer"), name);
+  await ready(page, "checkin-barcode", `${name}: the desk after the failures`);
+  await context.clearCookies();
+  await scan(page, codes[0]);
+  await until(page, async () => (await notices(page)).some((text) => text.includes(`${codes[0]}: it was not read, because your session ended.`)), "the session that ended");
+  assert.equal(await earlier.count(), 4, `${name}: the lines before stay`);
+  await page.locator("main .codes-alert a").click();
+  await page.waitForURL(/\/equipe\/login/);
+  await context.close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -688,6 +782,7 @@ try {
       await returnDates(name, browser, base, dir);
       await lists(name, browser, base, dir);
       await words(name, browser, base, dir);
+      await bursts(name, browser, base);
     } finally {
       await browser.close();
     }

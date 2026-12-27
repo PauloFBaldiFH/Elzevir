@@ -271,7 +271,7 @@ fn parts_of_a_page_and_scripts_get_no_whole_page() {
         body(&missing).starts_with("<p class=\"codes-alert codes-refused\" role=\"alert\">Nothing answers at /equipe/nao-existe."),
         "{missing}"
     );
-    // A script that asks for data, and a form sent, keep the bare status.
+    // A script that asks for data, and a form a script sends, keep the bare status.
     let script = request(
         address,
         "GET",
@@ -291,7 +291,53 @@ fn parts_of_a_page_and_scripts_get_no_whole_page() {
         "",
     );
     assert_eq!((status(&bare), body(&bare)), ("403", ""), "{bare}");
-    let sent = request(address, "POST", "/equipe/nao-existe", &cir, "");
+    let sent = request(
+        address,
+        "POST",
+        "/equipe/nao-existe",
+        &super::sign_in(address, "cir"),
+        "",
+    );
     assert_eq!((status(&sent), body(&sent)), ("404", ""), "{sent}");
+    drop(server);
+}
+
+#[test]
+fn a_form_refused_before_its_page_answers_says_so_in_the_frame() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let form = format!(
+        "{cir}Content-Type: application/x-www-form-urlencoded\r\nReferer: http://localhost/equipe/circulacao/transferencias?pagina=2\r\n"
+    );
+    let unread = "Something is missing in what was sent";
+    for (path, sent, code, why) in [
+        ("/equipe/circulacao/transferencias", "", "422", unread),
+        (
+            "/equipe/circulacao/transferencias",
+            "csrf=of-another-session&desk=1&op=enviar",
+            "403",
+            "The page was open since before you signed in",
+        ),
+        (
+            "/equipe/nao-existe",
+            "",
+            "404",
+            "What the page showed changed or no longer exists",
+        ),
+    ] {
+        let response = request(address, "POST", path, &form, sent);
+        assert_eq!(status(&response), code, "{path}: {response}");
+        in_the_frame(&response, "cir");
+        let page = body(&response);
+        assert!(page.contains("<h1>It was not done</h1>"), "{page}");
+        assert!(page.contains(why), "{page}");
+        assert!(!page.contains("Failed to"), "{page}");
+        assert!(
+            page.contains(r#"<a href="/equipe/circulacao/transferencias?pagina=2">"#),
+            "{page}"
+        );
+    }
     drop(server);
 }

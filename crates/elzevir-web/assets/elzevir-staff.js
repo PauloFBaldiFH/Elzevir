@@ -869,7 +869,8 @@ printSlips(document);
     if (link && openSection(link.dataset.sectionTo, link.dataset.sectionFocus)) event.preventDefault();
   });
   // An address without a section shows the one the server opened.
-  const opened = sectionLinks().find((each) => each.hasAttribute("aria-current"))?.dataset.sectionTo;
+  const current = () => sectionLinks().find((each) => each.hasAttribute("aria-current"))?.dataset.sectionTo;
+  let opened = current();
   window.addEventListener("popstate", () => {
     if (strip()) showSection(new URLSearchParams(window.location.search).get("secao") ?? opened);
   });
@@ -1086,6 +1087,13 @@ printSlips(document);
     drawCords();
     new ResizeObserver(drawCords).observe(wall);
   };
+  // The answer to a reading, shown in the place of the record.
+  document.addEventListener("elzevir:navigate", () => {
+    firstDraw = true;
+    ending = false;
+    opened = current();
+    start();
+  });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
@@ -1510,8 +1518,12 @@ document.addEventListener("keydown", (event) => {
   const KEY = "elzevir-held-readings";
   // Held readings older than this belong to an answer that never came.
   const HOLD_MS = 30000;
+  const RESULT = ".strip-line, .codes-alert[role]";
   const field = () => document.querySelector("input[data-scan]");
   const pathOf = (form) => new URL(form.action, location.href).pathname;
+  // The button Enter presses: the first of the form itself, since the patron's record has
+  // others before it, inside, that belong to other forms.
+  const own = (form) => [...form.elements].find((each) => each.matches('button[type="submit"]'));
   // The form whose answer is on its way.
   let sent = null;
   // The form a submit was last asked of, until the browser builds what it sends.
@@ -1550,6 +1562,11 @@ document.addEventListener("keydown", (event) => {
     toEnd();
     if (document.activeElement !== input) input.addEventListener("focus", toEnd, { once: true });
   };
+  // A screen that looks one code up keeps it in the field, chosen whole, so that the next
+  // reading takes its place.
+  const chooseLooked = () => document.querySelector("main input[data-scan-look]:focus")?.select();
+  document.addEventListener("focusin", chooseLooked);
+  document.addEventListener("submit", chooseLooked);
 
   document.addEventListener("submit", (event) => {
     const form = event.target;
@@ -1559,7 +1576,7 @@ document.addEventListener("keydown", (event) => {
     if (sent) {
       // Sending again would abandon the answer on its way: hold this reading instead.
       event.preventDefault();
-      const code = input.value.trim();
+      const code = `${read()?.partial ?? ""}${input.value}`.trim();
       input.value = "";
       if (event.submitter?.matches("[data-lend-list]")) {
         const list = form.querySelector("#code-list")?.value ?? "";
@@ -1567,10 +1584,19 @@ document.addEventListener("keydown", (event) => {
           saved.list = list;
         });
       }
-      if (code) keep(form, (saved) => saved.codes.push(code));
+      if (code) {
+        keep(form, (saved) => {
+          saved.codes.push(code);
+          saved.partial = "";
+        });
+      }
       return;
     }
     leaving = form;
+    if (!event.defaultPrevented && form.dataset.earlierReadings && staysHere(form, event.submitter)) {
+      event.preventDefault();
+      void inPlace(form, event.submitter, input);
+    }
   });
   // The browser builds what it sends only when no listener refused the submit, and tells
   // so here. From this point the field can be emptied for the next reading without
@@ -1583,14 +1609,126 @@ document.addEventListener("keydown", (event) => {
     if (input instanceof HTMLInputElement) input.value = "";
   });
   // Half a reading typed when the answer replaces the page continues in the new field.
-  window.addEventListener("pagehide", () => {
+  const keepPartial = () => {
     const input = field();
     if (sent && input?.form === sent && input.value) {
       keep(sent, (saved) => {
-        saved.partial = input.value;
+        saved.partial = `${saved.partial ?? ""}${input.value}`;
       });
     }
+  };
+  window.addEventListener("pagehide", keepPartial);
+
+  // At a desk whose form names its earlier readings (data-earlier-readings), the answer
+  // takes the place of the page without loading it: between two pages the browser drops
+  // what a reader types, and the line of the reading before would be gone with the page.
+  // The other buttons of the form, and what is typed elsewhere and not saved, go by the
+  // browser, which asks before losing it.
+  const staysHere = (form, submitter) =>
+    window.elzevirShow && !window.elzevirTyped?.(form) && !window.elzevirUnsaved?.() &&
+    (!submitter || submitter === own(form));
+  let left = false;
+  window.addEventListener("beforeunload", () => {
+    left = true;
   });
+  const inPlace = async (form, submitter, input) => {
+    const code = input.value.trim();
+    const action = form.getAttribute("action");
+    left = false;
+    // Building what is sent empties the field, as the browser's own submit does.
+    const body = new URLSearchParams(new FormData(form, submitter));
+    let answer;
+    let page;
+    let html = "";
+    try {
+      answer = await fetch(action, { method: "POST", body, headers: { Accept: "text/html" } });
+      html = await answer.text();
+      page = new DOMParser().parseFromString(html, "text/html");
+    } catch {
+      if (left) return;
+    }
+    keepPartial();
+    if (!page?.querySelector("input[data-scan]")) {
+      // No answer, the session ended, or a refusal with a page of its own: the desk stays,
+      // and says of this code that it was not read.
+      unread(code, answer, page);
+      resume();
+      return;
+    }
+    const before = earlier();
+    // What the form had was sent, and the page that comes brings it back.
+    form.reset();
+    try {
+      window.elzevirShow(html, answer.url, false, true);
+      // A page loaded again shows the desk, and repeats nothing.
+      if (answer.redirected) history.replaceState(history.state, "", answer.url);
+    } catch {
+      // Something typed elsewhere meanwhile: the browser asks before losing it.
+      location.assign(answer.redirected ? answer.url : action);
+      return;
+    }
+    name(code);
+    list(before);
+    resume();
+  };
+  const answers = () => [...document.querySelectorAll(`main :is(${RESULT})`)].filter((line) => !line.closest(".earlier-readings"));
+  // Among the lines of other readings, each says which code it answers.
+  const name = (code) => {
+    const lines = answers();
+    if (!code || lines.length === 0 || lines.some((line) => line.textContent.includes(code))) return;
+    const said = document.createElement("span");
+    said.className = "strip-code";
+    said.textContent = code;
+    lines[0].prepend(said, " ");
+  };
+  const unread = (code, answer, page) => {
+    const SIGN_IN = "/equipe/login";
+    const { failed = "", ended = "", signIn = "" } = document.getElementById("bar-strip")?.dataset ?? {};
+    const before = earlier();
+    for (const old of [...answers(), ...document.querySelectorAll(".earlier-readings")]) old.remove();
+    const line = document.createElement("p");
+    line.className = "codes-alert codes-refused";
+    line.setAttribute("role", "alert");
+    const door = answer?.status === 401 || (answer?.redirected && new URL(answer.url).pathname === SIGN_IN);
+    const said = page?.querySelector("main [role=alert]")?.textContent.trim();
+    line.textContent = door ? ended.replace("{code}", code) : said ? `${code}: ${said}` : failed.replace("{code}", code);
+    if (door) {
+      const link = document.createElement("a");
+      link.href = SIGN_IN;
+      link.textContent = signIn;
+      line.append(" ", link);
+    }
+    field().form.after(line);
+    field().value = "";
+    list(before);
+  };
+  // The readings of this page, the newest first, for the page that comes in its place.
+  const earlier = () => {
+    const before = [...document.querySelectorAll(".earlier-readings li")];
+    const said = answers();
+    if (said.length === 0) return before;
+    const item = document.createElement("li");
+    const refused = said.some((line) => line.matches(".strip-refused, .codes-refused"));
+    item.className = `strip-line${refused ? " strip-refused" : ""}`;
+    for (const line of said) item.append(...line.childNodes, " ");
+    // The next reading dismissed what waited for a confirmation; a slip printed once.
+    item.querySelectorAll('button[value^="confirm:"]').forEach((button) => button.remove());
+    for (const slip of item.querySelectorAll("[data-print-slip]")) delete slip.dataset.printSlip;
+    return [item, ...before];
+  };
+  const list = (items) => {
+    const form = field()?.form;
+    if (!form?.dataset.earlierReadings || items.length === 0) return;
+    const section = document.createElement("section");
+    section.className = "earlier-readings";
+    const title = document.createElement("h2");
+    title.textContent = `${form.dataset.earlierReadings}: ${items.length.toLocaleString(document.documentElement.lang)}`;
+    const lines = document.createElement("ol");
+    lines.className = "strip-lines";
+    lines.append(...items);
+    section.append(title, lines);
+    (answers().at(-1) ?? form).after(section);
+  };
 
   const resume = () => {
     sent = null;
@@ -1617,7 +1755,7 @@ document.addEventListener("keydown", (event) => {
     write({ ...saved, at: Date.now() });
     input.value = code;
     // The button Enter would press, so the form says which operation it is.
-    form.requestSubmit(form.querySelector('button[type="submit"]'));
+    form.requestSubmit(own(form));
   };
 
   // A list pasted into the record's field goes to the list, and waits there for its button
@@ -1641,8 +1779,10 @@ document.addEventListener("keydown", (event) => {
   document.addEventListener("elzevir:navigate", () => {
     const target = document.querySelector("main [autofocus]") ?? document.querySelector("#staff-bar [autofocus]");
     if (target instanceof HTMLElement) target.focus();
+    printSlips(document);
     settle();
   });
+  chooseLooked();
   settle();
   resume();
 })();
@@ -2148,8 +2288,7 @@ document.addEventListener("submit", async (event) => {
 // item 2; docs/specs/interface/personal-navigation.md). The form being sent keeps its text; the
 // others would lose theirs.
 (() => {
-  const forms = [...document.querySelectorAll("form[data-unsaved]")];
-  if (forms.length === 0) return;
+  const forms = () => [...document.querySelectorAll("form[data-unsaved]")];
   let sent = null;
   const touched = field => {
     if (!field.matches("select")) return field.matches("input, textarea") &&
@@ -2158,14 +2297,15 @@ document.addEventListener("submit", async (event) => {
     return field.selectedIndex !== Math.max(0, [...field.options].findIndex(option => option.defaultSelected));
   };
   const changed = form => form.dataset.unsaved === "true" || [...form.elements].some(touched);
+  window.elzevirUnsaved = () => forms().some(changed);
   // On the window, after the page itself had its chance to keep the form from being sent.
   window.addEventListener("submit", event => {
-    if (!event.defaultPrevented && forms.includes(event.target)) sent = event.target;
+    if (!event.defaultPrevented && forms().includes(event.target)) sent = event.target;
   });
   window.addEventListener("beforeunload", event => {
     const leaving = sent;
     sent = null;
-    if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
+    if (forms().some(form => form !== leaving && changed(form))) event.preventDefault();
   });
 })();
 
@@ -2254,4 +2394,100 @@ document.addEventListener("invalid", (event) => {
   document.addEventListener("htmx:afterOnLoad", (event) => {
     if (event.detail.xhr.status < 400) clear();
   });
+})();
+
+// A list that is whole on its page says how many lines it has and is sorted by any heading
+// (docs/specs/interface/interaction-patterns.md, 1.1). A list in pages, or one the server sorts,
+// is left as it is. A table whose order means something (data-fixed-order) says that order in
+// its place, and a table to fill in keeps the order of its fields. The order chosen stays in the
+// address.
+(() => {
+  "use strict";
+  const FEWEST = 10;
+  const PARAM = "por";
+  const plain = text => text.replace(/[\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
+  const language = document.documentElement.lang;
+  const collator = new Intl.Collator(language, {numeric: true, sensitivity: "base"});
+  const decimal = new Intl.NumberFormat(language).formatToParts(1.5).find(part => part.type === "decimal").value;
+  const dayFirst = new Intl.DateTimeFormat(language).formatToParts(new Date(0))[0].type === "day";
+  const dated = text => {
+    const [, a, b, year, rest] = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(.*)$/) ?? [];
+    if (!year) return null;
+    const [day, month] = dayFirst ? [a, b] : [b, a];
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}${rest}`;
+  };
+  const numbered = text => {
+    const digits = text.match(/^(?:[A-Z$€£]{1,3}\s?)?(-?[\d.,\s]*\d)\s?%?$/)?.[1];
+    if (!digits) return null;
+    const value = Number([...digits].filter(mark => /[\d-]/.test(mark) || mark === decimal).join("").replace(decimal, "."));
+    return Number.isNaN(value) ? null : value;
+  };
+  const textOf = (row, at) => {
+    const cell = row.cells[at];
+    return cell ? cell.querySelector("time[datetime]")?.dateTime ?? plain(cell.textContent) : "";
+  };
+  // The empty ones stay last both ways.
+  const sort = (table, at, down) => {
+    const body = table.tBodies[0];
+    const texts = new Map([...body.rows].map(row => [row, textOf(row, at)]));
+    const filled = [...texts].filter(([, text]) => text !== "");
+    const read = [dated, numbered].find(kind => filled.every(([, text]) => kind(text) !== null)) ?? (text => text);
+    const keys = new Map(filled.map(([row, text]) => [row, read(text)]));
+    const compare = ([, a], [, b]) => (typeof a === "number" ? a - b : collator.compare(a, b)) * (down ? -1 : 1);
+    const empty = [...texts].filter(([, text]) => text === "").map(([row]) => row);
+    body.append(...[...keys].sort(compare).map(([row]) => row), ...empty);
+    [...table.tHead.rows[0].cells].forEach((cell, index) => {
+      if (index === at) cell.setAttribute("aria-sort", down ? "descending" : "ascending");
+      else cell.removeAttribute("aria-sort");
+    });
+  };
+  const whole = table => table.tHead?.rows.length === 1 && table.tBodies.length === 1 &&
+    table.tBodies[0].rows.length >= FEWEST &&
+    !table.matches("[role=grid]") && !table.closest("form[data-hold-queue], dialog, .report-table") &&
+    !table.querySelector("[colspan], [rowspan], [aria-sort]");
+  const FILLED = ["input[type=text]", "input[type=number]", "input[type=time]", "select"].map(field => `tbody ${field}`).join();
+  const toFill = table => table.closest("form") !== null && table.querySelector(FILLED) !== null;
+  const start = () => {
+    const words = document.querySelector("body > header.staff-bar")?.dataset;
+    const main = document.querySelector("main");
+    if (!words?.listTotal || !main || main.querySelector("a[rel=next], a[rel=prev], [data-order], [name=ordem]")) return;
+    const address = new URL(location.href);
+    const [wanted, column] = (address.searchParams.get(PARAM) ?? "").split(".").map(Number);
+    [...main.querySelectorAll("table")].forEach((table, place) => {
+      const fixed = table.dataset.fixedOrder;
+      if (!whole(table) || table.dataset.sorts || (!fixed && toFill(table))) return;
+      table.dataset.sorts = "true";
+      if (!fixed) [...table.tHead.rows[0].cells].forEach((cell, at) => {
+        if (plain(cell.textContent) === "" || cell.querySelector("a, button, input")) return;
+        if ([...table.tBodies[0].rows].every(row => textOf(row, at) === "")) return;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "sort-heading";
+        button.title = words.listSort;
+        button.append(...cell.childNodes);
+        cell.append(button);
+        button.addEventListener("click", () => {
+          const down = cell.getAttribute("aria-sort") === "ascending";
+          sort(table, at, down);
+          address.searchParams.set(PARAM, `${place}.${down ? "-" : ""}${at + 1}`);
+          history.replaceState(history.state, "", address);
+        });
+      });
+      const total = document.createElement("p");
+      total.className = "muted list-total";
+      total.textContent = `${words.listTotal}: ${table.tBodies[0].rows.length.toLocaleString(language)}`;
+      if (fixed) {
+        const order = document.createElement("span");
+        order.dataset.order = "";
+        order.textContent = fixed;
+        total.append(" · ", order);
+      }
+      table.before(total);
+      if (wanted === place && column && table.tHead.rows[0].cells[Math.abs(column) - 1]?.querySelector(".sort-heading")) {
+        sort(table, Math.abs(column) - 1, column < 0);
+      }
+    });
+  };
+  document.addEventListener("elzevir:navigate", start);
+  start();
 })();

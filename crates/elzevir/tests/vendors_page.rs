@@ -377,7 +377,9 @@ fn a_long_list_comes_in_pages_and_the_box_searches_all_of_them() {
         page
     };
     let first = list("");
-    assert!(first.contains("110 of 110 vendors · Vendors 1 to 50 of 110, by name"));
+    assert!(first.contains(
+        "<span>110 of 110 vendors</span> · <span data-order>Vendors 1 to 50 of 110, by name</span>"
+    ));
     assert_eq!(names(&first).len(), 50);
     assert_eq!(names(&first)[0], "Livraria 001");
     assert!(first.contains("href=\"/equipe/aquisicao/fornecedores?pagina=2\" rel=\"next\""));

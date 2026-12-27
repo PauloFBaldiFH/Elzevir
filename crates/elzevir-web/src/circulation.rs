@@ -364,6 +364,7 @@ fn history_routes() -> axum::Router<AppState> {
             get(crate::item_trail::history),
         )
         .merge(crate::entity_trail::routes())
+        .merge(crate::register_trail::routes())
 }
 
 /// What is done with the patron's account.

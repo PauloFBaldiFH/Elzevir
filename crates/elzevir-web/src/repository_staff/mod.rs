@@ -5,8 +5,8 @@ mod transfer;
 use crate::{AppState, render, security::tokens_match, staff::current_session};
 use axum::{
     Form, Router,
-    extract::{DefaultBodyLimit, Path, Query, State},
-    http::{HeaderMap, StatusCode, header},
+    extract::{DefaultBodyLimit, Path, Query, Request, State},
+    http::{HeaderMap, Method, StatusCode, header},
     middleware,
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
@@ -134,23 +134,33 @@ pub(super) fn routes(state: &AppState) -> Router<AppState> {
             "/equipe/repositorio/{deposit}/files/{file}/download",
             get(transfer::download),
         )
-        .layer(middleware::map_response(move |mut response: Response| {
-            let inner = Arc::clone(&inner);
-            async move {
-                if let Some(failure) = response.extensions().get::<Failure>() {
-                    response = (
-                        failure.0,
-                        inner.i18n.get(&format!("desk-error-{}", failure.1)),
-                    )
-                        .into_response();
+        .layer(middleware::from_fn(
+            move |request: Request, next: middleware::Next| {
+                let inner = Arc::clone(&inner);
+                async move {
+                    let page = request.method() == Method::GET
+                        && crate::refusal::reads_html(request.headers());
+                    let mut response = next.run(request).await;
+                    if let Some(failure) = response.extensions().get::<Failure>() {
+                        // Left empty, the refusal and the address of nothing get the page of
+                        // the staff frame that explains them (`refusal::explain`).
+                        let explained =
+                            matches!(failure.0, StatusCode::FORBIDDEN | StatusCode::NOT_FOUND);
+                        response = if page && explained {
+                            failure.0.into_response()
+                        } else {
+                            let key = format!("desk-error-{}", failure.1);
+                            (failure.0, inner.i18n.get(&key)).into_response()
+                        };
+                    }
+                    response.headers_mut().insert(
+                        header::CACHE_CONTROL,
+                        header::HeaderValue::from_static("no-store"),
+                    );
+                    response
                 }
-                response.headers_mut().insert(
-                    header::CACHE_CONTROL,
-                    header::HeaderValue::from_static("no-store"),
-                );
-                response
-            }
-        }))
+            },
+        ))
 }
 fn redirect(id: r::DepositId) -> Response {
     Redirect::to(&format!("{ROOT}/{:032x}", id.0)).into_response()

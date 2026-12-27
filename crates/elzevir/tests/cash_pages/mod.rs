@@ -275,6 +275,20 @@ fn the_registers_are_kept_by_who_may_and_only_while_the_module_is_on() {
     let stale = change(1, 1, "arquivar");
     assert_status(&stale, 422);
     says(&stale, &["changed this cash register meanwhile"]);
+    never(&stale, &["Saved now:"]);
+    // Two people changed the same register: the second keeps what they typed, beside what is saved.
+    let stale = change(1, 1, "salvar&nome=Entrada&descricao=Porta&troco=7");
+    assert_status(&stale, 422);
+    says(
+        &stale,
+        &[
+            "changed this cash register meanwhile",
+            "value=\"Entrada\"",
+            "value=\"Porta\"",
+            "Saved now:",
+            "data-warn-unsaved=\"typed\"",
+        ],
+    );
     assert_status(&change(2, 1, "arquivar"), 303);
     says(
         &all.get(KEPT),

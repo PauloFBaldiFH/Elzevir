@@ -157,7 +157,8 @@ it, from the money put in at the start to the count at the end.
     it, and shows no total.
 37. **The registers' page**, `/equipe/admin/caixas`, adds a register to a branch, changes
     its name, description, and usual change, makes it the default, archives it, and
-    brings it back.
+    brings it back. A change refused comes back with what was typed, and what is saved
+    now is written below it.
 38. **A refund handed to the patron** asks by which method the money is given back and
     from which register. In the list of payment methods, each says whether it is cash and
     may be marked or unmarked, while the module is on. Koha's `CASH` is marked from the

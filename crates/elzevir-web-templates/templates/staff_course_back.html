@@ -6,7 +6,7 @@
 <p class="back-link"><a href="/equipe/circulacao/cursos">{{ t.get("courses-title") }}</a></p>
 <h1 tabindex="-1"{% if !puts_back %} autofocus{% endif %}>{{ t.get("courses-back-title") }}</h1>
 <p class="form-hint">{{ t.get("courses-back-hint") }}</p>
-{% if puts_back %}<form method="post" action="{{ url }}" class="checkout-box">
+{% if puts_back %}<form method="post" action="{{ url }}" class="checkout-box" data-earlier-readings="{{ t.get("readings-earlier") }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="biblioteca" value="{{ branch }}">
   <input type="hidden" name="pagina" value="{{ page }}">

@@ -11,6 +11,7 @@ use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::offline::ActKind;
 use elzevir_app::reports::delivery::Outcome;
+use elzevir_app::trail::registers::Act;
 use elzevir_app::trail::{
     AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
     TrailReader, VendorPart, What, describe,
@@ -296,6 +297,7 @@ impl<'a> Words<'a> {
                 (said, Vec::new())
             }
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
+            What::Registered { act, name } => (registered_text(t, act, name), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
             | What::HoldPickup { .. }
@@ -603,6 +605,21 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
         PatronPart::CategoryNotices => "trail-category-notices",
+    }
+}
+
+/// What was done to a register, with the name of the row where the log has it.
+fn registered_text(t: &I18n, act: Act, name: Option<String>) -> String {
+    let done = t.get(match act {
+        Act::Added => "trail-register-added",
+        Act::Changed => "trail-register-changed",
+        Act::Removed => "trail-register-removed",
+        Act::Moved => "trail-register-moved",
+        Act::Cancelled => "trail-register-cancelled",
+    });
+    match name {
+        Some(name) => t.get_texts("trail-register-named", &[("act", &done), ("name", &name)]),
+        None => done,
     }
 }
 
