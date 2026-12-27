@@ -1,3 +1,13 @@
+-- Undo migration 479 (the content warnings' field and the help for the fields).
+ALTER TABLE technical_settings DROP COLUMN field_help_address;
+ALTER TABLE technical_settings DROP COLUMN content_warning_field;
+-- Undo migration 478 (the fields the copy of a subscription leaves empty).
+ALTER TABLE technical_settings DROP COLUMN copy_leaves_empty;
+-- Undo migration 477 (what the library asks of who catalogs).
+ALTER TABLE technical_settings DROP COLUMN existing_headings_only;
+ALTER TABLE technical_settings DROP COLUMN unique_inventory_number;
+-- Undo migration 476 (what the OPAC leaves out): its columns go with
+-- `opac_account_settings`, below.
 -- Undo migration 475 (the parts of an Item).
 ALTER TABLE circulation_settings DROP COLUMN confirm_parts;
 -- Undo migration 474 (who hears of the registrations on the OPAC): its columns go with

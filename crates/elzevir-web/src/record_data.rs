@@ -172,7 +172,7 @@ pub(crate) async fn answer(
         )
             .into_response(),
         Ok(Ok(None)) => {
-            crate::opac::missing(&state, id, None, |kept| {
+            crate::opac::missing(&state, id, crate::opac_rules::Viewer::default(), |kept| {
                 format!("/record/{kept}.{}", form.extension())
             })
             .await

@@ -34,6 +34,7 @@ use serde::Deserialize;
 
 use crate::circulation::now;
 use crate::hold_fee_texts::{Reader, of_title, with_fee};
+use crate::opac_rules::{Viewer, viewer};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -254,12 +255,13 @@ impl Record {
 
 fn read_record(
     state: &AppState,
-    patron: &PatronIdentity,
+    patron: PatronId,
+    viewer: Viewer,
     id: InstanceId,
     (days, notes): (HoldDaysRules, bool),
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
-    let sight = crate::opac_rules::sight_of(state, Some(patron.id));
+    let sight = crate::opac_rules::sight_of(state, viewer);
     // A form open since before a merge holds the record that stayed.
     let Some(page) = opac::standing_record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
@@ -268,13 +270,13 @@ fn read_record(
     let home = state
         .accounts
         .as_ref()
-        .and_then(|accounts| accounts.account(patron.id).ok().flatten())
+        .and_then(|accounts| accounts.account(patron).ok().flatten())
         .map(|account| account.branch_name);
     let today = now(state).date();
     let (choices, fees) = match &state.loans {
         Some(desk) => (
-            desk.hold_choices(patron.id, id, today).map_err(drop)?,
-            desk.hold_fees(patron.id, id, today).map_err(drop)?,
+            desk.hold_choices(patron, id, today).map_err(drop)?,
+            desk.hold_fees(patron, id, today).map_err(drop)?,
         ),
         None => (None, None),
     };
@@ -343,6 +345,7 @@ pub(crate) enum SuggestedRecord {
 pub(crate) fn suggested_record(
     state: &AppState,
     patron: &PatronIdentity,
+    viewer: Viewer,
     holds: &[PatronHold],
     id: InstanceId,
 ) -> Result<Option<SuggestedRecord>, ()> {
@@ -352,7 +355,7 @@ pub(crate) fn suggested_record(
     };
     let days = policy.hold_days(HoldPlacer::Patron);
     let notes = policy.patron_hold_notes().value;
-    let Some(record) = read_record(state, patron, id, (days, notes))? else {
+    let Some(record) = read_record(state, patron.id, viewer, id, (days, notes))? else {
         return Ok(None);
     };
     if holds.iter().any(|hold| hold.instance == id) {
@@ -438,6 +441,7 @@ pub(crate) fn patron_takes(policy: &CirculationPolicy) -> (HoldDaysRules, bool) 
 async fn opened(
     state: &AppState,
     session: &Live<PatronIdentity>,
+    viewer: Viewer,
     id: i64,
 ) -> Result<Record, Response> {
     let policy = crate::policy_in_force::read(state)
@@ -449,7 +453,7 @@ async fn opened(
     let chooses = policy.patrons_choose_pickup().value;
     let read = move || {
         let id = InstanceId(id);
-        let Some(record) = read_record(&worker, &identity, id, takes)? else {
+        let Some(record) = read_record(&worker, identity.id, viewer, id, takes)? else {
             return Ok::<_, ()>(None);
         };
         Ok(Some(Record {
@@ -484,7 +488,7 @@ async fn hold_form(
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
     };
-    match opened(&state, &session, id).await {
+    match opened(&state, &session, viewer(&state, &headers), id).await {
         Ok(record) => form_page(&state, &session, InstanceId(id), record, None),
         Err(response) => response,
     }
@@ -604,7 +608,7 @@ async fn place_hold(
     if !tokens_match(&session.csrf, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let record = match opened(&state, &session, id).await {
+    let record = match opened(&state, &session, viewer(&state, &headers), id).await {
         Ok(record) => record,
         Err(response) => return response,
     };

@@ -16,12 +16,14 @@ use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold_days::HoldDaysRules;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::HoldPlacer;
 use elzevir_web_templates::{HoldDayField, HoldTitle, OpacSeveralHolds, PickupChoice};
 
 use crate::circulation::now;
 use crate::hold_fee_texts::{self, Reader};
 use crate::opac_holds::{LibraryPickup, Typed, own_branch, read_pickup, refusal_key};
+use crate::opac_rules::{Viewer, viewer};
 use crate::own_list_adding::{Records, records};
 use crate::patron_login::{current_patron, no_store, sign_in_then};
 use crate::security::tokens_match;
@@ -89,15 +91,15 @@ enum Pickups {
 /// is unknown or hidden from the OPAC.
 async fn read(
     state: &AppState,
-    patron: &PatronIdentity,
+    patron: PatronId,
+    viewer: Viewer,
     asks: Asks,
     asked: Vec<InstanceId>,
 ) -> Result<(Vec<AskedTitle>, Pickups), StatusCode> {
     let worker = state.clone();
-    let patron = patron.id;
     tokio::task::spawn_blocking(move || {
         let catalog = &*worker.inner.opac.catalog;
-        let sight = crate::opac_rules::sight_of(&worker, Some(patron));
+        let sight = crate::opac_rules::sight_of(&worker, viewer);
         let mut titles = Vec::with_capacity(asked.len());
         let fees = match &worker.loans {
             Some(desk) => {
@@ -226,7 +228,15 @@ async fn form(
     let Some(session) = current_patron(&state, &headers) else {
         return sign_in_then(&address(&asked));
     };
-    match read(&state, &session.identity, asks, asked).await {
+    match read(
+        &state,
+        session.identity.id,
+        viewer(&state, &headers),
+        asks,
+        asked,
+    )
+    .await
+    {
         Ok((titles, pickups)) => {
             let titles = titles.into_iter().map(|title| shown(title, None)).collect();
             page(
@@ -302,7 +312,15 @@ async fn place(
     let Some((from, until)) = typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
-    let (titles, mut pickups) = match read(&state, &session.identity, asks, asked).await {
+    let (titles, mut pickups) = match read(
+        &state,
+        session.identity.id,
+        viewer(&state, &headers),
+        asks,
+        asked,
+    )
+    .await
+    {
         Ok(read) => read,
         Err(status) => return status.into_response(),
     };

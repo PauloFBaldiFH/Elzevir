@@ -94,13 +94,34 @@ pub enum Finders {
     /// The public alone: the staff has a fuller document of the same Instance, with the
     /// Items the public does not see.
     Public,
+    /// The staff, and whoever is at a computer that shows the records hidden by their own
+    /// flag (item 31): no rule hides an Item of this one.
+    StaffAndInside,
+    /// The staff, and an exempt patron at such a computer: the document names Items that
+    /// rules hide.
+    StaffAndInsideExempt,
+    /// Whoever else is at such a computer: the same Instance, from its visible Items.
+    Inside,
 }
 
 impl Finders {
-    /// Who finds the one document of an Instance, `hidden` from the public or not.
+    /// Who finds the one document of `instance`.
+    const fn of_instance(instance: &InstanceView) -> Self {
+        if instance.hidden_by_rule {
+            Self::StaffAndExempt
+        } else {
+            Self::of(instance.opac_hidden)
+        }
+    }
+
+    /// Who finds the one document of an Instance, `hidden` by its own flag or not.
     #[must_use]
-    pub fn of(hidden: bool) -> Self {
-        if hidden { Self::Staff } else { Self::Everyone }
+    pub const fn of(hidden: bool) -> Self {
+        if hidden {
+            Self::StaffAndInside
+        } else {
+            Self::Everyone
+        }
     }
 }
 
@@ -283,6 +304,10 @@ pub enum SearchScope {
     /// The OPAC for a patron the rules do not hold for (item 26): the records and Items
     /// that rules hide are found, a record hidden by its own flag is not.
     Exempt,
+    /// The OPAC at a computer that shows the records hidden by their own flag (item 31).
+    Inside,
+    /// The OPAC for an exempt patron at such a computer.
+    InsideExempt,
     /// The staff screens.
     Staff,
 }
@@ -299,7 +324,8 @@ pub trait OpacVisibility: Send + Sync {
     /// Item hidden, whose document may still name it. With a long backlog (a new or
     /// rebuilt index), every Instance hidden from the OPAC or with a hidden Item, which is
     /// cheaper to read than the backlog. For [`OpacSight::Exempt`], only those hidden by
-    /// their own flag.
+    /// their own flag; for [`OpacSight::Inside`], all but those; for
+    /// [`OpacSight::InsideExempt`], none.
     ///
     /// # Errors
     ///
@@ -309,21 +335,28 @@ pub trait OpacVisibility: Send + Sync {
 
 /// Builds the documents of one Instance (docs/specs/catalog/opac-visibility.md, item 12):
 /// one for everyone, or, when the public sees the Instance without some of its Items, the
-/// staff's, with every Item, and the public's, from the visible Items alone. Pure.
+/// staff's, with every Item, and the public's, from the visible Items alone. A record hidden
+/// by its own flag has the same two for the computers of item 31. Pure.
 #[must_use]
 pub fn documents_of(instance: &InstanceView, items: &[ItemView]) -> Vec<SearchDocument> {
     let mut whole = document_of(instance, items);
-    if !instance.is_public() || !items.iter().any(|item| item.opac_hidden) {
+    let flagged = instance.opac_hidden;
+    if instance.hidden_by_rule || !items.iter().any(|item| item.opac_hidden) {
         return vec![whole];
     }
-    whole.finders = Finders::StaffAndExempt;
+    let (full, reduced) = if flagged {
+        (Finders::StaffAndInsideExempt, Finders::Inside)
+    } else {
+        (Finders::StaffAndExempt, Finders::Public)
+    };
+    whole.finders = full;
     let visible: Vec<ItemView> = items
         .iter()
         .filter(|item| !item.opac_hidden)
         .cloned()
         .collect();
     let mut public = document_of(instance, &visible);
-    public.finders = Finders::Public;
+    public.finders = reduced;
     vec![whole, public]
 }
 
@@ -382,7 +415,8 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .notes
             .iter()
             .map(|(_, text)| text.clone())
-            .chain(instance.typed_notes.iter().cloned())
+            .chain(instance.typed_notes.iter().map(|note| note.text.clone()))
+            .chain(instance.content_warnings.iter().cloned())
             .collect(),
         date: instance.date.clone(),
         material: instance.material,
@@ -428,11 +462,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.collection.map(|id| id.0)),
         ),
         year: instance.date.as_deref().and_then(year_of),
-        finders: if instance.hidden_by_rule {
-            Finders::StaffAndExempt
-        } else {
-            Finders::of(instance.opac_hidden)
-        },
+        finders: Finders::of_instance(instance),
         cover: instance.cover,
         // A copy on loan, on hold or in transit still counts: a reader can place a hold.
         usable: items

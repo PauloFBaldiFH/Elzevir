@@ -8,15 +8,15 @@
 //! `505`, `590`) keep their own field.
 
 use elzevir_data::vocabulary;
-use elzevir_domain::statement::{Resource, Statement, Value};
+use elzevir_domain::statement::{CONTENT_WARNING, Resource, Statement, Value};
 
 use super::titles::Owner;
 use super::{DataField, Marc};
 
 /// The fields this module reads, in tag order.
-pub(super) const TAGS: [&[u8; 3]; 21] = [
-    b"310", b"321", b"501", b"504", b"513", b"515", b"516", b"530", b"533", b"534", b"536", b"544",
-    b"545", b"546", b"550", b"555", b"556", b"561", b"581", b"585", b"588",
+pub(super) const TAGS: [&[u8; 3]; 22] = [
+    b"310", b"321", b"501", b"504", b"513", b"515", b"516", b"520", b"530", b"533", b"534", b"536",
+    b"544", b"545", b"546", b"550", b"555", b"556", b"561", b"581", b"585", b"588",
 ];
 
 /// Subfields that hold the text of a note: letters only; `$3` to `$8` are control data.
@@ -51,6 +51,11 @@ pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Sta
             };
             Some((Owner::Instance, resource("frequency", frequency)))
         }
+        // Of the summaries, only content advice is a note; the summary is the Work's field.
+        b"520" if field.indicators[0] == b'4' => Some((
+            Owner::Work,
+            typed_note(CONTENT_WARNING, field.raw_joined(TEXT_CODES)?),
+        )),
         b"561" => Some((
             Owner::Instance,
             literal("custodialHistory", field.raw(b'a')?),
@@ -93,11 +98,47 @@ fn note_type(tag: [u8; 3], first: u8) -> Option<(Owner, &'static str)> {
     Some((Owner::Instance, code))
 }
 
+/// The kinds of note, as the library names them, that the MARC21 field `tag` becomes
+/// (docs/specs/catalog/opac-visibility.md, item 32): none for a field that is no note.
+#[must_use]
+pub fn note_kinds(tag: &str) -> Vec<&'static str> {
+    let Ok(tag) = <[u8; 3]>::try_from(tag.as_bytes()) else {
+        return Vec::new();
+    };
+    match &tag {
+        b"500" => vec!["general"],
+        b"505" => vec!["contents"],
+        b"590" => vec!["local"],
+        // The first indicator tells the two kinds apart, and Koha's list has fields alone.
+        _ => {
+            let mut kinds: Vec<_> = (*b"01 ")
+                .into_iter()
+                .filter_map(|first| note_type(tag, first).map(|(_, code)| code))
+                .collect();
+            kinds.sort_unstable();
+            kinds.dedup();
+            kinds
+        }
+    }
+}
+
+/// The kind of a typed note, by the label of its `mnotetype` concept.
+#[must_use]
+pub fn kind_of_label(label: &str) -> Option<&'static str> {
+    note_code(label)
+}
+
 /// A `bf:Note` with its text and the label of its `mnotetype` concept.
 pub(super) fn note(code: &str, text: String) -> Statement {
+    let concept = vocabulary::scheme("mnotetype").and_then(|s| s.concept(code));
+    typed_note(concept.map_or("", |concept| concept.label), text)
+}
+
+/// A `bf:Note` with its text and its type, in words; an empty type is left out.
+fn typed_note(kind: &str, text: String) -> Statement {
     let mut statements = Vec::new();
-    if let Some(concept) = vocabulary::scheme("mnotetype").and_then(|s| s.concept(code)) {
-        statements.push(literal("noteType", concept.label.to_owned()));
+    if !kind.is_empty() {
+        statements.push(literal("noteType", kind.to_owned()));
     }
     resource(
         "note",

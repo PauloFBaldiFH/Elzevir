@@ -81,6 +81,9 @@ pub struct ImportOptions {
     /// Koha's authority records the switch brought, so a field's `$9` names them
     /// (authority-merge.md, item 39).
     pub koha_headings: Option<std::sync::Arc<authority::koha_headings::KohaHeadings>>,
+    /// The field where the library's files keep content warnings (docs/specs/catalog/
+    /// marc21-mapping.md, "Content warnings").
+    pub warning_field: Option<crate::marc_mapping::WarningField>,
 }
 
 impl Default for ImportOptions {
@@ -97,6 +100,7 @@ impl Default for ImportOptions {
             matching: None,
             translations: TypeTranslations::default(),
             koha_headings: None,
+            warning_field: None,
         }
     }
 }
@@ -626,7 +630,7 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<NewRecord, Record
     let already_utf8 = parsed.leader().get(9) == Some(&b'a');
     let mut record = Record::from_ref(&parsed);
     if unimarc::recognizes(&record) {
-        return unimarc::map(record, bytes);
+        return unimarc::map(record, bytes, options.warning_field);
     }
     let detected = record.marc21_to_utf8();
     // Keep the bytes as they arrived when they already were UTF-8 MARC21; otherwise keep
@@ -648,10 +652,17 @@ fn to_model(bytes: Vec<u8>, options: &ImportOptions) -> Result<NewRecord, Record
         converted
     };
     // The source keeps `$9` as Koha had it; only the mapping follows it (item 39 of
-    // authority-merge.md).
-    let followed = options.koha_headings.as_deref().map(|headings| {
+    // authority-merge.md), and it keeps the content warnings in the library's field.
+    let headings = options.koha_headings.as_deref();
+    let follows = headings.is_some() || options.warning_field.is_some();
+    let followed = follows.then(|| {
         let mut followed = record.clone();
-        headings.follow(&mut followed);
+        if let Some(headings) = headings {
+            headings.follow(&mut followed);
+        }
+        if let Some(field) = options.warning_field {
+            field.follow(&record, &mut followed);
+        }
         followed
     });
     let mut model = marc_to_bibframe(followed.as_ref().unwrap_or(&record), Some(source))

@@ -174,6 +174,7 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
         origin: args.origin.clone(),
         matching: args.matching(),
         translations: data.store.type_translations().map_err(|e| e.to_string())?,
+        warning_field: data.store.warning_field().map_err(|e| e.to_string())?,
         ..ImportOptions::default()
     };
     // The index is built while the records go in, as the server's indexer would do, so the

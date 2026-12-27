@@ -265,6 +265,7 @@ fn catalog_with_record() -> common::Catalog {
         extent: None,
         place: None,
         typed_notes: Vec::new(),
+        content_warnings: Vec::new(),
         publisher: None,
         date: None,
         classification: None,

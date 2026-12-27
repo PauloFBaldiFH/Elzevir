@@ -26,7 +26,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 |---|---|
 | title | `245$a`; when the record has a uniform title (`130$a`, otherwise `240$a`), which names the Hub, the Work's own title is the title proper with its parts and subtitle (`245 $a $n $p : $b`, as the Instance title) |
 | classification and scheme | `082$a` (`ddc`), otherwise `080$a` (`udc`), otherwise `050$a` (`lcc`) |
-| summary | `520$a` |
+| summary | `520$a` of the first `520` whose first indicator is not `4` (content advice) |
 | target audience | `521$a` |
 | languages | each 3-letter code in each `041$a` (Koha sometimes joins them as `porfre` within a subfield); without `041`, use `008/35-37` when it is neither blank nor `|||` |
 | primary contribution | `100` (person or family when the 1st indicator is `3`), `110` (body), `111` (event) |
@@ -98,7 +98,18 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
 6. Languages: the first goes to `008/35-37`. `041 $a` is written only with multiple languages or when the field has other subfields (the original language, `$h`), as in the LC round trip (`02-010-048.xml`). A single language is already present in `008`.
 7. Generated text is exported without ISBD punctuation. The new record is valid, but does not reproduce the punctuation a cataloger would type.
 
+### 1.6 Content warnings (W3-09)
+
+A content warning is a `bf:note` of the Work, a `bf:Note` with the text in its label and the `bf:noteType` "content warning". The `mnotetype` list has no code for it, so the type is written in words, as the property allows (precedent: "local"). The conversion of the Library of Congress makes every `520` a `bf:Summary`, whatever its first indicator, so a warning would read as the summary of the book; Elzevir departs from it here on purpose.
+
+1. **MARC21's own place.** A `520` with first indicator `4` ("Content advice") is a content warning, one for each field: the text of its subfields but the control ones, joined by spaces. It is exported as `520 4_ $a`. A record exported without a change keeps its `520` as it came.
+2. **The library's field.** Koha has no fixed place: `ContentWarningField` names the tag, and each library picks one. The choice `technical.cataloging.content_warning_field` (three digits from `010` on, empty at first) says which field the files of this library use. An import, its review, the ordering from a file, and the switch from Koha read each field of that tag as `520 4_`, and no longer as what the tag means elsewhere (a `59X` would be a local note). A warning said in both fields enters once. In a UNIMARC file the tag is the file's own. With `520` chosen nothing changes: the indicator already tells a warning from a summary, so a library that kept its warnings in `520` with another indicator changes the indicator in its files first.
+3. The original record is kept as it came, so the export of a record nobody changed still has the library's field.
+4. A record already in the catalog is not read again when the choice changes: it is for the next files.
+
 ## 2. Origin in Koha
+
+- `ContentWarningField` (off in a new Koha): `koha-tmpl/*/xslt/MARC21slimUtils.xsl`, template `content-warning`, shown by the record and the results of the OPAC and of the staff interface.
 
 - `Koha::Item` and default MARC21 framework (`kohafield` for each `952` subfield).
 - `C4::Biblio::TransformMarcToKoha` for the idea of "first occurrence" and removing punctuation (`_disambiguate` and `_clean_punctuation` are not ported line by line).

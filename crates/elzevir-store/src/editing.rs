@@ -42,6 +42,7 @@ pub(crate) fn update_work(tx: &WriteTx<'_>, update: &WorkUpdate) -> Edited {
             row_version: current,
         });
     }
+    crate::cataloging_rules::check_changes(tx, work.0, &update.changes)?;
     for change in &update.changes {
         apply_work_change(connection, work, change)?;
     }

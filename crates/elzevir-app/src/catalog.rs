@@ -1419,12 +1419,27 @@ pub enum CatalogOutput {
     },
 }
 
+/// A heading that would create an authority.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewHeading {
+    /// Whether it is a subject's; a contributor's otherwise.
+    pub subject: bool,
+    /// Its place among the contributors or the subjects sent, from 0.
+    pub row: usize,
+    /// The heading, as typed.
+    pub heading: String,
+}
+
 /// Why a catalog command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CatalogRefusal {
     /// The identifier needs another review before it can change.
     #[error("identifier review conflict")]
     IdentifierConflict,
+    /// Headings of no authority, where the library has who catalogs choose one it has
+    /// (docs/specs/catalog/quality-rules.md, item 37).
+    #[error("{} headings are not in the catalog", .0.len())]
+    HeadingsNotInCatalog(Vec<NewHeading>),
     /// Host entries that cannot be stored, all of them (docs/specs/catalog/
     /// parts-and-host.md, item 4).
     #[error("{} host entries were refused", .0.len())]
@@ -1746,7 +1761,9 @@ pub struct InstanceView {
     /// Notes with their kind, in order.
     pub notes: Vec<(NoteKind, String)>,
     /// The notes with a type from the `mnotetype` list, of the Work and of the Instance.
-    pub typed_notes: Vec<String>,
+    pub typed_notes: Vec<crate::description::TypedNote>,
+    /// What warns the reader of the content (docs/specs/catalog/editing.md, item 69).
+    pub content_warnings: Vec<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
     /// The titles and numbers of its hosts, which search finds it by
@@ -2071,6 +2088,20 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError>;
 
+    /// The content warnings of those of `instances` that have one, for the rows of a list
+    /// (docs/specs/catalog/editing.md, item 69).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn content_warnings(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<String>>, CatalogReadError> {
+        let _ = instances;
+        Ok(BTreeMap::new())
+    }
+
     /// The public and the staff note of each Item of an Instance that has either
     /// (docs/specs/catalog/item-batches.md, item 19). The public pages show the public note
     /// only. A catalog without Item notes has none.
@@ -2323,6 +2354,7 @@ pub(crate) mod tests_support {
             place: None,
             cancelled_numbers: Vec::new(),
             typed_notes: Vec::new(),
+            content_warnings: Vec::new(),
             publisher: None,
             date: None,
             classification: None,

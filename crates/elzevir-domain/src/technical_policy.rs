@@ -9,6 +9,7 @@ use crate::acquisitions::basket::ItemsMade;
 use crate::acquisitions::totals::{FundValues, PriceRounding};
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::serial::history::IssueCount;
+use crate::subscription_copy::LeftEmpty;
 
 /// Which columns the printed order of a basket group has
 /// (docs/specs/acquisitions/orders.md, item 9).
@@ -77,6 +78,17 @@ pub struct TechnicalRow {
     pub order_columns: Option<OrderColumns>,
     /// `technical.printing.order_text` (Koha: `1PageOrderPDFText`).
     pub order_text: Option<String>,
+    /// `technical.cataloging.unique_inventory_number` (Koha: `UniqueItemFields`).
+    pub unique_inventory_number: Option<bool>,
+    /// `technical.cataloging.existing_headings_only` (Koha:
+    /// `RequireChoosingExistingAuthority`).
+    pub existing_headings_only: Option<bool>,
+    /// `technical.serials.copy_leaves_empty` (Koha: `SubscriptionDuplicateDroppedInput`).
+    pub copy_leaves_empty: Option<LeftEmpty>,
+    /// `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`).
+    pub content_warning_field: Option<String>,
+    /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
+    pub field_help_address: Option<String>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -100,6 +112,11 @@ impl TechnicalRow {
         claims_reply_to: None,
         order_columns: None,
         order_text: None,
+        unique_inventory_number: None,
+        existing_headings_only: None,
+        copy_leaves_empty: None,
+        content_warning_field: None,
+        field_help_address: None,
         row_version: 0,
     };
 
@@ -187,12 +204,21 @@ pub struct TechnicalPolicy {
     claims_reply_to: Resolved<String>,
     order_columns: Resolved<OrderColumns>,
     order_text: Resolved<String>,
+    unique_inventory_number: Resolved<bool>,
+    existing_headings_only: Resolved<bool>,
+    copy_leaves_empty: Resolved<LeftEmpty>,
+    content_warning_field: Resolved<String>,
+    field_help_address: Resolved<String>,
 }
 
 impl TechnicalPolicy {
     /// The first value that is set: the row's, the file's, then Koha's default.
     #[must_use]
     pub fn resolve(file: &TechnicalFile, row: &TechnicalRow) -> Self {
+        let off = Resolved {
+            value: false,
+            source: Source::KohaDefault,
+        };
         Self {
             create_items: saved_or_file(
                 row.saved(row.create_items),
@@ -278,16 +304,16 @@ impl TechnicalPolicy {
                 value: OrderColumns::WithTaxes,
                 source: Source::KohaDefault,
             }),
-            order_text: match &row.order_text {
-                Some(saved) => Resolved {
-                    value: saved.clone(),
-                    source: row.source(),
-                },
-                None => Resolved {
-                    value: String::new(),
-                    source: Source::KohaDefault,
-                },
-            },
+            // No key of the file holds these texts.
+            content_warning_field: row.text(row.content_warning_field.as_ref(), None, ""),
+            field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
+            order_text: row.text(row.order_text.as_ref(), None, ""),
+            unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
+            existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
+            copy_leaves_empty: row.saved(row.copy_leaves_empty).unwrap_or(Resolved {
+                value: LeftEmpty::default(),
+                source: Source::KohaDefault,
+            }),
         }
     }
 
@@ -415,6 +441,40 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn order_text(&self) -> &Resolved<String> {
         &self.order_text
+    }
+
+    /// The MARC field where the library's files keep content warnings, empty for the
+    /// format's own alone (docs/specs/catalog/marc21-mapping.md).
+    #[must_use]
+    pub const fn content_warning_field(&self) -> &Resolved<String> {
+        &self.content_warning_field
+    }
+
+    /// The address of the help for the fields of the catalog's forms, empty for the
+    /// ontology's own pages (docs/specs/catalog/editing.md, item 70).
+    #[must_use]
+    pub const fn field_help_address(&self) -> &Resolved<String> {
+        &self.field_help_address
+    }
+
+    /// The fields that the copy of a subscription leaves empty.
+    #[must_use]
+    pub const fn copy_leaves_empty(&self) -> Resolved<LeftEmpty> {
+        self.copy_leaves_empty
+    }
+
+    /// Whether no two Items have the same inventory number (Koha: `UniqueItemFields`;
+    /// docs/specs/catalog/quality-rules.md, item 34).
+    #[must_use]
+    pub const fn unique_inventory_number(&self) -> Resolved<bool> {
+        self.unique_inventory_number
+    }
+
+    /// Whether who catalogs only chooses headings the catalog has (Koha:
+    /// `RequireChoosingExistingAuthority`; docs/specs/catalog/quality-rules.md, item 37).
+    #[must_use]
+    pub const fn existing_headings_only(&self) -> Resolved<bool> {
+        self.existing_headings_only
     }
 }
 

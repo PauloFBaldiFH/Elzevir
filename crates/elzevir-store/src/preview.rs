@@ -169,6 +169,8 @@ impl ReadPool {
             let transaction = connection.unchecked_transaction().map_err(read_error)?;
             check_schema(&transaction)?;
             options.translations = koha_types::read(&transaction)?;
+            options.warning_field =
+                crate::policy::warning_field(&transaction).map_err(read_error)?;
             preview_page(input, Some(&Snapshot(&transaction)), &options, from)
         })
     }

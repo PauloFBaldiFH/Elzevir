@@ -92,7 +92,7 @@ pub struct TantivyIndex {
     /// each scope: every browsing page shows them, a page with filters
     /// counts each filtered facet as if its filters were not there, and they change only
     /// with a commit.
-    whole: Mutex<[Option<WholeCounts>; 3]>,
+    whole: Mutex<[Option<WholeCounts>; 5]>,
     /// The counts of the searches asked lately, other than the whole catalog's
     /// (docs/specs/catalog/facets.md, item 12a).
     counted: facet_cache::FacetCache,
@@ -193,7 +193,7 @@ impl TantivyIndex {
             fields,
             writer: Mutex::new(writer),
             reader,
-            whole: Mutex::new([None, None, None]),
+            whole: Mutex::new([None, None, None, None, None]),
             counted: facet_cache::FacetCache::new(facet_cache::LIMIT),
             facet_terms: Arc::default(),
             shared: Mutex::new(None),
@@ -919,11 +919,7 @@ impl SearchIndex for TantivyIndex {
                    only: Option<Facet>|
          -> Result<Arc<FacetCounts>, SearchError> {
             let whole = narrowed.is_plain() && !repository;
-            let slot = match scope {
-                SearchScope::Public => 0,
-                SearchScope::Exempt => 1,
-                SearchScope::Staff => 2,
-            };
+            let slot = visibility::place_of(scope);
             if whole && cacheable {
                 // A poisoned cache only holds counts; they are recomputed below.
                 let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);

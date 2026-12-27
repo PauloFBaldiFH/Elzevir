@@ -42,19 +42,50 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
     state.opac_rules.is_some() && session.identity.can(Permission::CatalogPolicy)
 }
 
-/// How `patron` sees the OPAC (item 26): as anyone, unless the library lets their category
-/// see what the rules hide. A category that cannot be read is taken as anyone's. It reads
-/// the database, so it is called where blocking is allowed.
-pub(crate) fn sight_of(state: &AppState, patron: Option<PatronId>) -> OpacSight {
-    let (Some(store), Some(patron)) = (&state.opac_rules, patron) else {
-        return OpacSight::Public;
-    };
-    store.sight_of(patron).unwrap_or_default()
+/// Who reads the OPAC, for [`sight_of`].
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Viewer {
+    /// The patron signed in, if any.
+    pub patron: Option<PatronId>,
+    /// Whether they are at a computer where the library shows the records hidden by their
+    /// own flag (item 31).
+    pub inside: bool,
 }
 
-/// The patron signed in to the OPAC, for [`sight_of`].
-pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Option<PatronId> {
-    crate::patron_login::current_patron(state, headers).map(|session| session.identity.id)
+impl Viewer {
+    /// `patron` at the computer that sent `headers`.
+    pub(crate) fn of(patron: Option<PatronId>, headers: &HeaderMap) -> Self {
+        Self {
+            patron,
+            inside: crate::opac_closed::sees_hidden_records(headers),
+        }
+    }
+
+    /// `patron`, wherever they are.
+    pub(crate) const fn patron(patron: PatronId) -> Self {
+        Self {
+            patron: Some(patron),
+            inside: false,
+        }
+    }
+}
+
+/// How `viewer` sees the OPAC (items 26 and 31): as anyone, unless the library lets their
+/// category see what the rules hide or shows the hidden records at their computer. A
+/// category that cannot be read is taken as anyone's. It reads the database, so it is called
+/// where blocking is allowed.
+pub(crate) fn sight_of(state: &AppState, viewer: Viewer) -> OpacSight {
+    let sight = match (&state.opac_rules, viewer.patron) {
+        (Some(store), Some(patron)) => store.sight_of(patron).unwrap_or_default(),
+        _ => OpacSight::Public,
+    };
+    sight.at(viewer.inside)
+}
+
+/// Who sent `headers` to the OPAC, for [`sight_of`].
+pub(crate) fn viewer(state: &AppState, headers: &HeaderMap) -> Viewer {
+    let patron = crate::patron_login::current_patron(state, headers);
+    Viewer::of(patron.map(|session| session.identity.id), headers)
 }
 
 /// The signed-in operator and the rules, or the answer that ends the request.

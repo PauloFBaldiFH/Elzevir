@@ -23,6 +23,7 @@ use elzevir_domain::catalog::{
 use serde::Serialize;
 
 use crate::AppState;
+use crate::opac_rules::Viewer;
 
 mod any_edition;
 mod hosts;
@@ -430,6 +431,7 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     let ports = state.inner.opac.clone();
     let host_reader = state.hosts.clone();
     let today = crate::patrons::today(&state);
+    let hidden = state.inner.i18n.portal().hidden_notes;
     let read = tokio::task::spawn_blocking(move || {
         let Some(mut page) = opac::record(&*ports.catalog, id, OpacSight::Public).map_err(drop)?
         else {
@@ -438,6 +440,9 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
         for item in &mut page.items {
             item.stand_on(today);
         }
+        // What the library keeps out of the record page stays out of here too
+        // (docs/specs/catalog/opac-visibility.md, item 30).
+        (page.instance.notes).retain(|(kind, _)| !hidden.has(crate::opac::note_kind(*kind)));
         let codes = ports.catalog.codes().map_err(drop)?;
         let notes = ports.catalog.item_notes(id).map_err(drop)?;
         let (in_hosts, part_count) =
@@ -451,7 +456,7 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     .await;
     match read {
         Ok(Ok(Some(record))) => Json(record).into_response(),
-        Ok(Ok(None)) => match crate::opac::why_missing(&state, id, None).await {
+        Ok(Ok(None)) => match crate::opac::why_missing(&state, id, Viewer::default()).await {
             Some(Missing::Merged(InstanceId(kept))) => {
                 let address = INSTANCE_PATH.replace("{id}", &kept.to_string());
                 let body = error(StatusCode::MOVED_PERMANENTLY, "merged");

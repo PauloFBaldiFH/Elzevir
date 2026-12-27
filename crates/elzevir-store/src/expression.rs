@@ -30,6 +30,7 @@ pub(crate) fn add_expression(
     let Some(hub) = stored else {
         return Err(refused(CatalogRefusal::UnknownWork(new.of)));
     };
+    crate::cataloging_rules::check_record(tx, Some(new.of.0), &new.record)?;
     let hub = match hub {
         Some(hub) => HubId(hub),
         None => join_new_hub(tx, new)?,
@@ -72,6 +73,7 @@ pub(crate) fn add_related_work(
     if known.is_none() {
         return Err(refused(CatalogRefusal::UnknownWork(new.of)));
     }
+    crate::cataloging_rules::check_record(tx, Some(new.of.0), &new.record)?;
     let mut record = new.record.clone();
     record.hub = None;
     let (work, instance, items) =

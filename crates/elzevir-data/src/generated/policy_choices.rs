@@ -5021,6 +5021,75 @@ const COPIES_SHOW: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.hidden_notes`.
+const HIDDEN_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.hidden_notes",
+    domain: ChoiceDomain::Opac,
+    column: "hidden_notes",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "general",
+            "contents",
+            "local",
+            "with",
+            "biblio",
+            "report",
+            "issuance",
+            "computer",
+            "addphys",
+            "repro",
+            "orig",
+            "fundinfo",
+            "related",
+            "adminhist",
+            "biogdata",
+            "lang",
+            "issuing",
+            "finding",
+            "index",
+            "doc",
+            "exhibit",
+            "descsource",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotesToHide"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-hidden-notes",
+    search_words: "choice-hidden-notes-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `opac.portal.hidden_records_networks`.
+const HIDDEN_RECORDS_NETWORKS: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.hidden_records_networks",
+    domain: ChoiceDomain::Opac,
+    column: "hidden_records_networks",
+    value: ChoiceType::Text {
+        format: TextFormat::Networks,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacSuppressionByIPRange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-hidden-records-networks",
+    search_words: "choice-hidden-records-networks-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.library_networks`.
 const LIBRARY_NETWORKS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.library_networks",
@@ -6358,6 +6427,96 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.content_warning_field`.
+const CONTENT_WARNING_FIELD: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.content_warning_field",
+    domain: ChoiceDomain::Technical,
+    column: "content_warning_field",
+    value: ChoiceType::Text {
+        format: TextFormat::MarcField,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ContentWarningField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-content-warning-field",
+    search_words: "choice-content-warning-field-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.existing_headings_only`.
+const EXISTING_HEADINGS_ONLY: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.existing_headings_only",
+    domain: ChoiceDomain::Technical,
+    column: "existing_headings_only",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RequireChoosingExistingAuthority"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-existing-headings-only",
+    search_words: "choice-existing-headings-only-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.field_help_address`.
+const FIELD_HELP_ADDRESS: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.field_help_address",
+    domain: ChoiceDomain::Technical,
+    column: "field_help_address",
+    value: ChoiceType::Text {
+        format: TextFormat::TermPage,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["MarcFieldDocURL"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-field-help-address",
+    search_words: "choice-field-help-address-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.unique_inventory_number`.
+const UNIQUE_INVENTORY_NUMBER: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.unique_inventory_number",
+    domain: ChoiceDomain::Technical,
+    column: "unique_inventory_number",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UniqueItemFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-unique-inventory-number",
+    search_words: "choice-unique-inventory-number-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.printing.order_columns`.
 const ORDER_COLUMNS: ChoiceInfo = ChoiceInfo {
     key: "technical.printing.order_columns",
@@ -6465,6 +6624,52 @@ const CLAIMS_REPLY_TO: ChoiceInfo = ChoiceInfo {
     group: "choice-group-serials",
     question: "choice-claims-reply-to",
     search_words: "choice-claims-reply-to-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.copy_leaves_empty`.
+const COPY_LEAVES_EMPTY: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.copy_leaves_empty",
+    domain: ChoiceDomain::Technical,
+    column: "copy_leaves_empty",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "instance",
+            "branch",
+            "sublocation",
+            "collection",
+            "item_policy",
+            "previous_policy",
+            "vendor",
+            "call_number",
+            "note",
+            "staff_note",
+            "staff_issue_count",
+            "opac_issue_count",
+            "offers_alerts",
+            "frequency",
+            "pattern",
+            "counters",
+            "language",
+            "first_issue",
+            "start",
+            "length",
+            "end",
+            "grace_days",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SubscriptionDuplicateDroppedInput"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-copy-leaves-empty",
+    search_words: "choice-copy-leaves-empty-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Catalog],
@@ -7021,6 +7226,10 @@ pub enum ChoiceKey {
     BranchPages,
     /// `opac.portal.copies_show`.
     CopiesShow,
+    /// `opac.portal.hidden_notes`.
+    HiddenNotes,
+    /// `opac.portal.hidden_records_networks`.
+    HiddenRecordsNetworks,
     /// `opac.portal.library_networks`.
     LibraryNetworks,
     /// `opac.portal.maintenance`.
@@ -7135,6 +7344,14 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.cataloging.content_warning_field`.
+    ContentWarningField,
+    /// `technical.cataloging.existing_headings_only`.
+    ExistingHeadingsOnly,
+    /// `technical.cataloging.field_help_address`.
+    FieldHelpAddress,
+    /// `technical.cataloging.unique_inventory_number`.
+    UniqueInventoryNumber,
     /// `technical.printing.order_columns`.
     OrderColumns,
     /// `technical.printing.order_text`.
@@ -7145,6 +7362,8 @@ pub enum ChoiceKey {
     ClaimsFrom,
     /// `technical.serials.claims_reply_to`.
     ClaimsReplyTo,
+    /// `technical.serials.copy_leaves_empty`.
+    CopyLeavesEmpty,
     /// `technical.serials.opac_issue_count`.
     OpacIssueCount,
     /// `technical.serials.previous_issue_loanable`.
@@ -7161,7 +7380,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 279] = [
+    pub const ALL: [Self; 286] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7373,6 +7592,8 @@ impl ChoiceKey {
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
+        Self::HiddenNotes,
+        Self::HiddenRecordsNetworks,
         Self::LibraryNetworks,
         Self::Maintenance,
         Self::NewsOfAnyBranch,
@@ -7430,11 +7651,16 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::ContentWarningField,
+        Self::ExistingHeadingsOnly,
+        Self::FieldHelpAddress,
+        Self::UniqueInventoryNumber,
         Self::OrderColumns,
         Self::OrderText,
         Self::CarryNotes,
         Self::ClaimsFrom,
         Self::ClaimsReplyTo,
+        Self::CopyLeavesEmpty,
         Self::OpacIssueCount,
         Self::PreviousIssueLoanable,
         Self::RenewalAddsSuggestion,
@@ -7661,6 +7887,8 @@ impl ChoiceKey {
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,
+            Self::HiddenNotes => &HIDDEN_NOTES,
+            Self::HiddenRecordsNetworks => &HIDDEN_RECORDS_NETWORKS,
             Self::LibraryNetworks => &LIBRARY_NETWORKS,
             Self::Maintenance => &MAINTENANCE,
             Self::NewsOfAnyBranch => &NEWS_OF_ANY_BRANCH,
@@ -7718,11 +7946,16 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::ContentWarningField => &CONTENT_WARNING_FIELD,
+            Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
+            Self::FieldHelpAddress => &FIELD_HELP_ADDRESS,
+            Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,
             Self::CarryNotes => &CARRY_NOTES,
             Self::ClaimsFrom => &CLAIMS_FROM,
             Self::ClaimsReplyTo => &CLAIMS_REPLY_TO,
+            Self::CopyLeavesEmpty => &COPY_LEAVES_EMPTY,
             Self::OpacIssueCount => &OPAC_ISSUE_COUNT,
             Self::PreviousIssueLoanable => &PREVIOUS_ISSUE_LOANABLE,
             Self::RenewalAddsSuggestion => &RENEWAL_ADDS_SUGGESTION,

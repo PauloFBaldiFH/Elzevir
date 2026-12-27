@@ -54,12 +54,12 @@ pub(crate) async fn suggest(
     let Some(text) = searchable(&typed.q).filter(|_| catalog) else {
         return StatusCode::NO_CONTENT.into_response();
     };
-    let patron = crate::opac_rules::signed_in(&state, &headers);
+    let viewer = crate::opac_rules::viewer(&state, &headers);
     let reader = state.clone();
     let slot = state.search_slot().await;
     let found = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        let sight = crate::opac_rules::sight_of(&reader, patron);
+        let sight = crate::opac_rules::sight_of(&reader, viewer);
         entries(&reader, sight.scope(), &text).map(|entries| (entries, sight))
     })
     .await;

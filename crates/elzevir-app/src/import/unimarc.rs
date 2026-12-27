@@ -3,16 +3,23 @@
 //! even for fields without a MARC21 equivalent.
 use super::RecordFailure;
 use crate::catalog::{NewRecord, OriginalRecord};
-use crate::marc_mapping::marc_to_bibframe;
+use crate::marc_mapping::{WarningField, marc_to_bibframe};
 use elzevir_marc::Record;
 
 pub(super) fn recognizes(record: &Record) -> bool {
     crate::unimarc::recognizes(record)
 }
 
-pub(super) fn map(mut record: Record, bytes: Vec<u8>) -> Result<NewRecord, RecordFailure> {
+pub(super) fn map(
+    mut record: Record,
+    bytes: Vec<u8>,
+    warning_field: Option<WarningField>,
+) -> Result<NewRecord, RecordFailure> {
     let (declared, decoded) = decode(&mut record)?;
-    let mapped = crate::unimarc::to_marc21(&record);
+    let mut mapped = crate::unimarc::to_marc21(&record);
+    if let Some(field) = warning_field {
+        field.follow(&record, &mut mapped);
+    }
     let mut normalized = Vec::new();
     mapped
         .write_iso2709(&mut normalized)

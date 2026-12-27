@@ -1075,6 +1075,18 @@ fn require_confirmable(batch: &Batch) -> Result<(), BatchError> {
     Ok(())
 }
 
+/// What the library says of its MARC records: the types of its items and the field of its
+/// content warnings.
+fn read_from_marc(store: &ElzevirStore, options: &mut ImportOptions) -> Result<(), BatchError> {
+    options.translations = store
+        .type_translations()
+        .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+    options.warning_field = store
+        .warning_field()
+        .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+    Ok(())
+}
+
 fn confirm(
     data_dir: &Path,
     operator: u64,
@@ -1126,9 +1138,7 @@ fn confirm(
             .map(|(_, scope)| scope.clone())
             .collect();
         if matches!(input, PreparedInput::Marc(_)) {
-            options.translations = store
-                .type_translations()
-                .map_err(|error| BatchError::Unavailable(error.to_string()))?;
+            read_from_marc(store, &mut options)?;
         }
         let reserved = input.reserved()?;
         batch.state = State::Confirming;

@@ -327,6 +327,10 @@ pub enum LineChangeRefusal {
     /// The catalog refused the new record (item 12).
     #[error("the new record was refused")]
     RecordRefused,
+    /// The author typed is no authority of the catalog, where the library has who catalogs
+    /// choose one (docs/specs/catalog/quality-rules.md, item 37).
+    #[error("the author is not an authority of the catalog")]
+    AuthorNotInCatalog,
     /// The line's Items were refused (item 18).
     #[error("the line's Items were refused")]
     Items(ItemsRefusal),
@@ -409,6 +413,7 @@ impl LineChangeRefusal {
             Self::NotNew => "order-line-error-not-new",
             Self::UnknownInstance(_) => "order-line-error-unknown-record",
             Self::RecordRefused => "order-line-error-record-refused",
+            Self::AuthorNotInCatalog => "order-line-error-author-not-in-catalog",
             Self::Items(refusal) => refusal.message_key(),
             Self::FundWarned(_) => "order-line-error-fund-warned",
             Self::UnknownSuggestion(_) => "order-line-error-unknown-suggestion",

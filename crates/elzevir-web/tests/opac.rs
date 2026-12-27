@@ -77,6 +77,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         extent: None,
         place: None,
         typed_notes: Vec::new(),
+        content_warnings: Vec::new(),
         publisher: Some("Editora".to_owned()),
         date: Some("1995".to_owned()),
         classification: Some("310.62".to_owned()),

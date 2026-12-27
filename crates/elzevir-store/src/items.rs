@@ -196,6 +196,7 @@ fn refusals(
     reach: &Reach,
 ) -> Result<Vec<RowRefusal>, StoreError> {
     let mut refusals = repeated_barcodes(rows);
+    refusals.extend(crate::cataloging_rules::rows_numbers(connection, rows)?);
     let mut owned = Vec::with_capacity(rows.len());
     for row in rows {
         owned.push(match row.id {

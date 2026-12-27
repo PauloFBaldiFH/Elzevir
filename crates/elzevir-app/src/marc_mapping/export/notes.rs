@@ -2,7 +2,7 @@
 //! Typed notes, custodial history and frequency back to `310`, `321` and the `5XX` fields
 //! (bibframe-completo.md, item 29, part 5b).
 
-use elzevir_domain::statement::{Statement, Value, is_typed_note};
+use elzevir_domain::statement::{Statement, Value, is_content_warning, is_typed_note};
 use elzevir_marc::Field;
 
 use super::super::notes::{TAGS, former_status, note_code, of_field};
@@ -36,6 +36,11 @@ fn field_of(owner: Owner, statement: &Statement) -> Option<Field> {
         (Owner::Instance, "custodialHistory", Value::Literal { text, .. }) => {
             Some(data_field(*b"561", *b"  ", &[(b'a', text)]))
         }
+        (_, "note", Value::Resource(note)) if is_content_warning(statement) => Some(data_field(
+            *b"520",
+            *b"4 ",
+            &[(b'a', note.label.as_deref()?)],
+        )),
         (_, "note", Value::Resource(note)) if is_typed_note(statement) => {
             let label = note.statements.iter().find_map(|s| match &s.value {
                 Value::Literal { text, .. } if s.property == "noteType" => Some(text.as_str()),

@@ -19,6 +19,7 @@ use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold_days::HoldDaysRules;
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     I18n, OpacAnyEditionForm, OpacAnyEditionLink, OpacEditionChoice, OpacHoldRow,
     OpacRequestEdition, PickupChoice,
@@ -30,6 +31,7 @@ use crate::hold_fee_texts::{Reader, before};
 use crate::opac_holds::{
     LibraryPickup, Typed, own_branch, patron_takes, read_pickup, refusal_key, row,
 };
+use crate::opac_rules::{Viewer, viewer};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::shown;
 use crate::security::tokens_match;
@@ -148,7 +150,8 @@ struct Asked {
 
 fn read(
     state: &AppState,
-    patron: &PatronIdentity,
+    patron: PatronId,
+    viewer: Viewer,
     id: InstanceId,
     (days, notes): (HoldDaysRules, bool),
 ) -> Result<Option<Asked>, ()> {
@@ -156,18 +159,18 @@ fn read(
         return Ok(None);
     };
     let catalog = &*state.inner.opac.catalog;
-    let sight = crate::opac_rules::sight_of(state, Some(patron.id));
+    let sight = crate::opac_rules::sight_of(state, viewer);
     let Some(page) = opac::standing_record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
     let id = page.instance.id;
     let offer = desk
-        .any_edition_offer(patron.id, id, &now(state))
+        .any_edition_offer(patron, id, &now(state))
         .map_err(drop)?;
     let home = state
         .accounts
         .as_ref()
-        .and_then(|accounts| accounts.account(patron.id).ok().flatten())
+        .and_then(|accounts| accounts.account(patron).ok().flatten())
         .map(|account| account.branch_name);
     let serve = |branch: BranchId| {
         offer
@@ -199,17 +202,22 @@ fn read(
     }))
 }
 
-async fn opened(state: &AppState, patron: &PatronIdentity, id: i64) -> Result<Asked, Response> {
+async fn opened(
+    state: &AppState,
+    patron: PatronId,
+    viewer: Viewer,
+    id: i64,
+) -> Result<Asked, Response> {
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
     let takes = patron_takes(&policy);
-    let (worker, patron) = (state.clone(), patron.clone());
+    let worker = state.clone();
     let chooses = policy.patrons_choose_pickup().value;
     let read = move || {
-        let mut asked = read(&worker, &patron, InstanceId(id), takes)?;
+        let mut asked = read(&worker, patron, viewer, InstanceId(id), takes)?;
         if let Some(asked) = asked.as_mut().filter(|_| !chooses) {
-            asked.library_pickup = Some(own_branch(&worker, patron.id)?);
+            asked.library_pickup = Some(own_branch(&worker, patron)?);
         }
         Ok::<_, ()>(asked)
     };
@@ -313,7 +321,7 @@ async fn form(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
     let Some(session) = current_patron(&state, &headers) else {
         return Redirect::to("/conta/entrar").into_response();
     };
-    match opened(&state, &session.identity, id).await {
+    match opened(&state, session.identity.id, viewer(&state, &headers), id).await {
         // While the library does not take these requests, nothing of them shows (item 1).
         Ok(asked) if asked.offer == Err(AnyEditionRefusal::Off) => {
             StatusCode::NOT_FOUND.into_response()
@@ -387,7 +395,7 @@ async fn place(
     if !tokens_match(&session.csrf, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let asked = match opened(&state, &session.identity, id).await {
+    let asked = match opened(&state, session.identity.id, viewer(&state, &headers), id).await {
         Ok(asked) => asked,
         Err(response) => return response,
     };

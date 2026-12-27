@@ -88,7 +88,25 @@ pub(super) fn set_subfield(
     code: u8,
     value: Option<&str>,
 ) {
-    let Some(index) = first_index(record, tag) else {
+    set_subfield_where(record, tag, indicators, (code, value), |_| true);
+}
+
+/// [`set_subfield`] on the first `tag` field whose indicators pass `of`.
+pub(super) fn set_subfield_where(
+    record: &mut Record,
+    tag: [u8; 3],
+    indicators: [u8; 2],
+    (code, value): (u8, Option<&str>),
+    of: impl Fn([u8; 2]) -> bool,
+) {
+    let index = record.fields.iter().position(|field| {
+        *field.tag().as_bytes() == tag
+            && match field {
+                Field::Data { indicators, .. } => of(*indicators),
+                Field::Control { .. } => true,
+            }
+    });
+    let Some(index) = index else {
         if let Some(value) = value {
             insert_in_tag_order(record, vec![data_field(tag, indicators, &[(code, value)])]);
         }

@@ -2362,6 +2362,63 @@ const PRINTING_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// Migration 477: adds what the library asks of who catalogs
+/// (docs/specs/operations/policy-choices.md, item 145), empty at first.
+pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[
+            (
+                "unique_inventory_number",
+                "ALTER TABLE technical_settings ADD COLUMN unique_inventory_number INTEGER
+                   CHECK (unique_inventory_number IN (0, 1))",
+            ),
+            (
+                "existing_headings_only",
+                "ALTER TABLE technical_settings ADD COLUMN existing_headings_only INTEGER
+                   CHECK (existing_headings_only IN (0, 1))",
+            ),
+        ],
+    )
+}
+
+/// Migration 479: adds the field of the files with the content warnings
+/// (docs/specs/catalog/marc21-mapping.md, "Content warnings") and the address of the help for
+/// the fields of the forms (docs/specs/catalog/editing.md, item 70), empty at first.
+pub(crate) fn add_catalog_form_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[
+            (
+                "content_warning_field",
+                "ALTER TABLE technical_settings ADD COLUMN content_warning_field TEXT
+                   CHECK (length(content_warning_field) IN (0, 3))",
+            ),
+            (
+                "field_help_address",
+                "ALTER TABLE technical_settings ADD COLUMN field_help_address TEXT
+                   CHECK (length(field_help_address) <= 500)",
+            ),
+        ],
+    )
+}
+
+/// Migration 478: adds which fields the copy of a subscription leaves empty
+/// (docs/specs/serials/subscriptions.md, item 23.11), none at first.
+pub(crate) fn add_subscription_copy_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[(
+            "copy_leaves_empty",
+            "ALTER TABLE technical_settings ADD COLUMN copy_leaves_empty TEXT
+               CHECK (length(copy_leaves_empty) <= 400)",
+        )],
+    )
+}
+
 /// Migration 461: adds the columns of the choices about the printed order that are missing.
 pub(crate) fn add_printing_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "technical_settings", &PRINTING_COLUMNS)
@@ -2908,5 +2965,26 @@ pub(crate) fn add_confirm_parts_column(connection: &Connection) -> rusqlite::Res
             "ALTER TABLE circulation_settings ADD COLUMN confirm_parts INTEGER
              CHECK (confirm_parts IN (0, 1))",
         )],
+    )
+}
+
+/// Migration 476: adds which kinds of note the OPAC leaves out and which computers see the
+/// records hidden from it (docs/specs/operations/policy-choices.md, item 144), empty at first.
+pub(crate) fn add_hidden_from_public_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "hidden_records_networks",
+                "ALTER TABLE opac_account_settings ADD COLUMN hidden_records_networks TEXT
+                   CHECK (length(hidden_records_networks) <= 1000)",
+            ),
+            (
+                "hidden_notes",
+                "ALTER TABLE opac_account_settings ADD COLUMN hidden_notes TEXT
+                   CHECK (length(hidden_notes) <= 400)",
+            ),
+        ],
     )
 }

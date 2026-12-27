@@ -22,7 +22,10 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, ItemData,
-    ItemNotes, ItemStatus, NewInstance, NewItem, NewRecord, RecordItems,
+    ItemNotes, ItemStatus, NewInstance, NewItem, NewNote, NewRecord, NoteVisibility, RecordItems,
+};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
@@ -33,10 +36,10 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, LibraryListOutput};
 use elzevir_app::staff::hash_password;
-use elzevir_domain::catalog::{InstanceId, Money};
+use elzevir_domain::catalog::{InstanceId, Money, NoteKind};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_domain::record_list::{ListName, ListSort};
-use elzevir_domain::statement::Description;
+use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageBuffer, Rgb};
@@ -508,6 +511,18 @@ fn patron(store: &ElzevirStore, card: &str) -> PatronCategoryId {
     category
 }
 
+/// Saves `values` as the switch from Koha does.
+fn choose(store: &ElzevirStore, values: Vec<(ChoiceKey, ChoiceValue)>) {
+    let values = values
+        .into_iter()
+        .map(|(choice, value)| (Choice(choice), value))
+        .collect();
+    submit(
+        store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha { values }),
+    );
+}
+
 /// The `Cookie:` line of the patron of `card`, signed in to the OPAC.
 fn signed_in(address: SocketAddr, card: &str) -> String {
     let session = |response: &str, name: &str| -> String {
@@ -630,4 +645,159 @@ fn a_patron_of_an_exempt_category_sees_what_the_rules_hide_and_nobody_else_does(
             assert!(refused.starts_with("HTTP/1.0 404 "), "{stage}");
         }
     }
+}
+
+#[test]
+fn a_computer_the_library_names_shows_the_records_hidden_by_their_own_flag() {
+    // docs/specs/catalog/opac-visibility.md, item 31.
+    const FLAGGED: &str = "Memorial retirado da vista";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    let flagged = record(&store, FLAGGED);
+    copy(&store, flagged, "RETIRADO-3", "RET 3", true);
+    copy(&store, flagged, "RETIRADO-4", "RET 4", false);
+    let row_version = store.instance(flagged).unwrap().unwrap().version;
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: flagged,
+            row_version,
+            changes: vec![InstanceChange::OpacHidden(true)],
+        }))),
+    );
+    let networks = |text: &str| {
+        let value = ChoiceValue::Text(text.to_owned());
+        vec![(ChoiceKey::HiddenRecordsNetworks, value)]
+    };
+    choose(&store, networks("127.0.0.0/8"));
+    store.shutdown().unwrap();
+    let lost = ItemRule::Status {
+        status: RuleStatus::Lost,
+        number: None,
+    };
+    save_rules(data.path(), vec![lost]);
+
+    let asked = public_requests();
+    let forwarded = "X-Forwarded-For: 127.0.0.1\r\n";
+    {
+        let (_server, address) = start(data.path());
+        indexed(address, "VISIVEL-2");
+        // Between two readings of everyone else, so that nothing rendered or counted for
+        // that computer is served to another.
+        for _ in 0..2 {
+            assert_eq!(
+                said(address, forwarded, &asked, &[FLAGGED]),
+                BTreeMap::new()
+            );
+            let page = request(address, "GET", "/record/3", forwarded, "");
+            assert!(page.starts_with("HTTP/1.0 404 "), "{page}");
+
+            let seen = said(address, "", &asked, &[FLAGGED]);
+            assert!(seen.contains_key("/search?q=memorial"), "{seen:#?}");
+            // The home, the lists, the API and the protocols answer as to anyone.
+            for path in seen.keys() {
+                assert!(path.starts_with("/search"), "{path}");
+            }
+            for path in ["/record/3", "/search?q=RETIRADO-4", "/search?q=memorial"] {
+                let answer = request(address, "GET", path, "", "");
+                assert!(answer.starts_with("HTTP/1.0 200 "), "{path}: {answer}");
+                assert_eq!(header(&answer, "cache-control"), Some("no-store"), "{path}");
+                assert!(answer.contains(FLAGGED), "{path}: {answer}");
+                assert!(!answer.contains("RET 3"), "{path}: {answer}");
+            }
+            // What the rules hide stays hidden there.
+            assert_eq!(leaks(address, "", &asked), BTreeMap::new());
+            let hidden_copy = request(address, "GET", "/search?q=RETIRADO-3", "", "");
+            assert!(!hidden_copy.contains(FLAGGED), "{hidden_copy}");
+        }
+    }
+
+    // Another network: the mark a visitor writes in the request says nothing.
+    let store = open(data.path());
+    choose(&store, networks("10.1.0.0/16"));
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let page = request(
+        address,
+        "GET",
+        "/record/3",
+        "X-Elzevir-Sees-Hidden: 1\r\n",
+        "",
+    );
+    assert!(page.starts_with("HTTP/1.0 404 "), "{page}");
+}
+
+#[test]
+fn the_kinds_of_note_the_library_marks_stay_with_the_staff() {
+    // docs/specs/catalog/opac-visibility.md, item 30.
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    let instance = record(&store, "Tratado das notas");
+    let note = |kind: &str, text: &str| Statement {
+        property: "note".to_owned(),
+        value: Value::Resource(Resource {
+            class: "Note".to_owned(),
+            label: Some(text.to_owned()),
+            statements: vec![Statement {
+                property: "noteType".to_owned(),
+                value: Value::Literal {
+                    text: kind.to_owned(),
+                    language: None,
+                },
+            }],
+        }),
+    };
+    let stored = store.instance(instance).unwrap().unwrap();
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance,
+            row_version: stored.version,
+            changes: vec![
+                InstanceChange::Notes(vec![NewNote {
+                    visibility: Some(NoteVisibility::Public),
+                    kind: NoteKind::General,
+                    text: "Exemplar numerado a mao.".to_owned(),
+                }]),
+                InstanceChange::Statements {
+                    property: "note".to_owned(),
+                    statements: vec![
+                        note("bibliography", "Inclui bibliografia ficticia."),
+                        note("index", "Inclui indice ficticio."),
+                        note("a type of its own", "Nota de tipo proprio."),
+                    ],
+                },
+            ],
+        }))),
+    );
+    store.shutdown().unwrap();
+    let texts = |address, path: &str| {
+        let answer = request(address, "GET", path, "", "");
+        assert!(answer.starts_with("HTTP/1.0 200 "), "{path}: {answer}");
+        [
+            "Exemplar numerado",
+            "Inclui bibliografia",
+            "Inclui indice",
+            "Nota de tipo proprio",
+        ]
+        .map(|text| answer.contains(text))
+    };
+    let (page, api) = ("/record/3", "/api/v1/instances/3");
+    {
+        let (_server, address) = start(data.path());
+        assert_eq!(texts(address, page), [true; 4]);
+        assert!(texts(address, api)[0]);
+    }
+    let store = open(data.path());
+    let kinds = OptionSet::of(["general", "biblio"]).unwrap();
+    choose(
+        &store,
+        vec![(ChoiceKey::HiddenNotes, ChoiceValue::OptionSet(kinds))],
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    assert_eq!(texts(address, page), [false, false, true, true]);
+    assert!(!texts(address, api)[0]);
 }

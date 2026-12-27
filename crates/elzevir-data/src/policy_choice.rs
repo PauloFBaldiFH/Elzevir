@@ -112,6 +112,10 @@ pub enum TextFormat {
     Paragraph,
     /// What somebody chooses one of, one in each line.
     Lines,
+    /// The tag of a MARC field with subfields.
+    MarcField,
+    /// The address of a page about a term, with `{TERM}` where its name goes.
+    TermPage,
 }
 
 impl ChoiceType {
@@ -407,6 +411,11 @@ mod tests {
             for name in choice.info().koha_origin {
                 let preference = crate::koha_syspref(name).unwrap();
                 match choice.info().value {
+                    // Koha lists the fields; the barcode, the one it installs, is always
+                    // unique here (`koha_defaults`, quality-rules.md, item 34).
+                    ChoiceType::Boolean { koha_default } if *name == "UniqueItemFields" => {
+                        assert!(!koha_default, "{}", choice.key());
+                    }
                     ChoiceType::Boolean { koha_default } => assert_eq!(
                         preference.default,
                         if koha_default { "1" } else { "0" },

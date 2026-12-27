@@ -140,7 +140,8 @@
     the same loan; a store test saves, refuses a stale save, resets and
     migrates, and checks each step at the next checkout or renewal.
 17. **The choices screen.** `/equipe/admin/escolhas` ("Policy choices",
-    hub Administration, kind `policy`, with either permission of item 13,
+    hub Administration, kind `policy`, with any permission that changes one of
+    them: circulation, money and patron blocks, privacy, catalog or system,
     reached from the Administration page and the tools drawer) lists every choice
     of the registry under its group, in registry order. Each shows its
     question, a yes and a no, the value in force with its source (Koha's
@@ -1723,6 +1724,49 @@
     [check-in](../circulation/check-in.md), item 34,
     [checkout](../circulation/checkout.md), item 23j, and
     [SIP2](../circulation/sip2.md), item 53.
+144. **What the public does not see, in the group "Portal"** (evolution
+    roadmap item `W3-16`). Migration 476 adds two choices to
+    `opac_account_settings`, empty at first: `opac.portal.hidden_notes`
+    (Koha: `NotesToHide`, none), a set of kinds of note, and
+    `opac.portal.hidden_records_networks` (Koha:
+    `OpacSuppressionByIPRange`, none), a text of the format `networks`. They
+    have no key in the file, and the switch from Koha saves them. Their
+    effect is in [OPAC visibility](../catalog/opac-visibility.md), items 30
+    to 32.
+145. **What the library asks of who catalogs, in the group "Cataloging"**
+    (evolution roadmap item `W3-15`). Migration 477 adds two choices to
+    `technical_settings`, empty at first, changed with the permission
+    `catalog_policy`: `technical.cataloging.unique_inventory_number` (Koha:
+    `UniqueItemFields`, off) and `technical.cataloging.existing_headings_only`
+    (Koha: `RequireChoosingExistingAuthority`, off). They have no key in the
+    file. The switch from Koha saves them: the first is on when Koha's list
+    names `stocknumber`, and the other columns of the list have no equivalent.
+    Koha installs that list with `barcode`, which is unique here in every
+    library, so `koha_defaults` records it. Their effect is in
+    [quality rules](../catalog/quality-rules.md), items 34 to 40.
+146. **What the copy of a subscription leaves empty, in the group "Serials"**
+    (evolution roadmap item `W3-21`). Migration 478 adds
+    `technical.serials.copy_leaves_empty` to `technical_settings` (Koha:
+    `SubscriptionDuplicateDroppedInput`, none), a set of fields of the
+    subscription form, empty at first, changed with the permission
+    `catalog_policy`. It has no key in the file, and the switch from Koha
+    saves it. Its effect is in [subscriptions](../serials/subscriptions.md),
+    item 23.11.
+
+147. **Content warnings in the files and the help for a field, in the group
+    "Cataloging"** (evolution roadmap item `W3-09`). Migration 479 adds two
+    texts to `technical_settings`, both empty at first and changed with the
+    permission `catalog_policy`:
+    `technical.cataloging.content_warning_field` (Koha: `ContentWarningField`,
+    empty), in the format `marc_field`: three digits of a field with
+    subfields; and `technical.cataloging.field_help_address` (Koha:
+    `MarcFieldDocURL`, empty), in the format `term_page`: an `http` or `https`
+    address with `{TERM}` and `{LANG}` and no other name in braces. Neither
+    has a key in the file. The switch from Koha saves the first before it
+    reads the catalog, so the warnings of the Koha enter as warnings, and the
+    second when it names no MARC tag. Their effect is in
+    [editing](../catalog/editing.md), items 69 and 70, and in the
+    [MARC21 mapping](../catalog/marc21-mapping.md), section 1.6.
 
 ## 2. Koha origins
 

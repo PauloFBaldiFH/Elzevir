@@ -5,7 +5,9 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::circulation_rules::CirculationDeskError;
+use elzevir_app::marc_mapping::WarningField;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
@@ -21,6 +23,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::ExpiredPatronBlocks;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
+use elzevir_domain::hidden_notes::HiddenNotes;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::{HoldPickup, TerminalCancellation};
 use elzevir_domain::hold_days::RequiredHoldDays;
@@ -57,6 +60,7 @@ use elzevir_domain::search_order::Sort;
 use elzevir_domain::serial::history::IssueCount;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
+use elzevir_domain::subscription_copy::LeftEmpty;
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
@@ -171,7 +175,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     results_show,
                     status_names,
                     self_registration_unique_email, registration_mail,
-                    registration_mail_address
+                    registration_mail_address, hidden_records_networks, hidden_notes
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -212,6 +216,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_unique_email: flag(row, 59)?,
                     registration_mail: named(row, 60, RegistrationMail::from_name)?,
                     registration_mail_address: text(row, 61)?,
+                    hidden_records_networks: text(row, 62)?.as_deref().map(LibraryNetworks::read),
+                    hidden_notes: text(row, 63)?.as_deref().map(HiddenNotes::from_text),
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -259,7 +265,9 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     carry_notes, previous_issue_loanable, renewal_adds_suggestion, routing_lists,
                     routing_adds_holds, staff_issue_count, opac_issue_count,
                     claims_from, claims_reply_to,
-                    order_columns, order_text
+                    order_columns, order_text,
+                    unique_inventory_number, existing_headings_only, copy_leaves_empty,
+                    content_warning_field, field_help_address
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -281,11 +289,36 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     claims_reply_to: row.get(14)?,
                     order_columns: named(row, 15, OrderColumns::from_name)?,
                     order_text: row.get(16)?,
+                    unique_inventory_number: flag(row, 17)?,
+                    existing_headings_only: flag(row, 18)?,
+                    copy_leaves_empty: text(row, 19)?.as_deref().map(LeftEmpty::from_text),
+                    content_warning_field: text(row, 20)?,
+                    field_help_address: text(row, 21)?,
                 })
             },
         )
         .optional()?
         .unwrap_or(TechnicalRow::EMPTY))
+}
+
+/// The field where the library's files keep content warnings (docs/specs/catalog/
+/// marc21-mapping.md, "Content warnings").
+pub(crate) fn warning_field(connection: &Connection) -> rusqlite::Result<Option<WarningField>> {
+    let tag = technical_row(connection)?.content_warning_field;
+    Ok(tag.as_deref().and_then(WarningField::read))
+}
+
+impl ElzevirStore {
+    /// The field where the files of this library keep content warnings, for an import.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    pub fn warning_field(&self) -> Result<Option<WarningField>, CatalogReadError> {
+        self.readers()
+            .read(warning_field)
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
 }
 
 /// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt

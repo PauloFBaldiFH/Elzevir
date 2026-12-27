@@ -169,6 +169,18 @@ fn exempt(connection: &Connection, categories: &[PatronCategoryId]) -> rusqlite:
     Ok(())
 }
 
+/// Has the index read again every Instance hidden by its own flag: a computer that shows
+/// them finds one only through a document that says so
+/// (docs/specs/catalog/opac-visibility.md, item 31).
+pub(crate) fn flagged_again(connection: &Connection) -> rusqlite::Result<()> {
+    connection.execute(
+        "INSERT OR IGNORE INTO availability_changes (instance_id)
+         SELECT id FROM instances WHERE opac_hidden = 1",
+        [],
+    )?;
+    Ok(())
+}
+
 /// Runs `change`, which may change what the public finds, and announces every Instance it
 /// hid or showed.
 pub(crate) fn with_records_turned<T>(

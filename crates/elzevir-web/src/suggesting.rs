@@ -13,6 +13,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use elzevir_app::catalog::AuthorityLink;
+use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::{SUGGESTION_LIMIT, link_sources, lookup_prefix};
 use elzevir_web_templates::{FormOption, I18n, RelatorList};
 use serde::{Deserialize, Serialize};
@@ -168,7 +169,11 @@ async fn suggest(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let mut list = entries(t, typed.trim(), found, create);
+    // Who only chooses what the catalog has is not offered to create one (quality-rules.md,
+    // item 39); the write would refuse it.
+    let creates = !state.technical().existing_headings_only().value
+        || session.identity.can(Permission::CatalogPolicy);
+    let mut list = entries(t, typed.trim(), found, create.filter(|_| creates));
     let sources = state
         .authority_sources
         .as_ref()

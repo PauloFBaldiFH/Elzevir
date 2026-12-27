@@ -199,6 +199,16 @@ document.addEventListener(
   true,
 );
 
+// What the field with the focus is; outside a field F1 is the browser's.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "F1" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const help = event.target instanceof Element && event.target.closest(".form-field")?.querySelector(".form-term a");
+  if (!help) return;
+  event.preventDefault();
+  // The address and the way it opens are the link's own.
+  help.click();
+});
+
 document.addEventListener("input", (event) => {
   if (event.target instanceof Element && event.target.matches(".form-find-box")) search(event.target);
   else if (indexOf(formOf(event.target))) mark(formOf(event.target));

@@ -170,6 +170,7 @@ pub(crate) async fn gate(
 ) -> Response {
     // Only the gate says who is in the library.
     request.headers_mut().remove(IN_LIBRARY);
+    request.headers_mut().remove(SEES_HIDDEN);
     let path = request.uri().path();
     if within(path, &["/static"]) {
         return next.run(request).await;
@@ -198,6 +199,7 @@ pub(crate) async fn gate(
         verify_registration: policy.self_registration_verify().value,
         registration_category: policy.registration_category_marked(),
         copies_show: policy.copies_show().value,
+        hidden_notes: policy.hidden_notes().value,
         branch_facets: policy.branch_facets().value,
         results_show: policy.results_show().value,
         place_looks_at: policy.place_looks_at().value,
@@ -214,6 +216,10 @@ pub(crate) async fn gate(
     if in_library {
         let mark = HeaderValue::from_static("1");
         request.headers_mut().insert(IN_LIBRARY, mark);
+    }
+    if comes_from(&policy.hidden_records_networks().value, &request) {
+        let mark = HeaderValue::from_static("1");
+        request.headers_mut().insert(SEES_HIDDEN, mark);
     }
     let path = request.uri().path();
     if within(path, &["/media"]) {
@@ -244,6 +250,10 @@ pub(crate) async fn gate(
 /// Marks, inside the server only, a request from a computer of the library.
 const IN_LIBRARY: HeaderName = HeaderName::from_static("x-elzevir-in-library");
 
+/// Marks, inside the server only, a request from a computer where the library shows the
+/// records hidden by their own flag.
+const SEES_HIDDEN: HeaderName = HeaderName::from_static("x-elzevir-sees-hidden");
+
 /// Koha's address of its page for who signed in or is in the library.
 pub(crate) const KOHA_RESTRICTED_PAGE: &str = "/cgi-bin/koha/opac-restrictedpage.pl";
 
@@ -251,6 +261,14 @@ pub(crate) const KOHA_RESTRICTED_PAGE: &str = "/cgi-bin/koha/opac-restrictedpage
 /// (docs/specs/opac/restricted-pages.md, item 7).
 pub(crate) fn in_library(headers: &HeaderMap) -> bool {
     headers.contains_key(IN_LIBRARY)
+}
+
+/// Whether this request comes from a computer where the library shows the records hidden by
+/// their own flag (docs/specs/catalog/opac-visibility.md, item 31).
+///
+/// Koha: `C4::Output::redirect_if_opac_suppressed`, with `OpacSuppressionByIPRange`
+pub(crate) fn sees_hidden_records(headers: &HeaderMap) -> bool {
+    headers.contains_key(SEES_HIDDEN)
 }
 
 /// Whether the catalog is closed to this reader: only for who signed in, and nobody did.

@@ -35,6 +35,12 @@
   <span class="field-value">{{ languages.join(", ") }}</span>
 </div>
 {% endif %}
+{% if !content_warnings.is_empty() %}
+<div class="field-row content-warning">
+  <span class="field-label">{{ t.get("opac-record-content-warning") }}</span>
+  {% for warning in content_warnings %}<span class="field-value">{{ warning }}</span>{% endfor %}
+</div>
+{% endif %}
 {% if let Some(summary) = summary %}
 <div class="field-row">
   <span class="field-label">{{ t.get("opac-record-summary") }}</span>

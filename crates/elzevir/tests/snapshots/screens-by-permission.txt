@@ -41,10 +41,10 @@
 /equipe/admin/coleta: catalog_policy
 /equipe/admin/coleta/historico: catalog_policy
 /equipe/admin/coleta/novo: catalog_policy
-/equipe/admin/configuracao: system circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas: system circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy
+/equipe/admin/configuracao: system circulation_policy money_policy privacy_policy catalog_policy
+/equipe/admin/escolhas: system circulation_policy money_policy privacy_policy catalog_policy
+/equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy catalog_policy
+/equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/escolhas/motivos: money_policy
 /equipe/admin/grupos-de-unidades: circulation_policy
 /equipe/admin/ia: system

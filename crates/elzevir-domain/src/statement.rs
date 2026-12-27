@@ -259,6 +259,23 @@ pub fn is_typed_note(statement: &Statement) -> bool {
             if note.class == "Note" && note.statements.iter().any(|s| s.property == "noteType"))
 }
 
+/// The `bf:noteType` of a content warning, which readers see before the rest of the record.
+/// The `mnotetype` list has no such type, and the property takes a type of its own words.
+pub const CONTENT_WARNING: &str = "content warning";
+
+/// Whether `statement` is a content warning (docs/specs/catalog/editing.md, item 69).
+#[must_use]
+pub fn is_content_warning(statement: &Statement) -> bool {
+    let warns = |inner: &Statement| {
+        inner.property == "noteType"
+            && matches!(&inner.value, Value::Literal { text, .. }
+                if text.trim().eq_ignore_ascii_case(CONTENT_WARNING))
+    };
+    statement.property == "note"
+        && matches!(&statement.value, Value::Resource(note)
+            if note.class == "Note" && note.statements.iter().any(warns))
+}
+
 /// Whether `statement` is a provision activity other than the publication: production,
 /// distribution or manufacture (bibframe-completo.md, item 29, part 5c). The publication
 /// has its own fields.

@@ -193,7 +193,12 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OrdersReplyTo => "orders_reply_to",
         ChoiceKey::OrderColumns => "order_columns",
         ChoiceKey::OrderText => "order_text",
+        ChoiceKey::UniqueInventoryNumber => "unique_inventory_number",
+        ChoiceKey::ExistingHeadingsOnly => "existing_headings_only",
         ChoiceKey::CarryNotes => "carry_notes",
+        ChoiceKey::ContentWarningField => "content_warning_field",
+        ChoiceKey::FieldHelpAddress => "field_help_address",
+        ChoiceKey::CopyLeavesEmpty => "copy_leaves_empty",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",
         ChoiceKey::RoutingLists => "routing_lists",
@@ -220,6 +225,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SuggestionMailAddress => "suggestion_mail_address",
         ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::LibraryNetworks => "library_networks",
+        ChoiceKey::HiddenRecordsNetworks => "hidden_records_networks",
+        ChoiceKey::HiddenNotes => "hidden_notes",
         ChoiceKey::PasswordReset => "password_reset",
         ChoiceKey::ListSharing => "list_sharing",
         ChoiceKey::SelfRegistration => "self_registration",
@@ -389,7 +396,15 @@ pub(crate) fn write(
         table(choice.0.info().domain),
         column(choice.0)
     );
-    Ok(connection.execute(&sql, params![stored(choice, value), row_version])? == 1)
+    let stored = stored(choice, value);
+    let written = connection.execute(&sql, params![stored, row_version])? == 1;
+    if written
+        && choice.0 == ChoiceKey::HiddenRecordsNetworks
+        && stored != rusqlite::types::Value::Null
+    {
+        crate::opac_rules::flagged_again(connection)?;
+    }
+    Ok(written)
 }
 
 /// Applies a circulation choices command.
@@ -787,6 +802,13 @@ impl ElzevirStore {
                 Ok(Some(Impact::BasketsWithoutMoment {
                     baskets: baskets.unsigned_abs(),
                 }))
+            }
+            (ChoiceKey::UniqueInventoryNumber, ChoiceValue::Boolean(true)) => {
+                crate::cataloging_rules::shared_numbers(connection)
+                    .map(|items| Some(Impact::SharedInventoryNumbers { items }))
+            }
+            (ChoiceKey::ExistingHeadingsOnly, ChoiceValue::Boolean(true)) => {
+                Ok(Some(Impact::NewHeadings))
             }
             (ChoiceKey::RoutingLists, ChoiceValue::Boolean(false)) => {
                 let lists: i64 =

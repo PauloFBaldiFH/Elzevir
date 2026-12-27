@@ -478,6 +478,10 @@ async fn shown_page(
             .identity
             .can(Permission::EditSubscriptions)
             .then(|| format!("{LIST}/{}/editar", subscription.id.0)),
+        copy_url: session
+            .identity
+            .can(Permission::CreateSubscriptions)
+            .then(|| format!("{LIST}/nova?copiar={}", subscription.id.0)),
         title: found.line.title.clone(),
         issn: found.line.issns.join(", "),
         successor: titles.successor,

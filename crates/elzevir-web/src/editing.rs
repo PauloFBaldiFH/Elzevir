@@ -12,7 +12,7 @@ use axum::{Json, Router};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::batch::ItemRefusal;
 use elzevir_app::catalog::{
-    CatalogOutput, CatalogRefusal, InstanceChange, InstanceUpdate, PropertyEdit,
+    CatalogOutput, CatalogRefusal, InstanceChange, InstanceUpdate, NewHeading, PropertyEdit,
     PropertyStatements, WorkChange, WorkUpdate,
 };
 use elzevir_app::classification_rows::{ClassificationRow, changes_of};
@@ -547,6 +547,30 @@ fn invalid_hosts(state: &AppState, refusals: &[HostRefusal]) -> Response {
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
+/// The headings of no authority, each beside its row (docs/specs/catalog/quality-rules.md,
+/// item 39).
+fn invalid_headings(state: &AppState, headings: &[NewHeading]) -> Response {
+    let key = "edit-error-heading-not-in-catalog";
+    let errors = headings
+        .iter()
+        .map(|new| FieldMessage {
+            field: if new.subject {
+                "subjects"
+            } else {
+                "contributions"
+            },
+            key,
+            message: (state.inner.i18n).get_texts(key, &[("heading", &new.heading)]),
+            row: Some(new.row),
+        })
+        .collect();
+    let invalid = Invalid {
+        errors,
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
 /// The answer to a stored edit; `new_family` when a new record starts a family to show.
 fn accepted(output: CatalogOutput, new_family: bool) -> Response {
     match output {
@@ -689,6 +713,9 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         Ok(Err(EditFailed::Refused(CatalogRefusal::Hosts(refusals)))) => {
             invalid_hosts(state, &refusals)
         }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::HeadingsNotInCatalog(headings)))) => {
+            invalid_headings(state, &headings)
+        }
         Ok(Err(EditFailed::Refused(CatalogRefusal::BatchItems(refusals)))) => {
             invalid_items(state, &refusals)
         }
@@ -830,6 +857,7 @@ pub(crate) const fn field_refusal(
         CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
         CatalogRefusal::SameName(_) => ("heading", "in-work-error-same"),
         CatalogRefusal::SeveralNamed(_) => ("heading", "in-work-error-several"),
+        CatalogRefusal::HeadingsNotInCatalog(_) => ("heading", "assistant-edit-new-heading"),
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
         CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
         CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),

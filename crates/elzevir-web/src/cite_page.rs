@@ -65,13 +65,13 @@ async fn record(
     let Ok(id) = id.parse::<i64>().map(InstanceId) else {
         return crate::opac::not_found(&state);
     };
-    let patron = crate::opac_rules::signed_in(&state, &headers);
+    let viewer = crate::opac_rules::viewer(&state, &headers);
     let origin = crate::catalog::request_origin(&state, &headers);
     let accessed = crate::patrons::today(&state);
     let own = (origin.as_deref()).map(|origin| format!("{origin}/record/{}", id.0));
     let worker = state.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let record = record_for(&worker, id, Reader::Opac(patron))?;
+        let record = record_for(&worker, id, Reader::Opac(viewer))?;
         let deposit = origin.and_then(|origin| deposit_url(&worker, id, &origin));
         Ok(abnt_read_on(&record, deposit.as_deref(), accessed))
     })
@@ -91,7 +91,7 @@ async fn record(
         })),
         Err(Refusal::Missing | Refusal::Unwritable(_)) => {
             let address = |kept| format!("/record/{kept}/cite");
-            crate::opac::missing(&state, id, patron, address).await
+            crate::opac::missing(&state, id, viewer, address).await
         }
         Err(Refusal::Unavailable) => crate::opac::unavailable(),
     }

@@ -675,7 +675,7 @@ pub(crate) async fn place_hold(
     let at = now(&state);
     let placed = tokio::task::spawn_blocking(move || {
         let catalog = &*state.inner.opac.catalog;
-        let sight = crate::opac_rules::sight_of(&state, Some(patron));
+        let sight = crate::opac_rules::sight_of(&state, crate::opac_rules::Viewer::patron(patron));
         let asked = InstanceId(body.instance);
         let Some(page) = opac::standing_record(catalog, asked, sight).map_err(drop)? else {
             return Ok(None);

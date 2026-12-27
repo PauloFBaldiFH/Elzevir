@@ -1182,6 +1182,24 @@ const fn form_columns(field: elzevir_domain::patron_form::FormField) -> &'static
     }
 }
 
+/// The kinds of note of Koha's list of MARC21 fields, joined by commas (docs/specs/catalog/
+/// opac-visibility.md, item 32). A field with no kind of its own, which the record in the OPAC
+/// never shows among the notes, is left out; a list of nothing else is not brought, and the
+/// report says so.
+///
+/// Koha: `Koha::Biblio::get_marc_notes`, `NotesToHide`
+fn hidden_notes(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    let kinds: Vec<&str> = text
+        .split(',')
+        .flat_map(|tag| crate::marc_mapping::note_kinds(tag.trim()))
+        .collect();
+    if kinds.is_empty() && !text.trim().is_empty() {
+        return None;
+    }
+    OptionSet::of(kinds).map(ChoiceValue::OptionSet)
+}
+
 /// The fields the desk form folds, from Koha's two preferences on the same question
 /// (docs/specs/circulation/patron-form.md, item 14): the ones in a section the full form
 /// `collapsed` and, when the library chose what its `quick` form shows, the ones it does not
@@ -1552,6 +1570,19 @@ fn koha_choice_value(
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
         ChoiceKey::LoanCountFields => return loan_count_fields(text),
+        ChoiceKey::HiddenNotes => return hidden_notes(text),
+        ChoiceKey::CopyLeavesEmpty => {
+            return elzevir_domain::subscription_copy::LeftEmpty::from_koha(text)
+                .and_then(|empty| crate::circulation_settings::OptionSet::of(empty.names()))
+                .map(ChoiceValue::OptionSet);
+        }
+        // Koha: `acqui/check_uniqueness.pl`: columns of `items`, between bars.
+        ChoiceKey::UniqueInventoryNumber => {
+            let mut fields = text.split(|c: char| !(c.is_alphanumeric() || c == '_'));
+            return Some(ChoiceValue::Boolean(
+                fields.any(|name| name == "stocknumber"),
+            ));
+        }
         ChoiceKey::AskPreviousLoan => {
             return AskPreviousLoan::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.koha_name())));

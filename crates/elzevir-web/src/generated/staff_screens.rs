@@ -4649,6 +4649,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     },
     ScreenKeyEntry {
         screen: "/equipe/acervo",
+        keys: "F1",
+        label_key: "keys-form-help",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
         keys: "Alt+Z",
         label_key: "keys-zoom",
         allowed: crate::staff_bar::any_staff,

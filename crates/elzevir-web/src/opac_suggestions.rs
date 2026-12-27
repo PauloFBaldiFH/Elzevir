@@ -20,7 +20,6 @@ use elzevir_app::purchase_suggestions::{
 use elzevir_app::suggestion_catalog::{find_duplicate, prefill};
 use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::catalog::{BranchId, InstanceId};
-use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::{LimitRefusal, OwnSuggestion, SuggestionStatus, check_limits};
 use elzevir_web_templates::{
     I18n, Notice, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, SuggestionChoice,
@@ -31,6 +30,7 @@ use serde::Deserialize;
 use crate::circulation::{ok, refused};
 use crate::icons::content_badge;
 use crate::opac_holds::{SuggestedRecord, suggested_record};
+use crate::opac_rules::Viewer;
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
@@ -40,6 +40,8 @@ use crate::{AppState, render};
 /// The signed-in reader who may suggest, with what the pages need.
 struct Reader {
     session: Live<PatronIdentity>,
+    /// The same reader, for what the OPAC shows them.
+    viewer: Viewer,
     port: Arc<dyn PurchaseSuggestions>,
     settings: SuggestionSettings,
     standing: ReaderStanding,
@@ -70,6 +72,7 @@ async fn reader(state: &AppState, headers: &HeaderMap) -> Result<Reader, Respons
     }
     let settings = settings(state).await?;
     Ok(Reader {
+        viewer: Viewer::of(Some(patron), headers),
         session,
         port,
         settings,
@@ -167,6 +170,7 @@ pub(crate) async fn list(
 fn arrived(
     state: &AppState,
     patron: &PatronIdentity,
+    viewer: Viewer,
     own: Vec<Suggestion>,
     today: jiff::civil::Date,
 ) -> Result<Vec<(Suggestion, Option<SuggestedRecord>)>, ()> {
@@ -178,7 +182,7 @@ fn arrived(
         .map(|suggestion| {
             let record = match suggestion.instance {
                 Some(instance) if suggestion.status == SuggestionStatus::Available => {
-                    suggested_record(state, patron, &holds, instance)?
+                    suggested_record(state, patron, viewer, &holds, instance)?
                 }
                 _ => None,
             };
@@ -191,11 +195,11 @@ async fn list_page(state: &AppState, reader: &Reader, notice: Option<Notice>) ->
     let port = Arc::clone(&reader.port);
     let patron = reader.session.identity.id;
     let worker = state.clone();
-    let identity = reader.session.identity.clone();
+    let (identity, viewer) = (reader.session.identity.clone(), reader.viewer);
     let today = today(state);
     let read = tokio::task::spawn_blocking(move || {
         let own = port.own(patron).map_err(drop)?;
-        arrived(&worker, &identity, own, today)
+        arrived(&worker, &identity, viewer, own, today)
     });
     let Ok(Ok(own)) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -454,16 +458,16 @@ pub(crate) async fn draw_form(
     response
 }
 
-/// The Instance's fields when the OPAC shows it to `patron` (item 8); `Err` with the
+/// The Instance's fields when the OPAC shows it to `viewer` (item 8); `Err` with the
 /// answer otherwise.
 pub(crate) async fn from_record(
     state: &AppState,
-    patron: Option<PatronId>,
+    viewer: Viewer,
     id: InstanceId,
 ) -> Result<SuggestionFields, Response> {
     let worker_state = state.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        let sight = crate::opac_rules::sight_of(&worker_state, viewer);
         elzevir_app::opac::standing_record(&*worker_state.inner.opac.catalog, id, sight)
     });
     match read.await {
@@ -495,7 +499,7 @@ pub(crate) async fn new_form(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut fields = match record {
-        Some(id) => match from_record(&state, Some(reader.session.identity.id), id).await {
+        Some(id) => match from_record(&state, reader.viewer, id).await {
             Ok(fields) => fields,
             Err(response) => return response,
         },

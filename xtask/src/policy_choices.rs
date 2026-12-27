@@ -216,7 +216,10 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
             // What Koha's empty preference stands for, when it holds more than a yes or no.
             let empty = value.get("koha_empty").and_then(Value::as_bool);
             let same = |found: &str| found == koha || (found.is_empty() && empty == Some(default));
-            if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
+            // Koha's own value, when it names what the choice answers with yes or no.
+            if let Some(each) = value.get("koha_defaults") {
+                each_default(value, each, at, koha_defaults)?;
+            } else if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
                 return Err(format!(
                     "{JSON}: {at}: `koha_default` is {default}, but Koha installs {other:?}"
                 ));
@@ -258,6 +261,8 @@ fn free_text(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, 
         "email" => "Email",
         "paragraph" => "Paragraph",
         "lines" => "Lines",
+        "marc_field" => "MarcField",
+        "term_page" => "TermPage",
         other => {
             return Err(format!(
                 "{JSON}: {at}: format {other:?} is not supported yet; add it to TextFormat first"

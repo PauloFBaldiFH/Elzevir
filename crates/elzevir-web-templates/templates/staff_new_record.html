@@ -2,6 +2,7 @@
       data-failed="{{ t.get("edit-failed") }}" data-new-entity="{{ t.get("edit-new-entity") }}" novalidate>
   <h2 class="new-record-heading">{{ t.get(heading_key) }}</h2>
   <p class="form-alert" role="alert" hidden></p>
+  {% include "staff_note_types.html" %}
   {% if let Some(relation) = relation %}
   <fieldset class="new-work-relation">
     <legend>{{ t.get("new-work-relation") }} <cite>{{ relation.work_title }}</cite></legend>

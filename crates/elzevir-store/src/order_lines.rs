@@ -7,6 +7,7 @@
 //! transaction, where the currency's rate and the vendor's tax setting are read.
 
 use elzevir_app::baskets::BasketId;
+use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundLineCost, FundWarned, LineChangeRefusal, LineCommand, LineId,
@@ -108,6 +109,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &LineCommand) -> Checked<WriteOut
             check_limits(connection, &priced, order.fund_check, *rounding, None)?;
             let instance =
                 crate::catalog::add_record_for(tx, record).map_err(|failure| match failure {
+                    CommandFailed::Rejected(WriteRefusal::Catalog(
+                        CatalogRefusal::HeadingsNotInCatalog(_),
+                    )) => refused(LineChangeRefusal::AuthorNotInCatalog),
                     CommandFailed::Rejected(_) => refused(LineChangeRefusal::RecordRefused),
                     failure => failure,
                 })?;

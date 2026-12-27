@@ -50,7 +50,10 @@ mod temporal;
 mod titles;
 
 pub use authority::authority_to_marc;
-use fields::{data_field, first_index, insert_in_tag_order, set_008, set_indicator, set_subfield};
+use fields::{
+    data_field, first_index, insert_in_tag_order, set_008, set_indicator, set_subfield,
+    set_subfield_where,
+};
 
 /// Writes a model record as MARC21, starting from `original` when there is one.
 ///
@@ -290,7 +293,9 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
         set_subfield(out, *b"250", *b"  ", b'a', instance.edition.as_deref());
     }
     if scalar(|r| &r.summary) {
-        set_subfield(out, *b"520", *b"  ", b'a', model.summary.as_deref());
+        let summary = (b'a', model.summary.as_deref());
+        // Content advice is a note (`export::notes`).
+        set_subfield_where(out, *b"520", *b"  ", summary, |of| of[0] != b'4');
     }
     if scalar(|r| &r.audience) {
         set_subfield(out, *b"521", *b"  ", b'a', model.audience.as_deref());

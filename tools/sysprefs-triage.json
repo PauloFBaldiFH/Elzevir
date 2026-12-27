@@ -780,9 +780,8 @@
       "nota": "`circulation.loans.on_site_counts_in_limit` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 4), set under Administration."
     },
     "ContentWarningField": {
-      "destino": "planejada",
-      "item": "W3-09",
-      "nota": "Koha keeps it in a MARC field that the library picks. BIBFRAME has a note with its type, and the complete form in the library's language brings it with its own name."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.content_warning_field` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/editing.md, item 69)."
     },
     "CookieConsent": {
       "destino": "fixo",
@@ -1790,9 +1789,8 @@
       "nota": "Fixed positions of a MARC or UNIMARC authority record. They are filled at the boundary, from what the authority has (marc21-mapping.md and unimarc.md)."
     },
     "MarcFieldDocURL": {
-      "destino": "planejada",
-      "item": "W3-09",
-      "nota": "It is the address of the help for each MARC field. The card puts the term of the ontology beside each field of the form, which is where that help belongs."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.field_help_address` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/editing.md, item 70)."
     },
     "MarcFieldForCreatorId": {
       "destino": "plataforma",
@@ -1935,9 +1933,8 @@
       "nota": "The exact time, as in Koha by default (decision F-01). It moves the earliest renewal by hours, never the due date. It comes back to the table with hourly loans (`U-03`)."
     },
     "NotesToHide": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "Notes have a type, and those meant for staff never go to the OPAC. Hiding other types comes with the rules of what the public sees."
+      "destino": "escolha",
+      "nota": "The kinds of note that the record in the OPAC and in the public API leaves out, chosen by name (opac-visibility.md, item 30). The staff see every note; Koha hides them there too."
     },
     "NotHighlightedWords": {
       "destino": "fixo",
@@ -2506,9 +2503,8 @@
       "nota": "The mark of a hidden record always applies (opac-visibility.md). Koha's switch lets a library mark records and still show them by mistake."
     },
     "OpacSuppressionByIPRange": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A hidden record is hidden for everyone (opac-visibility.md). Showing it only inside the building, as archives and restricted collections do, comes with the rules of what the public sees."
+      "destino": "escolha",
+      "nota": "The computers whose readers see the records hidden from the OPAC by their own flag, such as those of the reading room of an archive (opac-visibility.md, item 31)."
     },
     "OpacSuppressionRedirect": {
       "destino": "fixo",
@@ -2976,9 +2972,8 @@
       "nota": "`circulation.cash.require_cash_session` of data/elzevir/policy-choices.json, in the group \"Cash register\" (docs/specs/circulation/cash-register.md, item 34), set under Administration > Policy choices while the module is on; the switch saves the value Koha had."
     },
     "RequireChoosingExistingAuthority": {
-      "destino": "planejada",
-      "item": "W3-15",
-      "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.existing_headings_only` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/quality-rules.md, items 37 to 40), set under Administration > Policy choices; the switch saves the value Koha had. Who manages the catalog policies still creates authorities, and a heading approved from an authority source enters."
     },
     "RequirePaymentType": {
       "destino": "escolha",
@@ -3392,9 +3387,8 @@
       "nota": "A new row takes the branch, location, collection and policy of the last one, and the barcode and the accession number are never repeated (items.md, items 19 and 22)."
     },
     "SubscriptionDuplicateDroppedInput": {
-      "destino": "planejada",
-      "item": "W3-21",
-      "nota": "A subscription cannot be duplicated yet. The work on several subscriptions at once brings the copy, and which fields it leaves empty is decided with it."
+      "destino": "escolha",
+      "nota": "`technical.serials.copy_leaves_empty` of data/elzevir/policy-choices.json, in the group \"Serials\" (docs/specs/serials/subscriptions.md, item 23.11)."
     },
     "SubscriptionHistory": {
       "destino": "fixo",
@@ -3616,9 +3610,8 @@
       "nota": "A new record takes the language and the place of the previous one, marked as inherited until confirmed (record-creation.md, item 17). A fixed default would fill in, unseen, a language nobody checked."
     },
     "UniqueItemFields": {
-      "destino": "planejada",
-      "item": "W3-15",
-      "nota": "The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines."
+      "destino": "escolha",
+      "nota": "`technical.cataloging.unique_inventory_number` of data/elzevir/policy-choices.json, in the group \"Cataloging\" (docs/specs/catalog/quality-rules.md, items 34 to 36). The barcode is unique for every library, in the database. The switch turns the choice on when Koha's list names `stocknumber`; no other field of an Item identifies it."
     },
     "UnseenRenewals": {
       "destino": "fora-v1",

@@ -308,6 +308,8 @@ pub struct StaffSubscription<'a> {
     pub csrf: &'a str,
     /// The edit form's address, for staff who may edit.
     pub edit_url: Option<String>,
+    /// The address of the copy, for staff who create subscriptions.
+    pub copy_url: Option<String>,
     /// The subscription's History of changes (docs/specs/catalog/history.md, section 8),
     /// told apart from its serial history above.
     pub trail: String,

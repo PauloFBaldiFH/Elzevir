@@ -6,6 +6,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::NewRecord;
+use elzevir_app::description::content_warnings;
 use elzevir_app::description::{other_titles, physical_description, typed_notes};
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_domain::statement::{
@@ -257,6 +258,12 @@ pub(crate) fn work_rows(
         ),
         row(
             13,
+            label("opac-record-content-warning"),
+            texts(&content_warnings(&[&record.work_description])),
+            SummaryShape::Text,
+        ),
+        row(
+            13,
             label("staff-fields-summary"),
             texts(&record.summary),
             SummaryShape::Text,
@@ -331,8 +338,18 @@ pub(crate) fn instance_rows(t: &I18n, record: &NewRecord) -> Vec<SummaryRow> {
         ),
         row(
             11,
+            label("opac-record-content-warning"),
+            texts(&content_warnings(&[&instance.description])),
+            SummaryShape::Text,
+        ),
+        row(
+            11,
             label("staff-summary-notes"),
-            texts(&typed_notes(&[&instance.description])),
+            texts(
+                &(typed_notes(&[&instance.description]).into_iter())
+                    .map(|note| note.text)
+                    .collect::<Vec<_>>(),
+            ),
             SummaryShape::Text,
         ),
     ]

@@ -1606,6 +1606,9 @@ impl AppState {
 
     /// Keeps what a request read of them.
     pub(crate) fn set_technical(&self, policy: elzevir_domain::technical_policy::TechnicalPolicy) {
+        self.inner
+            .i18n
+            .set_field_help(policy.field_help_address().value.clone());
         *self
             .technical
             .write()

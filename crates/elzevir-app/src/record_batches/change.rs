@@ -107,19 +107,23 @@ pub enum Obstacle {
     DoesNotFit,
     /// The Work would be related to itself.
     Itself,
+    /// The value would create an authority, where the library has who catalogs choose one
+    /// the catalog has (docs/specs/catalog/quality-rules.md, item 37).
+    HeadingNotInCatalog,
     /// It went back at the undoing, but something it named is no longer there (item 36).
     Partly,
 }
 
 impl Obstacle {
     /// Every one.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::ChangedMeanwhile,
         Self::Gone,
         Self::HasAnother,
         Self::NoTitle,
         Self::DoesNotFit,
         Self::Itself,
+        Self::HeadingNotInCatalog,
         Self::Partly,
     ];
 
@@ -133,6 +137,7 @@ impl Obstacle {
             Self::NoTitle => "no_title",
             Self::DoesNotFit => "does_not_fit",
             Self::Itself => "itself",
+            Self::HeadingNotInCatalog => "heading_not_in_catalog",
             Self::Partly => "partly",
         }
     }

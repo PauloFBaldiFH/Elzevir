@@ -6,6 +6,7 @@
 
 mod admin;
 pub use admin::sign;
+pub use content_warning::WarningField;
 mod authority;
 pub(crate) mod authority_import;
 mod books;
@@ -13,6 +14,7 @@ pub(crate) use books::{Content, audience, biography, literary_form, nature_of_co
 mod cancelled;
 pub(crate) mod classification;
 mod content;
+mod content_warning;
 mod description;
 pub(crate) use description::bibliographic_evidence;
 mod export;
@@ -48,6 +50,7 @@ use crate::listing::{begins_with, sort_key};
 pub use authority::{AuthorityHeading, authority_heading};
 pub use cancelled::cancelled_numbers;
 pub use export::{authority_to_marc, bibframe_to_marc};
+pub use notes::{kind_of_label, note_kinds};
 
 /// Why a MARC21 record could not be mapped.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

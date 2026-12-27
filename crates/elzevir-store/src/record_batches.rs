@@ -222,6 +222,12 @@ fn change_record(
         Decision::AlreadyRight => return Ok(Outcome::AlreadyRight),
         Decision::LeftOut(obstacle) => return Ok(Outcome::Left(obstacle)),
         Decision::Changes(BlockChanges::Work(changes)) => {
+            match crate::cataloging_rules::check_changes(tx, block.id, &changes) {
+                Err(CommandFailed::Rejected(_)) => {
+                    return Ok(Outcome::Left(Obstacle::HeadingNotInCatalog));
+                }
+                checked => checked?,
+            }
             crate::editing::update_work(
                 tx,
                 &WorkUpdate {

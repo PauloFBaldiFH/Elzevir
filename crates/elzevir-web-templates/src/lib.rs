@@ -793,6 +793,8 @@ pub struct PortalOffers {
     pub copies_show: ItemPlace,
     /// Which branch the list of results says of the copies available (item 1a of the same).
     pub results_show: ItemPlace,
+    /// The kinds of note a record leaves out (docs/specs/catalog/opac-visibility.md, item 30).
+    pub hidden_notes: elzevir_domain::hidden_notes::HiddenNotes,
     /// Which branches narrow a search (item 2 of the same).
     pub branch_facets: ItemPlace,
     /// Which Items a branch stands for when a search looks there (item 7 of the same).
@@ -851,6 +853,7 @@ impl Default for PortalOffers {
             verify_registration: false,
             registration_category: false,
             copies_show: ItemPlace::Holding,
+            hidden_notes: elzevir_domain::hidden_notes::HiddenNotes::default(),
             branch_facets: ItemPlace::Holding,
             results_show: ItemPlace::Home,
             place_looks_at: ItemPlace::Home,
@@ -892,6 +895,9 @@ struct Site {
     // Whether the foot of the pages leads to the form of a problem in them
     // (docs/specs/opac/page-problems.md, item 2).
     page_problems: AtomicBool,
+    // The address of the help for the fields of the catalog's forms, empty for the
+    // ontology's own pages (docs/specs/catalog/editing.md, item 70).
+    field_help: RwLock<String>,
 }
 
 impl Site {
@@ -914,6 +920,7 @@ impl Site {
             portal: RwLock::default(),
             own_searches: AtomicBool::default(),
             page_problems: AtomicBool::default(),
+            field_help: RwLock::default(),
         }
     }
 }
@@ -1239,6 +1246,31 @@ impl I18n {
                 .write()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = offers;
         }
+    }
+
+    /// The page about `term` of the ontology: the library's own, or the Library of
+    /// Congress's, where the term's identifier leads (docs/specs/catalog/editing.md, item 70).
+    #[must_use]
+    pub fn field_help(&self, term: &str) -> String {
+        let own = self
+            .site
+            .field_help
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if own.is_empty() {
+            return format!("https://id.loc.gov/ontologies/bibframe/{term}");
+        }
+        own.replace("{TERM}", term).replace("{LANG}", &self.lang())
+    }
+
+    /// Sends who asks what a field is to `address` from now on; empty for the ontology's
+    /// own pages.
+    pub fn set_field_help(&self, address: String) {
+        *self
+            .site
+            .field_help
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = address;
     }
 
     /// Whether the foot of the OPAC leads to the form of a problem in the page.
@@ -1653,6 +1685,8 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
+    /// What warns of its content (docs/specs/catalog/editing.md, item 69).
+    pub content_warnings: Vec<String>,
     /// What the OPAC says of its copies on the way (docs/specs/acquisitions/orders.md, item
     /// 24a), read when it has no copy.
     pub on_the_way: Option<String>,
@@ -1970,6 +2004,8 @@ pub struct OpacRecordBody<'a> {
     pub summary: Option<&'a str>,
     /// Target audience.
     pub audience: Option<&'a str>,
+    /// What warns of the content (docs/specs/catalog/editing.md, item 69).
+    pub content_warnings: &'a [String],
     /// General and local notes.
     pub notes: Vec<&'a str>,
     /// Contents notes.

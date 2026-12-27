@@ -23,6 +23,7 @@ use crate::catalog::{
     exists, link_contributions_at, link_subjects_at, name_parts_column, name_parts_of_column,
     record_changed, refused,
 };
+use crate::cataloging_rules::check;
 use crate::editing::{bump, check_version, version};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -397,6 +398,7 @@ pub(crate) fn link_authority(
                 "SELECT coalesce(max(position) + 1, 0) FROM contributions WHERE work_id = ?1",
                 work.0,
             )?;
+            check(tx, Some(work.0), std::slice::from_ref(&contribution), &[])?;
             link_contributions_at(connection, work.0, next, &[contribution])?;
         }
         AuthorityRole::Subject {
@@ -431,6 +433,7 @@ pub(crate) fn link_authority(
                 "SELECT coalesce(max(position) + 1, 0) FROM work_subjects WHERE work_id = ?1",
                 work.0,
             )?;
+            check(tx, Some(work.0), &[], std::slice::from_ref(&subject))?;
             link_subjects_at(connection, work.0, next, &[subject])?;
         }
         AuthorityRole::PublicationPlace { instance, heading } => {

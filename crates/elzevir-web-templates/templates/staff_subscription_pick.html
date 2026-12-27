@@ -1,14 +1,15 @@
 {# The Instance of a new serial subscription (docs/specs/serials/subscriptions.md, item 23.2). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
-{% block title %}{{ t.get("subscription-new") }}{% endblock %}
+{% block title %}{{ t.get(self.heading_key()) }}{% endblock %}
 {% block content %}
 <div class="contents-admin subscription-pick">
-<p class="contents-back"><a href="/equipe/periodicos/assinaturas">{{ t.get("subscription-page-back") }}</a></p>
-<h1>{{ t.get("subscription-new") }}</h1>
-<p class="muted">{{ t.get("subscription-pick-intro") }}</p>
+<p class="contents-back"><a href="/equipe/periodicos/assinaturas{% if let Some(source) = copied_from %}/{{ source }}{% endif %}">{% if copied_from.is_some() %}{{ t.get("subscription-form-back") }}{% else %}{{ t.get("subscription-page-back") }}{% endif %}</a></p>
+<h1>{{ t.get(self.heading_key()) }}</h1>
+<p class="muted">{% if copied_from.is_some() %}{{ t.get("subscription-copy-intro") }}{% else %}{{ t.get("subscription-pick-intro") }}{% endif %}</p>
 <form class="worklist-filter" method="get" action="/equipe/periodicos/assinaturas/nova" role="search">
-  <label class="worklist-search">{{ t.get("subscription-pick-search") }}
+  {% if let Some(source) = copied_from %}<input type="hidden" name="copiar" value="{{ source }}">
+  {% endif %}  <label class="worklist-search">{{ t.get("subscription-pick-search") }}
     <input type="search" name="busca" value="{{ search }}" maxlength="200" autofocus>
   </label>
   <button type="submit" class="tool-btn">{{ t.get("subscriptions-filter") }}</button>

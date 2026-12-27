@@ -37,7 +37,7 @@ use crate::codes::Which;
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
-use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
+use elzevir_domain::statement::{CONTENT_WARNING, EntityKind, EntityRef, Statement};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
@@ -65,6 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
 
 fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
+    crate::cataloging_rules::check_command(tx, command)?;
     // What the command saves, as it was, for undoing it (undo.md, item 3).
     let before = crate::record_bin::before(tx, command)?;
     let output = match command {
@@ -204,6 +205,7 @@ pub(crate) fn add_record_for(
     tx: &WriteTx<'_>,
     record: &NewRecord,
 ) -> Result<InstanceId, CommandFailed<WriteRefusal>> {
+    crate::cataloging_rules::check_record(tx, None, record)?;
     let (work, instance, _) = add_record_parts(tx.connection(), record)?;
     reindex(tx, instance)?;
     mark_touched(
@@ -1451,6 +1453,34 @@ fn item_notes(
     Ok(notes)
 }
 
+/// The content warnings of `instances`, their Works' first (editing.md, item 69).
+fn content_warnings(
+    c: &Connection,
+    instances: &[InstanceId],
+) -> Result<BTreeMap<InstanceId, Vec<String>>, StoreError> {
+    let mut of_one = c.prepare_cached(
+        "SELECT note.label FROM instances i
+         JOIN statements note ON note.parent IS NULL AND note.label IS NOT NULL
+          AND ((note.subject_kind = 2 AND note.subject_id = i.work_id)
+            OR (note.subject_kind = 3 AND note.subject_id = i.id))
+         JOIN ontology_names p ON p.id = note.property AND p.name = 'note'
+         JOIN statements kind ON kind.parent = note.id
+         JOIN ontology_names k ON k.id = kind.property AND k.name = 'noteType'
+         WHERE i.id = ?1 AND lower(trim(kind.literal)) = ?2
+         ORDER BY note.subject_kind, note.position",
+    )?;
+    let mut warnings = BTreeMap::new();
+    for instance in instances {
+        let found = of_one
+            .query_map(params![instance.0, CONTENT_WARNING], |row| row.get(0))?
+            .collect::<Result<Vec<String>, _>>()?;
+        if !found.is_empty() {
+            warnings.insert(*instance, found);
+        }
+    }
+    Ok(warnings)
+}
+
 /// Stores an imported Item.
 pub(crate) fn add_item(
     connection: &Connection,
@@ -1661,6 +1691,15 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn content_warnings(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<String>>, CatalogReadError> {
+        self.readers()
+            .read(|c| content_warnings(c, instances))
+            .map_err(|e: StoreError| CatalogReadError(e.to_string()))
+    }
+
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError> {
         self.readers()
             .read(|c| {
@@ -1787,10 +1826,10 @@ impl CatalogReader for ElzevirStore {
         // One placeholder per Instance: the values are still bound as parameters.
         let placeholders = vec!["?"; instances.len()].join(", ");
         let seen = match sight {
-            OpacSight::Public => {
+            OpacSight::Public | OpacSight::Inside => {
                 "AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)"
             }
-            OpacSight::Exempt => "",
+            OpacSight::Exempt | OpacSight::InsideExempt => "",
         };
         let sql = format!(
             "SELECT items.instance_id, not_for_loan, damaged, lost, withdrawn, restricted,
@@ -2161,6 +2200,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         notes,
         cancelled_numbers: described.cancelled_numbers,
         typed_notes: described.typed_notes,
+        content_warnings: described.content_warnings,
         languages,
         hosts: elzevir_app::host_view::indexed_hosts(&hosts.entries),
         electronic_locations: described.electronic_locations,
@@ -2179,7 +2219,9 @@ struct Described {
     /// The Instance's cancelled and wrong numbers (cancelled-numbers.md, item 1).
     cancelled_numbers: Vec<(IdentifierKind, String)>,
     /// The typed notes (item 29, part 5b).
-    typed_notes: Vec<String>,
+    typed_notes: Vec<elzevir_app::description::TypedNote>,
+    /// The content warnings (editing.md, item 69).
+    content_warnings: Vec<String>,
     /// The content and carrier (item 15).
     material: Material,
     /// The Work's genres and forms (item 17b).
@@ -2207,6 +2249,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
         chain_titles: elzevir_app::linking::chain_titles(both[0]),
         cancelled_numbers: elzevir_app::marc_mapping::cancelled_numbers(both[1]),
         typed_notes: elzevir_app::description::typed_notes(&both),
+        content_warnings: elzevir_app::description::content_warnings(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),
         series_titles: elzevir_app::description::series_titles(both[0]),

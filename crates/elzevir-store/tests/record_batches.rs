@@ -89,7 +89,12 @@ impl Library {
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: "hash".to_owned(),
-                permissions: Permission::ALL.into_iter().collect(),
+                // Who may change the catalog's rules is above one of them (quality-rules.md,
+                // item 37).
+                permissions: Permission::ALL
+                    .into_iter()
+                    .filter(|permission| *permission != Permission::CatalogPolicy)
+                    .collect(),
             })
         };
         store.submit(create("bia")).unwrap().wait().unwrap();
@@ -681,4 +686,32 @@ fn a_batch_opens_again_with_who_asked_what_and_the_records_it_left() {
         ])
         .unwrap();
     assert_eq!(works.len(), 2, "each Work once");
+}
+
+/// quality-rules.md, item 37: a batch leaves out what would create an authority the library
+/// has catalogers choose, and changes the records that need none.
+#[test]
+fn a_new_authority_is_left_out_where_the_library_only_chooses_the_ones_it_has() {
+    let library = Library::with(4);
+    library.change(&library.seen("works"), add_subject("Contos"));
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO technical_settings (id, existing_headings_only) VALUES (1, 1)
+             ON CONFLICT (id) DO UPDATE SET existing_headings_only = 1;",
+        )
+        .unwrap();
+    let refused = library.change(&library.seen("works"), add_subject("Crônicas"));
+    assert_eq!((refused.changed, refused.left.len()), (0, 4));
+    assert!(
+        refused
+            .left
+            .iter()
+            .all(|(_, why)| *why == Obstacle::HeadingNotInCatalog)
+    );
+    assert_eq!(
+        library.count("SELECT count(*) FROM subjects"),
+        1,
+        "nothing of a record left out is written"
+    );
 }

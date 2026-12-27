@@ -326,6 +326,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::RoutingListsHidden { lists } => {
             return t.get_numbers("choice-preview-routing-lists", &[("lists", lists)]);
         }
+        Impact::SharedInventoryNumbers { items } => {
+            return t.get_numbers("choice-preview-inventory-numbers", &[("items", items)]);
+        }
+        Impact::NewHeadings => return t.get("choice-preview-new-headings"),
         Impact::FundsInUse { funds } => {
             return t.get_numbers("choice-preview-funds", &[("funds", funds)]);
         }
@@ -563,8 +567,13 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OrdersReplyTo => rows.technical.orders_reply_to.is_some(),
         ChoiceKey::OrderColumns => rows.technical.order_columns.is_some(),
         ChoiceKey::OrderText => rows.technical.order_text.is_some(),
+        ChoiceKey::ContentWarningField => rows.technical.content_warning_field.is_some(),
+        ChoiceKey::FieldHelpAddress => rows.technical.field_help_address.is_some(),
+        ChoiceKey::CopyLeavesEmpty => rows.technical.copy_leaves_empty.is_some(),
         ChoiceKey::CarryNotes => rows.technical.carry_notes.is_some(),
         ChoiceKey::PreviousIssueLoanable => rows.technical.previous_issue_loanable.is_some(),
+        ChoiceKey::UniqueInventoryNumber => rows.technical.unique_inventory_number.is_some(),
+        ChoiceKey::ExistingHeadingsOnly => rows.technical.existing_headings_only.is_some(),
         ChoiceKey::RenewalAddsSuggestion => rows.technical.renewal_adds_suggestion.is_some(),
         ChoiceKey::RoutingLists => rows.technical.routing_lists.is_some(),
         ChoiceKey::RoutingAddsHolds => rows.technical.routing_adds_holds.is_some(),
@@ -603,6 +612,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
         ChoiceKey::Savings => rows.opac.savings.is_some(),
         ChoiceKey::LibraryNetworks => rows.opac.library_networks.is_some(),
+        ChoiceKey::HiddenRecordsNetworks => rows.opac.hidden_records_networks.is_some(),
+        ChoiceKey::HiddenNotes => rows.opac.hidden_notes.is_some(),
         ChoiceKey::PasswordReset => rows.opac.password_reset.is_some(),
         ChoiceKey::ListSharing => rows.opac.list_sharing.is_some(),
         ChoiceKey::SelfRegistration => rows.opac.self_registration.is_some(),
@@ -871,6 +882,8 @@ const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
         TextFormat::OrganizationCode => ("choice-code", "choice-code-hint"),
         TextFormat::Paragraph => ("choice-paragraph", "choice-paragraph-hint"),
         TextFormat::Lines => ("choice-lines", "choice-lines-hint"),
+        TextFormat::MarcField => ("choice-marc-field", "choice-marc-field-hint"),
+        TextFormat::TermPage => ("choice-term-page", "choice-term-page-hint"),
     }
 }
 
@@ -1424,6 +1437,14 @@ pub(crate) async fn save(
                         format: TextFormat::Lines,
                         ..
                     } => "choices-error-lines",
+                    ChoiceType::Text {
+                        format: TextFormat::MarcField,
+                        ..
+                    } => "choices-error-marc-field",
+                    ChoiceType::Text {
+                        format: TextFormat::TermPage,
+                        ..
+                    } => "choices-error-term-page",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

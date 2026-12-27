@@ -1012,3 +1012,74 @@ fn staff_edit_the_history_on_its_own_form() {
         404,
     );
 }
+
+#[test]
+fn a_copy_brings_the_first_one_but_for_what_the_library_leaves_empty() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    let page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(page.contains(&format!("href=\"{NEW}?copiar=1\"")), "{page}");
+    // Who only edits is offered no copy, and has no way to one.
+    let editor = sign_in(address, "editor");
+    let page = get(address, &editor, "/equipe/periodicos/assinaturas/1");
+    assert!(!page.contains("copiar=1"), "{page}");
+    assert_status(&get(address, &editor, &format!("{NEW}?copiar=1")), 403);
+    assert_status(&get(address, &session, &format!("{NEW}?copiar=99")), 404);
+
+    let copy = get(address, &session, &format!("{NEW}?copiar=1"));
+    assert_status(&copy, 200);
+    for shown in [
+        "Copy subscription",
+        "Revista Fictícia de Letras",
+        "value=\"050 R454\"",
+        "name=\"row_version\" value=\"0\"",
+        "name=\"copied_from\" value=\"1\"",
+        "name=\"value_x\" type=\"number\"",
+        "value=\"120\"",
+        "?copiar=1&#38;busca=\"",
+    ] {
+        assert!(copy.contains(shown), "{shown}: {copy}");
+    }
+    // Another title keeps the copy.
+    let pick = get(address, &session, &format!("{NEW}?copiar=1&busca="));
+    assert!(
+        pick.contains("name=\"copiar\" value=\"1\"") && pick.contains("Choose its title"),
+        "{pick}"
+    );
+    let other = get(
+        address,
+        &session,
+        &format!("{NEW}?copiar=1&instancia=2&busca="),
+    );
+    assert!(
+        other.contains("Boletim Imaginário") && other.contains("value=\"050 R454\""),
+        "{other}"
+    );
+
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE technical_settings SET copy_leaves_empty = 'instance,call_number,length'",
+            [],
+        )
+        .unwrap();
+    // The library leaves the title empty too, so it is asked first.
+    let pick = get(address, &session, &format!("{NEW}?copiar=1"));
+    assert!(pick.contains("Choose its title"), "{pick}");
+    let copy = get(address, &session, &format!("{NEW}?copiar=1&instancia=1"));
+    assert_status(&copy, 200);
+    assert!(
+        !copy.contains("050 R454") && !copy.contains("value=\"120\""),
+        "{copy}"
+    );
+
+    let token = csrf(&copy);
+    let mut typed = fields(&token, "1");
+    typed.push(("copied_from", "1"));
+    let saved = post(address, &session, NEW, &typed);
+    assert_eq!(location(&saved), "/equipe/periodicos/assinaturas/3");
+    let first = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(first.contains("050 R454"), "{first}");
+}

@@ -301,7 +301,8 @@ pub(super) async fn new(
     };
     let sent = match record {
         Some(id) => {
-            match crate::opac_suggestions::from_record(&state, Some(asker.id()), id).await {
+            let viewer = crate::opac_rules::Viewer::of(Some(asker.id()), &headers);
+            match crate::opac_suggestions::from_record(&state, viewer, id).await {
                 Ok(fields) => Sent::asking_for(fields),
                 Err(response) => return response,
             }
