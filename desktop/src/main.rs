@@ -16,9 +16,11 @@ mod clipboard;
 mod closing;
 mod commands;
 mod downloads;
+mod journal;
 mod layout;
 mod messages;
 mod navigation;
+mod offline;
 mod panel;
 mod sidecar;
 mod updates;
@@ -42,6 +44,7 @@ use clipboard::Clipboard;
 use downloads::Downloads;
 use layout::{Bounds, View};
 use messages::{Language, Messages};
+use offline::Desk;
 use panel::Panel;
 use sidecar::Server;
 use updates::Updates;
@@ -119,6 +122,8 @@ pub(crate) struct Shell {
     pub(crate) panel: Panel,
     pub(crate) messages: Messages,
     pub(crate) updates: Updates,
+    /// What the desk does while no server answers.
+    pub(crate) desk: Desk,
 }
 
 /// Every lock here guards plain data that a panicked holder leaves usable.
@@ -199,6 +204,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             panel: Panel::default(),
             messages,
             updates: Updates::default(),
+            desk: Desk::default(),
         })
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -215,7 +221,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::panel_start,
             commands::panel_write,
             commands::panel_resize,
-            commands::update_install
+            commands::update_install,
+            offline::journal_open,
+            offline::journal_record,
+            offline::journal_undo,
+            offline::journal_set_aside
         ])
         .setup(move |app| {
             open_window(app.handle())?;
