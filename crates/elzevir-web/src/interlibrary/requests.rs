@@ -9,6 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::interlibrary::batches::BatchId;
 use elzevir_app::interlibrary::partners::PartnerId;
 use elzevir_app::interlibrary::requests::{
     Act, Arrival, Arrived, AskMade, Asker, AskerSeen, CommentMade, Next, Place, QueueQuery,
@@ -39,7 +40,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// Who sees the requests: whoever handles them, too (item 26).
-const SEES: [Permission; 2] = [
+pub(super) const SEES: [Permission; 2] = [
     Permission::InterlibraryView,
     Permission::InterlibraryRequests,
 ];
@@ -107,7 +108,12 @@ pub(super) fn failed(error: &RequestError) -> Response {
 }
 
 /// What the last operation left for `page`.
-fn left(state: &AppState, headers: &HeaderMap, session: &ActiveSession, page: &str) -> Vec<Notice> {
+pub(super) fn left(
+    state: &AppState,
+    headers: &HeaderMap,
+    session: &ActiveSession,
+    page: &str,
+) -> Vec<Notice> {
     match after_post::take(state, headers, session, page) {
         Some(Kept::Notices(notices)) => notices,
         _ => Vec::new(),
@@ -137,7 +143,7 @@ pub(super) fn answered(page: &impl askama::Template, refused: bool) -> Response 
 }
 
 /// The branches the account works at, with `chosen`, or the one it is at, selected.
-async fn branches(
+pub(super) async fn branches(
     state: &AppState,
     session: &ActiveSession,
     chosen: Option<BranchId>,
@@ -161,6 +167,8 @@ pub(super) struct Asked {
     passo: String,
     q: String,
     unidade: String,
+    /// The batch whose requests are shown alone.
+    lote: String,
     pagina: Option<usize>,
 }
 
@@ -179,12 +187,21 @@ pub(super) async fn queue(
         .find(|next| words::tab(*next).0 == asked.passo);
     let typed: String = asked.q.trim().chars().take(200).collect();
     let branch = asked.unidade.parse().ok().map(BranchId);
+    let batch = asked.lote.parse().ok().map(BatchId);
+    let of_batch = match batch {
+        None => None,
+        Some(batch) => match super::batches::named(&state, &session, batch).await {
+            Ok(name) => Some((super::batches::address(batch), name)),
+            Err(response) => return *response,
+        },
+    };
     let page = asked.pagina.unwrap_or(1).max(1);
     let query = QueueQuery {
         asked_by: session.identity.id,
         next,
         words: typed.clone(),
         branch,
+        batch,
         offset: (page - 1).saturating_mul(REQUESTS_PAGE_SIZE),
     };
     let read = match with(&port, move |port| port.queue(&query)).await {
@@ -194,9 +211,10 @@ pub(super) async fn queue(
     let t = &state.inner.i18n;
     let place = branch.map_or_else(String::new, |branch| branch.0.to_string());
     let step = next.map_or("", |next| words::tab(next).0);
+    let lot = batch.map_or_else(String::new, |batch| batch.0.to_string());
     let at = |step: &str, page: usize| {
         let words = url_encode(&typed);
-        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&pagina={page}")
+        format!("{REQUESTS}?passo={step}&q={words}&unidade={place}&lote={lot}&pagina={page}")
     };
     let mut tabs = vec![IllTab {
         url: at("", 1),
@@ -223,6 +241,9 @@ pub(super) async fn queue(
         handles: super::handles_requests(&state, &session),
         tabs,
         step: step.to_owned(),
+        of_batch,
+        batch: lot.clone(),
+        batches: state.modules.request_batches().is_some(),
         filtered: !typed.is_empty() || branch.is_some(),
         branches: branches(&state, &session, branch, false).await,
         total: t.get_numbers("ill-total", &[("count", total)]),
@@ -298,6 +319,7 @@ fn marks(t: &I18n, row: &RequestRow) -> Vec<String> {
     let label = Some(row.label.name.clone()).filter(|name| !name.is_empty());
     [
         label,
+        (row.batch.as_ref()).map(|(_, name)| t.get_with("ill-mark-batch", "name", name)),
         portal.asked.then(|| t.get("ill-mark-portal")),
         (open && portal.over_limit).then(|| t.get("ill-mark-over-limit")),
         portal.given_up_on.map(|day| {
@@ -365,7 +387,7 @@ async fn form(
     (sent, why): (Sent, Option<String>),
 ) -> Response {
     let t = &state.inner.i18n;
-    let theirs = kept.map_or(sent.de == "parceira", |kept| {
+    let theirs = kept.map_or(sent.is_theirs(), |kept| {
         kept.row.direction == Direction::Theirs
     });
     let partners = if theirs && kept.is_none() {
@@ -404,7 +426,7 @@ async fn form(
     answered(&page, warns)
 }
 
-fn choices(partners: Vec<(PartnerId, String)>, chosen: &str) -> Vec<IllChoice> {
+pub(super) fn choices(partners: Vec<(PartnerId, String)>, chosen: &str) -> Vec<IllChoice> {
     partners
         .into_iter()
         .map(|(id, name)| IllChoice {
@@ -446,6 +468,8 @@ pub(super) struct Sent {
     termos: String,
     /// What was answered to them.
     resposta: String,
+    /// The works of a batch, one on each line.
+    obras: String,
     /// The terms the library asks to accept now; no form sends it.
     #[serde(skip)]
     asked: Option<Terms>,
@@ -475,6 +499,60 @@ impl Sent {
 
     pub(super) fn confirms(&self) -> bool {
         !self.confirmar.is_empty()
+    }
+
+    /// The form of several requests, asked for by whom `de` says.
+    pub(super) fn of_batch(de: String) -> Self {
+        Self {
+            de,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a partner asks.
+    pub(super) fn is_theirs(&self) -> bool {
+        self.de == "parceira"
+    }
+
+    pub(super) fn direction(&self) -> Direction {
+        if self.is_theirs() {
+            Direction::Theirs
+        } else {
+            Direction::Ours
+        }
+    }
+
+    pub(super) fn partner(&self) -> &str {
+        self.parceira.trim()
+    }
+
+    pub(super) fn card(&self) -> &str {
+        self.cartao.trim()
+    }
+
+    pub(super) fn works(&self) -> &str {
+        &self.obras
+    }
+
+    pub(super) fn take_works(&mut self) -> String {
+        std::mem::take(&mut self.obras)
+    }
+
+    /// Sending the form again goes past what the page warned of.
+    pub(super) fn confirms_now(&mut self) {
+        "1".clone_into(&mut self.confirmar);
+    }
+
+    pub(super) fn confirms_not(&mut self) {
+        self.confirmar.clear();
+    }
+
+    /// Until which day it is of use; `None` when what was typed is not a day.
+    pub(super) fn needed_by(&self) -> Option<Option<Date>> {
+        match self.ate.trim() {
+            "" => Some(None),
+            day => day.parse().ok().map(Some),
+        }
     }
 
     /// What was accepted, when it was.
@@ -566,12 +644,7 @@ impl Sent {
     /// What it says; `None` when the day is not one, which the field of a browser never
     /// sends.
     pub(super) fn details(&self) -> Option<RequestDetails> {
-        let day = self.ate.trim();
-        let needed_by = if day.is_empty() {
-            None
-        } else {
-            Some(day.parse().ok()?)
-        };
+        let needed_by = self.needed_by()?;
         Some(RequestDetails {
             work: WorkAsked {
                 title: self.titulo.clone(),
@@ -613,8 +686,9 @@ pub(super) async fn create(
         return form(&state, (&session, &port), None, (sent, Some(why))).await;
     };
     let (actor, kind, on) = (session.identity.id, sent.kind(), today(&state));
-    let partner =
-        (sent.de == "parceira").then(|| PartnerId(sent.parceira.trim().parse().unwrap_or(0)));
+    let partner = sent
+        .is_theirs()
+        .then(|| PartnerId(sent.partner().parse().unwrap_or(0)));
     let direction = partner.map_or(Direction::Ours, |_| Direction::Theirs);
     let (card, terms) = (sent.cartao.trim().to_owned(), sent.accepted());
     let done = with(&port, move |port| {
@@ -645,8 +719,8 @@ pub(super) async fn create(
                 // What was confirmed before stays so.
                 RequestRefusal::TermsToAccept(terms) => sent.asks_for(terms),
                 // Sending it again confirms this, and nothing else that comes up later.
-                RequestRefusal::OverLimit(_) => "1".clone_into(&mut sent.confirmar),
-                _ => sent.confirmar.clear(),
+                RequestRefusal::OverLimit(_) => sent.confirms_now(),
+                _ => sent.confirms_not(),
             }
             form(&state, (&session, &port), None, (sent, Some(why))).await
         }
@@ -882,6 +956,7 @@ async fn page(
         steps,
         partners,
         names: if handles { own_names(kept) } else { Vec::new() },
+        batches: if handles { batches(kept) } else { Vec::new() },
         handles,
         change: (handles && row.state.is_open()).then(|| format!("{}/alterar", address(row.id))),
         typed: typed.motivo,
@@ -907,6 +982,20 @@ fn own_names(kept: &Request) -> Vec<(String, bool)> {
     let gone = (!has.is_empty() && !kept.names.contains(has)).then_some(has);
     (kept.names.iter().chain(gone))
         .map(|name| (name.clone(), name == has))
+        .collect()
+}
+
+/// The batches, with the one the request is in, even when it is of a branch where the account
+/// does not work.
+fn batches(kept: &Request) -> Vec<IllChoice> {
+    let of = kept.row.batch.as_ref();
+    let elsewhere = of.filter(|(id, _)| kept.batches.iter().all(|(other, _)| other != id));
+    (kept.batches.iter().chain(elsewhere))
+        .map(|(id, name)| IllChoice {
+            id: id.0,
+            name: name.clone(),
+            selected: of.is_some_and(|(of, _)| of == id),
+        })
         .collect()
 }
 
@@ -1044,6 +1133,13 @@ fn facts(t: &I18n, session: &ActiveSession, kept: &Request, day: Date) -> Vec<Il
             .filter(|(_, value)| !value.is_empty())
             .map(|(label, value)| plain(label, value)),
     );
+    if let Some((batch, name)) = &row.batch {
+        let seen = kept.batches.iter().any(|(id, _)| id == batch);
+        facts.push(IllFact {
+            href: seen.then(|| super::batches::address(*batch)),
+            ..plain("ill-batch", name.clone())
+        });
+    }
     if let Some(book) = &kept.arrived {
         facts.extend(book_facts(t, book));
     }
@@ -1131,6 +1227,8 @@ pub(super) struct Done {
     pub(super) devolver: String,
     /// The library's own name for where it is.
     nome: String,
+    /// The batch it goes in; empty for none.
+    lote: String,
     /// What it costs, and what was paid.
     pub(super) custo: String,
     pub(super) pago: String,
@@ -1253,6 +1351,16 @@ pub(super) async fn act(
             row_version: done.versao,
             name: done.nome.clone(),
         }
+    } else if done.acao == "lote" {
+        // One that is no number is a batch that is not there.
+        let batch = |typed: &str| BatchId(typed.parse().unwrap_or(0));
+        RequestCommand::Place {
+            request,
+            row_version: done.versao,
+            batch: Some(done.lote.trim())
+                .filter(|typed| !typed.is_empty())
+                .map(batch),
+        }
     } else if let Some(act) = done.act() {
         RequestCommand::Act {
             request,
@@ -1338,6 +1446,9 @@ fn said(t: &I18n, done: &Done, row: &RequestRow) -> String {
     }
     if done.acao == "nome" {
         return t.get("ill-name-saved");
+    }
+    if done.acao == "lote" {
+        return t.get("ill-batch-placed");
     }
     let state = words::state(t, row.direction, (row.state, row.place));
     t.get_with("ill-done", "state", &state)

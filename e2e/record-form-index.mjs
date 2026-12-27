@@ -66,9 +66,12 @@ async function check(name, browser, base, language) {
   await page.fill("[name=password]", password);
   await page.press("[name=password]", "Enter");
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
-  await page.goto(`${base}/equipe/acervo`);
-  await page.locator('[data-action="new-family"]').press("Enter");
-  const form = page.locator("form.new-record");
+  // "New → New record", from another screen, opens the form in the catalog (item 21a).
+  await page.goto(`${base}/equipe/mapa`);
+  await page.locator(".bar-new summary").press("Enter");
+  await page.locator('.bar-new a[href="/equipe/acervo/nova"]').press("Enter");
+  await page.waitForURL(`${base}/equipe/acervo`);
+  const form = page.locator(".new-record-panel form.new-record");
   await form.waitFor();
   const box = form.locator(".form-find-box");
   const options = form.locator(".form-find-option");

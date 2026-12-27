@@ -4,6 +4,8 @@
 
 All 916 Koha system preferences and their destinations in Elzevir. Preferences with an `elzevir.toml` field are imported by `elzevir import-koha-prefs` ([koha-preferences.md](koha-preferences.md)). Otherwise, if the library value differs from the Koha default, it goes to `[koha_legacy]` for review.
 
+A **planned choice** names the card of the [roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit) that brings it. The stable version does not require any of those cards: until its card is done, the choice is deferred, and the card is the condition ([doc 06](../../architecture/06-sysprefs-triage.md#planned-choices-and-the-stable-version)).
+
 ## (hidden)
 
 | Preference | Koha default | In Elzevir |
@@ -181,7 +183,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `IntranetBiblioDefaultView` | `normal` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
 | `LabelMARCView` | `standard` | Interface: The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md). |
 | `MARCOrgCode` | `OSt` | Policy choice: `staff.catalog.organization_code` of data/elzevir/policy-choices.json (docs/specs/catalog/authority-export.md, item 4a), set under Administration > Policy > Catalog and search. It signs the authorities and the records made in Elzevir when they leave the system. Koha's own `OSt` comes as no code. The switch also reads the preference to number the library's authority records. |
-| `MARCOverlayRules` | `0` | Policy choice: Four choices of data/elzevir/policy-choices.json, in the group "Cataloging": the fields an import never changes, only fills in, adds to, or replaces and never empties (docs/specs/catalog/record-matching.md, items 18 to 25). With the preference on, the switch reads the rules Koha used for an import into them; off, they come empty. The rules of one person, one category or another way in stay in the report of what does not come. |
+| `MARCOverlayRules` | `0` | Library data: It puts a table of rules in force. Here they are four choices of data/elzevir/policy-choices.json, in the group "Cataloging": the fields an import never changes, only fills in, adds to, or replaces and never empties (docs/specs/catalog/record-matching.md, items 18 to 25). With the preference on, the switch reads the rules Koha used for an import into them; off, they come empty. The rules of one person, one category or another way in stay in the report of what does not come. |
 | `MarcFieldDocURL` | (empty) | Policy choice: `technical.cataloging.field_help_address` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/editing.md, item 70). |
 | `MarcFieldForCreatorId` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |
 | `MarcFieldForCreatorName` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |

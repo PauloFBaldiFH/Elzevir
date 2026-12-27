@@ -4,7 +4,7 @@
 //!
 //! Koha: `Koha::MarcOverlayRules::merge_records`, by groups of fields and not by tags.
 
-use elzevir_domain::overlay::{OTHER, OverlayRules, group_of};
+use elzevir_domain::overlay::{OTHER, Overlay, OverlayRules, group_of};
 use elzevir_domain::statement::Description;
 
 use crate::catalog::{NewContribution, NewIdentifier, NewInstance, NewRecord, NewSubject};
@@ -119,6 +119,9 @@ fn contributions(
                 && sort_key(&there.heading) == sort_key(&new.heading)
         },
     );
+    if rules.of("contribution") != Overlay::Join {
+        return joined;
+    }
     let mut primary = false;
     for contribution in &mut joined {
         contribution.primary &= !primary;
