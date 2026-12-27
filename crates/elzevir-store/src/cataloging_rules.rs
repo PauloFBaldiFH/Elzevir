@@ -4,7 +4,8 @@
 //! alone, and headings of authorities the catalog already has.
 
 use elzevir_app::catalog::{
-    AuthorityLink, CatalogRefusal, NewContribution, NewHeading, NewRecord, NewSubject, WorkChange,
+    AuthorityLink, CatalogCommand, CatalogRefusal, NewContribution, NewHeading, NewRecord,
+    NewSubject, RecordItems, WorkChange,
 };
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::items::{ItemColumn, ItemRow, RowProblem, RowRefusal};
@@ -37,26 +38,6 @@ fn numbered(
             row.get(0).map(ItemId)
         })
         .optional()
-}
-
-/// than one (item 35).
-pub(crate) fn copies_number(
-    connection: &Connection,
-    number: Option<&str>,
-    copies: u16,
-) -> rusqlite::Result<Option<(ItemColumn, RowProblem)>> {
-    let Some(number) = number else {
-        return Ok(None);
-    };
-    if !unique_inventory_numbers(connection)? {
-        return Ok(None);
-    }
-    let problem = if copies > 1 {
-        Some(RowProblem::InventoryNumberShared)
-    } else {
-        numbered(connection, number, None)?.map(|_| RowProblem::InventoryNumberTaken)
-    };
-    Ok(problem.map(|problem| (ItemColumn::InventoryNumber, problem)))
 }
 
 /// The rows of the grid whose number another Item has, or another row takes (item 35): only
@@ -163,6 +144,26 @@ fn only_existing_headings(tx: &WriteTx<'_>) -> Result<bool, StoreError> {
         Standing::Active(granted) => !granted.contains(&Permission::CatalogPolicy),
         Standing::NoAccount | Standing::Disabled => true,
     })
+}
+
+/// Checks what `command` catalogs whole; what is changed is checked where it is changed. A
+/// record of Biblivre comes of an import, which asks nothing of its headings.
+pub(crate) fn check_command(
+    tx: &WriteTx<'_>,
+    command: &CatalogCommand,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    match command {
+        CatalogCommand::AddRecord(record)
+            if matches!(record.items, RecordItems::Biblivre { .. }) =>
+        {
+            Ok(())
+        }
+        CatalogCommand::AddRecord(record) | CatalogCommand::AddWork(record) => {
+            check_record(tx, None, record)
+        }
+        CatalogCommand::AddPart(part) => check_record(tx, None, &part.record),
+        _ => Ok(()),
+    }
 }
 
 /// Refuses the headings of `record` that no authority has (item 37). A record read from a
