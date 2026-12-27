@@ -168,6 +168,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                        FROM branches
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
                     loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
+                    results_show,
                     self_registration_unique_email, registration_mail,
                     registration_mail_address
                FROM opac_account_settings WHERE id = 1",
@@ -206,9 +207,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     loan_terms_answers: text(row, 54)?,
                     copy_terms: text(row, 55)?,
                     copy_terms_answers: text(row, 56)?,
-                    self_registration_unique_email: flag(row, 57)?,
-                    registration_mail: named(row, 58, RegistrationMail::from_name)?,
-                    registration_mail_address: text(row, 59)?,
+                    self_registration_unique_email: flag(row, 58)?,
+                    registration_mail: named(row, 59, RegistrationMail::from_name)?,
+                    registration_mail_address: text(row, 60)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -231,6 +232,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     branch_pages: flag(row, 50)?,
                     news_of_any_branch: flag(row, 51)?,
                     branches_to_show: row.get(52)?,
+                    results_show: named(row, 57, ItemPlace::from_name)?,
                 })
             },
         )
@@ -443,6 +445,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_by,
                     pull_shuffled, pull_skips_closed,
                     late_after_days, overdue_notice_of,
+                    send_when_cancelled,
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
                     copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin
@@ -643,13 +646,14 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_skips_closed: flag(row, 170)?,
                     transfer_late_after_days: whole(row, 171)?,
                     overdue_notice_of: named(row, 172, OverdueNoticeOf::from_koha)?,
-                    allow_renewal_limit_override: flag(row, 173)?,
-                    allow_renewal_debt_override: flag(row, 174)?,
-                    allow_renewal_on_hold_override: flag(row, 175)?,
-                    renewal_exception_passes_rest: flag(row, 176)?,
-                    copy_to_guarantors: flag(row, 177)?,
-                    tell_waiting_holds_at_checkin: flag(row, 178)?,
-                    tell_debt_at_checkin: flag(row, 179)?,
+                    send_when_cancelled: flag(row, 173)?,
+                    allow_renewal_limit_override: flag(row, 174)?,
+                    allow_renewal_debt_override: flag(row, 175)?,
+                    allow_renewal_on_hold_override: flag(row, 176)?,
+                    renewal_exception_passes_rest: flag(row, 177)?,
+                    copy_to_guarantors: flag(row, 178)?,
+                    tell_waiting_holds_at_checkin: flag(row, 179)?,
+                    tell_debt_at_checkin: flag(row, 180)?,
                 })
             },
         )

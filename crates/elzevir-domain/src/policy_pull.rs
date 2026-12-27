@@ -25,6 +25,13 @@ impl CirculationPolicy {
         self.pull_skips_closed
     }
 
+    /// Whether an Item whose waiting hold is cancelled on the list starts its transfer at
+    /// once (Koha: `TransferWhenCancelAllWaitingHolds`, no; holds.md, item 35).
+    #[must_use]
+    pub const fn send_when_cancelled(&self) -> Resolved<bool> {
+        self.send_when_cancelled
+    }
+
     /// How many days a transfer travels before it counts as late (Koha:
     /// `TransfersMaxDaysWarning`, 3).
     #[must_use]

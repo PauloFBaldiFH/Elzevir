@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleBook as _};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::koha_migration::{KohaPlan, LetterLeftOut};
+use elzevir_app::koha_migration::{BranchLetter, KohaPlan, LetterLeftOut};
 use elzevir_domain::language::Language;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use elzevir_store::ElzevirStore;
@@ -22,6 +22,9 @@ pub(crate) struct LettersDone {
     /// The notices whose text in another language came, and those that had one already
     /// (docs/specs/opac/language.md, item 27).
     pub(crate) translated: (usize, usize),
+    /// The texts of one branch that came, and those of a notice that had one already
+    /// (docs/specs/circulation/notices.md, item 58).
+    pub(crate) of_branches: (usize, usize),
     /// The letters left out, by why.
     pub(crate) left: Vec<(u64, String, String, LetterLeftOut)>,
 }
@@ -41,11 +44,14 @@ pub(crate) fn migrate(
         .into_iter()
         .partition(|(_, _, language, _)| *language == library);
     let translated = translations(store, planned.translations)?;
+    let (of_branches, unknown) = of_branches(store, planned.of_branches, library)?;
     let mut left = planned.left;
-    left.extend(own.into_iter().filter_map(|(id, ..)| {
+    let own = own
+        .into_iter()
+        .map(|(id, ..)| (id, LetterLeftOut::Language));
+    left.extend(own.chain(unknown).filter_map(|(id, why)| {
         let letter = plan.letters.iter().find(|letter| letter.id == id)?;
-        let (module, code) = (letter.module.clone(), letter.code.clone());
-        Some((id, module, code, LetterLeftOut::Language))
+        Some((id, letter.module.clone(), letter.code.clone(), why))
     }));
     let texts = planned
         .texts
@@ -67,6 +73,7 @@ pub(crate) fn migrate(
         set,
         kept,
         translated,
+        of_branches,
         left,
     })
 }
@@ -107,10 +114,66 @@ fn translations(
     Ok((came, kept))
 }
 
+/// What the branches' letters gave: how many came and how many had a text already, and the
+/// letters left out with why.
+type OfBranches = ((usize, usize), Vec<(u64, LetterLeftOut)>);
+
+/// Writes the texts of each branch that has none yet. One in the `library`'s own language
+/// has no place, as the library's: its text is the one of every language.
+fn of_branches(
+    store: &ElzevirStore,
+    planned: Vec<BranchLetter>,
+    library: Language,
+) -> Result<OfBranches, String> {
+    let (mut came, mut kept) = (0, 0);
+    let mut left = Vec::new();
+    if planned.is_empty() {
+        return Ok(((0, 0), left));
+    }
+    let branches = store.koha_branch_codes().map_err(|e| e.to_string())?;
+    let written = store
+        .notice_rules()
+        .map_err(|e| e.to_string())?
+        .branch_texts;
+    for letter in planned {
+        let Some(&branch) = branches.get(&letter.branch) else {
+            left.push((letter.id, LetterLeftOut::UnknownBranch));
+            continue;
+        };
+        if letter.language == Some(library) {
+            left.push((letter.id, LetterLeftOut::Language));
+            continue;
+        }
+        let asked = (branch, letter.language, letter.kind);
+        if written
+            .iter()
+            .any(|(known, spoken, kind, _)| (*known, *spoken, *kind) == asked)
+        {
+            kept += 1;
+            continue;
+        }
+        store
+            .submit(WriteCommand::Circulation(
+                CirculationCommand::SetNoticeText {
+                    kind: letter.kind,
+                    branch: Some(branch),
+                    language: letter.language,
+                    text: Some(letter.text),
+                },
+            ))
+            .map_err(|e| e.to_string())?
+            .wait()
+            .map_err(|e| e.to_string())?;
+        came += 1;
+    }
+    Ok(((came, kept), left))
+}
+
 /// Why a letter was left out, naming the placeholder Koha wrote.
 pub(crate) fn leftover(why: &LetterLeftOut) -> String {
     match why {
-        LetterLeftOut::Branch => "it is for one branch".to_owned(),
+        LetterLeftOut::Branch => "it is for one branch and goes to a vendor".to_owned(),
+        LetterLeftOut::UnknownBranch => "its branch is not in the Elzevir".to_owned(),
         LetterLeftOut::Transport => "it is not for e-mail".to_owned(),
         LetterLeftOut::Language => "it is for one language".to_owned(),
         LetterLeftOut::NoNotice => "Elzevir has no notice for it".to_owned(),
@@ -134,6 +197,15 @@ pub(crate) fn report(done: &LettersDone) -> String {
             text,
             "notice texts in other languages: {came} brought from Koha's letters, {kept} \
              with the library's text already"
+        )
+        .unwrap_or_default();
+    }
+    if done.of_branches != (0, 0) {
+        let (came, kept) = done.of_branches;
+        writeln!(
+            text,
+            "notice texts of one branch: {came} brought from Koha's letters, {kept} with a \
+             text already"
         )
         .unwrap_or_default();
     }
@@ -161,6 +233,7 @@ mod tests {
             set: vec![NoticeTextKind::Order],
             kept: vec![NoticeTextKind::OrderClaim],
             translated: (2, 1),
+            of_branches: (3, 0),
             left: vec![
                 (
                     7,
@@ -180,6 +253,7 @@ mod tests {
         assert!(text.starts_with(
             "notice texts: 1 brought from Koha's letters, 1 with the library's text already\n"
         ));
+        assert!(text.contains("notice texts of one branch: 3 brought"));
         assert!(text.contains(&format!(
             "notice {} keeps the library's text\n",
             NoticeTextKind::OrderClaim.as_str()

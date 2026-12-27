@@ -4,6 +4,7 @@
 mod arrivals;
 mod asks;
 mod costs;
+pub(crate) mod koha;
 mod notices;
 mod own;
 mod partners;

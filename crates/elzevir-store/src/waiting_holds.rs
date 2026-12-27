@@ -18,13 +18,14 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
 use crate::holds::{date, end_hold, fix_priority};
 use crate::notices::first_run_today;
-use crate::returns::{find_item, hold_answered, open_transfer};
+use crate::returns::{Item, find_item, hold_answered, item_with_id, open_transfer};
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -192,7 +193,11 @@ fn waiting(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<Wai
 ///
 /// Koha: `circ/waitingreserves.pl` (cancel) and `reserve/modrequest.pl` (`ModReserve`
 /// with `expirationdate`); notifying again has no Koha counterpart.
-pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Applied {
+pub(crate) fn act(
+    connection: &Connection,
+    change: &WaitingHoldsChange,
+    policy: &CirculationPolicy,
+) -> Applied {
     if change.holds.len() > MOST_HOLDS_AT_ONCE {
         return Err(refused(HoldRefused::TooManyAtOnce {
             most: MOST_HOLDS_AT_ONCE,
@@ -239,7 +244,16 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
         }
         .map_err(storage)?;
         match outcome {
-            Ok(()) => acted.done.push((hold, found.patron)),
+            Ok(()) => {
+                acted.done.push((hold, found.patron));
+                if let (WaitingAction::Cancel(_), Some(item)) = (change.action, found.item)
+                    && policy.send_when_cancelled().value
+                    && let CollectedDestination::Transfer { .. } =
+                        left_the_shelf(connection, item, (&change.at, policy)).map_err(storage)?
+                {
+                    acted.sent.push(hold);
+                }
+            }
             Err(refusal) => acted.refused.push((hold, refusal)),
         }
     }
@@ -288,28 +302,7 @@ pub(crate) fn collect(
     let at = request.at.to_string();
     end_hold(connection, hold.0, &at, ("CANCELLED", None)).map_err(storage)?;
     fix_priority(connection, found.instance).map_err(storage)?;
-    let rules = read_rules(connection).map_err(storage)?;
-    let there = (item.holding, request.at.date(), policy);
-    let next = hold_answered(connection, &rules, &item, there).map_err(storage)?;
-    let destination = CollectedDestination::of(
-        next.map(|next| next.pickup),
-        item.holding,
-        item.home,
-        item.lost != 0,
-    );
-    if let CollectedDestination::Transfer { to } = destination
-        && open_transfer(connection, item.id)
-            .map_err(storage)?
-            .is_none()
-    {
-        connection
-            .execute(
-                "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
-                 VALUES (?1, ?2, ?3, 'CancelReserve', ?4)",
-                params![item.id, item.holding.0, to.0, at],
-            )
-            .map_err(storage)?;
-    }
+    let destination = send_on(connection, &item, (&request.at, policy)).map_err(storage)?;
     Ok(WriteOutput::Circulation(
         CirculationOutput::WaitingHoldCollected(WaitingHoldCollected {
             hold,
@@ -319,11 +312,51 @@ pub(crate) fn collect(
     ))
 }
 
+/// [`send_on`] for the Item `id`, whose waiting hold was just cancelled.
+fn left_the_shelf(
+    connection: &Connection,
+    id: i64,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<CollectedDestination> {
+    let item = item_with_id(connection, id, at.date())?;
+    send_on(connection, &item, (at, policy))
+}
+
+/// Where an Item goes once its waiting hold is cancelled; the transfer home starts here when
+/// no other hold can take it.
+///
+/// Koha: `circ/waitingreserves.pl`, `cancel`.
+fn send_on(
+    connection: &Connection,
+    item: &Item,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<CollectedDestination> {
+    let rules = read_rules(connection)?;
+    let there = (item.holding, at.date(), policy);
+    let next = hold_answered(connection, &rules, item, there)?;
+    let destination = CollectedDestination::of(
+        next.map(|next| next.pickup),
+        item.holding,
+        item.home,
+        item.lost != 0,
+    );
+    if let CollectedDestination::Transfer { to } = destination
+        && open_transfer(connection, item.id)?.is_none()
+    {
+        connection.execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             VALUES (?1, ?2, ?3, 'CancelReserve', ?4)",
+            params![item.id, item.holding.0, to.0, at.to_string()],
+        )?;
+    }
+    Ok(destination)
+}
+
 /// Queues the "hold waiting" notice again, with the hold's last day as it is now.
 fn notify_again(
     connection: &Connection,
     found: &Waiting,
-    at: &jiff::Zoned,
+    at: &Zoned,
 ) -> rusqlite::Result<Result<(), WaitingRefusal>> {
     let (Some(item), Some(last_day)) = (found.item, found.last_day.as_deref()) else {
         // A hold brought from Koha without its Item or last day has nothing to tell.

@@ -499,10 +499,10 @@ fn lines(tools: &Toolbox<'_>, hits: &[SearchHit]) -> Result<Vec<RecordLine>, Sto
         // The staff's assistant counts the Items hidden from the public too.
         .item_statuses(&instances, OpacSight::Exempt)
         .map_err(|_| Stopped::Unavailable)?;
-    for (instance, state) in states {
-        let (items, available) = counts.entry(instance.0).or_default();
+    for copy in states {
+        let (items, available) = counts.entry(copy.instance.0).or_default();
         *items += 1;
-        *available += usize::from(state.is_available());
+        *available += usize::from(copy.state.is_available());
     }
     Ok(hits
         .iter()

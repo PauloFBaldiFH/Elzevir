@@ -310,9 +310,12 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
     let mut statuses = store
         .item_statuses(&[first, second], OpacSight::Public)
         .unwrap();
-    statuses.sort_by_key(|(_, state)| state.status.lost);
+    statuses.sort_by_key(|copy| copy.state.status.lost);
     assert_eq!(
-        statuses,
+        statuses
+            .iter()
+            .map(|copy| (copy.instance, copy.state))
+            .collect::<Vec<_>>(),
         [
             (first, ItemState::default()),
             (
