@@ -23,6 +23,8 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUSTFLAGS: "-D warnings"
+  # Why: see ci.yml.
+  RUST_PROFILE_DIGEST: "0028bdc9"
 
 jobs:
   ci:
