@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::koha_verify::{FundFigures, elzevir_fund_figures};
 use elzevir_domain::acquisitions::totals::{FundValues, PriceRounding};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -162,13 +163,8 @@ fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
         );
     }
 
-    // The funds as the budget's page sums them, with the settings the switch wrote: with
+    // The funds as the budget's page sums them, with the choices the switch brought: with
     // tax (Koha's default) and to the cent.
-    let settings = std::fs::read_to_string(Path::new(&data).join("elzevir.toml")).unwrap();
-    assert!(
-        settings.contains("[acquisitions]\nprice_rounding = \"nearest_cent\""),
-        "{settings}"
-    );
     let store = ElzevirStore::open(
         &Path::new(&data).join("elzevir.db"),
         &StoreConfig::default(),
@@ -176,10 +172,14 @@ fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
     )
     .unwrap();
     let found = store.koha_footprint().unwrap();
-    let values = FundValues {
-        include_tax: true,
-        rounding: PriceRounding::NearestCent,
-    };
+    let values = store.policies_in_force().unwrap().technical.fund_values();
+    assert_eq!(
+        values,
+        FundValues {
+            include_tax: true,
+            rounding: PriceRounding::NearestCent,
+        }
+    );
     let koha = koha_figures();
     assert_eq!(koha.len(), 4, "one line per fund");
     assert_eq!(elzevir_fund_figures(&found.fund_costs, values), koha);

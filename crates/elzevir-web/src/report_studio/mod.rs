@@ -895,7 +895,7 @@ async fn preview(
     let comparison = guided::comparison(&query, input);
     let source = query.download_source();
     let value = input.value;
-    let values = state.inner.config.fund_values;
+    let values = state.technical().fund_values();
     let operator = account.id;
     let preview = tokio::task::spawn_blocking(move || {
         let _slot = slot;

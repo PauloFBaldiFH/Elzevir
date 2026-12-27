@@ -1742,6 +1742,11 @@ const MIGRATIONS: &[&str] = &[
     // 455: what patrons ask of other libraries on the OPAC (circulation/interlibrary-loan.md,
     // section 6): columns added by `circulation_columns::add_portal_request_columns`.
     "",
+    // 456: the library's choices about the technical services (policy-choices.md, item 129).
+    include_str!("technical_settings.sql"),
+    // 457: which branch stands for an Item in the OPAC and in the searches; the columns and a
+    // trigger are added by `circulation_columns::add_item_place_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1900,6 +1905,8 @@ const RENEWAL_BRANCH_VERSION: i64 = 423;
 const LATE_TRANSFER_VERSION: i64 = 445;
 /// The migration of the branch an overdue notice is of (R-05).
 const NOTICE_BRANCH_VERSION: i64 = 454;
+/// The migration of the branch that stands for an Item (R-05).
+const ITEM_PLACE_VERSION: i64 = 457;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2612,6 +2619,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
+        ITEM_PLACE_VERSION => {
+            crate::circulation_columns::add_item_place_columns(connection)?;
+        }
         NOTICE_BRANCH_VERSION => {
             crate::circulation_columns::add_notice_branch_columns(connection)?;
         }

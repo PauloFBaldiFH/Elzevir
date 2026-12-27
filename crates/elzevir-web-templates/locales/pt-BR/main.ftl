@@ -1794,6 +1794,32 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
 }
 choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
+choice-group-acquisitions = Aquisição
+choice-create-items = Quando os exemplares de um pedido são criados?
+choice-create-items-search = aquisição, compra, pedido, cesta, exemplar, criar, receber, catalogar, AcqCreateItem
+choice-create-items-ordering = Ao pedir, quando a linha é salva
+choice-create-items-receiving = Ao receber
+choice-create-items-cataloguing = Ao catalogar
+choice-fund-values-include-tax = As verbas somam os preços com imposto?
+choice-fund-values-include-tax-search = aquisição, compra, verba, orçamento, preço, imposto, CalculateFundValuesIncludingTax
+choice-price-rounding = Como os preços unitários são arredondados antes de multiplicar pela quantidade?
+choice-price-rounding-search = aquisição, compra, preço, arredondar, centavo, imposto, OrderPriceRounding
+choice-price-rounding-exact = Não são arredondados
+choice-price-rounding-nearest_cent = Para o centavo mais próximo
+choice-orders-from = De que endereço saem os pedidos enviados aos fornecedores? Vazio é o da própria biblioteca.
+choice-orders-from-search = aquisição, compra, pedido, fornecedor, e-mail, remetente, AcquisitionsDefaultEmailAddress
+choice-orders-reply-to = A que endereço os fornecedores respondem os pedidos? Vazio é o da própria biblioteca.
+choice-orders-reply-to-search = aquisição, compra, pedido, fornecedor, e-mail, resposta, AcquisitionsDefaultReplyTo
+choice-preview-baskets = { $baskets ->
+    [0] Nenhuma cesta aberta deixa isso para a biblioteca.
+    [one] 1 cesta aberta deixa isso para a biblioteca: os próximos exemplares dela seriam criados no novo momento.
+   *[other] { $baskets } cestas abertas deixam isso para a biblioteca: os próximos exemplares delas seriam criados no novo momento.
+}
+choice-preview-funds = { $funds ->
+    [0] Nenhum orçamento em uso tem verbas.
+    [one] 1 verba dos orçamentos em uso mostraria outras somas. Nenhum pedido ou nota fiscal muda.
+   *[other] { $funds } verbas dos orçamentos em uso mostrariam outras somas. Nenhum pedido ou nota fiscal muda.
+}
 choice-group-purchase-suggestions = Sugestões de compra
 choice-group-interlibrary = Livros de outras bibliotecas
 choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?
@@ -1844,6 +1870,16 @@ choice-public-catalog = Qualquer pessoa pode ver o catálogo, sem entrar com uma
 choice-public-catalog-search = opac, portal, catálogo, público, privado, fechado, restrito, entrar, escola, empresa, api, sru, z39.50, oai-pmh, OpacPublic, RESTPublicAPI, RESTPublicAnonymousRequests
 choice-patron-accounts = Os leitores têm uma conta no OPAC?
 choice-patron-accounts-search = opac, portal, conta, entrar, senha, leitor, pela internet, opacuserlogin
+choice-copies-show = Qual unidade o catálogo público mostra em cada exemplar de um título?
+choice-copies-show-search = rede, unidade, filial, biblioteca, exemplar, onde, local, catálogo público, OpacLocationBranchToDisplay
+choice-copies-show-holding = Aquela onde ele está agora, ou que o emprestou
+choice-copies-show-home = Aquela a que ele pertence
+choice-copies-show-both = Aquela onde ele está agora e, se for outra, a que ele pertence
+choice-branch-facets = Quais unidades filtram uma busca, no catálogo público e no da equipe?
+choice-branch-facets-search = rede, unidade, filial, biblioteca, filtro, faceta, busca, DisplayLibraryFacets
+choice-branch-facets-holding = Aquelas onde os exemplares estão agora
+choice-branch-facets-home = Aquelas a que os exemplares pertencem
+choice-branch-facets-both = As duas, em duas listas
 choice-group-staff-access = Equipe e acesso
 choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
 choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
@@ -6444,6 +6480,7 @@ hold-error-set-aside = O exemplar já está separado para o leitor; agora só o 
 hold-error-not-set-aside = A reserva está na fila, e não aguardando retirada, então pode ser cancelada na hora.
 item-status-on-loan = Emprestado, devolução em { $date }
 item-status-in-transit = Em trânsito
+opac-copy-branches = { $now } (é de { $home })
 item-status-on-hold = Reservado para um leitor
 
 ## Avisos de atraso por e-mail (docs/specs/circulacao/avisos.md)
@@ -11065,6 +11102,7 @@ batch-items-cancel = Cancelar
 batch-items-apply = Aplicar
 batch-items-failed = Os exemplares não foram alterados:
 facet-branch = Unidade
+facet-branch-now = Onde está agora
 facet-content = Conteúdo
 facet-carrier = Suporte
 facet-genre = Forma e gênero

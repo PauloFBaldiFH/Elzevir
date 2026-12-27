@@ -44,6 +44,8 @@ pub enum ChoiceDomain {
     Opac,
     /// The staff accounts: the row `staff_settings`.
     Staff,
+    /// The technical services, such as acquisitions: the row `technical_settings`.
+    Technical,
 }
 
 /// The type of a choice's value, with the value Koha installs.

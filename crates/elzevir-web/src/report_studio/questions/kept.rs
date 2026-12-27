@@ -145,7 +145,7 @@ impl Opened {
         let reader = Arc::clone(&self.running.reader);
         let operator = self.running.operator;
         let today = crate::patrons::today(state);
-        let funds = state.inner.config.fund_values;
+        let funds = state.technical().fund_values();
         let mut keep = Keep {
             report_id: id,
             revision: self.revision,

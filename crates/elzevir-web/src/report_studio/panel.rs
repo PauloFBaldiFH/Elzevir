@@ -292,7 +292,7 @@ fn read(
                         report,
                         answers: &[],
                         today,
-                        funds: state.inner.config.fund_values,
+                        funds: state.technical().fund_values(),
                     };
                     let (skip, most) = (0, 1);
                     match reader.run_report(operator, Asked { filled, skip, most }) {

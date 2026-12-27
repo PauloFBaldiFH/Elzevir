@@ -1793,6 +1793,8 @@ pub struct ItemView {
     pub inventory_number: Option<String>,
     /// Home branch.
     pub home_branch: BranchId,
+    /// The branch it is at now, or was lent from.
+    pub holding_branch: BranchId,
     /// Circulation policy.
     pub policy: PolicyId,
     /// Call number.

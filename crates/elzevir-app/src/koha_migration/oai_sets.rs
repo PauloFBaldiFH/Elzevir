@@ -138,6 +138,7 @@ fn places(
     let (tag, code) = &rule.field;
     let (facet, codes) = match (tag.as_str(), code.as_str()) {
         ("952", "a") => (Facet::Branch, &places.branches),
+        ("952", "b") => (Facet::BranchNow, &places.branches),
         ("952", "c") => (Facet::Location, &places.locations),
         ("952", "8") => (Facet::Collection, &places.collections),
         _ => return Err(OaiSetLeftover::Field),

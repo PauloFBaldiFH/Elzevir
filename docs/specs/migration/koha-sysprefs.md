@@ -44,16 +44,16 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
-| `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
+| `AcqCreateItem` | `ordering` | Policy choice: When the Items of a basket that names no moment are created (orders.md, item 3). |
 | `AcqEnableFiles` | `0` | Interface: Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | **`[acquisitions] received_item_status`**. See docs/specs/acquisitions/receiving.md, item 16. |
 | `AcqViewBaskets` | `user` | Interface: The permissions `orders` and `all_orders` and the list of users of each basket decide who sees it (orders.md, item 4), person by person instead of one value for everyone. The reach by branch comes with `R-02`. |
 | `AcqWarnOnDuplicateInvoice` | `0` | Fixed behavior: Always on: a number the vendor already used shows those invoices and asks to confirm (receiving.md, item 3). The staff member may go on, so no library loses anything by being warned. |
-| `AcquisitionsDefaultEmailAddress` | (empty) | **`[acquisitions] orders_from`**. See docs/specs/acquisitions/orders.md, item 8. |
-| `AcquisitionsDefaultReplyTo` | (empty) | **`[acquisitions] orders_reply_to`**. See docs/specs/acquisitions/orders.md, item 8. |
+| `AcquisitionsDefaultEmailAddress` | (empty) | Policy choice: The sender of the orders to vendors (orders.md, item 8). A text that is no address is not brought, and the report shows it. |
+| `AcquisitionsDefaultReplyTo` | (empty) | Policy choice: Where vendors answer orders (orders.md, item 8). A text that is no address is not brought, and the report shows it. |
 | `BasketConfirmations` | `1` | Fixed behavior: No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it. |
-| `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
+| `CalculateFundValuesIncludingTax` | `1` | Policy choice: Whether funds sum prices with tax (budgets.md, item 19). |
 | `CancelOrdersInClosedBaskets` | `0` | Fixed behavior: Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent. |
 | `ClaimsBccCopy` | `0` | Deferred: A staff account has no e-mail address, so there is nobody to send the copy to (late-issues.md, item 21). The claim itself is kept with its text. Resumes when staff accounts have an e-mail address. |
 | `CurrencyFormat` | `US` | Interface: The form of the amounts is chosen on the page Appearance, or follows the language (written-forms.md). The switch brings it unless it is Koha's default (language.md, item 24). |
@@ -67,7 +67,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcItemFieldsToOrder` | (empty) | **`[acquisitions.marc_order.items]`**. See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept. |
 | `MarcOrderingAutomation` | `0` | Planned choice (`W7-08`): A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md). |
 | `OrderPdfFormat` | `pdfformat::layout3pages` | Planned choice (`W4-18`): Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group "Printing and identification". |
-| `OrderPriceRounding` | (empty) | **`[acquisitions] price_rounding`**. See docs/specs/acquisitions/budgets.md, item 19. |
+| `OrderPriceRounding` | (empty) | Policy choice: How unit prices are rounded (budgets.md, item 19). |
 | `PurgeSuggestionsOlderThan` | (empty) | **`[suggestions] keep_days`**, not filled by the import. Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28). |
 | `TaxRates` | `0` | Interface: Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain. |
 | `UniqueItemFields` | `barcode` | Planned choice (`W3-15`): The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines. |
@@ -707,8 +707,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacHoldNotes` | `0` | Policy choice: `circulation.holds.patron_notes` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 7a), set under Administration. |
 | `OpacKohaUrl` | `1` | Interface: The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide. |
 | `OpacLangSelectorMode` | `both` | Interface: Where visitors change the language is chosen on the page Appearance: in the bar, at the foot or both (language.md, item 15). The switch brings it with the languages (item 23). |
-| `OpacLocationBranchToDisplay` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
-| `OpacLocationOnDetail` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
+| `OpacLocationBranchToDisplay` | `holding` | Policy choice: `opac.portal.copies_show` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 1), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `OpacLocationOnDetail` | `holding` | Interface: The shelving location is a part of its own in the line of a copy, after the branch or branches the library chose to show (docs/specs/opac/branches.md, item 1). |
 | `OpacMaintenance` | `0` | Policy choice: `opac.portal.maintenance` of data/elzevir/policy-choices.json (docs/specs/opac/maintenance.md), set under Administration > Policy choices. The switch does not bring an OPAC that Koha kept closed; it brings the text of OpacMaintenanceNotice. |
 | `OpacMaxItemsToDisplay` | `50` | Fixed behavior: The copies of the edition are all on its page. A list that stops at a number would hide the copy that is on the shelf. |
 | `OpacMetaDescription` | (empty) | Interface: The library describes itself to search engines on the page Appearance (docs/specs/opac/found-by-search-engines.md, items 10 to 12). The switch brings it, up to 300 characters (item 19). |
@@ -870,7 +870,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AuthorLinkSortOrder` | `asc` | Interface: The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10). |
 | `BiblioItemtypeInfo` | `0` | Platform: Item types of Koha do not exist here. Results show the content and the carrier of the edition (search-and-record.md). |
 | `BrowseResultSelection` | `0` | Planned choice (`W2-10`): The way back to the results keeps the search and the place. Going to the next result from the record comes with the navigation that follows the work. |
-| `DisplayLibraryFacets` | `holding` | Planned choice (`R-05`): The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection. |
+| `DisplayLibraryFacets` | `holding` | Policy choice: `opac.portal.branch_facets` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ElasticsearchBoostFieldMatch` | `0` | Platform: It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings. |
 | `ElasticsearchBoostFieldMatchAmount` | `0` | Platform: It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings. |
 | `ElasticsearchCrossFields` | `1` | Platform: It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings. |

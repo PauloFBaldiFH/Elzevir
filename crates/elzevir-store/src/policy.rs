@@ -7,6 +7,8 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
+use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::BranchId;
@@ -32,7 +34,7 @@ use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
+use elzevir_domain::opac_policy::{ItemPlace, LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::organization_code::OrganizationCode;
 use elzevir_domain::part_order::PartOrder;
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -55,6 +57,7 @@ use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
+use elzevir_domain::technical_policy::TechnicalRow;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -152,7 +155,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     suggestion_format, suggestion_reason, suggestion_note, suggestion_branch,
                     max_open_suggestions, max_total_suggestions, suggestion_period_days,
                     public_reading_lists, reading_list_instructors,
-                    approved_at_once, over_limit_waits
+                    approved_at_once, over_limit_waits,
+                    copies_show, branch_facets
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -198,6 +202,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     max_open_suggestions: row.get(37)?,
                     max_total_suggestions: row.get(38)?,
                     suggestion_period_days: row.get(39)?,
+                    copies_show: named(row, 44, ItemPlace::from_name)?,
+                    branch_facets: named(row, 45, ItemPlace::from_name)?,
                 })
             },
         )
@@ -210,6 +216,30 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
 pub(crate) fn organization_code(connection: &Connection) -> rusqlite::Result<OrganizationCode> {
     let row = staff_row(connection)?;
     Ok(StaffPolicy::resolve(&row).organization_code().value)
+}
+
+/// The institution row of the `technical` domain, `technical_settings`; empty when a fixture
+/// rebuilt an older schema without it.
+pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<TechnicalRow> {
+    Ok(connection
+        .query_row(
+            "SELECT row_version, create_items, fund_values_include_tax, price_rounding,
+                    orders_from, orders_reply_to
+               FROM technical_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(TechnicalRow {
+                    row_version: row.get(0)?,
+                    create_items: named(row, 1, ItemsMade::from_name)?,
+                    fund_values_include_tax: flag(row, 2)?,
+                    price_rounding: named(row, 3, PriceRounding::from_name)?,
+                    orders_from: row.get(4)?,
+                    orders_reply_to: row.get(5)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(TechnicalRow::EMPTY))
 }
 
 /// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt

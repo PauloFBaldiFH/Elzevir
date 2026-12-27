@@ -47,6 +47,10 @@ impl Conditions {
             asked.branches.iter().map(|id| id.0).collect(),
         );
         some(
+            "items.holding_branch",
+            asked.branches_now.iter().map(|id| id.0).collect(),
+        );
+        some(
             "items.sublocation_id",
             asked.locations.iter().map(|id| id.0).collect(),
         );
@@ -225,7 +229,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                 items.restricted, {DUE}, {MOVEMENT}, items.acquired_on, instances.title,
                 items.price_cents, items.replacement_price_cents, works.id, works.hub_id,
                 EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
-                item_sources.source
+                item_sources.source, items.holding_branch
          FROM json_each(?1) AS asked
          JOIN items ON items.id = asked.value
          JOIN instances ON instances.id = items.instance_id
@@ -240,6 +244,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                     barcode: row.get(1)?,
                     inventory_number: row.get(2)?,
                     home_branch: BranchId(row.get(3)?),
+                    holding_branch: BranchId(row.get(23)?),
                     policy: PolicyId(row.get(4)?),
                     call_number: row.get(5)?,
                     location: row.get::<_, Option<i64>>(6)?.map(SublocationId),

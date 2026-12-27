@@ -139,7 +139,7 @@ pub(crate) async fn opening_count(
         return None;
     }
     let overview = state.purchases.overview.clone()?;
-    let values = state.inner.config.fund_values;
+    let values = state.technical().fund_values();
     let day = before(today(state), DAYS);
     let count = tokio::task::spawn_blocking(move || {
         Ok::<_, elzevir_app::order_lines::LinesError>(match list {
@@ -292,7 +292,7 @@ async fn read(
     let today = today(state);
     match list {
         List::Funds => {
-            let values = state.inner.config.fund_values;
+            let values = state.technical().fund_values();
             let funds = blocking(move || overview.funds_near_limit(values)).await?;
             Ok(funds_table(t, &funds, page))
         }

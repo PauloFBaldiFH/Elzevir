@@ -319,6 +319,7 @@ impl TantivyIndex {
             (f.location, &source.locations),
             (f.language, &source.languages),
             (f.branch, &source.branches),
+            (f.branch_now, &source.branches_now),
             (f.genre, &source.genres),
             (f.audience, &source.audiences),
             (f.supplement, &source.supplements),
@@ -362,13 +363,19 @@ impl TantivyIndex {
             document.add_text(f.availability, elzevir_app::search::AVAILABLE);
         }
         self.add_carousel(&mut document, source);
+        self.add_material(&mut document, source);
+        document
+    }
+
+    /// Adds the content and the carrier.
+    fn add_material(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
         if let Some(content) = source.material.content {
             document.add_text(f.content, content.name());
         }
         if let Some(carrier) = source.material.carrier {
             document.add_text(f.carrier, carrier.name());
         }
-        document
     }
 
     /// Adds what the home carousel narrows its titles by: where the cover comes from and
@@ -593,6 +600,7 @@ impl TantivyIndex {
         let f = &self.fields;
         match facet {
             Facet::Branch => f.branch,
+            Facet::BranchNow => f.branch_now,
             Facet::Content => f.content,
             Facet::Carrier => f.carrier,
             Facet::Genre => f.genre,
@@ -1102,6 +1110,7 @@ mod tests {
             inventory_numbers: Vec::new(),
             languages: strings(languages),
             branches: strings(branches),
+            branches_now: strings(branches),
             genres: vec!["Novels".to_owned()],
             audiences: Vec::new(),
             supplements: Vec::new(),

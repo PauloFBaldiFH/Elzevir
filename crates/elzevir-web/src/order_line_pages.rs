@@ -72,7 +72,7 @@ const MAX_FIELDS: usize = 40;
 /// The library's rounding of unit prices and the tax value (item 16; Koha:
 /// `OrderPriceRounding`).
 pub(crate) fn rounding(state: &AppState) -> PriceRounding {
-    state.inner.config.fund_values.rounding
+    state.technical().price_rounding().value
 }
 
 /// How the copies of a line are numbered and dated.
@@ -99,12 +99,12 @@ async fn posted_order(state: &AppState, posted: &Posted) -> Result<LineOrder, Re
         auto_barcode,
         today: today(state),
     };
-    posted.with_items(order, state.inner.config.items_made, format)
+    posted.with_items(order, state.technical().create_items().value, format)
 }
 
 /// Whether the library sums its funds with tax (budgets.md, item 19).
 pub(crate) fn include_tax(state: &AppState) -> bool {
-    state.inner.config.fund_values.include_tax
+    state.technical().fund_values_include_tax().value
 }
 
 /// Where line `id`'s page is.
@@ -914,7 +914,7 @@ async fn fund_part(
         edited: line.zip(posted.row_version),
         fund,
         order: order.ok(),
-        values: state.inner.config.fund_values,
+        values: state.technical().fund_values(),
     };
     let staff = opened.session.identity.id;
     let read = tokio::task::spawn_blocking(move || overview.fund_in_view(staff, &question));
@@ -1032,7 +1032,7 @@ async fn items_part(
         || line.is_some_and(|line| line.subscription.is_some());
     let makes_items = made_on_ordering(
         basket.basket.items_made,
-        state.inner.config.items_made,
+        state.technical().create_items().value,
         basket.basket.standing || pays_subscription,
     );
     if !makes_items {

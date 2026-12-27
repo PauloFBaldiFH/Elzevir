@@ -613,6 +613,7 @@ item-status-withdrawn = Withdrawn
 item-status-restricted = Restricted
 item-status-on-loan = On loan, due { $date }
 item-status-in-transit = In transit
+opac-copy-branches = { $now } (belongs to { $home })
 item-status-on-hold = On hold for a patron
 
 ## Content and carrier, as their icons say them (bibframe-completo.md, item 15)
@@ -1137,6 +1138,7 @@ batch-items-cancel = Cancel
 batch-items-apply = Apply
 batch-items-failed = The items were not changed:
 facet-branch = Branch
+facet-branch-now = Where it is now
 facet-content = Content
 facet-carrier = Carrier
 facet-genre = Form and genre
@@ -3638,6 +3640,32 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
 }
 choice-missing-mail-server = It is on, but the server has no mail server to send with: whoever looks after it sets [notices.email] in the server's file.
+choice-group-acquisitions = Acquisitions
+choice-create-items = When are the Items of an order created?
+choice-create-items-search = acquisition, purchase, order, basket, Item, create, receive, catalog, AcqCreateItem
+choice-create-items-ordering = On ordering, when the line is saved
+choice-create-items-receiving = On receiving
+choice-create-items-cataloguing = On cataloging
+choice-fund-values-include-tax = Do funds add up prices with tax?
+choice-fund-values-include-tax-search = acquisition, purchase, fund, budget, price, tax, CalculateFundValuesIncludingTax
+choice-price-rounding = How are unit prices rounded before they are multiplied by the quantity?
+choice-price-rounding-search = acquisition, purchase, price, round, cent, tax, OrderPriceRounding
+choice-price-rounding-exact = Not at all
+choice-price-rounding-nearest_cent = To the nearest cent
+choice-orders-from = Which address do the orders sent to vendors come from? Empty is the library's own.
+choice-orders-from-search = acquisition, purchase, order, vendor, e-mail, sender, AcquisitionsDefaultEmailAddress
+choice-orders-reply-to = Which address do vendors answer orders at? Empty is the library's own.
+choice-orders-reply-to-search = acquisition, purchase, order, vendor, e-mail, answer, reply, AcquisitionsDefaultReplyTo
+choice-preview-baskets = { $baskets ->
+    [0] No open basket leaves this to the library.
+    [one] 1 open basket leaves this to the library: its next Items would be created at the new moment.
+   *[other] { $baskets } open baskets leave this to the library: their next Items would be created at the new moment.
+}
+choice-preview-funds = { $funds ->
+    [0] No budget in use has funds.
+    [one] 1 fund of the budgets in use would show other sums. No order or invoice changes.
+   *[other] { $funds } funds of the budgets in use would show other sums. No order or invoice changes.
+}
 choice-group-purchase-suggestions = Purchase suggestions
 choice-group-interlibrary = Books from other libraries
 choice-approved-at-once = Is what a patron asks of another library on the OPAC approved at once, without the library deciding first?
@@ -3688,6 +3716,16 @@ choice-public-catalog = May anyone read the catalog, without signing in?
 choice-public-catalog-search = opac, catalog, public, private, closed, restricted, sign in, school, company, api, sru, z39.50, oai-pmh, OpacPublic, RESTPublicAPI, RESTPublicAnonymousRequests
 choice-patron-accounts = Do patrons have an account in the OPAC?
 choice-patron-accounts-search = opac, account, sign in, password, patron, online, opacuserlogin
+choice-copies-show = Which branch does the public catalog show for each copy of a title?
+choice-copies-show-search = network, branch, library, copy, item, where, location, OPAC, OpacLocationBranchToDisplay
+choice-copies-show-holding = The one where it is now, or that lent it
+choice-copies-show-home = The one it belongs to
+choice-copies-show-both = The one where it is now, and the one it belongs to when it is another
+choice-branch-facets = Which branches narrow a search, in the public catalog and in the staff’s?
+choice-branch-facets-search = network, branch, library, filter, facet, narrow, search, DisplayLibraryFacets
+choice-branch-facets-holding = The ones where the items are now
+choice-branch-facets-home = The ones the items belong to
+choice-branch-facets-both = Both, in two lists
 choice-group-staff-access = Staff and access
 choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges

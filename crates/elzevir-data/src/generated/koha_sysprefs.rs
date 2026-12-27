@@ -31,9 +31,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcqCreateItem",
         default: "ordering",
-        field: Some("[acquisitions] create_items"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AcqEnableFiles",
@@ -87,16 +87,16 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AcquisitionsDefaultEmailAddress",
         default: "",
-        field: Some("[acquisitions] orders_from"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AcquisitionsDefaultReplyTo",
         default: "",
-        field: Some("[acquisitions] orders_reply_to"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ActionLogsTraceDepth",
@@ -990,9 +990,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "CalculateFundValuesIncludingTax",
         default: "1",
-        field: Some("[acquisitions] fund_values_include_tax"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CalendarFirstDayOfWeek",
@@ -1482,7 +1482,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "holding",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "DisplayMultiItemHolds",
@@ -3764,14 +3764,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "holding",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacLocationOnDetail",
         default: "holding",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "OpacMaintenance",
@@ -3965,9 +3965,9 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OrderPriceRounding",
         default: "",
-        field: Some("[acquisitions] price_rounding"),
+        field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OverDriveAuthName",

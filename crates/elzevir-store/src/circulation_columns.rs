@@ -2345,6 +2345,35 @@ pub(crate) fn add_notice_branch_columns(connection: &Connection) -> rusqlite::Re
     add_staff_flags(connection, &["notice_texts_at_session_branch"])
 }
 
+/// Migration 457: which branch stands for an Item in the OPAC and in the searches
+/// (docs/specs/opac/branches.md, items 1 and 2), empty at first, which is Koha's default. An
+/// Item that is now at another branch is indexed again from here on.
+pub(crate) fn add_item_place_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "copies_show",
+                "ALTER TABLE opac_account_settings ADD COLUMN copies_show TEXT
+                 CHECK (copies_show IN ('home', 'holding', 'both'))",
+            ),
+            (
+                "branch_facets",
+                "ALTER TABLE opac_account_settings ADD COLUMN branch_facets TEXT
+                 CHECK (branch_facets IN ('home', 'holding', 'both'))",
+            ),
+        ],
+    )?;
+    connection.execute_batch(
+        "CREATE TRIGGER IF NOT EXISTS availability_branch_changed
+             AFTER UPDATE OF holding_branch ON items
+             WHEN OLD.holding_branch <> NEW.holding_branch BEGIN
+             INSERT OR IGNORE INTO availability_changes (instance_id) VALUES (NEW.instance_id);
+         END;",
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

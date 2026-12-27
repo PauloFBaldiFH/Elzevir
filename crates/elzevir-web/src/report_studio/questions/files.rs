@@ -349,7 +349,7 @@ impl Job {
         };
         let (reader, operator) = &self.opened;
         let today = crate::patrons::today(&self.state);
-        let funds = self.state.inner.config.fund_values;
+        let funds = self.state.technical().fund_values();
         let visited = match &self.report {
             Runs::Blocks(report) => {
                 let filled = Filled {

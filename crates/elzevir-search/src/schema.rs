@@ -69,6 +69,7 @@ pub(crate) struct Fields {
     /// The family: the Hub (with [`HUB_FAMILY`] set) or else the Work.
     pub(crate) family: tantivy::schema::Field,
     pub(crate) branch: tantivy::schema::Field,
+    pub(crate) branch_now: tantivy::schema::Field,
     pub(crate) genre: tantivy::schema::Field,
     pub(crate) audience: tantivy::schema::Field,
     /// The `msupplcont` codes of the Work's supplementary contents (advanced-search.md,
@@ -160,6 +161,7 @@ pub(crate) const ACQUIRED_LAST: &str = "acquired_last";
 pub(crate) const fn facet_field(facet: Facet) -> &'static str {
     match facet {
         Facet::Branch => "branch",
+        Facet::BranchNow => "branch_now",
         Facet::Content => "content",
         Facet::Carrier => "carrier",
         Facet::Genre => "genre",
@@ -227,6 +229,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         opac_hidden: builder.add_u64_field("opac_hidden", INDEXED),
         family: builder.add_u64_field("family", FAST),
         branch: builder.add_text_field("branch", facet.clone()),
+        branch_now: builder.add_text_field("branch_now", facet.clone()),
         genre: builder.add_text_field("genre", facet.clone()),
         audience: builder.add_text_field("audience", facet.clone()),
         subject_heading: builder.add_text_field("subject_heading", facet.clone()),

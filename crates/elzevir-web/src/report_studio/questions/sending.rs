@@ -367,7 +367,7 @@ impl Running {
         let reader = Arc::clone(&self.reader);
         let operator = self.operator;
         let today = crate::patrons::today(state);
-        let funds = state.inner.config.fund_values;
+        let funds = state.technical().fund_values();
         let ran = tokio::task::spawn_blocking(move || {
             let _slot = slot;
             let numbered = Filled {

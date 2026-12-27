@@ -197,6 +197,8 @@ pub(crate) async fn gate(
         self_registration: policy.self_registration().value,
         verify_registration: policy.self_registration_verify().value,
         registration_category: policy.registration_category_marked(),
+        copies_show: policy.copies_show().value,
+        branch_facets: policy.branch_facets().value,
     };
     state.inner.i18n.set_portal(offers);
     let order = policy.opac_search_order().value as u8;

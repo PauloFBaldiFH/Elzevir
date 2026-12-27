@@ -446,6 +446,7 @@ pub struct Store<H: CommandHandler> {
     circulation: elzevir_domain::policy::CirculationFile,
     /// The file's values about the patron's account in the OPAC.
     opac: elzevir_domain::opac_policy::OpacFile,
+    technical: elzevir_domain::technical_policy::TechnicalFile,
     /// Which modules are on, the same switches the writer asks.
     modules: elzevir_app::modules::ModuleSwitches,
     /// Held while a module is switched, from the queue to the switches in memory.
@@ -470,6 +471,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_records: _,
             circulation: _,
             opac: _,
+            technical: _,
             modules: _,
             switching: _,
         } = self;
@@ -500,6 +502,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
             opac: config.opac,
+            technical: config.technical.clone(),
             modules: config.modules.clone(),
             switching: std::sync::Mutex::new(()),
         })

@@ -133,7 +133,7 @@ async fn page(state: AppState, headers: HeaderMap, input: Option<Filters>) -> Re
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
     let operator = account.id;
-    let values = state.inner.config.fund_values;
+    let values = state.technical().fund_values();
     let filter = prefix.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let _slot = slot;

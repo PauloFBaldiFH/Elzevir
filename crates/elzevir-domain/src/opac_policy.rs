@@ -154,6 +154,49 @@ pub const SUGGESTION_FIELDS: [ChoiceKey; 11] = [
     ChoiceKey::SuggestionNote,
     ChoiceKey::SuggestionBranch,
 ];
+/// Which branch stands for an Item where the public and the staff look for one: the one it
+/// belongs to, the one it is at now, or both (docs/specs/opac/branches.md, items 1 and 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemPlace {
+    /// The one it belongs to.
+    Home,
+    /// The one it is at now, or was lent from.
+    Holding,
+    /// Both.
+    Both,
+}
+
+impl ItemPlace {
+    /// The name in the choice registry, which is Koha's in two of its preferences.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Home => "home",
+            Self::Holding => "holding",
+            Self::Both => "both",
+        }
+    }
+
+    /// The value of `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Home, Self::Holding, Self::Both]
+            .into_iter()
+            .find(|place| place.name() == name)
+    }
+
+    /// Whether the branch it belongs to counts.
+    #[must_use]
+    pub const fn home(self) -> bool {
+        matches!(self, Self::Home | Self::Both)
+    }
+
+    /// Whether the branch it is at counts.
+    #[must_use]
+    pub const fn holding(self) -> bool {
+        matches!(self, Self::Holding | Self::Both)
+    }
+}
 
 /// The institution row of the domain, `opac_account_settings`: a column per choice, `None` where the
 /// library saved nothing.
@@ -229,6 +272,10 @@ pub struct OpacRow {
     /// Whether a patron category is marked for who enrols on the OPAC to wait in: a mark of
     /// the register of categories, read here with the choices it completes.
     pub registration_category_marked: bool,
+    /// `opac.portal.copies_show` (Koha: `OpacLocationBranchToDisplay`).
+    pub copies_show: Option<ItemPlace>,
+    /// `opac.portal.branch_facets` (Koha: `DisplayLibraryFacets`).
+    pub branch_facets: Option<ItemPlace>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -269,6 +316,8 @@ impl OpacRow {
         self_registration_verify: None,
         self_registration_waiting_days: None,
         registration_category_marked: false,
+        copies_show: None,
+        branch_facets: None,
         row_version: 0,
     };
 
@@ -296,6 +345,22 @@ impl OpacRow {
             value,
             source: self.source(),
         })
+    }
+
+    /// The place saved in `column`, or where the Item is now, Koha's default of both choices.
+    const fn place(&self, column: Option<ItemPlace>) -> Resolved<ItemPlace> {
+        match column {
+            Some(value) => Resolved {
+                value,
+                source: Source::Institution {
+                    row_version: self.row_version,
+                },
+            },
+            None => Resolved {
+                value: ItemPlace::Holding,
+                source: Source::KohaDefault,
+            },
+        }
     }
 
     /// The value saved in `column`, or Koha's default of `choice`, which has no key in the
@@ -380,6 +445,8 @@ pub struct OpacPolicy {
     self_registration_verify: Resolved<bool>,
     self_registration_waiting_days: Resolved<u32>,
     registration_category_marked: bool,
+    copies_show: Resolved<ItemPlace>,
+    branch_facets: Resolved<ItemPlace>,
 }
 
 impl OpacPolicy {
@@ -559,6 +626,8 @@ impl OpacPolicy {
                     source: Source::KohaDefault,
                 },
             },
+            copies_show: row.place(row.copies_show),
+            branch_facets: row.place(row.branch_facets),
         }
     }
 
@@ -810,6 +879,20 @@ impl OpacPolicy {
     #[must_use]
     pub const fn library_networks(&self) -> &Resolved<LibraryNetworks> {
         &self.library_networks
+    }
+
+    /// Which branch the copies of a record show in the OPAC (Koha:
+    /// `OpacLocationBranchToDisplay`, where they are now; docs/specs/opac/branches.md, item 1).
+    #[must_use]
+    pub const fn copies_show(&self) -> Resolved<ItemPlace> {
+        self.copies_show
+    }
+
+    /// Which branches narrow a search (Koha: `DisplayLibraryFacets`, where the Items are now;
+    /// docs/specs/opac/branches.md, item 2).
+    #[must_use]
+    pub const fn branch_facets(&self) -> Resolved<ItemPlace> {
+        self.branch_facets
     }
 }
 

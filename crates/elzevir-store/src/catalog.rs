@@ -1606,7 +1606,7 @@ impl CatalogReader for ElzevirStore {
                                 withdrawn, restricted, {DUE}, {MOVEMENT}, collection_id,
                                 acquired_on,
                                 EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
-                                item_sources.source
+                                item_sources.source, items.holding_branch
                          FROM items LEFT JOIN item_sources ON item_sources.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
@@ -1617,6 +1617,7 @@ impl CatalogReader for ElzevirStore {
                             barcode: row.get(1)?,
                             inventory_number: row.get(2)?,
                             home_branch: BranchId(row.get(3)?),
+                            holding_branch: BranchId(row.get(18)?),
                             policy: PolicyId(row.get(4)?),
                             call_number: row.get(5)?,
                             location: row.get::<_, Option<i64>>(6)?.map(SublocationId),

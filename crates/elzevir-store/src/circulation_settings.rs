@@ -23,6 +23,7 @@ use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::StaffPolicy;
 use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_domain::symbology::CardCode;
+use elzevir_domain::technical_policy::TechnicalPolicy;
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -54,6 +55,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
         ChoiceDomain::Opac => "opac_account_settings",
         ChoiceDomain::Catalog => "catalog_settings",
         ChoiceDomain::Staff => "staff_settings",
+        ChoiceDomain::Technical => "technical_settings",
     }
 }
 
@@ -171,6 +173,11 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OthersSuggestions => "others_suggestions",
         ChoiceKey::VisitorSuggestions => "visitor_suggestions",
         ChoiceKey::NewSuggestionMail => "new_suggestion_mail",
+        ChoiceKey::CreateItems => "create_items",
+        ChoiceKey::FundValuesIncludeTax => "fund_values_include_tax",
+        ChoiceKey::PriceRounding => "price_rounding",
+        ChoiceKey::OrdersFrom => "orders_from",
+        ChoiceKey::OrdersReplyTo => "orders_reply_to",
         ChoiceKey::PurchaseSuggestions => "purchase_suggestions",
         ChoiceKey::SuggestionAuthor => "suggestion_author",
         ChoiceKey::SuggestionPublisher => "suggestion_publisher",
@@ -194,6 +201,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SelfRegistration => "self_registration",
         ChoiceKey::SelfRegistrationVerify => "self_registration_verify",
         ChoiceKey::SelfRegistrationWaitingDays => "self_registration_waiting_days",
+        ChoiceKey::CopiesShow => "copies_show",
+        ChoiceKey::BranchFacets => "branch_facets",
         ChoiceKey::VirtualCard => "virtual_card",
         ChoiceKey::VirtualCardCode => "virtual_card_code",
         ChoiceKey::Savings => "savings",
@@ -691,6 +700,28 @@ impl ElzevirStore {
             {
                 crate::hold_placed_notices::impact(connection).map(Some)
             }
+            (ChoiceKey::CreateItems, _) => {
+                let baskets: i64 = connection.query_row(
+                    "SELECT count(*) FROM baskets
+                     WHERE closed_on IS NULL AND items_made IS NULL",
+                    [],
+                    |row| row.get(0),
+                )?;
+                Ok(Some(Impact::BasketsWithoutMoment {
+                    baskets: baskets.unsigned_abs(),
+                }))
+            }
+            (ChoiceKey::FundValuesIncludeTax | ChoiceKey::PriceRounding, _) => {
+                let funds: i64 = connection.query_row(
+                    "SELECT count(*) FROM funds
+                     WHERE budget_id IN (SELECT id FROM budgets WHERE active = 1)",
+                    [],
+                    |row| row.get(0),
+                )?;
+                Ok(Some(Impact::FundsInUse {
+                    funds: funds.unsigned_abs(),
+                }))
+            }
             (ChoiceKey::PurchaseSuggestions, ChoiceValue::Boolean(false)) => {
                 let waiting: i64 = connection.query_row(
                     "SELECT count(*) FROM suggestions
@@ -759,6 +790,7 @@ impl CirculationSettingsStore for ElzevirStore {
                     circulation: crate::policy::circulation_row(connection)?,
                     opac: crate::policy::opac_row(connection)?,
                     staff: crate::policy::staff_row(connection)?,
+                    technical: crate::policy::technical_row(connection)?,
                 })
             })
             .map_err(|e| unavailable(&e))
@@ -773,6 +805,7 @@ impl CirculationSettingsStore for ElzevirStore {
             circulation: CirculationPolicy::resolve(&self.circulation, &rows.circulation),
             opac: OpacPolicy::resolve(&self.opac, &rows.opac),
             staff: StaffPolicy::resolve(&rows.staff),
+            technical: TechnicalPolicy::resolve(&self.technical, &rows.technical),
         }
     }
 

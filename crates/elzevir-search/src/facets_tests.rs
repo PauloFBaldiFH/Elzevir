@@ -148,6 +148,7 @@ fn values_of(document: &SearchDocument, facet: Facet) -> Vec<String> {
     match facet {
         Facet::Language => document.languages.clone(),
         Facet::Branch => document.branches.clone(),
+        Facet::BranchNow => document.branches_now.clone(),
         Facet::Subject => document.subjects.clone(),
         Facet::Author => document.contributors.clone(),
         Facet::Series => document.series_headings.clone(),

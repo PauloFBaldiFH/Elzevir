@@ -76,7 +76,7 @@ impl Context {
             vendor: &self.vendor,
             items_now: made_on_ordering(
                 self.basket.basket.items_made,
-                state.inner.config.items_made,
+                state.technical().create_items().value,
                 self.basket.basket.standing,
             ),
         }
@@ -659,7 +659,7 @@ fn line_order(
     fund: FundId,
     line: PlannedLine,
 ) -> Result<LineOrder, String> {
-    let library = state.inner.config.items_made;
+    let library = state.technical().create_items().value;
     let items = if !context.terms(state).items_now {
         OrderItems::Checked {
             library,

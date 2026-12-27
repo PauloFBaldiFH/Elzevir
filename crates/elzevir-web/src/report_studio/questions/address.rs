@@ -280,7 +280,7 @@ impl Caller {
         let slot = Arc::clone(&state.inner.report_slots);
         let slot = slot.try_acquire_owned().map_err(|_| Refused::Busy)?;
         let today = crate::patrons::today(state);
-        let funds = state.inner.config.fund_values;
+        let funds = state.technical().fund_values();
         let Addressed {
             operator, draft, ..
         } = &self.addressed;
