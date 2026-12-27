@@ -161,9 +161,9 @@ fn who_wrote_the_book_is_known_by_what_their_record_says() {
                     "024",
                     '7',
                     &[
-                        ('a', "https://orcid.org/0000-0000-0000-0000"),
+                        ('a', "https://orcid.org/0000-0002-1825-0097"),
                         ('2', "uri"),
-                        ('1', "https://orcid.org/0000-0000-0000-0000"),
+                        ('1', "https://orcid.org/0000-0002-1825-0097"),
                     ],
                 ),
                 (
@@ -189,7 +189,7 @@ fn who_wrote_the_book_is_known_by_what_their_record_says() {
     let known = library.store.author_facts(book).unwrap();
     assert_eq!(known.len(), 1, "{known:?}");
     assert_eq!(known[0].heading, "Lagoa, Iara");
-    let orcid = "https://orcid.org/0000-0000-0000-0000";
+    let orcid = "https://orcid.org/0000-0002-1825-0097";
     assert_eq!(
         known[0].facts,
         [
