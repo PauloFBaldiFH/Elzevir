@@ -50,6 +50,7 @@ mod bin_period;
 mod block_deletion;
 mod block_matrix;
 mod board;
+mod branch_groups;
 mod browse_view;
 mod budget_copy;
 mod budget_line_move;

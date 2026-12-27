@@ -255,6 +255,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::SetTransferLimits(_)
         | CirculationCommand::SetPullOrder(_)
+        | CirculationCommand::ChangeBranchGroup(_)
         | CirculationCommand::ItemFoundAgain(_)
         | CirculationCommand::ChangeShelfRule(_)
         | CirculationCommand::ChangeNoRenewal(_)

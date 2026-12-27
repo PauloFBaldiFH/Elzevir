@@ -97,7 +97,7 @@ fn third_title(limited: RuleKind, request: Option<RequestId>) -> &'static str {
             kept_damaged: false,
         }],
         branches: &[HOME],
-        limits: &[],
+        network: elzevir_domain::branch_group::BranchNetwork::default(),
         today,
         placer: HoldPlacer::Staff,
         already_lent: false,
@@ -150,7 +150,15 @@ fn answered(found: Option<Found>, other_set_aside: bool, ended: bool) -> &'stati
         queue.push(hold(1, position, state));
     }
     queue.push(hold(2, 2, QueueState::Queued));
-    match hold_for_item(&[], &[], &queue, &item(1), false).map(|answer| answer.hold().0) {
+    match hold_for_item(
+        &[],
+        &elzevir_domain::branch_group::BranchNetwork::default(),
+        &queue,
+        &item(1),
+        false,
+    )
+    .map(|answer| answer.hold().0)
+    {
         Some(1) => "group",
         Some(_) => "other",
         None => "none",

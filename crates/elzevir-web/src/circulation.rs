@@ -580,10 +580,15 @@ pub(crate) fn routes() -> axum::Router<AppState> {
 /// What the branches of a network keep together.
 fn network_routes() -> axum::Router<AppState> {
     use axum::routing::get;
-    axum::Router::new().route(
-        crate::pull_order::PATH,
-        get(crate::pull_order::show).post(crate::pull_order::change),
-    )
+    axum::Router::new()
+        .route(
+            crate::branch_groups::PATH,
+            get(crate::branch_groups::show).post(crate::branch_groups::change),
+        )
+        .route(
+            crate::pull_order::PATH,
+            get(crate::pull_order::show).post(crate::pull_order::change),
+        )
 }
 
 /// The restrictions of a patron, and the types the library keeps.

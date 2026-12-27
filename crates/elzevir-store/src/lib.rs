@@ -75,6 +75,7 @@ mod batch;
 mod biblivre;
 mod block_deletion;
 mod board;
+mod branch_groups;
 mod branch_work;
 mod budget_line_move;
 mod budgets;

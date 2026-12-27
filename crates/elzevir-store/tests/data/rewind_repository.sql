@@ -1,3 +1,6 @@
+-- Undo migration 450 (the groups of branches).
+DROP TABLE branch_group_members;
+DROP TABLE branch_groups;
 -- Undo migration 449 (our books that went to partner libraries).
 DROP VIEW items_out;
 DROP TABLE interlibrary_sendings;

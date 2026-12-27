@@ -1726,6 +1726,8 @@ const MIGRATIONS: &[&str] = &[
     // 449: our books that go to a partner (circulation/interlibrary-loan.md, section 5), with
     // a column added by `circulation_columns::add_borrow_days_column`.
     include_str!("interlibrary_sendings.sql"),
+    // 450: the groups of branches (docs/specs/operations/branch-groups.md).
+    include_str!("branch_groups.sql"),
 ];
 
 /// The migration that creates `match_keys`.

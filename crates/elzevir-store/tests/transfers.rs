@@ -8,6 +8,9 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::branch_groups::{
+    BranchGroupChange, BranchGroupId, BranchGroupRefusal, GroupContent,
+};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
     NewItem, NewRecord, RecordItems,
@@ -249,6 +252,32 @@ impl Library {
                 by_patron: false,
             })),
         )
+    }
+
+    fn rule(&self, name: &str, value: Option<&str>) {
+        let values = [(name.to_owned(), value.map(str::to_owned))].into();
+        let change = RuleChange {
+            scope: RuleScopeKey::default(),
+            values,
+        };
+        submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::SetRules(change)),
+        )
+        .unwrap();
+    }
+
+    fn group(&self, change: BranchGroupChange) -> Result<BranchGroupId, BranchGroupRefusal> {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::ChangeBranchGroup(change)),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::BranchGroupChanged(group))) => Ok(group),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::BranchGroup(refusal),
+            ))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
     }
 
     fn limit(&self, blocked: Vec<(BranchId, BranchId)>) {
@@ -537,4 +566,129 @@ fn a_transfer_limit_refuses_a_hold_and_passes_it_over_at_checkin() {
     library.limit(Vec::new());
     let found = library.checkin_hold("0001", central).unwrap();
     assert_eq!(found.pickup, north);
+}
+
+fn content(name: &str, (holds, returns): (bool, bool), branches: &[BranchId]) -> GroupContent {
+    GroupContent {
+        name: name.to_owned(),
+        holds,
+        returns,
+        branches: branches.to_vec(),
+    }
+}
+
+/// Koha: `Koha::Library::validate_float_sibling`, in `C4::Circulation::AddReturn`.
+#[test]
+fn an_item_stays_in_a_branch_that_shares_returns_with_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let (central, north) = (library.central, library.north);
+    for barcode in ["0001", "0002", "0003"] {
+        library.item(barcode, "B1");
+    }
+    library.rule("returnbranch", Some("returnbylibrarygroup"));
+    // With no group the Item goes home, and with one that shares only holds too.
+    library.checkin_hold("0001", north);
+    let both = [central, north];
+    let group = library
+        .group(BranchGroupChange::Create(content(
+            "Town",
+            (true, false),
+            &both,
+        )))
+        .unwrap();
+    library.checkin_hold("0002", north);
+    let sent = [
+        row("0001", "Norte", "ReturnToHome"),
+        row("0002", "Norte", "ReturnToHome"),
+    ];
+    assert_eq!(library.incoming(central), sent);
+    let content = content("Town", (true, true), &both);
+    library
+        .group(BranchGroupChange::Update { group, content })
+        .unwrap();
+    library.checkin_hold("0003", north);
+    assert_eq!(library.incoming(central), sent);
+}
+
+/// Koha: `C4::Reserves::CanItemBeReserved` and `CheckReserves` (`from_local_hold_group`,
+/// `holdgroup`).
+#[test]
+fn a_group_lets_its_branches_hold_and_pick_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let (central, north) = (library.central, library.north);
+    library.item("0001", "B2");
+    let patron = library.patron("000123", "Silva");
+    let refused = |refusal: HoldRefusal| {
+        let done = library.place_hold(patron, "0001", central);
+        assert!(
+            matches!(
+                &done,
+                Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                    CirculationRefusal::Hold(HoldRefused::Rules(why))
+                ))) if *why == refusal
+            ),
+            "{done:?}"
+        );
+    };
+    library.rule("hold_fulfillment_policy", Some("holdgroup"));
+    refused(HoldRefusal::PickupNotInHoldGroup);
+    library.rule("holdallowed", Some("from_local_hold_group"));
+    let both = [central, north];
+    let group = library
+        .group(BranchGroupChange::Create(content(
+            "Town",
+            (true, false),
+            &both,
+        )))
+        .unwrap();
+    library.hold(patron, "0001", central);
+    // The Item fills the hold while the two branches are together, and not after.
+    assert!(library.checkin_hold("0001", north).is_some());
+    library.group(BranchGroupChange::Delete(group)).unwrap();
+    assert!(library.checkin_hold("0001", north).is_none());
+}
+
+#[test]
+fn a_group_is_named_once_and_has_known_branches() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let (central, north) = (library.central, library.north);
+    let create = |name: &str, branches: &[BranchId]| {
+        library.group(BranchGroupChange::Create(content(
+            name,
+            (true, false),
+            branches,
+        )))
+    };
+    let town = create(" Town ", &[north, central, north]).unwrap();
+    let coast = create("Coast", &[north]).unwrap();
+    let stored = library.store.branch_groups().unwrap();
+    let names: Vec<&str> = stored
+        .iter()
+        .map(|group| group.content.name.as_str())
+        .collect();
+    assert_eq!(names, ["Coast", "Town"]);
+    assert_eq!(stored[1].content.branches, [central, north]);
+    let taken = BranchGroupRefusal::NameTaken("Town".to_owned());
+    assert_eq!(create("Town", &[north]), Err(taken.clone()));
+    let renamed = |group, name: &str| {
+        let content = content(name, (false, false), &[north]);
+        library.group(BranchGroupChange::Update { group, content })
+    };
+    assert_eq!(renamed(coast, "Town"), Err(taken));
+    assert_eq!(renamed(town, "Town"), Ok(town));
+    assert_eq!(create("Hills", &[]), Err(BranchGroupRefusal::NoBranch));
+    assert_eq!(
+        create("Hills", &[BranchId(999)]),
+        Err(BranchGroupRefusal::UnknownBranch)
+    );
+    library.group(BranchGroupChange::Delete(coast)).unwrap();
+    for gone in [
+        renamed(coast, "Coast"),
+        library.group(BranchGroupChange::Delete(coast)),
+    ] {
+        assert_eq!(gone, Err(BranchGroupRefusal::UnknownGroup));
+    }
 }
