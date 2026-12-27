@@ -4932,6 +4932,39 @@ const REQUEST_MAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.portal.author_information`.
+const AUTHOR_INFORMATION: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.author_information",
+    domain: ChoiceDomain::Opac,
+    column: "author_information",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "identifiers",
+            "activity",
+            "occupation",
+            "associated_group",
+            "place_of_birth",
+            "place_of_death",
+            "address",
+            "email_address",
+            "uri",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAuthorIdentifiersAndInformation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-author-information",
+    search_words: "choice-author-information-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `opac.portal.branch_facets`.
 const BRANCH_FACETS: ChoiceInfo = ChoiceInfo {
     key: "opac.portal.branch_facets",
@@ -6426,6 +6459,28 @@ const AUTHORITY_HIERARCHY: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.cataloging.consider_heading_use`.
+const CONSIDER_HEADING_USE: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.consider_heading_use",
+    domain: ChoiceDomain::Technical,
+    column: "consider_heading_use",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ConsiderHeadingUse"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-consider-heading-use",
+    search_words: "choice-consider-heading-use-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.cataloging.content_warning_field`.
 const CONTENT_WARNING_FIELD: ChoiceInfo = ChoiceInfo {
     key: "technical.cataloging.content_warning_field",
@@ -6511,6 +6566,28 @@ const RELATED_TERMS_IN_SEARCH: ChoiceInfo = ChoiceInfo {
     group: "choice-group-cataloging",
     question: "choice-related-terms-in-search",
     search_words: "choice-related-terms-in-search-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.cataloging.show_heading_use`.
+const SHOW_HEADING_USE: ChoiceInfo = ChoiceInfo {
+    key: "technical.cataloging.show_heading_use",
+    domain: ChoiceDomain::Technical,
+    column: "show_heading_use",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ShowHeadingUse"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-cataloging",
+    question: "choice-show-heading-use",
+    search_words: "choice-show-heading-use-search",
     permission: ChoicePermission::CatalogPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Catalog],
@@ -7239,6 +7316,8 @@ pub enum ChoiceKey {
     RequestMailAddress,
     /// `opac.interlibrary.request_mails`.
     RequestMails,
+    /// `opac.portal.author_information`.
+    AuthorInformation,
     /// `opac.portal.branch_facets`.
     BranchFacets,
     /// `opac.portal.branch_pages`.
@@ -7365,6 +7444,8 @@ pub enum ChoiceKey {
     PriceRounding,
     /// `technical.cataloging.authority_hierarchy`.
     AuthorityHierarchy,
+    /// `technical.cataloging.consider_heading_use`.
+    ConsiderHeadingUse,
     /// `technical.cataloging.content_warning_field`.
     ContentWarningField,
     /// `technical.cataloging.existing_headings_only`.
@@ -7373,6 +7454,8 @@ pub enum ChoiceKey {
     FieldHelpAddress,
     /// `technical.cataloging.related_terms_in_search`.
     RelatedTermsInSearch,
+    /// `technical.cataloging.show_heading_use`.
+    ShowHeadingUse,
     /// `technical.cataloging.unique_inventory_number`.
     UniqueInventoryNumber,
     /// `technical.printing.order_columns`.
@@ -7403,7 +7486,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 287] = [
+    pub const ALL: [Self; 290] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7611,6 +7694,7 @@ impl ChoiceKey {
         Self::OverLimitWaits,
         Self::RequestMailAddress,
         Self::RequestMails,
+        Self::AuthorInformation,
         Self::BranchFacets,
         Self::BranchPages,
         Self::CopiesShow,
@@ -7674,10 +7758,12 @@ impl ChoiceKey {
         Self::OrdersReplyTo,
         Self::PriceRounding,
         Self::AuthorityHierarchy,
+        Self::ConsiderHeadingUse,
         Self::ContentWarningField,
         Self::ExistingHeadingsOnly,
         Self::FieldHelpAddress,
         Self::RelatedTermsInSearch,
+        Self::ShowHeadingUse,
         Self::UniqueInventoryNumber,
         Self::OrderColumns,
         Self::OrderText,
@@ -7907,6 +7993,7 @@ impl ChoiceKey {
             Self::OverLimitWaits => &OVER_LIMIT_WAITS,
             Self::RequestMailAddress => &REQUEST_MAIL_ADDRESS,
             Self::RequestMails => &REQUEST_MAILS,
+            Self::AuthorInformation => &AUTHOR_INFORMATION,
             Self::BranchFacets => &BRANCH_FACETS,
             Self::BranchPages => &BRANCH_PAGES,
             Self::CopiesShow => &COPIES_SHOW,
@@ -7970,10 +8057,12 @@ impl ChoiceKey {
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
             Self::AuthorityHierarchy => &AUTHORITY_HIERARCHY,
+            Self::ConsiderHeadingUse => &CONSIDER_HEADING_USE,
             Self::ContentWarningField => &CONTENT_WARNING_FIELD,
             Self::ExistingHeadingsOnly => &EXISTING_HEADINGS_ONLY,
             Self::FieldHelpAddress => &FIELD_HELP_ADDRESS,
             Self::RelatedTermsInSearch => &RELATED_TERMS_IN_SEARCH,
+            Self::ShowHeadingUse => &SHOW_HEADING_USE,
             Self::UniqueInventoryNumber => &UNIQUE_INVENTORY_NUMBER,
             Self::OrderColumns => &ORDER_COLUMNS,
             Self::OrderText => &ORDER_TEXT,
