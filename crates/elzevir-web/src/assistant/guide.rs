@@ -6,7 +6,7 @@
 use elzevir_app::assistant::guide::{
     DeskCounts, Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind,
 };
-use elzevir_app::catalog_settings::{CatalogChoice, CatalogChoiceKey, CatalogSettings};
+use elzevir_app::catalog_settings::{CatalogChoiceKey, CatalogSettings};
 use elzevir_app::circulation_settings::{Policies, choice_permission};
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{ChoiceInfo, ChoiceKey, ChoiceType};
@@ -16,7 +16,8 @@ use crate::generated::staff_screens::{HUBS, SCREEN_KEYS};
 use crate::screens::Screen;
 use crate::session::ActiveSession;
 use crate::{
-    AppState, bin_period, circulation_choices, contextual_help, refusal, staff_bar, system_map,
+    AppState, circulation_choices, contextual_help, library_configuration, refusal, staff_bar,
+    system_map,
 };
 
 /// What `session` may know of the system.
@@ -140,51 +141,14 @@ impl Guide<'_> {
             Opening::Open(Place {
                 name: t.get(info.question),
                 area: t.get(info.group),
-                href: match key {
-                    CatalogChoiceKey::BinDays | CatalogChoiceKey::BinAutoPurge => bin_period::PAGE,
-                    CatalogChoiceKey::OpacOnOrder
-                    | CatalogChoiceKey::MissedSearchDays
-                    | CatalogChoiceKey::RecordReports
-                    | CatalogChoiceKey::PageProblems
-                    | CatalogChoiceKey::PopularTitles
-                    | CatalogChoiceKey::OwnSearches
-                    | CatalogChoiceKey::NextShelf => crate::opac_rules::PAGE,
-                    CatalogChoiceKey::HarvestItems => crate::harvest_sets::LIST,
-                }
-                .to_owned(),
+                href: library_configuration::catalog_page(key).to_owned(),
             })
         } else {
             let needed = (!self.session.identity.can(Permission::CatalogPolicy))
                 .then(|| self.permission(Permission::CatalogPolicy));
             Opening::Closed(needed.into_iter().collect())
         };
-        let now = settings.map(|settings| {
-            let choice = match key {
-                CatalogChoiceKey::BinDays => CatalogChoice::BinDays(settings.bin_period),
-                CatalogChoiceKey::BinAutoPurge => {
-                    CatalogChoice::BinAutoPurge(settings.bin_auto_purge)
-                }
-                CatalogChoiceKey::OpacOnOrder => CatalogChoice::OpacOnOrder(settings.opac_on_order),
-                CatalogChoiceKey::MissedSearchDays => {
-                    CatalogChoice::MissedSearchDays(settings.missed_search_days)
-                }
-                CatalogChoiceKey::HarvestItems => {
-                    CatalogChoice::HarvestItems(settings.harvest_items)
-                }
-                CatalogChoiceKey::RecordReports => {
-                    CatalogChoice::RecordReports(settings.record_reports)
-                }
-                CatalogChoiceKey::PageProblems => {
-                    CatalogChoice::PageProblems(settings.page_problems)
-                }
-                CatalogChoiceKey::PopularTitles => {
-                    CatalogChoice::PopularTitles(settings.popular_titles)
-                }
-                CatalogChoiceKey::NextShelf => CatalogChoice::NextShelf(settings.next_shelf),
-                CatalogChoiceKey::OwnSearches => CatalogChoice::OwnSearches(settings.own_searches),
-            };
-            bin_period::value_text(t, choice)
-        });
+        let now = settings.map(|settings| library_configuration::catalog_value(t, key, settings));
         self.explained(info, text, now, opening)
     }
 
