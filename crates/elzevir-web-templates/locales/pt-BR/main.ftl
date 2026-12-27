@@ -5911,6 +5911,73 @@ ill-name-none = Nenhum
 ill-name-hint = Diz mais sobre a situação do pedido e não muda mais nada. O próximo passo o retira. A lista fica em Administração, Escolhas da política, Livros de outras bibliotecas.
 ill-name-save = Salvar o nome
 ill-name-saved = Nome salvo.
+ill-batches-title = Lotes de pedidos
+ill-batches-hint = Um lote junta pedidos que você acompanha juntos: os artigos de uma disciplina, os livros de um pesquisador, a carta de uma parceira. Cada pedido continua com as suas etapas.
+ill-batches-search = Buscar os lotes pelo nome
+ill-batches-total = { $count ->
+    [0] Nenhum lote
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+ill-batches-none = Ainda não há lote.
+ill-batches-none-found = Nenhum lote tem estas palavras no nome. Confira a escrita ou busque com menos palavras.
+ill-batches-pages = Páginas dos lotes
+ill-batch = Lote
+ill-batch-new = Novo lote
+ill-batch-name = Nome do lote
+ill-batch-name-hint = Algo que todos reconheçam, como a disciplina ou quem mandou a lista. Nenhum outro lote pode ter o mesmo.
+ill-batch-branch-hint = A unidade que acompanha o lote. Os pedidos feitos aqui também são desta unidade.
+ill-batch-note-hint = O que ajudar a acompanhar. Não escreva o nome de um leitor: cada pedido já diz quem pediu.
+ill-batch-open = Em aberto
+ill-batch-requests = Pedidos do lote
+ill-batch-one-hint = Para pôr um pedido que já existe, abra o pedido e escolha este lote lá.
+ill-batch-fill-ours = Vários pedidos para um leitor
+ill-batch-fill-theirs = Vários pedidos de uma biblioteca parceira
+ill-batch-change = Mudar o lote
+ill-batch-delete = Apagar o lote
+ill-batch-delete-hint = Os pedidos dele continuam como estão, sem lote.
+ill-batch-go = Ver o lote
+ill-batch-all = Ver os pedidos de todos os lotes
+ill-batch-only = Só os pedidos do lote "{ $name }".
+ill-batch-in = Está em
+ill-batch-none = Nenhum lote
+ill-batch-place = Salvar o lote
+ill-batch-placed = Lote do pedido salvo.
+ill-batch-works = O que é pedido, um por linha
+ill-batch-works-hint = Cole as colunas de uma planilha, ou ponha uma barra vertical "|" entre elas. Só o título é obrigatório. Até { $most } linhas de cada vez; se uma não for aceita, nenhuma é salva.
+ill-batch-books-hint = Para livros: título | autor | editora | ano | edição | ISBN
+ill-batch-copies-hint = Para cópias: título | autor | revista ou livro | ano | volume | número da revista | páginas | ISSN
+ill-batch-added = Lote criado.
+ill-batch-saved = Lote salvo.
+ill-batch-deleted = Lote apagado. Os pedidos dele continuam.
+ill-batch-filled = { $count ->
+    [one] 1 pedido salvo no lote.
+   *[other] { $count } pedidos salvos no lote.
+}
+ill-mark-batch = Lote: { $name }
+ill-refused-batch = Não foi salvo: este lote não existe mais, ou é de uma unidade em que a sua conta não trabalha. Escolha outro da lista.
+ill-batch-refused-unknown = Não foi feito: este lote não existe mais. Alguém o apagou enquanto isso.
+ill-batch-refused-stale = Não foi feito: alguém mudou este lote depois que você o abriu. Compare com o Histórico e faça de novo se ainda valer.
+ill-batch-refused-no-name = Não foi salvo: falta o nome do lote. Digite o nome.
+ill-batch-refused-name = Não foi salvo: o nome do lote aceita no máximo { $most } caracteres de texto simples. Encurte e salve de novo.
+ill-batch-refused-note = Não foi salvo: a nota aceita no máximo { $most } caracteres de texto simples. Encurte e salve de novo.
+ill-batch-refused-repeated = Não foi salvo: o lote "{ $name }" já tem este nome. Use esse, ou dê outro nome a este.
+ill-batch-refused-other-branch = Não foi salvo: a sua conta não trabalha nesta unidade. Escolha outra, ou peça a alguém que trabalhe lá.
+ill-batch-refused-no-work = Não foi salvo: não há linha com título. Escreva pelo menos uma.
+ill-batch-refused-too-many = Não foi salvo: há { $count } linhas, e no máximo { $most } são aceitas de cada vez. Salve as primeiras e depois as outras.
+ill-batch-refused-columns = Nada foi salvo. A linha { $line } tem mais colunas do que existem para o que é pedido. Veja abaixo a ordem das colunas e confira se são livros ou cópias.
+ill-batch-refused-line = Nada foi salvo, por causa da linha { $line }. { $why }
+trail-ill-placed = O pedido número { $number } foi posto no lote número { $batch }
+trail-ill-taken-out = O pedido número { $number } foi tirado do lote
+trail-ill-batch-about = Lote de pedidos { $name }
+trail-ill-batch-gone = Lote de pedidos número { $number }, que não existe mais
+trail-ill-batch-added = Lote criado como { $name }
+trail-ill-batch-changed = Lote salvo como { $name }
+trail-ill-batch-deleted = Lote apagado; os pedidos dele continuam
+trail-ill-batch-filled = { $count ->
+    [one] 1 pedido feito no lote
+   *[other] { $count } pedidos feitos juntos, no lote
+}
 ill-charged = cobrado do leitor: { $amount }, falta pagar: { $owed }
 ill-charge-patron = Cobrar do leitor por este pedido
 ill-refused-terms = Ainda não foi salvo: a biblioteca pede que os termos dela sejam aceitos antes deste pedido, como escolheu na Administração. Leia-os abaixo, responda e salve de novo.

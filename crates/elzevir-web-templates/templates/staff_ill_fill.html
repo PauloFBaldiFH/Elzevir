@@ -1,0 +1,31 @@
+{# Several requests of a batch at once (docs/specs/circulation/interlibrary-loan.md, item 105). #}
+{% extends "staff_base.html" %}
+{% block title %}{% if theirs %}{{ t.get("ill-batch-fill-theirs") }}{% else %}{{ t.get("ill-batch-fill-ours") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="registries">
+<p class="back-link"><a href="{{ back }}">{{ t.get("ill-batch-go") }}</a></p>
+<h1>{% if theirs %}{{ t.get("ill-batch-fill-theirs") }}{% else %}{{ t.get("ill-batch-fill-ours") }}{% endif %}</h1>
+<p class="muted">{{ t.get_with("ill-mark-batch", "name", name) }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if theirs && partners.is_empty() %}<p>{{ t.get("ill-no-partner") }}</p>{% else %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if confirms.is_some() %}<input type="hidden" name="confirmar" value="1">{% endif %}
+  {% if theirs %}<input type="hidden" name="de" value="parceira">
+  <label>{{ t.get("ill-asking-partner") }} <select name="parceira" required autofocus><option value="">{{ t.get("ill-choose") }}</option>{% for one in partners %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
+  {% else %}<label>{{ t.get("ill-card") }} <input type="text" name="cartao" value="{{ typed.card }}" maxlength="64" required{% if terms.is_none() %} autofocus{% endif %}></label>{% endif %}
+  <fieldset><legend>{{ t.get("ill-kind") }}</legend>
+    <label><input type="radio" name="tipo" value="livro"{% if !typed.copy %} checked{% endif %}> {{ t.get("ill-kind-loan") }}</label>
+    <label><input type="radio" name="tipo" value="copia"{% if typed.copy %} checked{% endif %}> {{ t.get("ill-kind-copy") }}</label>
+  </fieldset>
+  <label>{{ t.get("ill-batch-works") }} <textarea name="obras" rows="10" required spellcheck="false" aria-describedby="ill-batch-works-hint ill-batch-books-hint ill-batch-copies-hint">{{ works }}</textarea></label>
+  <p class="form-hint" id="ill-batch-works-hint">{{ t.get_with("ill-batch-works-hint", "most", &most.to_string()) }}</p>
+  <p class="form-hint" id="ill-batch-books-hint">{{ t.get("ill-batch-books-hint") }}</p>
+  <p class="form-hint" id="ill-batch-copies-hint">{{ t.get("ill-batch-copies-hint") }}</p>
+  <label>{{ t.get("ill-needed-by") }} <input type="date" name="ate" value="{{ typed.needed_by }}" aria-describedby="ill-needed-by-hint"></label>
+  <p class="form-hint" id="ill-needed-by-hint">{{ t.get("ill-needed-by-hint") }}</p>
+  {% include "ill_terms.html" %}
+  <div class="form-actions"><button type="submit">{% if let Some(confirms) = confirms %}{{ confirms }}{% else %}{{ t.get("ill-save") }}{% endif %}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

@@ -41,10 +41,12 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
             .map_err(|e| e.to_string())?;
     }
     let mut text = format!(
-        "requests to other libraries: {} brought; partner libraries: {}\n\
+        "requests to other libraries: {} brought; partner libraries: {}; batches of requests: \
+         {}\n\
          the module of the interlibrary loans is {}\n",
         done.requests,
         done.partners,
+        done.batches,
         if read.used { "on" } else { "off, as in Koha" }
     );
     let counts = [
@@ -77,6 +79,14 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
         (
             read.requests_left,
             "requests without a number, a branch or a day in Koha, left out",
+        ),
+        (
+            done.batches_without_branch,
+            "batches of requests of no branch that came, left out",
+        ),
+        (
+            read.batches_of_nobody,
+            "batches of requests of a patron and with no request, whose patron is not said here",
         ),
         (read.cut, "texts past the limit, cut"),
     ];
