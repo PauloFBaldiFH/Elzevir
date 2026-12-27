@@ -217,6 +217,7 @@
     "opac.interlibrary.over_limit_waits": true,
     "opac.interlibrary.request_mail_address": "",
     "opac.interlibrary.request_mails": "",
+    "opac.interlibrary.status_names": "",
     "opac.portal.branch_facets": "holding",
     "opac.portal.branch_pages": true,
     "opac.portal.copies_show": "holding",

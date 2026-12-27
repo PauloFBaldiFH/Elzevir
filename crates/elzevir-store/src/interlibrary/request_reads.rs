@@ -16,6 +16,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
 use elzevir_domain::checkout::Alert;
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
+use elzevir_domain::interlibrary_labels::Label;
 use elzevir_domain::interlibrary_notices::Reach;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
@@ -108,12 +109,14 @@ const NEXT: &str = concat!(
         ELSE 9 END"
 );
 
-/// Those of the words (`?1`, a JSON list), number (`?2`), card (`?3`), branch (`?4`) and
+/// Those of the words (`?1`, a JSON list), number (`?2`), card or the library's own name for
+/// where it is (`?3`), branch (`?4`) and
 /// branches of the account (`?5`) asked for. The card finds only who the account sees
 /// (`?6`).
 const FILTERED: &str = "(NOT EXISTS (SELECT 1 FROM json_each(?1) w
                          WHERE instr(r.searched, w.value) = 0)
          OR r.id = ?2
+         OR r.label = ?3 COLLATE NOCASE
          OR r.patron_id = (SELECT p.id FROM patrons p
              WHERE p.cardnumber = ?3 AND p.anonymized_at IS NULL
                AND (?6 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?6)))))
@@ -128,7 +131,8 @@ const ROW: &str = concat!(
             r.partner_id, l.name, b.name, r.asked_on, r.needed_by,
             CASE WHEN r.state = 'received' THEN ",
     place!(),
-    " END, s.due, r.from_portal, r.over_limit, r.cancel_asked_on
+    " END, s.due, r.from_portal, r.over_limit, r.cancel_asked_on,
+            r.label, r.public_label
      FROM interlibrary_requests r
      JOIN branches b ON b.id = r.branch_id
      LEFT JOIN patrons p ON p.id = r.patron_id
@@ -164,6 +168,10 @@ fn row_at(row: &Row<'_>) -> rusqlite::Result<RequestRow> {
             asked: row.get(18)?,
             over_limit: row.get(19)?,
             given_up_on: day_at(row, 20)?,
+        },
+        label: Label {
+            name: row.get(21)?,
+            public: row.get(22)?,
         },
     })
 }
@@ -300,6 +308,7 @@ fn one(
                 cost: found.get::<_, Option<i64>>(18)?.map(Money),
                 paid: found.get::<_, Option<i64>>(19)?.map(Money),
                 charges: Vec::new(),
+                names: Vec::new(),
                 reach: None,
                 row_version: found.get(16)?,
             })
@@ -319,6 +328,7 @@ fn one(
         } else {
             Vec::new()
         },
+        names: super::labels::names(connection)?,
         reach: reach(connection, request)?,
         ..read
     }))

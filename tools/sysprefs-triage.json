@@ -1492,9 +1492,8 @@
       "nota": "The module of the interlibrary loans is turned on under Administration > Modules (docs/specs/circulation/interlibrary-loan.md, item 92). The switch reads the preference, brings the partner libraries and the requests, and turns the module on when Koha had it on."
     },
     "ILLModuleDisclaimerByType": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "interface",
+      "nota": "`opac.interlibrary.loan_terms`, `opac.interlibrary.copy_terms` and their answers, of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, items 75 to 79), set under Administration. The switch brings the texts and the lists of answers (item 94)."
     },
     "ILLModuleUnmediated": {
       "destino": "escolha",

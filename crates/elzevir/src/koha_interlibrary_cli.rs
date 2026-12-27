@@ -5,6 +5,7 @@
 
 use std::fmt::Write as _;
 
+use elzevir_app::circulation_settings::CirculationSettingsCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, KohaRequestsMigrated};
 use elzevir_app::modules::Module;
@@ -27,6 +28,17 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
     }
     if read.used {
         crate::koha_cash_cli::turn_on(store, Module::InterlibraryLoan)?;
+    }
+    let terms = &read.terms;
+    if !terms.choices.is_empty() {
+        let values = terms.choices.clone();
+        store
+            .submit(WriteCommand::CirculationSettings(
+                CirculationSettingsCommand::MigrateKoha { values },
+            ))
+            .map_err(|e| e.to_string())?
+            .wait()
+            .map_err(|e| e.to_string())?;
     }
     let mut text = format!(
         "requests to other libraries: {} brought; partner libraries: {}\n\
@@ -73,6 +85,25 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
             // Writing to a String cannot fail.
             writeln!(text, "{what}: {count}").unwrap_or_default();
         }
+    }
+    for (choice, _) in &terms.choices {
+        writeln!(text, "policy choices: {} brought", choice.0.key()).unwrap_or_default();
+    }
+    for key in &terms.left {
+        writeln!(
+            text,
+            "to write under Administration, for the text of Koha is too long: {key}"
+        )
+        .unwrap_or_default();
+    }
+    if !terms.other_types.is_empty() {
+        writeln!(
+            text,
+            "types of request with other terms in Koha, which take here those of the books or \
+             of the copies: {}",
+            terms.other_types.join(", ")
+        )
+        .unwrap_or_default();
     }
     Ok(text)
 }

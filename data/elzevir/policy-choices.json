@@ -3244,6 +3244,23 @@
       "consumers": ["desk", "opac"]
     },
     {
+      "key": "opac.interlibrary.status_names",
+      "type": "text",
+      "format": "lines",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-status-names-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-interlibrary",
+      "question": "choice-status-names",
+      "search_words": "choice-status-names-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
       "key": "opac.suggestions.purchase_suggestions",
       "type": "boolean",
       "koha_default": true,
