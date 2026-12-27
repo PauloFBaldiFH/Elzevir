@@ -1545,6 +1545,18 @@
     zero, which lets nobody suggest, is not brought. All have their key in
     `[suggestions]`, which holds until the library saves its own. Their effect
     is in [purchase suggestions](../acquisitions/suggestions.md), items 4 to 5.
+126. **The branch an overdue notice is of, in the group "Rules between
+    branches"** (evolution roadmap item `R-05`, second part). Migration 454
+    adds `circulation.branches.overdue_notice_of` (Koha: `OverdueNoticeFrom`,
+    `cron`), empty at first. The rules of that branch may restrict the patron,
+    so a change needs its reason. It has no key in the file, and the switch
+    from Koha saves it. Its effect is in
+    [notices](../circulation/notices.md), item 6.
+127. **Where the texts of the notices open, in the group "Staff and access"**.
+    The same migration adds `staff.accounts.notice_texts_at_session_branch`
+    to `staff_settings` (Koha: `DefaultToLoggedInLibraryNoticesSlips`, no),
+    beside the two of item 72. Its effect is in
+    [staff profiles](staff-profiles.md), item 61.
 
 ## 2. Koha origins
 

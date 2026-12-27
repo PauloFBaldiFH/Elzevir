@@ -378,5 +378,20 @@ fn the_rules_open_at_the_branch_of_the_session_when_the_library_chooses() {
         // An address that says every branch is followed as it is.
         assert_eq!(opened(&format!("{path}?branch=0")), "0", "{path}");
     }
+    // The texts of the notices, whose branches are links (item 61).
+    let whose = |path: &str| {
+        let page = request(address, "GET", path, &adm, "");
+        assert_status(&page, 200);
+        let (before, _) = page
+            .split_once(r#"#notice-texts" aria-current="page""#)
+            .unwrap();
+        let (_, of) = before.rsplit_once("unidade=").unwrap();
+        of.to_owned()
+    };
+    assert_eq!(whose("/equipe/admin/avisos"), "0");
+    let choice = "staff.accounts.notice_texts_at_session_branch";
+    save_choice(address, &adm, choice, "yes");
+    assert_eq!(whose("/equipe/admin/avisos"), here);
+    assert_eq!(whose("/equipe/admin/avisos?unidade=0"), "0");
     drop(server);
 }

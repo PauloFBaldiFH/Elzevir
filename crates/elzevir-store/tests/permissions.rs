@@ -351,6 +351,7 @@ fn task_command(at: &jiff::Zoned) -> WriteCommand {
 fn notice_text_command() -> WriteCommand {
     WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
         kind: NoticeTextKind::Hold,
+        branch: None,
         language: None,
         text: None,
     })

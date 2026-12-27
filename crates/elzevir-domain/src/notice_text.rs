@@ -245,7 +245,8 @@ impl NoticeTextKind {
         Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
 
-    /// The placeholders a text of this kind may use.
+    /// The placeholders a text of this kind may use: `address`, `phone`, `email` and `site` are
+    /// those of the branch in `library`.
     #[must_use]
     pub const fn placeholders(self) -> &'static [&'static str] {
         match self {
@@ -255,24 +256,56 @@ impl NoticeTextKind {
             | Self::AutoRenewal
             | Self::Checkout
             | Self::Renewed
-            | Self::Checkin => &["name", "library", "items"],
-            Self::Hold | Self::HoldReminder => &["name", "library", "items", "date"],
-            Self::Suggestion(SuggestionDecision::Ordered | SuggestionDecision::Available) => {
-                &["name", "library", "title", "author", "reason", "hold"]
-            }
-            Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
+            | Self::Checkin => &[
+                "name", "library", "address", "phone", "email", "site", "items",
+            ],
+            Self::Hold | Self::HoldReminder => &[
+                "name", "library", "address", "phone", "email", "site", "items", "date",
+            ],
+            Self::Suggestion(SuggestionDecision::Ordered | SuggestionDecision::Available) => &[
+                "name", "library", "address", "phone", "email", "site", "title", "author",
+                "reason", "hold",
+            ],
+            Self::Suggestion(_) => &[
+                "name", "library", "address", "phone", "email", "site", "title", "author", "reason",
+            ],
             Self::Claim => &["vendor", "contact", "issues"],
-            Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
+            Self::SerialAlert => &[
+                "name",
+                "library",
+                "address",
+                "phone",
+                "email",
+                "site",
+                "title",
+                "issue",
+                "published",
+                "branch",
+            ],
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
-            Self::EnrolmentEnding | Self::EnrolmentRenewed => &["name", "library", "date"],
-            Self::HoldCancelled => &["name", "library", "title", "reason"],
-            Self::Welcome => &["name", "library", "card"],
-            Self::PasswordChange => &["name", "library"],
-            Self::Payment | Self::Writeoff => &["name", "library", "amount", "lines"],
-            Self::HoldPlaced => &["name", "library", "title"],
-            Self::HoldPlacedToLibrary => &["name", "library", "title", "pickup", "card"],
-            Self::LoanNote => &["name", "library", "title", "barcode", "note"],
+            Self::EnrolmentEnding | Self::EnrolmentRenewed => &[
+                "name", "library", "address", "phone", "email", "site", "date",
+            ],
+            Self::HoldCancelled => &[
+                "name", "library", "address", "phone", "email", "site", "title", "reason",
+            ],
+            Self::Welcome => &[
+                "name", "library", "address", "phone", "email", "site", "card",
+            ],
+            Self::PasswordChange => &["name", "library", "address", "phone", "email", "site"],
+            Self::Payment | Self::Writeoff => &[
+                "name", "library", "address", "phone", "email", "site", "amount", "lines",
+            ],
+            Self::HoldPlaced => &[
+                "name", "library", "address", "phone", "email", "site", "title",
+            ],
+            Self::HoldPlacedToLibrary => &[
+                "name", "library", "address", "phone", "email", "site", "title", "pickup", "card",
+            ],
+            Self::LoanNote => &[
+                "name", "library", "address", "phone", "email", "site", "title", "barcode", "note",
+            ],
         }
     }
 
@@ -289,6 +322,13 @@ impl NoticeTextKind {
     #[must_use]
     pub const fn to_patron(self) -> bool {
         !self.to_library() && !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+    }
+
+    /// Whether a branch may have a text of its own for it: what goes to a patron or to a
+    /// branch, and not to a vendor (docs/specs/circulation/notices.md, item 56).
+    #[must_use]
+    pub const fn of_a_branch(self) -> bool {
+        self.to_patron() || self.to_library()
     }
 
     /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no

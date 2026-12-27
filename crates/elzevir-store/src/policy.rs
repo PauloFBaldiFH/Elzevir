@@ -30,7 +30,7 @@ use elzevir_domain::holds_to_pull::{PullBy, PullLoss};
 use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
-use elzevir_domain::notice::OverdueRestrictionEnd;
+use elzevir_domain::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{LibraryNetworks, OpacRow, SavingsPages, SignInWith};
 use elzevir_domain::organization_code::OrganizationCode;
@@ -227,7 +227,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     transfers_need_every_branch,
                     hide_patron_contacts, staff_see_history, staff_search_order,
                     part_order, organization_code,
-                    branches_kept_apart
+                    branches_kept_apart,
+                    notice_texts_at_session_branch
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -260,6 +261,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     organization_code: text(row, 21)?.map(|code| {
                         OrganizationCode::read(&code).unwrap_or(OrganizationCode::NONE)
                     }),
+                    notice_texts_at_session_branch: flag(row, 23)?,
                 })
             },
         )
@@ -365,7 +367,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_other_branches,
                     pull_by,
                     pull_shuffled, pull_skips_closed,
-                    late_after_days
+                    late_after_days, overdue_notice_of
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -562,6 +564,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pull_shuffled: flag(row, 169)?,
                     pull_skips_closed: flag(row, 170)?,
                     transfer_late_after_days: whole(row, 171)?,
+                    overdue_notice_of: named(row, 172, OverdueNoticeOf::from_koha)?,
                 })
             },
         )

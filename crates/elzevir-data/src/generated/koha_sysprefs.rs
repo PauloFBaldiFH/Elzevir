@@ -1440,7 +1440,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "DefaultToLoggedInLibraryOverdueTriggers",
@@ -4037,7 +4037,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "cron",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OverduesBlockCirc",

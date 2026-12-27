@@ -45,7 +45,7 @@ use crate::holds_to_pull::{PullBy, PullLoss};
 use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
 use crate::lost_item::LostSettings;
-use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
+use crate::notice::{OverdueNoticeOf, OverdueRestrictionEnd};
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_activity::Activities;
@@ -310,6 +310,8 @@ pub struct CirculationRow {
     pub hold_other_branches: Option<bool>,
     /// `circulation.holds.pull_by`.
     pub pull_by: Option<PullBy>,
+    /// `circulation.branches.overdue_notice_of` (Koha: `OverdueNoticeFrom`).
+    pub overdue_notice_of: Option<OverdueNoticeOf>,
     /// `circulation.transfers.late_after_days` (Koha: `TransfersMaxDaysWarning`).
     pub transfer_late_after_days: Option<u32>,
     /// `circulation.holds.pull_shuffled` (Koha: `RandomizeHoldsQueueWeight`).
@@ -652,6 +654,7 @@ impl CirculationRow {
         hold_rules_of: None,
         hold_other_branches: None,
         pull_by: None,
+        overdue_notice_of: None,
         transfer_late_after_days: None,
         pull_shuffled: None,
         pull_skips_closed: None,
@@ -878,6 +881,7 @@ pub struct CirculationPolicy {
     hold_rules_of: Resolved<HoldRules>,
     hold_other_branches: Resolved<bool>,
     pull_by: Resolved<PullBy>,
+    overdue_notice_of: Resolved<OverdueNoticeOf>,
     transfer_late_after_days: Resolved<u32>,
     pull_shuffled: Resolved<bool>,
     pull_skips_closed: Resolved<bool>,
@@ -1257,6 +1261,10 @@ impl CirculationPolicy {
             item_branch: saved_or_koha(row.saved(row.item_branch), ItemBranch::Holding),
             hold_rules_of: saved_or_koha(row.saved(row.hold_rules_of), HoldRules::Patron),
             pull_by: saved_or_koha(row.saved(row.pull_by), PullBy::EveryBranch),
+            overdue_notice_of: saved_or_koha(
+                row.saved(row.overdue_notice_of),
+                OverdueNoticeOf::Loan,
+            ),
             transfer_late_after_days: saved_or_koha(
                 row.saved(row.transfer_late_after_days),
                 koha_whole_number(ChoiceKey::LateAfterDays),
@@ -1748,12 +1756,6 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn cumulative_restriction_periods(&self) -> Resolved<bool> {
         self.cumulative_restriction_periods
-    }
-
-    /// `circulation.closed_days.overdue_notice_calendar` (Koha: `OverdueNoticeCalendar`).
-    #[must_use]
-    pub const fn overdue_notice_calendar(&self) -> Resolved<bool> {
-        self.overdue_notice_calendar
     }
 
     /// Whether a loan is shorter when many patrons wait (Koha: `decreaseLoanHighHolds`,
@@ -2638,13 +2640,6 @@ impl CirculationPolicy {
         self.block_withdrawing_when
     }
 
-    /// When a returned Item ends the restriction an overdue notice made (Koha:
-    /// `AutoRemoveOverduesRestrictions`, `no`).
-    #[must_use]
-    pub const fn overdue_restriction_end(&self) -> Resolved<OverdueRestrictionEnd> {
-        self.overdue_restriction_end
-    }
-
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
     /// `AccountAutoReconcile`, off).
     #[must_use]
@@ -2847,16 +2842,6 @@ impl CirculationPolicy {
         }
     }
 
-    /// How overdue notices count days.
-    ///
-    /// Koha: `OverdueNoticeCalendar` off.
-    #[must_use]
-    pub const fn notice(&self) -> NoticeSettings {
-        NoticeSettings {
-            calendar: self.overdue_notice_calendar.value,
-        }
-    }
-
     /// What computing a due date reads besides the rule, the calendar and the patron.
     ///
     /// Koha: `ConsiderLibraryHoursInCirculation` is not applied yet (the calendar keeps the
@@ -2889,6 +2874,8 @@ mod branches;
 mod claims;
 #[path = "policy_groups.rs"]
 mod groups;
+#[path = "policy_notices.rs"]
+mod notices;
 
 #[cfg(test)]
 #[path = "policy_tests.rs"]

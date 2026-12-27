@@ -574,6 +574,9 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueNoticesAtSessionBranch => {
             rows.staff.overdue_notices_at_session_branch.is_some()
         }
+        ChoiceKey::NoticeTextsAtSessionBranch => {
+            rows.staff.notice_texts_at_session_branch.is_some()
+        }
         ChoiceKey::RequestsOfOwnBranches => rows.staff.requests_of_own_branches.is_some(),
         ChoiceKey::TransfersNeedEveryBranch => rows.staff.transfers_need_every_branch.is_some(),
         ChoiceKey::BranchesKeptApart => rows.staff.branches_kept_apart.is_some(),
@@ -638,6 +641,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::LoanRulesOf => row.loan_rules_of.is_some(),
         ChoiceKey::ItemBranch => row.item_branch.is_some(),
         ChoiceKey::HoldRulesOf => row.hold_rules_of.is_some(),
+        ChoiceKey::OverdueNoticeOf => row.overdue_notice_of.is_some(),
         ChoiceKey::LateAfterDays => row.transfer_late_after_days.is_some(),
         ChoiceKey::PullShuffled => row.pull_shuffled.is_some(),
         ChoiceKey::PullSkipsClosed => row.pull_skips_closed.is_some(),

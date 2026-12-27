@@ -123,6 +123,43 @@ impl Default for NoticeSettings {
     }
 }
 
+/// The branch an overdue notice is of: whose rules and calendar say when it goes, and whose
+/// name and text it carries (Koha: `OverdueNoticeFrom`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverdueNoticeOf {
+    /// The one where the checkout was made (`cron`, whose command line chooses nothing else by
+    /// itself, and `item-issuebranch`).
+    Loan,
+    /// The one the Item belongs to (`item-homebranch`).
+    Item,
+    /// The patron's (`patron-homebranch`).
+    Patron,
+}
+
+impl OverdueNoticeOf {
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Loan => "cron",
+            Self::Item => "item-homebranch",
+            Self::Patron => "patron-homebranch",
+        }
+    }
+
+    /// The value Koha names `name`, if any. Its `cron` leaves the branch to the command line
+    /// of the script, which without an option takes the one of the checkout.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        match name {
+            "cron" | "item-issuebranch" => Some(Self::Loan),
+            "item-homebranch" => Some(Self::Item),
+            "patron-homebranch" => Some(Self::Patron),
+            _ => None,
+        }
+    }
+}
+
 /// Whether the branch sends overdue notices on `today`.
 ///
 /// Koha: `overdue_notices.pl` skips a branch closed on the day it runs when

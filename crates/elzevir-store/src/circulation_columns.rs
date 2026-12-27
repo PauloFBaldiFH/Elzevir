@@ -2282,6 +2282,21 @@ pub(crate) fn add_late_transfer_column(connection: &Connection) -> rusqlite::Res
     )
 }
 
+/// Migration 454: the branch an overdue notice is of (policy-choices.md, item 126) and where
+/// the texts of the notices open (item 127), empty at first, which is Koha's default.
+pub(crate) fn add_notice_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "overdue_notice_of",
+            "ALTER TABLE circulation_settings ADD COLUMN overdue_notice_of TEXT
+                 CHECK (overdue_notice_of IN
+                        ('cron', 'item-homebranch', 'patron-homebranch'))",
+        )],
+    )?;
+    add_staff_flags(connection, &["notice_texts_at_session_branch"])
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 pub(crate) fn add_missing(
     connection: &Connection,

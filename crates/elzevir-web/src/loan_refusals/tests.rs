@@ -16,6 +16,7 @@ use super::*;
 
 fn names() -> Names {
     Names {
+        contacts: Vec::new(),
         branches: vec![Named {
             id: BranchId(1),
             name: "Central".to_owned(),

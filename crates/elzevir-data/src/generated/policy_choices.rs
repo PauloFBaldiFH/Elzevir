@@ -485,6 +485,29 @@ const OPAC_RENEWALS_FOR: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `circulation.branches.overdue_notice_of`.
+const OVERDUE_NOTICE_OF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.branches.overdue_notice_of",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_notice_of",
+    value: ChoiceType::Options {
+        values: &["cron", "item-homebranch", "patron-homebranch"],
+        koha_default: "cron",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverdueNoticeFrom"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-branches",
+    question: "choice-overdue-notice-of",
+    search_words: "choice-overdue-notice-of-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.branches.refund_rules_of`.
 const REFUND_RULES_OF: ChoiceInfo = ChoiceInfo {
     key: "circulation.branches.refund_rules_of",
@@ -5197,6 +5220,28 @@ const LOAN_RULES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.notice_texts_at_session_branch`.
+const NOTICE_TEXTS_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.notice_texts_at_session_branch",
+    domain: ChoiceDomain::Staff,
+    column: "notice_texts_at_session_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultToLoggedInLibraryNoticesSlips"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-notice-texts-at-session-branch",
+    search_words: "choice-notice-texts-at-session-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.overdue_notices_at_session_branch`.
 const OVERDUE_NOTICES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.overdue_notices_at_session_branch",
@@ -5594,6 +5639,8 @@ pub enum ChoiceKey {
     LossRulesOf,
     /// `circulation.branches.opac_renewals_for`.
     OpacRenewalsFor,
+    /// `circulation.branches.overdue_notice_of`.
+    OverdueNoticeOf,
     /// `circulation.branches.refund_rules_of`.
     RefundRulesOf,
     /// `circulation.branches.return_at`.
@@ -6008,6 +6055,8 @@ pub enum ChoiceKey {
     LimitedItemFields,
     /// `staff.accounts.loan_rules_at_session_branch`.
     LoanRulesAtSessionBranch,
+    /// `staff.accounts.notice_texts_at_session_branch`.
+    NoticeTextsAtSessionBranch,
     /// `staff.accounts.overdue_notices_at_session_branch`.
     OverdueNoticesAtSessionBranch,
     /// `staff.accounts.protect_system_accounts`.
@@ -6044,7 +6093,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 233] = [
+    pub const ALL: [Self; 235] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6055,6 +6104,7 @@ impl ChoiceKey {
         Self::LoanRulesOf,
         Self::LossRulesOf,
         Self::OpacRenewalsFor,
+        Self::OverdueNoticeOf,
         Self::RefundRulesOf,
         Self::ReturnAt,
         Self::ReturnRulesOf,
@@ -6262,6 +6312,7 @@ impl ChoiceKey {
         Self::BranchesKeptApart,
         Self::LimitedItemFields,
         Self::LoanRulesAtSessionBranch,
+        Self::NoticeTextsAtSessionBranch,
         Self::OverdueNoticesAtSessionBranch,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
@@ -6295,6 +6346,7 @@ impl ChoiceKey {
             Self::LoanRulesOf => &LOAN_RULES_OF,
             Self::LossRulesOf => &LOSS_RULES_OF,
             Self::OpacRenewalsFor => &OPAC_RENEWALS_FOR,
+            Self::OverdueNoticeOf => &OVERDUE_NOTICE_OF,
             Self::RefundRulesOf => &REFUND_RULES_OF,
             Self::ReturnAt => &RETURN_AT,
             Self::ReturnRulesOf => &RETURN_RULES_OF,
@@ -6504,6 +6556,7 @@ impl ChoiceKey {
             Self::BranchesKeptApart => &BRANCHES_KEPT_APART,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::LoanRulesAtSessionBranch => &LOAN_RULES_AT_SESSION_BRANCH,
+            Self::NoticeTextsAtSessionBranch => &NOTICE_TEXTS_AT_SESSION_BRANCH,
             Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,

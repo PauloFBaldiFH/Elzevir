@@ -1502,6 +1502,12 @@ fn choice_value(
         };
         return koha_choice_value(choice, named);
     }
+    if choice == ChoiceKey::OverdueNoticeOf {
+        use elzevir_domain::notice::OverdueNoticeOf;
+        // `cron` and the branch of the checkout are one here.
+        let of = OverdueNoticeOf::from_koha(values.get(name))?;
+        return koha_choice_value(choice, of.koha_name());
+    }
     koha_choice_value(choice, values.get(name))
 }
 

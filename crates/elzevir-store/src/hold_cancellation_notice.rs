@@ -30,7 +30,7 @@ pub(crate) fn cancel(
     Ok(told)
 }
 
-/// Queues the notice, when the library has saved its text; for a patron without an e-mail
+/// Queues the notice, when the library, or the patron's branch, has saved its text; for a patron without an e-mail
 /// address it is queued as failed. It comes from the patron's own branch, as in Koha.
 fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqlite::Result<bool> {
     let kind = NoticeTextKind::HoldCancelled.as_str();
@@ -40,7 +40,10 @@ fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqli
              FROM holds h
              JOIN patrons p ON p.id = h.patron_id
              JOIN instances n ON n.id = h.instance_id
-             WHERE h.id = ?1 AND EXISTS (SELECT 1 FROM notice_texts WHERE kind = ?2)",
+             WHERE h.id = ?1 AND (
+                 EXISTS (SELECT 1 FROM notice_texts WHERE kind = ?2)
+                 OR EXISTS (SELECT 1 FROM branch_notice_texts
+                             WHERE kind = ?2 AND language = '' AND branch_id = p.branch_id))",
             params![hold, kind],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )

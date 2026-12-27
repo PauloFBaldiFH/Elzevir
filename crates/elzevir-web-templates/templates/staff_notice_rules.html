@@ -77,6 +77,9 @@
 {% endif %}
 <h2 id="notice-texts">{{ t.get("notices-texts") }}</h2>
 <p class="form-hint">{{ t.get("notices-texts-hint") }}</p>
+{% if !text_branches.is_empty() %}<nav class="contents-tabs" aria-label="{{ t.get("notices-texts-branches") }}">{% for branch in text_branches %}<a href="{{ branch.url }}"{% if branch.current %} aria-current="page"{% endif %}>{{ branch.name }}</a>{% endfor %}</nav>{% endif %}
+<p class="form-hint">{{ t.get("notices-text-contact-hint") }}</p>
+{% if let Some((_, branch)) = self.text_branch() %}<p class="form-hint">{{ t.get_with("notices-texts-branch-hint", "branch", branch) }}</p>{% endif %}
 {% if !languages.is_empty() %}<nav class="contents-tabs content-languages" aria-label="{{ t.get("notices-languages") }}">{% for language in languages %}<a href="{{ language.url }}"{% if language.current %} aria-current="page"{% endif %}><span lang="{{ language.tag }}">{{ language.name }}</span></a>{% endfor %}</nav>{% endif %}
 {% if let Some(language) = self.other_language() %}<p class="form-hint">{{ t.get_with("notices-language-hint", "language", language.name) }}</p>{% endif %}
 {% for text in texts %}
@@ -84,12 +87,13 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
   {% if let Some(language) = self.other_language() %}<input type="hidden" name="idioma" value="{{ language.tag }}">{% endif %}
-  <h3>{{ text.title }} <span class="form-hint">{% if text.state.own %}{{ t.get("notices-text-own") }}{% else if text.state.main %}{{ t.get("notices-text-main") }}{% else if text.waits %}{{ t.get("notices-text-waits") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span></h3>
+  {% if let Some((branch, _)) = self.text_branch() %}<input type="hidden" name="unidade" value="{{ branch }}">{% endif %}
+  <h3>{{ text.title }} <span class="form-hint">{% if text.state.own %}{% if self.text_branch().is_some() %}{{ t.get("notices-text-own-branch") }}{% else %}{{ t.get("notices-text-own") }}{% endif %}{% else if text.state.main %}{% if self.text_branch().is_some() %}{{ t.get("notices-text-from-library") }}{% else %}{{ t.get("notices-text-main") }}{% endif %}{% else if text.waits %}{{ t.get("notices-text-waits") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span></h3>
   <p><label>{{ t.get("notices-text-subject") }}<br><input type="text" name="subject" value="{{ text.subject }}" maxlength="200" size="60"></label></p>
   <p><label>{{ t.get("notices-text-body") }}<br><textarea name="body" rows="12" cols="70" maxlength="8000">{{ text.body }}</textarea></label></p>
   <p class="form-hint">{{ text.placeholders }}</p>
-  {% if text.waits && self.other_language().is_none() %}<p class="form-hint">{{ t.get("notices-text-waits-hint") }}</p>{% endif %}
-  <p><button type="submit">{{ t.get("rules-save") }}</button> <button type="submit" formaction="/equipe/admin/avisos/textos/previa#notice-preview">{{ t.get("notices-preview") }}</button>{% if text.state.own %} <button type="submit" name="default" value="1">{% if self.other_language().is_some() %}{{ t.get("notices-text-remove") }}{% else if text.waits %}{{ t.get("notices-text-stop") }}{% else %}{{ t.get("notices-text-default") }}{% endif %}</button>{% endif %}</p>
+  {% if text.waits && self.other_language().is_none() && !text.state.main %}<p class="form-hint">{{ t.get("notices-text-waits-hint") }}</p>{% endif %}
+  <p><button type="submit">{{ t.get("rules-save") }}</button> <button type="submit" formaction="/equipe/admin/avisos/textos/previa#notice-preview">{{ t.get("notices-preview") }}</button>{% if text.state.own %} <button type="submit" name="default" value="1">{% if self.other_language().is_some() || self.text_branch().is_some() %}{{ t.get("notices-text-remove") }}{% else if text.waits %}{{ t.get("notices-text-stop") }}{% else %}{{ t.get("notices-text-default") }}{% endif %}</button>{% endif %}</p>
 </form>
 {% if let Some(preview) = text.preview %}{% if !preview.short %}{% include "notice_preview.html" %}{% endif %}{% endif %}
 {% if phone %}{% if let Some(short) = text.short %}
@@ -97,8 +101,9 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ text.kind }}">
   {% if let Some(language) = self.other_language() %}<input type="hidden" name="idioma" value="{{ language.tag }}">{% endif %}
-  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_state.own %}{{ t.get("notices-text-own") }}{% else if text.short_state.main %}{{ t.get("notices-text-main") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ short }}" maxlength="480" size="70"></label></p>
-  <p><button type="submit">{{ t.get("rules-save") }}</button> <button type="submit" formaction="/equipe/admin/avisos/textos-curtos/previa#notice-preview">{{ t.get("notices-preview") }}</button>{% if text.short_state.own %} <button type="submit" name="default" value="1">{% if self.other_language().is_some() %}{{ t.get("notices-text-remove") }}{% else %}{{ t.get("notices-text-default") }}{% endif %}</button>{% endif %}</p>
+  {% if let Some((branch, _)) = self.text_branch() %}<input type="hidden" name="unidade" value="{{ branch }}">{% endif %}
+  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_state.own %}{% if self.text_branch().is_some() %}{{ t.get("notices-text-own-branch") }}{% else %}{{ t.get("notices-text-own") }}{% endif %}{% else if text.short_state.main %}{% if self.text_branch().is_some() %}{{ t.get("notices-text-from-library") }}{% else %}{{ t.get("notices-text-main") }}{% endif %}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ short }}" maxlength="480" size="70"></label></p>
+  <p><button type="submit">{{ t.get("rules-save") }}</button> <button type="submit" formaction="/equipe/admin/avisos/textos-curtos/previa#notice-preview">{{ t.get("notices-preview") }}</button>{% if text.short_state.own %} <button type="submit" name="default" value="1">{% if self.other_language().is_some() || self.text_branch().is_some() %}{{ t.get("notices-text-remove") }}{% else %}{{ t.get("notices-text-default") }}{% endif %}</button>{% endif %}</p>
 </form>
 {% if let Some(preview) = text.preview %}{% if preview.short %}{% include "notice_preview.html" %}{% endif %}{% endif %}
 {% endif %}{% endif %}

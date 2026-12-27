@@ -3,9 +3,10 @@
 
 use super::{preferences, prefs_config};
 
-/// Koha has two names for no branch, which are one here (branch-rules.md, item 10).
+/// Koha has two names for no branch, which are one here (branch-rules.md, item 10), and two
+/// for the branch of the checkout (notices.md, item 6).
 #[test]
-fn a_renewal_counted_for_no_branch_has_one_name() {
+fn a_branch_koha_names_twice_has_one_name() {
     use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
     for (name, koha, choice, value) in [
         (
@@ -31,6 +32,18 @@ fn a_renewal_counted_for_no_branch_has_one_name() {
             "itemhomebranch",
             ChoiceKey::ApiRenewalsFor,
             "itemhomebranch",
+        ),
+        (
+            "OverdueNoticeFrom",
+            "item-issuebranch",
+            ChoiceKey::OverdueNoticeOf,
+            "cron",
+        ),
+        (
+            "OverdueNoticeFrom",
+            "patron-homebranch",
+            ChoiceKey::OverdueNoticeOf,
+            "patron-homebranch",
         ),
     ] {
         let config = prefs_config(&preferences(&[(name, koha)]));

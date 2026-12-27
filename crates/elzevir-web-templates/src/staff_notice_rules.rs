@@ -28,6 +28,9 @@ pub struct StaffNoticeRules<'a> {
     /// The languages the texts are written in, the library's first; none while the library
     /// offers one (docs/specs/circulation/notice-language.md, item 5).
     pub languages: Vec<NoticeTextLanguage>,
+    /// Whose texts there are, the library's first; none while it has one branch
+    /// (docs/specs/circulation/notices.md, item 57).
+    pub text_branches: Vec<NoticeTextBranch>,
     /// Whether the library has a channel to the phone: the short texts and the test message
     /// show only then (docs/specs/circulation/message-preferences.md, items 23 and 24).
     pub phone: bool,
@@ -54,7 +57,26 @@ pub struct NoticeTextLanguage {
     pub other: bool,
 }
 
+/// Whose texts of the notices are shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticeTextBranch {
+    /// The branch; `None` is the library.
+    pub id: Option<i64>,
+    /// Its name, or what the page calls the library's texts.
+    pub name: String,
+    /// Where its texts show.
+    pub url: String,
+    /// Whether its texts are the ones shown.
+    pub current: bool,
+}
+
 impl StaffNoticeRules<'_> {
+    /// The branch of the texts shown, when they are not the library's.
+    fn text_branch(&self) -> Option<(i64, &str)> {
+        let shown = self.text_branches.iter().find(|branch| branch.current)?;
+        Some((shown.id?, shown.name.as_str()))
+    }
+
     /// The language of the texts shown, when it is not the library's.
     fn other_language(&self) -> Option<&NoticeTextLanguage> {
         self.languages
