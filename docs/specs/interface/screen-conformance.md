@@ -1,0 +1,63 @@
+# Screen conformance: the ten questions, asked of every staff screen
+
+> Status: v0, evolution roadmap item `T-CONF-01`, first slice: the report. Basis: the ten interaction questions of `CLAUDE.md`, the [interaction patterns](interaction-patterns.md), and the registry of staff screens. Criterion (RC-3 of [doc 03](../../architecture/03-reconstruction-strategy.md)): **every screen of the registry answers the ten questions with "yes" or "not applicable", or is on a list of waivers that Paulo approved.**
+
+## 1. The report
+
+1. `data/elzevir/screen-conformance.tsv` has one line for each screen of `data/elzevir/staff-screens.json`, in the order of the registry: the route, then the answers to questions 1 to 10.
+2. An answer is one of:
+
+| Answer | Meaning |
+|---|---|
+| `yes` | The walk measured it and it holds |
+| `no` | The walk measured it and it does not hold. The screen owes a correction |
+| `n/a` | The question does not apply, by what the walk measured (a page with no form refuses nothing, for example) |
+| `?` | To check: the walk cannot tell. It is never written as "yes" |
+| `yes:<file>` | Written by hand: the named test or browser script proves it |
+| `n/a:<reason>` | Written by hand: why the question does not apply |
+
+3. An answer written by hand stands only where the walk says `?`. What the walk measures always wins.
+
+## 2. The walk
+
+4. `e2e/screen-conformance.mjs` fills one fictional library (`e2e/screen-library.sql`, with one of everything and lists longer than a page), starts one server, and opens every screen in Chromium with an account that may do everything. It opens them again with an account that only signs in.
+5. The server of the walk reaches no network: a screen that asks an outside source shows its answer for a source that does not reply.
+6. A screen the fictional library cannot open yet is `?` in the questions about its page. It is not a "no", and it is not hidden.
+7. What each question measures:
+
+| Question | Measured | Not measured (`?`) |
+|---|---|---|
+| 1. Registry, home, name, way back | The page has the staff header, one main heading, and in its content a link to its hub, to the screen it comes from, or to a screen above it. Hub pages and the pages of the home hub have the way back in the header | |
+| 2. Reached from the hub | Links and forms lead to it from the hub pages and the two searches of the bar | A screen reached only by a script or after an operation |
+| 3. Focus | `no` when nothing has the focus once the page is drawn; `yes` when something has it and the page sends no form | The focus after each answer of a form |
+| 4. Barcodes | `n/a` without a barcode field | Every screen with one |
+| 5. Lists | From 40 rows on: the total is on the page, it agrees with the rows or there is a next page, and the order can be chosen or is stated | Shorter lists and tables |
+| 6. Refusals | `n/a` without a form that writes | Every screen with one |
+| 7. Without permission | The refusal is a page with the header and a heading, with status 403. `n/a` when every account may open the screen | |
+| 8. Unsaved text and conflict | `no` when a form with more than one field lets the page go without asking; `yes` when it asks and carries no version | The edit conflict, when the form carries a version |
+| 9. History | `n/a` without a form that writes | Every screen with one |
+| 10. Terms | No raw message or empty value on the page. `cargo xtask check-terms` checks the words of the language files | |
+
+8. The measures are signs, not judgments. A form whose fields save by themselves, for example, is answered by correcting the measure or the screen, never by editing a measured cell.
+
+## 3. What keeps it true
+
+9. `cargo xtask check-entries` refuses a screen without a line, a line without a screen, a line without ten answers, an answer that is none of the above, and a proof that is not a file. It needs no browser.
+10. The number of `no` is written in `xtask/src/conformance.rs` and only falls. A change that corrects screens lowers it, and a change that would raise it is refused.
+11. The regular checks run the walk and compare it with the report, cell by cell. A screen that got worse, or better, without its line fails there.
+
+## 4. Answering for a new or changed screen
+
+12. Declare the screen in the registry, build the program, and run, with Playwright installed in `e2e`:
+
+```sh
+node e2e/screen-conformance.mjs target/debug/elzevir --write
+```
+
+13. When its address needs more than 1 in place of each parameter, add it to `ADDRESSES` in the script. When it needs data, add the fewest rows to `e2e/screen-library.sql`.
+14. Correct each `no` in the line. For each `?`, write the proof or the reason by hand, and run the walk once more: it keeps what was written.
+
+## 5. Out of scope
+
+15. Whether a screen serves the people at the desk is class N4, a session with people. Desk and cataloging screens stay "awaiting N4" whatever this report says.
+16. The OPAC. The registry and the ten questions are of the staff interface.
