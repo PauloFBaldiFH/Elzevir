@@ -12,6 +12,7 @@
     "bar-suggestions": "node bar-suggestions.mjs",
     "import-relations": "node import-relations.mjs",
     "repository-view": "node repository-view.mjs",
+    "desktop-desk": "node desktop-desk.mjs",
     "home-carousel": "node home-carousel.mjs",
     "opac-backdrop": "node opac-backdrop.mjs",
     "patron-card-after-sign-out": "node patron-card-after-sign-out.mjs",
