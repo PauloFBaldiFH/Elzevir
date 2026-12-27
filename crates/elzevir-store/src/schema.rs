@@ -1780,7 +1780,10 @@ const MIGRATIONS: &[&str] = &[
     // whose waiting hold is cancelled is sent at once; the columns are added by
     // `circulation_columns::add_results_and_sending_columns`.
     "",
-    // 469: the library's own names for where a request is, and the address of a branch for
+    // 469: what a desk exception renews past; the columns are added by
+    // `circulation_columns::add_renewal_exception_columns`.
+    "",
+    // 470: the library's own names for where a request is, and the address of a branch for
     // the messages about requests (circulation/interlibrary-loan.md, section 12), columns
     // added by `circulation_columns::add_label_columns`.
     "",
@@ -2116,6 +2119,8 @@ const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 const CASH_CHOICES_VERSION: i64 = 398;
 /// The migration of the choices about the self-service terminals (W4-16).
 const TERMINAL_CHOICES_VERSION: i64 = 411;
+/// The migration of what a desk exception renews past.
+const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2220,7 +2225,7 @@ const ASKS_VERSION: i64 = 463;
 const TERMS_VERSION: i64 = 466;
 
 /// The migration of the names of the library for where a request is (W6-03, part 11).
-const LABELS_VERSION: i64 = 469;
+const LABELS_VERSION: i64 = 470;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2836,6 +2841,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
             crate::circulation_columns::add_previous_loan_columns(connection)?;
         }
         TERMINAL_CHOICES_VERSION => crate::circulation_columns::add_terminal_columns(connection)?,
+        RENEWAL_EXCEPTIONS_VERSION => {
+            crate::circulation_columns::add_renewal_exception_columns(connection)?;
+        }
         _ => {}
     }
     if version == RENTAL_FEES_VERSION {

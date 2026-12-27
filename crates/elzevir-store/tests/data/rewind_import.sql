@@ -1,7 +1,12 @@
--- Undo migration 469 (the library's own names for where a request is, and the address of a
+-- Undo migration 470 (the library's own names for where a request is, and the address of a
 -- branch for the messages about requests): its other columns go with
 -- `opac_account_settings` and `interlibrary_requests`, below.
 ALTER TABLE branches DROP COLUMN requests_email;
+-- Undo migration 469 (what a desk exception renews past).
+ALTER TABLE circulation_settings DROP COLUMN renewal_exception_passes_rest;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_debt_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_limit_override;
 -- Undo migration 468 (the last two choices of a network).
 ALTER TABLE circulation_settings DROP COLUMN send_when_cancelled;
 ALTER TABLE opac_account_settings DROP COLUMN results_show;

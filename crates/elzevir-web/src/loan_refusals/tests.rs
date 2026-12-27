@@ -209,6 +209,7 @@ fn texts(t: &I18n, refusal: &CirculationRefusal, may_change_rules: bool) -> Vec<
         may_change_rules,
         may_change_choices: may_change_rules,
         may_open_exception: false,
+        renewals: RenewalExceptions::NONE,
     };
     loan_refusal_notices(t, refusal, &sources)
         .into_iter()

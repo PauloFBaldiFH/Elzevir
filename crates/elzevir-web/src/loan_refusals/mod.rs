@@ -19,7 +19,7 @@ use elzevir_domain::checkout::{
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::policy::{PolicyLevel, Source};
 use elzevir_domain::previous_loan::PreviousLoan;
-use elzevir_domain::renewal::RenewalRefusal;
+use elzevir_domain::renewal::{RenewalExceptions, RenewalRefusal};
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
 use jiff::Zoned;
@@ -44,6 +44,18 @@ pub(crate) struct Sources<'a> {
     /// Whether the account may open a desk exception, which decides the step of a debt
     /// over its limit (docs/specs/circulation/desk-exceptions.md, item 10).
     pub(crate) may_open_exception: bool,
+    /// What an exception renews past, which decides the step of a refused renewal (item 46).
+    pub(crate) renewals: RenewalExceptions,
+}
+
+/// What the library lets an exception renew past; nothing when its choices cannot be read,
+/// so no screen offers what the server may refuse.
+pub(crate) async fn renewal_exceptions(state: &AppState) -> RenewalExceptions {
+    crate::policy_in_force::read(state)
+        .await
+        .map_or(RenewalExceptions::NONE, |policy| {
+            policy.renewal().exceptions
+        })
 }
 
 /// The lines of `refusal` for the account of `session`: the scope names are read only when
@@ -59,12 +71,18 @@ pub(crate) async fn explained(
     } else {
         None
     };
+    let renewals = if matches!(refusal, CirculationRefusal::Renew(_)) {
+        renewal_exceptions(state).await
+    } else {
+        RenewalExceptions::NONE
+    };
     let empty = Names::default();
     let sources = Sources {
         names: names.as_ref().unwrap_or(&empty),
         may_change_rules: session.identity.can(Permission::CirculationPolicy),
         may_change_choices: session.identity.can(Permission::MoneyPolicy),
         may_open_exception: session.identity.can(Permission::DeskException),
+        renewals,
     };
     loan_refusal_notices(t, refusal, &sources)
 }
@@ -265,6 +283,7 @@ pub(crate) fn on_site_anyway(t: &I18n, reason: &Impossible) -> String {
         may_change_rules: false,
         may_change_choices: false,
         may_open_exception: false,
+        renewals: RenewalExceptions::NONE,
     };
     let fact = impossible(t, reason, &sources).fact;
     t.get_with("checkout-alert-on-site-anyway", "reason", &fact)
@@ -449,8 +468,23 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
     }
 }
 
-/// The parts of a refused renewal.
+/// The parts of a refused renewal. Where the library lets an exception pass the reason, the
+/// next step says who renews it anyway (desk-exceptions.md, item 46); the overdue row says so
+/// in its own words.
 pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explained {
+    let mut explained = why_not_renewed(t, reason, sources);
+    if !matches!(reason, RenewalRefusal::Overdue { .. }) && sources.renewals.pass(reason) {
+        let who = if sources.may_open_exception {
+            "loan-next-renew-by-exception"
+        } else {
+            "loan-next-renew-by-asking"
+        };
+        explained.next = format!("{} {}", explained.next, t.get(who));
+    }
+    explained
+}
+
+fn why_not_renewed(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explained {
     match reason {
         RenewalRefusal::AutomaticExpired { .. }
         | RenewalRefusal::AutomaticTooLate { .. }
@@ -566,8 +600,8 @@ fn automatic(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) -> Explai
             setting_source(t, Setting::Choice(ChoiceKey::ExpiredPatronMayNot), *origin),
             next_for_choice(t, "loan-next-renew-enrolment", sources),
         ),
-        // The others are `renewal`'s.
-        other => renewal(t, other, sources),
+        // The others are `why_not_renewed`'s.
+        other => why_not_renewed(t, other, sources),
     }
 }
 

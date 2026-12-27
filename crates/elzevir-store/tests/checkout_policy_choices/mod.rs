@@ -59,6 +59,7 @@ mod patron_blocks;
 mod previous_loan;
 mod read_back;
 mod renew_when_paid;
+mod renewal_exceptions;
 mod renewal_fines;
 mod renewal_rehearsal;
 mod rental_fees;

@@ -809,7 +809,7 @@ pub(crate) fn add_terms_columns(connection: &Connection) -> rusqlite::Result<()>
     )
 }
 
-/// Migration 469: the library's own names for where a request is, the one a request has, and
+/// Migration 470: the library's own names for where a request is, the one a request has, and
 /// the address of a branch for the messages about requests (interlibrary-loan.md, section
 /// 12), empty at first.
 pub(crate) fn add_label_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -1771,6 +1771,36 @@ const HOLD_OVERRIDE_COLUMNS: [(&str, &str); 1] = [(
 /// Migration 363: adds the column of the choice above.
 pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
+}
+
+/// What a desk exception renews past (migration 469; policy-choices.md, item 138), empty at
+/// first.
+const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
+    (
+        "allow_renewal_limit_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_limit_override INTEGER
+             CHECK (allow_renewal_limit_override IN (0, 1))",
+    ),
+    (
+        "allow_renewal_debt_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_debt_override INTEGER
+             CHECK (allow_renewal_debt_override IN (0, 1))",
+    ),
+    (
+        "allow_renewal_on_hold_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_on_hold_override INTEGER
+             CHECK (allow_renewal_on_hold_override IN (0, 1))",
+    ),
+    (
+        "renewal_exception_passes_rest",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_exception_passes_rest INTEGER
+             CHECK (renewal_exception_passes_rest IN (0, 1))",
+    ),
+];
+
+/// Migration 469: adds the columns of the choices above.
+pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
 /// Whether the Item of an expired hold goes to the next one (migration 363;

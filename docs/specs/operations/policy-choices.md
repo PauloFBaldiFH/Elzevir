@@ -1667,9 +1667,22 @@
     the switch from Koha saves them. Their effect is in
     [the branches in the OPAC](../opac/branches.md), item 1a, and in
     [holds](../circulation/holds.md), item 35.
-138. **The library's own names for where a request is, in the group "Books from
+138. **What a desk exception renews past, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-17`). Migration 469 adds
+    `circulation.desk_blocks.allow_renewal_limit_override` (Koha:
+    `AllowRenewalLimitOverride`, off),
+    `circulation.desk_blocks.allow_renewal_debt_override` (Koha:
+    `AllowFineOverrideRenewing`, off) and
+    `circulation.desk_blocks.allow_renewal_on_hold_override` (Koha:
+    `AllowRenewalOnHoldOverride`, off), empty at first. They have no key in
+    the file, a change needs its reason, and the switch from Koha saves them.
+    It also adds `circulation.desk_blocks.renewal_exception_passes_rest` (off;
+    Koha has no preference for it), which a library turns on to renew in
+    silence past the other reasons. Their effect and proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
+139. **The library's own names for where a request is, in the group "Books from
     other libraries"** (evolution roadmap item `W6-03`, eleventh part), shown
-    while the module `interlibrary_loan` is on. Migration 469 adds
+    while the module `interlibrary_loan` is on. Migration 470 adds
     `opac.interlibrary.status_names`, of the format `lines`, empty at first:
     one name in each line, and after a vertical bar what the patron reads. It
     names no Koha origin, for in Koha these are the authorised values of

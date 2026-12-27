@@ -310,6 +310,7 @@ pub(crate) async fn shown(
         may_change_rules: identity.can(Permission::CirculationPolicy),
         may_change_choices: identity.can(Permission::MoneyPolicy),
         may_open_exception: identity.can(Permission::DeskException),
+        renewals: crate::loan_refusals::renewal_exceptions(state).await,
     };
     let allowed = Allowed {
         renew_enrolment: identity.can(Permission::EditPatrons),

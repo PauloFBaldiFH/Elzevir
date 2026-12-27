@@ -47,7 +47,7 @@ pub(super) fn late(dir: &tempfile::TempDir) -> Library {
 }
 
 /// A renewal of `barcode` by `actor`, with `override_limit` and `exception`.
-fn renew_as(
+pub(super) fn renew_as(
     library: &Library,
     actor: i64,
     barcode: &str,
