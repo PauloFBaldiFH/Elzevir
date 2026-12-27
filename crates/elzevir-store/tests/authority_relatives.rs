@@ -242,6 +242,26 @@ fn a_circle_of_terms_is_followed_once() {
 }
 
 #[test]
+fn what_does_not_fit_is_said() {
+    let narrower: Vec<String> = (0..=200).map(|n| format!("Termo {n:03}")).collect();
+    let rows = |count: usize| {
+        let mut rows = vec![topic(1, "Tudo", &[])];
+        rows.extend(
+            (2..)
+                .zip(narrower.iter().take(count))
+                .map(|(authid, heading)| topic(authid, heading, &[("g", "Tudo", "1")])),
+        );
+        rows
+    };
+    for (count, more) in [(200, false), (201, true)] {
+        let library = Library::of(&rows(count), (count, 0));
+        let subject = LinkedAuthority::Subject(library.subject("Tudo"));
+        let found = library.store.relatives(subject).unwrap();
+        assert_eq!((found.narrower.len(), found.more), (200, more));
+    }
+}
+
+#[test]
 fn a_search_finds_by_where_the_subject_leads_only_while_the_library_wants() {
     let library = Library::new();
     let book = library.book("Aves");

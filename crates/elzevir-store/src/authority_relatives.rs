@@ -58,7 +58,8 @@ fn node(connection: &Connection, authority: LinkedAuthority) -> rusqlite::Result
         .optional()
 }
 
-/// The records `sql` leads to from `node`, by heading.
+/// The records `sql` leads to from `node`, by heading: one past the limit, when there are
+/// more, for the page to say so.
 fn leads(
     connection: &Connection,
     sql: &'static str,
@@ -71,7 +72,7 @@ fn leads(
          JOIN subjects s ON s.id = n.subject_id
          WHERE n.id IN ({sql}) AND n.id <> ?1 ORDER BY s.heading, n.id LIMIT ?2"
     );
-    let limit = i64::try_from(MAX_RELATIVES).unwrap_or(i64::MAX);
+    let limit = i64::try_from(MAX_RELATIVES + 1).unwrap_or(i64::MAX);
     connection
         .prepare_cached(&sql)?
         .query_map(params![node, limit], |row| {
@@ -87,14 +88,19 @@ fn leads(
 }
 
 /// Every way from a term with none broader down to `node`, without it. A term already on
-/// the way ends it, so a circle in the records is read once.
-fn paths(connection: &Connection, node: i64, agents: bool) -> rusqlite::Result<Vec<Vec<Relative>>> {
+/// the way ends it, so a circle in the records is read once. Also whether there are more
+/// ways than are read.
+fn paths(
+    connection: &Connection,
+    node: i64,
+    agents: bool,
+) -> rusqlite::Result<(Vec<Vec<Relative>>, bool)> {
     let mut finished = Vec::new();
     // Each way as read, from the bottom up, with the record it has come to.
     let mut open: Vec<(i64, Vec<(i64, Relative)>)> = vec![(node, Vec::new())];
     while let Some((at, way)) = open.pop() {
         if finished.len() >= MAX_PATHS {
-            break;
+            return Ok((finished, true));
         }
         let mut above = if way.len() < MAX_DEPTH {
             leads(connection, BROADER, at, agents)?
@@ -115,7 +121,7 @@ fn paths(connection: &Connection, node: i64, agents: bool) -> rusqlite::Result<V
             open.push((id, longer));
         }
     }
-    Ok(finished)
+    Ok((finished, false))
 }
 
 /// Where `authority` leads.
@@ -127,15 +133,20 @@ pub(crate) fn read(
         return Ok(Relatives::default());
     };
     let agents = matches!(authority, LinkedAuthority::Agent(_));
-    let list = |sql| -> rusqlite::Result<Vec<Relative>> {
-        let found = leads(connection, sql, node, agents)?;
+    let (paths, mut more) = paths(connection, node, agents)?;
+    let mut list = |sql| -> rusqlite::Result<Vec<Relative>> {
+        let mut found = leads(connection, sql, node, agents)?;
+        more |= found.len() > MAX_RELATIVES;
+        found.truncate(MAX_RELATIVES);
         Ok(found.into_iter().map(|(_, one)| one).collect())
     };
+    let (broader, narrower, related) = (list(BROADER)?, list(NARROWER)?, list(RELATED)?);
     Ok(Relatives {
-        broader: list(BROADER)?,
-        narrower: list(NARROWER)?,
-        related: list(RELATED)?,
-        paths: paths(connection, node, agents)?,
+        broader,
+        narrower,
+        related,
+        paths,
+        more,
     })
 }
 

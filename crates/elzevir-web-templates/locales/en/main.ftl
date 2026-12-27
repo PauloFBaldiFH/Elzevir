@@ -1538,6 +1538,7 @@ authority-tree = In the tree under
 authority-broader = Broader
 authority-narrower = Narrower
 authority-related = See also
+authority-relatives-more = There are more terms than are shown here. The list of authorities finds the others by name.
 link-authority = Authority
 link-authority-label = Link an authority, stored or new, to the Work in focus
 link-heading = Link an authority

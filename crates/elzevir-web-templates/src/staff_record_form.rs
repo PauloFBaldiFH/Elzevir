@@ -51,6 +51,8 @@ pub struct AuthorityNote {
     /// The authorities it leads to, by relation, those there are
     /// (docs/specs/catalog/authorities.md, items 77 and 78).
     pub relatives: Vec<RelativesLine>,
+    /// Whether it leads to more than those lines hold.
+    pub more_relatives: bool,
     /// Its History page (docs/specs/catalog/history.md, section 8).
     pub history: String,
     /// How many Works saving changes, sent back with the edit (item 47).
