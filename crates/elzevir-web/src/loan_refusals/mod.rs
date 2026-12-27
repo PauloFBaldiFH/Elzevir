@@ -373,6 +373,23 @@ fn somebody_has_it(t: &I18n, fact: &str, source: &str) -> Explained {
     line(t.get(fact), t.get(source), next)
 }
 
+/// The patron would hold more loans than the limit.
+fn over_the_limit(t: &I18n, too_many: &TooMany, sources: &Sources<'_>) -> Explained {
+    line(
+        limit_text(t, "checkout-confirm-too-many", too_many),
+        limit_source(t, too_many, sources),
+        next_for_rule(
+            t,
+            by_exception(
+                sources,
+                "loan-next-open-exception-or-return",
+                "loan-next-ask-exception-or-return",
+            ),
+            sources,
+        ),
+    )
+}
+
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
     match reason {
@@ -410,19 +427,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-see-limit"),
             t.get("loan-next-confirm"),
         ),
-        Confirm::TooMany(too_many) => line(
-            limit_text(t, "checkout-confirm-too-many", too_many),
-            limit_source(t, too_many, sources),
-            next_for_rule(
-                t,
-                by_exception(
-                    sources,
-                    "loan-next-open-exception-or-return",
-                    "loan-next-ask-exception-or-return",
-                ),
-                sources,
-            ),
-        ),
+        Confirm::TooMany(too_many) => over_the_limit(t, too_many, sources),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
