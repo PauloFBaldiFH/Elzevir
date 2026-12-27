@@ -24,6 +24,8 @@ pub(crate) fn apply(
     connection: &Connection,
     batch: &KohaRulesBatch,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    // Nor would a choice of the profile the installation applied.
+    crate::library_profiles::forget_origin(connection)?;
     let mut done = KohaRulesMigrated {
         // A general rule Koha does not have would decide loans Koha leaves without one.
         starting_rules_removed: crate::starting_rules::remove(connection)?,

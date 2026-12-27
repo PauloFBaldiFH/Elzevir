@@ -125,7 +125,11 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         personal_data(root)?,
         glossary(root)?,
         modules(root)?,
-        library_profiles(root, &rule_kind_rows(&rule_kinds, &own_rule_kinds)?)?,
+        library_profiles(
+            root,
+            &rule_kind_rows(&rule_kinds, &own_rule_kinds)?,
+            &choices,
+        )?,
     ]);
     files.extend(reference_files(series, &vocabularies, &marc8, &framework)?);
     Ok(files)
@@ -190,19 +194,30 @@ fn glossary(root: &Path) -> Result<Generated, String> {
     })
 }
 
-/// The profiles a library can start from, validated against the rule kinds.
-fn library_profiles(root: &Path, kinds: &[RuleKindRow]) -> Result<Generated, String> {
-    let kind = |name: &str| {
-        let row = kinds.iter().find(|row| row.name == name);
-        row.map(|row| row.variant.clone())
+/// The profiles a library can start from, validated against the rule kinds and the
+/// choice registry.
+fn library_profiles(
+    root: &Path,
+    kinds: &[RuleKindRow],
+    choices: &[crate::policy_choices::Choice],
+) -> Result<Generated, String> {
+    let names = crate::library_profiles::Names {
+        kind: |name: &str| {
+            let row = kinds.iter().find(|row| row.name == name);
+            row.map(|row| row.variant.clone())
+        },
+        choice: |key: &str| {
+            let choice = choices.iter().find(|choice| choice.key() == key);
+            choice.map(|choice| choice.variant().to_owned())
+        },
     };
     let json = read_json(&root.join(crate::library_profiles::JSON))?;
-    let profiles = crate::library_profiles::read(&json, &kind)?;
+    let profiles = crate::library_profiles::read(&json, &names)?;
     Ok(Generated {
         name: "library_profiles.rs".to_owned(),
         source: crate::library_profiles::generate(
             &profiles,
-            &kind,
+            &names,
             &header(crate::library_profiles::JSON),
         )?,
     })

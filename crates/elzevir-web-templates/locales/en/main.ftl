@@ -8403,6 +8403,8 @@ trail-circulation-settings-save-exception = Exception saved. { $level }: { $choi
 trail-circulation-settings-remove-exception = Exception removed. { $level }: { $choices }
 trail-circulation-settings-migrate-koha = Choices brought from Koha: { $choices }
 trail-circulation-settings-take-file = Choices brought from the server's file: { $choices }
+trail-circulation-settings-apply-profile = Library profile applied: { $profile }
+trail-circulation-settings-undo-profile = Library profile undone: { $profile }
 trail-circulation-settings-add-exception-reason = Desk exception reason added: { $name }
 trail-circulation-settings-rename-exception-reason = Desk exception reason renamed: { $name }
 trail-circulation-settings-retire-exception-reason = Desk exception reason retired: { $name }
@@ -15189,6 +15191,61 @@ catalog-settings-error-stale = Someone changed the catalog settings meanwhile. R
 catalog-settings-error-format = Choose one of the formats.
 
 # The modules (docs/specs/operations/modules.md, items 21 to 26).
+profile-title = Library profile
+profile-intro = A profile answers together the questions that depend on the kind of library, such as whether a late return suspends. You see what changes before applying it, choose what to keep, and may undo it.
+profile-public = Public library
+profile-public-about = Open to everyone. People may register online, and a librarian may authorize one more loan than the limit.
+profile-school = School library
+profile-school-about = For the students of a school. Fewer loans at a time, none due after the enrolment ends, and no loan over the limit.
+profile-university = University library
+profile-university-about = For students, teachers, and staff of a university. No loan is due after the enrolment ends, and a librarian may authorize one more loan than the limit.
+profile-specialized = Specialized library
+profile-specialized-about = For the people of a company, a hospital, or an office. A late return does not suspend or stop renewals.
+profile-look = See what would change
+profile-other = See another profile
+profile-unchecked = These values are a suggestion: no librarian of this kind of library has checked them yet.
+profile-summary = { $changes ->
+    [one] This profile changes 1 answer.
+   *[other] This profile changes { $changes } answers.
+}
+profile-summary-answered = { $answered ->
+    [one] Your library already decided 1 of them, which stays unless you mark it.
+   *[other] Your library already decided { $answered } of them, which stay unless you mark them.
+}
+profile-nothing = Your library already works as this profile says. There is nothing to change.
+profile-mark = Change
+profile-now = Now
+profile-then = With the profile
+profile-back-to = Goes back to
+profile-same = Already as the profile says
+profile-answered = Your library already decided this.
+profile-in-file = The server's file already says this, in { $key }.
+profile-no-rule = no general rule
+profile-other-rules = { $rules ->
+    [one] 1 more specific rule goes on deciding its cases.
+   *[other] { $rules } more specific rules go on deciding their cases.
+}
+profile-lacks = Needs the permission { $permission }
+profile-reason-hint = Required. The reason stays in the History, with every value before and after.
+profile-apply = Apply what is marked
+profile-cancel = Cancel
+profile-started = This library started as { $profile }, on { $when }.
+profile-followed = Last profile applied: { $profile }, on { $when }.
+profile-away = { $changes ->
+    [one] 1 of its answers changed since.
+   *[other] { $changes } of its answers changed since.
+}
+profile-undo-ask = Undo it
+profile-undo-heading = Undo the profile { $profile }
+profile-undo-nothing = Every answer changed since, so nothing goes back. The profile stops being the last one applied.
+profile-undo-left = These changed after the profile was applied, and stay as they are:
+profile-undo-do = Undo the profile
+profile-applied = Profile applied.
+profile-undone = Profile undone.
+profile-error-nothing = Nothing was marked, so nothing changed. Mark at least one answer.
+profile-error-reason = Nothing changed: write the reason, with up to 500 characters.
+profile-error-undo = Nothing changed: this profile is not the last one applied, or was already undone.
+profile-error-rule = Nothing changed: the rule “{ $rule }” does not take the value of the profile.
 modules-title = Modules
 modules-intro = A module is a part of the system that a library may not want. Switched off, it leaves every menu, page and address, as if it had never been here. Nothing is deleted: switched on again, it shows what it had.
 modules-back = Back to the modules
