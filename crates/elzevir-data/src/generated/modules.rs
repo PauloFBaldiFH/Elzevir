@@ -55,6 +55,7 @@ impl Module {
                     "/equipe/circulacao/offline",
                     "/equipe/circulacao/offline/arquivos/{file}",
                     "/equipe/circulacao/offline/conferir",
+                    "/equipe/circulacao/offline/janela",
                     "/equipe/circulacao/offline/linhas/{line}",
                     "/equipe/circulacao/offline/planilha",
                 ],
