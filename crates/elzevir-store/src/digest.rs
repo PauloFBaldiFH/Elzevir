@@ -53,6 +53,14 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
             continue;
         }
         hash.sized(b'T', table.as_bytes());
+        // The same for what an authority record says its heading is for (authorities.md, item
+        // 81): a catalog in which none says it keeps the digest it had.
+        let without_uses = table == "authority_nodes"
+            && !connection.query_row(
+                "SELECT EXISTS(SELECT 1 FROM authority_nodes WHERE heading_use IS NOT NULL)",
+                [],
+                |row| row.get::<_, bool>(0),
+            )?;
         let columns: Vec<String> = column_names(connection, &table)?
             .into_iter()
             // When a command ran is not content: two runs of the same import differ in it.
@@ -61,7 +69,8 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
             // offered to who registers on the OPAC (opac/patron-account.md, item 41), or where it
             // hears about requests (circulation/interlibrary-loan.md, item 99).
             .filter(|column| {
-                !(table == "audit_log" && column == "at"
+                !(without_uses && column == "heading_use"
+                    || table == "audit_log" && column == "at"
                     || table == "branches"
                         && matches!(column.as_str(), "registration_offered" | "requests_email")
                     || table == "items"
