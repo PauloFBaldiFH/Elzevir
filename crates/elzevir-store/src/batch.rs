@@ -119,6 +119,7 @@ pub(crate) fn change_items(
     }
     for &instance in &instances {
         record_changed(tx, instance)?;
+        crate::availability::already_told(tx, instance)?;
     }
     Ok(CatalogOutput::ItemsChanged {
         instances,
