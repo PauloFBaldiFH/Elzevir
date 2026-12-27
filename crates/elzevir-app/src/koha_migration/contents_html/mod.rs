@@ -102,26 +102,7 @@ impl KohaHtml {
 /// Turns Koha's HTML into Markdown (item 22).
 #[must_use]
 pub fn html_to_markdown(html: &str) -> KohaHtml {
-    let sink = Sink {
-        builder: RefCell::new(Builder {
-            stack: vec![Element {
-                name: "#root".to_owned(),
-                attributes: Vec::new(),
-                children: Vec::new(),
-            }],
-            ..Builder::default()
-        }),
-    };
-    let input = BufferQueue::default();
-    input.push_back(StrTendril::from_slice(html));
-    let tokenizer = Tokenizer::new(sink, TokenizerOpts::default());
-    // The sink never answers `Script`, so one feed reads the whole input.
-    let _done = tokenizer.feed(&input);
-    tokenizer.end();
-    let Builder {
-        stack, mut dropped, ..
-    } = tokenizer.sink.builder.into_inner();
-    let nodes = close_all(stack);
+    let (nodes, mut dropped) = nodes_of(html);
     let mut writer = Writer {
         images: Vec::new(),
         dropped: &mut dropped,
@@ -139,6 +120,28 @@ pub fn html_to_markdown(html: &str) -> KohaHtml {
         dropped,
         plain: collapse(&plain).trim().to_owned(),
     }
+}
+
+/// The nodes of the HTML, and what reading it dropped.
+fn nodes_of(html: &str) -> (Vec<Node>, BTreeMap<HtmlDropped, usize>) {
+    let sink = Sink {
+        builder: RefCell::new(Builder {
+            stack: vec![Element {
+                name: "#root".to_owned(),
+                attributes: Vec::new(),
+                children: Vec::new(),
+            }],
+            ..Builder::default()
+        }),
+    };
+    let input = BufferQueue::default();
+    input.push_back(StrTendril::from_slice(html));
+    let tokenizer = Tokenizer::new(sink, TokenizerOpts::default());
+    // The sink never answers `Script`, so one feed reads the whole input.
+    let _done = tokenizer.feed(&input);
+    tokenizer.end();
+    let Builder { stack, dropped, .. } = tokenizer.sink.builder.into_inner();
+    (close_all(stack), dropped)
 }
 
 /// A node of the small tree.
@@ -419,6 +422,63 @@ fn close_all(mut stack: Vec<Element>) -> Vec<Node> {
         }
     }
     stack.pop().map(|root| root.children).unwrap_or_default()
+}
+
+/// The text alone of Koha's HTML, one line for each paragraph or break, with the address of
+/// each link after what it says.
+#[must_use]
+pub(super) fn html_to_lines(html: &str) -> String {
+    let mut text = String::new();
+    lines_of(&nodes_of(html).0, &mut text);
+    let lines: Vec<String> = (text.split('\n'))
+        .map(|line| collapse(line).trim().to_owned())
+        .filter(|line| !line.is_empty())
+        .collect();
+    lines.join("\n")
+}
+
+fn lines_of(nodes: &[Node], text: &mut String) {
+    for node in nodes {
+        match node {
+            // A line end of the HTML is a space.
+            Node::Text(words) => text.push_str(&words.replace(['\n', '\r'], " ")),
+            Node::Element(element) => {
+                let block = matches!(
+                    element.name.as_str(),
+                    "p" | "div"
+                        | "br"
+                        | "li"
+                        | "ul"
+                        | "ol"
+                        | "tr"
+                        | "table"
+                        | "blockquote"
+                        | "hr"
+                        | "h1"
+                        | "h2"
+                        | "h3"
+                        | "h4"
+                        | "h5"
+                        | "h6"
+                );
+                if block {
+                    text.push('\n');
+                }
+                lines_of(&element.children, text);
+                let address = element.attribute("href").map(str::trim);
+                if let Some(address) = address.filter(|href| kept_address(href, true))
+                    && !text.ends_with(address)
+                {
+                    text.push_str(" (");
+                    text.push_str(address);
+                    text.push(')');
+                }
+                if block {
+                    text.push('\n');
+                }
+            }
+        }
+    }
 }
 
 fn plain_text(nodes: &[Node], text: &mut String) {

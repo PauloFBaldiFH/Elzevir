@@ -9,6 +9,7 @@ use elzevir_data::policy_choice::ChoiceKey;
 
 use crate::hidden_notes::HiddenNotes;
 use crate::interlibrary::RequestKind;
+use crate::interlibrary_labels::{Label, labels};
 use crate::interlibrary_notices::RequestMails;
 use crate::interlibrary_terms::Terms;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
@@ -249,6 +250,8 @@ pub struct OpacRow {
     pub copy_terms: Option<String>,
     /// `opac.interlibrary.copy_terms_answers`.
     pub copy_terms_answers: Option<String>,
+    /// `opac.interlibrary.status_names`.
+    pub status_names: Option<String>,
     /// `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`).
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
@@ -350,6 +353,7 @@ impl OpacRow {
         loan_terms_answers: None,
         copy_terms: None,
         copy_terms_answers: None,
+        status_names: None,
         others_suggestions: None,
         visitor_suggestions: None,
         new_suggestion_mail: None,
@@ -518,6 +522,7 @@ pub struct OpacPolicy {
     loan_terms_answers: Resolved<String>,
     copy_terms: Resolved<String>,
     copy_terms_answers: Resolved<String>,
+    status_names: Resolved<String>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
     new_suggestion_mail: Resolved<SuggestionMail>,
@@ -651,6 +656,7 @@ impl OpacPolicy {
             loan_terms_answers: row.written(row.loan_terms_answers.as_ref()),
             copy_terms: row.written(row.copy_terms.as_ref()),
             copy_terms_answers: row.written(row.copy_terms_answers.as_ref()),
+            status_names: row.written(row.status_names.as_ref()),
             others_suggestions: row
                 .saved_or_koha(row.others_suggestions, ChoiceKey::OthersSuggestions),
             visitor_suggestions: row
@@ -940,6 +946,19 @@ impl OpacPolicy {
     #[must_use]
     pub const fn copy_terms_answers(&self) -> &Resolved<String> {
         &self.copy_terms_answers
+    }
+
+    /// The library's own names for where a request is, one on each line
+    /// (docs/specs/circulation/interlibrary-loan.md, item 96); empty for none.
+    #[must_use]
+    pub const fn status_names(&self) -> &Resolved<String> {
+        &self.status_names
+    }
+
+    /// The same, read.
+    #[must_use]
+    pub fn labels(&self) -> Vec<Label> {
+        labels(&self.status_names.value)
     }
 
     /// The terms a request of `kind` accepts, when the library wrote them.

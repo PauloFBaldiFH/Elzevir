@@ -1258,6 +1258,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::LoanTermsAnswers => written(policies.opac.loan_terms_answers()),
         ChoiceKey::CopyTerms => written(policies.opac.copy_terms()),
         ChoiceKey::CopyTermsAnswers => written(policies.opac.copy_terms_answers()),
+        ChoiceKey::StatusNames => written(policies.opac.status_names()),
         ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
         ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
         ChoiceKey::PurchaseSuggestions => boolean(policies.opac.purchase_suggestions()),

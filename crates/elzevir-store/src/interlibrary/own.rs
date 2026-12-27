@@ -281,7 +281,7 @@ fn give_up(
         .execute_cached(
             "UPDATE interlibrary_requests
              SET cancel_asked_on = ?2, state = ?3, finished_on = ?4, over_limit = 0,
-                 row_version = row_version + 1
+                 label = '', public_label = '', row_version = row_version + 1
              WHERE id = ?1",
             params![
                 request.0,
@@ -330,7 +330,8 @@ const OWN: &str = concat!(
         (SELECT sum(a.amount) FROM interlibrary_charges c JOIN account_lines a
              ON a.id = c.line_id WHERE c.request_id = r.id),
         (SELECT sum(a.outstanding) FROM interlibrary_charges c JOIN account_lines a
-             ON a.id = c.line_id WHERE c.request_id = r.id)
+             ON a.id = c.line_id WHERE c.request_id = r.id),
+        r.public_label
      FROM interlibrary_requests r JOIN branches b ON b.id = r.branch_id
      WHERE r.patron_id = ?1
      ORDER BY r.finished_on IS NOT NULL, r.asked_on DESC, r.id DESC"
@@ -344,6 +345,7 @@ fn own(connection: &Connection, patron: PatronId) -> rusqlite::Result<Vec<OwnReq
                 id: RequestId(row.get(0)?),
                 kind: kind_at(row, 1)?,
                 state: state_at(row, 2)?,
+                label: row.get(25)?,
                 place: place_at(row, 3)?,
                 work: WorkAsked {
                     title: row.get(4)?,
