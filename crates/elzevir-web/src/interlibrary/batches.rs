@@ -571,7 +571,7 @@ async fn write(
     on: Date,
 ) -> Result<usize, Failed> {
     let kind = sent.kind();
-    let needed_by = sent.needed_by().ok_or(Failed::NoDay)?;
+    let needed_by = sent.needed_by().map_err(|_| Failed::NoDay)?;
     let works = works(sent.works(), kind).map_err(|Unread::TooWide(line)| Failed::TooWide(line))?;
     let lines: Vec<usize> = works.iter().map(|(line, _)| *line).collect();
     let actor = session.identity.id;

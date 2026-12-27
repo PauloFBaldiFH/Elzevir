@@ -109,6 +109,7 @@
 /equipe/circulacao/cursos/devolver: course_reserves course_items_add course_items_remove
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/emprestimo-entre-bibliotecas: interlibrary_view interlibrary_requests
+/equipe/circulacao/emprestimo-entre-bibliotecas/lotes: interlibrary_view interlibrary_requests
 /equipe/circulacao/exemplar: circulation_back_office
 /equipe/circulacao/filas: holds
 /equipe/circulacao/formas-de-pagamento: money_policy
