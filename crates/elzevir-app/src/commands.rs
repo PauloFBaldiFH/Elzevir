@@ -1085,6 +1085,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Recovery(command) => command.kind(),
         PatronCommand::SelfRegister(_) => "patrons.self_register",
         PatronCommand::RegistrationRequest(request) => request.kind(),
+        PatronCommand::RegistrationsTold { .. } => "patrons.registrations_told",
         PatronCommand::Enrolment(command) => command.kind(),
         PatronCommand::Details(command) => command.kind(),
         PatronCommand::Erasure(command) => command.kind(),
@@ -1907,6 +1908,7 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         // whoever signed in (lgpd.md, item 33b).
         PatronCommand::SelfRegister(_)
         | PatronCommand::RegistrationRequest(_)
+        | PatronCommand::RegistrationsTold { .. }
         | PatronCommand::CountSignIn { .. }
         | PatronCommand::NoteActivity { .. } => AuditPayload::Registration { rows: 1 },
         // The patrons and their password hashes stay out of the audit log: only how many

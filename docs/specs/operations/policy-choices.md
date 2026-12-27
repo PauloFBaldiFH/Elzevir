@@ -1685,6 +1685,18 @@
     dates" (Koha: `FineNotifyAtCheckin`, off), empty at first. They have no key
     in the file, and the switch from Koha saves them. Their effect is in
     [check-in](../circulation/check-in.md), item 33.
+140. **The registrations on the OPAC, in the group of the patron's account**
+    (evolution roadmap item `W2-24`). Migration 471 adds three columns to
+    `opac_account_settings`, empty at first:
+    `opac.account.self_registration_unique_email` (Koha:
+    `PatronSelfRegistrationEmailMustBeUnique`, no),
+    `opac.account.registration_mail` (Koha: `EmailPatronRegistrations`,
+    nobody), whose preview counts the branches without an address, and
+    `opac.account.registration_mail_address` (Koha:
+    `EmailAddressForPatronRegistrations`, empty), a text of the format
+    `email`. They have no key in the file, and the switch from Koha saves
+    them. While the server has no mail server the page says so. Their effect
+    is in [patron account](../opac/patron-account.md), items 37a and 40e.
 
 ## 2. Koha origins
 

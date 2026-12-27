@@ -225,6 +225,20 @@ pub struct WaitingPage {
     pub total: u64,
 }
 
+/// The people who registered themselves at a branch and the library is still to be told of by
+/// e-mail (item 40e). It never says who they are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrationsToTell {
+    /// The branch they chose.
+    pub branch: BranchId,
+    /// Its name.
+    pub library: String,
+    /// How many.
+    pub people: u32,
+    /// The address the library chose; its own when `None`.
+    pub to: Option<String>,
+}
+
 /// Self-registration as the OPAC writes it and the staff read it.
 pub trait SelfRegistrations: Send + Sync {
     /// The category the library marked for new patrons to wait in (item 35).

@@ -243,6 +243,14 @@ pub enum PatronCommand {
     SelfRegister(Box<crate::self_registration::SelfRegistration>),
     /// A registration that waits for its e-mail (items 41 to 44).
     RegistrationRequest(crate::self_registration::RegistrationRequest),
+    /// The library was told by e-mail of `people` who registered at `branch` (item 40e of the
+    /// same).
+    RegistrationsTold {
+        /// The branch they chose.
+        branch: BranchId,
+        /// How many the message said.
+        people: u32,
+    },
     /// Renews a patron's enrolment, replaces their card or merges a duplicate record into
     /// theirs (docs/specs/circulation/patrons.md, items 27 to 36).
     Enrolment(crate::patron_enrolment::EnrolmentCommand),
@@ -637,6 +645,8 @@ pub enum PatronOutput {
     SelfRegistered(crate::self_registration::Registered),
     /// A registration request was kept or taken back.
     RegistrationRequestDone,
+    /// The library is not told again of who registered.
+    RegistrationsTold,
     /// What a renewal of the enrolment, a new card or a merge did.
     Enrolment(crate::patron_enrolment::EnrolmentOutput),
     /// What a request to change details, or the answer to it, did.
@@ -882,6 +892,9 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 37).
     #[error("a patron with these details may already exist")]
     PossibleDuplicate,
+    /// A patron on file has the e-mail address of the person enrolling (item 37a).
+    #[error("a patron with this e-mail address already exists")]
+    EmailTaken,
     /// No card number is left to give (item 38).
     #[error("no card number is left")]
     NoCardnumber,
@@ -1009,6 +1022,7 @@ impl PatronRefusal {
             Self::BadExtra(_, problem) => problem.message_key(),
             Self::Guarantors(refusal) => crate::guarantors::message_key(refusal),
             Self::PossibleDuplicate => "opac-registration-duplicate",
+            Self::EmailTaken => "opac-registration-email-taken",
             Self::NoCardnumber => "opac-registration-no-cardnumber",
             Self::RegistrationGone => "opac-registration-gone",
             Self::SameCardnumber => "patron-error-same-cardnumber",

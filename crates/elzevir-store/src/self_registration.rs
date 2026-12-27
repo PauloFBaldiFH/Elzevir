@@ -33,9 +33,7 @@ pub(crate) fn apply(
     registration: &SelfRegistration,
 ) -> Result<PatronOutput, Failed> {
     let connection = tx.connection();
-    if possible_duplicate(connection, registration).map_err(StoreError::from)? {
-        return Err(refused(PatronRefusal::PossibleDuplicate));
-    }
+    check_new(connection, registration)?;
     let cardnumber = crate::patron_enrolment::next_cardnumber(connection)?;
     let patron = crate::patrons::enrolled(tx, &registration.fields(cardnumber.clone()))?;
     connection
@@ -55,6 +53,7 @@ pub(crate) fn apply(
             },
         )?;
     }
+    crate::registration_mails::queue(connection, registration.branch).map_err(StoreError::from)?;
     Ok(PatronOutput::SelfRegistered(Registered {
         patron,
         cardnumber,
@@ -103,9 +102,7 @@ pub(crate) fn apply_request(
             // The checks of item 37 now, so that the person learns of a refusal at once.
             checked_patron(registration.fields("1".to_owned())).map_err(refused)?;
             check_form(connection, registration)?;
-            if possible_duplicate(connection, registration).map_err(StoreError::from)? {
-                return Err(refused(PatronRefusal::PossibleDuplicate));
-            }
+            check_new(connection, registration)?;
             let until = at
                 .saturating_add(REQUEST_LIFE)
                 .map_err(|_| refused(PatronRefusal::RegistrationGone))?;
@@ -163,6 +160,37 @@ pub(crate) fn delete_ended(connection: &Connection, at: Timestamp) -> Result<usi
             [at.as_second()],
         )
         .map_err(StoreError::from)?)
+}
+
+/// Refuses who may be a patron on file (item 37) and, when the library asks for it, an e-mail
+/// address that a patron has (item 37a).
+fn check_new(connection: &Connection, registration: &SelfRegistration) -> Result<(), Failed> {
+    if possible_duplicate(connection, registration).map_err(StoreError::from)? {
+        return Err(refused(PatronRefusal::PossibleDuplicate));
+    }
+    if email_taken(connection, registration).map_err(StoreError::from)? {
+        return Err(refused(PatronRefusal::EmailTaken));
+    }
+    Ok(())
+}
+
+/// Whether the library takes each e-mail address once and a patron has this one (item 37a).
+///
+/// Koha: `CheckForInvalidFields` in `opac-memberentry.pl`, which looks at the first address
+/// only and whose collation ignores case.
+fn email_taken(connection: &Connection, registration: &SelfRegistration) -> rusqlite::Result<bool> {
+    let Some(email) = &registration.email else {
+        return Ok(false);
+    };
+    let policy = crate::registration_mails::policy(connection)?;
+    if !policy.self_registration_unique_email().value {
+        return Ok(false);
+    }
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM patrons WHERE lower(email) = lower(trim(?1)))",
+        [email],
+        |row| row.get(0),
+    )
 }
 
 /// Whether a patron on file may be the person (item 37). Names are compared in Rust, since

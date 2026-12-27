@@ -1687,6 +1687,20 @@ choice-self-registration-verify = A pessoa abre um link enviado ao e-mail dela a
 choice-self-registration-verify-search = opac, portal, conta, cadastro, autocadastro, e-mail, verificar, confirmar, link, PatronSelfRegistrationVerifyByEmail
 choice-self-registration-waiting-days = Depois de quantos dias são apagados os dados de quem se cadastrou e ninguém confirmou? Zero é nunca.
 choice-self-registration-waiting-days-search = opac, portal, conta, cadastro, autocadastro, espera, dias, apagar, privacidade, PatronSelfRegistrationExpireTemporaryAccountsDelay
+choice-self-registration-unique-email = O cadastro é recusado quando um leitor já tem o mesmo e-mail?
+choice-self-registration-unique-email-search = opac, portal, conta, cadastro, autocadastro, e-mail, único, repetido, mesmo, família, PatronSelfRegistrationEmailMustBeUnique
+choice-registration-mail = Quem recebe um e-mail quando alguém se cadastra pelo OPAC?
+choice-registration-mail-search = opac, portal, conta, cadastro, autocadastro, novo leitor, e-mail, aviso, avisar, biblioteca, filial, EmailPatronRegistrations
+choice-registration-mail-none = Ninguém: a lista do que espera a equipe mostra
+choice-registration-mail-BranchEmailAddress = A filial que cada pessoa escolheu
+choice-registration-mail-KohaAdminEmailAddress = O endereço da própria biblioteca, que recebe as respostas às mensagens dela
+choice-registration-mail-EmailAddressForPatronRegistrations = O endereço da próxima escolha
+choice-registration-mail-address = Que endereço é avisado de quem se cadastra pelo OPAC?
+choice-registration-mail-address-search = opac, portal, conta, cadastro, autocadastro, e-mail, endereço, EmailAddressForPatronRegistrations
+choice-preview-registration-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
+}
 choice-missing-category = Está ligado, mas o OPAC ainda não oferece. Marque a categoria em que o novo cadastro espera, em Leitores > Categorias.
 choice-missing-address = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor escreve o endereço do OPAC no elzevir.toml ([opac] address) e inicia o Elzevir de novo.
 choice-missing-mail = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor configura o servidor de e-mail no elzevir.toml ([notices.email]) e inicia o Elzevir de novo.
@@ -7511,9 +7525,20 @@ opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca c
 opac-registration-submit = Criar conta
 opac-registration-done = Sua conta está pronta. O número da sua carteirinha é { $card }: entre com ele e a sua senha.
 opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
+opac-registration-email-taken = Este e-mail já é de uma conta. Entre com ela, digite outro endereço ou procure a biblioteca.
 opac-registration-age-limit = Esta data de nascimento passa da idade máxima para se cadastrar aqui. Confira a data ou procure a biblioteca.
 opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
 opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
+notice-registrations-subject = { $count ->
+    [one] 1 pessoa se cadastrou pelo OPAC
+   *[other] { $count } pessoas se cadastraram pelo OPAC
+}
+notice-registrations-body = { $count ->
+    [one] 1 pessoa se cadastrou pelo OPAC desde a última mensagem.
+   *[other] { $count } pessoas se cadastraram pelo OPAC desde a última mensagem.
+}
+notice-registrations-library = Biblioteca: { $library }
+notice-registrations-where = Quem são está no Elzevir, em Leitores > Entradas que esperam a equipe, onde cada cadastro é confirmado.
 opac-registration-confirm-hint = Seu endereço de e-mail está confirmado. Crie a conta para receber o número do seu cartão.
 opac-registration-gone = Este link não funciona mais; preencha o formulário de novo.
 opac-registration-again = Preencher o formulário de novo

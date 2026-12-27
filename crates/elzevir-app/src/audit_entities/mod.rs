@@ -836,6 +836,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
                     patron(registered.patron.0)
                 })
         }
+        PatronCommand::RegistrationsTold { .. } => Touched::Nothing(Untouched::NoHistory),
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),

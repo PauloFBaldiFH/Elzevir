@@ -1,3 +1,6 @@
+-- Undo migration 471 (who hears of the registrations on the OPAC): its columns go with
+-- `opac_account_settings`, below.
+DROP TABLE registration_mails;
 -- Undo migration 470 (what a return tells of the patron).
 ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;

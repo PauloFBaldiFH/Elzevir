@@ -47,6 +47,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
+use elzevir_domain::registration_mail::RegistrationMail;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::rule_branch::{
@@ -166,7 +167,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                             OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
                        FROM branches
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
-                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers
+                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
+                    self_registration_unique_email, registration_mail,
+                    registration_mail_address
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -203,6 +206,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     loan_terms_answers: text(row, 54)?,
                     copy_terms: text(row, 55)?,
                     copy_terms_answers: text(row, 56)?,
+                    self_registration_unique_email: flag(row, 57)?,
+                    registration_mail: named(row, 58, RegistrationMail::from_name)?,
+                    registration_mail_address: text(row, 59)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,

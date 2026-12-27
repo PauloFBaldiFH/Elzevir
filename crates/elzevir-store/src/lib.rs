@@ -293,6 +293,7 @@ mod purchase_fields;
 mod purchase_files;
 mod purchase_suggestions;
 mod quality_rules;
+mod registration_mails;
 mod self_registration;
 mod self_renewal;
 mod serial_issues;

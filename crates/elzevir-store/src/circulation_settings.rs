@@ -19,6 +19,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::hold_queue::HoldsPerItem;
 use elzevir_domain::opac_policy::{OpacPolicy, SignInWith};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::registration_mail::RegistrationMail;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::staff_policy::StaffPolicy;
 use elzevir_domain::suggestion::SuggestionMail;
@@ -222,6 +223,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SelfRegistration => "self_registration",
         ChoiceKey::SelfRegistrationVerify => "self_registration_verify",
         ChoiceKey::SelfRegistrationWaitingDays => "self_registration_waiting_days",
+        ChoiceKey::SelfRegistrationUniqueEmail => "self_registration_unique_email",
+        ChoiceKey::RegistrationMail => "registration_mail",
+        ChoiceKey::RegistrationMailAddress => "registration_mail_address",
         ChoiceKey::BranchPages => "branch_pages",
         ChoiceKey::NewsOfAnyBranch => "news_of_any_branch",
         ChoiceKey::PlaceLooksAt => "place_looks_at",
@@ -758,6 +762,11 @@ impl ElzevirStore {
             }
             (ChoiceKey::NewSuggestionMail, ChoiceValue::Option(name))
                 if name.0 == SuggestionMail::Branch.name() =>
+            {
+                crate::hold_placed_notices::impact(connection).map(Some)
+            }
+            (ChoiceKey::RegistrationMail, ChoiceValue::Option(name))
+                if name.0 == RegistrationMail::Branch.name() =>
             {
                 crate::hold_placed_notices::impact(connection).map(Some)
             }

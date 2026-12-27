@@ -3536,6 +3536,20 @@ choice-self-registration-verify = Does the person open a link sent to their e-ma
 choice-self-registration-verify-search = opac, account, register, registration, e-mail, verify, confirm, link, PatronSelfRegistrationVerifyByEmail
 choice-self-registration-waiting-days = After how many days is the data of a person whom nobody confirmed erased? Zero is never.
 choice-self-registration-waiting-days-search = opac, account, register, registration, wait, waiting, days, erase, delete, privacy, PatronSelfRegistrationExpireTemporaryAccountsDelay
+choice-self-registration-unique-email = Is a registration refused when a patron already has the same e-mail address?
+choice-self-registration-unique-email-search = opac, account, register, registration, e-mail, unique, repeated, same, family, PatronSelfRegistrationEmailMustBeUnique
+choice-registration-mail = Who gets an e-mail when people register on the OPAC?
+choice-registration-mail-search = opac, account, register, registration, new patron, e-mail, notice, warn, library, branch, EmailPatronRegistrations
+choice-registration-mail-none = Nobody: the list of entries waiting for staff shows them
+choice-registration-mail-BranchEmailAddress = The branch each person chose
+choice-registration-mail-KohaAdminEmailAddress = The library's own address, where answers to its messages go
+choice-registration-mail-EmailAddressForPatronRegistrations = The address of the next choice
+choice-registration-mail-address = Which address hears that people registered on the OPAC?
+choice-registration-mail-address-search = opac, account, register, registration, e-mail, address, EmailAddressForPatronRegistrations
+choice-preview-registration-branches = { $without ->
+    [0] Every branch has an e-mail address to receive it.
+   *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
+}
 choice-missing-category = It is on, but the OPAC does not offer it yet. Mark the category in which new patrons wait, under Patrons > Categories.
 choice-missing-address = It is on, but the OPAC does not offer it yet. Whoever looks after the server writes the address of the OPAC in elzevir.toml ([opac] address) and starts Elzevir again.
 choice-missing-mail = It is on, but the OPAC does not offer it yet. Whoever looks after the server sets the mail server in elzevir.toml ([notices.email]) and starts Elzevir again.
@@ -9351,9 +9365,20 @@ opac-registration-hint = Fill in your details and choose a password. The library
 opac-registration-submit = Create account
 opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
 opac-registration-duplicate = An account with these details may already exist; ask at the library.
+opac-registration-email-taken = This e-mail address already belongs to an account. Sign in with it, type another address, or ask at the library.
 opac-registration-age-limit = This date of birth is past the greatest age for registering here. Check the date, or ask at the library.
 opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
 opac-registration-sent = A link to create your account went to { $email }. Open it within 2 days; it works once.
+notice-registrations-subject = { $count ->
+    [one] 1 person registered on the OPAC
+   *[other] { $count } people registered on the OPAC
+}
+notice-registrations-body = { $count ->
+    [one] 1 person registered on the OPAC since the last message.
+   *[other] { $count } people registered on the OPAC since the last message.
+}
+notice-registrations-library = Library: { $library }
+notice-registrations-where = Who they are is in Elzevir, under Patrons > Entries waiting for staff, where each registration is confirmed.
 opac-registration-confirm-hint = Your e-mail address is confirmed. Create the account to get your card number.
 opac-registration-gone = This link no longer works; fill in the form again.
 opac-registration-again = Fill in the form again

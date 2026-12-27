@@ -49,6 +49,7 @@ pub use elzevir_domain::policy::{LevelValue, PolicyLevel};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::ReceiptNumbering;
+use elzevir_domain::registration_mail::RegistrationMail;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::rule_branch::{
@@ -1230,6 +1231,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::SelfRegistrationWaitingDays => {
             whole(policies.opac.self_registration_waiting_days())
         }
+        ChoiceKey::SelfRegistrationUniqueEmail => {
+            boolean(policies.opac.self_registration_unique_email())
+        }
+        ChoiceKey::RegistrationMail => {
+            named_by(policies.opac.registration_mail(), RegistrationMail::name)
+        }
+        ChoiceKey::RegistrationMailAddress => written(policies.opac.registration_mail_address()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
