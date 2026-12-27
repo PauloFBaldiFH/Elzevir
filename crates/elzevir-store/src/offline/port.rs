@@ -212,6 +212,16 @@ impl OfflineDesk for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn was_received(&self, digest: &str) -> Result<bool, OfflineError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare_cached("SELECT 1 FROM offline_files WHERE digest = ?1")?
+                    .exists([digest])
+            })
+            .map_err(unavailable)
+    }
+
     fn made_offline(&self, patron: PatronId) -> Result<Vec<(ItemId, String)>, OfflineError> {
         self.readers()
             .read(|connection| pages::made_offline(connection, patron))

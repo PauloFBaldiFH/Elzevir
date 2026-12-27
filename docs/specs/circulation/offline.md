@@ -239,6 +239,8 @@ of day: a loan of 10:30 begins at 00:00. Neither is reproduced.
   `offline_file`.
 - `e2e/desktop-desk.mjs`: the screen by keyboard, in Chromium and Firefox, with the
   commands of the window played by the script.
+- `elzevir`, `tests/offline_pages.rs`: ten operations of the window, received only after they
+  were confirmed.
 
 ## 7. Without the server, in the desktop window (`H-03`)
 
@@ -246,7 +248,7 @@ The [desktop window](../operations/desktop-app.md) records what the desk does wh
 server answers, and hands it in by the road of sections 1 to 4. It is written in Rust in
 `desktop/`, and is not a copy of Koha's desk tool, which is another program to install and
 keeps every patron on the computer (item 38). It comes in three parts: the journal (items
-39 to 46), the screen (items 47 to 54), and the sending.
+39 to 46), the screen (items 47 to 54), and the sending (items 55 to 60).
 
 39. **What is recorded.** The three acts of item 1, with the limits of items 13 and 16, and
     the moment by the clock of this computer, to the second. The window has no list of
@@ -297,3 +299,23 @@ keeps every patron on the computer (item 38). It comes in three parts: the journ
     so in doubt it is not erased.
 54. **With nothing left**, the journal and its key are erased. If it had records that do not
     open, a copy is put beside first (item 45).
+55. **Sending.** With a server, "Send to the server" hands the journal in by the road of any
+    other file: the window uploads the `.koc` with the session of the person signed in to
+    its staff interface, and shows the preview of item 29, where **the person confirms**.
+    Without a session, it shows the sign-in first. Where the account works at more than one
+    branch, it asks where the desk was. Nothing is sent by itself.
+56. **What the window asks.** `GET /equipe/circulacao/offline/janela`, with the permission of
+    item 28, answers what the form needs, the branches of the account, and whether the
+    library has the file with a given digest. It writes nothing.
+57. **Leaving this computer.** When the page of a received file opens in the window, the window
+    asks the server whether it has the file of this journal, by its digest, and only a yes
+    erases it. What was recorded after the file was made stays. If the window closes before
+    that, the next sending asks first, erases what was received, and sends nothing twice.
+58. **The session** goes from the web view to the window's own program, for the server of
+    this window only, without a proxy and without following a redirect elsewhere. The bar
+    never sees it, and the web view still has no way to call the window.
+59. **Refusals** say that the operations are still on this computer: the server does not
+    answer, the module is off, the account lacks the permission, or it works at no branch.
+60. **Left out for now:** the list of blocked card numbers that a library could send ahead
+    (ADR 0041, item 7). The desk would lend all the same when the person has already left,
+    and the server writes the rule on the line (item 20).
