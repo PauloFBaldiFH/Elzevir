@@ -89,7 +89,12 @@ impl Library {
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: "hash".to_owned(),
-                permissions: Permission::ALL.into_iter().collect(),
+                // Who may change the catalog's rules is above one of them (quality-rules.md,
+                // item 37).
+                permissions: Permission::ALL
+                    .into_iter()
+                    .filter(|permission| *permission != Permission::CatalogPolicy)
+                    .collect(),
             })
         };
         store.submit(create("bia")).unwrap().wait().unwrap();
