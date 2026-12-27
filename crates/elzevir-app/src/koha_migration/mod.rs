@@ -178,7 +178,7 @@ pub use label_layouts::{
     SplitRead, koha_token_part, routine_split,
 };
 pub(crate) use letters::is_read as reads_letters_of;
-pub use letters::{KohaLetter, LetterLeftOut, LettersPlan, notice_of};
+pub use letters::{BranchLetter, KohaLetter, LetterLeftOut, LettersPlan, notice_of};
 pub use lists::{
     KohaList, KohaListBrought, KohaListEntry, KohaListOwner, KohaListShare, KohaListWritten,
     ListsRead,
