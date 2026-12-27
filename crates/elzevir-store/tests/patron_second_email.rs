@@ -386,8 +386,8 @@ fn the_migration_adds_the_columns() {
 }
 
 /// A patron with an address and three guarantors, one without an address; one without an
-/// address and two guarantors; and one with neither: the last two by their ids.
-fn guaranteed(library: &Library) -> [PatronId; 2] {
+/// address and two guarantors, whose id it gives; and one with neither.
+fn guaranteed(library: &Library) -> PatronId {
     let add = |card: &str, first, second| library.add(library.fields(card, first, second)).unwrap();
     let mother = add("mother", Some("mother@home.example"), None);
     let father = add("father", None, Some("father@work.example"));
@@ -413,7 +413,7 @@ fn guaranteed(library: &Library) -> [PatronId; 2] {
             )
             .unwrap();
     }
-    [young, alone]
+    young
 }
 
 fn copy_to_guarantors(library: &Library, on: bool) {
@@ -426,16 +426,13 @@ fn copy_to_guarantors(library: &Library, on: bool) {
         .unwrap();
 }
 
-fn owned(text: &str) -> Option<String> {
-    Some(text.to_owned())
-}
-
 /// guarantors.md, items 21 and 22: the guarantors get what the patron gets, and one of them
 /// in the place of a patron without an address.
 #[test]
 fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
     let library = library();
-    let [young, _] = guaranteed(&library);
+    let young = guaranteed(&library);
+    let owned = |text: &str| Some(text.to_owned());
     let to = |card: &str, address: Option<String>| {
         let way = if address.is_some() { "email" } else { "print" };
         (card.to_owned(), way.to_owned(), address)
@@ -475,7 +472,8 @@ fn the_notices_also_go_to_the_guarantors_while_the_library_chose_so() {
 #[test]
 fn a_notice_keeps_how_many_guarantors_got_it_and_not_where() {
     let library = library();
-    let [young, _] = guaranteed(&library);
+    let young = guaranteed(&library);
+    let owned = |text: &str| Some(text.to_owned());
     copy_to_guarantors(&library, true);
     library.told();
     for copies in [2, 1] {
