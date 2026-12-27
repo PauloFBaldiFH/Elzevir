@@ -46,6 +46,7 @@ mod dump;
 mod ended_holds;
 mod guarantors;
 mod history;
+mod interlibrary;
 mod invoice_files;
 mod invoices;
 mod item_statuses;
@@ -160,6 +161,10 @@ pub use guarantors::{
     KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
 };
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
+pub use interlibrary::{
+    KohaAsker, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestComment,
+    KohaRequestsMigrated, REQUESTS_PER_COMMAND,
+};
 pub use invoice_files::{KohaInvoiceFile, KohaInvoiceFiles};
 pub use invoices::{
     InvoiceLeftOut, InvoicesRead, KohaAdjustmentRow, KohaInvoice, KohaInvoiceAdjustment,
@@ -644,6 +649,8 @@ pub struct KohaPlan {
     pub numbered_credits: Option<Vec<elzevir_domain::account::CreditType>>,
     /// The cash registers and their cash-ups (cash-register.md, items 44 and 45).
     pub cash: KohaCash,
+    /// The interlibrary loans (interlibrary-loan.md, items 85 to 92).
+    pub interlibrary: KohaInterlibrary,
     /// The course reserves (course-reserves.md, items 28 to 30).
     pub courses: KohaCourses,
     /// Comments of restrictions longer than a reason may be, cut.
@@ -1027,7 +1034,7 @@ pub fn plan_with(
     staff::read(&tables.rows, &mut plan);
     // After the accounts and the staff, which it names.
     cash::read(&tables.rows, zone, &mut plan);
-    courses::read(&tables.rows, today, &mut plan);
+    modules(&tables.rows, today, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
@@ -1089,6 +1096,13 @@ fn opac_categories(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     search_filters::read(rows, plan);
     oai_sets::read(rows, plan);
+}
+
+/// Reads what the modules that are off in a new library keep. After the staff, for a partner
+/// library with an account stays among the patrons.
+fn modules(tables: &BTreeMap<Table, Vec<Row>>, today: Date, plan: &mut KohaPlan) {
+    courses::read(tables, today, plan);
+    interlibrary::read(tables, plan);
 }
 
 /// The layouts and batches of the labels and the patron cards, and how they are printed.

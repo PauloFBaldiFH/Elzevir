@@ -329,6 +329,10 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "class_split_rules"
         | "cover_images"
         | "course_instructors"
+        | "illbatches"
+        | "illcomments"
+        | "illrequestattributes"
+        | "illrequests"
         | "course_items"
         | "course_reserves"
         | "courses"
@@ -473,9 +477,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "housebound_visit"
         | "identity_provider_domains"
         | "illbatch_statuses"
-        | "illbatches"
-        | "illcomments"
-        | "illrequestattributes"
         | "import_auths"
         | "import_biblios"
         | "import_items"
@@ -519,7 +520,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "smtp_servers" => counted(Topic::MailServers),
         "sip_accounts" => counted(Topic::SipAccounts),
 
-        "illrequests" | "iso18626_requests" => counted(Topic::InterlibraryLoans),
+        "iso18626_requests" => counted(Topic::InterlibraryLoans),
         "recalls" => counted(Topic::Recalls),
         "bookings" => counted(Topic::Bookings),
         "article_requests" => counted(Topic::ArticleRequests),

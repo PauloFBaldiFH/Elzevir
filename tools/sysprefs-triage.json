@@ -714,9 +714,8 @@
       "nota": "The staff header has the circulation actions on every page, with the same keys, so there is no side menu to turn on or off."
     },
     "CirculateILL": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "regra",
+      "nota": "A book that arrives from a partner is always an ordinary Item, lent and returned at the desk, and where it is follows from its loans (docs/specs/circulation/interlibrary-loan.md, items 34 and 35). Without this Koha has no way to say who has the book."
     },
     "ClaimReturnedChargeFee": {
       "destino": "escolha",
@@ -1484,9 +1483,8 @@
       "nota": "`opac.interlibrary.request_mail_address` of data/elzevir/policy-choices.json (docs/specs/circulation/interlibrary-loan.md, item 64), set under Administration."
     },
     "ILLHiddenRequestStatuses": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "regra",
+      "nota": "The queue shows the open requests, and the ended ones on their own list, so no status is hidden (docs/specs/circulation/interlibrary-loan.md, item 88). The switch reads the preference: a request with a status of another program that Koha hid comes as ended."
     },
     "ILLHistoryCheck": {
       "destino": "regra",
@@ -1494,12 +1492,11 @@
     },
     "IllLog": {
       "destino": "fixo",
-      "nota": "Interlibrary loan comes with `W6-03`. Its requests will change through commands, and every command goes to the audit log, with no way to turn it off."
+      "nota": "A request changes only through commands, and every command goes to the audit log, with no way to turn it off (docs/specs/circulation/interlibrary-loan.md)."
     },
     "ILLModule": {
-      "destino": "planejada",
-      "item": "W6-03",
-      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
+      "destino": "interface",
+      "nota": "The module of the interlibrary loans is turned on under Administration > Modules (docs/specs/circulation/interlibrary-loan.md, item 92). The switch reads the preference, brings the partner libraries and the requests, and turns the module on when Koha had it on."
     },
     "ILLModuleDisclaimerByType": {
       "destino": "planejada",
@@ -1521,12 +1518,10 @@
     },
     "ILLPartnerCode": {
       "destino": "regra",
-      "item": "W6-03",
-      "nota": "Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040)."
+      "nota": "Partner libraries are a registry of their own, with address, loan period and what each one lends, and not a category of patrons (ADR 0040). The switch reads the preference to bring the patrons of that category as partners (docs/specs/circulation/interlibrary-loan.md, item 86)."
     },
     "ILLRequestsTabs": {
-      "destino": "planejada",
-      "item": "W6-03",
+      "destino": "regra",
       "nota": "The queue of requests groups them by next step, so the library does not write tabs (ADR 0040)."
     },
     "ILLSendStaffNotices": {
