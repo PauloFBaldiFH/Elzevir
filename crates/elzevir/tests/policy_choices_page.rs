@@ -1138,6 +1138,72 @@ fn the_printing_group_is_changed_on_the_page() {
     drop(server);
 }
 
+const CONFIGURATION: &str = "/equipe/admin/configuracao";
+
+/// The page shows each choice and each key of the file with its value and source, finds them
+/// by the task, and tells of a secret only that it is there
+/// (docs/specs/operations/library-configuration.md, items 1 to 8).
+#[test]
+fn the_configuration_page_shows_choices_and_file_and_never_a_secret() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nstaff_issue_count = 5\n\
+         [search]\ncomplete_words = false\n\
+         [covers]\nsources = []\ncontact = \"covers@example.org\"\n\
+         [ai]\nenabled = false\nprovider = \"example\"\nprotocol = \"openai\"\n\
+         endpoint = \"https://hush:hush@ai.example.org/v1?key=hush\"\ncredential = \"HUSH_KEY\"\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let get = |query: &str| {
+        let page = request(
+            address,
+            "GET",
+            &format!("{CONFIGURATION}{query}"),
+            &admin,
+            "",
+        );
+        assert_status(&page, 200);
+        page
+    };
+    let page = get("");
+    assert_says(
+        &page,
+        &[
+            "In force: 5, from elzevir.toml ([serials] staff_issue_count)",
+            "No, from the server&#39;s file",
+            "covers@example.org, from the server&#39;s file",
+            "https://ai.example.org/v1, from the server&#39;s file",
+            "30, Elzevir&#39;s default",
+            "Not configured",
+        ],
+    );
+    assert!(!page.to_lowercase().contains("hush"), "{page}");
+    // A key that is a choice shows once, in the choice.
+    assert!(!page.contains("serials.staff_issue_count</code>"), "{page}");
+    // By the task: the rules, the page of choices and the choices themselves.
+    let fines = get("?busca=fine");
+    assert_says(
+        &fines,
+        &[
+            "href=\"/equipe/admin/regras\"",
+            "href=\"/equipe/admin/escolhas\"",
+        ],
+    );
+    assert!(!fines.contains("search.complete_words"), "{fines}");
+    // By the name of the key, also when the key is a choice.
+    assert_says(
+        &get("?busca=staff_issue_count"),
+        &["technical-serials-staff_issue_count"],
+    );
+    assert_says(&get("?busca=complete_words"), &["search.complete_words"]);
+    assert_says(&get("?busca=xyzzy"), &["Nothing found for"]);
+    drop(server);
+}
+
 const SERVICE_IDLE: &str = "circulation.service.service_idle";
 
 /// A choice Koha does not have: the screen calls its default Elzevir's own and says why
