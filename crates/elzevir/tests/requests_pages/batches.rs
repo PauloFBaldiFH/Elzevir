@@ -6,6 +6,24 @@ use super::*;
 
 const BATCHES: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes";
 
+/// The lines that are not accepted are told by their number, with what was typed.
+fn refuses_the_lines(all: &Person, fill: &str, ask: &dyn Fn(&str) -> String) {
+    let answer = all.post(fill, &ask("First+book%0D%0A%0D%0A+%7C+Author+B"));
+    assert_status(&answer, 422);
+    // The empty line counts, as whoever typed sees it.
+    says(
+        &answer,
+        &[
+            "Nothing was saved, because of line 3.",
+            "is empty. Fill it in.",
+            "First book",
+        ],
+    );
+    let answer = all.post(fill, &ask("a%7Cb%7Cc%7Cd%7Ce%7Cf%7Cg"));
+    assert_status(&answer, 422);
+    says(&answer, &["Line 1 has more columns"]);
+}
+
 #[test]
 fn a_batch_is_made_filled_followed_and_deleted() {
     let data = tempfile::tempdir().unwrap();
@@ -46,20 +64,7 @@ fn a_batch_is_made_filled_followed_and_deleted() {
     );
     let card = "000123";
     let ask = |works: &str| format!("csrf={token}&cartao={card}&tipo=livro&obras={works}");
-    let answer = all.post(&fill, &ask("First+book%0D%0A%0D%0A+%7C+Author+B"));
-    assert_status(&answer, 422);
-    // The empty line counts, as whoever typed sees it.
-    says(
-        &answer,
-        &[
-            "Nothing was saved, because of line 3.",
-            "is empty. Fill it in.",
-            "First book",
-        ],
-    );
-    let answer = all.post(&fill, &ask("a%7Cb%7Cc%7Cd%7Ce%7Cf%7Cg"));
-    assert_status(&answer, 422);
-    says(&answer, &["Line 1 has more columns"]);
+    refuses_the_lines(&all, &fill, &ask);
     let page = all.done(
         &fill,
         &ask("First+book%09Author+A%0D%0ASecond+book+%7C+Author+B+%7C+%7C+1999"),
