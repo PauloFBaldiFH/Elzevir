@@ -412,6 +412,19 @@ fn returns_to_service(page: &Page<'_>, state: &AppState, session: &ActiveSession
     circulates(state, session) && !on_record
 }
 
+/// The button of the assistant, with the screen it is opened from, or of the help kept here.
+fn ai_button(state: &AppState, session: &ActiveSession, page: &Page<'_>) -> AiButton {
+    if !crate::assistant::offered(state, session) {
+        return AiButton::LocalHelp;
+    }
+    let screen = page.path.and_then(closest_screen);
+    AiButton::Conversation(
+        screen
+            .and_then(|screen| declared(screen.route))
+            .map(|screen| (screen.route, state.inner.i18n.get(screen.name_key))),
+    )
+}
+
 /// The header of this operator for the parameters of the header's address, on the page at
 /// `page` when it is known.
 fn header_of<'a>(
@@ -505,16 +518,7 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
-        ai_button: if crate::assistant::offered(state, session) {
-            let screen = page.path.and_then(closest_screen);
-            AiButton::Conversation(
-                screen
-                    .and_then(|screen| declared(screen.route))
-                    .map(|screen| (screen.route, state.inner.i18n.get(screen.name_key))),
-            )
-        } else {
-            AiButton::LocalHelp
-        },
+        ai_button: ai_button(state, session, page),
         service: serving.then_some(crate::service::PATH),
         last_patrons: crate::last_patrons::offered(state, session)
             .then_some(crate::last_patrons::PATH),
