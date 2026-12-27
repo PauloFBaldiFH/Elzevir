@@ -51,7 +51,8 @@ the index or the configuration itself.
 6. **Navigation.** The web view navigates only within the origins of the
    current catalog and staff addresses and to the window's own pages. It has
    no IPC permission; only the local bar webview may call the window's
-   commands.
+   commands. The window's own program reads the staff session of the web view for one thing:
+   to send the operations made without the server (item 10).
    - A link to any other `http`, `https` or `mailto` address opens in the
      system's browser or mail program, and the web view stays where it was.
      Other schemes are refused.

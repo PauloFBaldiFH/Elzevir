@@ -1,0 +1,66 @@
+name: Phone app
+
+# The phone app is a workspace of its own (elzevir-mobile/). This job runs only
+# when the app, or the contract its tests read, changes, so no other pull
+# request waits for it. It does not build the Android package.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "elzevir-mobile/**"
+      - "crates/elzevir-web/src/api/openapi.json"
+      - "e2e/phone-app.mjs"
+      - ".github/workflows/phone-app.yml"
+      - "rust-toolchain.toml"
+  pull_request:
+    paths:
+      - "elzevir-mobile/**"
+      - "crates/elzevir-web/src/api/openapi.json"
+      - "e2e/phone-app.mjs"
+      - ".github/workflows/phone-app.yml"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  phone-app:
+    name: phone app
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: elzevir-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install && rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: elzevir-mobile
+      - name: Install WebKitGTK and the other Tauri build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk@0.22.3,cargo-deny@0.22.2
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p elzevir-mobile-ui --target wasm32-unknown-unknown --locked -- -D warnings
+      # Also makes dist/, which the app's build reads.
+      - run: trunk build --release --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: Check dependency policy with the root deny.toml
+        run: cargo deny --config ../deny.toml check
+      - name: The screens in a browser, with a film of barcodes as the camera
+        working-directory: e2e
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium && node phone-app.mjs ../elzevir-mobile/dist

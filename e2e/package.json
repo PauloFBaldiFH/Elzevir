@@ -72,7 +72,8 @@
     "page-builder-blocks": "node page-builder-blocks.mjs",
     "print-sheets": "node print-sheets.mjs",
     "label-designs": "node label-designs.mjs",
-    "card-designs": "node card-designs.mjs"
+    "card-designs": "node card-designs.mjs",
+    "phone-app": "node phone-app.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"
