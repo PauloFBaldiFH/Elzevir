@@ -154,7 +154,6 @@ topics! {
         /// Desks inside a branch.
         Desks,
         /// Groups of branches.
-        BranchGroups,
         /// Values, item types and patron categories limited to some branches.
         BranchLimits,
         /// Limits and costs that decide where Items float or come from.
@@ -322,6 +321,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "borrower_relationships"
         | "borrowers"
         | "branch_transfer_limits"
+        | "library_groups"
         | "branches"
         | "categories"
         | "circulation_rules"
@@ -329,6 +329,10 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "class_split_rules"
         | "cover_images"
         | "course_instructors"
+        | "illbatches"
+        | "illcomments"
+        | "illrequestattributes"
+        | "illrequests"
         | "course_items"
         | "course_reserves"
         | "courses"
@@ -473,9 +477,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "housebound_visit"
         | "identity_provider_domains"
         | "illbatch_statuses"
-        | "illbatches"
-        | "illcomments"
-        | "illrequestattributes"
         | "import_auths"
         | "import_biblios"
         | "import_items"
@@ -519,7 +520,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "smtp_servers" => counted(Topic::MailServers),
         "sip_accounts" => counted(Topic::SipAccounts),
 
-        "illrequests" | "iso18626_requests" => counted(Topic::InterlibraryLoans),
+        "iso18626_requests" => counted(Topic::InterlibraryLoans),
         "recalls" => counted(Topic::Recalls),
         "bookings" => counted(Topic::Bookings),
         "article_requests" => counted(Topic::ArticleRequests),
@@ -550,7 +551,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "aqbookseller_issues" => counted(Topic::VendorIssues),
         "aqorder_users" => counted(Topic::OrderWatchers),
         "desks" => counted(Topic::Desks),
-        "library_groups" => counted(Topic::BranchGroups),
         "authorised_values_branches" | "categories_branches" | "itemtypes_branches" => {
             counted(Topic::BranchLimits)
         }

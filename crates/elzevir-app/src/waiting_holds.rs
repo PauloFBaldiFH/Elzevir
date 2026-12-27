@@ -299,6 +299,9 @@ pub struct WaitingHoldsActed {
     pub done: Vec<(HoldId, PatronId)>,
     /// The holds left as they were, each with the reason.
     pub refused: Vec<(HoldId, WaitingRefusal)>,
+    /// The holds cancelled whose Item started its way to its own branch, when the library
+    /// chose it (Koha: `TransferWhenCancelAllWaitingHolds`; holds.md, item 35).
+    pub sent: Vec<HoldId>,
 }
 
 /// The desk reads the barcode of an Item whose hold is past its last day, or whose patron

@@ -165,7 +165,18 @@ pub struct Footprint {
         elzevir_domain::notice_text::NoticeTextKind,
         elzevir_domain::notice_text::NoticeText,
     )>,
+    /// The texts of one branch (docs/specs/circulation/notices.md, item 58).
+    pub branch_notice_texts: Vec<FoundBranchText>,
 }
+
+/// A text of one branch: the branch's Koha code, the language if it is of one, the notice
+/// and the text.
+pub type FoundBranchText = (
+    String,
+    Option<Language>,
+    elzevir_domain::notice_text::NoticeTextKind,
+    elzevir_domain::notice_text::NoticeText,
+);
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

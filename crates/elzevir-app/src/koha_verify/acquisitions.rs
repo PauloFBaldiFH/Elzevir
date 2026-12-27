@@ -76,6 +76,27 @@ pub fn notice_texts(plan: &KohaPlan, found: &Footprint) -> TableCheck {
             None => check.explain(Cause::Letter(LetterLeftOut::Language), &number),
         }
     }
+    for letter in &planned.of_branches {
+        let number = letter.id.to_string();
+        check.in_dump += 1;
+        let stored = found
+            .branch_notice_texts
+            .iter()
+            .find(|(branch, spoken, known, _)| {
+                (branch, *spoken, *known) == (&letter.branch, letter.language, letter.kind)
+            });
+        match stored {
+            Some((_, _, _, stored)) if *stored == letter.text => check.arrived += 1,
+            Some(_) => check.explain(Cause::NoticeKept, &number),
+            None if !found.branches.contains_key(&letter.branch) => {
+                check.explain(Cause::Letter(LetterLeftOut::UnknownBranch), &number);
+            }
+            None if letter.language.is_some() => {
+                check.explain(Cause::Letter(LetterLeftOut::Language), &number);
+            }
+            None => check.differ(&number, Unexplained::Missing),
+        }
+    }
     for (id, _, _, why) in &planned.left {
         check.in_dump += 1;
         check.explain(Cause::Letter(why.clone()), &id.to_string());
@@ -154,7 +175,7 @@ mod tests {
                     4,
                     "suggestions",
                     "REJECTED",
-                    "Escreva a [% branch.branchemail %]",
+                    "Escreva a [% branch.branchfax %]",
                 ),
             ],
             ..KohaPlan::default()
@@ -180,7 +201,7 @@ mod tests {
             check.explained.into_iter().collect::<Vec<_>>(),
             [
                 (
-                    Cause::Letter(LetterLeftOut::Markup("[% branch.branchemail %]".to_owned())),
+                    Cause::Letter(LetterLeftOut::Markup("[% branch.branchfax %]".to_owned())),
                     vec!["4".to_owned()]
                 ),
                 (Cause::NoticeKept, vec!["2".to_owned()]),
