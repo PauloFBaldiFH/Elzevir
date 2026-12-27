@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Interlibrary loan: the partner libraries, the requests, and what patrons ask on
+//! Interlibrary loan: the partner libraries, the requests, their batches, and what patrons ask on
 //! the OPAC (docs/specs/circulation/interlibrary-loan.md, sections 2, 3 and 6).
 
 use std::sync::Arc;
@@ -15,6 +15,7 @@ use elzevir_web_templates::{I18n, Notice};
 use crate::AppState;
 use crate::session::ActiveSession;
 
+mod batches;
 mod costs;
 pub(crate) mod partner_mail;
 mod partners;
@@ -30,6 +31,9 @@ pub(crate) const PARTNERS: &str = "/equipe/circulacao/parceiras";
 
 /// The queue of the requests; the others are under it.
 pub(crate) const REQUESTS: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas";
+
+/// The batches of requests; the others are under it.
+pub(crate) const BATCHES: &str = "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes";
 
 /// What the patron asked, on the OPAC; the others are under it.
 pub(crate) const OWN: &str = "/conta/pedidos-a-outras-bibliotecas";
@@ -74,6 +78,26 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/circulacao/emprestimo-entre-bibliotecas/{request}/historico",
             get(requests::history),
         )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes",
+            get(batches::all),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/novo",
+            get(batches::new).post(batches::add),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}",
+            get(batches::show).post(batches::change),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/pedir",
+            get(batches::fill_form).post(batches::fill),
+        )
+        .route(
+            "/equipe/circulacao/emprestimo-entre-bibliotecas/lotes/{batch}/historico",
+            get(batches::history),
+        )
         .route("/conta/pedidos-a-outras-bibliotecas", get(portal::list))
         .route(
             "/conta/pedidos-a-outras-bibliotecas/nova",
@@ -113,6 +137,7 @@ pub(crate) fn logged(t: &I18n, command: &InterlibraryCommand, asked: Option<&str
         InterlibraryCommand::Partner(command) => partners::logged(t, command),
         InterlibraryCommand::Request(command) => words::logged(t, command, asked),
         InterlibraryCommand::Own(command) => words::logged_own(t, command),
+        InterlibraryCommand::Batch(command) => batches::logged(t, command),
     }
 }
 
