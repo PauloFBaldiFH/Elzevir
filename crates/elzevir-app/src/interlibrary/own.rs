@@ -201,6 +201,7 @@ mod tests {
             id: RequestId(1),
             kind: RequestKind::Loan,
             state,
+            label: String::new(),
             place: None,
             work: asked,
             branch: String::new(),

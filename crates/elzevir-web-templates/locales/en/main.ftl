@@ -3751,7 +3751,7 @@ choice-copy-terms-answers = Which answers can be given to the terms of a copy? E
 choice-copy-terms-answers-search = interlibrary, copy, terms, answers, ILLModuleDisclaimerByType
 choice-interlibrary-terms-no-origin = Koha has the terms of every kind in a single preference, and not one for each.
 choice-status-names = Which names of its own does the library give to where a request to another library is? Write one on each line. To show it to the patron, add a vertical bar and what they read: At the binder | Being prepared.
-choice-status-names-search = interlibrary, request, state, status, name, label, ILL_STATUS_ALIAS
+choice-status-names-search = interlibrary, request, state, status, name, label
 choice-status-names-no-origin = In Koha these names are a list of authorised values, and not a preference.
 choice-preview-suggested-titles = { $titles ->
     [0] No title was asked for yet.

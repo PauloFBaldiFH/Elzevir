@@ -1899,7 +1899,7 @@ choice-copy-terms-answers = Que respostas podem ser dadas aos termos de uma cóp
 choice-copy-terms-answers-search = empréstimo entre bibliotecas, cópia, termos, respostas, ILLModuleDisclaimerByType
 choice-interlibrary-terms-no-origin = O Koha tem os termos de todos os tipos numa preferência só, e não uma para cada.
 choice-status-names = Que nomes próprios a biblioteca dá à situação de um pedido a outra biblioteca? Escreva um em cada linha. Para mostrar ao leitor, ponha uma barra vertical e o que ele lê: Na encadernação | Em preparo.
-choice-status-names-search = empréstimo entre bibliotecas, pedido, situação, status, nome, etiqueta, ILL_STATUS_ALIAS
+choice-status-names-search = empréstimo entre bibliotecas, pedido, situação, nome, etiqueta
 choice-status-names-no-origin = No Koha esses nomes são uma lista de valores autorizados, e não uma preferência.
 choice-preview-suggested-titles = { $titles ->
     [0] Nenhum título foi pedido ainda.

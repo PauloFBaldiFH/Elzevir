@@ -275,6 +275,7 @@ impl CatalogReader for Catalog {
             not_public: BTreeSet::new(),
             barcode_prefixes: Vec::new(),
             work_networks: BTreeMap::new(),
+            requests_mails: BTreeMap::new(),
             registration_branches: BTreeSet::new(),
             new_item_places: BTreeMap::from([(BranchId(1), SublocationId(1))]),
             read_here: vec![2],
