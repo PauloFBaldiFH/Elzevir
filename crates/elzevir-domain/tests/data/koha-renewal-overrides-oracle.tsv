@@ -1,0 +1,54 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/renewal_overrides.pl
+# against the renewal	asked	answer
+none	plain	renews
+none	limit	renews
+none	debt not allowed	renews
+none	debt	renews
+count	plain	too_many
+count	limit	renews
+count	debt not allowed	too_many
+count	debt	too_many
+early	plain	too_soon
+early	limit	renews
+early	debt not allowed	too_soon
+early	debt	too_soon
+restricted	plain	restriction
+restricted	limit	renews
+restricted	debt not allowed	restriction
+restricted	debt	restriction
+overdue	plain	overdue
+overdue	limit	renews
+overdue	debt not allowed	overdue
+overdue	debt	overdue
+debt	plain	too_much_owing
+debt	limit	renews
+debt	debt not allowed	too_much_owing
+debt	debt	renews
+hold	plain	on_reserve
+hold	limit	on_reserve
+hold	debt not allowed	on_reserve
+hold	debt	on_reserve
+count+debt	plain	too_many
+count+debt	limit	renews
+count+debt	debt not allowed	too_many
+count+debt	debt	too_many
+count+hold	plain	too_many
+count+hold	limit	on_reserve
+count+hold	debt not allowed	too_many
+count+hold	debt	too_many
+early+hold	plain	on_reserve
+early+hold	limit	on_reserve
+early+hold	debt not allowed	on_reserve
+early+hold	debt	on_reserve
+debt+hold	plain	too_much_owing
+debt+hold	limit	on_reserve
+debt+hold	debt not allowed	too_much_owing
+debt+hold	debt	renews
+debt+early	plain	too_much_owing
+debt+early	limit	renews
+debt+early	debt not allowed	too_much_owing
+debt+early	debt	renews
+overdue+debt	plain	overdue
+overdue+debt	limit	renews
+overdue+debt	debt not allowed	overdue
+overdue+debt	debt	overdue

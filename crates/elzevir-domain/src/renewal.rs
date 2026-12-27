@@ -7,6 +7,7 @@
 use elzevir_data::RuleKind;
 use jiff::{Span, Zoned};
 
+use crate::auto_renewal::automatic_ends;
 use crate::catalog::Money;
 use crate::checkout::{perl_number_ceiling, perl_whole};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
@@ -22,21 +23,6 @@ pub enum OverduesBlockRenewing {
     Block,
     /// Only the loan itself being overdue blocks it (`blockitem`).
     BlockItem,
-}
-
-impl RenewalSettings {
-    /// The same settings with overdues not blocking, as a desk exception opens them; the
-    /// source stays, so a line still names the choice.
-    #[must_use]
-    pub const fn overdues_passed(self) -> Self {
-        Self {
-            overdues: Resolved {
-                value: OverduesBlockRenewing::Allow,
-                source: self.overdues.source,
-            },
-            ..self
-        }
-    }
 }
 
 impl OverduesBlockRenewing {
@@ -75,6 +61,67 @@ pub enum NoRenewalBeforePrecision {
     Date,
 }
 
+/// What becomes of the reasons behind the one a desk exception passes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReasonsBehind {
+    /// The first that the library did not open still refuses, so the desk is told of it.
+    Told,
+    /// They pass in silence, as in Koha (DEV-0051).
+    Passed,
+}
+
+/// What the library lets a desk exception renew past (docs/specs/circulation/desk-exceptions.md,
+/// items 44 to 46), all off by default. An overdue loan always passes through one (item 17),
+/// and an on-site loan, an Item left out and one its partner wants back never do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenewalExceptions {
+    /// `AllowRenewalLimitOverride`: the count, the earliest date, the restriction and what
+    /// ends the renewals of a loan that renews itself.
+    pub limit: bool,
+    /// `AllowFineOverrideRenewing`: the debt over the renewal limit.
+    pub debt: bool,
+    /// `AllowRenewalOnHoldOverride`: a hold that waits for the Item.
+    pub hold: bool,
+    /// What becomes of the other reasons.
+    pub behind: ReasonsBehind,
+}
+
+impl RenewalExceptions {
+    /// Koha's defaults: only an overdue loan passes.
+    pub const NONE: Self = Self {
+        limit: false,
+        debt: false,
+        hold: false,
+        behind: ReasonsBehind::Told,
+    };
+
+    /// Koha's `override_limit`, which passes everything the staff may but a hold.
+    const STAFF_OVERRIDE: Self = Self {
+        limit: true,
+        debt: true,
+        hold: false,
+        behind: ReasonsBehind::Told,
+    };
+
+    /// Whether an exception renews past `refusal`.
+    #[must_use]
+    pub const fn pass(self, refusal: &RenewalRefusal) -> bool {
+        match refusal {
+            RenewalRefusal::OnSite
+            | RenewalRefusal::LeftOut { .. }
+            | RenewalRefusal::WantedBack { .. } => false,
+            RenewalRefusal::Overdue { .. } => true,
+            RenewalRefusal::TooMany { .. }
+            | RenewalRefusal::TooSoon { .. }
+            | RenewalRefusal::Restricted { .. }
+            | RenewalRefusal::AutomaticExpired { .. }
+            | RenewalRefusal::AutomaticTooLate { .. } => self.limit,
+            RenewalRefusal::TooMuchOwing { .. } | RenewalRefusal::AutomaticDebt { .. } => self.debt,
+            RenewalRefusal::OnHold => self.hold,
+        }
+    }
+}
+
 /// The library's settings for renewals, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -97,6 +144,8 @@ pub struct RenewalSettings {
     /// `BlockExpiredPatronOpacActions` with `renew` (Koha: without): no loan of a patron
     /// whose enrolment ended is renewed by itself.
     pub expired_stops_automatic: Resolved<bool>,
+    /// What a desk exception renews past.
+    pub exceptions: RenewalExceptions,
 }
 
 impl RenewalSettings {
@@ -274,58 +323,117 @@ pub fn can_renew(
     settings: &RenewalSettings,
     override_limit: bool,
 ) -> Result<(), RenewalRefusal> {
-    if facts.on_site {
-        return Err(RenewalRefusal::OnSite);
-    }
-    if let Some(by) = facts.left_out {
-        return Err(RenewalRefusal::LeftOut { by });
-    }
-    if let Some(by) = facts.wanted_back.as_ref().filter(|by| **by <= facts.due) {
-        return Err(RenewalRefusal::WantedBack { by: by.clone() });
-    }
-    if !override_limit {
-        if let Some(made) = &facts.automatic {
-            crate::auto_renewal::ends_automatic(facts, settings, made)?;
-        }
-        limits(facts, settings)?;
-    }
-    if facts.on_hold {
-        return Err(RenewalRefusal::OnHold);
-    }
-    if override_limit {
-        return Ok(());
-    }
-    if let Some(rule) = effective_rule(facts.rules, RuleKind::Norenewalbefore, &facts.at)
-        && let Some(soonest) = soonest(facts, *settings, Some(rule.value.as_str()))
-        && soonest > facts.now
-    {
-        return Err(RenewalRefusal::TooSoon {
-            soonest,
-            rule: Box::new(rule.clone()),
-        });
-    }
-    Ok(())
+    let passed = override_limit.then_some(RenewalExceptions::STAFF_OVERRIDE);
+    first_refusal(facts, settings, passed)
 }
 
-/// The count, the overdue block and the fine block, which the staff may override.
-pub(crate) fn limits(
+/// Whether a desk exception renews the loan in `facts`: it goes past every reason the
+/// library lets an exception pass, and the first of the others still refuses, unless the
+/// library chose Koha's way (docs/specs/circulation/desk-exceptions.md, items 46 and 46a).
+///
+/// # Errors
+///
+/// [`RenewalRefusal`] with the first reason no exception passes, in Koha's order.
+///
+/// Koha: `circ/renew.pl` (`override_limit`, `override_debt`, `override_holds`), which stops
+/// at the first reason and never tells of the ones behind it (DEV-0051).
+pub fn can_renew_by_exception(
     facts: &RenewalFacts<'_>,
     settings: &RenewalSettings,
 ) -> Result<(), RenewalRefusal> {
-    let rule = effective_rule(facts.rules, RuleKind::Renewalsallowed, &facts.at);
-    if u64::from(facts.renewals) >= rule.map_or(0, |rule| perl_number_ceiling(&rule.value)) {
-        return Err(RenewalRefusal::TooMany {
-            renewals: facts.renewals,
-            rule: rule.cloned().map(Box::new),
-        });
+    let opened = settings.exceptions;
+    match opened.behind {
+        ReasonsBehind::Told => first_refusal(facts, settings, Some(opened)),
+        ReasonsBehind::Passed => renew_as_koha(facts, settings, opened),
     }
-    patron_blocks(
+}
+
+/// The exception as Koha's page gives it: the first reason decides whether one is offered.
+/// Past the limits the staff override everything but a hold, which has its own override;
+/// past the debt or the hold nothing else is asked.
+fn renew_as_koha(
+    facts: &RenewalFacts<'_>,
+    settings: &RenewalSettings,
+    opened: RenewalExceptions,
+) -> Result<(), RenewalRefusal> {
+    let Err(first) = first_refusal(facts, settings, None) else {
+        return Ok(());
+    };
+    if !opened.pass(&first) {
+        return Err(first);
+    }
+    match first {
+        RenewalRefusal::TooMuchOwing { .. }
+        | RenewalRefusal::AutomaticDebt { .. }
+        | RenewalRefusal::OnHold => Ok(()),
+        _ => first_refusal(
+            facts,
+            settings,
+            Some(RenewalExceptions {
+                hold: opened.hold,
+                ..RenewalExceptions::STAFF_OVERRIDE
+            }),
+        ),
+    }
+}
+
+/// The first reason against the renewal that `passed` does not go past, in Koha's order.
+fn first_refusal(
+    facts: &RenewalFacts<'_>,
+    settings: &RenewalSettings,
+    passed: Option<RenewalExceptions>,
+) -> Result<(), RenewalRefusal> {
+    let automatic = facts
+        .automatic
+        .as_ref()
+        .map(|made| automatic_ends(facts, settings, made));
+    let wanted_back = facts.wanted_back.as_ref().filter(|by| **by <= facts.due);
+    [
+        facts.on_site.then_some(RenewalRefusal::OnSite),
+        facts.left_out.map(|by| RenewalRefusal::LeftOut { by }),
+        wanted_back.map(|by| RenewalRefusal::WantedBack { by: by.clone() }),
+    ]
+    .into_iter()
+    .chain(automatic.into_iter().flatten())
+    .chain(limits(facts, settings))
+    .chain([
+        facts.on_hold.then_some(RenewalRefusal::OnHold),
+        too_soon(facts, settings),
+    ])
+    .flatten()
+    .find(|refusal| !passed.is_some_and(|passed| passed.pass(refusal)))
+    .map_or(Ok(()), Err)
+}
+
+/// The `norenewalbefore` rule, while its moment has not come.
+fn too_soon(facts: &RenewalFacts<'_>, settings: &RenewalSettings) -> Option<RenewalRefusal> {
+    let rule = effective_rule(facts.rules, RuleKind::Norenewalbefore, &facts.at)?;
+    let soonest = soonest(facts, *settings, Some(rule.value.as_str()))?;
+    (soonest > facts.now).then(|| RenewalRefusal::TooSoon {
+        soonest,
+        rule: Box::new(rule.clone()),
+    })
+}
+
+/// The count, the restriction, the overdue block and the fine block, in Koha's order.
+pub(crate) fn limits(
+    facts: &RenewalFacts<'_>,
+    settings: &RenewalSettings,
+) -> [Option<RenewalRefusal>; 4] {
+    let rule = effective_rule(facts.rules, RuleKind::Renewalsallowed, &facts.at);
+    let allowed = rule.map_or(0, |rule| perl_number_ceiling(&rule.value));
+    let count = (u64::from(facts.renewals) >= allowed).then(|| RenewalRefusal::TooMany {
+        renewals: facts.renewals,
+        rule: rule.cloned().map(Box::new),
+    });
+    let [restricted, overdue, owing] = blocks(
         settings,
         facts.restricted,
         facts.due < facts.now,
         facts.other_overdue,
         facts.balance,
-    )
+    );
+    [count, restricted, overdue, owing]
 }
 
 /// The restriction, the overdue block and the fine block, which hold for the patron's loans
@@ -347,33 +455,43 @@ pub fn patron_blocks(
     other_overdue: bool,
     balance: Money,
 ) -> Result<(), RenewalRefusal> {
-    if restricted && settings.restriction.value {
-        return Err(RenewalRefusal::Restricted {
-            origin: settings.restriction.source,
-        });
-    }
-    let blocked = match settings.overdues.value {
+    blocks(settings, restricted, this_overdue, other_overdue, balance)
+        .into_iter()
+        .flatten()
+        .next()
+        .map_or(Ok(()), Err)
+}
+
+/// The three blocks of [`patron_blocks`], each on its own.
+fn blocks(
+    settings: &RenewalSettings,
+    restricted: bool,
+    this_overdue: bool,
+    other_overdue: bool,
+    balance: Money,
+) -> [Option<RenewalRefusal>; 3] {
+    let overdue = match settings.overdues.value {
         OverduesBlockRenewing::Allow => false,
         OverduesBlockRenewing::Block => this_overdue || other_overdue,
         OverduesBlockRenewing::BlockItem => this_overdue,
     };
-    if blocked {
-        return Err(RenewalRefusal::Overdue {
-            origin: settings.overdues.source,
-        });
-    }
-    if let Some(limit) = settings
+    let limit = settings
         .fine_limit
         .value
-        .filter(|limit| balance.0 > limit.0)
-    {
-        return Err(RenewalRefusal::TooMuchOwing {
+        .filter(|limit| balance.0 > limit.0);
+    [
+        (restricted && settings.restriction.value).then_some(RenewalRefusal::Restricted {
+            origin: settings.restriction.source,
+        }),
+        overdue.then_some(RenewalRefusal::Overdue {
+            origin: settings.overdues.source,
+        }),
+        limit.map(|limit| RenewalRefusal::TooMuchOwing {
             owed: balance,
             limit,
             origin: settings.fine_limit.source,
-        });
-    }
-    Ok(())
+        }),
+    ]
 }
 
 /// The soonest the loan may be renewed, when `norenewalbefore` is set.

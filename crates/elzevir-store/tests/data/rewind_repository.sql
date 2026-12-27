@@ -1,3 +1,8 @@
+-- Undo migration 469 (what a desk exception renews past).
+ALTER TABLE circulation_settings DROP COLUMN renewal_exception_passes_rest;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_debt_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_renewal_limit_override;
 -- Undo migration 468 (the last two choices of a network).
 ALTER TABLE circulation_settings DROP COLUMN send_when_cancelled;
 ALTER TABLE opac_account_settings DROP COLUMN results_show;

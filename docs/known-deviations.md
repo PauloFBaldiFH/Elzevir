@@ -684,3 +684,16 @@ date: 2026-12-24
 ```
 
 Koha looks for the request by the record and the patron and marks the first one it finds as returned: with two requests of one title, returning the book of the second marks the first, and returning another Item of the record marks a request whose book is still out. In Elzevir each book belongs to its request, and where it is follows from its own loans, so a return cannot touch another request ([interlibrary loan](specs/circulation/interlibrary-loan.md), item 34).
+
+## DEV-0051: An exception at a renewal passes only what the library opened, and tells the rest
+
+```deviation
+id: DEV-0051
+area: circulacao
+koha: C4::Circulation::CanBookBeRenewed
+scenarios: crates/elzevir-domain/tests/data/koha-renewal-overrides-oracle.tsv
+decided_by: Paulo
+date: 2026-12-27
+```
+
+Koha answers a renewal with the first reason against it, and its pages renew once that reason is overridden. A loan of a patron who owes over the limit, on an Item another patron waits for, is refused for the debt; with the override of the debt it is renewed, and nobody at the desk hears of the hold. The same happens to a renewal asked too early. In Elzevir an exception goes past every row the library opened, and the first reason that no open row covers still refuses: the desk is told of the hold, and renews past it only where the library lets an exception do so. The patron in the queue is not made to wait longer by an oversight, and a library that wants Koha's result turns it on with the choice `circulation.desk_blocks.renewal_exception_passes_rest` (Paulo, 2026-12-27; [desk exceptions](specs/circulation/desk-exceptions.md), items 44 to 47).
