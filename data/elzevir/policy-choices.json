@@ -2914,6 +2914,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.suggestions.others_suggestions",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OPACViewOthersSuggestions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-purchase-suggestions",
+      "question": "choice-others-suggestions",
+      "search_words": "choice-others-suggestions-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.suggestions.visitor_suggestions",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AnonSuggestions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-purchase-suggestions",
+      "question": "choice-visitor-suggestions",
+      "search_words": "choice-visitor-suggestions-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.portal.maintenance",
       "type": "boolean",
       "koha_default": false,

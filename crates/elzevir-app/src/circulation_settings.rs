@@ -782,6 +782,11 @@ pub enum Impact {
         /// How many are for another branch.
         elsewhere: u64,
     },
+    /// Purchase suggestions whose titles the OPAC would show.
+    SuggestedTitles {
+        /// How many.
+        titles: u64,
+    },
     /// The computers that read the pages only for who signed in without signing in
     /// (docs/specs/opac/restricted-pages.md, item 9).
     RestrictedPages {
@@ -959,6 +964,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronAccounts => boolean(policies.opac.patron_accounts()),
         ChoiceKey::Renewals => boolean(policies.opac.renewals()),
         ChoiceKey::HoldRequests => boolean(policies.opac.hold_requests()),
+        ChoiceKey::OthersSuggestions => boolean(policies.opac.others_suggestions()),
+        ChoiceKey::VisitorSuggestions => boolean(policies.opac.visitor_suggestions()),
         ChoiceKey::VirtualCard => boolean(policies.opac.virtual_card()),
         ChoiceKey::VirtualCardCode => {
             named_by(policies.opac.virtual_card_code(), CardCode::koha_name)

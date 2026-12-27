@@ -313,6 +313,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("holds", holds), ("elsewhere", elsewhere)];
             return t.get_numbers("choice-preview-holds-elsewhere", &numbers);
         }
+        Impact::SuggestedTitles { titles } => {
+            return t.get_numbers("choice-preview-suggested-titles", &[("titles", titles)]);
+        }
         Impact::RestrictedPages { pages, nowhere } => {
             let key = if nowhere {
                 "choice-preview-networks-none"
@@ -513,6 +516,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
         ChoiceKey::Renewals => rows.opac.renewals.is_some(),
         ChoiceKey::HoldRequests => rows.opac.hold_requests.is_some(),
+        ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
+        ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::SignInWith => rows.opac.sign_in_with.is_some(),
         ChoiceKey::VirtualCard => rows.opac.virtual_card.is_some(),
         ChoiceKey::VirtualCardCode => rows.opac.virtual_card_code.is_some(),
@@ -853,6 +858,14 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
                     .as_ref()
                     .is_none_or(|door| door.file.is_none());
             return (on && lacks).then(|| state.inner.i18n.get("choice-missing-category"));
+        }
+        ChoiceKey::OthersSuggestions | ChoiceKey::VisitorSuggestions => {
+            let on = policy.opac.others_suggestions().value
+                && choice == ChoiceKey::OthersSuggestions
+                || policy.opac.visitor_suggestions().value
+                    && choice == ChoiceKey::VisitorSuggestions;
+            return (on && state.suggestion_settings.is_none())
+                .then(|| state.inner.i18n.get("choice-missing-suggestions"));
         }
         _ => return None,
     };

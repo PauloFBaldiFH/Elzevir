@@ -4583,6 +4583,50 @@ const READING_LIST_INSTRUCTORS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `opac.suggestions.others_suggestions`.
+const OTHERS_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.others_suggestions",
+    domain: ChoiceDomain::Opac,
+    column: "others_suggestions",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACViewOthersSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-others-suggestions",
+    search_words: "choice-others-suggestions-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.suggestions.visitor_suggestions`.
+const VISITOR_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "opac.suggestions.visitor_suggestions",
+    domain: ChoiceDomain::Opac,
+    column: "visitor_suggestions",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AnonSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-purchase-suggestions",
+    question: "choice-visitor-suggestions",
+    search_words: "choice-visitor-suggestions-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `staff.accounts.ask_branch`.
 const ASK_BRANCH: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.ask_branch",
@@ -5497,6 +5541,10 @@ pub enum ChoiceKey {
     PublicReadingLists,
     /// `opac.reading_lists.reading_list_instructors`.
     ReadingListInstructors,
+    /// `opac.suggestions.others_suggestions`.
+    OthersSuggestions,
+    /// `opac.suggestions.visitor_suggestions`.
+    VisitorSuggestions,
     /// `staff.accounts.ask_branch`.
     AskBranch,
     /// `staff.accounts.branch_by_network`.
@@ -5545,7 +5593,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 214] = [
+    pub const ALL: [Self; 216] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -5738,6 +5786,8 @@ impl ChoiceKey {
         Self::PublicCatalog,
         Self::PublicReadingLists,
         Self::ReadingListInstructors,
+        Self::OthersSuggestions,
+        Self::VisitorSuggestions,
         Self::AskBranch,
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
@@ -5961,6 +6011,8 @@ impl ChoiceKey {
             Self::PublicCatalog => &PUBLIC_CATALOG,
             Self::PublicReadingLists => &PUBLIC_READING_LISTS,
             Self::ReadingListInstructors => &READING_LIST_INSTRUCTORS,
+            Self::OthersSuggestions => &OTHERS_SUGGESTIONS,
+            Self::VisitorSuggestions => &VISITOR_SUGGESTIONS,
             Self::AskBranch => &ASK_BRANCH,
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,

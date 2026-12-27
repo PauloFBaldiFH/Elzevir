@@ -134,7 +134,9 @@ pub struct OpacSuggestionForm<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
-    /// Why the last send was refused.
+    /// Whether it is the form of who has no account (item 5a).
+    pub visitor: bool,
+    /// Why the last send was refused, or that it was received.
     pub notice: Option<Notice>,
     /// The fields the library shows.
     pub inputs: Vec<SuggestionInput>,
@@ -377,4 +379,39 @@ pub struct StaffSuggestionEdit<'a> {
     pub cost: SuggestionCostFields,
     /// The worklist's tab of its status.
     pub back_url: String,
+}
+
+/// One title somebody asked the library to buy (item 6a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleAsked {
+    /// The title.
+    pub title: String,
+    /// The author, the publisher and the year, as far as they are known.
+    pub by: String,
+    /// The day it was asked for.
+    pub suggested_on: String,
+    /// Where it stands.
+    pub status: String,
+    /// The class of the status's chip.
+    pub status_class: &'static str,
+    /// The record that arrived, when the OPAC shows it to anyone.
+    pub record: Option<i64>,
+}
+
+/// `GET /sugestoes`: the titles people asked the library to buy, never by whom (item 6a).
+#[derive(Template)]
+#[template(path = "opac_titles_asked.html")]
+pub struct OpacTitlesAsked<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// How many there are.
+    pub total: String,
+    /// Those of the page, newest first.
+    pub rows: Vec<TitleAsked>,
+    /// The form, for who may suggest.
+    pub suggest_url: Option<&'static str>,
+    /// The newer page.
+    pub previous: Option<String>,
+    /// The older page.
+    pub next: Option<String>,
 }

@@ -401,6 +401,7 @@ mod undoing;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
+mod visitor_suggestions;
 mod waiting_holds;
 mod waiting_registrations;
 mod what_changed;
@@ -2209,6 +2210,7 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
         .route("/conta/fiadores", post(opac_account::set_guarantor_view))
+        .merge(visitor_suggestions::routes())
         .route("/conta/sugestoes", get(opac_suggestions::list))
         .route(
             "/conta/sugestoes/nova",

@@ -179,11 +179,15 @@ pub(crate) async fn gate(
         Err(_) if within(path, &["/equipe"]) => return next.run(request).await,
         Err(status) => return status.into_response(),
     };
+    // A library that takes no suggestions shows and hears none (suggestions.md, item 4).
+    let suggestions = state.suggestions.is_some() && state.suggestion_settings.is_some();
     let offers = PortalOffers {
         public_catalog: policy.public_catalog().value,
         accounts: policy.patron_accounts().value,
         renewals: policy.renewals().value,
         holds: policy.hold_requests().value,
+        others_suggestions: suggestions && policy.others_suggestions().value,
+        visitor_suggestions: suggestions && policy.visitor_suggestions().value,
         sign_in_with: policy.sign_in_with().value,
         reading_lists: policy.public_reading_lists().value,
         reading_list_instructors: policy.reading_list_instructors().value,

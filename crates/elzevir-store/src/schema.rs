@@ -1719,6 +1719,10 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 447: the statuses whose Items are read at the library (search-and-record.md, item 4a).
     include_str!("statuses_read_here.sql"),
+    // 448: what others suggested, and suggestions without an account
+    // (docs/specs/operations/policy-choices.md, item 123), two columns added by
+    // `circulation_columns::add_suggestion_choice_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2114,6 +2118,8 @@ const PART_ORDER_VERSION: i64 = 443;
 
 /// The migration that adds the code the library signs its records with.
 const ORGANIZATION_CODE_VERSION: i64 = 446;
+/// The migration that adds what others suggested and suggestions without an account.
+const SUGGESTION_CHOICES_VERSION: i64 = 448;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2649,6 +2655,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == ORGANIZATION_CODE_VERSION {
         crate::circulation_columns::add_organization_code_column(connection)?;
+    }
+    if version == SUGGESTION_CHOICES_VERSION {
+        crate::circulation_columns::add_suggestion_choice_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

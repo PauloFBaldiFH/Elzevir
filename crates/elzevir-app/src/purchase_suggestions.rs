@@ -597,6 +597,13 @@ pub enum SuggestionRefusal {
     /// The reader already made this suggestion (item 9, check 4).
     #[error("the reader already suggested this as suggestion {}", .0.0)]
     Identical(SuggestionId),
+    /// Who has no account sent as many suggestions today as the library hears in a day (item
+    /// 5a).
+    #[error("visitors already made {limit} suggestions today")]
+    VisitorsReachedLimit {
+        /// How many a day.
+        limit: u32,
+    },
     /// No such patron, or the patron is anonymized.
     #[error("no such patron")]
     UnknownPatron,
@@ -671,6 +678,7 @@ impl SuggestionRefusal {
             Self::Limit(LimitRefusal::TooManyInPeriod { .. }) => "suggestion-error-period",
             Self::Limit(LimitRefusal::TooManyOpen { .. }) => "suggestion-error-open",
             Self::Identical(_) => "suggestion-error-identical",
+            Self::VisitorsReachedLimit { .. } => "suggestion-error-visitors",
             Self::UnknownPatron => "suggestion-error-patron",
             Self::UnknownBranch => "suggestion-error-branch",
             Self::UnknownInstance => "suggestion-error-record",
@@ -720,6 +728,13 @@ pub struct Suggestion {
 #[error("purchase suggestions unavailable: {0}")]
 pub struct SuggestionsUnavailable(pub String);
 
+/// How many suggestions a page of the titles asked for shows (item 6a).
+pub const TITLES_ASKED_PER_PAGE: u32 = 40;
+
+/// How many suggestions of people without an account the library hears in a day (item 5a):
+/// nobody signs in to send them, so one person or a program could fill the worklist.
+pub const VISITOR_SUGGESTIONS_PER_DAY: u32 = 50;
+
 /// Purchase suggestions as the OPAC and the staff pages read and write them.
 pub trait PurchaseSuggestions: Send + Sync {
     /// The patron's own suggestions, newest first (item 6).
@@ -727,6 +742,13 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// # Errors
     /// [`SuggestionsUnavailable`] when storage fails.
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable>;
+
+    /// How many suggestions the library has, of anyone, and those of the 1-based `page`,
+    /// newest first, [`TITLES_ASKED_PER_PAGE`] to a page (item 6a).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn all(&self, page: u32) -> Result<(u64, Vec<Suggestion>), SuggestionsUnavailable>;
 
     /// The suggestions made from this Instance or ordered for it, newest first (item 12a).
     ///

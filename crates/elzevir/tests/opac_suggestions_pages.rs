@@ -17,6 +17,9 @@ use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, WorkChange,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::creating::new_record;
 use elzevir_app::patrons::{
@@ -603,4 +606,100 @@ fn a_hold_with_a_fee_is_not_placed_with_one_press() {
     assert!(!list.contains("action=\"/conta/reservar/"), "{list}");
     let form = get(address, "/conta/reservar/1", &ana);
     assert!(form.contains("2.50"), "{form}");
+}
+
+/// Saves what the library chose about suggestions, with the server stopped.
+fn choose(data: &Path, choices: &[(ChoiceKey, ChoiceValue)]) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let values = choices
+        .iter()
+        .map(|(key, value)| (Choice(*key), value.clone()))
+        .collect();
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha { values }),
+    );
+    store.shutdown().unwrap();
+}
+
+/// Items 5a and 6a: closed at first, then the visitor's form and the titles asked for.
+#[test]
+fn a_visitor_suggests_and_reads_what_others_asked_for_where_the_library_lets_them() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), CONFIG);
+    let (server, address) = start(data.path());
+    for path in ["/sugestoes", "/sugestoes/nova"] {
+        assert_status(&get(address, path, ""), 404);
+    }
+    assert!(!get(address, "/", "").contains("href=\"/sugestoes"));
+    drop(server);
+
+    let on = ChoiceValue::Boolean(true);
+    choose(
+        data.path(),
+        &[
+            (ChoiceKey::VisitorSuggestions, on.clone()),
+            (ChoiceKey::OthersSuggestions, on),
+        ],
+    );
+    let (_server, address) = start(data.path());
+    let record = get(address, "/record/2", "");
+    assert!(
+        record.contains("href=\"/sugestoes/nova?registro=2\""),
+        "{record}"
+    );
+    let form = get(address, "/sugestoes/nova?registro=2", "");
+    assert!(form.contains("value=\"A fictional atlas\""), "{form}");
+    assert_status(&get(address, "/sugestoes/nova?registro=3", ""), 404);
+
+    let form = get(address, "/sugestoes/nova", "");
+    let (visitor, token) = (cookie(&form, "elzevir_patron_csrf"), csrf(&form));
+    let send = |body: &str| post(address, "/sugestoes/nova", &visitor, body);
+    let title = "title=Um+livro+pedido&publisher=Editora&confirmar=1";
+    assert_status(&send(&format!("csrf=0&{title}")), 403);
+    assert_status(&send(&format!("csrf={token}&{title}&site=x")), 400);
+    let lacking = send(&format!("csrf={token}&title=Sem+editora"));
+    assert_status(&lacking, 422);
+    assert_eq!(
+        location(&send(&format!("csrf={token}&{title}"))),
+        "/sugestoes/nova?aviso=enviada"
+    );
+    let again = send(&format!("csrf={token}&{title}"));
+    assert_status(&again, 422);
+    assert!(again.contains("already suggested"), "{again}");
+
+    // Who has an account is told, so they go to their own form; an excluded category suggests
+    // as a visitor.
+    let ana = reader(address, "000123");
+    assert_eq!(
+        location(&get(address, "/sugestoes/nova?registro=2", &ana)),
+        "/conta/sugestoes/nova?registro=2"
+    );
+    let excluded = reader(address, "000456");
+    assert_status(&get(address, "/sugestoes/nova", &excluded), 200);
+    let own = get(address, "/conta/sugestoes/nova", &ana);
+    let asked_by_ana = post(
+        address,
+        "/conta/sugestoes/nova",
+        &ana,
+        &format!(
+            "csrf={}&title=Pedido+da+Ana&publisher=Outra&confirmar=1",
+            csrf(&own)
+        ),
+    );
+    assert_status(&asked_by_ana, 303);
+
+    let asked = get(address, "/sugestoes", "");
+    assert!(asked.contains("2 titles"), "{asked}");
+    let place = |text: &str| asked.find(text).unwrap();
+    assert!(place("Pedido da Ana") < place("Um livro pedido"), "{asked}");
+    for private in ["Souza", "000123", "Biblioteca Central"] {
+        assert!(!asked.contains(private), "{private}: {asked}");
+    }
+    assert!(get(address, "/conta/sugestoes", &ana).contains("href=\"/sugestoes\""));
 }
