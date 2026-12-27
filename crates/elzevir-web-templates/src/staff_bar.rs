@@ -26,6 +26,9 @@ pub struct StaffBar<'a> {
     pub login: &'a str,
     /// Anti-forgery token for the sign-out form.
     pub csrf: &'a str,
+    /// The kind of screen this is, as the registry names it; empty when it is none of its
+    /// screens. On an `operation` the focus starts in the first text field.
+    pub kind: &'a str,
     /// The search scopes this operator may use, in registry order.
     pub scopes: Vec<BarScope>,
     /// What the "New" menu creates in the hub of the current screen, listed first
@@ -151,6 +154,25 @@ pub struct BarBranch {
     pub name: String,
     /// Whether the session is at it.
     pub selected: bool,
+}
+
+/// The way back at the start of a staff screen (interaction patterns, keyboard grammar,
+/// rule 6): its hub, then the screen above it.
+#[derive(Template)]
+#[template(path = "staff_screen_trail.html")]
+pub struct ScreenTrail<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The screens above this one, the hub first.
+    pub steps: Vec<TrailStep>,
+}
+
+/// One screen of a [`ScreenTrail`].
+pub struct TrailStep {
+    /// Its address.
+    pub href: String,
+    /// The Fluent key of its name.
+    pub label_key: &'static str,
 }
 
 /// One line of the header's result strip: what one reading did where the operator is

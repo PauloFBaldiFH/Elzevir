@@ -10,7 +10,7 @@
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
-<h1>{% if mode == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-title") }}{% endif %}</h1>
+<h1{% if form.is_none() %} data-start{% endif %}>{% if mode == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-title") }}{% endif %}</h1>
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
 {% if form.is_none() %}<p>{{ t.get("studio-scope") }}</p>
 <p><a href="/equipe/relatorios/estudio/montar">{{ t.get("studio-editor-title") }}</a></p>

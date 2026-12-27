@@ -384,6 +384,7 @@ pub(crate) async fn bar(
             .and_then(axum::http::Uri::path_and_query)
             .map_or("/equipe", axum::http::uri::PathAndQuery::as_str),
         posted: false,
+        missing: false,
     };
     let around = Around::read(&state, &session).await;
     render(&header_of(&state, &session, &pairs, &at, around))
@@ -396,6 +397,16 @@ struct Page<'a> {
     back: &'a str,
     /// Whether the page answers a sent form.
     posted: bool,
+    /// Whether the page says there is nothing at its address, which may be all a module that
+    /// is off says (docs/specs/operations/modules.md).
+    missing: bool,
+}
+
+impl Page<'_> {
+    /// The registry's screen the page is; none where the page says there is nothing.
+    fn screen(&self) -> Option<&'static Screen> {
+        self.path.filter(|_| !self.missing).and_then(closest_screen)
+    }
 }
 
 /// Whether the header on `page` offers the way back to the patron being served (interface
@@ -494,15 +505,13 @@ fn header_of<'a>(
             },
         );
     }
-    let screen_keys = page
-        .path
-        .map_or_else(Vec::new, |page| screen_help(page, state, session));
     let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
         code_limit: elzevir_app::code_list::LIMIT,
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
+        kind: page.screen().map_or("", |screen| screen.kind),
         scopes,
         new_here,
         new_entries,
@@ -524,7 +533,9 @@ fn header_of<'a>(
         last_patrons: crate::last_patrons::offered(state, session)
             .then_some(crate::last_patrons::PATH),
         keys,
-        screen_keys,
+        screen_keys: page
+            .path
+            .map_or_else(Vec::new, |page| screen_help(page, state, session)),
         branches,
         branch_changes: state.active_branches.is_some(),
         back: page.back.to_owned(),
@@ -685,6 +696,7 @@ pub(crate) async fn draw_header(
     let Some(session) = current_session(&state, &headers) else {
         return response;
     };
+    let missing = response.status() == StatusCode::NOT_FOUND;
     let (mut parts, body) = response.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -702,6 +714,7 @@ pub(crate) async fn draw_header(
         path: Some(&path),
         back: &address,
         posted,
+        missing,
     };
     let drawn = short.and_then(|page| with_header(page, &at, &state, &session, around));
     let drawn = drawn.map(|page| {
@@ -753,7 +766,12 @@ fn with_header(
     }
     drawn.push_str(&header);
     drawn.push_str(page.get(end..)?);
-    Some(drawn)
+    Some(match at.path.zip(at.screen()) {
+        Some((path, screen)) => {
+            crate::screen_trail::with_trail(drawn, path, screen, (state, session))
+        }
+        None => drawn,
+    })
 }
 
 /// An attribute value as the template wrote it, with its character references read back.
