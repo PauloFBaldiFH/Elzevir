@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::suggestion::SuggestionDecision;
 
@@ -253,5 +254,68 @@ fn what_is_left_must_be_a_notice_text() {
     assert_eq!(
         letter_text(&long),
         Err(LetterLeftOut::Text(NoticeTextError::TooLong))
+    );
+}
+
+#[test]
+fn the_letters_of_a_request_to_another_library_come_with_what_koha_says_in_them() {
+    // docs/specs/circulation/interlibrary-loan.md, item 95.
+    let request = |code: &str, content: &str| letter_text(&letter("ill", code, "Pedido", content));
+    let whole = "[% borrower.firstname %] [% borrower.surname %], [% illrequest.illrequest_id %]: \
+                 [% ill_bib_title %] - [% ill_bib_author %], <<branches.branchname>>";
+    for (code, notice) in [
+        ("ILL_PICKUP_READY", RequestNotice::Arrived),
+        ("ILL_REQUEST_UNAVAIL", RequestNotice::Unavailable),
+        ("ILL_REQUEST_UPDATE", RequestNotice::News),
+    ] {
+        assert_eq!(
+            request(code, whole),
+            Ok((
+                NoticeTextKind::Request(notice),
+                text("Pedido", "{name}, {number}: {title} - {author}, {library}")
+            )),
+            "{code}"
+        );
+    }
+    assert_eq!(
+        request("ILL_REQUEST_UPDATE", "[% additional_text %]").map(|(_, text)| text.body),
+        Ok("{message}".to_owned())
+    );
+    assert_eq!(
+        request("ILL_PARTNER_REQ", "[% ill_full_metadata %]").map(|(_, text)| text.body),
+        Ok("{work}".to_owned())
+    );
+    assert_eq!(
+        request(
+            "ILL_REQUEST_MODIFIED",
+            "[% borrower.cardnumber %]: [% illrequest.notesopac %]"
+        )
+        .map(|(_, text)| text.body),
+        Ok("{card}: {note}".to_owned())
+    );
+}
+
+#[test]
+fn a_letter_never_says_who_asked_to_whom_does_not_read_it() {
+    let markup = |code: &str, content: &str| {
+        letter_text(&letter("ill", code, "Pedido", content)).map(|(_, text)| text.body)
+    };
+    let left = |written: &str| Err(LetterLeftOut::Markup(written.to_owned()));
+    for code in ["ILL_PARTNER_REQ", "ILL_REQUEST_CANCEL"] {
+        assert_eq!(
+            markup(code, "[% borrower.firstname %] [% borrower.surname %]"),
+            left("[% borrower.firstname %]"),
+            "{code}"
+        );
+    }
+    assert_eq!(
+        markup("ILL_PARTNER_REQ", "[% borrower.cardnumber %]"),
+        left("[% borrower.cardnumber %]")
+    );
+    // The samples of Koha have the address of the branch in parts, so the texts of a library
+    // that never wrote its own are those of Elzevir.
+    assert_eq!(
+        markup("ILL_PICKUP_READY", "Oi [% branch.branchaddress1 %]"),
+        left("[% branch.branchaddress1 %]")
     );
 }

@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_domain::interlibrary_notices::RequestNotice;
 use elzevir_domain::language::Language;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind, checked_text};
 use elzevir_domain::suggestion::SuggestionDecision;
@@ -69,7 +70,7 @@ pub struct LettersPlan {
 
 /// The modules whose letters the switch reads, all of them: those with no notice are
 /// reported as left out.
-const MODULES: [&str; 3] = ["suggestions", "orderacquisition", "claimacquisition"];
+const MODULES: [&str; 4] = ["suggestions", "orderacquisition", "claimacquisition", "ill"];
 
 /// Whether the switch reads the letter `code` of `module`. Of the holds, only the letter of
 /// a cancelled hold: the others are among what does not come (`koha_left_behind`).
@@ -106,10 +107,12 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 ///
 /// Koha: the `suggestions` letters of `C4::Suggestions::ModSuggestion`, `ACQORDER` of
 /// `C4::Letters::SendAlerts` for `orderacquisition` and `ACQCLAIM` for `claimacquisition`,
-/// and `HOLD_CANCELLATION` of `Koha::Hold::cancel` for `reserves`.
+/// `HOLD_CANCELLATION` of `Koha::Hold::cancel` for `reserves`, and those of
+/// `Koha::ILL::Request` for `ill`.
 #[must_use]
 pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
     let decision = |decision| Some(NoticeTextKind::Suggestion(decision));
+    let request = |notice| Some(NoticeTextKind::Request(notice));
     match (module, code) {
         ("suggestions", "ACCEPTED") => decision(SuggestionDecision::Accepted),
         ("suggestions", "REJECTED") => decision(SuggestionDecision::Rejected),
@@ -118,6 +121,12 @@ pub fn notice_of(module: &str, code: &str) -> Option<NoticeTextKind> {
         ("orderacquisition", "ACQORDER") => Some(NoticeTextKind::Order),
         ("claimacquisition", "ACQCLAIM") => Some(NoticeTextKind::OrderClaim),
         ("reserves", "HOLD_CANCELLATION") => Some(NoticeTextKind::HoldCancelled),
+        ("ill", "ILL_PICKUP_READY") => request(RequestNotice::Arrived),
+        ("ill", "ILL_REQUEST_UNAVAIL") => request(RequestNotice::Unavailable),
+        ("ill", "ILL_REQUEST_UPDATE") => request(RequestNotice::News),
+        ("ill", "ILL_REQUEST_CANCEL") => request(RequestNotice::GivenUp),
+        ("ill", "ILL_REQUEST_MODIFIED") => request(RequestNotice::NoteChanged),
+        ("ill", "ILL_PARTNER_REQ") => Some(NoticeTextKind::PartnerRequest),
         _ => None,
     }
 }
@@ -236,6 +245,12 @@ fn pieces(text: &str) -> Vec<Piece<'_>> {
 
 /// Elzevir's placeholder for Koha's, in the notice `kind`.
 fn counterpart(kind: NoticeTextKind, syntax: Syntax, name: &str) -> Option<&'static str> {
+    if matches!(
+        kind,
+        NoticeTextKind::Request(_) | NoticeTextKind::PartnerRequest
+    ) {
+        return of_a_request(syntax, name).filter(|ours| kind.placeholders().contains(ours));
+    }
     let suggestion = matches!(kind, NoticeTextKind::Suggestion(_));
     let cancelled = matches!(kind, NoticeTextKind::HoldCancelled);
     let order = matches!(kind, NoticeTextKind::Order);
@@ -284,6 +299,40 @@ fn counterpart(kind: NoticeTextKind, syntax: Syntax, name: &str) -> Option<&'sta
     }
 }
 
+/// The counterpart in the messages about a request to another library, whichever of them has
+/// it (docs/specs/circulation/interlibrary-loan.md, item 95).
+///
+/// Koha: `Koha::ILL::Request::get_notice`.
+fn of_a_request(syntax: Syntax, name: &str) -> Option<&'static str> {
+    Some(match (syntax, name) {
+        (Syntax::Angles, "branches.branchname") | (Syntax::Template, "branch.branchname") => {
+            "library"
+        }
+        (Syntax::Angles, "illrequests.illrequest_id")
+        | (Syntax::Template, "illrequest.illrequest_id") => "number",
+        (Syntax::Angles, "borrowers.cardnumber") | (Syntax::Template, "borrower.cardnumber") => {
+            "card"
+        }
+        (Syntax::Angles, "illrequests.notesopac") | (Syntax::Template, "illrequest.notesopac") => {
+            "note"
+        }
+        (_, "ill_bib_title") => "title",
+        (_, "ill_bib_author") => "author",
+        (_, "additional_text") => "message",
+        (_, "ill_full_metadata") => "work",
+        _ => return None,
+    })
+}
+
+/// Whether the notice names its patron.
+fn names_the_patron(kind: NoticeTextKind) -> bool {
+    match kind {
+        NoticeTextKind::Suggestion(_) | NoticeTextKind::HoldCancelled => true,
+        NoticeTextKind::Request(_) => kind.placeholders().contains(&"name"),
+        _ => false,
+    }
+}
+
 /// Whether a placeholder names the patron's first name or surname.
 fn patron_part(syntax: Syntax, name: &str, part: &str) -> bool {
     match syntax {
@@ -309,10 +358,8 @@ fn translated(kind: NoticeTextKind, text: &str) -> Result<String, LetterLeftOut>
             }
             Piece::Placeholder(written, syntax, name) => {
                 let (syntax, name) = (*syntax, *name);
-                if matches!(
-                    kind,
-                    NoticeTextKind::Suggestion(_) | NoticeTextKind::HoldCancelled
-                ) && patron_part(syntax, name, "firstname")
+                if names_the_patron(kind)
+                    && patron_part(syntax, name, "firstname")
                     && let Some(skip) = surname_after(&pieces, index, syntax)
                 {
                     out.push_str("{name}");

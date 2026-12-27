@@ -4,6 +4,8 @@
 //! `ILLPartnerCode` as partner libraries, and each row of `illrequests` with its attributes
 //! and comments.
 
+mod terms;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::acquisitions::vendor::is_email;
@@ -18,6 +20,8 @@ use super::{KohaPatron, KohaPlan, date, koha_millionths, number, text};
 use crate::authority_duplicates::folded;
 use crate::interlibrary::partners::{PartnerDetails, PartnerField};
 use crate::interlibrary::requests::{RequestField, WorkAsked};
+
+pub use terms::KohaTerms;
 
 /// The category of the partners when Koha says none (`installer/data/mysql/mandatory/sysprefs.sql`).
 const PARTNER_CATEGORY: &str = "IL";
@@ -180,6 +184,8 @@ pub struct KohaInterlibrary {
     pub other_status: usize,
     /// Requests for which Koha made a record, which it leaves in the catalog when they end.
     pub records: usize,
+    /// What whoever asks has to accept (item 94).
+    pub terms: KohaTerms,
     /// Texts longer than here, cut.
     pub cut: usize,
 }
@@ -207,6 +213,7 @@ impl KohaInterlibrary {
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let mut read = KohaInterlibrary {
         used: preference(tables, "ILLModule").as_deref() == Some("1"),
+        terms: terms::read(tables),
         ..KohaInterlibrary::default()
     };
     let names = Names {

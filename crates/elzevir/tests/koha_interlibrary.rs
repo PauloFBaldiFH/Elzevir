@@ -12,14 +12,21 @@ use std::process::{Command, Output};
 const DUMP: &str = "\
 CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);
 INSERT INTO `systempreferences` VALUES ('ILLModule','1'),
-  ('ILLHiddenRequestStatuses','DONE_THERE');
+  ('ILLHiddenRequestStatuses','DONE_THERE'),
+  ('ILLModuleDisclaimerByType','all:\\n text: <p>Paga o correio?</p>\\n av_category_code: YES_NO\\narticle:\\n bypass: 1\\n');
+CREATE TABLE `letter` (`id` int, `module` varchar(20), `code` varchar(20),
+  `branchcode` varchar(10), `is_html` tinyint(1), `title` varchar(200), `content` mediumtext,
+  `message_transport_type` varchar(20), `lang` varchar(25));
+INSERT INTO `letter` VALUES (1,'ill','ILL_PICKUP_READY','',0,'Chegou',
+  'O pedido [% illrequest.illrequest_id %] chegou.','email','default');
 CREATE TABLE `branches` (`branchcode` varchar(10), `branchname` text);
 INSERT INTO `branches` VALUES ('FICTRA','Central');
 CREATE TABLE `categories` (`categorycode` varchar(10), `description` text);
 INSERT INTO `categories` VALUES ('ADU','Adulto'),('IL','Interlibrary Loan');
 CREATE TABLE `authorised_values` (`id` int, `category` varchar(32),
   `authorised_value` varchar(80), `lib` varchar(200), `lib_opac` varchar(200));
-INSERT INTO `authorised_values` VALUES (1,'ILL_STATUS_ALIAS','MAIL','No correio',NULL);
+INSERT INTO `authorised_values` VALUES (1,'ILL_STATUS_ALIAS','MAIL','No correio',NULL),
+  (2,'YES_NO','1','Sim',NULL),(3,'YES_NO','0','Não',NULL);
 CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), `surname` text,
   `firstname` text, `email` text, `branchcode` varchar(10), `categorycode` varchar(10),
   `userid` varchar(75), `password` varchar(72), `flags` int);
@@ -229,6 +236,39 @@ fn what_was_asked_and_what_has_no_field_here_come_too() {
             "14 2026-11-02 Koha: REQ\nstatus_alias: No correio\nbackend: Standard\nmedium: book",
         ]
     );
+}
+
+#[test]
+fn the_terms_and_the_texts_of_koha_come() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let report = switched(&format!("{DUMP}{}{}", record(1), record(2)), dir);
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT coalesce(loan_terms, '-') || '|' || coalesce(loan_terms_answers, '-') ||
+                    '|' || coalesce(copy_terms, '-')
+             FROM opac_account_settings"
+        ),
+        ["Paga o correio?|Não\nSim|-"]
+    );
+    assert_eq!(
+        rows(
+            dir,
+            "SELECT subject || '|' || body FROM notice_texts WHERE kind = 'REQUEST_ARRIVED'"
+        ),
+        ["Chegou|O pedido {number} chegou."]
+    );
+    for line in [
+        "policy choices: opac.interlibrary.loan_terms brought",
+        "types of request with other terms in Koha, which take here those of the books or of \
+         the copies: chapter, conference",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line}\n{report}"
+        );
+    }
 }
 
 #[test]
