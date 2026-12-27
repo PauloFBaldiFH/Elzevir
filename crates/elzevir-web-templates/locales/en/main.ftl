@@ -1034,8 +1034,8 @@ record-batch-left-itself = { $count ->
    *[other] { $count } are left out: the Work would be related to itself
 }
 record-batch-left-heading-not-in-catalog = { $count ->
-    [one] { $count } is left out: the value is not an authority of the catalog, and the library has cataloguers choose one it has
-   *[other] { $count } are left out: the value is not an authority of the catalog, and the library has cataloguers choose one it has
+    [one] { $count } is left out: the value is not an authority of the catalog, and the library lets whoever catalogs only choose one it has
+   *[other] { $count } are left out: the value is not an authority of the catalog, and the library lets whoever catalogs only choose one it has
 }
 record-batch-do = { $count ->
     [one] Change { $count } record
@@ -1683,7 +1683,7 @@ staff-relation-work = Work { $id }
 ## Editing refusals
 edit-error-title-empty = The title cannot be empty.
 edit-error-title-order = The title changed, and it has no word there. Choose the word again after saving the title.
-edit-error-heading-not-in-catalog = “{ $heading }” is not an authority of the catalog, and the library has cataloguers choose one it already has. Choose it from the suggestions, or ask someone who changes the catalog’s policy choices to create it.
+edit-error-heading-not-in-catalog = “{ $heading }” is not an authority of the catalog, and the library lets whoever catalogs only choose one it already has. Choose it from the suggestions, or ask someone who changes the catalog’s policy choices to create it.
 edit-error-heading-empty = The authorized name cannot be empty.
 edit-error-search-terms = Write at most 50 terms of up to 200 characters each. Remove or shorten some of them.
 edit-error-search-term-name = “{ $term }” is already a name of this authority ({ $name }), and the search finds it by that name. Remove it from the list.
@@ -3843,7 +3843,7 @@ choice-order-columns-with_taxes = Those, with the discount, the tax rate and the
 choice-order-text = Which text of the library's does the printed order have above the titles? Empty prints none.
 choice-order-text-search = print, order, PDF, basket, vendor, text, legal, notice, 1PageOrderPDFText
 choice-group-cataloging = Cataloging
-choice-existing-headings-only = Do cataloguers only choose authorities the catalog already has?
+choice-existing-headings-only = Do the people who catalog only choose authorities the catalog already has?
 choice-existing-headings-only-search = authority, heading, name, subject, contribution, vocabulary, create, choose, RequireChoosingExistingAuthority
 choice-consider-heading-use = Do the forms and the linking of headings leave out an authority whose record says another use?
 choice-consider-heading-use-search = authority, authorities, heading, use, name, subject, series, appropriate, suggest, link, ConsiderHeadingUse
@@ -3860,7 +3860,7 @@ choice-related-terms-in-search = Does a search also find a title by the broader,
 choice-related-terms-in-search-search = search, find, see also, broader, narrower, related, thesaurus, subject, authority, index, IncludeSeeAlsoFromInSearches
 choice-content-warning-field = In which MARC field do your files keep content warnings, besides 520 with first indicator 4?
 choice-content-warning-field-search = content warning, trigger, sensitive, advice, violence, note, import, MARC, 520, 584, 590, ContentWarningField
-choice-field-help-address = Which page explains a field of the cataloguing forms? Empty opens the page of the BIBFRAME ontology.
+choice-field-help-address = Which page explains a field of the forms of the catalog? Empty opens the page of the BIBFRAME ontology.
 choice-field-help-address-search = help, field, form, documentation, manual, address, link, ontology, BIBFRAME, F1, MarcFieldDocURL
 choice-unique-inventory-number = Does each inventory number belong to one Item only?
 choice-unique-inventory-number-search = inventory number, accession, Item, unique, repeated, duplicate, UniqueItemFields
@@ -4549,11 +4549,11 @@ choice-category-change-by-age-search = age, category, birthday, grown, automatic
 choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
 choice-show-patron-first-name-search = name, first name, preferred name, chosen name, search, ShowPatronFirstnameIfDifferentThanPreferredname
 choice-tell-waiting-holds-at-checkin = Does a return tell the desk that the patron has holds waiting to be picked up at that branch? The patron's name is not shown.
-choice-tell-waiting-holds-at-checkin-search = return, check-in, hold, waiting, pickup, shelf, tell, warn, WaitingNotifyAtCheckin
+choice-tell-waiting-holds-at-checkin-search = return, bring back, hold, waiting, pickup, shelf, tell, warn, WaitingNotifyAtCheckin
 choice-tell-debt-at-checkin = Does a return tell the desk how much the patron owes in all, and not only the fine of that return? The patron's name is not shown.
-choice-tell-debt-at-checkin-search = return, check-in, debt, fine, owes, balance, account, tell, warn, FineNotifyAtCheckin
+choice-tell-debt-at-checkin-search = return, bring back, debt, fine, owes, balance, account, tell, warn, FineNotifyAtCheckin
 choice-confirm-parts = Does the desk confirm that every part of an item is there, when it goes out and when it comes back?
-choice-confirm-parts-search = part, parts, piece, disc, booklet, box, game, kit, accompanying, material, check, confirm, checkout, check-in, return, CircConfirmItemParts
+choice-confirm-parts-search = part, parts, piece, disc, booklet, box, game, kit, accompanying, material, check, confirm, checkout, return, CircConfirmItemParts
 choice-copy-to-guarantors = Do the e-mail notices of a patron also go to their guarantors who are patrons? They read there what the patron borrowed. For a patron without an e-mail address, the notice goes to the guarantors alone.
 choice-copy-to-guarantors-search = guarantor, dependent, child, parent, guardian, copy, e-mail, notices, messages, RedirectGuaranteeEmail
 choice-notice-email = Which of a patron's two e-mail addresses do the notices go to?
@@ -8152,7 +8152,7 @@ checkin-next-hold-shelf = Put it on the hold shelf.
 checkin-next-unknown-barcode = Read it again. If the code is right, the item is not in the catalog yet.
 checkin-next-withdrawn = Keep it at the desk; if it goes back to the collection, change its status first.
 checkin-next-parts-to-check = Look for every part. If they are all there, press the button; if one is missing, talk to the patron before returning it.
-checkin-next-parts-elsewhere = Next: look for every part and return it on the Check-in page, which has the button that confirms them.
+checkin-next-parts-elsewhere = Next: look for every part and return it on the Return page, which has the button that confirms them.
 checkin-parts-checked = Every part is here: return it
 checkin-next-return-at = Return it at { $branch }.
 circulation-busy = The system is busy. Try again.
@@ -15052,7 +15052,7 @@ assistant-edit-saved = The record was changed.
 assistant-edit-undo = Undo this change…
 assistant-edit-changed = The record or the subject changed after this was shown, so nothing was changed. Ask again to have it as it is now.
 assistant-edit-refused = The catalog did not accept this change, and nothing was changed. Open the record and change it in its form, which shows what each field needs.
-assistant-edit-new-heading = This would create an authority, and the library has cataloguers choose one the catalog already has. Choose an authority of the catalog, or ask someone who changes the catalog’s policy choices to create it.
+assistant-edit-new-heading = This would create an authority, and the library lets whoever catalogs only choose one the catalog already has. Choose an authority of the catalog, or ask someone who changes the catalog’s policy choices to create it.
 assistant-edit-busy = The system is busy, and nothing was changed. Ask again in a moment.
 assistant-edit-unsure = The change did not end as expected. Open the record to see whether it was changed before trying again.
 assistant-name-title = Correction of a name:
@@ -18755,7 +18755,7 @@ order-line-error-fund-not-yours = You may not order from this fund.
 order-line-error-fund-closed = This fund's budget is not active or is locked, so it takes no new orders.
 order-line-error-unknown-currency = This currency is not offered. Choose another.
 order-line-error-record-refused = The catalog refused this record. Check its fields and try again.
-order-line-error-author-not-in-catalog = This author is not an authority of the catalog, and the library has cataloguers choose one it already has. Write the name as the catalog has it, leave it empty, or ask someone who changes the catalog’s policy choices to create the authority.
+order-line-error-author-not-in-catalog = This author is not an authority of the catalog, and the library lets whoever catalogs only choose one it already has. Write the name as the catalog has it, leave it empty, or ask someone who changes the catalog’s policy choices to create the authority.
 order-line-error-unknown-suggestion = This suggestion no longer exists.
 order-line-error-suggestion-not-accepted = This suggestion is no longer accepted, so no line is ordered for it.
 order-line-error-unknown-subscription = This subscription no longer exists.
