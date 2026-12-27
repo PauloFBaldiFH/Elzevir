@@ -449,6 +449,7 @@ async function costs(name, page, base, { enter, said }) {
   await page.goto(`${base}${request}`);
   await page.getByRole("link", { name: "Charge the patron for this request" }).focus();
   await enter((url) => url.pathname.endsWith("/conta/debito"));
+  await page.locator('[name="amount"]:focus').waitFor();
   await page.keyboard.press("Enter");
   await page.getByRole("status").filter({ hasText: "12.50" }).first().waitFor();
   await page.goto(`${base}${request}`);
