@@ -17,13 +17,13 @@
   </div>{% endif %}
   <form method="post" action="{{ url }}/nova" data-warn-unsaved{% if warns %}="typed"{% endif %}>
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% if !found.is_empty() %}<input type="hidden" name="confirmar" value="1">{% endif %}
+    {% if !found.is_empty() || confirmed %}<input type="hidden" name="confirmar" value="1">{% endif %}
     <div class="suggestion-fields">
       <fieldset><legend>{{ t.get("ill-kind") }}</legend>
         <label><input type="radio" name="tipo" value="livro"{% if !typed.copy %} checked{% endif %}> {{ t.get("ill-kind-loan") }}</label>
         <label><input type="radio" name="tipo" value="copia"{% if typed.copy %} checked{% endif %}> {{ t.get("ill-kind-copy") }}</label>
       </fieldset>
-      <label class="suggestion-field suggestion-title"><span>{{ t.get("ill-work-title") }} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr></span><input type="text" name="titulo" value="{{ typed.title }}" maxlength="500" required{% if found.is_empty() %} autofocus{% endif %}></label>
+      <label class="suggestion-field suggestion-title"><span>{{ t.get("ill-work-title") }} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr></span><input type="text" name="titulo" value="{{ typed.title }}" maxlength="500" required{% if found.is_empty() && terms.is_none() %} autofocus{% endif %}></label>
       <label class="suggestion-field"><span>{{ t.get("ill-author") }}</span><input type="text" name="autor" value="{{ typed.author }}" maxlength="200"></label>
       <label class="suggestion-field"><span>{{ t.get("ill-publisher") }}</span><input type="text" name="editora" value="{{ typed.publisher }}" maxlength="200"></label>
       <label class="suggestion-field"><span>{{ t.get("ill-year") }}</span><input type="text" name="ano" value="{{ typed.year }}" maxlength="50"></label>
@@ -39,6 +39,7 @@
       <label class="suggestion-field"><span>{{ t.get("opac-ill-needed-by") }}</span><input type="date" name="ate" value="{{ typed.needed_by }}"></label>
       <label class="suggestion-field suggestion-note"><span>{{ t.get("opac-ill-note") }}</span><textarea name="nota" rows="3" maxlength="1000">{{ typed.note }}</textarea></label>
     </div>
+    {% include "ill_terms.html" %}
     <div class="suggestion-actions">
       <button type="submit">{% if found.is_empty() %}{{ t.get("opac-ill-send") }}{% else %}{{ t.get("opac-ill-send-anyway") }}{% endif %}</button>
       <a href="{{ url }}">{{ t.get("opac-suggestion-cancel") }}</a>

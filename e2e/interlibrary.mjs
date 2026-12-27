@@ -408,6 +408,54 @@ async function byMail(name, page, base, { enter, said }, taken) {
   assert.match(taken[0], /Subject: Can you lend it\?/);
 }
 
+// The library writes its terms, a request accepts them, and what it costs is charged.
+async function costs(name, page, base, { enter, said }) {
+  await page.goto(`${base}/equipe/admin/escolhas`);
+  const choice = page.locator("form").filter({ hasText: "asks another library for a copy accept first" });
+  await choice.locator("textarea").focus();
+  await page.keyboard.type("The copy is for study alone.");
+  await choice.getByRole("button", { name: "Save" }).focus();
+  await Promise.all([page.waitForResponse((one) => one.status() === 303), page.keyboard.press("Enter")]);
+
+  await page.goto(`${base}${REQUESTS}/nova`);
+  assert.equal((await focused(page)).name, "cartao", `${name}: the form starts at the card`);
+  await page.keyboard.type("000123");
+  await page.getByLabel("Copy of an article or chapter").focus();
+  await page.keyboard.press("Space");
+  await page.locator('[name="titulo"]').focus();
+  await page.keyboard.type("An Article to Pay");
+  await page.keyboard.press("Enter");
+  await page.getByRole("alert").filter({ hasText: "asks for its terms to be accepted" }).waitFor();
+  assert.equal((await focused(page)).text, "The copy is for study alone.", `${name}: the terms are read first`);
+  await page.keyboard.press("Tab");
+  assert.equal((await focused(page)).name, "resposta", `${name}: then the box that accepts them`);
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Save" }).first().focus();
+  await enter((url) => /\/\d+$/.test(url.pathname));
+  await said("Request saved.");
+  const request = new URL(page.url()).pathname;
+  await page.getByText("Terms accepted on").waitFor();
+
+  await page.getByLabel("What the partner charges us").focus();
+  await page.keyboard.type("12.50");
+  await page.keyboard.press("Enter");
+  await said("Amounts saved.");
+  assert.equal((await focused(page)).text, "An Article to Pay", `${name}: after the amounts`);
+  await page.getByRole("link", { name: "Charge the patron for this request" }).focus();
+  await enter((url) => url.pathname.endsWith("/conta/debito"));
+  assert.equal((await focused(page)).name, "amount", `${name}: the charge starts at the amount`);
+  assert.equal(await page.locator('[name="amount"]').inputValue(), "12.50");
+  await phone(name, page, base, [request, new URL(page.url()).pathname + new URL(page.url()).search]);
+  await page.goto(`${base}${request}`);
+  await page.getByRole("link", { name: "Charge the patron for this request" }).focus();
+  await enter((url) => url.pathname.endsWith("/conta/debito"));
+  await page.locator('[name="amount"]:focus').waitFor();
+  await page.keyboard.press("Enter");
+  await page.getByRole("status").filter({ hasText: "12.50" }).first().waitFor();
+  await page.goto(`${base}${request}`);
+  await page.getByText("charged to the patron: 12.50, still owed: 12.50").waitFor();
+}
+
 // The forms and the lists fit a phone.
 async function phone(name, page, base, paths) {
   const wide = page.viewportSize();
@@ -438,6 +486,7 @@ async function walk(name, browser, base, taken) {
   await sendings(name, page, base, { said });
   await portal(name, browser, base);
   await byMail(name, page, base, { enter, said }, taken);
+  await costs(name, page, base, { enter, said });
   await page.goto(base + REQUESTS);
   await page.getByText("Asked for by the patron on the catalog.").first().waitFor();
   await phone(name, page, base, [PARTNERS, `${PARTNERS}/1`, REQUESTS, `${REQUESTS}/nova`, `${REQUESTS}/1`]);

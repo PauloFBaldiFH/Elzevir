@@ -1646,6 +1646,18 @@
     `opac.portal.news_of_any_branch` (Koha: `OpacNewsLibrarySelect`, no) to
     the same table, empty at first, as in item 134. Their effect is in items
     10 and 13 of that document.
+133. **The terms of a request to another library, in the group "Books from other
+    libraries"** (evolution roadmap item `W6-03`, eighth part), shown while the
+    module `interlibrary_loan` is on. Migration 466 adds four texts to
+    `opac_account_settings`, empty at first, which ask nothing:
+    `opac.interlibrary.loan_terms` and `opac.interlibrary.copy_terms`, of the
+    format `paragraph`, and `opac.interlibrary.loan_terms_answers` and
+    `opac.interlibrary.copy_terms_answers`, of the format `lines`: up to 20
+    answers of 200 characters, one in each line, none of them twice. None names
+    a Koha origin yet, for Koha writes the terms of every kind in one YAML
+    preference (`ILLModuleDisclaimerByType`), which the ninth part brings. They
+    have no key in the file. Their effect is in [interlibrary
+    loan](../circulation/interlibrary-loan.md), items 75 to 77.
 
 ## 2. Koha origins
 

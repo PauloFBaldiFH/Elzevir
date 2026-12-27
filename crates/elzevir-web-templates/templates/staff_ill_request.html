@@ -54,9 +54,22 @@
   <label>{{ day.label }} <input type="date" name="devolver" value="{{ day.day }}"{% if day.required %} required{% endif %}></label>
   <div class="form-actions"><button type="submit" name="acao" value="prazo" class="quiet">{{ t.get("ill-day-save") }}</button></div>
 </form></section>{% endif %}
+{% if let Some(cost) = cost %}<section aria-labelledby="ill-cost"><h2 id="ill-cost">{{ t.get("ill-cost") }}</h2>
+{% if handles %}<form method="post" action="{{ url }}" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ cost.cost_label }} <input type="text" name="custo" value="{{ cost.cost }}" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="ill-cost-hint"></label>
+  <label>{{ cost.paid_label }} <input type="text" name="pago" value="{{ cost.paid }}" inputmode="decimal" maxlength="12" autocomplete="off" aria-describedby="ill-cost-hint"></label>
+  <p class="muted" id="ill-cost-hint">{{ t.get("ill-cost-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="custo" class="quiet">{{ t.get("ill-cost-save") }}</button></div>
+</form>{% else %}<dl class="account-facts">{% if !cost.cost.is_empty() %}<dt>{{ cost.cost_label }}</dt><dd>{{ cost.cost }}</dd>{% endif %}{% if !cost.paid.is_empty() %}<dt>{{ cost.paid_label }}</dt><dd>{{ cost.paid }}</dd>{% endif %}</dl>{% endif %}
+{% for charge in cost.charges %}<p>{{ charge }}</p>
+{% endfor %}{% if let Some(charge) = &cost.charge %}<p><a href="{{ charge }}">{{ t.get("ill-charge-patron") }}</a></p>{% endif %}
+</section>{% endif %}
 <section aria-labelledby="ill-facts"><h2 id="ill-facts">{{ t.get("ill-facts") }}</h2>
 <dl class="account-facts">{% for fact in facts %}<dt>{{ fact.label }}</dt><dd>{% if let Some(href) = fact.href %}<a href="{{ href }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd>{% endfor %}</dl>
 {% if !patron_note.is_empty() %}<h3>{{ t.get("ill-patron-note") }}</h3><p class="ill-text">{{ patron_note }}</p>{% endif %}
+{% if let Some((said, text)) = terms %}<h3>{{ t.get("ill-terms") }}</h3><p>{{ said }}</p><details><summary>{{ t.get("ill-terms-read") }}</summary><p class="ill-text">{{ text }}</p></details>{% endif %}
 {% if !note.is_empty() %}<h3>{{ t.get("ill-note") }}</h3><p class="ill-text">{{ note }}</p>{% endif %}
 </section>
 {% if !asks.is_empty() %}<section aria-labelledby="ill-asks"><h2 id="ill-asks">{{ t.get("ill-asks") }}</h2>

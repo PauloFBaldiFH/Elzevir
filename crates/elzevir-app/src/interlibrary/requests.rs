@@ -2,10 +2,11 @@
 //! Requests of books and copies between libraries
 //! (docs/specs/circulation/interlibrary-loan.md, section 3).
 
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState, Step};
 use elzevir_domain::interlibrary_limits::{AskBar, LimitReached};
 use elzevir_domain::interlibrary_notices::Reach;
+use elzevir_domain::interlibrary_terms::{Accepted, Terms};
 use elzevir_domain::notice_text::NoticeTextError;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -362,6 +363,9 @@ pub enum RequestCommand {
         /// Whether whoever writes it goes past the limit of the patron or branch (item 56).
         #[serde(default)]
         past_limit: bool,
+        /// The terms the patron accepted, when the library has them (item 77).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        terms: Option<Accepted>,
     },
     /// Changes what was described.
     Change {
@@ -417,6 +421,17 @@ pub enum RequestCommand {
         /// The day; `None` when it says none.
         day: Option<Date>,
     },
+    /// What it costs, and what was paid (item 80).
+    Price {
+        /// Which request.
+        request: RequestId,
+        /// The version the person read.
+        row_version: i64,
+        /// What the partner charges us, or we charge it.
+        cost: Option<Money>,
+        /// What was paid of it.
+        paid: Option<Money>,
+    },
     /// Adds a comment.
     Comment {
         /// On which request.
@@ -448,6 +463,7 @@ impl RequestCommand {
             Self::Send { .. } => "interlibrary.send_ours",
             Self::Lose { .. } => "interlibrary.lose_ours",
             Self::WantBack { .. } => "interlibrary.partner_wants_back",
+            Self::Price { .. } => "interlibrary.price_request",
             Self::Comment { .. } => "interlibrary.comment_request",
             Self::Tell { .. } => "interlibrary.tell_patron",
         }
@@ -492,6 +508,12 @@ pub enum RequestRefusal {
     /// There is no room under a limit (item 51).
     #[error("no room under the limit {0:?}")]
     OverLimit(LimitReached),
+    /// The library has terms, and they were not accepted as they are now (item 77).
+    #[error("the terms were not accepted")]
+    TermsToAccept(Terms),
+    /// An amount is less than nothing.
+    #[error("an amount is less than nothing")]
+    BadAmount,
     /// The patron who asked is no longer there: only giving it up is left (item 28).
     #[error("the patron who asked is no longer there")]
     NoPatron,
@@ -842,6 +864,28 @@ pub struct CommentMade {
     pub told: bool,
 }
 
+/// The terms somebody accepted for a request (item 78).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TermsKept {
+    /// The day.
+    pub on: Date,
+    /// What they said, as it was that day.
+    pub text: String,
+    /// The answer chosen; empty when there was none to choose.
+    pub answer: String,
+}
+
+/// A manual charge of the patron about a request (item 81).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChargeMade {
+    /// The day.
+    pub on: Date,
+    /// How much.
+    pub amount: Money,
+    /// What is left of it to pay.
+    pub owed: Money,
+}
+
 /// A request with everything its page shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
@@ -865,6 +909,14 @@ pub struct Request {
     pub asks: Vec<AskMade>,
     /// The comments, the first one first.
     pub comments: Vec<CommentMade>,
+    /// The terms that were accepted for it.
+    pub terms: Option<TermsKept>,
+    /// What the partner charges us, or we charge it.
+    pub cost: Option<Money>,
+    /// What was paid of it.
+    pub paid: Option<Money>,
+    /// What was charged to the patron for it, for who sees them.
+    pub charges: Vec<ChargeMade>,
     /// Whether the patron who asked can be told; `None` when no patron is there.
     pub reach: Option<Reach>,
     /// The version, for a change.

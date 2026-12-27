@@ -205,6 +205,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         CirculationCommand::Pay(payment) => one(payment.patron),
         CirculationCommand::VoidCredit(void) => one(void.patron),
         CirculationCommand::PostManual(entry) => one(entry.patron),
+        CirculationCommand::ChargeRequest(charge) => one(charge.entry.patron),
         CirculationCommand::ReduceCharge(request) => one(request.patron),
         CirculationCommand::UseCredits(request) => one(request.patron),
         CirculationCommand::ReturnClaim(command) => one(command.about().0),

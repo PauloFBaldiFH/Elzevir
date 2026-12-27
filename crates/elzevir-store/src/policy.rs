@@ -165,7 +165,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     (SELECT count(*) > 1
                             OR coalesce(max(coalesce(address, phone, email, url)), '') <> ''
                        FROM branches
-                      WHERE id NOT IN (SELECT branch_id FROM branches_not_public))
+                      WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
+                    loan_terms, loan_terms_answers, copy_terms, copy_terms_answers
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -198,6 +199,10 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     over_limit_waits: flag(row, 43)?,
                     request_mails: text(row, 46)?.as_deref().map(RequestMails::from_text),
                     request_mail_address: text(row, 47)?,
+                    loan_terms: text(row, 53)?,
+                    loan_terms_answers: text(row, 54)?,
+                    copy_terms: text(row, 55)?,
+                    copy_terms_answers: text(row, 56)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,

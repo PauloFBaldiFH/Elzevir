@@ -8,6 +8,7 @@ use crate::accounts::{
     ManualEntry, PaidRenewal, PaymentRequest, ReduceCharge, UseCredits, VoidRequest,
 };
 use crate::circulation_rules::CirculationOutput;
+use crate::interlibrary::requests::RequestId;
 
 /// The Items whose loss was settled, which may have changed with it.
 fn settled(items: Option<&Vec<ItemId>>) -> impl Iterator<Item = i64> + '_ {
@@ -43,7 +44,11 @@ pub(super) fn voided(void: &VoidRequest, output: &CirculationOutput) -> Touched 
         .or(Untouched::Run)
 }
 
-pub(super) fn posted(entry: &ManualEntry, output: &CirculationOutput) -> Touched {
+/// The account, and the request to another library a charge is about.
+pub(super) fn posted(
+    (entry, request): (&ManualEntry, Option<RequestId>),
+    output: &CirculationOutput,
+) -> Touched {
     let posted = as_variant!(output, CirculationOutput::ManualPosted);
     // The credits the library used by itself touch the lines they paid and paid with.
     let used = posted.and_then(|posted| posted.credits.as_ref());
@@ -52,6 +57,7 @@ pub(super) fn posted(entry: &ManualEntry, output: &CirculationOutput) -> Touched
         .unwrap_or_default();
     let touches = Touches::default()
         .id(E::Patron, entry.patron.0)
+        .maybe(E::InterlibraryRequest, request.map(|request| request.0))
         .maybe(E::AccountLine, posted.map(|posted| posted.line.0))
         .ids(E::AccountLine, paid)
         .ids(E::Item, settled(used.map(|used| &used.items)))

@@ -5,21 +5,23 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::accounts::{ManualEntry, SendId};
+use elzevir_app::accounts::{ManualEntry, RequestCharge, SendId};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
+use elzevir_app::interlibrary::requests::RequestId;
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_domain::account::ManualKind;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{EntryTyped, Notice, PatronSection, StaffManualEntry};
+use elzevir_web_templates::{EntryAbout, EntryTyped, Notice, PatronSection, StaffManualEntry};
 use serde::Deserialize;
 
 use crate::circulation::{Opened, Outcome, desk_at, desks, money, now, ok, open, refused};
+use crate::interlibrary::charge_about;
 use crate::patron_account::{circulate, typed_amount};
 use crate::patrons::{failed, full_name};
 use crate::security::tokens_match;
@@ -38,13 +40,21 @@ fn charging(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Respons
     }
 }
 
+/// The request to another library a charge is about
+/// (docs/specs/circulation/interlibrary-loan.md, item 81).
+#[derive(Deserialize)]
+pub(crate) struct About {
+    pedido: Option<i64>,
+}
+
 /// `GET /equipe/leitores/{id}/conta/debito`.
 pub(crate) async fn charge_form(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(about): Query<About>,
 ) -> Response {
-    form(&state, &headers, id, ManualKind::Charge).await
+    form(&state, &headers, (id, ManualKind::Charge), about.pedido).await
 }
 
 /// `GET /equipe/leitores/{id}/conta/credito`.
@@ -53,18 +63,29 @@ pub(crate) async fn credit_form(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> Response {
-    form(&state, &headers, id, ManualKind::Credit).await
+    form(&state, &headers, (id, ManualKind::Credit), None).await
 }
 
-async fn form(state: &AppState, headers: &HeaderMap, id: i64, kind: ManualKind) -> Response {
+async fn form(
+    state: &AppState,
+    headers: &HeaderMap,
+    (id, kind): (i64, ManualKind),
+    request: Option<i64>,
+) -> Response {
     match charging(state, headers) {
         Ok((session, patrons, _)) => {
-            let typed = EntryTyped::default();
+            let (about, typed) = match request {
+                None => (None, EntryTyped::default()),
+                Some(request) => match charge_about(state, &session, PatronId(id), request).await {
+                    Some((about, typed)) => (Some(about), typed),
+                    None => return StatusCode::NOT_FOUND.into_response(),
+                },
+            };
             page(
                 state,
                 &session,
                 patrons,
-                (PatronId(id), kind),
+                (PatronId(id), kind, about),
                 (Vec::new(), typed, None),
             )
             .await
@@ -78,7 +99,7 @@ async fn page(
     state: &AppState,
     session: &ActiveSession,
     patrons: Arc<dyn PatronDesk>,
-    (patron, kind): (PatronId, ManualKind),
+    (patron, kind, about): (PatronId, ManualKind, Option<EntryAbout>),
     (notices, typed, desk): (Vec<Notice>, EntryTyped, Option<BranchId>),
 ) -> Response {
     let actor = session.identity.id;
@@ -113,6 +134,7 @@ async fn page(
         id: patron.0,
         name: full_name(&stored.fields.surname, stored.fields.called()),
         credit: kind == ManualKind::Credit,
+        about,
         notices,
         desks,
         typed,
@@ -135,6 +157,9 @@ pub(crate) struct EntryForm {
     reason: String,
     #[serde(default)]
     barcode: String,
+    /// The request to another library it is about.
+    #[serde(default)]
+    pedido: Option<i64>,
 }
 
 /// `POST /equipe/leitores/{id}/conta/debito`.
@@ -203,7 +228,8 @@ async fn post(
                 at: now(state),
                 send,
             };
-            match posted(state, &session, &loans, entry).await {
+            let request = form.pedido.filter(|_| kind == ManualKind::Charge);
+            match posted(state, &session, &loans, (entry, request.map(RequestId))).await {
                 Ok(done) => done,
                 Err(response) => return response,
             }
@@ -222,11 +248,16 @@ async fn post(
             .await
         }
         Err(notices) => {
+            // One that is not theirs is left out: the charge goes without it.
+            let about = match form.pedido {
+                Some(request) => charge_about(state, &session, patron, request).await,
+                None => None,
+            };
             page(
                 state,
                 &session,
                 patrons,
-                (patron, kind),
+                (patron, kind, about.map(|(about, _)| about)),
                 (notices, typed, Some(desk)),
             )
             .await
@@ -240,12 +271,15 @@ async fn posted(
     state: &AppState,
     session: &ActiveSession,
     loans: &Arc<dyn LoanDesk>,
-    entry: ManualEntry,
+    (entry, request): (ManualEntry, Option<RequestId>),
 ) -> Result<Result<Outcome, Vec<Notice>>, Response> {
     let t = &state.inner.i18n;
     let (kind, amount) = (entry.kind, entry.amount);
     let mut outcome = Outcome::of(PatronSection::Account, Some(entry.desk));
-    let command = CirculationCommand::PostManual(entry);
+    let command = match request {
+        Some(_) => CirculationCommand::ChargeRequest(RequestCharge { entry, request }),
+        None => CirculationCommand::PostManual(entry),
+    };
     match circulate(loans, session.identity.id, command, t).await? {
         Ok(CirculationOutput::ManualPosted(posted)) => {
             let key = match kind {

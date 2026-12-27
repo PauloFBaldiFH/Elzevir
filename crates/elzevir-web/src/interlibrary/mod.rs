@@ -15,12 +15,15 @@ use elzevir_web_templates::{I18n, Notice};
 use crate::AppState;
 use crate::session::ActiveSession;
 
+mod costs;
 pub(crate) mod partner_mail;
 mod partners;
 pub(crate) mod portal;
 mod requests;
 mod sendings;
 mod words;
+
+pub(crate) use costs::charge_about;
 
 /// The list of partners; the others are under it.
 pub(crate) const PARTNERS: &str = "/equipe/circulacao/parceiras";

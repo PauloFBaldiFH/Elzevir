@@ -153,6 +153,8 @@ pub struct IllFormPage<'a> {
     pub branches: Vec<IllChoice>,
     /// The button that saves one more over a limit, when saving it now confirms that.
     pub confirms: Option<String>,
+    /// The terms the patron accepts.
+    pub terms: Option<IllTerms>,
     /// Whether the form holds what was typed and not saved.
     pub warns: bool,
 }
@@ -344,6 +346,8 @@ pub struct IllRequestPage<'a> {
     pub marks: Vec<String>,
     /// What the patron told the library there.
     pub patron_note: String,
+    /// When the terms were accepted and with which answer, and what they said.
+    pub terms: Option<(String, String)>,
     /// The steps that fit; none for who only sees.
     pub steps: Vec<IllStep>,
     /// The partners that can be asked.
@@ -360,6 +364,8 @@ pub struct IllRequestPage<'a> {
     pub sending: Option<IllSending>,
     /// The day the book goes back to whose it is.
     pub day: Option<IllDay>,
+    /// What it costs, and what the patron was charged.
+    pub cost: Option<IllCost>,
     /// The page where our book is read when it is back.
     pub way_back: Option<String>,
     /// The page that asks partners by e-mail, while they can be.
@@ -376,4 +382,34 @@ pub struct IllRequestPage<'a> {
     pub typed_comment: String,
     /// The comments.
     pub comments: Vec<IllComment>,
+}
+
+/// The terms of a request in its form (docs/specs/circulation/interlibrary-loan.md, item 77).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllTerms {
+    /// What they say.
+    pub text: String,
+    /// The answers one of which is chosen.
+    pub answers: Vec<String>,
+    /// What the box says when there is none to choose.
+    pub accept: String,
+    /// What was answered already, when the form comes back for another reason.
+    pub given: Option<String>,
+}
+
+/// What a request costs, on its page (the same, items 80 and 81).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllCost {
+    /// Who charges whom.
+    pub cost_label: String,
+    /// How much, as a form writes it.
+    pub cost: String,
+    /// Who paid whom.
+    pub paid_label: String,
+    /// How much, as a form writes it.
+    pub paid: String,
+    /// What the patron was charged, a line each.
+    pub charges: Vec<String>,
+    /// The form that charges the patron, for who may.
+    pub charge: Option<String>,
 }

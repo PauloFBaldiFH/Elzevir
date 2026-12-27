@@ -1770,6 +1770,9 @@ const MIGRATIONS: &[&str] = &[
     // 465: what the staff of a group of branches see and change together; the columns are
     // added by `circulation_columns::add_group_staff_columns`.
     "",
+    // 466: the terms to accept and what a request costs (circulation/interlibrary-loan.md,
+    // section 9), with columns added by `circulation_columns::add_terms_columns`.
+    include_str!("interlibrary_terms.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2199,6 +2202,9 @@ const PRINTING_CHOICES_VERSION: i64 = 461;
 
 /// The migration that adds how each partner was asked.
 const ASKS_VERSION: i64 = 463;
+
+/// The migration that adds the terms to accept and what a request costs.
+const TERMS_VERSION: i64 = 466;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2771,6 +2777,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == ASKS_VERSION {
         crate::circulation_columns::add_ask_columns(connection)?;
+    }
+    if version == TERMS_VERSION {
+        crate::circulation_columns::add_terms_columns(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

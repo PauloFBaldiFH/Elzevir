@@ -13,7 +13,7 @@
   {% if confirms.is_some() %}<input type="hidden" name="confirmar" value="1">{% endif %}
   {% if is_new %}{% if theirs %}<input type="hidden" name="de" value="parceira">
   <label>{{ t.get("ill-asking-partner") }} <select name="parceira" required autofocus><option value="">{{ t.get("ill-choose") }}</option>{% for one in partners %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
-  {% else %}<label>{{ t.get("ill-card") }} <input type="text" name="cartao" value="{{ typed.card }}" maxlength="64" required autofocus></label>{% endif %}
+  {% else %}<label>{{ t.get("ill-card") }} <input type="text" name="cartao" value="{{ typed.card }}" maxlength="64" required{% if terms.is_none() %} autofocus{% endif %}></label>{% endif %}
   <fieldset><legend>{{ t.get("ill-kind") }}</legend>
     <label><input type="radio" name="tipo" value="livro"{% if !typed.copy %} checked{% endif %}> {{ t.get("ill-kind-loan") }}</label>
     <label><input type="radio" name="tipo" value="copia"{% if typed.copy %} checked{% endif %}> {{ t.get("ill-kind-copy") }}</label>
@@ -35,6 +35,7 @@
   <p class="form-hint" id="ill-needed-by-hint">{{ t.get("ill-needed-by-hint") }}</p>
   <label>{{ t.get("ill-note") }} <textarea name="nota" rows="3" maxlength="1000" aria-describedby="ill-note-hint">{{ typed.note }}</textarea></label>
   <p class="form-hint" id="ill-note-hint">{{ t.get("ill-note-hint") }}</p>
+  {% include "ill_terms.html" %}
   <div class="form-actions"><button type="submit">{% if let Some(confirms) = confirms %}{{ confirms }}{% else %}{{ t.get("ill-save") }}{% endif %}</button></div>
 </form>{% endif %}
 </div>

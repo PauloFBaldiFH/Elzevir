@@ -1,3 +1,7 @@
+-- Undo migration 466 (the terms to accept and what a request costs): its columns go with
+-- `opac_account_settings` and `interlibrary_requests`, below.
+DROP TABLE interlibrary_charges;
+DROP TABLE interlibrary_terms;
 -- Undo migration 465 (what the staff of a group of branches see and change together).
 ALTER TABLE branch_groups DROP COLUMN items_changed;
 ALTER TABLE branch_groups DROP COLUMN patrons_seen;

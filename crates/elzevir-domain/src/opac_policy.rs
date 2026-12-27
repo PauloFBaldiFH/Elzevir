@@ -7,7 +7,9 @@ use std::net::IpAddr;
 
 use elzevir_data::policy_choice::ChoiceKey;
 
+use crate::interlibrary::RequestKind;
 use crate::interlibrary_notices::RequestMails;
+use crate::interlibrary_terms::Terms;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
 use crate::search_order::Sort;
 use crate::suggestion::{FieldUse, SuggestionLimits, SuggestionMail};
@@ -237,6 +239,14 @@ pub struct OpacRow {
     pub request_mails: Option<RequestMails>,
     /// `opac.interlibrary.request_mail_address` (Koha: `ILLDefaultStaffEmail`).
     pub request_mail_address: Option<String>,
+    /// `opac.interlibrary.loan_terms`.
+    pub loan_terms: Option<String>,
+    /// `opac.interlibrary.loan_terms_answers`.
+    pub loan_terms_answers: Option<String>,
+    /// `opac.interlibrary.copy_terms`.
+    pub copy_terms: Option<String>,
+    /// `opac.interlibrary.copy_terms_answers`.
+    pub copy_terms_answers: Option<String>,
     /// `opac.suggestions.others_suggestions` (Koha: `OPACViewOthersSuggestions`).
     pub others_suggestions: Option<bool>,
     /// `opac.suggestions.visitor_suggestions` (Koha: `AnonSuggestions`).
@@ -321,6 +331,10 @@ impl OpacRow {
         over_limit_waits: None,
         request_mails: None,
         request_mail_address: None,
+        loan_terms: None,
+        loan_terms_answers: None,
+        copy_terms: None,
+        copy_terms_answers: None,
         others_suggestions: None,
         visitor_suggestions: None,
         new_suggestion_mail: None,
@@ -396,6 +410,17 @@ impl OpacRow {
         }
     }
 
+    /// The text saved in a column, or none, which is Koha's default too.
+    fn written(&self, column: Option<&String>) -> Resolved<String> {
+        match column {
+            Some(value) => Resolved {
+                value: value.clone(),
+                source: self.source(),
+            },
+            None => Resolved::koha_default(String::new()),
+        }
+    }
+
     /// The value saved in `column`, or Koha's default of `choice`, which has no key in the
     /// file.
     const fn saved_or_koha(&self, column: Option<bool>, choice: ChoiceKey) -> Resolved<bool> {
@@ -457,6 +482,10 @@ pub struct OpacPolicy {
     over_limit_waits: Resolved<bool>,
     request_mails: Resolved<RequestMails>,
     request_mail_address: Resolved<String>,
+    loan_terms: Resolved<String>,
+    loan_terms_answers: Resolved<String>,
+    copy_terms: Resolved<String>,
+    copy_terms_answers: Resolved<String>,
     others_suggestions: Resolved<bool>,
     visitor_suggestions: Resolved<bool>,
     new_suggestion_mail: Resolved<SuggestionMail>,
@@ -567,13 +596,11 @@ impl OpacPolicy {
                 },
                 None => Resolved::koha_default(RequestMails::NONE),
             },
-            request_mail_address: match &row.request_mail_address {
-                Some(value) => Resolved {
-                    value: value.clone(),
-                    source: row.source(),
-                },
-                None => Resolved::koha_default(String::new()),
-            },
+            request_mail_address: row.written(row.request_mail_address.as_ref()),
+            loan_terms: row.written(row.loan_terms.as_ref()),
+            loan_terms_answers: row.written(row.loan_terms_answers.as_ref()),
+            copy_terms: row.written(row.copy_terms.as_ref()),
+            copy_terms_answers: row.written(row.copy_terms_answers.as_ref()),
             others_suggestions: row
                 .saved_or_koha(row.others_suggestions, ChoiceKey::OthersSuggestions),
             visitor_suggestions: row
@@ -811,6 +838,44 @@ impl OpacPolicy {
     #[must_use]
     pub const fn request_mail_address(&self) -> &Resolved<String> {
         &self.request_mail_address
+    }
+
+    /// What whoever asks for a book accepts
+    /// (docs/specs/circulation/interlibrary-loan.md, items 75 and 76); empty for nothing.
+    #[must_use]
+    pub const fn loan_terms(&self) -> &Resolved<String> {
+        &self.loan_terms
+    }
+
+    /// The answers to it, one in each line
+    /// (docs/specs/circulation/interlibrary-loan.md, items 75 and 76); empty for nothing.
+    #[must_use]
+    pub const fn loan_terms_answers(&self) -> &Resolved<String> {
+        &self.loan_terms_answers
+    }
+
+    /// What whoever asks for a copy accepts
+    /// (docs/specs/circulation/interlibrary-loan.md, items 75 and 76); empty for nothing.
+    #[must_use]
+    pub const fn copy_terms(&self) -> &Resolved<String> {
+        &self.copy_terms
+    }
+
+    /// The answers to it, one in each line
+    /// (docs/specs/circulation/interlibrary-loan.md, items 75 and 76); empty for nothing.
+    #[must_use]
+    pub const fn copy_terms_answers(&self) -> &Resolved<String> {
+        &self.copy_terms_answers
+    }
+
+    /// The terms a request of `kind` accepts, when the library wrote them.
+    #[must_use]
+    pub fn request_terms(&self, kind: RequestKind) -> Option<Terms> {
+        let (text, answers) = match kind {
+            RequestKind::Loan => (&self.loan_terms, &self.loan_terms_answers),
+            RequestKind::Copy => (&self.copy_terms, &self.copy_terms_answers),
+        };
+        Terms::written(&text.value, &answers.value)
     }
 
     /// Whether the OPAC lists the titles others asked the library to buy, never by whom
