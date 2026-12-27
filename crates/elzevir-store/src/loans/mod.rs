@@ -1093,6 +1093,7 @@ fn checked(
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
         item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;
+    let today = (request.at.date(), policy);
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
@@ -1108,12 +1109,8 @@ fn checked(
             ),
             held_for_another: held_for_another(answered, request.patron),
             title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
-            younger_than: younger_than(
-                connection,
-                (request.patron, item.instance),
-                (request.at.date(), policy),
-            )
-            .map_err(storage)?,
+            younger_than: younger_than(connection, (request.patron, item.instance), today)
+                .map_err(storage)?,
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
             parts: crate::catalog::item_parts(connection, ItemId(item.id))?,
             apart: kept_apart(connection, (request, actor), item.places(), policy)?,
