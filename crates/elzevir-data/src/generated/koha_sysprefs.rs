@@ -768,7 +768,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "AutomaticCheckinAutoFill",
@@ -1090,7 +1090,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "qslip",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "CircConfirmItemParts",
@@ -1468,7 +1468,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "no",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "DisplayIconsXSLT",
@@ -4107,7 +4107,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "PatronSelfModificationBorrowerUnwantedField",
@@ -4142,7 +4142,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationBorrowerMandatoryField",
@@ -5836,7 +5836,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "WebBasedSelfCheck",
