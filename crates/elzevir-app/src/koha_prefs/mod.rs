@@ -724,26 +724,10 @@ fn item_status_change(values: &Values, name: &str) -> Option<ItemStatusChange> {
     })
 }
 
-/// `[acquisitions]` (docs/specs/acquisitions/budgets.md, item 19, and orders.md, item 3):
-/// only what differs from the defaults, with tax, no rounding and Items made on ordering
-/// on both sides.
+/// `[acquisitions]` (docs/specs/acquisitions/receiving.md, items 16 and 20): only what differs
+/// from the defaults. The other settings of Koha are choices of the library.
 fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
     let mut settings = Vec::new();
-    if values.get("CalculateFundValuesIncludingTax").trim() == "0" {
-        values.place("CalculateFundValuesIncludingTax");
-        settings.push(("fund_values_include_tax", Setting::Boolean(false)));
-    }
-    if values.get("OrderPriceRounding").trim() == "nearest_cent" {
-        values.place("OrderPriceRounding");
-        settings.push(("price_rounding", Setting::Text("nearest_cent".to_owned())));
-    }
-    // Koha: `AcqCreateItem` (orders.md, item 3); `ordering` is the default on both sides.
-    let create_items = values.get("AcqCreateItem").trim();
-    if matches!(create_items, "receiving" | "cataloguing") {
-        let create_items = create_items.to_owned();
-        values.place("AcqCreateItem");
-        settings.push(("create_items", Setting::Text(create_items)));
-    }
     // The Items' status on receiving and on undoing a receipt (receiving.md, items 16
     // and 20); a value no setting takes stays in `[koha_legacy]`.
     let defaults = ReceiptItemStatuses::default();
@@ -773,18 +757,6 @@ fn acquisitions(values: &mut Values) -> Vec<(&'static str, Setting)> {
                     settings.push((key, Setting::Text("available".to_owned())));
                 }
             }
-        }
-    }
-    // The order e-mail (orders.md, item 8): an address that does not read as one stays in
-    // `[koha_legacy]`, as the claims' addresses do.
-    for (name, key) in [
-        ("AcquisitionsDefaultEmailAddress", "orders_from"),
-        ("AcquisitionsDefaultReplyTo", "orders_reply_to"),
-    ] {
-        let address = values.get(name).trim();
-        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
-            values.place(name);
-            settings.push((key, Setting::Text(address.to_owned())));
         }
     }
     settings
@@ -1824,6 +1796,14 @@ mod tests {
         assert!(!config.toml.contains("[search]"), "{}", config.toml);
     }
 
+    /// Whether the report says that the choice `key` did not take `name`.
+    fn refused(config: &PrefsConfig, name: &str, key: &str) -> bool {
+        config.report.lines.contains(&PreferenceLine {
+            name: name.to_owned(),
+            fate: PreferenceFate::FieldRefuses(key.to_owned()),
+        })
+    }
+
     #[test]
     fn defaults_are_left_out() {
         let config = prefs_config(&preferences(&[
@@ -1888,6 +1868,7 @@ mod tests {
 
     #[test]
     fn fields_get_their_values() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
         let config = prefs_config(&preferences(&[
             ("DefaultLongOverdueDays", "30"),
             ("DefaultLongOverdueLostValue", "2"),
@@ -1924,15 +1905,29 @@ mod tests {
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["search"]["complete_words"], false.into());
         assert_eq!(toml["serials"]["carry_notes"], false.into());
-        assert_eq!(
-            toml["acquisitions"],
-            table(
-                "fund_values_include_tax = false\nprice_rounding = \"nearest_cent\"\n\
-                 create_items = \"receiving\"\norders_from = \"compras@example.org\"\n\
-                 orders_reply_to = \"aquisicao@example.org\""
-            )
-            .into()
-        );
+        assert!(!toml.contains_key("acquisitions"), "{toml:?}");
+        for saved in [
+            (
+                ChoiceKey::CreateItems,
+                ChoiceValue::Option(OptionName("receiving")),
+            ),
+            (ChoiceKey::FundValuesIncludeTax, ChoiceValue::Boolean(false)),
+            (
+                ChoiceKey::PriceRounding,
+                ChoiceValue::Option(OptionName("nearest_cent")),
+            ),
+            (
+                ChoiceKey::OrdersFrom,
+                ChoiceValue::Text("compras@example.org".to_owned()),
+            ),
+            (
+                ChoiceKey::OrdersReplyTo,
+                ChoiceValue::Text("aquisicao@example.org".to_owned()),
+            ),
+        ] {
+            let saved = (Choice(saved.0), saved.1);
+            assert!(config.report.policy_choices.contains(&saved), "{saved:?}");
+        }
         assert_eq!(toml["serials"]["previous_issue_loanable"], true.into());
         assert_eq!(toml["serials"]["renewal_adds_suggestion"], true.into());
         assert_eq!(toml["serials"]["routing_lists"], false.into());
@@ -1959,7 +1954,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 26);
+        assert_eq!(config.report.placed.len(), 21);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -2609,10 +2604,11 @@ mod tests {
         )]));
         let toml = table(&orders.toml);
         assert!(!toml.contains_key("acquisitions"));
-        assert_eq!(
-            toml["koha_legacy"]["AcquisitionsDefaultReplyTo"],
-            "not an address".into()
-        );
+        assert!(refused(
+            &orders,
+            "AcquisitionsDefaultReplyTo",
+            "technical.acquisitions.orders_reply_to"
+        ));
     }
 
     #[test]

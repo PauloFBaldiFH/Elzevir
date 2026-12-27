@@ -1564,6 +1564,28 @@
     no) and `opac.interlibrary.over_limit_waits` (yes, as Koha always does; no
     Koha origin). They have no key in the file. Their effect is in [interlibrary
     loan](../circulation/interlibrary-loan.md), item 52.
+129. **The group "Acquisitions", first of the domain `technical`** (evolution
+    roadmap item `W4-18`, group 4, fourth part). Migration 456 creates
+    `technical_settings`, one row for the institution's technical services, empty
+    at first. `technical.acquisitions.create_items` (Koha: `AcqCreateItem`) has a
+    preview that counts the open baskets it reaches.
+    `technical.acquisitions.fund_values_include_tax` (Koha:
+    `CalculateFundValuesIncludingTax`) and
+    `technical.acquisitions.price_rounding` (Koha: `OrderPriceRounding`) change
+    what the funds show and nothing stored; they count as money, so a change
+    needs the permission of the money policy and a reason, and their preview
+    counts the funds in use. `technical.acquisitions.orders_from` (Koha:
+    `AcquisitionsDefaultEmailAddress`) and
+    `technical.acquisitions.orders_reply_to` (Koha: `AcquisitionsDefaultReplyTo`)
+    are texts of the format `email`, which from here on also takes a name before
+    the address, as in `Purchases <purchases@library.example>`, without what a
+    message would need quotes for. All have their key in `[acquisitions]`,
+    which holds until the library saves its own; an empty address saved is the
+    library's own, whatever the file says. The numbers of
+    `received_item_status` and `undone_receipt_item_status` and the fields of
+    `[acquisitions.marc_order]` stay in the file. Their effect is in
+    [orders](../acquisitions/orders.md), items 3 and 8, and
+    [budgets](../acquisitions/budgets.md), item 19.
 
 ## 2. Koha origins
 

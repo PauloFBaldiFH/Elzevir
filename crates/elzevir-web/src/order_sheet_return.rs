@@ -94,7 +94,7 @@ impl Context {
     fn items_now(&self, state: &AppState) -> bool {
         made_on_ordering(
             self.basket.basket.items_made,
-            state.inner.config.items_made,
+            state.technical().create_items().value,
             self.basket.basket.standing,
         )
     }
@@ -860,7 +860,7 @@ fn order(
         terms: terms.clone(),
         fund_check: choices.fund_check,
         items: OrderItems::Checked {
-            library: state.inner.config.items_made,
+            library: state.technical().create_items().value,
             copies,
         },
     })

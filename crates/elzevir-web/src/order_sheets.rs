@@ -164,7 +164,7 @@ impl Facts {
                 .map(|stored| (stored.id, stored))
                 .collect(),
             group,
-            rounding: state.inner.config.fund_values.rounding,
+            rounding: state.technical().price_rounding().value,
         })
     }
 

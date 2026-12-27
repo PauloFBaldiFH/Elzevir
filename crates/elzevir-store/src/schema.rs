@@ -1742,6 +1742,8 @@ const MIGRATIONS: &[&str] = &[
     // 455: what patrons ask of other libraries on the OPAC (circulation/interlibrary-loan.md,
     // section 6): columns added by `circulation_columns::add_portal_request_columns`.
     "",
+    // 456: the library's choices about the technical services (policy-choices.md, item 129).
+    include_str!("technical_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

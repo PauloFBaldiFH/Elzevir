@@ -377,7 +377,7 @@ async fn page(
         staff: &stored.active_staff,
     };
     let refusal = shown.notices.iter().any(|notice| notice.refused);
-    let values = state.inner.config.fund_values;
+    let values = state.technical().fund_values();
     let mut response = render(&StaffBudgetFunds {
         t,
         csrf: &session.csrf,

@@ -146,7 +146,10 @@ async fn read_both(
         .ok_or_else(not_found)?;
     // A subscription's issues make its Items, never its receipt (item 17).
     let makes_items = if stored.subscription.is_none()
-        && awaiting.items_made.unwrap_or(state.inner.config.items_made) == ItemsMade::Receiving
+        && awaiting
+            .items_made
+            .unwrap_or(state.technical().create_items().value)
+            == ItemsMade::Receiving
     {
         let catalog = Arc::clone(&state.inner.opac.catalog);
         let codes = blocking(move || catalog.codes()).await?;
@@ -568,9 +571,9 @@ pub(crate) async fn receive(
     };
     let t = &state.inner.i18n;
     let rules = Rules {
-        rounding: state.inner.config.fund_values.rounding,
+        rounding: state.technical().price_rounding().value,
         item_status: state.inner.config.receipt_item_statuses.received,
-        items_made: state.inner.config.items_made,
+        items_made: state.technical().create_items().value,
         now: crate::circulation::now(&state),
     };
     let typed = match receipt(t, &read, &posted, &rules) {

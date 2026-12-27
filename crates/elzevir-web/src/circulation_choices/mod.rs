@@ -317,6 +317,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let numbers = [("holds", holds), ("elsewhere", elsewhere)];
             return t.get_numbers("choice-preview-holds-elsewhere", &numbers);
         }
+        Impact::BasketsWithoutMoment { baskets } => {
+            return t.get_numbers("choice-preview-baskets", &[("baskets", baskets)]);
+        }
+        Impact::FundsInUse { funds } => {
+            return t.get_numbers("choice-preview-funds", &[("funds", funds)]);
+        }
         Impact::WaitingSuggestions { suggestions } => {
             return t.get_numbers(
                 "choice-preview-waiting-suggestions",
@@ -534,6 +540,11 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OthersSuggestions => rows.opac.others_suggestions.is_some(),
         ChoiceKey::VisitorSuggestions => rows.opac.visitor_suggestions.is_some(),
         ChoiceKey::NewSuggestionMail => rows.opac.new_suggestion_mail.is_some(),
+        ChoiceKey::CreateItems => rows.technical.create_items.is_some(),
+        ChoiceKey::FundValuesIncludeTax => rows.technical.fund_values_include_tax.is_some(),
+        ChoiceKey::PriceRounding => rows.technical.price_rounding.is_some(),
+        ChoiceKey::OrdersFrom => rows.technical.orders_from.is_some(),
+        ChoiceKey::OrdersReplyTo => rows.technical.orders_reply_to.is_some(),
         ChoiceKey::PurchaseSuggestions => rows.opac.purchase_suggestions.is_some(),
         ChoiceKey::MaxOpenSuggestions => rows.opac.max_open_suggestions.is_some(),
         ChoiceKey::MaxTotalSuggestions => rows.opac.max_total_suggestions.is_some(),
@@ -903,6 +914,14 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
             let alone = chosen(policy.opac.max_total_suggestions().value)
                 != chosen(policy.opac.suggestion_period_days().value);
             return alone.then(|| state.inner.i18n.get("choice-missing-suggestion-period"));
+        }
+        ChoiceKey::OrdersFrom | ChoiceKey::OrdersReplyTo => {
+            let chosen = !policy.technical.orders_from().value.is_empty()
+                && choice == ChoiceKey::OrdersFrom
+                || !policy.technical.orders_reply_to().value.is_empty()
+                    && choice == ChoiceKey::OrdersReplyTo;
+            return (chosen && !config.notices_by_email)
+                .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }
         ChoiceKey::NewSuggestionMail => {
             let on = policy.opac.new_suggestion_mail().value != SuggestionMail::Nobody;

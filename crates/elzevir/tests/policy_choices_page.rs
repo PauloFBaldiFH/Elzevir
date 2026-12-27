@@ -163,6 +163,11 @@ fn library(data: &Path) {
             "admin",
             [Permission::CirculationPolicy, Permission::MoneyPolicy].as_slice(),
         ),
+        // The choices of the technical services, two of them about money.
+        (
+            "technical",
+            &[Permission::CatalogPolicy, Permission::MoneyPolicy],
+        ),
         ("editor", &[Permission::NewsAndPages]),
         // One part of the administration permission each (staff-profiles.md, item 43d).
         ("policy", &[Permission::CirculationPolicy]),
@@ -923,6 +928,89 @@ fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
     assert_says(
         &get("/equipe/admin/escolhas/historico"),
         &["Only the renewal of the overdue loan itself Reason: board decision"],
+    );
+    drop(server);
+}
+
+/// The group "Acquisitions": the file's value shows its source, a preview counts what the
+/// change reaches, what changes the sums of the funds needs its reason, an address that is
+/// not one is refused, and an empty address saved is the library's own
+/// (policy-choices.md, item 129).
+#[test]
+fn the_acquisitions_group_starts_from_the_file_and_is_changed_on_the_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[acquisitions]\ncreate_items = \"receiving\"\norders_from = \"compras@example.org\"\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "technical");
+    let get = || request(address, "GET", PAGE, &admin, "");
+    let page = get();
+    assert_says(
+        &page,
+        &[
+            "When are the Items of an order created?",
+            "In force: On receiving, from elzevir.toml ([acquisitions] create_items)",
+            "Do funds add up prices with tax?",
+        ],
+    );
+    let token = csrf(&page);
+    let form = |choice: &str, version: &str, action: &str, value: &str, reason: &str| {
+        // The addresses are typed in their own field.
+        let (value, amount) = if choice.starts_with("orders_") {
+            ("text", value)
+        } else {
+            (value, "")
+        };
+        let choice = format!("technical.acquisitions.{choice}");
+        post(
+            address,
+            &admin,
+            PAGE,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("choice", &choice),
+                ("action", action),
+                ("value", value),
+                ("amount", amount),
+                ("reason", reason),
+            ],
+        )
+    };
+    let previewed = form("create_items", "1", "preview", "cataloguing", "");
+    assert_status(&previewed, 200);
+    assert_says(&previewed, &["No open basket leaves this to the library."]);
+    let previewed = form("price_rounding", "1", "preview", "nearest_cent", "");
+    assert_says(&previewed, &["No budget in use has funds."]);
+    assert_status(
+        &form("price_rounding", "1", "save", "nearest_cent", ""),
+        422,
+    );
+    assert_status(
+        &form(
+            "price_rounding",
+            "1",
+            "save",
+            "nearest_cent",
+            "accounting asked",
+        ),
+        303,
+    );
+    assert_status(&form("create_items", "2", "save", "cataloguing", ""), 303);
+    let refused = form("orders_from", "3", "save", "no address", "");
+    assert_status(&refused, 422);
+    assert_says(&refused, &["type one e-mail address"]);
+    assert_status(&form("orders_from", "3", "save", "", ""), 303);
+    assert_says(
+        &get(),
+        &[
+            "In force: On cataloging, saved by the library",
+            "In force: To the nearest cent, saved by the library",
+        ],
     );
     drop(server);
 }

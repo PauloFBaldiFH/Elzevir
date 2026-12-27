@@ -55,7 +55,7 @@ pub(crate) async fn view(
         None => None,
     };
     let t = &state.inner.i18n;
-    let rounding = state.inner.config.fund_values.rounding;
+    let rounding = state.technical().price_rounding().value;
     let shipping = Balance::from(stored.invoice.shipping.unwrap_or(Amount::ZERO)).millionths();
     let extra = adjustments.iter().fold(shipping, |sum, adjustment| {
         sum + i128::from(adjustment.adjustment.adjustment.amount)

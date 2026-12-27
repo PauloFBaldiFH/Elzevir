@@ -194,7 +194,7 @@ async fn page(
             Err(_) => return crate::baskets::unavailable(),
         }
     }
-    let rounding = state.inner.config.fund_values.rounding;
+    let rounding = state.technical().price_rounding().value;
     let mut view = view(t, &stored, params, (&awaiting, &received), rounding);
     view.csrf = &opened.session.csrf;
     view.notices = params.done(t, &received);
@@ -314,9 +314,9 @@ pub(crate) async fn undo(
     let command = InvoiceCommand::UndoReceipt(ReceiptUndo {
         line: LineId(line),
         line_version: form.versao,
-        library: config.items_made,
+        library: state.technical().create_items().value,
         item_status: config.receipt_item_statuses.undone,
-        rounding: config.fund_values.rounding,
+        rounding: state.technical().price_rounding().value,
     });
     let invoice = InvoiceId(id);
     match send(&opened, command).await {

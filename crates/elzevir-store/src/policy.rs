@@ -7,6 +7,8 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
+use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::BranchId;
@@ -55,6 +57,7 @@ use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
+use elzevir_domain::technical_policy::TechnicalRow;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -210,6 +213,30 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
 pub(crate) fn organization_code(connection: &Connection) -> rusqlite::Result<OrganizationCode> {
     let row = staff_row(connection)?;
     Ok(StaffPolicy::resolve(&row).organization_code().value)
+}
+
+/// The institution row of the `technical` domain, `technical_settings`; empty when a fixture
+/// rebuilt an older schema without it.
+pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<TechnicalRow> {
+    Ok(connection
+        .query_row(
+            "SELECT row_version, create_items, fund_values_include_tax, price_rounding,
+                    orders_from, orders_reply_to
+               FROM technical_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(TechnicalRow {
+                    row_version: row.get(0)?,
+                    create_items: named(row, 1, ItemsMade::from_name)?,
+                    fund_values_include_tax: flag(row, 2)?,
+                    price_rounding: named(row, 3, PriceRounding::from_name)?,
+                    orders_from: row.get(4)?,
+                    orders_reply_to: row.get(5)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(TechnicalRow::EMPTY))
 }
 
 /// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt

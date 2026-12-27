@@ -247,6 +247,11 @@
     "staff.interface.own_branch_items": false,
     "staff.interface.patron_suggestions": true,
     "staff.privacy.hide_patron_contacts": false,
-    "staff.privacy.staff_see_history": true
+    "staff.privacy.staff_see_history": true,
+    "technical.acquisitions.create_items": "ordering",
+    "technical.acquisitions.fund_values_include_tax": true,
+    "technical.acquisitions.orders_from": "",
+    "technical.acquisitions.orders_reply_to": "",
+    "technical.acquisitions.price_rounding": "exact"
   }
 }

@@ -871,23 +871,26 @@ struct Acquisitions {
 }
 
 impl Acquisitions {
-    /// The library's choices, Koha's defaults where absent.
-    fn fund_values(&self) -> elzevir_domain::acquisitions::totals::FundValues {
-        elzevir_domain::acquisitions::totals::FundValues {
-            include_tax: self.fund_values_include_tax.unwrap_or(true),
-            rounding: self.price_rounding.unwrap_or_default(),
-        }
-    }
-
-    /// The sender and the reply address of orders, or why one in `path` is not an e-mail
-    /// address.
-    fn order_addresses(&self, path: &Path) -> Result<SenderAddresses, String> {
+    /// What the file says for the choices the library may save instead
+    /// (docs/specs/operations/policy-choices.md, item 129), or why an address of the orders in
+    /// `path` is not one.
+    fn choices(
+        &self,
+        path: &Path,
+    ) -> Result<elzevir_domain::technical_policy::TechnicalFile, String> {
         sender_addresses(
             path,
             "acquisitions",
             ("orders_from", self.orders_from.as_deref()),
             ("orders_reply_to", self.orders_reply_to.as_deref()),
-        )
+        )?;
+        Ok(elzevir_domain::technical_policy::TechnicalFile {
+            create_items: self.create_items,
+            fund_values_include_tax: self.fund_values_include_tax,
+            price_rounding: self.price_rounding,
+            orders_from: self.orders_from.clone(),
+            orders_reply_to: self.orders_reply_to.clone(),
+        })
     }
 
     /// What receiving and undoing a receipt do to the Items' status, `available` and
@@ -898,12 +901,6 @@ impl Acquisitions {
             received: self.received_item_status.unwrap_or(defaults.received),
             undone: self.undone_receipt_item_status.unwrap_or(defaults.undone),
         }
-    }
-
-    /// When Items are made, on ordering where absent as Koha's default.
-    fn items_made(&self) -> elzevir_domain::acquisitions::basket::ItemsMade {
-        self.create_items
-            .unwrap_or(elzevir_domain::acquisitions::basket::ItemsMade::Ordering)
     }
 }
 
@@ -1093,12 +1090,8 @@ pub(crate) struct Loaded {
     pub(crate) issue_counts: IssueCounts,
     /// The sender and the reply address of claims to vendors.
     pub(crate) claim_addresses: SenderAddresses,
-    /// The sender and the reply address of baskets' orders to vendors.
-    pub(crate) order_addresses: SenderAddresses,
-    /// How acquisitions sum and round prices.
-    pub(crate) fund_values: elzevir_domain::acquisitions::totals::FundValues,
-    /// When the Items of a basket that names no moment are made.
-    pub(crate) items_made: elzevir_domain::acquisitions::basket::ItemsMade,
+    /// What the file says of the technical services, where the library saved nothing.
+    pub(crate) technical: elzevir_domain::technical_policy::TechnicalFile,
     /// What receiving and undoing a receipt do to the Items' status.
     pub(crate) receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
     /// What a MARC file's records give their lines and Items.
@@ -1205,6 +1198,7 @@ impl Loaded {
         crate::FileChoices {
             circulation: self.circulation,
             opac: self.opac,
+            technical: self.technical.clone(),
             time_zone: Some(self.time_zone.clone()),
         }
     }
@@ -1307,9 +1301,7 @@ pub(crate) fn from_text(
         routing: config.serials.routing(),
         issue_counts,
         claim_addresses: config.serials.claim_addresses(path)?,
-        order_addresses: config.acquisitions.order_addresses(path)?,
-        fund_values: config.acquisitions.fund_values(),
-        items_made: config.acquisitions.items_made(),
+        technical: config.acquisitions.choices(path)?,
         receipt_item_statuses: config.acquisitions.item_statuses(),
         marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
@@ -1946,26 +1938,34 @@ mod tests {
         assert!(refused.contains("claims_reply_to"), "{refused}");
     }
 
+    /// The policy of the technical services with nothing saved.
+    fn technical(dir: &tempfile::TempDir) -> elzevir_domain::technical_policy::TechnicalPolicy {
+        elzevir_domain::technical_policy::TechnicalPolicy::resolve(
+            &load(dir.path()).unwrap().technical,
+            &elzevir_domain::technical_policy::TechnicalRow::EMPTY,
+        )
+    }
+
     #[test]
     fn orders_go_from_and_reply_to_their_own_addresses_when_set() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(
-            load(dir.path()).unwrap().order_addresses,
-            SenderAddresses::default()
+            load(dir.path()).unwrap().technical,
+            elzevir_domain::technical_policy::TechnicalFile::default()
         );
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[acquisitions]\norders_from = \"Compras <compras@example.org>\"\norders_reply_to = \"aquisicao@example.org\"\n",
         )
         .unwrap();
-        let addresses = load(dir.path()).unwrap().order_addresses;
+        let written = load(dir.path()).unwrap().technical;
         assert_eq!(
-            addresses.from.unwrap().to_string(),
-            "Compras <compras@example.org>"
+            written.orders_from.as_deref(),
+            Some("Compras <compras@example.org>")
         );
         assert_eq!(
-            addresses.reply_to.unwrap().to_string(),
-            "aquisicao@example.org"
+            written.orders_reply_to.as_deref(),
+            Some("aquisicao@example.org")
         );
         std::fs::write(
             dir.path().join("elzevir.toml"),
@@ -1983,7 +1983,7 @@ mod tests {
     fn acquisitions_sum_with_tax_and_round_nothing_unless_set() {
         use elzevir_domain::acquisitions::totals::{FundValues, PriceRounding};
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(load(dir.path()).unwrap().fund_values, FundValues::default());
+        assert_eq!(technical(&dir).fund_values(), FundValues::default());
         let path = dir.path().join("elzevir.toml");
         std::fs::write(
             &path,
@@ -1991,7 +1991,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            load(dir.path()).unwrap().fund_values,
+            technical(&dir).fund_values(),
             FundValues {
                 include_tax: false,
                 rounding: PriceRounding::NearestCent,
@@ -2005,10 +2005,10 @@ mod tests {
     fn items_are_made_on_ordering_unless_set() {
         use elzevir_domain::acquisitions::basket::ItemsMade;
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Ordering);
+        assert_eq!(technical(&dir).create_items().value, ItemsMade::Ordering);
         let path = dir.path().join("elzevir.toml");
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"cataloguing\"\n").unwrap();
-        assert_eq!(load(dir.path()).unwrap().items_made, ItemsMade::Cataloguing);
+        assert_eq!(technical(&dir).create_items().value, ItemsMade::Cataloguing);
         std::fs::write(&path, "[acquisitions]\ncreate_items = \"never\"\n").unwrap();
         assert!(load(dir.path()).is_err());
     }

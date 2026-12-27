@@ -574,7 +574,7 @@ async fn new_page(
         &offered,
         None,
         today(state),
-        state.inner.config.items_made,
+        state.technical().create_items().value,
     );
     let notices = refusal.map_or_else(Vec::new, |refusal| {
         refused_field(refusal).clone_into(&mut form.refused_field);
@@ -836,7 +836,7 @@ pub(crate) async fn basket_page_of(
             &offered,
             stored.contract,
             today(state),
-            state.inner.config.items_made,
+            state.technical().create_items().value,
         );
         if let Some(refusal) = refusal {
             refused_field(refusal).clone_into(&mut form.refused_field);
@@ -945,7 +945,7 @@ async fn basket_lines(
         None => None,
     };
     let t = &state.inner.i18n;
-    let rounding = state.inner.config.fund_values.rounding;
+    let rounding = state.technical().price_rounding().value;
     Ok(Some((
         line_rows(t, &stored, rounding),
         totals_view(t, &stored, rounding, currency),

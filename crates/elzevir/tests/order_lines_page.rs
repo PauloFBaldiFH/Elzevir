@@ -1428,7 +1428,8 @@ fn a_basket_s_order_is_sent_to_the_vendor() {
                  (1, 0, 'Vendas', '', '', '', 'vendas@livraria.example', '', 0, 0),
                  (1, 1, 'Rita Compras', '', '', '', 'rita@livraria.example', '', 0, 0);
              INSERT INTO vendor_contact_acquisitions VALUES (1, 0, '', 1, 0, 0),
-                 (1, 1, '', 1, 0, 1);",
+                 (1, 1, '', 1, 0, 1);
+             UPDATE technical_settings SET orders_reply_to = 'respostas@example.org';",
         )
         .unwrap();
     let sent = post(address, &buyer, &send_order, &[("csrf", &token)]);
@@ -1438,7 +1439,8 @@ fn a_basket_s_order_is_sent_to_the_vendor() {
     for header in [
         "To: \"Rita Compras\" <rita@livraria.example>",
         "Cc: Vendas <vendas@livraria.example>",
-        "Reply-To: aquisicao@example.org",
+        // The library's choice wins over the file, with the server already running.
+        "Reply-To: respostas@example.org",
         "compras@example.org>",
         "Subject: Order Livros 2027",
         "Romance Fict",

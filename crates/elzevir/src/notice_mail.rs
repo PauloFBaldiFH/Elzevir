@@ -18,6 +18,7 @@ use elzevir_app::page_problems::PageProblemCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionToTell};
 use elzevir_app::record_reports::RecordReportCommand;
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
+use elzevir_domain::technical_policy::TechnicalPolicy;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{
     mistakes_text, notice_text, overdue_report_text, passed_on_report_text, problems_text,
@@ -218,7 +219,12 @@ pub(crate) struct VendorMailer {
     pub(crate) instance: String,
     /// What the log says when a message does not go.
     pub(crate) failed: Event,
+    /// Where the library's choices are, with those of the addresses of this mail.
+    pub(crate) library: Option<(Arc<ElzevirStore>, OwnAddresses)>,
 }
+
+/// Which of the library's choices are the sender and the reply address of a mail.
+pub(crate) type OwnAddresses = fn(&TechnicalPolicy) -> [&str; 2];
 
 impl VendorMailer {
     /// The claims' mail server when the library has one: `[notices.email]`, with
@@ -239,7 +245,7 @@ impl VendorMailer {
     pub(crate) fn orders(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
         Self::of(
             loaded,
-            &loaded.order_addresses,
+            &crate::config::SenderAddresses::default(),
             instance,
             Event::OrderMailFailed,
         )
@@ -260,7 +266,38 @@ impl VendorMailer {
             reply_to: addresses.reply_to.clone(),
             instance: instance.to_owned(),
             failed,
+            library: None,
         })
+    }
+
+    /// The same mail, from and answered at the addresses the library chooses, read at each
+    /// message (docs/specs/operations/policy-choices.md, item 129).
+    pub(crate) fn of_the_library(self, store: Arc<ElzevirStore>, addresses: OwnAddresses) -> Self {
+        Self {
+            library: Some((store, addresses)),
+            ..self
+        }
+    }
+
+    /// The sender and the reply address the library chose for this mail, each `None` for its
+    /// own, or why they cannot be read.
+    fn chosen(&self) -> Result<(Option<Mailbox>, Option<Mailbox>), String> {
+        use elzevir_app::circulation_settings::CirculationSettingsStore as _;
+        let Some((library, addresses)) = &self.library else {
+            return Ok((None, None));
+        };
+        let policies = library.policies_in_force().map_err(|e| e.to_string())?;
+        let address = |text: &str| {
+            Some(text)
+                .filter(|text| !text.is_empty())
+                .map(|text| {
+                    text.parse()
+                        .map_err(|_| format!("no e-mail address: {text}"))
+                })
+                .transpose()
+        };
+        let [from, reply_to] = addresses(&policies.technical);
+        Ok((address(from)?, address(reply_to)?))
     }
 
     /// Sends the message to `to`, `copies` in copy, or why it did not go.
@@ -272,9 +309,13 @@ impl VendorMailer {
         body: &str,
     ) -> Result<(), MailNowError> {
         let sent = (|| {
+            let (from, reply_to) = self.chosen()?;
             let message = vendor_message(
-                &self.settings.from,
-                self.reply_to.as_ref().or(self.settings.reply_to.as_ref()),
+                from.as_ref().unwrap_or(&self.settings.from),
+                reply_to
+                    .as_ref()
+                    .or(self.reply_to.as_ref())
+                    .or(self.settings.reply_to.as_ref()),
                 (to, copies),
                 subject,
                 body,
@@ -1454,6 +1495,7 @@ pub(crate) mod tests {
             reply_to: None,
             instance: "test".to_owned(),
             failed: Event::OrderMailFailed,
+            library: None,
         };
         let vendor = Recipient {
             name: String::new(),
@@ -1618,6 +1660,7 @@ pub(crate) mod tests {
             reply_to: Some("aquisicao@example.org".parse().unwrap()),
             instance: "test".to_owned(),
             failed: Event::ClaimMailFailed,
+            library: None,
         };
         let recipient = |name: &str, email: &str| Recipient {
             name: name.to_owned(),
@@ -1660,6 +1703,7 @@ pub(crate) mod tests {
             reply_to: None,
             instance: "test".to_owned(),
             failed: Event::OrderMailFailed,
+            library: None,
         };
         let order = OrderMessage {
             to: Recipient {

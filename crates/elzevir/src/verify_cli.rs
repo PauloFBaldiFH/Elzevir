@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use clap::Args;
+use elzevir_app::circulation_settings::CirculationSettingsStore;
 use elzevir_app::import::koha_sql::{DumpError, DumpProblem, read_database_catalog};
 use elzevir_app::koha_migration::plan_with;
 use elzevir_app::koha_prefs::read_preferences;
@@ -58,7 +59,11 @@ pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
         }) => FundValues::default(),
         Err(error) => return Err(dumped(error)),
     };
-    checks.push(fund_amounts(&plan, &found, koha_values, loaded.fund_values));
+    let own_values = CirculationSettingsStore::policies_in_force(&data.store)
+        .map_err(|e| e.to_string())?
+        .technical
+        .fund_values();
+    checks.push(fund_amounts(&plan, &found, koha_values, own_values));
     print!("{}", report(&checks));
     if let Some(notice) = authority_notice {
         print!("{notice}");

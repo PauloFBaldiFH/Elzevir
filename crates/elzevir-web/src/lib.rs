@@ -503,12 +503,6 @@ pub struct WebConfig {
     /// Whether an Item made without a barcode is numbered automatically
     /// (docs/specs/serials/receiving.md, item 22.5; Koha: `autoBarcode`).
     pub auto_barcode: elzevir_domain::barcode::AutoBarcode,
-    /// How acquisitions sum and round prices (docs/specs/acquisitions/budgets.md, item 19;
-    /// Koha: `CalculateFundValuesIncludingTax`, `OrderPriceRounding`).
-    pub fund_values: elzevir_domain::acquisitions::totals::FundValues,
-    /// When the Items of a basket that names no moment are made
-    /// (docs/specs/acquisitions/orders.md, item 3; Koha: `AcqCreateItem`).
-    pub items_made: elzevir_domain::acquisitions::basket::ItemsMade,
     /// What receiving and undoing a receipt do to the Items' status
     /// (docs/specs/acquisitions/receiving.md, items 16 and 20).
     pub receipt_item_statuses: elzevir_domain::acquisitions::receipt::ReceiptItemStatuses,
@@ -558,8 +552,6 @@ impl Default for WebConfig {
             routing_adds_holds: false,
             issue_counts: elzevir_domain::serial::history::IssueCounts::default(),
             auto_barcode: elzevir_domain::barcode::AutoBarcode::Off,
-            fund_values: elzevir_domain::acquisitions::totals::FundValues::default(),
-            items_made: elzevir_domain::acquisitions::basket::ItemsMade::Ordering,
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
@@ -587,6 +579,9 @@ struct Batches {
 /// Shared state of the web layer.
 #[derive(Clone)]
 pub struct AppState {
+    // The technical services as the library chose, read again on every request like the OPAC's
+    // offers.
+    technical: Arc<std::sync::RwLock<elzevir_domain::technical_policy::TechnicalPolicy>>,
     inner: Arc<Inner>,
     /// The languages of the interface and the ones the OPAC offers.
     languages: opac_language::Languages,
@@ -921,6 +916,10 @@ impl AppState {
 
     /// Builds the state from its ports.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one field for each port and store of the pages"
+    )]
     pub fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
@@ -992,6 +991,9 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
+            technical: Arc::new(std::sync::RwLock::new(
+                elzevir_domain::technical_policy::TechnicalPolicy::koha_defaults(),
+            )),
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1596,6 +1598,24 @@ impl AppState {
         self
     }
 
+    /// The technical services as the library chose
+    /// (docs/specs/operations/policy-choices.md, item 129).
+    pub(crate) fn technical(&self) -> elzevir_domain::technical_policy::TechnicalPolicy {
+        // A lock poisoned by a panic still holds a whole policy.
+        self.technical
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Keeps what a request read of them.
+    pub(crate) fn set_technical(&self, policy: elzevir_domain::technical_policy::TechnicalPolicy) {
+        *self
+            .technical
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = policy;
+    }
+
     /// Connects the circulation choices (docs/specs/operations/policy-choices.md, items 17
     /// to 21). Without them the choices page answers 404; the operations still resolve the
     /// policy in the store.
@@ -1607,6 +1627,7 @@ impl AppState {
         // Storage that cannot answer now leaves the usual limits, until the next staff sign-in.
         if let Ok(policies) = settings.policies_in_force() {
             access_limits::set(&self, &policies.staff);
+            self.set_technical(policies.technical);
         }
         self.circulation_settings = Some(settings);
         self

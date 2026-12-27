@@ -16,9 +16,8 @@
       "nota": "`circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 40), set under Administration."
     },
     "AcqCreateItem": {
-      "destino": "config",
-      "campo": "[acquisitions] create_items",
-      "nota": "See docs/specs/acquisitions/orders.md, item 3."
+      "destino": "escolha",
+      "nota": "When the Items of a basket that names no moment are created (orders.md, item 3)."
     },
     "AcqEnableFiles": {
       "destino": "interface",
@@ -43,14 +42,12 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AcquisitionsDefaultEmailAddress": {
-      "destino": "config",
-      "campo": "[acquisitions] orders_from",
-      "nota": "See docs/specs/acquisitions/orders.md, item 8."
+      "destino": "escolha",
+      "nota": "The sender of the orders to vendors (orders.md, item 8). A text that is no address is not brought, and the report shows it."
     },
     "AcquisitionsDefaultReplyTo": {
-      "destino": "config",
-      "campo": "[acquisitions] orders_reply_to",
-      "nota": "See docs/specs/acquisitions/orders.md, item 8."
+      "destino": "escolha",
+      "nota": "Where vendors answer orders (orders.md, item 8). A text that is no address is not brought, and the report shows it."
     },
     "AcqViewBaskets": {
       "destino": "interface",
@@ -617,9 +614,8 @@
       "nota": "Always on (decision F-01). Off, the days between the last daily run and the check-in would never be charged: a loss in the calculation, not a policy. A library without fines leaves the fine of its rules blank."
     },
     "CalculateFundValuesIncludingTax": {
-      "destino": "config",
-      "campo": "[acquisitions] fund_values_include_tax",
-      "nota": "See docs/specs/acquisitions/budgets.md, item 19."
+      "destino": "escolha",
+      "nota": "Whether funds sum prices with tax (budgets.md, item 19)."
     },
     "CalendarFirstDayOfWeek": {
       "destino": "escolha",
@@ -2635,9 +2631,8 @@
       "nota": "Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group \"Printing and identification\"."
     },
     "OrderPriceRounding": {
-      "destino": "config",
-      "campo": "[acquisitions] price_rounding",
-      "nota": "See docs/specs/acquisitions/budgets.md, item 19."
+      "destino": "escolha",
+      "nota": "How unit prices are rounded (budgets.md, item 19)."
     },
     "OverDriveAuthName": {
       "destino": "fora-v1",

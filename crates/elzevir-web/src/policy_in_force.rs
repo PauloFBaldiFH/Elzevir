@@ -29,7 +29,11 @@ pub(crate) async fn read_opac(state: &AppState) -> Result<OpacPolicy, StatusCode
         return Ok(OpacPolicy::koha_defaults());
     };
     match tokio::task::spawn_blocking(move || settings.policies_in_force()).await {
-        Ok(Ok(policies)) => Ok(policies.opac),
+        Ok(Ok(policies)) => {
+            // Every request passes here (`opac_closed::gate`).
+            state.set_technical(policies.technical);
+            Ok(policies.opac)
+        }
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
 }
