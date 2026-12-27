@@ -1385,6 +1385,24 @@ fn choice_value(
                 if crate::circulation_settings::number_fits(choice, *count))
         });
     }
+    if choice == ChoiceKey::OrderColumns {
+        // Each of Koha's layouts has the tax columns; one it does not have is not brought.
+        return read("OrderPdfFormat")
+            .trim()
+            .starts_with("pdfformat::layout")
+            .then_some(ChoiceValue::Option(OptionName("with_taxes")));
+    }
+    if choice == ChoiceKey::OrderText {
+        // Koha prints the text in its one-page layout only: with another layout the
+        // vendors never read it, and Koha installs one in English (orders.md, item 9).
+        let printed = read("OrderPdfFormat").trim() == "pdfformat::layout1page";
+        let text = if printed { read(name) } else { "" };
+        return crate::circulation_settings::text_value(
+            elzevir_data::policy_choice::TextFormat::Paragraph,
+            text,
+        )
+        .map(ChoiceValue::Text);
+    }
     if choice == ChoiceKey::VisitorSuggestions {
         // Koha hears visitors only with a patron to stand for them (suggestions.md, item 5a).
         let stands = !matches!(read("AnonymousPatron").trim(), "" | "0");

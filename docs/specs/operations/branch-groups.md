@@ -24,9 +24,13 @@ A library with one branch needs no group, and nothing here changes for it.
 
 11. **Where the Item stays** (rule `returnbranch` = `returnbylibrarygroup`). An Item returned in a branch that shares returns with its home branch stays there. In any other branch it goes home.
 
+## In searches
+
+11a. **Where to search.** A group may be marked for the public, for the staff or for both, and then "Where to search" offers it ([the branches in the OPAC](../opac/branches.md), items 5 to 9). The mark says nothing about holds or returns.
+
 ## Out of scope here
 
-12. What else a Koha group does has its own part: the coordination view of a network, with hiding patrons and limiting the editing of Items (`ft_hide_patron_info`, `ft_limit_item_editing`), and the search by group in the OPAC (`ft_search_groups_opac`). `LocalHoldsPriority` by group waits for the priority of local holds itself.
+12. What else a Koha group does has its own part: the coordination view of a network, with hiding patrons and limiting the editing of Items (`ft_hide_patron_info`, `ft_limit_item_editing`). `LocalHoldsPriority` by group waits for the priority of local holds itself.
 
 ## Proof
 

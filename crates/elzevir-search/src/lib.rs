@@ -47,6 +47,7 @@ use elzevir_app::search::{
     file_format, normalized_identifier, other_isbn,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
+use elzevir_domain::opac_policy::ItemPlace;
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
@@ -514,6 +515,20 @@ impl TantivyIndex {
         Box::new(BooleanQuery::new(clauses))
     }
 
+    /// The field and the value a filter of `facet` asks for. A place says in its value which
+    /// of the two branches of an Item it is about; one that says none finds nothing
+    /// (docs/specs/opac/branches.md, item 5).
+    fn asked_in<'v>(&self, facet: Facet, value: &'v str) -> (tantivy::schema::Field, &'v str) {
+        if facet != Facet::Place {
+            return (self.facet(facet), value);
+        }
+        match elzevir_app::search_place::side(value) {
+            Some((ItemPlace::Home, branch)) => (self.fields.branch, branch),
+            Some((_, branch)) => (self.fields.branch_now, branch),
+            None => (self.fields.branch_now, ""),
+        }
+    }
+
     /// The query for `asked`: its words (everything when there are none), its filters
     /// (each facet's values as alternatives, every facet required) and its range of years
     /// (docs/specs/catalog/advanced-search.md, items 1 and 3).
@@ -537,7 +552,6 @@ impl TantivyIndex {
             if scope != SearchScope::Staff && Facet::STAFF.contains(&facet) {
                 continue;
             }
-            let field = self.facet(facet);
             let values: Vec<(Occur, Box<dyn Query>)> = asked
                 .filters
                 .iter()
@@ -550,6 +564,7 @@ impl TantivyIndex {
                     } else {
                         filter.value.as_str()
                     };
+                    let (field, value) = self.asked_in(facet, value);
                     (
                         Occur::Should,
                         Box::new(TermQuery::new(
@@ -600,7 +615,7 @@ impl TantivyIndex {
         let f = &self.fields;
         match facet {
             Facet::Branch => f.branch,
-            Facet::BranchNow => f.branch_now,
+            Facet::BranchNow | Facet::Place => f.branch_now,
             Facet::Content => f.content,
             Facet::Carrier => f.carrier,
             Facet::Genre => f.genre,

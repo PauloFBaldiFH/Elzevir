@@ -246,8 +246,8 @@ mod staff_what_changed;
 mod subscription_batches;
 
 pub use advanced_panel::{
-    AdvancedPanel, KeptFilter, LastFields, PanelChoice, PanelGroup, PanelOption, PanelRow,
-    PanelSaving,
+    AdvancedPanel, KeptFilter, LastFields, PanelChoice, PanelGroup, PanelOption, PanelPlaces,
+    PanelRow, PanelSaving, PlaceOption,
 };
 pub use ai_settings::{
     AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiTokens, AiUsageLine,
@@ -777,6 +777,10 @@ pub struct PortalOffers {
     pub copies_show: ItemPlace,
     /// Which branches narrow a search (item 2 of the same).
     pub branch_facets: ItemPlace,
+    /// Which Items a branch stands for when a search looks there (item 7 of the same).
+    pub place_looks_at: ItemPlace,
+    /// Whether a signed-in patron searches their own branch first (item 9 of the same).
+    pub own_branch_first: bool,
 }
 
 impl PortalOffers {
@@ -824,6 +828,8 @@ impl Default for PortalOffers {
             registration_category: false,
             copies_show: ItemPlace::Holding,
             branch_facets: ItemPlace::Holding,
+            place_looks_at: ItemPlace::Home,
+            own_branch_first: false,
         }
     }
 }
@@ -1748,6 +1754,9 @@ pub struct OpacResults<'a> {
     /// The headings to see, when the words are a variant form of them
     /// (docs/specs/opac/search-and-record.md, item 27).
     pub see: Vec<SeeLine>,
+    /// The branch or the group the search is kept to, with the way out of it
+    /// (docs/specs/opac/branches.md, item 6).
+    pub place: Option<PlaceLine>,
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
@@ -1755,6 +1764,15 @@ pub struct OpacResults<'a> {
     pub picked: PickedTitles,
     /// Where this search is kept (docs/specs/opac/own-searches.md, items 2 and 10).
     pub keeping: SearchKeeping,
+}
+
+/// Where a search looks, when it is not everywhere.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaceLine {
+    /// Which branch or group it is.
+    pub text: String,
+    /// The same search in every branch.
+    pub url: String,
 }
 
 /// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).

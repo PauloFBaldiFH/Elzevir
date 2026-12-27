@@ -47,6 +47,8 @@ fn form(codes: &CodeLists, id: Option<BranchGroupId>, content: &GroupContent) ->
         members: members.join(", "),
         holds: content.holds,
         returns: content.returns,
+        public_search: content.public_search,
+        staff_search: content.staff_search,
         branches,
         open: false,
     }
@@ -62,6 +64,8 @@ fn forms(
         name: String::new(),
         holds: true,
         returns: false,
+        public_search: false,
+        staff_search: false,
         branches: Vec::new(),
     };
     let (typed, content) = match asked {
@@ -124,6 +128,8 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, BranchGroupChange)>
         name: String::new(),
         holds: false,
         returns: false,
+        public_search: false,
+        staff_search: false,
         branches: Vec::new(),
     };
     for (name, value) in fields {
@@ -133,6 +139,8 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, BranchGroupChange)>
             "nome" => content.name.clone_from(value),
             "reservas" => content.holds = true,
             "devolucoes" => content.returns = true,
+            "busca-publico" => content.public_search = true,
+            "busca-equipe" => content.staff_search = true,
             "unidade" => content.branches.push(BranchId(value.parse().ok()?)),
             "apagar" => delete = true,
             _ => return None,
@@ -217,6 +225,8 @@ mod tests {
             name: "Downtown".to_owned(),
             holds: true,
             returns: false,
+            public_search: false,
+            staff_search: false,
             branches: vec![BranchId(2), BranchId(4)],
         };
         let typed = [

@@ -10,8 +10,10 @@ use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::search::{DayRange, Facet, FacetCounts, FacetValue, Filter, SearchScope, Sort};
 use elzevir_app::search_combination::SearchCombination;
+use elzevir_app::search_place::SearchPlace;
 use elzevir_web_templates::{
-    AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+    AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelPlaces, PanelRow,
+    PlaceOption,
 };
 use serde_json::{Map, Value, json};
 
@@ -132,7 +134,12 @@ pub(crate) fn panel(
         .chain(deposit_group(asked, t, codes).filter(|_| staff))
         .chain(repository)
         .collect();
-    let (action, hidden) = hidden_fields(asked, t, codes);
+    let place = places(asked, staff, t, codes);
+    let (action, mut hidden) = hidden_fields(asked, t, codes);
+    if place.is_some() {
+        let sent = format!("{}:", Facet::Place.name());
+        hidden.retain(|kept| !kept.value.starts_with(&sent));
+    }
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
     // Clearing keeps the Repository scope's deposit filter (deposit.md, stage 5, item 15).
     let deposit: Vec<Filter> = asked
@@ -165,6 +172,7 @@ pub(crate) fn panel(
         } else {
             "acervo"
         },
+        place,
         rows: rows(asked),
         // The OPAC never offers a staff-only field (item 38).
         fields: RowField::ALL
@@ -293,6 +301,52 @@ fn deposit_group(asked: Asked<'_>, t: &I18n, codes: &CodeLists) -> Option<PanelG
             })
             .collect(),
         more: Vec::new(),
+    })
+}
+
+/// Where the search may look: every branch, one of them or one of the groups the library
+/// opened to the public or to the `staff`. None with one branch, nor in the Repository scope,
+/// whose deposits have no Item (docs/specs/opac/branches.md, item 5).
+fn places(asked: Asked<'_>, staff: bool, t: &I18n, codes: &CodeLists) -> Option<PanelPlaces> {
+    let deposits = asked.path == facets::OPAC_REPOSITORY
+        || asked
+            .filters
+            .iter()
+            .any(|filter| filter.facet == Facet::Deposit);
+    if codes.branches.len() < 2 || deposits {
+        return None;
+    }
+    let chosen = SearchPlace::of(asked.filters).and_then(Result::ok);
+    let sent = |place: SearchPlace| format!("{}:{}", Facet::Place.name(), place.filter().value);
+    let option = |place: SearchPlace, name: &str| PlaceOption {
+        value: sent(place),
+        name: name.to_owned(),
+        chosen: chosen == Some(place),
+    };
+    Some(PanelPlaces {
+        // A patron whose own branch comes first says on purpose that they want every one.
+        everywhere: if !staff && t.portal().own_branch_first {
+            sent(SearchPlace::Everywhere)
+        } else {
+            String::new()
+        },
+        branches: codes
+            .branches
+            .iter()
+            .map(|branch| option(SearchPlace::Branch(branch.id), &branch.name))
+            .collect(),
+        groups: codes
+            .groups
+            .iter()
+            .filter(|group| {
+                if staff {
+                    group.content.staff_search
+                } else {
+                    group.content.public_search
+                }
+            })
+            .map(|group| option(SearchPlace::Group(group.id), &group.content.name))
+            .collect(),
     })
 }
 

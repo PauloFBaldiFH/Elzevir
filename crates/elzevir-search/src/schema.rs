@@ -161,7 +161,8 @@ pub(crate) const ACQUIRED_LAST: &str = "acquired_last";
 pub(crate) const fn facet_field(facet: Facet) -> &'static str {
     match facet {
         Facet::Branch => "branch",
-        Facet::BranchNow => "branch_now",
+        // A place is a filter alone: the index counts nothing by it.
+        Facet::BranchNow | Facet::Place => "branch_now",
         Facet::Content => "content",
         Facet::Carrier => "carrier",
         Facet::Genre => "genre",

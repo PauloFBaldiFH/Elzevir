@@ -17,15 +17,17 @@ use elzevir_domain::acquisitions::basket_totals::{LineSum, basket_totals, line_t
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
+use elzevir_domain::technical_policy::OrderColumns;
 use elzevir_web_templates::I18n;
 
 use crate::AppState;
 use crate::basket_groups::{Opened, branches, delivery_shown, open, stored_group};
 use crate::baskets::{blocking, unavailable, vendor_of};
-use crate::budgets::{amount_text, balance_text};
+use crate::budgets::{amount_text, balance_text, decimal_mark};
 use crate::order_line_pages::line_sum;
 use crate::patrons::shown;
 use crate::serials::patterns::today;
+use crate::vendor_purchasing::scaled_text;
 
 /// `GET /equipe/aquisicao/grupos/{id}/pdf`: the closed group's order. An open group is
 /// closed first (Koha: `closeandprint`), so its order is refused here.
@@ -157,7 +159,8 @@ async fn order_of(
     let names = branches(state).await?;
     let read = read(state, opened, stored).await?;
     let t = state.library_texts();
-    let rounding = state.technical().price_rounding().value;
+    let chosen = state.technical();
+    let rounding = chosen.price_rounding().value;
     let mut all: Vec<LineSum> = Vec::new();
     let baskets = read
         .lines
@@ -176,6 +179,7 @@ async fn order_of(
                     .map(|line| order_line(t, line, &read.isbns, rounding))
                     .collect(),
                 total: balance_text(t, basket_totals(&sums, rounding).all.tax_included),
+                untaxed: balance_text(t, basket_totals(&sums, rounding).all.tax_excluded),
             }
         })
         .collect();
@@ -190,6 +194,8 @@ async fn order_of(
         delivery: (group.delivery != Delivery::Unsaid)
             .then(|| delivery_shown(t, &group.delivery, &names)),
         comment: (!group.delivery_comment.is_empty()).then(|| group.delivery_comment.clone()),
+        notice: Some(chosen.order_text().value.clone()).filter(|text| !text.is_empty()),
+        taxes: chosen.order_columns().value == OrderColumns::WithTaxes,
         baskets,
         total: balance_text(t, basket_totals(&all, rounding).all.tax_included),
         texts: texts(t),
@@ -202,6 +208,8 @@ fn order_line(
     isbns: &BTreeMap<InstanceId, String>,
     rounding: PriceRounding,
 ) -> GroupOrderLine {
+    let mark = decimal_mark(t);
+    let total = line_total(&line_sum(line), rounding);
     GroupOrderLine {
         title: line.title.clone(),
         isbn: line
@@ -210,7 +218,10 @@ fn order_line(
             .unwrap_or_default(),
         quantity: line.terms.quantity.to_string(),
         price: amount_text(t, line.prices.stored.estimated.included),
-        total: balance_text(t, line_total(&line_sum(line), rounding).included),
+        total: balance_text(t, total.included),
+        discount: scaled_text(line.terms.discount.ten_thousandths(), 4, mark),
+        tax_rate: scaled_text(line.terms.tax_rate.ten_thousandths(), 2, mark),
+        untaxed: balance_text(t, total.excluded),
     }
 }
 
@@ -226,5 +237,8 @@ fn texts(t: &I18n) -> GroupOrderTexts {
         price: t.get("order-line-estimated"),
         total: t.get("basket-line-total"),
         grand_total: t.get("basket-group-order-total"),
+        discount: t.get("order-line-discount"),
+        tax_rate: t.get("order-line-tax-rate"),
+        untaxed: t.get("basket-group-order-untaxed"),
     }
 }

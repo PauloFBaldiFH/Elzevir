@@ -3397,6 +3397,37 @@
       "consumers": ["desk", "opac"]
     },
     {
+      "key": "opac.portal.place_looks_at",
+      "type": "options",
+      "options": ["homebranch", "holdingbranch", "both"],
+      "koha_default": "homebranch",
+      "exceptions": [],
+      "koha_origin": ["SearchLimitLibrary"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-place-looks-at",
+      "search_words": "choice-place-looks-at-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "opac.portal.own_branch_first",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["SearchMyLibraryFirst"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-own-branch-first",
+      "search_words": "choice-own-branch-first-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "opac.reading_lists.public_reading_lists",
       "type": "boolean",
       "koha_default": true,
@@ -4213,6 +4244,44 @@
       "group": "choice-group-serials",
       "question": "choice-claims-reply-to",
       "search_words": "choice-claims-reply-to-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.printing.order_columns",
+      "type": "options",
+      "options": ["plain", "with_taxes"],
+      "koha_default": "with_taxes",
+      "exceptions": [],
+      "koha_origin": ["OrderPdfFormat"],
+      "koha_defaults": {
+        "OrderPdfFormat": "pdfformat::layout3pages"
+      },
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-printing",
+      "question": "choice-order-columns",
+      "search_words": "choice-order-columns-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["catalog"]
+    },
+    {
+      "key": "technical.printing.order_text",
+      "type": "text",
+      "format": "paragraph",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["1PageOrderPDFText"],
+      "koha_defaults": {
+        "1PageOrderPDFText": "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \\n you are unable to supply item(s)."
+      },
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-printing",
+      "question": "choice-order-text",
+      "search_words": "choice-order-text-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["catalog"]

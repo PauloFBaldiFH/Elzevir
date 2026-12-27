@@ -1753,7 +1753,13 @@ const MIGRATIONS: &[&str] = &[
     // 459: the notices of a request between libraries (circulation/interlibrary-loan.md,
     // section 7), with columns added by `circulation_columns::add_request_notice_columns`.
     include_str!("request_notices.sql"),
-    // 460: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
+    // 460: where a search looks; the columns are added by
+    // `circulation_columns::add_search_place_columns`.
+    "",
+    // 461: the choices about the printed order (policy-choices.md, item 132), columns added by
+    // `circulation_columns::add_printing_choice_columns`.
+    "",
+    // 462: how each partner was asked and the number it gave (circulation/interlibrary-loan.md,
     // section 8), columns added by `circulation_columns::add_ask_columns`.
     "",
 ];
@@ -1916,6 +1922,8 @@ const LATE_TRANSFER_VERSION: i64 = 445;
 const NOTICE_BRANCH_VERSION: i64 = 454;
 /// The migration of the branch that stands for an Item (R-05).
 const ITEM_PLACE_VERSION: i64 = 457;
+/// The migration of where a search looks (R-05).
+const SEARCH_PLACE_VERSION: i64 = 460;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2174,8 +2182,11 @@ const SERIAL_CHOICES_VERSION: i64 = 458;
 /// The migration of the notices of a request between libraries (W6-03).
 const REQUEST_NOTICES_VERSION: i64 = 459;
 
+/// The migration that adds the choices about the printed order.
+const PRINTING_CHOICES_VERSION: i64 = 461;
+
 /// The migration that adds how each partner was asked.
-const ASKS_VERSION: i64 = 460;
+const ASKS_VERSION: i64 = 462;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2637,6 +2648,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         RENEWAL_BRANCH_VERSION => crate::loan_renewals::add_counted_branch(connection)?,
         DESIGNATIONS_VERSION => crate::circulation_columns::add_pull_by_column(connection)?,
         PULL_ORDER_VERSION => crate::circulation_columns::add_pull_order_columns(connection)?,
+        SEARCH_PLACE_VERSION => {
+            crate::circulation_columns::add_search_place_columns(connection)?;
+        }
         ITEM_PLACE_VERSION => {
             crate::circulation_columns::add_item_place_columns(connection)?;
         }
@@ -2742,6 +2756,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;
+    }
+    if version == PRINTING_CHOICES_VERSION {
+        crate::circulation_columns::add_printing_choice_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

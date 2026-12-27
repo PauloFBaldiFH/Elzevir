@@ -26,15 +26,16 @@ use elzevir_app::search::{
     Facet, FacetCounts, Filter, SearchError, SearchIndex, SearchQuery, SearchScope, Sort,
     YearRange, file_format,
 };
-use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
+use elzevir_app::search_place::{SearchPlace, placed};
+use elzevir_domain::catalog::{BranchId, InstanceId, NoteKind, WorkId};
 use elzevir_domain::language::Language;
 use elzevir_domain::opac_policy::ItemPlace;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, RecentCard, ResultLine, ResultsPanel,
-    SearchKeeping, url_encode, with_words,
+    OpacResults, OpacWithdrawn, PatronPanel, PickedTitles, PlaceLine, RecentCard, ResultLine,
+    ResultsPanel, SearchKeeping, url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -192,7 +193,13 @@ pub(crate) struct SearchParams {
     /// The rows joined, unless they are the plain search box.
     advanced: Option<FieldQuery>,
     pub(crate) filters: Vec<Filter>,
-    /// What the index is given: `filters`, with the published deposits in the Repository
+    /// `filters` with the place as the branches it stands for, once [`Self::placed`] read
+    /// them; until then a place finds nothing.
+    placed: Vec<Filter>,
+    /// The branch of the signed-in patron, where the library lets them search it first
+    /// (docs/specs/opac/branches.md, item 9).
+    own_branch: Option<BranchId>,
+    /// What the index is given: `placed`, with the published deposits in the Repository
     /// scope (deposit.md, stage 5, item 22).
     searched: Vec<Filter>,
     years: Option<YearRange>,
@@ -245,16 +252,9 @@ impl SearchParams {
             .filter(|filter| {
                 Facet::ALL.contains(&filter.facet)
                     || shelf && Facet::REPOSITORY.contains(&filter.facet)
+                    // A deposit has no Item, so its scope has no place to look in.
+                    || !shelf && filter.facet == Facet::Place
             })
-            .collect();
-        let published = Filter {
-            facet: Facet::Deposit,
-            value: "published".to_owned(),
-        };
-        let searched = filters
-            .iter()
-            .cloned()
-            .chain(shelf.then_some(published))
             .collect();
         Self {
             q: last("q").unwrap_or_default().to_owned(),
@@ -266,8 +266,10 @@ impl SearchParams {
             collection,
             rows,
             advanced,
+            placed: filters.clone(),
+            own_branch: None,
+            searched: searched(&filters, scope),
             filters,
-            searched,
             years: facets::years_of(pairs),
             // A staff order is not the OPAC's: its default stays (item 50).
             sort: last(facets::SORT_PARAM)
@@ -277,6 +279,80 @@ impl SearchParams {
             advanced_open: last("advanced") == Some("1"),
             browse,
         }
+    }
+
+    /// The search with its place read from the registries in `codes`, looking `by` the branch
+    /// the library chose. A signed-in patron of the branch `own` who asks for something and
+    /// names no place looks in it (docs/specs/opac/branches.md, items 5 to 9).
+    pub(crate) fn placed(
+        mut self,
+        codes: &CodeLists,
+        by: ItemPlace,
+        own: Option<BranchId>,
+    ) -> Self {
+        self.own_branch = own.filter(|_| {
+            self.scope == OpacScope::Catalog && self.browse.is_none() && codes.branches.len() > 1
+        });
+        let asks = !self.q.trim().is_empty()
+            || self.advanced.is_some()
+            || !self.filters.is_empty()
+            || self.years.is_some();
+        if let Some(own) = self.own_branch
+            && asks
+            && SearchPlace::of(&self.filters).is_none()
+        {
+            self.filters.push(SearchPlace::Branch(own).filter());
+        }
+        self.placed = placed(&self.filters, codes, by);
+        self.searched = searched(&self.placed, self.scope);
+        self
+    }
+
+    /// The filters that narrow by something else than the place.
+    fn chosen(&self) -> Vec<Filter> {
+        self.filters
+            .iter()
+            .filter(|filter| filter.facet != Facet::Place)
+            .cloned()
+            .collect()
+    }
+
+    /// The filter of the place alone, when the search has one.
+    fn place_filter(&self) -> Vec<Filter> {
+        SearchPlace::of(&self.filters)
+            .and_then(Result::ok)
+            .map(SearchPlace::filter)
+            .into_iter()
+            .collect()
+    }
+
+    /// Where the search looks and the way to look everywhere, for the line above the results;
+    /// `None` when it looks everywhere.
+    fn looking_in(&self, t: &I18n, codes: &CodeLists) -> Option<PlaceLine> {
+        let place = SearchPlace::of(&self.filters)?;
+        if place == Ok(SearchPlace::Everywhere) {
+            return None;
+        }
+        let name = place.ok().and_then(|place| place.name(codes));
+        let own = self.own_branch.map(SearchPlace::Branch);
+        let text = match name {
+            None => t.get("search-place-gone"),
+            Some(name) if own.is_some() && place.ok() == own => {
+                t.get_with("search-place-own", "place", name)
+            }
+            Some(name) => t.get_with("search-place-in", "place", name),
+        };
+        let mut wider = self.chosen();
+        // Without a place the patron's own branch would answer again.
+        wider.extend(own.map(|_| SearchPlace::Everywhere.filter()));
+        Some(PlaceLine {
+            text,
+            url: facets::Asked {
+                filters: &wider,
+                ..self.asked()
+            }
+            .url(),
+        })
     }
 
     /// What the index is asked beyond the words.
@@ -305,7 +381,9 @@ impl SearchParams {
             && self.browse.is_none()
             && self.collection.is_none()
             && self.page <= 1
-            && self.refined().is_empty()
+            && self.advanced.is_none()
+            && self.chosen().is_empty()
+            && self.years.is_none()
             && self.sort.is_none()
     }
 
@@ -322,7 +400,7 @@ impl SearchParams {
         }
         Refined {
             rows: self.advanced.as_ref(),
-            filters: &self.filters,
+            filters: &self.placed,
             years: self.years,
             sort: self.sort,
             starts: self.starts,
@@ -379,6 +457,8 @@ impl SearchParams {
         };
         let whole = params.browse.is_none()
             && given(FILTER_PARAM).len() == params.filters.len()
+            // A set is of its records, not of a group whose branches change.
+            && params.filters.iter().all(|filter| filter.facet != Facet::Place)
             && params.rows == Rows::from_pairs(&pairs, true)
             && [facets::YEAR_FROM_PARAM, facets::YEAR_TO_PARAM]
                 .iter()
@@ -430,7 +510,11 @@ impl SearchParams {
             && self.collection.is_none()
             && self.browse.is_none()
             && self.rows.later.is_empty()
-            && self.filters.is_empty()
+            && self.chosen().is_empty()
+            && matches!(
+                SearchPlace::of(&self.filters),
+                None | Some(Ok(SearchPlace::Everywhere))
+            )
             && self.years.is_none()
             && self.page <= 1;
         if only_words {
@@ -459,6 +543,32 @@ impl SearchParams {
             incomplete: None,
         }
     }
+}
+
+/// What the index is given for `placed` in `scope`: only the published deposits in the
+/// Repository's (deposit.md, stage 5, item 22).
+fn searched(placed: &[Filter], scope: OpacScope) -> Vec<Filter> {
+    let published = Filter {
+        facet: Facet::Deposit,
+        value: "published".to_owned(),
+    };
+    placed
+        .iter()
+        .cloned()
+        .chain((scope == OpacScope::Repository).then_some(published))
+        .collect()
+}
+
+/// The branch of the signed-in `patron`, where the library lets them search it first; none
+/// when it cannot be read, so the search looks everywhere. It reads the database.
+///
+/// Koha: `C4::Auth::get_template_and_user`, with `SearchMyLibraryFirst`
+fn own_branch(state: &AppState, patron: Option<PatronId>) -> Option<BranchId> {
+    if !state.inner.i18n.portal().own_branch_first {
+        return None;
+    }
+    let accounts = state.accounts.as_ref()?;
+    accounts.home_branch(patron?).ok().flatten()
 }
 
 /// `GET /search?q=&escopo=&f=&page=`: the whole page, or only the result list for an
@@ -491,6 +601,9 @@ pub(crate) async fn search(
     let found = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        let mut codes = ports.catalog.codes()?;
+        let own = own_branch(&worker_state, patron);
+        let params = params.placed(&codes, worker_state.inner.i18n.portal().place_looks_at, own);
         let reader = repository
             .as_deref()
             .map(|port| port as &dyn DiscoveryReader);
@@ -528,10 +641,8 @@ pub(crate) async fn search(
         } else {
             Some(ports.index.facets(&params.query(), sight.scope())?)
         };
-        let mut codes = ports.catalog.codes()?;
         codes.digital_collections =
             facets::digital_collection_names(reader, counts.as_ref(), &params.filters)?;
-        let panel = (counts, codes);
         // A search with words that found nothing offers a corrected one (item 60).
         let nothing = results.total == 0 && headings.is_none();
         let suggestion = nothing
@@ -550,7 +661,7 @@ pub(crate) async fn search(
             .map(|lookup| crate::see_references::seen(&*lookup, &*ports.index, &params.rows))
             .unwrap_or_default();
         let shown = (headings, suggestion, library_pages, seen);
-        let read = (results, beside, panel, params, (shown, sight));
+        let read = (results, beside, (counts, codes), params, (shown, sight));
         Ok::<_, opac::OpacError>(Found::Results(Box::new(read)))
     })
     .await;
@@ -571,12 +682,18 @@ pub(crate) async fn search(
     page.library_pages = library_pages;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
     page.keeping = crate::opac_rules::own_searches::keeping(&state, &headers).await;
-    results_answer(&page, list_only, sight)
+    page.place = params.looking_in(&state.inner.i18n, codes);
+    results_answer(&page, list_only, sight, params.own_branch.is_some())
 }
 
 /// The page of the results, or their list alone, kept by no cache when it is not the
 /// public's.
-fn results_answer(page: &OpacResults<'_>, list_only: bool, sight: OpacSight) -> Response {
+fn results_answer(
+    page: &OpacResults<'_>,
+    list_only: bool,
+    sight: OpacSight,
+    by_patron: bool,
+) -> Response {
     let answer = if list_only {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -585,8 +702,9 @@ fn results_answer(page: &OpacResults<'_>, list_only: bool, sight: OpacSight) -> 
     } else {
         render(page)
     };
-    // A page with the token of a session is that patron's alone.
-    if matches!(page.keeping, SearchKeeping::OnTheAccount(_)) {
+    // A page with the token of a session, or that looks in the branch of who asks, is that
+    // patron's alone.
+    if by_patron || matches!(page.keeping, SearchKeeping::OnTheAccount(_)) {
         return crate::patron_login::no_store(answer);
     }
     kept_by_no_cache(answer, sight)
@@ -632,7 +750,9 @@ pub(crate) async fn count(
     let slot = state.search_slot().await;
     let counted = tokio::task::spawn_blocking(move || {
         let _slot = slot;
-        let params = SearchParams::from_pairs(&pairs, repository);
+        let looks_at = worker_state.inner.i18n.portal().place_looks_at;
+        let codes = worker_state.inner.opac.catalog.codes()?;
+        let params = SearchParams::from_pairs(&pairs, repository).placed(&codes, looks_at, None);
         let sight = crate::opac_rules::sight_of(&worker_state, patron);
         let counts = index.facets(&params.query(), sight.scope())?;
         Ok::<_, opac::OpacError>((counts, sight))
@@ -676,7 +796,8 @@ fn refinement(
     codes: &CodeLists,
 ) -> Refinement {
     let asked = params.asked();
-    let chips = facets::chips(asked, asked.filters, &state.inner.i18n, codes);
+    let chips = facets::chips(asked, &params.chosen(), &state.inner.i18n, codes);
+    let place = params.place_filter();
     let words = Rows {
         first: elzevir_app::advanced_search::Row {
             text: params.q.clone(),
@@ -689,7 +810,7 @@ fn refinement(
             path: asked.path,
             query: &params.q,
             rows: &words,
-            filters: &[],
+            filters: &place,
             years: None,
             sort: params.sort,
             acquired: None,
@@ -853,6 +974,7 @@ fn results_page<'a>(
             no_results(t, results)
         },
         see: Vec::new(),
+        place: None,
         picked,
         keeping: SearchKeeping::InTheTab,
     }

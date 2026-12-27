@@ -720,7 +720,7 @@ pub(crate) fn add_request_notice_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
-/// Migration 460: the address a partner was asked at, and the number it gave the request
+/// Migration 462: the address a partner was asked at, and the number it gave the request
 /// (interlibrary-loan.md, items 69 and 72). The number a request has is of the partner asked
 /// last, and an answer nobody gave before the request ended is awaited no more.
 pub(crate) fn add_ask_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -2157,6 +2157,25 @@ const SERIAL_COLUMNS: [(&str, &str); 9] = [
     ),
 ];
 
+/// The columns of the choices about the printed order (policy-choices.md, item 132).
+const PRINTING_COLUMNS: [(&str, &str); 2] = [
+    (
+        "order_columns",
+        "ALTER TABLE technical_settings
+           ADD COLUMN order_columns TEXT CHECK (order_columns IN ('plain', 'with_taxes'))",
+    ),
+    (
+        "order_text",
+        "ALTER TABLE technical_settings
+           ADD COLUMN order_text TEXT CHECK (length(order_text) <= 2000)",
+    ),
+];
+
+/// Migration 461: adds the columns of the choices about the printed order that are missing.
+pub(crate) fn add_printing_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "technical_settings", &PRINTING_COLUMNS)
+}
+
 /// Migration 458: adds the columns of the choices about serials that are missing.
 pub(crate) fn add_serial_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "technical_settings", &SERIAL_COLUMNS)
@@ -2477,6 +2496,44 @@ pub(crate) fn add_item_place_columns(connection: &Connection) -> rusqlite::Resul
              WHEN OLD.holding_branch <> NEW.holding_branch BEGIN
              INSERT OR IGNORE INTO availability_changes (instance_id) VALUES (NEW.instance_id);
          END;",
+    )
+}
+
+/// Migration 460: where a search looks (docs/specs/opac/branches.md, items 5 to 9): the
+/// groups of branches the public and the staff may look in, none at first, and the two
+/// choices of the OPAC, empty at first, which is Koha's default.
+pub(crate) fn add_search_place_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "branch_groups",
+        &[
+            (
+                "public_search",
+                "ALTER TABLE branch_groups ADD COLUMN public_search INTEGER NOT NULL
+                 DEFAULT 0 CHECK (public_search IN (0, 1))",
+            ),
+            (
+                "staff_search",
+                "ALTER TABLE branch_groups ADD COLUMN staff_search INTEGER NOT NULL
+                 DEFAULT 0 CHECK (staff_search IN (0, 1))",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "place_looks_at",
+                "ALTER TABLE opac_account_settings ADD COLUMN place_looks_at TEXT
+                 CHECK (place_looks_at IN ('homebranch', 'holdingbranch', 'both'))",
+            ),
+            (
+                "own_branch_first",
+                "ALTER TABLE opac_account_settings ADD COLUMN own_branch_first INTEGER
+                 CHECK (own_branch_first IN (0, 1))",
+            ),
+        ],
     )
 }
 

@@ -43,7 +43,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
+| `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Policy choice: The library's own text above the titles of the printed order (orders.md, item 9). It comes only when Koha's layout was the one that prints it. |
 | `AcqCreateItem` | `ordering` | Policy choice: When the Items of a basket that names no moment are created (orders.md, item 3). |
 | `AcqEnableFiles` | `0` | Interface: Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
@@ -66,7 +66,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcFieldsToOrder` | (empty) | **`[acquisitions.marc_order]`**. See docs/specs/acquisitions/orders.md, item 15. sort1 and sort2 are not kept. |
 | `MarcItemFieldsToOrder` | (empty) | **`[acquisitions.marc_order.items]`**. See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept. |
 | `MarcOrderingAutomation` | `0` | Planned choice (`W7-08`): A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md). |
-| `OrderPdfFormat` | `pdfformat::layout3pages` | Planned choice (`W4-18`): Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group "Printing and identification". |
+| `OrderPdfFormat` | `pdfformat::layout3pages` | Policy choice: Which columns the printed order has (orders.md, item 9). Koha's five layouts all have the tax ones; Elzevir prints in the language of the library, on as many pages as it needs. |
 | `OrderPriceRounding` | (empty) | Policy choice: How unit prices are rounded (budgets.md, item 19). |
 | `PurgeSuggestionsOlderThan` | (empty) | **`[suggestions] keep_days`**, not filled by the import. Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28). |
 | `TaxRates` | `0` | Interface: Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain. |
@@ -750,7 +750,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RestrictedPageContent` | (empty) | Interface: Any page of the library may be only for who signed in (docs/specs/opac/restricted-pages.md). The switch brings Koha's as one of them, and its old address leads there. |
 | `RestrictedPageLocalIPs` | (empty) | Policy choice: `opac.portal.library_networks` of data/elzevir/policy-choices.json (docs/specs/opac/restricted-pages.md, items 7 to 9), set under Administration > Policy choices. The switch brings the starts of addresses Koha compares; a pattern that is no start of an address is listed. |
 | `RestrictedPageTitle` | (empty) | Interface: The title of the page `RestrictedPageContent` becomes (docs/specs/opac/restricted-pages.md, item 10). |
-| `SearchMyLibraryFirst` | `0` | Planned choice (`R-05`): A search covers every branch, with the filter by branch beside it. Starting at the patron's branch matters to a network, and comes with the voice of each branch. |
+| `SearchMyLibraryFirst` | `0` | Policy choice: `opac.portal.own_branch_first` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 9), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ShelfBrowserUsesCcode` | `1` | Policy choice: `catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see. |
 | `ShelfBrowserUsesHomeBranch` | `1` | Policy choice: `catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see. |
 | `ShelfBrowserUsesLocation` | `1` | Policy choice: `catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see. |
@@ -903,7 +903,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RetainPatronsSearchTerms` | `1` | Interface: The text searched stays in the box with the results and in the address of the page (listing.md and patrons.md). |
 | `SavedSearchFilters` | `0` | Interface: Always available: staff save a search with its filters by name, and the switch brings Koha's (advanced-search.md, items 54 and 57). |
 | `SearchCancelledAndInvalidISBNandISSN` | `0` | **`[search] cancelled_numbers`**. See docs/specs/catalog/cancelled-numbers.md, item 5. |
-| `SearchLimitLibrary` | `homebranch` | Planned choice (`R-05`): The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection. |
+| `SearchLimitLibrary` | `homebranch` | Policy choice: `opac.portal.place_looks_at` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 7), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SearchWithISBNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
 | `SearchWithISSNVariations` | `0` | Fixed behavior: Always: numbers are kept in one form, so any way of writing them finds the record (search.md, item 5). |
 | `ShowHeadingUse` | `0` | Planned choice (`W3-13`): A subject that may be used only as subject is not marked. The card brings terms marked "for searching only" and the other limits of use. |

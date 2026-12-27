@@ -21,6 +21,12 @@ use crate::catalog::{DUE, MOVEMENT, due_day, movement_at, status_at};
 /// An Item with its loan, as every condition below reads it.
 const FROM: &str = "FROM items";
 
+/// The numbers of `branches` as a JSON list, for `json_each`.
+fn json_of(branches: &[BranchId]) -> Value {
+    let numbers: Vec<String> = branches.iter().map(|branch| branch.0.to_string()).collect();
+    Value::Text(format!("[{}]", numbers.join(",")))
+}
+
 /// The conditions of a list, each a fixed text, and what they compare with.
 #[derive(Default)]
 struct Conditions {
@@ -50,6 +56,20 @@ impl Conditions {
             "items.holding_branch",
             asked.branches_now.iter().map(|id| id.0).collect(),
         );
+        if let Some((home, now)) = &asked.place {
+            all.texts.push(
+                "items.home_branch IN (SELECT value FROM json_each(?))
+                 OR items.holding_branch IN (SELECT value FROM json_each(?))"
+                    .to_owned(),
+            );
+            all.values
+                .extend([home, now].map(|branches| json_of(branches)));
+        }
+        let mut some = |column: &str, ids: Vec<i64>| {
+            if !ids.is_empty() {
+                all.one_of(column, ids.into_iter());
+            }
+        };
         some(
             "items.sublocation_id",
             asked.locations.iter().map(|id| id.0).collect(),

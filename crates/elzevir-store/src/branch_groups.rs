@@ -56,7 +56,8 @@ pub(crate) fn groups(connection: &Connection) -> rusqlite::Result<Vec<BranchGrou
 pub(crate) fn stored(connection: &Connection) -> rusqlite::Result<Vec<StoredGroup>> {
     let mut groups: Vec<StoredGroup> = Vec::new();
     let mut statement = connection.prepare_cached(
-        "SELECT g.id, g.name, g.shares_holds, g.shares_returns, m.branch_id
+        "SELECT g.id, g.name, g.shares_holds, g.shares_returns, g.public_search,
+                g.staff_search, m.branch_id
          FROM branch_groups g LEFT JOIN branch_group_members m ON m.group_id = g.id
          ORDER BY g.name, g.id, m.branch_id",
     )?;
@@ -70,11 +71,13 @@ pub(crate) fn stored(connection: &Connection) -> rusqlite::Result<Vec<StoredGrou
                     name: row.get(1)?,
                     holds: row.get(2)?,
                     returns: row.get(3)?,
+                    public_search: row.get(4)?,
+                    staff_search: row.get(5)?,
                     branches: Vec::new(),
                 },
             });
         }
-        if let (Some(group), Some(branch)) = (groups.last_mut(), row.get::<_, Option<i64>>(4)?) {
+        if let (Some(group), Some(branch)) = (groups.last_mut(), row.get::<_, Option<i64>>(6)?) {
             group.content.branches.push(BranchId(branch));
         }
     }
@@ -127,8 +130,16 @@ fn write_members(
 
 fn create(connection: &Connection, content: &GroupContent) -> rusqlite::Result<BranchGroupId> {
     connection.execute(
-        "INSERT INTO branch_groups (name, shares_holds, shares_returns) VALUES (?1, ?2, ?3)",
-        params![content.name, content.holds, content.returns],
+        "INSERT INTO branch_groups
+             (name, shares_holds, shares_returns, public_search, staff_search)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![
+            content.name,
+            content.holds,
+            content.returns,
+            content.public_search,
+            content.staff_search,
+        ],
     )?;
     let group = BranchGroupId(connection.last_insert_rowid());
     write_members(connection, group, &content.branches)?;
@@ -160,9 +171,17 @@ fn change(
                 Err(refusal) => return Ok(Err(refusal)),
             };
             connection.execute(
-                "UPDATE branch_groups SET name = ?2, shares_holds = ?3, shares_returns = ?4
+                "UPDATE branch_groups SET name = ?2, shares_holds = ?3, shares_returns = ?4,
+                        public_search = ?5, staff_search = ?6
                  WHERE id = ?1",
-                params![group.0, content.name, content.holds, content.returns],
+                params![
+                    group.0,
+                    content.name,
+                    content.holds,
+                    content.returns,
+                    content.public_search,
+                    content.staff_search,
+                ],
             )?;
             write_members(connection, *group, &content.branches)?;
             Ok(Ok(*group))

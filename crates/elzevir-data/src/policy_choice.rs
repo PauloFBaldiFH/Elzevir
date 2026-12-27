@@ -108,6 +108,8 @@ pub enum TextFormat {
     OrganizationCode,
     /// One e-mail address.
     Email,
+    /// Sentences of the library's own, in one or more lines.
+    Paragraph,
 }
 
 impl ChoiceType {
@@ -415,6 +417,11 @@ mod tests {
                         "{}",
                         choice.key()
                     ),
+                    // Koha installs an English sentence for its own layout of the order, where
+                    // empty is no sentence (`koha_defaults`, orders.md, item 9).
+                    ChoiceType::Text { koha_default, .. } if *name == "1PageOrderPDFText" => {
+                        assert_eq!(koha_default, "", "{}", choice.key());
+                    }
                     ChoiceType::Text { koha_default, .. } => {
                         assert_eq!(preference.default, koha_default, "{}", choice.key());
                     }
@@ -427,9 +434,10 @@ mod tests {
                         // Koha may also install an empty value that the registry names, which
                         // the code generator checks (`koha_empty`), or a "no" (`0`) that is one
                         // of the names (`koha_off`).
-                        let one = choice.info().koha_origin.len() == 1;
-                        // The name an option gives to Koha's 0, which the generator checks
-                        // (`koha_off`).
+                        // Koha names a notice's layout where the choice says what it shows
+                        // (`koha_defaults`).
+                        let one = choice.info().koha_origin.len() == 1
+                            && choice.key() != "technical.printing.order_columns";
                         let off = preference.default == "0" && !values.contains(&"0");
                         if one && !off && (!preference.default.is_empty() || values.contains(&"")) {
                             assert_eq!(preference.default, koha_default, "{}", choice.key());

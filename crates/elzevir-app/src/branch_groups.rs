@@ -13,6 +13,10 @@ pub struct BranchGroupId(pub i64);
 
 /// What a group is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one purpose of the group, chosen apart from the others"
+)]
 pub struct GroupContent {
     /// Its name, no other group's.
     pub name: String,
@@ -20,6 +24,10 @@ pub struct GroupContent {
     pub holds: bool,
     /// Whether an Item of one stays where it is returned in another.
     pub returns: bool,
+    /// Whether the public may look for titles in it.
+    pub public_search: bool,
+    /// Whether the staff may.
+    pub staff_search: bool,
     /// Its branches.
     pub branches: Vec<BranchId>,
 }
@@ -127,6 +135,8 @@ mod tests {
             name: name.to_owned(),
             holds: true,
             returns: false,
+            public_search: true,
+            staff_search: false,
             branches: branches.iter().copied().map(BranchId).collect(),
         }
     }

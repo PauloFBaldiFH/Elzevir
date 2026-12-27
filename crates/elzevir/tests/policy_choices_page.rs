@@ -1096,6 +1096,48 @@ fn the_serials_group_starts_from_the_file_and_is_changed_on_the_page() {
     drop(server);
 }
 
+/// The choices about the printed order start as Koha prints it, take a text in several lines
+/// and refuse one past the limit (policy-choices.md, item 132).
+#[test]
+fn the_printing_group_is_changed_on_the_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "technical");
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "Which columns does the printed order of a basket group have?",
+            "In force: Those, with the discount, the tax rate and the total without tax, Koha&#39;s default",
+        ],
+    );
+    let token = csrf(&page);
+    let decide = |fields| decide(address, &admin, &token, fields);
+    let long = "a".repeat(2_001);
+    let refused = decide(["technical.printing.order_text", "1", "save", &long, ""]);
+    assert_status(&refused, 422);
+    assert_says(&refused, &["type at most 2,000 characters"]);
+    let text = "Quote the order number.\r\nSend the invoice with the books.";
+    assert_status(
+        &decide(["technical.printing.order_text", "1", "save", text, ""]),
+        303,
+    );
+    assert_status(
+        &decide(["technical.printing.order_columns", "2", "save", "plain", ""]),
+        303,
+    );
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "Quote the order number.\nSend the invoice with the books.</textarea>",
+            "In force: Title, ISBN, copies, price and total, saved by the library",
+        ],
+    );
+    drop(server);
+}
+
 const SERVICE_IDLE: &str = "circulation.service.service_idle";
 
 /// A choice Koha does not have: the screen calls its default Elzevir's own and says why
