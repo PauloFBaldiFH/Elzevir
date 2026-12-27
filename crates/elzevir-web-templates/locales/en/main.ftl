@@ -6908,6 +6908,13 @@ ill-needed-by-hint = Leave it empty when there is no hurry. A request with a day
 ill-needed-until = Of use until { $day }
 ill-needed-late = Was of use until { $day }
 ill-late = The day until which it was of use has passed. Ask whether it is still wanted before going on.
+ill-mark-portal = Asked for by the patron on the catalog.
+ill-mark-over-limit = The patron is over the limit of requests. Approving makes an exception; refusing tells them the reason.
+ill-mark-given-up = The patron has not wanted it since { $day }. Tell the partner and cancel the request.
+ill-mark-gave-up = The patron gave it up on { $day }.
+ill-patron-note = What the patron told the library
+ill-reason-hint = The patron reads this reason on their account.
+ill-save-anyway = Save anyway
 ill-forgotten-hint = The patron of this request is no longer kept, so there is nobody to give it to. It can only be cancelled.
 ill-kind = What is asked for
 ill-kind-loan = Loan of a book
@@ -6993,6 +7000,22 @@ ill-refused-no-books = Not done: the partner library "{ $name }" does not lend b
 ill-refused-no-copies = Not done: the partner library "{ $name }" does not send copies, as its page says. Choose another, or correct its page.
 ill-refused-branch = Not saved: this branch does not exist. Choose one from the list.
 ill-refused-other-branch = Not done: your account does not work at the branch of this request. Ask somebody who works there.
+ill-refused-limit-patron-open = Not saved yet: the patron already has { $limit } open { $limit ->
+    [one] request
+   *[other] requests
+}, which is the limit. Source: the circulation rule of their category. Next: save again to make an exception, or wait for a request to end.
+ill-refused-limit-patron-year = Not saved yet: the patron already made { $limit } { $limit ->
+    [one] request
+   *[other] requests
+} this year, which is the limit. Source: the circulation rule of their category. Next: save again to make an exception, or wait for next year.
+ill-refused-limit-branch-open = Not saved yet: the pickup branch already has { $limit } open { $limit ->
+    [one] request
+   *[other] requests
+}, which is the limit. Source: the circulation rule of the branch. Next: save again to make an exception, or choose another branch.
+ill-refused-limit-branch-year = Not saved yet: the pickup branch already had { $limit } { $limit ->
+    [one] request
+   *[other] requests
+} this year, which is the limit. Source: the circulation rule of the branch. Next: save again to make an exception, or choose another branch.
 ill-arrival-barcode = Barcode
 ill-arrival-barcode-hint = The desk lends the book by this code. Keep the one proposed and write it on a slip, or read the label of the partner.
 ill-arrival-policy = Circulation policy
@@ -7699,6 +7722,9 @@ trail-partner-deleted = Deleted
 trail-ill-about = Request between libraries { $name }
 trail-ill-gone = Request between libraries number { $number }, which no longer exists
 trail-ill-asked-ours = Asked for by the staff for a patron: { $title }
+trail-ill-own-asked = Asked for by the patron on the catalog: { $title }
+trail-ill-own-gave-up = The patron said they want it no more
+trail-ill-own-said = The patron changed what they told the library
 trail-ill-asked-theirs = Asked for by a partner library: { $title }
 trail-ill-changed = Changed: { $title }
 trail-ill-approved = Approved
@@ -16655,6 +16681,61 @@ staff-suggestion-queue-note = Hold queue on { $date }: { $holds ->
 }
 staff-suggestion-saved = Suggestion saved.
 opac-account-suggestions = Purchase suggestions
+opac-ill-title = Requests to other libraries
+opac-ill-new = Ask another library
+opac-ill-hint = When this library does not have what you are looking for, it can ask another one. Tell us what you know; only the title is required.
+opac-ill-pickup = Branch where you pick it up
+opac-ill-needed-by = Of use until (leave empty if there is no hurry)
+opac-ill-note = Message to the library
+opac-ill-note-change = Change the message to the library
+opac-ill-note-save = Save the message
+opac-ill-note-saved = Message saved.
+opac-ill-send = Send the request
+opac-ill-send-anyway = Send anyway
+opac-ill-sent = Request sent. Follow here what happens to it.
+opac-ill-give-up = I no longer want it
+opac-ill-gave-up = Noted: you no longer want this request.
+opac-ill-none = You have not asked other libraries for anything yet.
+opac-ill-about = { $kind } · asked for on { $day }
+opac-ill-pickup-at = Pickup at { $branch }
+opac-ill-over = It is over the limit of requests, so it waits for the library to decide.
+opac-ill-given-up = On { $day } you said you no longer want it. The library will cancel it.
+opac-ill-reason = Reason: { $reason }
+opac-ill-said = Your message: { $note }
+opac-ill-state-asked = Waiting for the library to decide
+opac-ill-state-approved = Approved
+opac-ill-state-sent = Asked of another library
+opac-ill-state-promised = On its way
+opac-ill-state-waits = Here, come and pick it up
+opac-ill-state-lent = With you
+opac-ill-state-back = Returned
+opac-ill-state-delivered = Delivered
+opac-ill-state-refused = Refused
+opac-ill-state-cancelled = Cancelled
+opac-ill-found-own = You already have an open request that seems to be for the same:
+opac-ill-found-here = This library seems to have what you are looking for:
+opac-ill-found-confirm = If this is not it, send it again to confirm.
+opac-ill-bar-category = Your patron category does not make requests to other libraries here. Source: the rules of the library. Next: talk to the desk, which can ask for you.
+opac-ill-bar-expired = Your enrolment ended on { $day }, and the library takes requests here only from who is enrolled. Next: renew the enrolment at the desk.
+opac-ill-limit-patron-open = You already have { $limit ->
+    [one] one open request
+   *[other] { $limit } open requests
+}, which is the limit of your category.
+opac-ill-limit-patron-year = You already made { $limit ->
+    [one] one request
+   *[other] { $limit } requests
+} this year, which is the limit of your category.
+opac-ill-limit-branch-open = This branch already has { $limit ->
+    [one] one open request
+   *[other] { $limit } open requests
+}, which is its limit.
+opac-ill-limit-branch-year = This branch already had { $limit ->
+    [one] one request
+   *[other] { $limit } requests
+} this year, which is its limit.
+opac-ill-limit-waits = You may ask all the same: the library decides whether to make an exception.
+opac-ill-limit-refused = The request cannot be sent now. Source: the rules of the library. Next: wait for a request to end or talk to the desk.
+opac-ill-refused-now = Not done: this request has changed. It is now: { $state }. Talk to the desk if you need to.
 suggestion-field-title = Title
 suggestion-field-author = Author
 suggestion-field-publisher = Publisher

@@ -10,6 +10,7 @@
 <form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="versao" value="{{ row_version }}">
+  {% if confirms %}<input type="hidden" name="confirmar" value="1">{% endif %}
   {% if is_new %}{% if theirs %}<input type="hidden" name="de" value="parceira">
   <label>{{ t.get("ill-asking-partner") }} <select name="parceira" required autofocus><option value="">{{ t.get("ill-choose") }}</option>{% for one in partners %}<option value="{{ one.id }}"{% if one.selected %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></label>
   {% else %}<label>{{ t.get("ill-card") }} <input type="text" name="cartao" value="{{ typed.card }}" maxlength="64" required autofocus></label>{% endif %}
@@ -34,7 +35,7 @@
   <p class="form-hint" id="ill-needed-by-hint">{{ t.get("ill-needed-by-hint") }}</p>
   <label>{{ t.get("ill-note") }} <textarea name="nota" rows="3" maxlength="1000" aria-describedby="ill-note-hint">{{ typed.note }}</textarea></label>
   <p class="form-hint" id="ill-note-hint">{{ t.get("ill-note-hint") }}</p>
-  <div class="form-actions"><button type="submit">{{ t.get("ill-save") }}</button></div>
+  <div class="form-actions"><button type="submit">{% if confirms %}{{ t.get("ill-save-anyway") }}{% else %}{{ t.get("ill-save") }}{% endif %}</button></div>
 </form>{% endif %}
 </div>
 {% endblock %}

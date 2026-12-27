@@ -284,7 +284,29 @@ fn row(t: &I18n, row: &RequestRow, names: bool, day: Date) -> IllRow {
         needed_by: row_day(t, row, day),
         late: late(row, day),
         state: words::state(t, row.direction, (row.state, row.place)),
+        marks: marks(t, row),
     }
+}
+
+/// What the staff should know of a request made on the OPAC (item 56).
+fn marks(t: &I18n, row: &RequestRow) -> Vec<String> {
+    let portal = &row.portal;
+    let open = row.state.is_open();
+    [
+        portal.asked.then(|| t.get("ill-mark-portal")),
+        (open && portal.over_limit).then(|| t.get("ill-mark-over-limit")),
+        portal.given_up_on.map(|day| {
+            let key = if open {
+                "ill-mark-given-up"
+            } else {
+                "ill-mark-gave-up"
+            };
+            t.get_with(key, "day", &shown(t, day))
+        }),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Which form a new request has.
@@ -367,6 +389,7 @@ async fn form(
         is_new: kept.is_none(),
         theirs,
         row_version: kept.map_or(0, |kept| kept.row_version),
+        confirms: sent.confirms(),
         typed: sent.typed(kept.map(|kept| kept.row.kind)),
         partners,
         branches: branches(state, session, chosen, true).await,
@@ -411,9 +434,36 @@ pub(super) struct Sent {
     unidade: String,
     ate: String,
     nota: String,
+    /// Filled when what the page warned of was read, and it is sent all the same.
+    confirmar: String,
 }
 
 impl Sent {
+    /// A form with a title, an author, a publisher, a year and a number.
+    pub(super) fn starting([titulo, autor, editora, ano, numero]: [String; 5]) -> Self {
+        Self {
+            titulo,
+            autor,
+            editora,
+            ano,
+            numero,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn csrf(&self) -> &str {
+        &self.csrf
+    }
+
+    /// The branch, as the address of its option says it.
+    pub(super) fn unit(&self) -> &str {
+        &self.unidade
+    }
+
+    pub(super) fn confirms(&self) -> bool {
+        !self.confirmar.is_empty()
+    }
+
     /// What the form shows of a request that is there.
     fn of(kept: &Request) -> Self {
         let RequestDetails {
@@ -440,7 +490,7 @@ impl Sent {
         }
     }
 
-    fn kind(&self) -> RequestKind {
+    pub(super) fn kind(&self) -> RequestKind {
         if self.tipo == "copia" {
             RequestKind::Copy
         } else {
@@ -448,7 +498,7 @@ impl Sent {
         }
     }
 
-    fn typed(self, kept: Option<RequestKind>) -> IllTyped {
+    pub(super) fn typed(self, kept: Option<RequestKind>) -> IllTyped {
         IllTyped {
             copy: kept.unwrap_or_else(|| self.kind()) == RequestKind::Copy,
             card: self.cartao,
@@ -469,7 +519,7 @@ impl Sent {
 
     /// What it says; `None` when the day is not one, which the field of a browser never
     /// sends.
-    fn details(&self) -> Option<RequestDetails> {
+    pub(super) fn details(&self) -> Option<RequestDetails> {
         let day = self.ate.trim();
         let needed_by = if day.is_empty() {
             None
@@ -501,7 +551,7 @@ impl Sent {
 pub(super) async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(sent): Form<Sent>,
+    Form(mut sent): Form<Sent>,
 ) -> Response {
     let (session, port) = match opened(&state, &headers, &HANDLES) {
         Ok(opened) => opened,
@@ -511,6 +561,7 @@ pub(super) async fn create(
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
+    let past_limit = sent.confirms();
     let Some(details) = sent.details() else {
         let why = t.get("ill-refused-no-day");
         return form(&state, (&session, &port), None, (sent, Some(why))).await;
@@ -532,6 +583,7 @@ pub(super) async fn create(
                 kind,
                 details,
                 on,
+                past_limit,
             },
         )
     });
@@ -542,6 +594,11 @@ pub(super) async fn create(
         }
         Err(RequestError::Refused(refusal)) => {
             let why = words::refusal(t, direction, &refusal);
+            // Sending it again confirms this, and nothing else that comes up later.
+            sent.confirmar.clear();
+            if matches!(refusal, RequestRefusal::OverLimit(_)) {
+                sent.confirmar.push('1');
+            }
             form(&state, (&session, &port), None, (sent, Some(why))).await
         }
         Err(error) => failed(&error),
@@ -659,6 +716,9 @@ fn fitting(t: &I18n, row: &RequestRow) -> Vec<IllStep> {
                 label: t.get(label),
                 asks,
                 forward,
+                hint: (matches!(step, Step::Refuse | Step::Cancel)
+                    && row.direction == Direction::Ours)
+                    .then(|| t.get("ill-reason-hint")),
             }
         })
         .collect()
@@ -734,6 +794,8 @@ async fn page(
         row_version: kept.row_version,
         facts: facts(t, session, kept, day),
         note: kept.details.note.clone(),
+        marks: marks(t, row),
+        patron_note: kept.patron_note.clone(),
         steps,
         partners,
         handles,

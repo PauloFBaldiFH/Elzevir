@@ -363,6 +363,8 @@ pub struct OpacAccount<'a> {
     /// The reader's purchase suggestions, when the library takes them from this patron
     /// (docs/specs/acquisitions/suggestions.md, item 6).
     pub suggestions: Option<&'static str>,
+    /// The page of what they asked of other libraries.
+    pub interlibrary: Option<&'static str>,
     /// Where the patron's lists are, while the library keeps lists (lists.md, item 15).
     pub lists: Option<&'static str>,
     /// Where the patron's new-issue alerts are, while the library keeps subscriptions
