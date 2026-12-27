@@ -15,7 +15,6 @@ use elzevir_app::record_reports::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports};
 use jiff::Timestamp;
 use serde::Deserialize;

@@ -1090,7 +1090,7 @@ pub(crate) async fn record_page(
             .chain([id])
             .collect();
         let on_the_way = crate::opac_on_order::texts(&worker_state, &shown);
-        let reading_lists = crate::courses::portal::asking(&worker_state, id, patron.is_some());
+        let reading_lists = crate::courses::portal::asking(&worker_state, id, signed_in);
         Ok::<_, ()>(Some((
             record,
             items,
