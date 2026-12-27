@@ -46,6 +46,14 @@
 </form>
 {% if step.asks == IllAsks::Partner %}{% if let Some(by_mail) = by_mail %}<p><a href="{{ by_mail }}">{{ t.get("ill-mail-title") }}</a></p>{% endif %}{% endif %}
 {% endfor %}</section>{% endif %}
+{% if !names.is_empty() %}<section aria-labelledby="ill-name"><h2 id="ill-name">{{ t.get("ill-name-title") }}</h2>
+<form method="post" action="{{ url }}" class="content-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="versao" value="{{ row_version }}">
+  <label>{{ t.get("ill-name") }} <select name="nome" aria-describedby="ill-name-hint"><option value="">{{ t.get("ill-name-none") }}</option>{% for (name, has) in names %}<option value="{{ name }}"{% if *has %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <p class="muted" id="ill-name-hint">{{ t.get("ill-name-hint") }}</p>
+  <div class="form-actions"><button type="submit" name="acao" value="nome" class="quiet">{{ t.get("ill-name-save") }}</button></div>
+</form></section>{% endif %}
 {% if let Some(day) = day %}<section aria-labelledby="ill-day"><h2 id="ill-day">{{ t.get("ill-day-title") }}</h2>
 {% if let Some(note) = &day.note %}<p>{{ note }}</p>{% endif %}
 <form method="post" action="{{ url }}" class="content-form">

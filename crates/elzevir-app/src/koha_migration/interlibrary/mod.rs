@@ -4,11 +4,14 @@
 //! `ILLPartnerCode` as partner libraries, and each row of `illrequests` with its attributes
 //! and comments.
 
+mod terms;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::acquisitions::vendor::is_email;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::interlibrary::{RequestKind, RequestState};
+use elzevir_domain::interlibrary_labels::Label;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +21,8 @@ use super::{KohaPatron, KohaPlan, date, koha_millionths, number, text};
 use crate::authority_duplicates::folded;
 use crate::interlibrary::partners::{PartnerDetails, PartnerField};
 use crate::interlibrary::requests::{RequestField, WorkAsked};
+
+pub use terms::KohaTerms;
 
 /// The category of the partners when Koha says none (`installer/data/mysql/mandatory/sysprefs.sql`).
 const PARTNER_CATEGORY: &str = "IL";
@@ -109,6 +114,9 @@ pub struct KohaRequest {
     pub kind: RequestKind,
     /// Where it stands.
     pub state: RequestState,
+    /// `status_alias`, the library's own name for it.
+    #[serde(default)]
+    pub label: Label,
     /// `QUEUED`: over the limit of requests.
     pub over_limit: bool,
     /// `CANCREQ`: the patron asked to give it up.
@@ -180,6 +188,8 @@ pub struct KohaInterlibrary {
     pub other_status: usize,
     /// Requests for which Koha made a record, which it leaves in the catalog when they end.
     pub records: usize,
+    /// What whoever asks has to accept (item 94).
+    pub terms: KohaTerms,
     /// Texts longer than here, cut.
     pub cut: usize,
 }
@@ -207,6 +217,7 @@ impl KohaInterlibrary {
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let mut read = KohaInterlibrary {
         used: preference(tables, "ILLModule").as_deref() == Some("1"),
+        terms: terms::read(tables),
         ..KohaInterlibrary::default()
     };
     let names = Names {
@@ -340,7 +351,7 @@ struct Beside {
     comments: BTreeMap<u64, Vec<KohaRequestComment>>,
     batches: BTreeMap<String, String>,
     /// The names of `ILL_STATUS_ALIAS`.
-    aliases: BTreeMap<String, String>,
+    aliases: BTreeMap<String, Label>,
     /// `ILLHiddenRequestStatuses`, those the library takes as ended.
     ended: BTreeSet<String>,
     /// The partners by e-mail, as Koha writes whom it asked.
@@ -386,10 +397,7 @@ impl Beside {
             attributes,
             comments,
             batches: pairs(Table::RequestBatches, "ill_batch_id", "name"),
-            aliases: (rows(Table::AuthorisedValues).iter())
-                .filter(|row| text(row, "category").as_deref() == Some("ILL_STATUS_ALIAS"))
-                .filter_map(|row| Some((text(row, "authorised_value")?, text(row, "lib")?)))
-                .collect(),
+            aliases: terms::own_names(tables).into_iter().collect(),
             ended: preference(tables, "ILLHiddenRequestStatuses")
                 .unwrap_or_default()
                 .split([',', '|'])
@@ -502,6 +510,9 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
         asker,
         kind,
         state,
+        label: text(row, "status_alias")
+            .and_then(|alias| beside.aliases.get(&alias).cloned())
+            .unwrap_or_default(),
         over_limit: status == "QUEUED",
         cancel_asked: status == "CANCREQ" && !asks_us,
         branch: text(row, "branchcode")?,
@@ -617,9 +628,9 @@ fn unplaced(
     beside: &Beside,
 ) -> Vec<String> {
     let mut lines = vec![format!("Koha: {status}")];
-    if let Some(alias) = text(row, "status_alias") {
-        let name = beside.aliases.get(&alias).unwrap_or(&alias);
-        lines.push(format!("status_alias: {name}"));
+    // One that left the list, which Koha does not show either.
+    if let Some(alias) = text(row, "status_alias").filter(|one| !beside.aliases.contains_key(one)) {
+        lines.push(format!("status_alias: {alias}"));
     }
     if let Some(batch) = text(row, "batch_id") {
         let name = beside.batches.get(&batch).unwrap_or(&batch);

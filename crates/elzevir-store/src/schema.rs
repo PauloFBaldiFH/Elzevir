@@ -1783,43 +1783,47 @@ const MIGRATIONS: &[&str] = &[
     // 469: what a desk exception renews past; the columns are added by
     // `circulation_columns::add_renewal_exception_columns`.
     "",
-    // 470: the copy of a patron's notices to their guarantors; the columns are added by
+    // 470: the library's own names for where a request is, and the address of a branch for
+    // the messages about requests (circulation/interlibrary-loan.md, section 12), columns
+    // added by `circulation_columns::add_label_columns`.
+    "",
+    // 471: the copy of a patron's notices to their guarantors; the columns are added by
     // `circulation_columns::add_guarantor_copy_columns`.
     "",
-    // 471: what a return tells of the patron; the columns are added by
+    // 472: what a return tells of the patron; the columns are added by
     // `circulation_columns::add_checkin_told_columns`.
     "",
-    // 472: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
+    // 473: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
     // with columns added by `circulation_columns::add_registration_mail_columns`.
     include_str!("registration_mails.sql"),
-    // 473: the parts of an Item (check-in.md, item 34), from the source records by
+    // 474: the parts of an Item (check-in.md, item 34), from the source records by
     // `catalog::backfill_item_notes`, and whether the desk checks them, a column added by
     // `circulation_columns::add_confirm_parts_column`.
     "",
-    // 474: what the OPAC leaves out of a record and who sees the hidden ones
+    // 475: what the OPAC leaves out of a record and who sees the hidden ones
     // (docs/specs/catalog/opac-visibility.md, items 30 and 31); the columns are added by
     // `circulation_columns::add_hidden_from_public_columns`.
     "",
-    // 475: what the library asks of who catalogs (docs/specs/catalog/quality-rules.md, items
+    // 476: what the library asks of who catalogs (docs/specs/catalog/quality-rules.md, items
     // 34 to 40); the columns are added by `circulation_columns::add_cataloging_choice_columns`.
     "",
-    // 476: the fields the copy of a subscription leaves empty (docs/specs/serials/
+    // 477: the fields the copy of a subscription leaves empty (docs/specs/serials/
     // subscriptions.md, item 23.11), a column added by
     // `circulation_columns::add_subscription_copy_column`.
     "",
-    // 477: the field of the files with the content warnings and the address of the help for
+    // 478: the field of the files with the content warnings and the address of the help for
     // the fields of the forms (docs/specs/catalog/editing.md, items 69 and 70), columns added
     // by `circulation_columns::add_catalog_form_columns`.
     "",
-    // 478: the broader and narrower terms of an authority, with whether their tree shows and
+    // 479: the broader and narrower terms of an authority, with whether their tree shows and
     // whether a search follows the links (docs/specs/catalog/authorities.md, items 74 to
     // 80), made by `circulation_columns::add_authority_relation_columns`.
     "",
-    // 479: the uses an authority record says its heading is for, what it says of a person or
+    // 480: the uses an authority record says its heading is for, what it says of a person or
     // an organization, and the three choices about them. The columns are added in code when
     // missing; the table is made by the same step.
     "",
-    // 480: whether an open record of the catalog leads to the next result, and how many of the
+    // 481: whether an open record of the catalog leads to the next result, and how many of the
     // last patrons opened a session goes back to; columns added in code when missing.
     "",
 ];
@@ -2157,27 +2161,27 @@ const TERMINAL_CHOICES_VERSION: i64 = 411;
 /// The migration of what a desk exception renews past.
 const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 /// The migration of the copy of a patron's notices to their guarantors.
-const GUARANTOR_COPY_VERSION: i64 = 470;
+const GUARANTOR_COPY_VERSION: i64 = 471;
 /// The migration of what a return tells of the patron.
-const CHECKIN_TOLD_VERSION: i64 = 471;
+const CHECKIN_TOLD_VERSION: i64 = 472;
 /// The migration of who hears of the registrations on the OPAC.
-const REGISTRATION_MAILS_VERSION: i64 = 472;
+const REGISTRATION_MAILS_VERSION: i64 = 473;
 /// The migration of the parts of an Item.
-const ITEM_PARTS_VERSION: i64 = 473;
+const ITEM_PARTS_VERSION: i64 = 474;
 /// The migration of the notes and the records the public does not see.
-const HIDDEN_FROM_PUBLIC_VERSION: i64 = 474;
+const HIDDEN_FROM_PUBLIC_VERSION: i64 = 475;
 /// The migration of what the library asks of who catalogs.
-const CATALOGING_CHOICES_VERSION: i64 = 475;
+const CATALOGING_CHOICES_VERSION: i64 = 476;
 /// The migration of the fields the copy of a subscription leaves empty.
-const SUBSCRIPTION_COPY_VERSION: i64 = 476;
+const SUBSCRIPTION_COPY_VERSION: i64 = 477;
 /// The migration of the content warnings' field and of the help for the fields.
-const CATALOG_FORM_VERSION: i64 = 477;
+const CATALOG_FORM_VERSION: i64 = 478;
 /// The migration of the broader and narrower terms.
-const AUTHORITY_RELATIONS_VERSION: i64 = 478;
+const AUTHORITY_RELATIONS_VERSION: i64 = 479;
 /// The migration of what an authority record says of its heading and of a person.
-const AUTHORITY_RECORD_VERSION: i64 = 479;
+const AUTHORITY_RECORD_VERSION: i64 = 480;
 /// The migration of the next result and of the last patrons opened.
-const GOING_BACK_VERSION: i64 = 480;
+const GOING_BACK_VERSION: i64 = 481;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2280,6 +2284,9 @@ const ASKS_VERSION: i64 = 463;
 
 /// The migration that adds the terms to accept and what a request costs.
 const TERMS_VERSION: i64 = 466;
+
+/// The migration of the names of the library for where a request is (W6-03, part 11).
+const LABELS_VERSION: i64 = 470;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2858,6 +2865,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == TERMS_VERSION {
         crate::circulation_columns::add_terms_columns(connection)?;
+    }
+    if version == LABELS_VERSION {
+        crate::circulation_columns::add_label_columns(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;
