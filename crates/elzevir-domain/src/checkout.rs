@@ -1718,7 +1718,7 @@ mod tests {
         assert!(asked.alerts.is_empty());
         facts.item.on_loan = Some(LoanHolder::ThisPatron);
         let extended = check_checkout(&facts, &asking);
-        assert_eq!(extended.confirm, [Confirm::Renew, parts]);
+        assert_eq!(extended.confirm, [parts, Confirm::Renew]);
         facts.parts = None;
         assert_eq!(check_checkout(&facts, &asking).confirm, [Confirm::Renew]);
     }
