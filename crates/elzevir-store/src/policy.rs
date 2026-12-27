@@ -307,7 +307,7 @@ pub(crate) fn warning_field(connection: &Connection) -> rusqlite::Result<Option<
     Ok(tag.as_deref().and_then(WarningField::read))
 }
 
-impl crate::ElzevirStore {
+impl ElzevirStore {
     /// The field where the files of this library keep content warnings, for an import.
     ///
     /// # Errors
