@@ -13,7 +13,9 @@ use elzevir_app::authority_search::{
     AuthorityClass, AuthorityList, LIST_PAGE, ListedAuthority, MAX_LOOKUP,
 };
 use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkingKind};
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::search::Facet;
+use elzevir_domain::heading_use::HeadingUse;
 use elzevir_web_templates::{AuthorityListPage, AuthorityRow, AuthorityTab, I18n, url_encode};
 
 use crate::authority_exporting::{PATH as EXPORT, exports};
@@ -21,6 +23,7 @@ use crate::icons::{agent_icon, subject_icon};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::staff_bar::catalogues;
+use crate::suggesting::uses_text;
 use crate::{AppState, render};
 
 /// The list's address, which the Authorities scope searches.
@@ -83,8 +86,14 @@ pub(crate) async fn list(
         });
     }
     let asked = query.clone();
-    let read = tokio::task::spawn_blocking(move || lookup.look_up(class, &asked, page)).await;
-    let Ok(Ok(list)) = read else {
+    let reader = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let list = lookup.look_up(class, &asked, page)?;
+        let uses = uses_of(&reader, &list)?;
+        Ok::<_, CatalogReadError>((list, uses))
+    })
+    .await;
+    let Ok(Ok((list, uses))) = read else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             render(&AuthorityListPage {
@@ -103,6 +112,9 @@ pub(crate) async fn list(
     };
     let cataloguer = catalogues(&state, &session);
     let mut shown = page_of(t, query, &list, page, cataloguer);
+    for (row, uses) in shown.rows.iter_mut().zip(uses) {
+        row.uses = uses.map(|uses| uses_text(t, uses));
+    }
     if list.total() > 0 && exports(&state, &session) {
         let class = class_name(list.class);
         shown.export = Some(format!(
@@ -111,6 +123,24 @@ pub(crate) async fn list(
         ));
     }
     render(&shown)
+}
+
+/// What the record of each authority of `list` says its heading is for, while the library
+/// shows it (item 84).
+fn uses_of(
+    state: &AppState,
+    list: &AuthorityList,
+) -> Result<Vec<Option<HeadingUse>>, CatalogReadError> {
+    if !state.technical().show_heading_use().value {
+        return Ok(Vec::new());
+    }
+    let named: Vec<LinkedAuthority> = list.rows.iter().map(|row| row.authority).collect();
+    let said = state.inner.staff_ports.authorities.heading_uses(&named)?;
+    let of = |authority: &LinkedAuthority| {
+        let found = said.iter().find(|(named, _)| named == authority);
+        found.map(|(_, uses)| *uses)
+    };
+    Ok(named.iter().map(of).collect())
 }
 
 /// The page for `list`, page `page` of the search `query`.
@@ -213,6 +243,7 @@ fn row_of(t: &I18n, row: &ListedAuthority, cataloguer: bool) -> AuthorityRow {
         works: t.get_numbers("authority-list-works", &[("count", row.works)]),
         also: (!row.variants.is_empty())
             .then(|| t.get_with("authority-list-also", "forms", &row.variants.join(" · "))),
+        uses: None,
         history: cataloguer.then_some(history),
     }
 }

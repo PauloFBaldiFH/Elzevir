@@ -19,6 +19,7 @@ mod account_reductions;
 mod accounts;
 mod appearance;
 mod audit_entities;
+mod author_facts;
 pub mod author_tables;
 mod authorities;
 mod authority_export;

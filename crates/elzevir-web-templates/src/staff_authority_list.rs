@@ -57,6 +57,9 @@ pub struct AuthorityRow {
     /// "Also known as: …" with the variant forms that hold the search, when the heading
     /// does not.
     pub also: Option<String>,
+    /// What its record says the heading is for, while the library shows it
+    /// (docs/specs/catalog/authorities.md, item 84).
+    pub uses: Option<String>,
     /// Its History, for cataloguers.
     pub history: Option<String>,
 }

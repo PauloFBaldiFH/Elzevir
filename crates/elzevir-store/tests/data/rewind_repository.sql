@@ -1,3 +1,9 @@
+-- Undo migration 479 (what an authority record says of its heading and of a person).
+DROP TABLE authority_facts;
+ALTER TABLE opac_account_settings DROP COLUMN author_information;
+ALTER TABLE technical_settings DROP COLUMN show_heading_use;
+ALTER TABLE technical_settings DROP COLUMN consider_heading_use;
+ALTER TABLE authority_nodes DROP COLUMN heading_use;
 -- Undo migration 478 (the broader and narrower terms); the wider check of the links
 -- stays, and refuses none of those from before.
 ALTER TABLE technical_settings DROP COLUMN related_terms_in_search;

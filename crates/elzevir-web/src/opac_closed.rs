@@ -200,6 +200,7 @@ pub(crate) async fn gate(
         registration_category: policy.registration_category_marked(),
         copies_show: policy.copies_show().value,
         hidden_notes: policy.hidden_notes().value,
+        author_information: policy.author_information().value,
         branch_facets: policy.branch_facets().value,
         results_show: policy.results_show().value,
         place_looks_at: policy.place_looks_at().value,

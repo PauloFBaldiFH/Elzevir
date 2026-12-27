@@ -749,6 +749,25 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
     }
 
+    fn heading_uses(
+        &self,
+        authorities: &[LinkedAuthority],
+    ) -> Result<Vec<(LinkedAuthority, elzevir_domain::heading_use::HeadingUse)>, CatalogReadError>
+    {
+        self.readers()
+            .read(|c| crate::author_facts::heading_uses(c, authorities))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
+    fn author_facts(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Vec<elzevir_app::author_facts::AuthorFacts>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::author_facts::of_instance(c, instance))
+            .map_err(|error: rusqlite::Error| CatalogReadError(error.to_string()))
+    }
+
     fn impact(
         &self,
         authority: LinkedAuthority,

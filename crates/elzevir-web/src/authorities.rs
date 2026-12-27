@@ -253,26 +253,31 @@ const DATASETS: &[(&str, &str)] = &[
     ("id.worldcat.org", "WorldCat"),
 ];
 
+/// The dataset a web address belongs to, by its name or its host; `None` when the text is no
+/// web address.
+pub(crate) fn dataset(address: &str) -> Option<String> {
+    let host = ["https://", "http://"]
+        .iter()
+        .find_map(|scheme| address.strip_prefix(scheme))
+        .and_then(|rest| rest.split('/').next())
+        .filter(|host| !host.is_empty())?;
+    let known = DATASETS
+        .iter()
+        .find(|(domain, _)| host == *domain || host.ends_with(&format!(".{domain}")));
+    Some(known.map_or_else(|| host.to_owned(), |(_, name)| (*name).to_owned()))
+}
+
 /// A chip for an identifier: a web address opens, under the dataset's name or its host;
 /// any other value, such as a control number, is shown as it is.
 fn identifier_chip(link: &AuthorityLink) -> IdentifierChip {
     let value = link.value.clone();
-    let host = ["https://", "http://"]
-        .iter()
-        .find_map(|scheme| value.strip_prefix(scheme))
-        .and_then(|rest| rest.split('/').next())
-        .filter(|host| !host.is_empty());
-    let Some(host) = host else {
+    let Some(label) = dataset(&value) else {
         return IdentifierChip {
             label: value.clone(),
             value,
             href: None,
         };
     };
-    let label = DATASETS
-        .iter()
-        .find(|(domain, _)| host == *domain || host.ends_with(&format!(".{domain}")))
-        .map_or_else(|| host.to_owned(), |(_, name)| (*name).to_owned());
     IdentifierChip {
         label,
         href: Some(value.clone()),

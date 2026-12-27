@@ -2327,6 +2327,47 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
+/// Migration 479: adds what an authority record says of the uses of its heading and of a
+/// person or an organization, and whether the catalog and the OPAC follow and show it
+/// (docs/specs/catalog/authorities.md, items 81 to 89).
+pub(crate) fn add_authority_record_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "authority_nodes",
+        &[(
+            "heading_use",
+            "ALTER TABLE authority_nodes ADD COLUMN heading_use INTEGER
+               CHECK (heading_use BETWEEN 0 AND 7)",
+        )],
+    )?;
+    add_missing_to(
+        connection,
+        "technical_settings",
+        &[
+            (
+                "consider_heading_use",
+                "ALTER TABLE technical_settings ADD COLUMN consider_heading_use INTEGER
+                   CHECK (consider_heading_use IN (0, 1))",
+            ),
+            (
+                "show_heading_use",
+                "ALTER TABLE technical_settings ADD COLUMN show_heading_use INTEGER
+                   CHECK (show_heading_use IN (0, 1))",
+            ),
+        ],
+    )?;
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "author_information",
+            "ALTER TABLE opac_account_settings ADD COLUMN author_information TEXT
+               CHECK (length(author_information) <= 200)",
+        )],
+    )?;
+    connection.execute_batch(include_str!("author_facts.sql"))
+}
+
 /// Migration 478: adds whether an authority shows its tree and whether a search follows its
 /// links (docs/specs/catalog/authorities.md, items 78 to 80), and lets a link be to a
 /// broader or a narrower term.

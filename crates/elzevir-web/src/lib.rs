@@ -233,6 +233,7 @@ mod on_the_spot;
 mod opac;
 mod opac_account;
 mod opac_any_edition;
+mod opac_authors;
 mod opac_closed;
 mod opac_discharges;
 mod opac_ended_holds;

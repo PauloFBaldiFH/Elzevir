@@ -1815,6 +1815,10 @@ const MIGRATIONS: &[&str] = &[
     // whether a search follows the links (docs/specs/catalog/authorities.md, items 74 to
     // 80), made by `circulation_columns::add_authority_relation_columns`.
     "",
+    // 479: the uses an authority record says its heading is for, what it says of a person or
+    // an organization, and the three choices about them. The columns are added in code when
+    // missing; the table is made by the same step.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2167,6 +2171,8 @@ const SUBSCRIPTION_COPY_VERSION: i64 = 476;
 const CATALOG_FORM_VERSION: i64 = 477;
 /// The migration of the broader and narrower terms.
 const AUTHORITY_RELATIONS_VERSION: i64 = 478;
+/// The migration of what an authority record says of its heading and of a person.
+const AUTHORITY_RECORD_VERSION: i64 = 479;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2898,6 +2904,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         HIDDEN_FROM_PUBLIC_VERSION => {
             crate::circulation_columns::add_hidden_from_public_columns(connection)?;
+        }
+        AUTHORITY_RECORD_VERSION => {
+            crate::circulation_columns::add_authority_record_columns(connection)?;
         }
         AUTHORITY_RELATIONS_VERSION => {
             crate::circulation_columns::add_authority_relation_columns(connection)?;

@@ -1097,6 +1097,7 @@ pub(crate) async fn record_page(
             .collect();
         let on_the_way = crate::opac_on_order::texts(&worker_state, &shown);
         let reading_lists = crate::courses::portal::asking(&worker_state, id, signed_in);
+        let authors = crate::opac_authors::of(&worker_state, id);
         Ok::<_, ()>(Some((
             record,
             items,
@@ -1108,7 +1109,7 @@ pub(crate) async fn record_page(
                 links,
                 subscriptions,
                 on_the_way,
-                reading_lists,
+                (reading_lists, authors),
             ),
             crate::record_reports::offered(&worker_state, id),
             sight,
@@ -1117,7 +1118,8 @@ pub(crate) async fn record_page(
     .await;
     match rendered {
         Ok(Ok(Some((record, items, family, deposit, blocks, report_url, sight)))) => {
-            let (covers, hosts, links, subscriptions, on_the_way, reading_lists) = blocks;
+            let (covers, hosts, links, subscriptions, on_the_way, (reading_lists, authors)) =
+                blocks;
             let t = &state.inner.i18n;
             let origin = crate::catalog::request_origin(&state, headers);
             let page = render(&OpacRecord {
@@ -1147,6 +1149,7 @@ pub(crate) async fn record_page(
                 list_url: (state.keeps_patron_lists() && record.public)
                     .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),
                 reading_lists,
+                authors,
                 report_url,
                 items,
                 online: record.online,

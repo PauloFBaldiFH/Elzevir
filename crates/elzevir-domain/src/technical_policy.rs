@@ -89,6 +89,10 @@ pub struct TechnicalRow {
     pub content_warning_field: Option<String>,
     /// `technical.cataloging.field_help_address` (Koha: `MarcFieldDocURL`).
     pub field_help_address: Option<String>,
+    /// `technical.cataloging.consider_heading_use` (Koha: `ConsiderHeadingUse`).
+    pub consider_heading_use: Option<bool>,
+    /// `technical.cataloging.show_heading_use` (Koha: `ShowHeadingUse`).
+    pub show_heading_use: Option<bool>,
     /// `technical.cataloging.authority_hierarchy` (Koha: `AuthDisplayHierarchy`).
     pub authority_hierarchy: Option<bool>,
     /// `technical.cataloging.related_terms_in_search` (Koha:
@@ -122,6 +126,8 @@ impl TechnicalRow {
         copy_leaves_empty: None,
         content_warning_field: None,
         field_help_address: None,
+        consider_heading_use: None,
+        show_heading_use: None,
         authority_hierarchy: None,
         related_terms_in_search: None,
         row_version: 0,
@@ -216,6 +222,8 @@ pub struct TechnicalPolicy {
     copy_leaves_empty: Resolved<LeftEmpty>,
     content_warning_field: Resolved<String>,
     field_help_address: Resolved<String>,
+    consider_heading_use: Resolved<bool>,
+    show_heading_use: Resolved<bool>,
     authority_hierarchy: Resolved<bool>,
     related_terms_in_search: Resolved<bool>,
 }
@@ -325,6 +333,8 @@ impl TechnicalPolicy {
             field_help_address: row.text(row.field_help_address.as_ref(), None, ""),
             order_text: row.text(row.order_text.as_ref(), None, ""),
             unique_inventory_number: row.saved(row.unique_inventory_number).unwrap_or(off),
+            consider_heading_use: row.saved(row.consider_heading_use).unwrap_or(off),
+            show_heading_use: row.saved(row.show_heading_use).unwrap_or(off),
             authority_hierarchy: row.saved(row.authority_hierarchy).unwrap_or(off),
             related_terms_in_search: row.saved(row.related_terms_in_search).unwrap_or(off),
             existing_headings_only: row.saved(row.existing_headings_only).unwrap_or(off),
@@ -458,6 +468,20 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn order_text(&self) -> &Resolved<String> {
         &self.order_text
+    }
+
+    /// Whether the forms and the linking of headings leave out the authorities whose record
+    /// says another use (docs/specs/catalog/authorities.md, items 82 and 83).
+    #[must_use]
+    pub const fn consider_heading_use(&self) -> Resolved<bool> {
+        self.consider_heading_use
+    }
+
+    /// Whether the suggestions and the list of authorities say what each heading is for
+    /// (item 84 of the same).
+    #[must_use]
+    pub const fn show_heading_use(&self) -> Resolved<bool> {
+        self.show_heading_use
     }
 
     /// Whether an authority shows the tree of its broader and narrower terms

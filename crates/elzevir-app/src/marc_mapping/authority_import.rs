@@ -2,6 +2,7 @@
 //! MARC21 authority edge. Retain exact source bytes alongside each candidate.
 use super::{DataField, work::subject_of};
 use crate::{
+    author_facts::{Fact, MAX_FACTS},
     authorities::MAX_IDENTIFIERS,
     authority_identity::{MAX_IDENTIFIER_CHARS, addressed, numbered},
     catalog::{AuthorityLink, NewSubject},
@@ -9,6 +10,7 @@ use crate::{
 };
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::{AuthorityLinkKind, SubjectKind};
+use elzevir_domain::heading_use::HeadingUse;
 use elzevir_marc::{Field, Record};
 
 fn text(bytes: &[u8]) -> Option<&str> {
@@ -213,19 +215,54 @@ fn uses(fixed: &[u8]) -> Option<HeadingUse> {
     Some(HeadingUse::read([codes[0], codes[1], codes[2]]))
 }
 
-/// Adds the facts of a field, and says whether they are all it says and all of them fit.
-fn collect_facts(
-    facts: &mut Vec<(usize, Fact)>,
-    position: usize,
-    tag: [u8; 3],
-    subfields: &[elzevir_marc::Subfield],
-) -> bool {
-    let (read, whole) = super::author_facts::read(tag, subfields);
-    let fits = read.len() <= MAX_FACTS.saturating_sub(facts.len());
-    if fits {
-        facts.extend(read.into_iter().map(|fact| (position, fact)));
+/// What a record says besides its headings and its sources.
+#[derive(Default)]
+struct Said {
+    thesaurus: Option<String>,
+    identifiers: Vec<Identified>,
+    heading_use: Option<HeadingUse>,
+    facts: Vec<(usize, Fact)>,
+}
+
+impl Said {
+    /// Reads a field, and says whether nothing of it is left in the original only.
+    fn hear(&mut self, position: usize, field: &Field) -> bool {
+        let tag = field.tag();
+        let tag = tag.as_bytes();
+        match field {
+            Field::Control { value, .. } if tag == b"008" => {
+                self.heading_use = self.heading_use.or_else(|| uses(value));
+                false
+            }
+            Field::Data { subfields, .. } if tag == b"040" => {
+                let taken = self.thesaurus.take();
+                self.thesaurus = taken.or_else(|| thesaurus_of(subfields));
+                false
+            }
+            Field::Data {
+                subfields,
+                indicators,
+                ..
+            } if matches!(tag, b"024" | b"035") => {
+                let read = identifier(*tag, *indicators, subfields);
+                let kept = read.filter(|_| self.identifiers.len() < MAX_IDENTIFIERS);
+                let field = position;
+                self.identifiers
+                    .extend(kept.clone().map(|link| Identified { field, link }));
+                kept.is_some()
+            }
+            Field::Data { subfields, .. } => {
+                let (read, whole) = super::author_facts::read(*tag, subfields);
+                let fits = read.len() <= MAX_FACTS.saturating_sub(self.facts.len());
+                if fits {
+                    let read = read.into_iter().map(|fact| (position, fact));
+                    self.facts.extend(read);
+                }
+                fits && whole
+            }
+            Field::Control { .. } => false,
+        }
     }
-    fits && whole
 }
 
 /// A title that ignores no character says nothing more in its second indicator.
@@ -248,9 +285,7 @@ pub(crate) fn project(
     let mut relations = Vec::new();
     let mut sources = Vec::new();
     let mut unprojected = Vec::new();
-    let mut thesaurus = None;
-    let mut identifiers = Vec::new();
-    let (mut heading_use, mut facts) = (None, Vec::new());
+    let mut said = Said::default();
     for (i, field) in record.fields.iter().enumerate() {
         let position = i + 1;
         let tag = field.tag();
@@ -258,10 +293,6 @@ pub(crate) fn project(
         match field {
             Field::Control { value, .. } if tag == b"001" => take_control(&mut number, value)?,
             Field::Control { value, .. } if tag == b"003" => take_control(&mut agency, value)?,
-            Field::Control { value, .. } if tag == b"008" => {
-                heading_use = heading_use.or_else(|| uses(value));
-                unprojected.push(position);
-            }
             Field::Data {
                 indicators,
                 subfields,
@@ -306,47 +337,29 @@ pub(crate) fn project(
                     unprojected.push(position);
                 }
             }
-            Field::Data { subfields, .. } if tag == b"040" => {
-                thesaurus = thesaurus.or_else(|| thesaurus_of(subfields));
-                unprojected.push(position);
-            }
-            Field::Data {
-                subfields,
-                indicators,
-                ..
-            } if matches!(tag, b"024" | b"035") => {
-                let read = identifier(*tag, *indicators, subfields);
-                if let Some(link) = read.filter(|_| identifiers.len() < MAX_IDENTIFIERS) {
-                    let field = position;
-                    identifiers.push(Identified { field, link });
-                } else {
-                    unprojected.push(position);
-                }
-            }
-            Field::Data { subfields, .. } if matches!(tag, b"370" | b"371" | b"372" | b"373" | b"374") => {
-                if !collect_facts(&mut facts, position, *tag, subfields) {
-                    unprojected.push(position);
-                }
-            }
             // UNIMARC authority access points have their own meanings.
             _ if unimarc_access_point(tag) => {
                 return Err("incompatible authority family");
             }
-            _ => unprojected.push(position),
+            _ => {
+                if !said.hear(position, field) {
+                    unprojected.push(position);
+                }
+            }
         }
     }
     let mut authorized = authorized.ok_or("missing authorized form")?;
     // `008/11` alone says little: Koha writes `a` there in every record
     // (authority-export.md, item 15).
-    authorized.thesaurus = thesaurus;
+    authorized.thesaurus = said.thesaurus;
     Ok(Unit {
         key: agency.zip(number).and_then(|(a, n)| key(a, n)),
         authorized,
         compound,
         variants,
-        identifiers,
-        heading_use,
-        facts,
+        identifiers: said.identifiers,
+        heading_use: said.heading_use,
+        facts: said.facts,
         unprojected: with_unfollowed(unprojected, &relations),
         relations,
         sources,

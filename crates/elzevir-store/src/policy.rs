@@ -12,6 +12,7 @@ use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::audience::YoungerThanAudience;
+use elzevir_domain::author_facts::ShownFacts;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
@@ -174,7 +175,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
                     results_show,
                     self_registration_unique_email, registration_mail,
-                    registration_mail_address, hidden_records_networks, hidden_notes
+                    registration_mail_address, hidden_records_networks, hidden_notes,
+                    author_information
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -217,6 +219,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     hidden_records_networks: text(row, 61)?
                         .map(|saved| LibraryNetworks::read(&saved)),
                     hidden_notes: text(row, 62)?.as_deref().map(HiddenNotes::from_text),
+                    author_information: text(row, 63)?.as_deref().map(ShownFacts::from_text),
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -267,7 +270,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     order_columns, order_text,
                     unique_inventory_number, existing_headings_only, copy_leaves_empty,
                     content_warning_field, field_help_address,
-                    authority_hierarchy, related_terms_in_search
+                    authority_hierarchy, related_terms_in_search,
+                    consider_heading_use, show_heading_use
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -296,6 +300,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     field_help_address: text(row, 21)?,
                     authority_hierarchy: flag(row, 22)?,
                     related_terms_in_search: flag(row, 23)?,
+                    consider_heading_use: flag(row, 24)?,
+                    show_heading_use: flag(row, 25)?,
                 })
             },
         )

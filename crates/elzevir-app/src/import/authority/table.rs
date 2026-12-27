@@ -99,6 +99,8 @@ fn project(
         sources: Vec::new(),
         relations: Vec::new(),
         identifiers: Vec::new(),
+        heading_use: None,
+        facts: Vec::new(),
         unprojected: Vec::new(),
         original: Vec::new(),
         offset,

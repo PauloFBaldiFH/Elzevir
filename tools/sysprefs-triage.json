@@ -765,9 +765,8 @@
       "nota": "`circulation.holds.count_days_ahead` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3b), set under Administration."
     },
     "ConsiderHeadingUse": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
+      "destino": "escolha",
+      "nota": "The library chooses whether the forms and the linking of headings leave out an authority whose record says another use."
     },
     "ConsiderLibraryHoursInCirculation": {
       "destino": "planejada",
@@ -2111,9 +2110,8 @@
       "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OPACAuthorIdentifiersAndInformation": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web."
+      "destino": "escolha",
+      "nota": "The library chooses what the record in the OPAC tells of its authors, from their authority records and identifiers."
     },
     "OpacAuthorities": {
       "destino": "interface",
@@ -3224,9 +3222,8 @@
       "nota": "Always shown, to staff and to the public, when the record has parts (parts-and-host.md, items 20 and 24). A record without parts shows nothing, so hiding them would only keep an article from being found."
     },
     "ShowHeadingUse": {
-      "destino": "planejada",
-      "item": "W3-13",
-      "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
+      "destino": "escolha",
+      "nota": "The library chooses whether the suggestions and the list of authorities say what each heading may be used for."
     },
     "showLastPatron": {
       "destino": "planejada",

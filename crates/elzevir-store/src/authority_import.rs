@@ -12,6 +12,7 @@ use elzevir_app::{
 };
 use elzevir_domain::authority_relation::AuthorityRelation;
 use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::heading_use::HeadingUse;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -218,6 +219,8 @@ pub(crate) fn projection(unit: &Unit) -> Result<String, String> {
     // The same goes for the fields whose identifiers are read since its item 31.
     let mut unprojected = unit.unprojected.clone();
     unprojected.extend(unit.identifiers.iter().map(|found| found.field));
+    // For what it says of a person, read since authorities.md, item 85.
+    unprojected.extend(unit.facts.iter().map(|(field, _)| *field));
     // And for the broader and narrower terms, read since authorities.md, item 74: they were
     // left for review, in the original only.
     let directed = |link: &&Reference| link.relation != AuthorityRelation::Related;
@@ -271,8 +274,8 @@ pub(crate) fn create_node(
         .map_err(StoreError::from)?;
         agent = Some(c.last_insert_rowid());
     }
-    c.execute("INSERT INTO authority_nodes(origin,agency,external_id,subject_id,agent_id,projection,subject_version,agent_version)
-        VALUES(?1,?2,?3,?4,?5,?6,1,?7)",params![origin,key.agency,key.number,subject,agent,projection,agent.map(|_|1)]).map_err(StoreError::from)?;
+    c.execute("INSERT INTO authority_nodes(origin,agency,external_id,subject_id,agent_id,projection,subject_version,agent_version,heading_use)
+        VALUES(?1,?2,?3,?4,?5,?6,1,?7,?8)",params![origin,key.agency,key.number,subject,agent,projection,agent.map(|_|1),unit.heading_use.map(HeadingUse::code)]).map_err(StoreError::from)?;
     let node = c.last_insert_rowid();
     for (i, variant) in (0_i64..).zip(&unit.variants) {
         c.execute("INSERT INTO authority_variants(node_id,position,kind,heading,form) VALUES(?1,?2,?3,?4,?5)",
@@ -286,6 +289,8 @@ pub(crate) fn create_node(
         )
         .map_err(StoreError::from)?;
     }
+    crate::author_facts::write(c, node, unit.facts.iter().map(|(_, fact)| fact))
+        .map_err(StoreError::from)?;
     for (i, citation) in (0_i64..).zip(&unit.sources) {
         c.execute(
             "INSERT INTO authority_sources(node_id,position,citation) VALUES(?1,?2,?3)",

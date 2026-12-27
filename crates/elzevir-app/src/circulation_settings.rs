@@ -1258,6 +1258,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OrderText => written(policies.technical.order_text()),
         ChoiceKey::UniqueInventoryNumber => boolean(policies.technical.unique_inventory_number()),
         ChoiceKey::ExistingHeadingsOnly => boolean(policies.technical.existing_headings_only()),
+        ChoiceKey::ConsiderHeadingUse => boolean(policies.technical.consider_heading_use()),
+        ChoiceKey::ShowHeadingUse => boolean(policies.technical.show_heading_use()),
         ChoiceKey::AuthorityHierarchy => boolean(policies.technical.authority_hierarchy()),
         ChoiceKey::RelatedTermsInSearch => boolean(policies.technical.related_terms_in_search()),
         ChoiceKey::ContentWarningField => written(policies.technical.content_warning_field()),
@@ -1347,6 +1349,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::LibraryNetworks => networks(policies.opac.library_networks()),
         ChoiceKey::HiddenRecordsNetworks => networks(policies.opac.hidden_records_networks()),
+        ChoiceKey::AuthorInformation => {
+            let facts = policies.opac.author_information();
+            set_of(facts.value.names(), facts.source)
+        }
         ChoiceKey::HiddenNotes => {
             let hidden = policies.opac.hidden_notes();
             set_of(hidden.value.names(), hidden.source)

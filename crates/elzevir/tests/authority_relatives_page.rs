@@ -9,6 +9,9 @@
     reason = "integration helpers fail the test on error"
 )]
 
+#[path = "authority_relatives_page/what_records_say.rs"]
+mod what_records_say;
+
 mod running_server;
 
 use std::net::SocketAddr;
@@ -48,8 +51,8 @@ fn topic(authid: u64, heading: &str, broader: Option<(&str, u64)>) -> KohaAuthor
     }
 }
 
-/// A fictional record about `subject`.
-fn about(title: &str, subject: &str) -> Record {
+/// A fictional record about `subject`, by `author` when it names one.
+fn about(title: &str, author: Option<&str>, subject: &str) -> Record {
     let field = |tag: [u8; 3], indicators: [u8; 2], text: &str| Field::Data {
         tag: Tag::new(tag),
         indicators,
@@ -58,17 +61,20 @@ fn about(title: &str, subject: &str) -> Record {
             value: text.as_bytes().to_vec(),
         }],
     };
+    let author = author.map(|author| field(*b"100", *b"1 ", author));
+    let described = [
+        field(*b"245", *b"00", title),
+        field(*b"650", *b" 4", subject),
+    ];
     Record {
         leader: *b"00000nam a2200000 i 4500",
-        fields: vec![
-            field(*b"245", *b"00", title),
-            field(*b"650", *b" 4", subject),
-        ],
+        fields: author.into_iter().chain(described).collect(),
     }
 }
 
-/// Living beings, over animals, over birds: a title of each but of living beings.
-fn library(data: &Path) {
+/// Living beings, over animals, over birds, and the `titles`, each with its author and its
+/// subject.
+fn library(data: &Path, titles: &[(&str, Option<&str>, &str)]) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
@@ -108,11 +114,13 @@ fn library(data: &Path) {
         submit(WriteCommand::MigrateKohaAuthorities(Box::new(batch)));
     }
     let mut file = Vec::new();
-    for (title, subject) in [("Ninhos", "Aves"), ("Bichos do quintal", "Animais")] {
-        about(title, subject).write_iso2709(&mut file).unwrap();
+    for (title, author, subject) in titles {
+        about(title, *author, subject)
+            .write_iso2709(&mut file)
+            .unwrap();
     }
     let report = import_marc21(file.as_slice(), &store, &ImportOptions::default()).unwrap();
-    assert_eq!((report.read, report.imported), (2, 2), "{report:?}");
+    assert_eq!(report.failures.len(), 0, "{report:?}");
     store.shutdown().unwrap();
 }
 
@@ -129,8 +137,22 @@ fn subject(data: &Path, heading: &str) -> i64 {
         .unwrap()
 }
 
-/// Turns the choice on, at the version the page shows.
+/// Turns the choice on.
 fn turn_on(address: SocketAddr, session: &str, csrf: &str, choice: &str) {
+    save(address, session, csrf, choice, "&value=yes");
+}
+
+/// Marks these options of the choice.
+fn mark(address: SocketAddr, session: &str, csrf: &str, choice: &str, options: &[&str]) {
+    let marked: String = options
+        .iter()
+        .map(|option| format!("&value={option}"))
+        .collect();
+    save(address, session, csrf, choice, &marked);
+}
+
+/// Saves `value` in the choice, at the version the page shows.
+fn save(address: SocketAddr, session: &str, csrf: &str, choice: &str, value: &str) {
     let page = request(address, "GET", CHOICES, session, "");
     let (_, form) = page
         .split_once(&format!("name=\"choice\" value=\"{choice}\""))
@@ -138,7 +160,7 @@ fn turn_on(address: SocketAddr, session: &str, csrf: &str, choice: &str) {
     let (_, rest) = form.split_once("name=\"row_version\" value=\"").unwrap();
     let version = rest.split('"').next().unwrap();
     let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
-    let body = format!("csrf={csrf}&choice={choice}&row_version={version}&action=save&value=yes");
+    let body = format!("csrf={csrf}&choice={choice}&row_version={version}&action=save{value}");
     let saved = request(address, "POST", CHOICES, &headers, &body);
     assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
 }
@@ -158,7 +180,14 @@ fn once(address: SocketAddr, path: &str, text: &str) -> String {
 #[test]
 fn the_terms_around_an_authority_show_in_its_block_and_in_the_opac() {
     let data = tempfile::tempdir().unwrap();
-    library(data.path());
+    // Living beings have no title.
+    library(
+        data.path(),
+        &[
+            ("Ninhos", None, "Aves"),
+            ("Bichos do quintal", None, "Animais"),
+        ],
+    );
     let block = format!(
         "/equipe/acervo/assunto/{}/campos",
         subject(data.path(), "Animais")

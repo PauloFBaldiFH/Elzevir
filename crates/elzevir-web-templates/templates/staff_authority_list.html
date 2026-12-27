@@ -19,7 +19,7 @@
   {% for row in rows %}
   <li class="authority-line">
     <span class="authority-line-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="visually-hidden">{{ row.class }}: </span><a href="{{ row.href }}">{{ row.heading }}</a></span>
-    <span class="muted">· {{ row.works }}</span>
+    <span class="muted">· {{ row.works }}{% if let Some(uses) = row.uses %} · {{ uses }}{% endif %}</span>
     {% if let Some(history) = row.history %}<a class="quiet" href="{{ history }}">{{ t.get("history-heading") }}</a>{% endif %}
     {% if let Some(also) = row.also %}<span class="authority-variants muted">{{ also }}</span>{% endif %}
   </li>

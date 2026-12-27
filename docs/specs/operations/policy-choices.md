@@ -1769,6 +1769,17 @@
     records it reaches. Their effect is in
     [authorities](../catalog/authorities.md), items 78 to 80.
 
+148. **What an authority record says, in the groups "Cataloging" and "Portal"**
+    (evolution roadmap item `W3-13`). Migration 479 adds the three, changed with
+    the permission `catalog_policy`. `technical.cataloging.consider_heading_use`
+    (Koha: `ConsiderHeadingUse`, off) leaves out of the forms' suggestions and of
+    the linking of headings the authorities whose record says another use.
+    `technical.cataloging.show_heading_use` (Koha: `ShowHeadingUse`, off) says
+    what each heading is for. `opac.portal.author_information` (Koha:
+    `OPACAuthorIdentifiersAndInformation`, nothing) is what the record in the OPAC
+    tells of its authors. The rules are in
+    [authorities](../catalog/authorities.md), items 81 to 89.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
