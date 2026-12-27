@@ -40,6 +40,8 @@ mod arrivals;
 mod batches;
 #[path = "interlibrary_requests/costs.rs"]
 mod costs;
+#[path = "interlibrary_requests/koha_item.rs"]
+mod koha_item;
 #[path = "interlibrary_requests/labels.rs"]
 mod labels;
 #[path = "interlibrary_requests/notices.rs"]

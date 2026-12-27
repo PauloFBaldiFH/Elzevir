@@ -443,6 +443,10 @@ pub enum HoldRefused {
     /// another Item.
     #[error("the item cannot fill this hold")]
     WrongItem,
+    /// The book is of a partner library and came for one request, so it is held for nobody
+    /// else (interlibrary-loan.md, item 38).
+    #[error("the book is of a partner library")]
+    OfPartner,
     /// The Item is on loan, so the hold is not set aside for it: another desk lent it
     /// between the check-in and the confirmation (item 15).
     #[error("the item was lent in the meantime")]
@@ -522,6 +526,7 @@ impl HoldRefused {
             Self::UnknownHold => "hold-error-unknown-hold",
             Self::UnknownReason => "hold-reason-error-unknown",
             Self::WrongItem => "hold-error-wrong-item",
+            Self::OfPartner => "hold-error-of-partner",
             Self::ItemOnLoan => "hold-error-item-on-loan",
             Self::OtherEdition => "hold-error-other-edition",
             Self::NotInRequest => "hold-error-not-in-request",

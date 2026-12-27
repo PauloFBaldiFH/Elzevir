@@ -19,6 +19,7 @@ use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::acquisitions::totals::Balance;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
+use elzevir_domain::interlibrary::{Direction, RequestKind, RequestState};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::serial::receiving::IssueState;
@@ -32,18 +33,16 @@ use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
 use crate::record_fields::{agent_key, identifier_key, relation_key, subject_key};
 
+/// Every one of `kinds`, with the number and the name a report has for it.
+fn all<T: Copy>(kinds: &[T], code: fn(T) -> u8, name: impl Fn(T) -> String) -> Vec<(i64, String)> {
+    kinds
+        .iter()
+        .map(|&kind| (code(kind).into(), name(kind)))
+        .collect()
+}
+
 /// Every value of a list of the product with its name.
 pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
-    fn all<T: Copy>(
-        kinds: &[T],
-        code: fn(T) -> u8,
-        name: impl Fn(T) -> String,
-    ) -> Vec<(i64, String)> {
-        kinds
-            .iter()
-            .map(|&kind| (code(kind).into(), name(kind)))
-            .collect()
-    }
     match list {
         FixedList::AgentKind => all(AgentKind::ALL, AgentKind::code, |kind| {
             t.get(agent_key(kind))
@@ -119,6 +118,15 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 t.get(&format!("suggestion-status-{}", status.as_str()))
             })
         }
+        FixedList::RequestDirection => all(&Direction::ALL, Direction::code, |direction| {
+            t.get(&format!("studio-ill-direction-{}", direction.as_str()))
+        }),
+        FixedList::RequestKind => all(&RequestKind::ALL, RequestKind::code, |kind| {
+            t.get(&format!("ill-kind-{}", kind.as_str()))
+        }),
+        FixedList::RequestState => all(&RequestState::ALL, RequestState::code, |state| {
+            t.get(&format!("studio-ill-state-{}", state.term()))
+        }),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(channel_key(channel))
         }),

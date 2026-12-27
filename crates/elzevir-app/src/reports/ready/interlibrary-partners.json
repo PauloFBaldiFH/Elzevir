@@ -1,0 +1,19 @@
+{
+  "version": 2, "entity": "interlibrary_ask",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {"summary": {
+    "groups": [{"field": "partner.name"}, {"field": "accepted"}],
+    "measures": [
+      {"of": {"count": "position"}},
+      {"of": {"average": "answer_days"}}
+    ],
+    "totals": true
+  }},
+  "filter": {"all": [
+    {"where": {"field": "asked_on", "is": {"at_least": {"question": "from"}}}},
+    {"where": {"field": "asked_on", "is": {"at_most": {"question": "to"}}}}
+  ]}
+}

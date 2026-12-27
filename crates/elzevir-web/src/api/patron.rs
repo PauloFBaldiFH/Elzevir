@@ -575,6 +575,7 @@ pub(super) const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         HoldRefused::UnknownPatron
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
+        | HoldRefused::OfPartner
         | HoldRefused::ItemOnLoan
         | HoldRefused::OtherEdition
         // The list of waiting holds and the order of a queue are the desk's too.

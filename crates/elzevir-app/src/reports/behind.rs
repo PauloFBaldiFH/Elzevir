@@ -435,6 +435,27 @@ const COURSE_ITEM: &[&str] = &[
     "location",
 ];
 
+/// What a request between libraries is known by.
+const INTERLIBRARY_REQUEST: &[&str] = &[
+    "id",
+    "direction",
+    "title",
+    "partner.name",
+    "state",
+    "asked_on",
+    "branch.name",
+];
+
+/// What the asking of one partner is known by.
+const INTERLIBRARY_ASK: &[&str] = &[
+    "request.id",
+    "request.title",
+    "partner.name",
+    "asked_on",
+    "answered_on",
+    "accepted",
+];
+
 /// What a person knows a row by, in the order it is shown.
 const fn known_by(entity: EntityId) -> &'static [&'static str] {
     match entity {
@@ -526,6 +547,9 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         EntityId::CoursePeriod => &["course", "number", "term", "first_day", "last_day"],
         EntityId::CourseItem => COURSE_ITEM,
         EntityId::CourseEntry => &["title", "period.course", "period.term", "complementary"],
+        EntityId::InterlibraryRequest => INTERLIBRARY_REQUEST,
+        EntityId::InterlibraryAsk => INTERLIBRARY_ASK,
+        EntityId::PartnerLibrary => &["name", "code", "in_use"],
         EntityId::Movement => MOVEMENT,
         EntityId::DeskException => DESK_EXCEPTION,
         EntityId::OpacSignIns => &["day", "branch.name", "category", "sign_ins"],

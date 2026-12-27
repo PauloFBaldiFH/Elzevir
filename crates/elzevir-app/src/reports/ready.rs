@@ -39,19 +39,22 @@ pub enum Group {
     Patrons,
     /// Courses, the Items aside for them, and what they ask to read.
     Courses,
+    /// Requests to and from other libraries.
+    InterlibraryLoan,
     /// The part of the library in the Brazilian census of higher education.
     HigherEducationCensus,
 }
 
 impl Group {
     /// Every one, in the order of the page.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Catalog,
         Self::Items,
         Self::Loans,
         Self::LoansWithPatron,
         Self::Patrons,
         Self::Courses,
+        Self::InterlibraryLoan,
         Self::HigherEducationCensus,
     ];
 
@@ -65,6 +68,7 @@ impl Group {
             Self::LoansWithPatron => "studio-ready-group-loans-patrons",
             Self::Patrons => "studio-ready-group-patrons",
             Self::Courses => "courses-title",
+            Self::InterlibraryLoan => "module-interlibrary-loan",
             Self::HigherEducationCensus => "studio-ready-group-census",
         }
     }
@@ -84,6 +88,7 @@ impl Group {
     pub const fn module(self) -> Option<Module> {
         match self {
             Self::Courses => Some(Module::CourseReserves),
+            Self::InterlibraryLoan => Some(Module::InterlibraryLoan),
             _ => None,
         }
     }
@@ -91,7 +96,7 @@ impl Group {
 
 /// Every one, in the order they are offered. `C-` is the entry of the acceptance corpus it
 /// answers (docs/specs/operations/report-acceptance-corpus.md).
-pub const READY: [Ready; 42] = [
+pub const READY: [Ready; 45] = [
     // Items by main class and kind of content, as the fixed report of the collection.
     Ready {
         name: "collection",
@@ -428,6 +433,30 @@ pub const READY: [Ready; 42] = [
         group: Group::Courses,
         needs: &[Permission::CourseReserves],
         definition: include_str!("ready/course-titles.json"),
+    },
+    // Every request made between two days, with where it is.
+    Ready {
+        name: "interlibrary-requests",
+        title: "studio-ready-ill-requests",
+        group: Group::InterlibraryLoan,
+        needs: &[Permission::InterlibraryView],
+        definition: include_str!("ready/interlibrary-requests.json"),
+    },
+    // How many there were, how they ended, how long they took and what they cost.
+    Ready {
+        name: "interlibrary-totals",
+        title: "studio-ready-ill-totals",
+        group: Group::InterlibraryLoan,
+        needs: &[Permission::InterlibraryView],
+        definition: include_str!("ready/interlibrary-totals.json"),
+    },
+    // What each partner answered, and how long it took.
+    Ready {
+        name: "interlibrary-partners",
+        title: "studio-ready-ill-partners",
+        group: Group::InterlibraryLoan,
+        needs: &[Permission::InterlibraryView],
+        definition: include_str!("ready/interlibrary-partners.json"),
     },
 ];
 

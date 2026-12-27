@@ -14,7 +14,7 @@ const ORACLE: &str =
 const LIMIT_ROWS: usize = 52;
 
 impl Library {
-    fn run(&self, sql: &str) {
+    pub(super) fn run(&self, sql: &str) {
         rusqlite::Connection::open(self.dir.path().join("elzevir.db"))
             .unwrap()
             .execute_batch(sql)

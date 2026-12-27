@@ -541,6 +541,9 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::IssueState
         | FixedList::LineStatus
         | FixedList::SuggestionStatus
+        | FixedList::RequestDirection
+        | FixedList::RequestKind
+        | FixedList::RequestState
         | FixedList::Weekday
         | FixedList::MonthOfYear
         | FixedList::MainClass => return None,

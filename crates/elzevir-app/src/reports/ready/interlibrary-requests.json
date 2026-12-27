@@ -1,0 +1,26 @@
+{
+  "version": 2, "entity": "interlibrary_request",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {"rows": {
+    "columns": [
+      {"field": "id"},
+      {"field": "direction"},
+      {"field": "kind"},
+      {"field": "title"},
+      {"field": "partner.name"},
+      {"field": "branch.name"},
+      {"field": "state"},
+      {"field": "asked_on"},
+      {"field": "supplied_on"},
+      {"field": "finished_on"}
+    ],
+    "order": [{"by": "asked_on"}, {"by": "id"}]
+  }},
+  "filter": {"all": [
+    {"where": {"field": "asked_on", "is": {"at_least": {"question": "from"}}}},
+    {"where": {"field": "asked_on", "is": {"at_most": {"question": "to"}}}}
+  ]}
+}
