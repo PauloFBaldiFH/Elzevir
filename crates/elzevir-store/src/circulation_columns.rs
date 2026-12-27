@@ -641,7 +641,7 @@ pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result
     )
 }
 
-/// For how many days the library usually lends to a partner (migration 447;
+/// For how many days the library usually lends to a partner (migration 448;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(

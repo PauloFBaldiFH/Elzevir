@@ -137,6 +137,31 @@
   </form>
   {% endif %}
 </section>
+<section aria-labelledby="consulta-local">
+  <h2 id="consulta-local">{{ t.get("read-here-status-title") }}</h2>
+  <p class="form-hint">{{ t.get("read-here-status-hint") }}</p>
+  {% if desk.read_here.is_empty() %}<p>{{ t.get("read-here-status-empty") }}</p>{% else %}
+  <ul>
+    {% for (status, name) in desk.read_here %}
+    <li>{{ name }}{% if desk.locked.is_none() %} <form method="post" action="/equipe/circulacao/situacoes/balcao" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="momento" value="consulta">
+      <input type="hidden" name="from" value="{{ status }}">
+      <input type="hidden" name="remove" value="1">
+      <button type="submit" class="quiet" aria-label="{{ t.get("read-here-status-remove") }}: {{ name }}">{{ t.get("read-here-status-remove") }}</button>
+    </form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if desk.locked.is_none() %}
+  <form method="post" action="/equipe/circulacao/situacoes/balcao" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="momento" value="consulta">
+    <label>{{ t.get("read-here-status-number") }} <input type="number" name="from" min="-99" max="99" required value="{{ desk.typed_reading }}"{% if !desk.typed_reading.is_empty() %} autofocus{% endif %}></label>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
+  {% endif %}
+</section>
 <section aria-labelledby="sem-renovacao">
   <h2 id="sem-renovacao">{{ t.get("no-renewal-title") }}</h2>
   <p class="form-hint">{{ t.get("no-renewal-hint") }}</p>

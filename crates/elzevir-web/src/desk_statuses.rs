@@ -29,11 +29,15 @@ const TELL: &str = "avisar";
 /// The part of the form that says which statuses fill no hold.
 const HOLDS: &str = "reservas";
 
+/// The part of the form that says which statuses are read at the library.
+const READING: &str = "consulta";
+
 /// A rule written or taken out.
 #[derive(Deserialize)]
 pub(crate) struct RuleForm {
     csrf: String,
-    /// `devolucao` or `emprestimo`, or [`HOLDS`] for a status that fills no hold.
+    /// `devolucao` or `emprestimo`, [`HOLDS`] for a status that fills no hold, or
+    /// [`READING`] for one read at the library.
     momento: String,
     /// The policy, `0` for all.
     #[serde(default)]
@@ -85,14 +89,18 @@ pub(crate) fn part(
     t: &I18n,
     session: &ActiveSession,
     (names, scopes): (&[StatusName], &Names),
-    (rules, left_out): (&[DeskStatusRule], &[i64]),
+    (rules, left_out, read_here): (&[DeskStatusRule], &[i64], &[i64]),
     typed: Option<&RuleForm>,
 ) -> DeskStatusPart {
-    // What was refused belongs to one of the two forms.
-    let (holds, typed) = match typed {
-        Some(form) if form.momento == HOLDS => (Some(form), None),
-        typed => (None, typed),
+    // What was refused belongs to one of the three forms.
+    let typed_in = |part: &str| {
+        typed
+            .filter(|form| form.momento == part)
+            .map(|form| form.from.clone())
+            .unwrap_or_default()
     };
+    let (typed_status, typed_reading) = (typed_in(HOLDS), typed_in(READING));
+    let typed = typed.filter(|form| form.momento != HOLDS && form.momento != READING);
     let label_of = |number| label(t, names, StatusKind::NotForLoan, number);
     let mut numbers = vec![ON_ORDER, 0, 1];
     numbers.extend(
@@ -149,7 +157,12 @@ pub(crate) fn part(
             .iter()
             .map(|status| (*status, label_of(*status)))
             .collect(),
-        typed_status: holds.map(|form| form.from.clone()).unwrap_or_default(),
+        typed_status,
+        read_here: read_here
+            .iter()
+            .map(|status| (*status, label_of(*status)))
+            .collect(),
+        typed_reading,
         only_tell: typed.is_some_and(|form| form.to == TELL),
         refused: typed.is_some(),
         locked: crate::staff_bar::locked(t, session, Permission::CirculationPolicy),
@@ -163,6 +176,12 @@ fn asked(form: &RuleForm) -> Option<DeskStatusChange> {
         return Some(DeskStatusChange::FillsHolds {
             status: from,
             fills: form.remove.is_some(),
+        });
+    }
+    if form.momento == READING {
+        return Some(DeskStatusChange::ReadHere {
+            status: from,
+            read_here: form.remove.is_none(),
         });
     }
     let moment = moment(&form.momento)?;

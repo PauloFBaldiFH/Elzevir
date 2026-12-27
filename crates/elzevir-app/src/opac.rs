@@ -152,6 +152,8 @@ pub struct ResultRow {
     pub items: u32,
     /// Items available ([`crate::catalog::ItemState::is_available`]).
     pub available: u32,
+    /// Items not lent that are there to be read (search-and-record.md, item 4a).
+    pub read_here: u32,
     /// The address that opens it online, when it has online access
     /// (docs/specs/opac/search-and-record.md, items 4 and 24).
     pub online: Option<String>,
@@ -428,23 +430,28 @@ pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
 ) -> Result<Vec<ResultRow>, OpacError> {
     let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
     let mut online = catalog.online_access(&instances)?;
-    let mut counts: BTreeMap<InstanceId, (u32, u32)> = BTreeMap::new();
+    let codes = catalog.codes()?;
+    let mut counts: BTreeMap<InstanceId, (u32, u32, u32)> = BTreeMap::new();
     for (instance, state) in catalog.item_statuses(&instances, sight)? {
-        let (items, available) = counts.entry(instance).or_default();
+        let (items, available, read_here) = counts.entry(instance).or_default();
         *items = items.saturating_add(1);
         if state.is_available() {
             *available = available.saturating_add(1);
+        } else if codes.is_read_here(&state) {
+            *read_here = read_here.saturating_add(1);
         }
     }
     Ok(hits
         .into_iter()
         .map(|hit| {
-            let (items, available) = counts.get(&hit.instance).copied().unwrap_or_default();
+            let (items, available, read_here) =
+                counts.get(&hit.instance).copied().unwrap_or_default();
             ResultRow {
                 online: online.remove(&hit.instance),
                 hit,
                 items,
                 available,
+                read_here,
                 digital: None,
             }
         })

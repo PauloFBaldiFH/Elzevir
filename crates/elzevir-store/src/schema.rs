@@ -1717,7 +1717,9 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/authority-export.md, item 4a), a column added by
     // `circulation_columns::add_organization_code_column`.
     "",
-    // 447: our books that go to a partner (circulation/interlibrary-loan.md, section 5), with
+    // 447: the statuses whose Items are read at the library (search-and-record.md, item 4a).
+    include_str!("statuses_read_here.sql"),
+    // 448: our books that go to a partner (circulation/interlibrary-loan.md, section 5), with
     // a column added by `circulation_columns::add_borrow_days_column`.
     include_str!("interlibrary_sendings.sql"),
 ];
@@ -2117,7 +2119,7 @@ const PART_ORDER_VERSION: i64 = 443;
 const ORGANIZATION_CODE_VERSION: i64 = 446;
 
 /// The migration that adds for how many days the library lends to a partner.
-const BORROW_DAYS_VERSION: i64 = 447;
+const BORROW_DAYS_VERSION: i64 = 448;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;

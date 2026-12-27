@@ -1574,6 +1574,8 @@ pub struct ResultLine {
     pub items: u32,
     /// Items available.
     pub available: u32,
+    /// Items not lent that are there to be read (search-and-record.md, item 4a).
+    pub read_here: u32,
     /// The address that opens it online, when it has online access
     /// (docs/specs/opac/search-and-record.md, items 4 and 24).
     pub online: Option<String>,
@@ -1624,7 +1626,7 @@ impl ResultLine {
     /// CSS class of the availability line.
     #[must_use]
     pub const fn availability_class(&self) -> &'static str {
-        if self.available > 0 || self.online.is_some() {
+        if self.available > 0 || self.read_here > 0 || self.online.is_some() {
             "available"
         } else {
             "unavailable"
@@ -1641,8 +1643,22 @@ impl ResultLine {
             text.clone()
         } else if self.items == 0 {
             t.get("opac-availability-no-items")
+        } else if self.available == 0 && self.read_here > 0 {
+            t.get_numbers(
+                "opac-availability-read-here",
+                &[("copies", u64::from(self.read_here))],
+            )
         } else if self.available == 0 {
             t.get("opac-availability-none")
+        } else if self.read_here > 0 {
+            t.get_numbers(
+                "opac-availability-available-read-here",
+                &[
+                    ("available", u64::from(self.available)),
+                    ("items", u64::from(self.items)),
+                    ("copies", u64::from(self.read_here)),
+                ],
+            )
         } else {
             t.get_numbers(
                 "opac-availability-available",

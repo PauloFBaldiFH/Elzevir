@@ -94,6 +94,10 @@ pub(crate) fn apply(
     for status in &batch.statuses_without_holds {
         crate::desk_statuses::write_fills(connection, *status, false).map_err(StoreError::from)?;
     }
+    for status in &batch.statuses_read_here {
+        crate::desk_statuses::write_read_here(connection, *status, true)
+            .map_err(StoreError::from)?;
+    }
     for rule in &batch.overdue_rules {
         match set_overdue_rule(connection, rule)? {
             Ok(()) => done.overdue_rules += 1,
