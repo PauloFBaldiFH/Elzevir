@@ -25,10 +25,19 @@ jobs of the fast, Ubuntu-only pull request workflow ([`ci.yml`](../../.github/wo
 - `browser smoke test`
 - `test (linux-x86_64)`
 
-The tests behind `test (linux-x86_64)` run in three parts, side by side
-(`test part 1 of 3` and so on). Each test is in exactly one part. The required check
-starts when the parts end and passes only when all three passed. Until then GitHub
-does not list it, so the status comment counts it as running while a part still runs.
+Two of them run in parts, side by side, on machines of their own:
+
+- `test (linux-x86_64)`: the crate `elzevir`, which holds about three quarters of the test
+  time, in two slices (`test part (elzevir 1 of 2)` and so on), and every other crate in
+  `test part (other crates)`. Each test is in exactly one part, and a new crate goes to
+  the last one by itself.
+- `browser smoke test`: `browser part 1 of 3` and so on. In `ci.yml`, `if: matrix.part == n`
+  puts a check in one part. A new check should name the part that takes the least time; one
+  without the line runs in all three, which is slower but leaves nothing out.
+
+The required check starts when its parts end and passes only when all of them passed. Until
+then GitHub does not list it, so the status comment counts it as running while a part
+still runs.
 
 The tests on Linux ARM64, Windows x86_64 and Windows ARM64, the desktop window on
 Windows and macOS, release builds and packages run after the merge
