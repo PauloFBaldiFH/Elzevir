@@ -419,7 +419,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SuspensionsCalendar` | `noSuspensionsWhenClosed` | Policy choice: `circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SwitchOnSiteCheckouts` | `0` | Policy choice: `circulation.loans.switch_on_site` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/checkout.md, item 23), set under Administration. |
 | `TitleHoldFeeStrategy` | `highest` | Policy choice: `circulation.holds.title_hold_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 4), set under Administration. |
-| `TransferWhenCancelAllWaitingHolds` | `0` | Planned choice (`R-04`): After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches. |
+| `TransferWhenCancelAllWaitingHolds` | `0` | Policy choice: `circulation.holds.send_when_cancelled` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 35), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `TransfersBlockCirc` | `1` | Fixed behavior: Never blocks: the line of the check-in says where the item goes, and the next barcode can be read at once. Stopping the reading until someone clicks is what makes the desk lose scans. |
 | `TransfersMaxDaysWarning` | `3` | Policy choice: `circulation.transfers.late_after_days` of data/elzevir/policy-choices.json, in the group "Branches" (docs/specs/circulation/transfers.md, item 7), set under Administration. |
 | `TrapHoldsOnOrder` | `1` | Fixed behavior: On, as in Koha by default: an item on order (a negative "not for loan" status) fills a hold when it is checked in (holds.md, item 13). Otherwise the patron who waited for the purchase would be passed over when the book arrives. |
@@ -549,7 +549,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AddressFormat` | `us` | Planned choice (`R-05`): The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch. |
+| `AddressFormat` | `us` | Interface: The address of a patron and the one of a branch are one text each, shown and printed as they were typed (patrons.md; docs/specs/circulation/notices.md, item 56), so the parts already are in the order the library writes them and there is no order to choose. |
 | `CalendarFirstDayOfWeek` | `0` | Policy choice: `staff.interface.first_weekday` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another day. |
 | `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
 | `OPACLanguages` | `en` | Interface: The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23). |
@@ -656,7 +656,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACPopupAuthorsSearch` | `0` | Interface: Each author and subject of a record is a link, and the filters of the results combine several of them (facets.md). |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
 | `OPACReportProblem` | `0` | Policy choice: `catalog.portal.page_problems` of data/elzevir/policy-choices.json (docs/specs/opac/page-problems.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on. |
-| `OPACResultsLibrary` | `homebranch` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
+| `OPACResultsLibrary` | `homebranch` | Policy choice: `opac.portal.results_show` of data/elzevir/policy-choices.json (docs/specs/opac/branches.md, item 1a), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OPACResultsMaxItems` | `1` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
 | `OPACResultsMaxItemsUnavailable` | `0` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |
 | `OPACResultsUnavailableGroupingBy` | `branch` | Interface: Each result says how many copies are available of how many, counted over all of them (search-and-record.md, item 4), and the list of copies is on the page of the record. |

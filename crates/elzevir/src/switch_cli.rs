@@ -654,6 +654,7 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     lines.extend(rental_fee_lines(plan));
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
+    lines.extend(branch_groups_line(plan, done));
     lines.extend(pull_order_line(plan, done));
     lines.push(format!(
         "charges of lost items by item type: {} set, {} default replacement costs left out \
@@ -724,6 +725,23 @@ fn migrate_rental_calendar(store: &ElzevirStore, plan: &KohaPlan) -> Result<(), 
         .wait()
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// The groups of branches, when Koha has some (branch-groups.md, item 19).
+fn branch_groups_line(plan: &KohaPlan, done: &KohaRulesMigrated) -> Option<String> {
+    let left = plan.branch_groups_empty + plan.branch_groups_levels;
+    if plan.branch_groups.is_empty() && left == 0 {
+        return None;
+    }
+    let kept = match done.branch_groups_kept.as_slice() {
+        [] => "none".to_owned(),
+        names => names.join(", "),
+    };
+    Some(format!(
+        "groups of branches: {} made, {} with no branch and {} that were only a level left out, \
+         and not made because the Elzevir has the name or none of the branches: {kept}",
+        done.branch_groups, plan.branch_groups_empty, plan.branch_groups_levels
+    ))
 }
 
 /// The order of the branches that pull, when Koha has one (holds-to-pull.md, item 29).

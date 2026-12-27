@@ -1776,7 +1776,11 @@ const MIGRATIONS: &[&str] = &[
     // 467: the copies of an order line shared out among branches
     // (docs/specs/acquisitions/orders.md, item 18a).
     include_str!("order_line_branches.sql"),
-    // 468: what a desk exception renews past; the columns are added by
+    // 468: the branch the list of results says of the copies available, and whether an Item
+    // whose waiting hold is cancelled is sent at once; the columns are added by
+    // `circulation_columns::add_results_and_sending_columns`.
+    "",
+    // 469: what a desk exception renews past; the columns are added by
     // `circulation_columns::add_renewal_exception_columns`.
     "",
 ];
@@ -1945,6 +1949,8 @@ const SEARCH_PLACE_VERSION: i64 = 460;
 const BRANCH_PAGE_VERSION: i64 = 462;
 /// The migration of what the staff of a group see and change together (R-05).
 const GROUP_STAFF_VERSION: i64 = 465;
+/// The migration of the last two choices of a network (R-05).
+const RESULTS_AND_SENDING_VERSION: i64 = 468;
 /// The migration of the order of the branches that pull (R-04).
 const PULL_ORDER_VERSION: i64 = 438;
 /// The migration of the branch that pulls for each hold (R-04).
@@ -2110,7 +2116,7 @@ const CASH_CHOICES_VERSION: i64 = 398;
 /// The migration of the choices about the self-service terminals (W4-16).
 const TERMINAL_CHOICES_VERSION: i64 = 411;
 /// The migration of what a desk exception renews past.
-const RENEWAL_EXCEPTIONS_VERSION: i64 = 468;
+const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2682,6 +2688,9 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         }
         SEARCH_PLACE_VERSION => {
             crate::circulation_columns::add_search_place_columns(connection)?;
+        }
+        RESULTS_AND_SENDING_VERSION => {
+            crate::circulation_columns::add_results_and_sending_columns(connection)?;
         }
         ITEM_PLACE_VERSION => {
             crate::circulation_columns::add_item_place_columns(connection)?;

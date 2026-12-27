@@ -235,6 +235,7 @@ const BRANCHES: &[&str] = &[
     "branchemail",
     "branchurl",
     "branchip",
+    "public",
 ];
 
 /// The columns kept of `borrower_message_preferences`.
@@ -418,6 +419,8 @@ pub(super) enum Table {
     MessageTransports,
     /// `branch_transfer_limits` (transfers.md, item 14).
     TransferLimits,
+    /// `library_groups` (branch-groups.md, item 19).
+    BranchGroups,
     /// `itemtypes`, for the default replacement cost (lost-items.md, item 4a) and the fees of
     /// loans (koha-cutover.md, item 7e).
     ItemTypes,
@@ -1064,6 +1067,18 @@ impl Table {
                 &["borrower_message_preference_id", "message_transport_type"]
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
+            Self::BranchGroups => &[
+                "id",
+                "parent_id",
+                "branchcode",
+                "title",
+                "ft_hide_patron_info",
+                "ft_limit_item_editing",
+                "ft_search_groups_opac",
+                "ft_search_groups_staff",
+                "ft_local_hold_group",
+                "ft_local_float_group",
+            ],
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
             Self::ItemTypes => &[
                 "itemtype",
@@ -1255,6 +1270,7 @@ impl Table {
             self,
             Self::Branches
                 | Self::Categories
+                | Self::BranchGroups
                 | Self::Rules
                 | Self::OverdueRules
                 | Self::OverdueTransports
@@ -1382,6 +1398,7 @@ impl Table {
             | Self::AdditionalFieldValues
             | Self::OaiSets
             | Self::Letters
+            | Self::BranchGroups
             | Self::Tickets => "id",
         }
     }
@@ -1533,6 +1550,30 @@ fn of_no_purchase(cells: &[(&str, Option<Vec<u8>>)]) -> bool {
     })
 }
 
+/// The table of Koha's acquisitions that a name stands for: those whose name starts with `aq`.
+fn acquisitions_table(name: &str) -> Option<Table> {
+    Some(match name {
+        "aqbudgetperiods" => Table::Budgets,
+        "aqbudgets" => Table::Funds,
+        "aqbudgetborrowers" => Table::FundUsers,
+        "aqbudgets_planning" => Table::FundPlanning,
+        "aqbooksellers" => Table::Vendors,
+        "aqcontacts" => Table::VendorContacts,
+        "aqbookseller_aliases" => Table::VendorAliases,
+        "aqcontract" => Table::Contracts,
+        "aqinvoices" => Table::Invoices,
+        "aqinvoice_adjustments" => Table::InvoiceAdjustments,
+        "aqbasket" => Table::Baskets,
+        "aqbasketusers" => Table::BasketUsers,
+        "aqbasketgroups" => Table::BasketGroups,
+        "aqorders" => Table::OrderLines,
+        "aqorders_items" => Table::OrderItems,
+        "aqorders_transfers" => Table::OrderTransfers,
+        "aqorders_claims" => Table::OrderClaims,
+        _ => return None,
+    })
+}
+
 /// The tables of the modules that are off in a new library.
 fn module_table(name: &str) -> Option<Table> {
     match name {
@@ -1578,6 +1619,7 @@ impl Target for KohaTables {
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
             "branch_transfer_limits" => Some(Table::TransferLimits),
+            "library_groups" => Some(Table::BranchGroups),
             "itemtypes" => Some(Table::ItemTypes),
             "overduerules" => Some(Table::OverdueRules),
             "overduerules_transport_types" => Some(Table::OverdueTransports),
@@ -1606,27 +1648,10 @@ impl Target for KohaTables {
             "oai_sets_mappings" => Some(Table::OaiSetMappings),
             "z3950servers" => Some(Table::RecordServers),
             "z3950servers_branches" => Some(Table::RecordServerBranches),
-            "aqbudgetperiods" => Some(Table::Budgets),
-            "aqbudgets" => Some(Table::Funds),
-            "aqbudgetborrowers" => Some(Table::FundUsers),
-            "aqbudgets_planning" => Some(Table::FundPlanning),
-            "aqbooksellers" => Some(Table::Vendors),
-            "aqcontacts" => Some(Table::VendorContacts),
-            "aqbookseller_aliases" => Some(Table::VendorAliases),
-            "aqcontract" => Some(Table::Contracts),
-            "aqinvoices" => Some(Table::Invoices),
             "misc_files" => Some(Table::InvoiceFiles),
             "additional_fields" => Some(Table::AdditionalFields),
             "additional_field_values" => Some(Table::AdditionalFieldValues),
-            "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
             "letter" => Some(Table::Letters),
-            "aqbasket" => Some(Table::Baskets),
-            "aqbasketusers" => Some(Table::BasketUsers),
-            "aqbasketgroups" => Some(Table::BasketGroups),
-            "aqorders" => Some(Table::OrderLines),
-            "aqorders_items" => Some(Table::OrderItems),
-            "aqorders_transfers" => Some(Table::OrderTransfers),
-            "aqorders_claims" => Some(Table::OrderClaims),
             "creator_templates" => Some(Table::PrintTemplates),
             "printers_profile" => Some(Table::PrintProfiles),
             "creator_layouts" => Some(Table::LabelLayouts),
@@ -1649,7 +1674,7 @@ impl Target for KohaTables {
             "message_attributes" => Some(Table::MessageAttributes),
             "borrower_message_preferences" => Some(Table::MessagePreferences),
             "borrower_message_transport_preferences" => Some(Table::MessageTransports),
-            other => module_table(other),
+            other => acquisitions_table(other).or_else(|| module_table(other)),
         })
     }
 

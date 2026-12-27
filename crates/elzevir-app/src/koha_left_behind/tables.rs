@@ -154,7 +154,6 @@ topics! {
         /// Desks inside a branch.
         Desks,
         /// Groups of branches.
-        BranchGroups,
         /// Values, item types and patron categories limited to some branches.
         BranchLimits,
         /// Limits and costs that decide where Items float or come from.
@@ -322,6 +321,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "borrower_relationships"
         | "borrowers"
         | "branch_transfer_limits"
+        | "library_groups"
         | "branches"
         | "categories"
         | "circulation_rules"
@@ -551,7 +551,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "aqbookseller_issues" => counted(Topic::VendorIssues),
         "aqorder_users" => counted(Topic::OrderWatchers),
         "desks" => counted(Topic::Desks),
-        "library_groups" => counted(Topic::BranchGroups),
         "authorised_values_branches" | "categories_branches" | "itemtypes_branches" => {
             counted(Topic::BranchLimits)
         }

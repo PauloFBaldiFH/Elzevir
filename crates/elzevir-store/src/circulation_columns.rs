@@ -1734,7 +1734,7 @@ pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_OVERRIDE_COLUMNS)
 }
 
-/// What a desk exception renews past (migration 468; policy-choices.md, item 137), empty at
+/// What a desk exception renews past (migration 469; policy-choices.md, item 138), empty at
 /// first.
 const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     (
@@ -1759,7 +1759,7 @@ const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 468: adds the columns of the choices above.
+/// Migration 469: adds the columns of the choices above.
 pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
@@ -2671,6 +2671,30 @@ pub(crate) fn add_group_staff_columns(connection: &Connection) -> rusqlite::Resu
                  DEFAULT 0 CHECK (items_changed IN (0, 1))",
             ),
         ],
+    )
+}
+
+/// Migration 468: the branch the list of results says of the copies available
+/// (docs/specs/opac/branches.md, item 1a), and whether an Item whose waiting hold is
+/// cancelled is sent at once (docs/specs/circulation/holds.md, item 35); empty at first,
+/// which is Koha's default.
+pub(crate) fn add_results_and_sending_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[(
+            "results_show",
+            "ALTER TABLE opac_account_settings ADD COLUMN results_show TEXT
+             CHECK (results_show IN ('homebranch', 'holdingbranch'))",
+        )],
+    )?;
+    add_missing(
+        connection,
+        &[(
+            "send_when_cancelled",
+            "ALTER TABLE circulation_settings ADD COLUMN send_when_cancelled INTEGER
+             CHECK (send_when_cancelled IN (0, 1))",
+        )],
     )
 }
 

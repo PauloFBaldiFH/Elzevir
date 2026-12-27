@@ -616,6 +616,14 @@ INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais',NULL),\
 (7,'REPORT_SUBGROUP','X','Solto',NULL);
 ";
 
+/// Koha's groups of branches: two of branches, one empty and one of a branch not here.
+const LIBRARY_GROUPS: &str =
+    "CREATE TABLE `library_groups` (`id` int(11) NOT NULL, `parent_id` int(11), \
+`branchcode` varchar(10), `title` varchar(100), `ft_local_hold_group` tinyint(1) NOT NULL);
+INSERT INTO `library_groups` VALUES (1,NULL,NULL,'Rede',1),(2,1,'CTR',NULL,0),(3,1,'NRT',NULL,0),\
+(4,NULL,NULL,'Vazio',1),(5,NULL,NULL,'Longe',1),(6,5,'LUA',NULL,0);
+";
+
 #[expect(clippy::too_many_lines, reason = "the whole dump, in one place")]
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
@@ -691,7 +699,7 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `repeatable_holidays` VALUES (1,'CTR',0,NULL,NULL,'Domingo',''),\
                  (2,'CTR',NULL,25,12,'','Fechado o dia todo'),(3,'LUA',6,NULL,NULL,'Sábado','');\n\
                  {SPECIAL_HOLIDAYS}\
-                 {LIBRARY_HOURS}\
+                 {LIBRARY_HOURS}{LIBRARY_GROUPS}\
                  {PLACE_VALUES}\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
@@ -724,6 +732,10 @@ fn switch_dump() -> (String, String) {
     (dump, patrons)
 }
 
+/// The groups of `switch_dump`: LUA is not a branch of the Elzevir (branch-groups.md, item 19).
+const GROUPS_LINE: &str = "groups of branches: 1 made, 1 with no branch and 0 that were only a \
+    level left out, and not made because the Elzevir has the name or none of the branches: Longe";
+
 /// The limits of `switch_dump`: LUA is not a branch of the Elzevir, row 3 names one
 /// branch twice and row 4 has no item type (transfers.md, item 14).
 const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
@@ -733,7 +745,8 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 24] = [
+const SWITCH_LINES: [&str; 25] = [
+    GROUPS_LINE,
     LIMITS_LINE,
     // NRT is named twice and counts once, and CTR is not in Koha's list (holds-to-pull.md, item 29).
     "order of the branches that pull for holds: 1 set, not in the Elzevir: LUA, and asked last, because Koha's list never asks them: Biblioteca Central",
