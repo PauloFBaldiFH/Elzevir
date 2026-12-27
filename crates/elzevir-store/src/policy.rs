@@ -216,8 +216,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_unique_email: flag(row, 59)?,
                     registration_mail: named(row, 60, RegistrationMail::from_name)?,
                     registration_mail_address: text(row, 61)?,
-                    hidden_records_networks: text(row, 62)?
-                        .map(|saved| LibraryNetworks::read(&saved)),
+                    hidden_records_networks: text(row, 62)?.as_deref().map(LibraryNetworks::read),
                     hidden_notes: text(row, 63)?.as_deref().map(HiddenNotes::from_text),
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
