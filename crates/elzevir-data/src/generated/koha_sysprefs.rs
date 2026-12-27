@@ -1125,7 +1125,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "ClaimReturnedChargeFee",
@@ -2266,7 +2266,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "ILLHistoryCheck",
@@ -2280,7 +2280,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "ILLModuleDisclaimerByType",
@@ -2322,7 +2322,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "ILLSendStaffNotices",
