@@ -70,7 +70,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OrderPriceRounding` | (empty) | Policy choice: How unit prices are rounded (budgets.md, item 19). |
 | `PurgeSuggestionsOlderThan` | (empty) | **`[suggestions] keep_days`**, not filled by the import. Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28). |
 | `TaxRates` | `0` | Interface: Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain. |
-| `UniqueItemFields` | `barcode` | Planned choice (`W3-15`): The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines. |
+| `UniqueItemFields` | `barcode` | Policy choice: `technical.cataloging.unique_inventory_number` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/quality-rules.md, items 34 to 36). The barcode is unique for every library, in the database. The switch turns the choice on when Koha's list names `stocknumber`; no other field of an Item identifies it. |
 | `UseACQFrameworkForBiblioRecords` | `0` | Platform: It picks a MARC framework, and Elzevir has none: the record form comes from the BIBFRAME model (ADR 0003). A new order line already starts from a short description (orders.md, item 12). |
 
 ## Administration
@@ -146,7 +146,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `LinkerOptions` | (empty) | Platform: They choose between Perl programs that guess a link when more than one authority fits. Here an ambiguous heading waits for a person to choose (authority-merge.md). |
 | `LinkerRelink` | `1` | Interface: Every heading is an authority from the moment it is saved. What an import brings twice is found by the page of possible duplicates and linked in a batch, with the plan shown first (authority-merge.md, items 17 and 21). |
 | `MARCAuthorityControlField008` | `\|\| aca\|\|aabn           \| a\|a     d` | Platform: Fixed positions of a MARC or UNIMARC authority record. They are filled at the boundary, from what the authority has (marc21-mapping.md and unimarc.md). |
-| `RequireChoosingExistingAuthority` | `0` | Planned choice (`W3-15`): Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines. |
+| `RequireChoosingExistingAuthority` | `0` | Policy choice: `technical.cataloging.existing_headings_only` of data/elzevir/policy-choices.json, in the group "Cataloging" (docs/specs/catalog/quality-rules.md, items 37 to 40), set under Administration > Policy choices; the switch saves the value Koha had. Who manages the catalog policies still creates authorities, and a heading approved from an authority source enters. |
 | `UNIMARCAuthorityField100` | `afrey50      ba0` | Platform: Fixed positions of a MARC or UNIMARC authority record. They are filled at the boundary, from what the authority has (marc21-mapping.md and unimarc.md). |
 | `UseAuthoritiesForTracings` | `1` | Interface: A subject or a name of a record is a link to the authority, so the search is by the entity and never by loose text (authorities.md, item 30). |
 
