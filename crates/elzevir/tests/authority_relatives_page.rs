@@ -144,10 +144,9 @@ fn turn_on(address: SocketAddr, session: &str, csrf: &str, choice: &str) {
 
 /// Marks these options of the choice.
 fn mark(address: SocketAddr, session: &str, csrf: &str, choice: &str, options: &[&str]) {
-    let marked: String = options
+    let marked = options
         .iter()
-        .map(|option| format!("&value={option}"))
-        .collect();
+        .fold(String::new(), |marked, option| marked + "&value=" + option);
     save(address, session, csrf, choice, &marked);
 }
 
