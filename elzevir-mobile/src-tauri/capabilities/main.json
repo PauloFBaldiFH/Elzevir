@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The app's own screens. No remote address is listed, so the pages of the server have no access to these commands.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "allow-start",
+    "allow-save-config",
+    "allow-test-connection",
+    "allow-lookup-barcode",
+    "allow-upload-book-cover",
+    "allow-queue-inventory-scan",
+    "allow-remove-inventory-scan",
+    "allow-list-inventory-queue",
+    "allow-sync-inventory"
+  ]
+}

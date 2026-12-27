@@ -25,6 +25,7 @@
     "allow-journal-undo",
     "allow-journal-set-aside",
     "allow-journal-save",
-    "allow-journal-erase"
+    "allow-journal-erase",
+    "allow-journal-send"
   ]
 }
