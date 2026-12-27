@@ -240,6 +240,64 @@ fn each_situation_is_one_line_with_its_next_step() {
     drop(server);
 }
 
+/// An Item that comes with parts is not returned until the desk says that they are all there
+/// (check-in.md, item 34): the bar and the page give the button, and the button returns it.
+#[test]
+fn an_item_with_parts_waits_for_the_desk_to_look_at_them() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    seed(data.path(), ana);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "UPDATE circulation_settings SET confirm_parts = 1;
+             INSERT OR IGNORE INTO ontology_names(name) VALUES ('note'), ('Note'), ('noteType');
+             INSERT INTO statements(id, subject_kind, subject_id, position, property, class, label)
+             SELECT 9000, 4, i.id, 90, p.id, c.id, '2 discos'
+             FROM items i, ontology_names p, ontology_names c
+             WHERE i.barcode = 'C10' AND p.name = 'note' AND c.name = 'Note';
+             INSERT INTO statements(parent, position, property, literal)
+             SELECT 9000, 0, id, 'accompanying material' FROM ontology_names
+             WHERE name = 'noteType';",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let (cir, token) = at_central(address, "cir");
+    let answer = reading(address, &cir, &token, "devolucao", "C10");
+    let line = body(&answer);
+    assert!(line.contains(r#"data-outcome="refused""#), "{line}");
+    assert!(line.contains("This item comes with: 2 discos."), "{line}");
+    assert!(
+        line.contains("Every part is here: return it</button>"),
+        "{line}"
+    );
+    let loans = || -> i64 {
+        db.query_row("SELECT count(*) FROM loans WHERE item_id = 10", [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!(loans(), 1);
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let post = |fields: &str| {
+        let sent = format!("csrf={token}&desk=1&barcode=C10{fields}");
+        request(
+            address,
+            "POST",
+            "/equipe/circulacao/devolucao",
+            &form,
+            &sent,
+        )
+    };
+    assert_status(&post(""), 422);
+    let done = post("&parts=yes");
+    assert_status(&done, 200);
+    assert!(done.contains("Returned: C10."), "{done}");
+    assert!(done.contains("It comes with: 2 discos."), "{done}");
+    assert_eq!(loans(), 0);
+    drop(server);
+}
+
 #[test]
 fn the_desk_draws_the_same_line_and_setting_aside_answers_with_one() {
     let data = tempfile::tempdir().unwrap();

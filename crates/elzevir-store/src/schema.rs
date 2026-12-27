@@ -1796,6 +1796,13 @@ const MIGRATIONS: &[&str] = &[
     // 473: what a return tells of the patron; the columns are added by
     // `circulation_columns::add_checkin_told_columns`.
     "",
+    // 474: who hears of the registrations on the OPAC (patron-account.md, items 37a and 40e),
+    // with columns added by `circulation_columns::add_registration_mail_columns`.
+    include_str!("registration_mails.sql"),
+    // 475: the parts of an Item (check-in.md, item 34), from the source records by
+    // `catalog::backfill_item_notes`, and whether the desk checks them, a column added by
+    // `circulation_columns::add_confirm_parts_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2134,6 +2141,10 @@ const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 const GUARANTOR_COPY_VERSION: i64 = 471;
 /// The migration of what a return tells of the patron.
 const CHECKIN_TOLD_VERSION: i64 = 473;
+/// The migration of who hears of the registrations on the OPAC.
+const REGISTRATION_MAILS_VERSION: i64 = 474;
+/// The migration of the parts of an Item.
+const ITEM_PARTS_VERSION: i64 = 475;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2469,8 +2480,8 @@ fn apply_migrations(
             if version == PARTS_VERSION {
                 crate::host_links::backfill(&tx)?;
             }
-            if version == ITEM_NOTES_VERSION {
-                crate::catalog::backfill_item_notes(&tx)?;
+            if version == ITEM_NOTES_VERSION || version == ITEM_PARTS_VERSION {
+                crate::catalog::backfill_item_notes(&tx, version == ITEM_PARTS_VERSION)?;
             }
             if version == ENTITY_HISTORY_VERSION {
                 crate::audit_entities::backfill(&tx)?;
@@ -2868,6 +2879,12 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         CHECKIN_TOLD_VERSION => {
             crate::circulation_columns::add_checkin_told_columns(connection)?;
+        }
+        REGISTRATION_MAILS_VERSION => {
+            crate::circulation_columns::add_registration_mail_columns(connection)?;
+        }
+        ITEM_PARTS_VERSION => {
+            crate::circulation_columns::add_confirm_parts_column(connection)?;
         }
         _ => {}
     }

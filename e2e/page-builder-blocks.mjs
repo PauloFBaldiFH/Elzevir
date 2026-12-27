@@ -61,6 +61,16 @@ const previewed = (page) =>
     );
   });
 
+/** Waits for the preview to draw the blocks of `wanted`, and no refusal beside it. */
+async function previewDraws(page, wanted) {
+  await page.waitForFunction((count) => {
+    const body = document.querySelector("iframe.pb-preview-frame")?.contentDocument?.getElementById("pb-preview-body");
+    const status = document.querySelector("#pb-preview .pb-preview-status")?.textContent ?? "";
+    return (body?.querySelectorAll(".pb-block").length ?? 0) === count && status.trim() === "";
+  }, wanted.length);
+  assert.deepEqual(await previewed(page), wanted);
+}
+
 /** Presses Tab until `target` has the focus; the keyboard alone moves through the page. */
 async function tabTo(page, target, most = 200) {
   const handle = await target.elementHandle();
@@ -96,11 +106,7 @@ async function byKeyboard(browser) {
     await fill(page, block, number, kind, typeInto);
   }
   assert.deepEqual(await types(page), EVERY);
-  await page.waitForFunction((wanted) => {
-    const body = document.querySelector("iframe.pb-preview-frame")?.contentDocument?.getElementById("pb-preview-body");
-    return (body?.querySelectorAll(".pb-block").length ?? 0) === wanted;
-  }, EVERY.length);
-  assert.deepEqual(await previewed(page), EVERY);
+  await previewDraws(page, EVERY);
   const save = page.locator(".form-actions button[name=action][value=save]");
   await tabTo(page, save, 400);
   await Promise.all([page.waitForURL(/\/equipe\/conteudo\?/), page.keyboard.press("Enter")]);
@@ -132,6 +138,7 @@ async function byTouch(browser) {
     await fill(page, block, number, kind, tapInto);
   }
   assert.deepEqual(await types(page), EVERY);
+  await previewDraws(page, EVERY);
   await Promise.all([
     page.waitForURL(/\/equipe\/conteudo\?/),
     page.locator(".form-actions button[name=action][value=save]").tap(),
@@ -184,10 +191,15 @@ async function choose(page, select, value, enter) {
   assert.equal(await select.inputValue(), value);
 }
 
-/** Collects console errors and page errors. */
+/** Collects console errors and page errors. The preview is asked for 400 ms after a change
+ * and answers 422, saying why, while a block is half filled: on a slow machine it catches
+ * the moment between two fields, and the browser logs that answer. Only that one, from that
+ * address, is left out; `previewDraws` then requires the finished page to be accepted. */
 function watch(page) {
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const halfFilled = (m) =>
+    m.text().includes("status of 422") && new URL(m.location().url || base).pathname === "/equipe/conteudo/previa";
+  page.on("console", (m) => m.type() === "error" && !halfFilled(m) && errors.push(m.text()));
   page.on("pageerror", (error) => errors.push(error.message));
   return errors;
 }

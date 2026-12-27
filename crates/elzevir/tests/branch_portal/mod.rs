@@ -198,6 +198,7 @@ fn a_search_looks_in_a_branch_or_in_a_group_where_the_library_chose() {
                 .unwrap(),
             returned: None,
             at_desk: false,
+            parts_checked: false,
             fill_hold: false,
         })),
     );

@@ -88,6 +88,7 @@ bar-product = Staff area
 bar-menu = Open main menu
 bar-close = Close
 bar-navigation = Navigation
+screen-trail = Way back
 bar-ai = AI
 help-title = AI · Local help
 help-loading = Looking up instructions…
@@ -3539,6 +3540,20 @@ choice-self-registration-verify = Does the person open a link sent to their e-ma
 choice-self-registration-verify-search = opac, account, register, registration, e-mail, verify, confirm, link, PatronSelfRegistrationVerifyByEmail
 choice-self-registration-waiting-days = After how many days is the data of a person whom nobody confirmed erased? Zero is never.
 choice-self-registration-waiting-days-search = opac, account, register, registration, wait, waiting, days, erase, delete, privacy, PatronSelfRegistrationExpireTemporaryAccountsDelay
+choice-self-registration-unique-email = Is a registration refused when a patron already has the same e-mail address?
+choice-self-registration-unique-email-search = opac, account, register, registration, e-mail, unique, repeated, same, family, PatronSelfRegistrationEmailMustBeUnique
+choice-registration-mail = Who gets an e-mail when people register on the OPAC?
+choice-registration-mail-search = opac, account, register, registration, new patron, e-mail, notice, warn, library, branch, EmailPatronRegistrations
+choice-registration-mail-none = Nobody: the list of entries waiting for staff shows them
+choice-registration-mail-BranchEmailAddress = The branch each person chose
+choice-registration-mail-KohaAdminEmailAddress = The library's own address, where answers to its messages go
+choice-registration-mail-EmailAddressForPatronRegistrations = The address of the next choice
+choice-registration-mail-address = Which address hears that people registered on the OPAC?
+choice-registration-mail-address-search = opac, account, register, registration, e-mail, address, EmailAddressForPatronRegistrations
+choice-preview-registration-branches = { $without ->
+    [0] Every branch has an e-mail address to receive it.
+   *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
+}
 choice-missing-category = It is on, but the OPAC does not offer it yet. Mark the category in which new patrons wait, under Patrons > Categories.
 choice-missing-address = It is on, but the OPAC does not offer it yet. Whoever looks after the server writes the address of the OPAC in elzevir.toml ([opac] address) and starts Elzevir again.
 choice-missing-mail = It is on, but the OPAC does not offer it yet. Whoever looks after the server sets the mail server in elzevir.toml ([notices.email]) and starts Elzevir again.
@@ -4406,6 +4421,8 @@ choice-tell-waiting-holds-at-checkin = Does a return tell the desk that the patr
 choice-tell-waiting-holds-at-checkin-search = return, bring back, hold, waiting, pickup, shelf, tell, warn, WaitingNotifyAtCheckin
 choice-tell-debt-at-checkin = Does a return tell the desk how much the patron owes in all, and not only the fine of that return? The patron's name is not shown.
 choice-tell-debt-at-checkin-search = return, bring back, debt, fine, owes, balance, account, tell, warn, FineNotifyAtCheckin
+choice-confirm-parts = Does the desk confirm that every part of an item is there, when it goes out and when it comes back?
+choice-confirm-parts-search = part, parts, piece, disc, booklet, box, game, kit, accompanying, material, check, confirm, checkout, return, CircConfirmItemParts
 choice-copy-to-guarantors = Do the e-mail notices of a patron also go to their guarantors who are patrons? They read there what the patron borrowed. For a patron without an e-mail address, the notice goes to the guarantors alone.
 choice-copy-to-guarantors-search = guarantor, dependent, child, parent, guardian, copy, e-mail, notices, messages, RedirectGuaranteeEmail
 choice-notice-email = Which of a patron's two e-mail addresses do the notices go to?
@@ -5768,6 +5785,7 @@ checkout-error-due-not-permitted = This account does not have the Choose the due
 checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
 checkout-error-no-due-date = No due date can be found: the calendar has no open day.
 checkin-error-withdrawn = This item is withdrawn, and the library chose to refuse its return. Next: set it aside, or take the withdrawn status off the item.
+checkin-error-parts-to-check = Not returned yet. This item comes with: { $parts }. The library chose to have the parts checked (Administration, Loans and due dates).
 renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-left-out = The library does not renew Items like this one.
@@ -6603,6 +6621,7 @@ desk-exception-error-note-long = The note of an exception has at most 500 charac
 circulation-desk = Desk at
 checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
+checkout-alert-parts = It comes with: { $parts }. Check that every part goes with it.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
 checkout-hold-fee = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 checkout-rental-fee = Loan fee of { $amount } added to the patron's account. The amount comes from the “Fees” rules (Administration > Circulation rules).
@@ -6659,6 +6678,7 @@ checkout-confirm-not-for-loan = The item is not for loan.
 checkout-confirm-lost = The item is lost.
 checkout-confirm-title-on-loan = The patron already has another copy of this title on loan.
 checkout-confirm-had-before = The patron has borrowed this title before.
+checkout-confirm-parts = This item comes with: { $parts }.
 checkout-too-young = The audience of this title starts at { $age } years, and the patron is younger.
 checkout-confirm-other-branch = The patron is of another branch, { $branch }, and the branches are kept apart.
 checkout-confirm-held-waiting = The item is waiting for another patron's hold.
@@ -6729,6 +6749,7 @@ loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or t
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
 loan-next-leave-for-hold = Next: lend another copy, or cancel the hold if it no longer stands.
 loan-next-confirm-another-copy = Next: confirm to lend it anyway, or lend another title.
+loan-next-confirm-parts = Next: check that every part is there and confirm. If one is missing, do not lend it.
 loan-next-confirm-too-young = Next: confirm to lend it anyway, or lend another title. If the audience or the date of birth is wrong, correct the record.
 loan-next-another-title = Next: lend another title. If the audience or the date of birth is wrong, correct the record.
 loan-next-return-today = Next: return it by the end of the day.
@@ -6940,6 +6961,7 @@ checkin-patron-holds-waiting = { $holds ->
    *[other] The patron who returned it has { $holds } holds waiting to be picked up here.
 }
 checkin-patron-owes = The patron who returned it owes { $amount } in all.
+checkin-parts = It comes with: { $parts }.
 checkin-suspended = The patron is suspended until { $date }.
 checkin-fined = Overdue fine: { $amount }.
 shipment-title = Shipments between branches
@@ -8059,6 +8081,9 @@ checkin-next-keep-for-hold = Keep it apart for the hold, for whoever sets holds 
 checkin-next-hold-shelf = Put it on the hold shelf.
 checkin-next-unknown-barcode = Read it again. If the code is right, the item is not in the catalog yet.
 checkin-next-withdrawn = Keep it at the desk; if it goes back to the collection, change its status first.
+checkin-next-parts-to-check = Look for every part. If they are all there, press the button; if one is missing, talk to the patron before returning it.
+checkin-next-parts-elsewhere = Next: look for every part and return it on the Return page, which has the button that confirms them.
+checkin-parts-checked = Every part is here: return it
 checkin-next-return-at = Return it at { $branch }.
 circulation-busy = The system is busy. Try again.
 pill-cardnumber = Card number
@@ -9445,9 +9470,20 @@ opac-registration-hint = Fill in your details and choose a password. The library
 opac-registration-submit = Create account
 opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
 opac-registration-duplicate = An account with these details may already exist; ask at the library.
+opac-registration-email-taken = This e-mail address already belongs to an account. Sign in with it, type another address, or ask at the library.
 opac-registration-age-limit = This date of birth is past the greatest age for registering here. Check the date, or ask at the library.
 opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
 opac-registration-sent = A link to create your account went to { $email }. Open it within 2 days; it works once.
+notice-registrations-subject = { $count ->
+    [one] 1 person registered on the OPAC
+   *[other] { $count } people registered on the OPAC
+}
+notice-registrations-body = { $count ->
+    [one] 1 person registered on the OPAC since the last message.
+   *[other] { $count } people registered on the OPAC since the last message.
+}
+notice-registrations-library = Library: { $library }
+notice-registrations-where = Who they are is in Elzevir, under Patrons > Entries waiting for staff, where each registration is confirmed.
 opac-registration-confirm-hint = Your e-mail address is confirmed. Create the account to get your card number.
 opac-registration-gone = This link no longer works; fill in the form again.
 opac-registration-again = Fill in the form again

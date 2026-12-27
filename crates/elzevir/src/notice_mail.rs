@@ -16,8 +16,10 @@ use elzevir_app::notices::{
     MailNow, MailNowError, NoticeFailure, NoticeOutcome, NoticeQueue, PendingNotice,
 };
 use elzevir_app::page_problems::PageProblemCommand;
+use elzevir_app::patrons::PatronCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionToTell};
 use elzevir_app::record_reports::RecordReportCommand;
+use elzevir_app::self_registration::RegistrationsToTell;
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_domain::technical_policy::TechnicalPolicy;
 use elzevir_store::ElzevirStore;
@@ -570,6 +572,17 @@ fn send_reports(
             told: WriteCommand::PurchaseSuggestions(SuggestionCommand::Told(new.id)),
         });
     }
+    for new in store.registrations_to_tell().ok()? {
+        let chosen = new.to.as_deref().and_then(|text| text.parse().ok());
+        let library = settings.reply_to.clone();
+        let (branch, people) = (new.branch, new.people);
+        reports.push(BranchReport {
+            text: registrations_text(t, &new),
+            to: chosen.or(library).or_else(|| Some(settings.from.clone())),
+            branch: None,
+            told: WriteCommand::Patrons(PatronCommand::RegistrationsTold { branch, people }),
+        });
+    }
     let (mut sent, mut failed) = (0, 0);
     for report in reports {
         match tell_branch(store, settings, report)? {
@@ -605,6 +618,23 @@ fn new_suggestion_text(t: &I18n, new: &SuggestionToTell) -> (String, String) {
             "notice-new-suggestion-body",
             "suggestion",
             &lines.join("\n"),
+        ),
+    )
+}
+
+/// The message that tells the library that people registered themselves: how many and where,
+/// and never who (docs/specs/opac/patron-account.md, item 40e).
+///
+/// Koha: the letter `OPAC_REG`, one for each person, with their data.
+fn registrations_text(t: &I18n, new: &RegistrationsToTell) -> (String, String) {
+    let numbers = [("count", u64::from(new.people))];
+    let library = t.get_with("notice-registrations-library", "library", &new.library);
+    (
+        t.get_numbers("notice-registrations-subject", &numbers),
+        format!(
+            "{}\n{library}\n\n{}",
+            t.get_numbers("notice-registrations-body", &numbers),
+            t.get("notice-registrations-where")
         ),
     )
 }
@@ -1229,6 +1259,118 @@ pub(crate) mod tests {
         for line in ["Um", "9780000000002", "Central"] {
             assert!(body.contains(line), "{body}");
         }
+    }
+
+    /// patron-account.md, item 40e: the library hears of who registered, once, where it chose,
+    /// with how many and never who.
+    #[test]
+    fn the_library_is_told_that_people_registered_and_never_who() {
+        use elzevir_app::circulation_settings::{
+            Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionName,
+        };
+        use elzevir_app::self_registration::{SelfRegistration, SelfRegistrations};
+        use elzevir_domain::catalog::BranchId;
+        use elzevir_domain::patron::PatronCategoryId;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO branches (id, name, email)
+                 VALUES (1, 'Anexo', NULL), (2, 'Central', 'central@example.org');
+                 INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (1, 'Em espera', 12);",
+            )
+            .unwrap();
+        let register = |surname: &str, branch| {
+            let person = SelfRegistration {
+                surname: surname.to_owned(),
+                first_name: "Fictícia".to_owned(),
+                preferred_name: None,
+                date_of_birth: None,
+                email: Some("pessoa@example.org".to_owned()),
+                phone: None,
+                address: None,
+                branch: BranchId(branch),
+                category: PatronCategoryId(1),
+                enrolled: jiff::civil::date(2026, 11, 19),
+                password_hash: "$argon2id$synthetic".to_owned(),
+                accepted_policy: None,
+            };
+            store.register(person).unwrap().unwrap();
+        };
+        let choose = |mail: &'static str, address: &str| {
+            let values = vec![
+                (
+                    Choice(ChoiceKey::RegistrationMail),
+                    ChoiceValue::Option(OptionName(mail)),
+                ),
+                (
+                    Choice(ChoiceKey::RegistrationMailAddress),
+                    ChoiceValue::Text(address.to_owned()),
+                ),
+            ];
+            let command = CirculationSettingsCommand::MigrateKoha { values };
+            store
+                .submit(WriteCommand::CirculationSettings(command))
+                .unwrap()
+                .wait()
+                .unwrap();
+        };
+        let t = I18n::portuguese().unwrap();
+        let sent = || {
+            let (port, server) = mail_server(false);
+            let today = jiff::civil::date(2026, 11, 19);
+            assert_eq!(
+                send_reports(&store, &settings(port), &t, today),
+                Some((1, 0))
+            );
+            server.join().unwrap()
+        };
+
+        // While nobody was to be told: never told.
+        register("Antes", 2);
+        choose("BranchEmailAddress", "");
+        assert!(store.registrations_to_tell().unwrap().is_empty());
+
+        register("Souza", 2);
+        register("Lima", 2);
+        let [waiting] = store.registrations_to_tell().unwrap().try_into().unwrap();
+        let (subject, body) = registrations_text(&t, &waiting);
+        assert!(subject.contains('2') && body.contains("Central"), "{body}");
+        let seen = sent();
+        assert!(seen.contains("RCPT TO:<central@example.org>"), "{seen}");
+        for who in ["Souza", "Lima", "pessoa@example.org"] {
+            assert!(!seen.contains(who), "{seen}");
+        }
+        assert!(store.registrations_to_tell().unwrap().is_empty());
+
+        // The branch has no address: the library's own.
+        register("Rocha", 1);
+        assert!(sent().contains("RCPT TO:<biblioteca@example.org>"));
+
+        choose("EmailAddressForPatronRegistrations", "cadastro@example.org");
+        register("Dias", 1);
+        assert!(sent().contains("RCPT TO:<cadastro@example.org>"));
+
+        // Who came while the message went is told in the next one.
+        register("Melo", 1);
+        register("Reis", 1);
+        store
+            .submit(WriteCommand::Patrons(PatronCommand::RegistrationsTold {
+                branch: BranchId(1),
+                people: 1,
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert_eq!(store.registrations_to_tell().unwrap()[0].people, 1);
     }
 
     /// notices.md, items 33d to 33f, from the storage to the mail server: each branch is told

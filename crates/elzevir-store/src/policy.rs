@@ -47,6 +47,7 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::previous_loan::AskPreviousLoan;
 use elzevir_domain::receipt_number::{NumberedCredits, ReceiptNumbering};
+use elzevir_domain::registration_mail::RegistrationMail;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::rule_branch::{
@@ -168,7 +169,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                       WHERE id NOT IN (SELECT branch_id FROM branches_not_public)),
                     loan_terms, loan_terms_answers, copy_terms, copy_terms_answers,
                     results_show,
-                    status_names
+                    status_names,
+                    self_registration_unique_email, registration_mail,
+                    registration_mail_address
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -206,6 +209,9 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     copy_terms: text(row, 55)?,
                     copy_terms_answers: text(row, 56)?,
                     status_names: text(row, 58)?,
+                    self_registration_unique_email: flag(row, 59)?,
+                    registration_mail: named(row, 60, RegistrationMail::from_name)?,
+                    registration_mail_address: text(row, 61)?,
                     others_suggestions: flag(row, 21)?,
                     visitor_suggestions: flag(row, 22)?,
                     new_suggestion_mail: named(row, 23, SuggestionMail::from_name)?,
@@ -444,7 +450,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     send_when_cancelled,
                     allow_renewal_limit_override, allow_renewal_debt_override,
                     allow_renewal_on_hold_override, renewal_exception_passes_rest,
-                    copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin
+                    copy_to_guarantors, tell_waiting_holds_at_checkin, tell_debt_at_checkin, confirm_parts
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -650,6 +656,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     copy_to_guarantors: flag(row, 178)?,
                     tell_waiting_holds_at_checkin: flag(row, 179)?,
                     tell_debt_at_checkin: flag(row, 180)?,
+                    confirm_parts: flag(row, 181)?,
                 })
             },
         )

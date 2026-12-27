@@ -9,6 +9,9 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::password_recovery::key_hash;
 use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
@@ -17,7 +20,9 @@ use elzevir_app::patrons::{
     Retention, RetentionApplied, WaitingPatrons,
 };
 use elzevir_app::registries::RegistryChange;
-use elzevir_app::self_registration::{SelfRegistration, SelfRegistrations, WAITING_PAGE};
+use elzevir_app::self_registration::{
+    RegistrationRequest, SelfRegistration, SelfRegistrations, WAITING_PAGE,
+};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::{DueNotice, DueNotices, Transports};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -207,6 +212,63 @@ fn a_possible_duplicate_or_a_bad_field_saves_nothing() {
         .query_row("SELECT count(*) FROM patrons", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
+}
+
+/// Item 37a: off, a family shares an address; on, nobody registers with one on file, whatever
+/// its case, now or when the link is opened.
+#[test]
+fn an_e_mail_on_file_refuses_only_when_the_library_asks_for_it() {
+    let library = library();
+    let register = |surname: &str, email: Option<&str>| {
+        let mut person = person(&library, surname, None);
+        person.email = email.map(ToOwned::to_owned);
+        library.store.register(person).unwrap()
+    };
+    register("Souza", Some("casa@example.org")).unwrap();
+    register("Lima", Some("casa@example.org")).unwrap();
+    let keep = |surname: &str, key_hash: &str| {
+        let mut person = person(&library, surname, None);
+        person.email = Some("nova@example.org".to_owned());
+        PatronCommand::RegistrationRequest(RegistrationRequest::Keep {
+            key_hash: key_hash.to_owned(),
+            registration: Box::new(person),
+            at: Timestamp::UNIX_EPOCH,
+        })
+    };
+    let run = |command| {
+        library
+            .store
+            .submit(WriteCommand::Patrons(command))
+            .unwrap()
+            .wait()
+            .is_ok()
+    };
+    assert!(run(keep("Dias", "a")));
+
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+            values: vec![(
+                Choice(ChoiceKey::SelfRegistrationUniqueEmail),
+                ChoiceValue::Boolean(true),
+            )],
+        }),
+    );
+    assert_eq!(
+        register("Rocha", Some("Casa@Example.org")),
+        Err(PatronRefusal::EmailTaken)
+    );
+    register("Rocha", None).unwrap();
+    register("Reis", Some("nova@example.org")).unwrap();
+    assert!(!run(keep("Melo", "b")));
+    // Asked before the other registered, and confirmed after.
+    assert!(!run(PatronCommand::RegistrationRequest(
+        RegistrationRequest::Confirm {
+            key_hash: "a".to_owned(),
+            at: Timestamp::UNIX_EPOCH,
+            today: date(2026, 12, 5),
+        }
+    )));
 }
 
 #[test]

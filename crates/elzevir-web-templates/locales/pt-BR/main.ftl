@@ -81,6 +81,7 @@ bar-product = Área da equipe
 bar-menu = Abrir menu principal
 bar-close = Fechar
 bar-navigation = Navegação
+screen-trail = Caminho de volta
 bar-ai = IA
 help-title = IA · Ajuda local
 help-loading = Consultando orientações…
@@ -1687,6 +1688,20 @@ choice-self-registration-verify = A pessoa abre um link enviado ao e-mail dela a
 choice-self-registration-verify-search = opac, portal, conta, cadastro, autocadastro, e-mail, verificar, confirmar, link, PatronSelfRegistrationVerifyByEmail
 choice-self-registration-waiting-days = Depois de quantos dias são apagados os dados de quem se cadastrou e ninguém confirmou? Zero é nunca.
 choice-self-registration-waiting-days-search = opac, portal, conta, cadastro, autocadastro, espera, dias, apagar, privacidade, PatronSelfRegistrationExpireTemporaryAccountsDelay
+choice-self-registration-unique-email = O cadastro é recusado quando um leitor já tem o mesmo e-mail?
+choice-self-registration-unique-email-search = opac, portal, conta, cadastro, autocadastro, e-mail, único, repetido, mesmo, família, PatronSelfRegistrationEmailMustBeUnique
+choice-registration-mail = Quem recebe um e-mail quando alguém se cadastra pelo OPAC?
+choice-registration-mail-search = opac, portal, conta, cadastro, autocadastro, novo leitor, e-mail, aviso, avisar, biblioteca, filial, EmailPatronRegistrations
+choice-registration-mail-none = Ninguém: a lista do que espera a equipe mostra
+choice-registration-mail-BranchEmailAddress = A filial que cada pessoa escolheu
+choice-registration-mail-KohaAdminEmailAddress = O endereço da própria biblioteca, que recebe as respostas às mensagens dela
+choice-registration-mail-EmailAddressForPatronRegistrations = O endereço da próxima escolha
+choice-registration-mail-address = Que endereço é avisado de quem se cadastra pelo OPAC?
+choice-registration-mail-address-search = opac, portal, conta, cadastro, autocadastro, e-mail, endereço, EmailAddressForPatronRegistrations
+choice-preview-registration-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
+}
 choice-missing-category = Está ligado, mas o OPAC ainda não oferece. Marque a categoria em que o novo cadastro espera, em Leitores > Categorias.
 choice-missing-address = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor escreve o endereço do OPAC no elzevir.toml ([opac] address) e inicia o Elzevir de novo.
 choice-missing-mail = Está ligado, mas o OPAC ainda não oferece. Quem cuida do servidor configura o servidor de e-mail no elzevir.toml ([notices.email]) e inicia o Elzevir de novo.
@@ -2556,6 +2571,8 @@ choice-tell-waiting-holds-at-checkin = A devolução avisa o balcão de que o le
 choice-tell-waiting-holds-at-checkin-search = devolução, devolver, reserva, esperando, retirada, estante, avisar, WaitingNotifyAtCheckin
 choice-tell-debt-at-checkin = A devolução avisa o balcão de quanto o leitor deve ao todo, e não só da multa daquela devolução? O nome do leitor não aparece.
 choice-tell-debt-at-checkin-search = devolução, devolver, dívida, multa, deve, saldo, conta, avisar, FineNotifyAtCheckin
+choice-confirm-parts = O balcão confirma que todas as peças do exemplar estão presentes, ao emprestar e ao devolver?
+choice-confirm-parts-search = peça, peças, parte, disco, livreto, caixa, jogo, kit, acompanha, material, conferir, confirmar, empréstimo, devolução, CircConfirmItemParts
 choice-copy-to-guarantors = Os avisos por e-mail de um leitor também vão para os responsáveis dele que são leitores? Eles leem ali o que o leitor pegou. Para um leitor sem e-mail, o aviso vai só para os responsáveis.
 choice-copy-to-guarantors-search = responsável, dependente, criança, pai, mãe, cópia, e-mail, avisos, mensagens, RedirectGuaranteeEmail
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
@@ -3918,6 +3935,7 @@ checkout-error-due-not-permitted = Esta conta não tem a permissão Escolher a d
 checkout-already-done = { $barcode } já tinha sido emprestado a este leitor às { $time }, com devolução até { $date }. Nada foi registrado de novo.
 checkout-error-no-due-date = Não há data de devolução: o calendário não tem dia aberto.
 checkin-error-withdrawn = Este exemplar foi retirado do acervo, e a biblioteca escolheu recusar a devolução dele. Próximo passo: separá-lo, ou tirar a situação de retirado do exemplar.
+checkin-error-parts-to-check = Ainda não foi devolvido. Este exemplar vem com: { $parts }. A biblioteca escolheu que as peças sejam conferidas (Administração, Empréstimo e prazo).
 renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-left-out = A biblioteca não renova exemplares como este.
@@ -4758,6 +4776,7 @@ desk-exception-error-note-long = A observação de uma exceção tem no máximo 
 circulation-desk = Balcão em
 checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
+checkout-alert-parts = Ele vem com: { $parts }. Confira se todas as peças vão junto.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
 checkout-hold-fee = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 checkout-rental-fee = Tarifa de empréstimo de { $amount } lançada na conta do leitor. O valor vem das regras do grupo “Tarifas” (Administração > Regras de circulação).
@@ -4814,6 +4833,7 @@ checkout-confirm-not-for-loan = O exemplar não é emprestável.
 checkout-confirm-lost = O exemplar está perdido.
 checkout-confirm-title-on-loan = O leitor já está com outro exemplar deste título.
 checkout-confirm-had-before = O leitor já pegou este título antes.
+checkout-confirm-parts = Este exemplar vem com: { $parts }.
 checkout-too-young = O público-alvo deste título começa aos { $age } anos, e o leitor é mais novo.
 checkout-confirm-other-branch = O leitor é de outra unidade, { $branch }, e as unidades ficam separadas.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
@@ -4884,6 +4904,7 @@ loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo praz
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
 loan-next-leave-for-hold = Próximo passo: emprestar outro exemplar, ou cancelar a reserva se ela não vale mais.
 loan-next-confirm-another-copy = Próximo passo: confirmar para emprestar mesmo assim, ou emprestar outro título.
+loan-next-confirm-parts = Próximo passo: conferir se todas as peças estão aqui e confirmar. Se faltar uma, não emprestar.
 loan-next-confirm-too-young = Próximo passo: confirmar para emprestar mesmo assim, ou emprestar outro título. Se o público-alvo ou a data de nascimento estiver errada, corrigir o cadastro.
 loan-next-another-title = Próximo passo: emprestar outro título. Se o público-alvo ou a data de nascimento estiver errada, corrigir o cadastro.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
@@ -5095,6 +5116,7 @@ checkin-patron-holds-waiting = { $holds ->
    *[other] O leitor que devolveu tem { $holds } reservas esperando retirada aqui.
 }
 checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
+checkin-parts = Ele vem com: { $parts }.
 checkin-suspended = O leitor está suspenso até { $date }.
 checkin-fined = Multa por atraso: { $amount }.
 shipment-title = Remessas entre unidades
@@ -6212,6 +6234,9 @@ checkin-next-keep-for-hold = Deixe à parte para a reserva, para quem separa as 
 checkin-next-hold-shelf = Coloque na estante de reservas.
 checkin-next-unknown-barcode = Leia de novo. Se o código estiver certo, o exemplar ainda não está no acervo.
 checkin-next-withdrawn = Deixe no balcão; se ele voltar ao acervo, mude antes a situação dele.
+checkin-next-parts-to-check = Procure todas as peças. Se estiverem todas aqui, aperte o botão; se faltar uma, fale com o leitor antes de devolver.
+checkin-next-parts-elsewhere = Próximo passo: procurar todas as peças e devolver na página de Devolução, que tem o botão que as confirma.
+checkin-parts-checked = Todas as peças estão aqui: devolver
 checkin-next-return-at = Devolva em { $branch }.
 circulation-busy = O sistema está ocupado. Tente de novo.
 pill-cardnumber = Carteirinha
@@ -7602,9 +7627,20 @@ opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca c
 opac-registration-submit = Criar conta
 opac-registration-done = Sua conta está pronta. O número da sua carteirinha é { $card }: entre com ele e a sua senha.
 opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
+opac-registration-email-taken = Este e-mail já é de uma conta. Entre com ela, digite outro endereço ou procure a biblioteca.
 opac-registration-age-limit = Esta data de nascimento passa da idade máxima para se cadastrar aqui. Confira a data ou procure a biblioteca.
 opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
 opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
+notice-registrations-subject = { $count ->
+    [one] 1 pessoa se cadastrou pelo OPAC
+   *[other] { $count } pessoas se cadastraram pelo OPAC
+}
+notice-registrations-body = { $count ->
+    [one] 1 pessoa se cadastrou pelo OPAC desde a última mensagem.
+   *[other] { $count } pessoas se cadastraram pelo OPAC desde a última mensagem.
+}
+notice-registrations-library = Biblioteca: { $library }
+notice-registrations-where = Quem são está no Elzevir, em Leitores > Entradas que esperam a equipe, onde cada cadastro é confirmado.
 opac-registration-confirm-hint = Seu endereço de e-mail está confirmado. Crie a conta para receber o número do seu cartão.
 opac-registration-gone = Este link não funciona mais; preencha o formulário de novo.
 opac-registration-again = Preencher o formulário de novo

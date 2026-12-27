@@ -140,6 +140,7 @@ fn copy(
         notes: ItemNotes {
             public: hidden.then(|| "nota do exemplar oculto".to_owned()),
             staff: (!hidden).then(|| "recado da equipe".to_owned()),
+            parts: None,
         },
     };
     let added = NewItem { instance, item };

@@ -1059,9 +1059,10 @@ fn item_field(item: &ItemData, base: Option<&Field>) -> Field {
         m.map(|m| format!("{}.{:02}", m.0 / 100, m.0 % 100))
     };
     let number = |n: i64| (n != 0).then(|| n.to_string());
-    let values: [(u8, Option<String>); 20] = [
+    let values: [(u8, Option<String>); 21] = [
         (b'0', number(item.status.withdrawn)),
         (b'1', number(item.status.lost)),
+        (b'3', item.notes.parts.clone()),
         (b'4', number(item.status.damaged)),
         (b'5', number(item.status.restricted)),
         (b'7', number(item.status.not_for_loan)),

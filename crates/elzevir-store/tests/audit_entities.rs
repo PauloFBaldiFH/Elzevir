@@ -207,6 +207,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             at: at("2026-03-10T10:00:00"),
             returned: None,
             at_desk: false,
+            parts_checked: false,
             fill_hold: false,
         })),
         WriteCommand::Patrons(PatronCommand::View(patron)),

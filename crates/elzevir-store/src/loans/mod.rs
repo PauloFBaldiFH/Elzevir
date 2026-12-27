@@ -532,6 +532,7 @@ fn return_first(
         at: at.clone(),
         returned: None,
         at_desk: false,
+        parts_checked: true,
         fill_hold: false,
     };
     let settings = policy.checkin().at_checkout();
@@ -1020,6 +1021,7 @@ fn past_the_rules(
             | Confirm::IssuedToAnother
             | Confirm::HighHolds { .. }
             | Confirm::PreviousLoan { .. }
+            | Confirm::Parts { .. }
             | Confirm::DuePast(_)
             | Confirm::DueBeyond { .. } => return None,
         })
@@ -1091,6 +1093,7 @@ fn checked(
     let (owed, family) = debts_asked(connection, request, owed, policy).map_err(storage)?;
     let (hold_item, answered) =
         item_hold(connection, (&rules, request.at.date(), policy), &item).map_err(storage)?;
+    let today = (request.at.date(), policy);
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
@@ -1106,13 +1109,10 @@ fn checked(
             ),
             held_for_another: held_for_another(answered, request.patron),
             title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
-            younger_than: younger_than(
-                connection,
-                (request.patron, item.instance),
-                (request.at.date(), policy),
-            )
-            .map_err(storage)?,
+            younger_than: younger_than(connection, (request.patron, item.instance), today)
+                .map_err(storage)?,
             previous_loan: previous_loan(connection, &item, request, policy).map_err(storage)?,
+            parts: crate::catalog::item_parts(connection, ItemId(item.id))?,
             apart: kept_apart(connection, (request, actor), item.places(), policy)?,
         },
         &excepted.checkout(),

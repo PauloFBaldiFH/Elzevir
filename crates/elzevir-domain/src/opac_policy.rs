@@ -12,6 +12,7 @@ use crate::interlibrary_labels::{Label, labels};
 use crate::interlibrary_notices::RequestMails;
 use crate::interlibrary_terms::Terms;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number, saved_or_file};
+use crate::registration_mail::RegistrationMail;
 use crate::search_order::Sort;
 use crate::suggestion::{FieldUse, SuggestionLimits, SuggestionMail};
 use crate::symbology::CardCode;
@@ -297,6 +298,13 @@ pub struct OpacRow {
     /// `opac.account.self_registration_waiting_days` (Koha:
     /// `PatronSelfRegistrationExpireTemporaryAccountsDelay`).
     pub self_registration_waiting_days: Option<u32>,
+    /// `opac.account.self_registration_unique_email` (Koha:
+    /// `PatronSelfRegistrationEmailMustBeUnique`).
+    pub self_registration_unique_email: Option<bool>,
+    /// `opac.account.registration_mail` (Koha: `EmailPatronRegistrations`).
+    pub registration_mail: Option<RegistrationMail>,
+    /// `opac.account.registration_mail_address` (Koha: `EmailAddressForPatronRegistrations`).
+    pub registration_mail_address: Option<String>,
     /// Whether a patron category is marked for who enrols on the OPAC to wait in: a mark of
     /// the register of categories, read here with the choices it completes.
     pub registration_category_marked: bool,
@@ -363,6 +371,9 @@ impl OpacRow {
         self_registration: None,
         self_registration_verify: None,
         self_registration_waiting_days: None,
+        self_registration_unique_email: None,
+        registration_mail: None,
+        registration_mail_address: None,
         registration_category_marked: false,
         copies_show: None,
         results_show: None,
@@ -516,6 +527,9 @@ pub struct OpacPolicy {
     self_registration: Resolved<bool>,
     self_registration_verify: Resolved<bool>,
     self_registration_waiting_days: Resolved<u32>,
+    self_registration_unique_email: Resolved<bool>,
+    registration_mail: Resolved<RegistrationMail>,
+    registration_mail_address: Resolved<String>,
     registration_category_marked: bool,
     copies_show: Resolved<ItemPlace>,
     results_show: Resolved<ItemPlace>,
@@ -584,6 +598,18 @@ impl OpacPolicy {
                 "[opac] self_registration_waiting_days",
                 koha_whole_number(ChoiceKey::SelfRegistrationWaitingDays),
             ),
+            self_registration_unique_email: row.saved_or_koha(
+                row.self_registration_unique_email,
+                ChoiceKey::SelfRegistrationUniqueEmail,
+            ),
+            registration_mail: match row.registration_mail {
+                Some(value) => Resolved {
+                    value,
+                    source: row.source(),
+                },
+                None => Resolved::koha_default(RegistrationMail::Nobody),
+            },
+            registration_mail_address: row.written(row.registration_mail_address.as_ref()),
             registration_category_marked: row.registration_category_marked,
             maintenance: row.saved_or_koha(row.maintenance, ChoiceKey::Maintenance),
             public_catalog: row.saved_or_koha(row.public_catalog, ChoiceKey::PublicCatalog),
@@ -781,6 +807,27 @@ impl OpacPolicy {
     #[must_use]
     pub const fn self_registration_waiting_days(&self) -> Resolved<u32> {
         self.self_registration_waiting_days
+    }
+
+    /// Whether nobody registers with the e-mail address of a patron on file (Koha:
+    /// `PatronSelfRegistrationEmailMustBeUnique`, off; item 37a of the same).
+    #[must_use]
+    pub const fn self_registration_unique_email(&self) -> Resolved<bool> {
+        self.self_registration_unique_email
+    }
+
+    /// Who the server tells of the people who registered (Koha: `EmailPatronRegistrations`,
+    /// nobody; item 40e of the same).
+    #[must_use]
+    pub const fn registration_mail(&self) -> Resolved<RegistrationMail> {
+        self.registration_mail
+    }
+
+    /// The address chosen for them, empty for none (Koha:
+    /// `EmailAddressForPatronRegistrations`).
+    #[must_use]
+    pub const fn registration_mail_address(&self) -> &Resolved<String> {
+        &self.registration_mail_address
     }
 
     /// Whether a patron category is marked for who enrols on the OPAC to wait in (Koha:

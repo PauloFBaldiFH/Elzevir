@@ -27,6 +27,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::interlibrary_notices::RequestMails;
 use elzevir_domain::opac_policy::SUGGESTION_FIELDS;
 use elzevir_domain::policy::Source;
+use elzevir_domain::registration_mail::RegistrationMail;
 use elzevir_domain::suggestion::SuggestionMail;
 use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
 use serde::Deserialize;
@@ -269,6 +270,7 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             let key = match choice {
                 ChoiceKey::NewSuggestionMail => "choice-preview-suggestion-branches",
                 ChoiceKey::RequestMails => "choice-preview-request-branches",
+                ChoiceKey::RegistrationMail => "choice-preview-registration-branches",
                 _ => "choice-preview-branches-without-email",
             };
             return t.get_numbers(key, &[("branches", branches), ("without", without)]);
@@ -608,6 +610,11 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::SelfRegistrationWaitingDays => {
             rows.opac.self_registration_waiting_days.is_some()
         }
+        ChoiceKey::SelfRegistrationUniqueEmail => {
+            rows.opac.self_registration_unique_email.is_some()
+        }
+        ChoiceKey::RegistrationMail => rows.opac.registration_mail.is_some(),
+        ChoiceKey::RegistrationMailAddress => rows.opac.registration_mail_address.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -768,6 +775,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::CopyToGuarantors => row.copy_to_guarantors.is_some(),
         ChoiceKey::TellWaitingHoldsAtCheckin => row.tell_waiting_holds_at_checkin.is_some(),
         ChoiceKey::TellDebtAtCheckin => row.tell_debt_at_checkin.is_some(),
+        ChoiceKey::ConfirmParts => row.confirm_parts.is_some(),
         ChoiceKey::FeeOnCategoryChange => row.fee_on_category_change.is_some(),
         ChoiceKey::CategoryChangeByAge => row.category_change_by_age.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
@@ -997,6 +1005,11 @@ fn missing(state: &AppState, choice: ChoiceKey, policy: &Policies) -> Option<Str
         }
         ChoiceKey::NewSuggestionMail => {
             let on = policy.opac.new_suggestion_mail().value != SuggestionMail::Nobody;
+            return (on && !config.notices_by_email)
+                .then(|| state.inner.i18n.get("choice-missing-mail-server"));
+        }
+        ChoiceKey::RegistrationMail => {
+            let on = policy.opac.registration_mail().value != RegistrationMail::Nobody;
             return (on && !config.notices_by_email)
                 .then(|| state.inner.i18n.get("choice-missing-mail-server"));
         }

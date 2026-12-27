@@ -1,3 +1,8 @@
+-- Undo migration 475 (the parts of an Item).
+ALTER TABLE circulation_settings DROP COLUMN confirm_parts;
+-- Undo migration 474 (who hears of the registrations on the OPAC): its columns go with
+-- `opac_account_settings`, below.
+DROP TABLE registration_mails;
 -- Undo migration 473 (what a return tells of the patron).
 ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;

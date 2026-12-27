@@ -862,6 +862,7 @@ fn an_item_not_found_passes_the_hold_on() {
         at: AT.parse().unwrap(),
         returned: None,
         at_desk: true,
+        parts_checked: false,
         fill_hold: false,
     });
     submit(&library.store, WriteCommand::Circulation(read)).unwrap();
@@ -1019,6 +1020,7 @@ impl Bag<'_> {
                 .unwrap(),
             returned: None,
             at_desk: true,
+            parts_checked: false,
             fill_hold: true,
         });
         submit(&self.library.store, WriteCommand::Circulation(read)).unwrap();

@@ -67,6 +67,7 @@ pub(crate) fn send(
         title_on_loan: false,
         younger_than: None,
         previous_loan: None,
+        parts: crate::catalog::item_parts(connection, ItemId(item.id))?,
         apart: apart.map(|origin| BranchesApart {
             desk,
             item: item.places().branch(policy.item_branch().value),

@@ -2867,3 +2867,46 @@ pub(crate) fn add_course_end_columns(connection: &Connection) -> rusqlite::Resul
         )],
     )
 }
+
+/// Migration 474: adds whether an e-mail address registers once on the OPAC and who hears of
+/// the registrations (docs/specs/operations/policy-choices.md, item 142), empty at first.
+pub(crate) fn add_registration_mail_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "self_registration_unique_email",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN self_registration_unique_email INTEGER
+                   CHECK (self_registration_unique_email IN (0, 1))",
+            ),
+            (
+                "registration_mail",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN registration_mail TEXT
+                   CHECK (registration_mail IN ('none', 'BranchEmailAddress',
+                              'KohaAdminEmailAddress', 'EmailAddressForPatronRegistrations'))",
+            ),
+            (
+                "registration_mail_address",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN registration_mail_address TEXT
+                   CHECK (length(registration_mail_address) <= 254)",
+            ),
+        ],
+    )
+}
+
+/// Migration 475: adds whether the desk checks the parts of an Item
+/// (docs/specs/operations/policy-choices.md, item 143), empty at first.
+pub(crate) fn add_confirm_parts_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "confirm_parts",
+            "ALTER TABLE circulation_settings ADD COLUMN confirm_parts INTEGER
+             CHECK (confirm_parts IN (0, 1))",
+        )],
+    )
+}

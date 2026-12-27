@@ -97,6 +97,10 @@
 23i. **Self-checkout** says it to the patron, in Koha's words, and lends, as Koha's terminal does unless its account blocks it.
     **Proof.** `tools/koha-parity/previous_loan.pl`: 96 cases of the four values of the preference, of 0 and 30 days, of a serial and another record, and of the loans the patron had.
 
+### The parts of an Item (item `W2-15`)
+
+23j. An Item that comes with parts ([Items](../catalog/item-batches.md), item 19) tells them in the answer of its checkout. While `circulation.loans.confirm_parts` is on (Koha: `CircConfirmItemParts`, off; [check-in](check-in.md), item 34), the desk is asked to confirm instead that every part goes with it (`ADDITIONAL_MATERIALS`), and any desk account confirms. A loan the desk extends asks as well, as in Koha. Self-checkout never confirms, so it sends the patron to the desk.
+
 ### Explained refusals (item `W1-14`)
 
 24. Every reason that refuses a checkout, or asks the staff to confirm it, shows as one line with four parts in this order: the fact, the value in force, the source of that value, and the next step ([interaction patterns](../interface/interaction-patterns.md), §1.8). Several reasons show as several lines, in the order of item 8. The decision does not change: only the text does.

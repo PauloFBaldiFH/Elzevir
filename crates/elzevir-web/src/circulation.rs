@@ -17,8 +17,8 @@ use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
-    RenewRefusal, RenewRequest, Renewed,
+    CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview,
+    LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -32,8 +32,8 @@ use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
     AsideForm, AutomaticRenewalBox, CodeList, DeskOption, ExceptionFields, HoldExceptionForm, I18n,
-    MessagesPanel, Notice, NoticeRow, PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine,
-    ReturnWhen, SendForm, StaffCheckin, StaffPatron,
+    MessagesPanel, Notice, NoticeRow, PartsForm, PatronAlertRow, PatronRoutingRow, PatronSection,
+    ReadingLine, ReturnWhen, SendForm, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -236,7 +236,13 @@ pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
 pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
     let most = crate::charge_reduction::most_notice(t, refusal);
     let said = most.or_else(|| crate::cash::no_session(t, refusal));
-    vec![said.unwrap_or_else(|| refused(t.get(refusal.message_key())))]
+    let text = || match refusal {
+        CirculationRefusal::Checkin(CheckinRefusal::PartsToCheck(parts)) => {
+            t.get_with(refusal.message_key(), "parts", parts)
+        }
+        _ => t.get(refusal.message_key()),
+    };
+    vec![said.unwrap_or_else(|| refused(text()))]
 }
 
 /// What finding a lost Item did to its charges
@@ -1413,6 +1419,7 @@ fn desk_command(
             at,
             returned: None,
             at_desk: true,
+            parts_checked: false,
             fill_hold: true,
         }),
         _ => return None,
@@ -1440,6 +1447,7 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
 pub(crate) fn alert_notice(t: &I18n, alert: &Alert) -> Notice {
     ok(match alert {
         Alert::Lost(_) => t.get("checkout-alert-lost"),
+        Alert::Parts(parts) => t.get_with("checkout-alert-parts", "parts", parts),
         Alert::LoanShortened(shortened) => shortened_text(t, "checkout-alert-shortened", shortened),
         Alert::LoanNotShortened(shortened) => {
             shortened_text(t, "checkout-alert-not-shortened", shortened)
@@ -2051,6 +2059,8 @@ pub(crate) struct CheckinForm {
     csrf: String,
     barcode: String,
     desk: i64,
+    /// Sent by the button that says that every part is there.
+    parts: Option<String>,
 }
 
 /// `POST /equipe/circulacao/devolucao`: returns the scanned Item and shows the desk again,
@@ -2076,8 +2086,9 @@ pub(crate) async fn check_in(
     {
         return refusal;
     }
+    let checked = (loans, form.parts.is_some());
     let at = (desk, returns);
-    check_in_code(&state, (&headers, &session), loans, &form.barcode, at).await
+    check_in_code(&state, (&headers, &session), checked, &form.barcode, at).await
 }
 
 /// Returns the Item with `barcode` at `desk` and answers with the check-in desk, at the
@@ -2086,11 +2097,12 @@ pub(crate) async fn check_in(
 pub(crate) async fn check_in_code(
     state: &AppState,
     (headers, session): (&HeaderMap, &ActiveSession),
-    loans: Arc<dyn LoanDesk>,
+    (loans, parts_checked): (Arc<dyn LoanDesk>, bool),
     barcode: &str,
     (desk, returns): (BranchId, ReturnChoice),
 ) -> Response {
-    let answer = match checked_in(state, session, &loans, barcode, (desk, &returns)).await {
+    let reader = (&loans, parts_checked);
+    let answer = match checked_in(state, session, reader, barcode, (desk, &returns)).await {
         Ok(answer) => answer,
         Err(response) => return response,
     };
@@ -2146,7 +2158,7 @@ pub(crate) struct CheckinAnswer {
 pub(crate) async fn checked_in(
     state: &AppState,
     session: &ActiveSession,
-    loans: &Arc<dyn LoanDesk>,
+    (loans, parts_checked): (&Arc<dyn LoanDesk>, bool),
     barcode: &str,
     (desk, returns): (BranchId, &ReturnChoice),
 ) -> Result<CheckinAnswer, Response> {
@@ -2168,6 +2180,7 @@ pub(crate) async fn checked_in(
         at: at.clone(),
         returned: returned.clone(),
         at_desk: true,
+        parts_checked,
         fill_hold: true,
     });
     let actor = session.identity.id;
@@ -2229,6 +2242,12 @@ pub(crate) async fn checked_in(
                 }
                 let names = desks(state, None).await?;
                 line.next = refused_next_step(t, refusal, &names);
+                line.parts =
+                    matches!(refusal, CheckinRefusal::PartsToCheck(_)).then(|| PartsForm {
+                        barcode: code.to_owned(),
+                        desk: desk.0,
+                        carried: returns.carried(),
+                    });
                 line.title = ItemRead::of(state, code).await.title;
             }
         }

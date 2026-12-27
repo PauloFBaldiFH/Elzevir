@@ -176,6 +176,7 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         // Not a patron yet.
         | PatronCommand::SelfRegister(_)
         | PatronCommand::RegistrationRequest(_)
+        | PatronCommand::RegistrationsTold { .. }
         // Settings of the institution, and what the server or the Koha switch does.
         | PatronCommand::ChangeCategory(_)
         | PatronCommand::ChangeField(_)

@@ -327,6 +327,7 @@ fn checkin(library: &Library, barcode: &str) -> WriteCommand {
         at: now(),
         returned: None,
         at_desk: false,
+        parts_checked: false,
         fill_hold: false,
     }))
 }

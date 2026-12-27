@@ -82,6 +82,7 @@ pub(super) fn item_of(
         notes: ItemNotes {
             public: field.raw(b'z'),
             staff: field.raw(b'x'),
+            parts: field.raw(b'3'),
         },
     })
 }

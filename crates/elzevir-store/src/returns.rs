@@ -550,6 +550,7 @@ pub(crate) fn checkin_with(
     let item = find_item(connection, barcode, request.at.date())
         .map_err(storage)?
         .ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
+    let parts = parts_seen(connection, ItemId(item.id), request, circulation)?;
     let loan = find_loan(connection, item.id).map_err(storage)?;
     let returned = returned_at(request, loan.as_ref()).map_err(refused)?;
     let transfer = open_transfer(connection, item.id).map_err(storage)?;
@@ -567,10 +568,9 @@ pub(crate) fn checkin_with(
     let rules_of = circulation.return_rules_of().value;
     let groups = crate::branch_groups::groups(connection).map_err(storage)?;
     let policy = return_policy((&rules, rules_of, &groups), &item, request.desk);
-    let return_to = return_branch(policy, request.desk, item.home, item.holding);
+    let to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
-        crate::transfers::blocked(connection, item.policy, request.desk, return_to)
-            .map_err(storage)?;
+        crate::transfers::blocked(connection, item.policy, request.desk, to).map_err(storage)?;
     let facts = CheckinFacts {
         desk: request.desk,
         home: item.home,
@@ -617,8 +617,7 @@ pub(crate) fn checkin_with(
     let patron_has = told_of(connection, patron, request, circulation).map_err(storage)?;
     let set_aside = fill_hold(connection, hold.as_ref(), request, circulation)?;
     let course = course_place(connection, item.id, request).map_err(storage)?;
-    let partner_book =
-        crate::interlibrary::at_the_desk(connection, ItemId(item.id)).map_err(storage)?;
+    let partner_book = crate::interlibrary::at_the_desk(connection, ItemId(item.id));
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -636,16 +635,35 @@ pub(crate) fn checkin_with(
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
-            note,
+            note: note.map(Box::new),
             repeats: repeats.map(|done| done.datetime()),
             status,
             place,
             course: course.map(Box::new),
-            partner_book: partner_book.map(Box::new),
+            partner_book: partner_book.map_err(storage)?.map(Box::new),
             from_partner: from_partner.map(Box::new),
             patron_has,
+            parts: parts.map(String::into_boxed_str),
         },
     )))
+}
+
+/// The parts of `item`, once the desk has looked at them where the library asks for it.
+///
+/// Koha: `circ/returns.pl` (`CircConfirmItemParts`).
+fn parts_seen(
+    connection: &Connection,
+    item: ItemId,
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
+    let parts = crate::catalog::item_parts(connection, item)?;
+    match &parts {
+        Some(told) if circulation.confirm_parts().value && !request.parts_checked => {
+            Err(refused(CheckinRefusal::PartsToCheck(told.clone())))
+        }
+        _ => Ok(parts),
+    }
 }
 
 /// What the library wants the desk told of `patron`, who had the Item: the holds that wait for

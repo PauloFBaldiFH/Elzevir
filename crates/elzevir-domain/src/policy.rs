@@ -533,6 +533,8 @@ pub struct CirculationRow {
     pub tell_waiting_holds_at_checkin: Option<bool>,
     /// `circulation.loans.tell_debt_at_checkin` (Koha: `FineNotifyAtCheckin`).
     pub tell_debt_at_checkin: Option<bool>,
+    /// `circulation.loans.confirm_parts` (Koha: `CircConfirmItemParts`).
+    pub confirm_parts: Option<bool>,
     /// `circulation.enrolment.fee_on_category_change` (Koha: `FeeOnChangePatronCategory`).
     pub fee_on_category_change: Option<bool>,
     /// `circulation.enrolment.category_change_by_age` (Koha: the job
@@ -771,6 +773,7 @@ impl CirculationRow {
         copy_to_guarantors: None,
         tell_waiting_holds_at_checkin: None,
         tell_debt_at_checkin: None,
+        confirm_parts: None,
         fee_on_category_change: None,
         category_change_by_age: None,
         policy_consent: None,
@@ -997,6 +1000,7 @@ pub struct CirculationPolicy {
     copy_to_guarantors: Resolved<bool>,
     tell_waiting_holds_at_checkin: Resolved<bool>,
     tell_debt_at_checkin: Resolved<bool>,
+    confirm_parts: Resolved<bool>,
     fee_on_category_change: Resolved<bool>,
     category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
@@ -1594,6 +1598,10 @@ impl CirculationPolicy {
                 row.saved(row.tell_debt_at_checkin),
                 koha_boolean(ChoiceKey::TellDebtAtCheckin),
             ),
+            confirm_parts: saved_or_koha(
+                row.saved(row.confirm_parts),
+                koha_boolean(ChoiceKey::ConfirmParts),
+            ),
             fee_on_category_change: saved_or_koha(
                 row.saved(row.fee_on_category_change),
                 koha_boolean(ChoiceKey::FeeOnCategoryChange),
@@ -1910,6 +1918,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn tell_debt_at_checkin(&self) -> Resolved<bool> {
         self.tell_debt_at_checkin
+    }
+
+    /// Whether the desk says that every part of an Item is there before it goes out and when it
+    /// comes back (docs/specs/circulation/check-in.md, item 34).
+    #[must_use]
+    pub const fn confirm_parts(&self) -> Resolved<bool> {
+        self.confirm_parts
     }
 
     /// Whether a patron who changes category owes the enrolment fee of the new one (Koha:
@@ -2701,6 +2716,7 @@ impl CirculationPolicy {
             overdues: self.overdues_block_checkout,
             younger_than_audience: self.younger_than_audience,
             ask_previous_loan: self.ask_previous_loan,
+            confirm_parts: self.confirm_parts,
             auto_return_checked_out: self.auto_return_checked_out.value,
             several_copies: self.allow_several_copies,
             held_item: self.allow_held_item_checkout,

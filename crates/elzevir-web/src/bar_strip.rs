@@ -29,11 +29,18 @@ pub(crate) async fn checked_in(
     desk: BranchId,
     returns: &ReturnChoice,
 ) -> Response {
-    let answer =
-        match crate::circulation::checked_in(state, session, &loans, code, (desk, returns)).await {
-            Ok(answer) => answer,
-            Err(response) => return response,
-        };
+    let answer = match crate::circulation::checked_in(
+        state,
+        session,
+        (&loans, false),
+        code,
+        (desk, returns),
+    )
+    .await
+    {
+        Ok(answer) => answer,
+        Err(response) => return response,
+    };
     // A mode that ended at midnight leaves the page with the control of the new day.
     let control = if answer.ended {
         match crate::circulation::return_control(state, &loans, Some(desk), returns).await {
