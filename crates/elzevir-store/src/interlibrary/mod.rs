@@ -16,7 +16,7 @@ use elzevir_app::modules::InterlibraryUse;
 use rusqlite::{Connection, Row};
 
 pub(crate) use arrivals::{at_the_desk, lent, not_ours, of_partner, wanted_back};
-pub(crate) use notices::address_again;
+pub(crate) use notices::{address_again, mail_impact};
 
 pub(crate) use sendings::{came_back, is_away, last_back};
 

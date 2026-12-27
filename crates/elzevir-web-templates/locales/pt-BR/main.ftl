@@ -1789,6 +1789,10 @@ choice-new-suggestion-mail-KohaAdminEmailAddress = O endereço da própria bibli
 choice-new-suggestion-mail-EmailAddressForSuggestions = O endereço da próxima escolha
 choice-suggestion-mail-address = Que endereço recebe as sugestões de compra?
 choice-suggestion-mail-address-search = sugestão, compra, aquisição, e-mail, endereço, EmailAddressForSuggestions
+choice-preview-request-branches = { $without ->
+    [0] Todas as filiais têm um endereço de e-mail para receber.
+   *[other] { $without } de { $branches } filiais não têm endereço de e-mail: ninguém seria avisado dos pedidos com retirada nelas. O endereço fica no cadastro de filiais, ou escolha um só endereço para todas na escolha abaixo.
+}
 choice-preview-suggestion-branches = { $without ->
     [0] Todas as filiais têm um endereço de e-mail para receber.
    *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.

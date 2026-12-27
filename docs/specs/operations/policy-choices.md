@@ -1593,6 +1593,16 @@
     is `holding`. They have no key in the file, and the switch from Koha
     saves them. Their effect is in
     [the branches in the OPAC](../opac/branches.md), items 1 and 2.
+130. **The messages to the library about requests, in the group "Books from other
+    libraries"** (evolution roadmap item `W6-03`, sixth part), shown while the
+    module `interlibrary_loan` is on. Migration 458 adds
+    `opac.interlibrary.request_mails` (Koha: `ILLSendStaffNotices`, none) and
+    `opac.interlibrary.request_mail_address` (Koha: `ILLDefaultStaffEmail`,
+    empty, which is the e-mail of the branch of the request) to
+    `opac_account_settings`, empty at first. They have no key in the file. The
+    preview of the first says how many branches have no e-mail, while no address
+    is chosen. Their effect is in [interlibrary
+    loan](../circulation/interlibrary-loan.md), item 64.
 
 ## 2. Koha origins
 

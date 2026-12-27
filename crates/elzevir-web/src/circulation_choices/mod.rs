@@ -266,10 +266,10 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             );
         }
         Impact::BranchesWithoutEmail { branches, without } => {
-            let key = if choice == ChoiceKey::NewSuggestionMail {
-                "choice-preview-suggestion-branches"
-            } else {
-                "choice-preview-branches-without-email"
+            let key = match choice {
+                ChoiceKey::NewSuggestionMail => "choice-preview-suggestion-branches",
+                ChoiceKey::RequestMails => "choice-preview-request-branches",
+                _ => "choice-preview-branches-without-email",
             };
             return t.get_numbers(key, &[("branches", branches), ("without", without)]);
         }

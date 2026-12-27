@@ -1,3 +1,9 @@
+-- Undo migration 458 (the notices of a request to another library; the kinds of notices,
+-- texts and preferences keep no list, so the older rebuilds take back what they know).
+DROP TABLE notice_requests;
+DELETE FROM notice_texts WHERE kind LIKE 'ILL_%';
+DELETE FROM notice_short_texts WHERE kind LIKE 'ILL_%';
+DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
 -- Undo migration 457 (the branch that stands for an Item).
 DROP TRIGGER availability_branch_changed;
 ALTER TABLE opac_account_settings DROP COLUMN branch_facets;

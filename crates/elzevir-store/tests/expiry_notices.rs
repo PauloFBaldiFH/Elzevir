@@ -505,6 +505,7 @@ fn the_migration_keeps_the_notices_the_texts_and_the_preferences() {
                         '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z' FROM patrons;
              INSERT INTO notice_texts VALUES ('HOLD', 'Reserva', 'Venha buscar');
              INSERT INTO notice_short_texts VALUES ('HOLD', 'Venha buscar');
+             DELETE FROM due_notice_preferences WHERE kind = 'REQUEST';
              ALTER TABLE notices DROP COLUMN expires;
              PRAGMA user_version = 235;",
         )

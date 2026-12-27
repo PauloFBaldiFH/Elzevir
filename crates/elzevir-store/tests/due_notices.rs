@@ -454,6 +454,7 @@ fn a_new_patron_starts_from_the_category() {
             // history-and-alerts.md, item 28).
             suggestion: Some(DueNotice::email(false)),
             serial: Some(DueNotice::email(false)),
+            request: Some(DueNotice::email(false)),
             ..DueNotices::default()
         }
     );
@@ -534,7 +535,7 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
 /// their transports, a new patron's copy, and no digest for the checkout, the check-in,
 /// the suggestion, the serial issue or the enrolment that ends.
 #[test]
-fn the_ten_messages_keep_their_transports() {
+fn the_eleven_messages_keep_their_transports() {
     let library = library();
     let sms = Transports {
         email: false,
@@ -576,6 +577,10 @@ fn the_ten_messages_keep_their_transports() {
             by: sms,
         }),
         hold_reminder: Some(DueNotice::email(false)),
+        request: Some(DueNotice {
+            digest: false,
+            by: sms,
+        }),
     };
     library
         .set(DueNoticeOwner::Category(library.category), all)
@@ -644,10 +649,11 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
             [library.category.0],
         )
         .unwrap();
-    // The suggestion and serial messages came after migration 93 (migrations 128, 176).
+    // The suggestion, serial and request messages came after migration 93 (migrations 128,
+    // 176, 458).
     connection
         .execute(
-            "DELETE FROM due_notice_preferences WHERE kind IN ('SUGGESTION', 'SERIAL')",
+            "DELETE FROM due_notice_preferences WHERE kind IN ('SUGGESTION', 'SERIAL', 'REQUEST')",
             [],
         )
         .unwrap();
@@ -687,10 +693,10 @@ fn migration_128_gives_everyone_the_suggestion_message() {
         )
         .unwrap();
     let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
-    // The serial message came after migration 128 (migration 176).
+    // The serial and request messages came after migration 128 (migrations 176, 458).
     connection
         .execute(
-            "DELETE FROM due_notice_preferences WHERE kind = 'SERIAL'",
+            "DELETE FROM due_notice_preferences WHERE kind IN ('SERIAL', 'REQUEST')",
             [],
         )
         .unwrap();

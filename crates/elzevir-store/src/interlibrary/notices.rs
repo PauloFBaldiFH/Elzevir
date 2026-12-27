@@ -2,6 +2,7 @@
 //! What is told of a request between libraries: to the patron who asked, and to the library
 //! (docs/specs/circulation/interlibrary-loan.md, section 7).
 
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::interlibrary::requests::RequestId;
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::interlibrary_notices::{Reach, RequestNotice};
@@ -172,4 +173,14 @@ pub(crate) fn address_again(
         |row| row.get(0),
     )?;
     library_address(connection, &super::own::portal(connection)?, branch)
+}
+
+/// The branches whose requests the library would not hear of, while it chose no address
+/// (item 64).
+pub(crate) fn mail_impact(connection: &Connection) -> rusqlite::Result<Option<Impact>> {
+    let choices = super::own::portal(connection)?;
+    if given(Some(&choices.request_mail_address().value)).is_some() {
+        return Ok(None);
+    }
+    crate::hold_placed_notices::impact(connection).map(Some)
 }

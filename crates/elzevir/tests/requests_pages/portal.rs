@@ -5,12 +5,12 @@
 use super::super::{patron_sign_in, start_with_password, stock};
 use super::*;
 
-const OWN: &str = "/conta/pedidos-a-outras-bibliotecas";
+pub(super) const OWN: &str = "/conta/pedidos-a-outras-bibliotecas";
 const PATH_OF_RECORD: &str = "/record/1";
 
 /// The staff account that may do everything and Ana, who has a password, with the rules in
 /// `values` for every scope; the module is off.
-fn opened(data: &Path, values: &[(&str, &str)]) -> (Server, [Person; 2]) {
+pub(super) fn opened(data: &Path, values: &[(&str, &str)]) -> (Server, [Person; 2]) {
     let ana = library(data);
     stock(data);
     let store = open(data);
@@ -39,12 +39,12 @@ fn opened(data: &Path, values: &[(&str, &str)]) -> (Server, [Person; 2]) {
     (server, people.map(|session| Person { address, session }))
 }
 
-fn token(ana: &Person) -> String {
+pub(super) fn token(ana: &Person) -> String {
     super::super::csrf(&ana.get("/conta")).to_owned()
 }
 
 /// The form of a loan of `title`, with `more`.
-fn form(ana: &Person, title: &str, more: &str) -> String {
+pub(super) fn form(ana: &Person, title: &str, more: &str) -> String {
     let place = branch(&ana.get(&format!("{OWN}/nova")));
     let token = token(ana);
     format!(

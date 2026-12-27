@@ -26,6 +26,7 @@
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
    - `suggestions` and `notice_suggestions`: the patron's purchase suggestions, and what each decision notice kept of its suggestion ([suggestions](../acquisitions/suggestions.md), items 24 and 26);
    - `notice_payments` and `notice_payment_lines`: what each payment receipt sent by e-mail says ([messages about the account](account-messages.md), item 5);
+   - `notice_requests`: what a message about a request to another library says of it, until the message goes ([interlibrary loan](interlibrary-loan.md), item 65);
    - `notice_placed_holds`: the title and the pickup branch of a hold just placed, until its message goes ([notices of a renewal and of a hold placed](renewal-and-hold-placed-notices.md), item 6);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `offline_lines`: what they borrowed, returned, or paid at a desk without the server, while the line names them ([offline circulation](offline.md), item 26);

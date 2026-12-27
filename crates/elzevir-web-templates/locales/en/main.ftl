@@ -3635,6 +3635,10 @@ choice-new-suggestion-mail-KohaAdminEmailAddress = The library's own address, wh
 choice-new-suggestion-mail-EmailAddressForSuggestions = The address of the next choice
 choice-suggestion-mail-address = Which address gets the purchase suggestions?
 choice-suggestion-mail-address-search = suggestion, purchase, acquisition, e-mail, address, EmailAddressForSuggestions
+choice-preview-request-branches = { $without ->
+    [0] Every branch has an e-mail address to receive them.
+   *[other] { $without } of { $branches } branches have no e-mail address: nobody would be told of the requests to be picked up there. The address is in the registry of branches, or choose one address for all of them in the choice below.
+}
 choice-preview-suggestion-branches = { $without ->
     [0] Every branch has an e-mail address to receive it.
    *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.

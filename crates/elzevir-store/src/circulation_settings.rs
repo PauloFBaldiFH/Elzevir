@@ -702,6 +702,9 @@ impl ElzevirStore {
             {
                 crate::hold_placed_notices::impact(connection).map(Some)
             }
+            (ChoiceKey::RequestMails, ChoiceValue::OptionSet(_)) => {
+                crate::interlibrary::mail_impact(connection)
+            }
             (ChoiceKey::CreateItems, _) => {
                 let baskets: i64 = connection.query_row(
                     "SELECT count(*) FROM baskets
