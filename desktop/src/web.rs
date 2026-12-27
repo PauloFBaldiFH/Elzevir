@@ -169,7 +169,8 @@ pub(crate) fn apply(app: &AppHandle, step: Step) -> tauri::Result<()> {
             if load {
                 web.navigate(catalog)?;
             }
-            if show {
+            // Whoever is serving people without the server goes on until they leave.
+            if show && shell.view() != View::Desk {
                 switch(&window, &shell, View::Web)?;
                 shell.tell(Event::View { view: View::Web });
             }
