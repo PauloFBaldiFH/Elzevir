@@ -206,7 +206,6 @@ fn once(address: SocketAddr, path: &str, text: &str) -> String {
 #[test]
 fn the_terms_around_an_authority_show_in_its_block_and_in_the_opac() {
     let data = tempfile::tempdir().unwrap();
-<<<<<<< HEAD
     // Living beings have no title.
     library(
         data.path(),
@@ -215,12 +214,9 @@ fn the_terms_around_an_authority_show_in_its_block_and_in_the_opac() {
             ("Bichos do quintal", None, "Animais"),
         ],
     );
-=======
-    library(data.path());
     let (_server, address) = start(data.path());
     let (session, csrf) = sign_in(address, "chefe", PASSWORD);
     link(address, &session, &csrf);
->>>>>>> lane42-authorities
     let block = format!(
         "/equipe/acervo/assunto/{}/campos",
         subject(data.path(), "Animais")
