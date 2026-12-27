@@ -2552,6 +2552,10 @@ choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passo
 choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
 choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
+choice-tell-waiting-holds-at-checkin = A devolução avisa o balcão de que o leitor tem reservas esperando retirada naquela biblioteca? O nome do leitor não aparece.
+choice-tell-waiting-holds-at-checkin-search = devolução, devolver, reserva, esperando, retirada, estante, avisar, WaitingNotifyAtCheckin
+choice-tell-debt-at-checkin = A devolução avisa o balcão de quanto o leitor deve ao todo, e não só da multa daquela devolução? O nome do leitor não aparece.
+choice-tell-debt-at-checkin-search = devolução, devolver, dívida, multa, deve, saldo, conta, avisar, FineNotifyAtCheckin
 choice-copy-to-guarantors = Os avisos por e-mail de um leitor também vão para os responsáveis dele que são leitores? Eles leem ali o que o leitor pegou. Para um leitor sem e-mail, o aviso vai só para os responsáveis.
 choice-copy-to-guarantors-search = responsável, dependente, criança, pai, mãe, cópia, e-mail, avisos, mensagens, RedirectGuaranteeEmail
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
@@ -5086,6 +5090,11 @@ renewal-desk-not-on-loan = { $barcode } não está emprestado.
 renewal-desk-look-up = Consultar o exemplar
 checkin-local-use = Registrado como uso local.
 checkin-overdue = Estava atrasado.
+checkin-patron-holds-waiting = { $holds ->
+    [one] O leitor que devolveu tem uma reserva esperando retirada aqui.
+   *[other] O leitor que devolveu tem { $holds } reservas esperando retirada aqui.
+}
+checkin-patron-owes = O leitor que devolveu deve { $amount } ao todo.
 checkin-suspended = O leitor está suspenso até { $date }.
 checkin-fined = Multa por atraso: { $amount }.
 shipment-title = Remessas entre unidades

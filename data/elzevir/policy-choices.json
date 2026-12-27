@@ -216,6 +216,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.loans.tell_debt_at_checkin",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["FineNotifyAtCheckin"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-tell-debt-at-checkin",
+      "search_words": "choice-tell-debt-at-checkin-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.loans.barcode_filter",
       "type": "options",
       "options": ["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
@@ -1475,6 +1490,21 @@
       "group": "choice-group-holds",
       "question": "choice-fill-holds-at-checkin",
       "search_words": "choice-fill-holds-at-checkin-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.holds.tell_waiting_holds_at_checkin",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["WaitingNotifyAtCheckin"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-tell-waiting-holds-at-checkin",
+      "search_words": "choice-tell-waiting-holds-at-checkin-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

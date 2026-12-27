@@ -263,6 +263,28 @@ pub struct CheckedIn {
     pub partner_book: Option<Box<crate::interlibrary::requests::PartnerBook>>,
     /// The partner library our book was with, until this reading.
     pub from_partner: Option<Box<crate::interlibrary::requests::CameBack>>,
+    /// What the library wants the desk told of the patron who had the Item
+    /// (docs/specs/circulation/check-in.md, item 33).
+    pub patron_has: PatronHas,
+}
+
+/// What a return tells the desk of the patron who had the Item, each only when the library
+/// chose so; zero is nothing to tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PatronHas {
+    /// How many of their holds wait for them at the desk's branch.
+    pub waiting: u32,
+    /// What they owe, this return's fine included.
+    pub owes: Money,
+}
+
+impl Default for PatronHas {
+    fn default() -> Self {
+        Self {
+            waiting: 0,
+            owes: Money(0),
+        }
+    }
 }
 
 /// Why a checkin did not happen.

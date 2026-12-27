@@ -1286,9 +1286,8 @@
       "nota": "`circulation.debt.credits_lower_renewal_debt` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2), set under Administration."
     },
     "FineNotifyAtCheckin": {
-      "destino": "planejada",
-      "item": "W2-15",
-      "nota": "The line of the check-in says the fine that this return charged (docs/specs/circulation/check-in.md, item 28). What the patron already owed, which Koha says too, comes with this card."
+      "destino": "escolha",
+      "nota": "`circulation.loans.tell_debt_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/check-in.md, item 33), off as in Koha."
     },
     "FinePaymentAutoPopup": {
       "destino": "escolha",
@@ -3819,9 +3818,8 @@
       "nota": "Lists are always on (lists.md, item 37), and the switch reports when Koha had them off. A library that does not want them publishes none, and the lists of a patron are private."
     },
     "WaitingNotifyAtCheckin": {
-      "destino": "planejada",
-      "item": "W2-15",
-      "nota": "The check-in says when the item fills a hold, and not that the patron who brings it has another one waiting. That comes with this card."
+      "destino": "escolha",
+      "nota": "`circulation.holds.tell_waiting_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/check-in.md, item 33), off as in Koha."
     },
     "WaitingNotifyAtCheckout": {
       "destino": "interface",

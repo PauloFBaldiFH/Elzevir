@@ -1,3 +1,6 @@
+-- Undo migration 473 (what a return tells of the patron).
+ALTER TABLE circulation_settings DROP COLUMN tell_debt_at_checkin;
+ALTER TABLE circulation_settings DROP COLUMN tell_waiting_holds_at_checkin;
 -- Undo migration 472 (batches of requests): the batch of each goes with
 -- `interlibrary_requests`, below.
 DROP TABLE interlibrary_batches;

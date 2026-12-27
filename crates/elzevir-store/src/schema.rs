@@ -1793,6 +1793,9 @@ const MIGRATIONS: &[&str] = &[
     // 472: batches of requests between libraries (section 13 of the same); the batch of a
     // request is added by `circulation_columns::add_batch_column`.
     include_str!("interlibrary_batches.sql"),
+    // 473: what a return tells of the patron; the columns are added by
+    // `circulation_columns::add_checkin_told_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2129,6 +2132,8 @@ const TERMINAL_CHOICES_VERSION: i64 = 411;
 const RENEWAL_EXCEPTIONS_VERSION: i64 = 469;
 /// The migration of the copy of a patron's notices to their guarantors.
 const GUARANTOR_COPY_VERSION: i64 = 471;
+/// The migration of what a return tells of the patron.
+const CHECKIN_TOLD_VERSION: i64 = 473;
 
 /// The migration that adds whether patrons renew and place holds from the OPAC.
 const ACCOUNT_SERVICES_VERSION: i64 = 399;
@@ -2860,6 +2865,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
         }
         GUARANTOR_COPY_VERSION => {
             crate::circulation_columns::add_guarantor_copy_columns(connection)?;
+        }
+        CHECKIN_TOLD_VERSION => {
+            crate::circulation_columns::add_checkin_told_columns(connection)?;
         }
         _ => {}
     }

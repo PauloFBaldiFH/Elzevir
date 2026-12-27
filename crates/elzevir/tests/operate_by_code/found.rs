@@ -86,7 +86,10 @@ fn seed(data: &Path, ana: i64) {
     store.shutdown().unwrap();
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
-        .execute("UPDATE items SET lost = 1 WHERE id = 18", [])
+        .execute_batch(
+            "UPDATE items SET lost = 1 WHERE id = 18;
+             UPDATE circulation_settings SET tell_debt_at_checkin = 1;",
+        )
         .unwrap();
 }
 
@@ -127,6 +130,8 @@ const CASES: [(&str, bool, &[&str], &str); 12] = [
             "It was overdue.",
             "Overdue fine: ",
             "suspended until",
+            // check-in.md, item 33, with no name (item 31).
+            "The patron who returned it owes ",
         ],
         SHELF,
     ),

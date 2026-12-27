@@ -1820,6 +1820,26 @@ pub(crate) fn add_renewal_exception_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &RENEWAL_EXCEPTION_COLUMNS)
 }
 
+/// What a return tells the desk of the patron who had the Item (migration 473;
+/// policy-choices.md, item 141), empty at first.
+const CHECKIN_TOLD_COLUMNS: [(&str, &str); 2] = [
+    (
+        "tell_waiting_holds_at_checkin",
+        "ALTER TABLE circulation_settings ADD COLUMN tell_waiting_holds_at_checkin INTEGER
+             CHECK (tell_waiting_holds_at_checkin IN (0, 1))",
+    ),
+    (
+        "tell_debt_at_checkin",
+        "ALTER TABLE circulation_settings ADD COLUMN tell_debt_at_checkin INTEGER
+             CHECK (tell_debt_at_checkin IN (0, 1))",
+    ),
+];
+
+/// Migration 473: adds the columns of the choices above.
+pub(crate) fn add_checkin_told_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CHECKIN_TOLD_COLUMNS)
+}
+
 /// Whether the notices of a patron also go to their guarantors (migration 471;
 /// policy-choices.md, item 140), empty at first.
 const GUARANTOR_COPY_COLUMNS: [(&str, &str); 1] = [(
