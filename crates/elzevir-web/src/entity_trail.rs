@@ -523,6 +523,19 @@ const REQUEST: Kept = Kept {
     back: "ill-back",
 };
 
+/// A batch of requests between libraries.
+const REQUEST_BATCH: Kept = Kept {
+    entity: AuditEntity::InterlibraryBatch,
+    access: crate::interlibrary::sees_requests,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::interlibrary::BATCHES),
+    address: |id| format!("{}/{id}/historico", crate::interlibrary::BATCHES),
+    about: "trail-ill-batch-about",
+    gone: "trail-ill-batch-gone",
+    list: crate::interlibrary::BATCHES,
+    back: "ill-batch-go",
+};
+
 /// The registries of branches, shelving places, collections and policies.
 const REGISTRIES: &str = "/equipe/admin/cadastros";
 
@@ -974,6 +987,16 @@ pub(crate) async fn of_request(
     query: &TrailQuery,
 ) -> Response {
     history(state, headers, request, query.page(), &REQUEST).await
+}
+
+/// The History of a batch of requests (docs/specs/circulation/interlibrary-loan.md, item 108).
+pub(crate) async fn of_request_batch(
+    state: &AppState,
+    headers: &HeaderMap,
+    batch: i64,
+    query: &TrailQuery,
+) -> Response {
+    history(state, headers, batch, query.page(), &REQUEST_BATCH).await
 }
 
 /// The History of a partner library (docs/specs/circulation/interlibrary-loan.md, item 13).

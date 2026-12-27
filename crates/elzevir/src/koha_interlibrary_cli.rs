@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use elzevir_app::circulation_settings::CirculationSettingsCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::koha_migration::{KohaPlan, KohaRequestsMigrated};
+use elzevir_app::koha_migration::{KohaPlan, KohaRequestsMigrated, KohaTerms};
 use elzevir_app::modules::Module;
 use elzevir_store::ElzevirStore;
 
@@ -41,10 +41,12 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
             .map_err(|e| e.to_string())?;
     }
     let mut text = format!(
-        "requests to other libraries: {} brought; partner libraries: {}\n\
+        "requests to other libraries: {} brought; partner libraries: {}; batches of requests: \
+         {}\n\
          the module of the interlibrary loans is {}\n",
         done.requests,
         done.partners,
+        done.batches,
         if read.used { "on" } else { "off, as in Koha" }
     );
     let counts = [
@@ -78,6 +80,14 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
             read.requests_left,
             "requests without a number, a branch or a day in Koha, left out",
         ),
+        (
+            done.batches_without_branch,
+            "batches of requests of no branch that came, left out",
+        ),
+        (
+            read.batches_of_nobody,
+            "batches of requests of a patron and with no request, whose patron is not said here",
+        ),
         (read.cut, "texts past the limit, cut"),
     ];
     for (count, what) in counts {
@@ -86,6 +96,12 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
             writeln!(text, "{what}: {count}").unwrap_or_default();
         }
     }
+    terms_told(&mut text, terms);
+    Ok(text)
+}
+
+/// Tells what came of the terms, and what did not.
+fn terms_told(text: &mut String, terms: &KohaTerms) {
     for (choice, _) in &terms.choices {
         writeln!(text, "policy choices: {} brought", choice.0.key()).unwrap_or_default();
     }
@@ -105,5 +121,4 @@ pub(crate) fn run(store: &ElzevirStore, plan: &KohaPlan) -> Result<String, Strin
         )
         .unwrap_or_default();
     }
-    Ok(text)
 }

@@ -1790,6 +1790,9 @@ const MIGRATIONS: &[&str] = &[
     // 471: the copy of a patron's notices to their guarantors; the columns are added by
     // `circulation_columns::add_guarantor_copy_columns`.
     "",
+    // 472: batches of requests between libraries (section 13 of the same); the batch of a
+    // request is added by `circulation_columns::add_batch_column`.
+    include_str!("interlibrary_batches.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -2231,6 +2234,9 @@ const TERMS_VERSION: i64 = 466;
 
 /// The migration of the names of the library for where a request is (W6-03, part 11).
 const LABELS_VERSION: i64 = 470;
+
+/// The migration of the batches of requests (W6-03, part 12).
+const BATCHES_VERSION: i64 = 472;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2812,6 +2818,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == LABELS_VERSION {
         crate::circulation_columns::add_label_columns(connection)?;
+    }
+    if version == BATCHES_VERSION {
+        crate::circulation_columns::add_batch_column(connection)?;
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;

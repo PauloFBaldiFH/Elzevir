@@ -2,6 +2,8 @@
 //! The window's own text in English or Brazilian Portuguese, chosen as the
 //! panel chooses its language, so both speak the same one.
 
+use std::collections::BTreeMap;
+
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource};
 use serde::Serialize;
@@ -10,6 +12,7 @@ use unic_langid::langid;
 use crate::journal::JournalError;
 use crate::journal::act::Fault;
 use crate::panel::PanelError;
+use crate::sending::SendError;
 
 /// A language of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,8 +86,54 @@ pub(crate) struct Labels {
     pub(crate) update_later: String,
 }
 
+/// Texts of the desk without a server, by the names its script uses.
+const DESK: [&str; 42] = [
+    "desk-open",
+    "desk-open-kept",
+    "desk-leave",
+    "desk-title",
+    "desk-hint",
+    "desk-act",
+    "desk-checkout",
+    "desk-return",
+    "desk-payment",
+    "desk-card",
+    "desk-barcode",
+    "desk-amount",
+    "desk-record",
+    "desk-next-patron",
+    "desk-recorded",
+    "desk-already",
+    "desk-undone",
+    "desk-failed",
+    "desk-count",
+    "desk-none",
+    "desk-when",
+    "desk-what",
+    "desk-undo",
+    "desk-unread",
+    "desk-send",
+    "desk-send-hint",
+    "desk-save",
+    "desk-saved",
+    "desk-erase",
+    "desk-erase-question",
+    "desk-erase-yes",
+    "desk-erased",
+    "desk-set-aside",
+    "desk-send-now",
+    "desk-send-again",
+    "desk-branch",
+    "desk-sign-in",
+    "desk-confirm",
+    "desk-received",
+    "desk-wait",
+    "desk-file",
+    "desk-file-hint",
+];
+
 /// Formatted messages of one language.
-pub(crate) struct Messages(FluentBundle<FluentResource>);
+pub(crate) struct Messages(FluentBundle<FluentResource>, Language);
 
 impl Messages {
     /// Loads the embedded translation of `language`.
@@ -102,7 +151,7 @@ impl Messages {
         bundle
             .add_resource(resource)
             .map_err(|errors| format!("{errors:?}"))?;
-        Ok(Self(bundle))
+        Ok(Self(bundle, language))
     }
 
     fn format(&self, key: &str, arguments: &[(&str, String)]) -> String {
@@ -139,6 +188,26 @@ impl Messages {
             stopping: self.format("close-stopping", &[]),
             update_install: self.format("update-install", &[]),
             update_later: self.format("update-later", &[]),
+        }
+    }
+
+    /// The texts of the desk without a server. What the script puts in them later, such as a
+    /// count, stays between braces.
+    pub(crate) fn desk_labels(&self) -> BTreeMap<&'static str, String> {
+        let later = [
+            ("count", "{count}".to_owned()),
+            ("what", "{what}".to_owned()),
+        ];
+        DESK.into_iter()
+            .map(|key| (key, self.format(key, &later)))
+            .collect()
+    }
+
+    /// The language, as a page and its scripts name it.
+    pub(crate) fn language(&self) -> &'static str {
+        match self.1 {
+            Language::English => "en",
+            Language::Portuguese => "pt-BR",
         }
     }
 
@@ -239,6 +308,25 @@ impl Messages {
         }
     }
 
+    /// Why the journal was not sent.
+    pub(crate) fn send_error(&self, error: &SendError) -> String {
+        let because = |reason: String| self.format("send-error", &[("reason", reason)]);
+        match error {
+            SendError::Stopped | SendError::SignIn => self.format("send-error-stopped", &[]),
+            SendError::Denied => self.format("send-error-denied", &[]),
+            SendError::ModuleOff => self.format("send-error-module", &[]),
+            SendError::NoBranch => self.format("send-error-branch", &[]),
+            SendError::Answer(_) | SendError::Connection(_) | SendError::Address => {
+                because(error.to_string())
+            }
+        }
+    }
+
+    /// The notice after the server received what was sent.
+    pub(crate) fn received(&self) -> String {
+        self.format("desk-received", &[])
+    }
+
     /// The field that keeps an act from being recorded.
     pub(crate) fn fault(&self, fault: Fault) -> String {
         let key = match fault {
@@ -259,7 +347,12 @@ impl Messages {
 mod tests {
     use super::*;
 
-    const KEYS: [&str; 43] = [
+    const KEYS: [&str; 48] = [
+        "send-error",
+        "send-error-stopped",
+        "send-error-denied",
+        "send-error-module",
+        "send-error-branch",
         "offline-error-keychain",
         "offline-error-unreadable",
         "offline-error-in-use",
@@ -333,7 +426,7 @@ mod tests {
     fn every_message_exists_in_both_languages() {
         for language in [Language::English, Language::Portuguese] {
             let messages = Messages::new(language).unwrap();
-            for key in KEYS {
+            for key in KEYS.into_iter().chain(DESK) {
                 assert!(
                     messages.0.get_message(key).is_some(),
                     "{key} missing in {language:?}"

@@ -22,6 +22,7 @@ mod messages;
 mod navigation;
 mod offline;
 mod panel;
+mod sending;
 mod sidecar;
 mod updates;
 mod watch;
@@ -34,7 +35,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::webview::WebviewBuilder;
+use tauri::webview::{PageLoadEvent, WebviewBuilder};
 use tauri::window::WindowBuilder;
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, RunEvent, WebviewUrl, Window, WindowEvent,
@@ -78,6 +79,13 @@ pub(crate) enum Event {
     Failed {
         /// The notice, in the window's language.
         text: String,
+    },
+    /// The server has what was sent, and it left this computer.
+    Received {
+        /// The notice, in the window's language.
+        text: String,
+        /// What is left.
+        view: offline::JournalView,
     },
     /// The operator closed the window while a server answers: keep it or
     /// stop it?
@@ -218,6 +226,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::close_stop,
             commands::show_panel,
             commands::show_web,
+            commands::show_desk,
             commands::panel_start,
             commands::panel_write,
             commands::panel_resize,
@@ -225,7 +234,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             offline::journal_open,
             offline::journal_record,
             offline::journal_undo,
-            offline::journal_set_aside
+            offline::journal_set_aside,
+            offline::journal_save,
+            offline::journal_erase,
+            offline::command::journal_send
         ])
         .setup(move |app| {
             open_window(app.handle())?;
@@ -269,7 +281,12 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
     let web = WebviewBuilder::new(WEB, address)
         .on_navigation(web::guard(app.clone()))
         .on_new_window(web::new_window(app.clone()))
-        .on_download(web::download(app.clone()));
+        .on_download(web::download(app.clone()))
+        .on_page_load(|webview, page| {
+            if matches!(page.event(), PageLoadEvent::Finished) {
+                offline::loaded(webview.app_handle(), page.url());
+            }
+        });
     let bounds = start.web.unwrap_or(start.bar);
     window.add_child(web, position(bounds), size(bounds))?;
     arrange(&window)?;
@@ -333,7 +350,7 @@ pub(crate) fn switch(window: &Window, shell: &Shell, view: View) -> tauri::Resul
     arrange(window)?;
     let focused = match view {
         View::Web => WEB,
-        View::Panel => BAR,
+        View::Panel | View::Desk => BAR,
     };
     if let Some(webview) = window.get_webview(focused) {
         webview.set_focus()?;

@@ -1,3 +1,6 @@
+-- Undo migration 472 (batches of requests): the batch of each goes with
+-- `interlibrary_requests`, below.
+DROP TABLE interlibrary_batches;
 -- Undo migration 471 (the copy of a patron's notices to their guarantors).
 ALTER TABLE notices DROP COLUMN guarantors;
 ALTER TABLE circulation_settings DROP COLUMN copy_to_guarantors;

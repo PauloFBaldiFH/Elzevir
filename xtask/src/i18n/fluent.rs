@@ -26,6 +26,11 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
             "desktop/locales/en.ftl",
             "desktop/locales/pt-BR.ftl",
         ),
+        (
+            "phone",
+            "elzevir-mobile/locales/en.ftl",
+            "elzevir-mobile/locales/pt-BR.ftl",
+        ),
     ] {
         let english = read(&root.join(en))?;
         let portuguese = read(&root.join(pt))?;
