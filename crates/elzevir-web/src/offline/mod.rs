@@ -33,6 +33,7 @@ mod applying;
 mod file;
 mod line;
 mod send;
+mod window;
 mod words;
 
 /// The first page; the others are under it.
@@ -86,6 +87,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(line::show).post(line::decide),
         )
         .route("/equipe/circulacao/offline/planilha", get(words::blank))
+        .route("/equipe/circulacao/offline/janela", get(window::answer))
 }
 
 /// Whether the operator sends offline operations and decides what waits (item 28).

@@ -25,6 +25,7 @@ const COMMANDS: &[&str] = &[
     "journal_set_aside",
     "journal_save",
     "journal_erase",
+    "journal_send",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

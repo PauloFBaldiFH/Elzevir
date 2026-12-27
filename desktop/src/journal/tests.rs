@@ -264,18 +264,22 @@ fn only_what_went_into_a_file_is_erased_and_then_nothing_is_left() {
     let mut journal = Journal::open(&folder.0, &keys).unwrap();
     assert_eq!(journal.operations().len(), 2);
 
-    journal.hand().unwrap();
+    journal.hand(journal.last(), "digest".into()).unwrap();
     journal.record(at(2), lent("C")).unwrap();
     drop(journal);
     let journal = Journal::open(&folder.0, &keys).unwrap();
-    assert_eq!(journal.handed(), Some(2));
+    assert_eq!(journal.handed().map(|handed| handed.upto), Some(2));
+    assert_eq!(
+        journal.handed().map(|handed| handed.digest.as_str()),
+        Some("digest")
+    );
     journal.erase_handed(&folder.0, &keys).unwrap();
     let mut journal = Journal::open(&folder.0, &keys).unwrap();
     let left: Vec<_> = journal.operations().iter().map(|done| &done.act).collect();
     assert_eq!(left, [&lent("C")]);
     assert_eq!((journal.unread(), journal.handed()), (0, None));
 
-    journal.hand().unwrap();
+    journal.hand(journal.last(), "digest".into()).unwrap();
     journal.erase_handed(&folder.0, &keys).unwrap();
     assert!(!folder.file().exists());
     assert!(keys.0.lock().unwrap().is_none());
@@ -287,10 +291,10 @@ fn undoing_what_went_into_a_file_asks_for_another_file() {
     let (folder, keys) = (Folder::new("undo-handed"), Pocket::default());
     let mut journal = Journal::open(&folder.0, &keys).unwrap();
     journal.record(at(0), lent("A")).unwrap();
-    journal.hand().unwrap();
+    journal.hand(journal.last(), "digest".into()).unwrap();
     journal.record(at(1), lent("B")).unwrap();
     journal.undo(3).unwrap();
-    assert_eq!(journal.handed(), Some(1));
+    assert_eq!(journal.handed().map(|handed| handed.upto), Some(1));
     journal.undo(1).unwrap();
     assert_eq!(journal.handed(), None);
 }
@@ -304,7 +308,7 @@ fn a_damaged_record_is_kept_beside_when_the_others_are_erased() {
     let text = fs::read_to_string(folder.file()).unwrap();
     fs::write(folder.file(), format!("{text}2\tgarbage\n")).unwrap();
     let mut journal = Journal::open(&folder.0, &keys).unwrap();
-    journal.hand().unwrap();
+    journal.hand(journal.last(), "digest".into()).unwrap();
     let damaged = fs::read(folder.file()).unwrap();
     journal.erase_handed(&folder.0, &keys).unwrap();
     assert!(!folder.file().exists());
