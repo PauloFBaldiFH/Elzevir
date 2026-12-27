@@ -55,6 +55,7 @@
 /equipe/admin/modulos/historico: system
 /equipe/admin/o-que-mudou: system tasks circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/perfil-da-biblioteca: circulation_policy
+/equipe/admin/perfil-da-biblioteca/cadastros: staff_accounts edit_patrons
 /equipe/admin/perfis: staff_accounts
 /equipe/admin/qualidade: catalog_policy
 /equipe/admin/qualidade/historico: catalog_policy

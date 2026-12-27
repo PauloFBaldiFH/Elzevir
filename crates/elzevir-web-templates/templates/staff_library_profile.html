@@ -75,7 +75,7 @@
 <section class="policy-choice" aria-labelledby="profile-{{ offer.key }}">
   <h2 id="profile-{{ offer.key }}">{{ offer.name }}</h2>
   <p>{{ offer.about }}</p>
-  <p><a href="/equipe/admin/perfil-da-biblioteca?perfil={{ offer.key }}">{{ t.get("profile-look") }}<span class="visually-hidden"> {{ offer.name }}</span></a></p>
+  <p><a href="/equipe/admin/perfil-da-biblioteca?perfil={{ offer.key }}">{{ t.get("profile-look") }}<span class="visually-hidden"> {{ offer.name }}</span></a>{% if people %} · <a href="/equipe/admin/perfil-da-biblioteca/cadastros?perfil={{ offer.key }}">{{ t.get("profile-people-title") }}<span class="visually-hidden"> {{ offer.name }}</span></a>{% endif %}</p>
 </section>
 {% endfor %}
 {% endif %}

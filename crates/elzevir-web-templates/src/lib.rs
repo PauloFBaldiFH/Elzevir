@@ -201,6 +201,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_library_people;
 mod staff_library_profile;
 mod staff_loan_simulator;
 mod staff_missed_searches;
@@ -533,6 +534,7 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
+pub use staff_library_people::{LibraryPeoplePage, StarterGroup, StarterRow};
 pub use staff_library_profile::{
     LibraryProfilePage, ProfileAnswerGroup, ProfileAnswerRow, ProfileOffer, ProfilePreview,
     ProfileUndo,
