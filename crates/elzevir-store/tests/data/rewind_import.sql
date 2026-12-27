@@ -1,4 +1,5 @@
 -- Undo migration 466 (what a desk exception renews past).
+ALTER TABLE circulation_settings DROP COLUMN renewal_exception_passes_rest;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_on_hold_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_debt_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_renewal_limit_override;

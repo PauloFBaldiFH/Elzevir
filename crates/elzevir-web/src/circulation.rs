@@ -28,7 +28,6 @@ use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::{HoldMatch, HoldPickup};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{

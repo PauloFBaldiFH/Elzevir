@@ -1655,7 +1655,9 @@
     `circulation.desk_blocks.allow_renewal_on_hold_override` (Koha:
     `AllowRenewalOnHoldOverride`, off), empty at first. They have no key in
     the file, a change needs its reason, and the switch from Koha saves them.
-    Their effect and proof are in
+    It also adds `circulation.desk_blocks.renewal_exception_passes_rest` (off;
+    Koha has no preference for it), which a library turns on to renew in
+    silence past the other reasons. Their effect and proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 44 to 47.
 
 ## 2. Koha origins

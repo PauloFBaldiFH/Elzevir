@@ -586,30 +586,32 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             WithdrawalBlock::InTransit,
         ),
         refused_hold_row(policy),
-        renewal_row(
-            MatrixSituation::RenewalLimit,
-            ChoiceKey::AllowRenewalLimitOverride,
-            policy.allow_renewal_limit_override(),
-        ),
-        renewal_row(
-            MatrixSituation::DebtAtRenewal,
-            ChoiceKey::AllowRenewalDebtOverride,
-            policy.allow_renewal_debt_override(),
-        ),
-        renewal_row(
-            MatrixSituation::HeldAtRenewal,
-            ChoiceKey::AllowRenewalOnHoldOverride,
-            policy.allow_renewal_on_hold_override(),
-        ),
+        renewal_row(policy, MatrixSituation::RenewalLimit),
+        renewal_row(policy, MatrixSituation::DebtAtRenewal),
+        renewal_row(policy, MatrixSituation::HeldAtRenewal),
     ]
 }
 
 /// A reason against a renewal that the library may let an exception pass (items 44 and 45).
 const fn renewal_row(
+    policy: &elzevir_domain::policy::CirculationPolicy,
     situation: MatrixSituation,
-    choice: crate::circulation_settings::ChoiceKey,
-    opened: elzevir_domain::policy::Resolved<bool>,
 ) -> MatrixRow {
+    use crate::circulation_settings::ChoiceKey;
+    let (choice, opened) = match situation {
+        MatrixSituation::DebtAtRenewal => (
+            ChoiceKey::AllowRenewalDebtOverride,
+            policy.allow_renewal_debt_override(),
+        ),
+        MatrixSituation::HeldAtRenewal => (
+            ChoiceKey::AllowRenewalOnHoldOverride,
+            policy.allow_renewal_on_hold_override(),
+        ),
+        _ => (
+            ChoiceKey::AllowRenewalLimitOverride,
+            policy.allow_renewal_limit_override(),
+        ),
+    };
     row(
         situation,
         exception_or_block(opened.value),

@@ -692,8 +692,8 @@ id: DEV-0051
 area: circulacao
 koha: C4::Circulation::CanBookBeRenewed
 scenarios: crates/elzevir-domain/tests/data/koha-renewal-overrides-oracle.tsv
-decided_by: the project's coordinator, on 2026-12-27; Paulo is told and may change it
+decided_by: Paulo
 date: 2026-12-27
 ```
 
-Koha answers a renewal with the first reason against it, and its pages renew once that reason is overridden. A loan of a patron who owes over the limit, on an Item another patron waits for, is refused for the debt; with the override of the debt it is renewed, and nobody at the desk hears of the hold. The same happens to a renewal asked too early. In Elzevir an exception goes past every row the library opened, and the first reason that no open row covers still refuses: the desk is told of the hold, and renews past it only where the library lets an exception do so. The patron in the queue is not made to wait longer by an oversight, and a library that wants Koha's result opens the rows it needs ([desk exceptions](specs/circulation/desk-exceptions.md), items 44 to 47).
+Koha answers a renewal with the first reason against it, and its pages renew once that reason is overridden. A loan of a patron who owes over the limit, on an Item another patron waits for, is refused for the debt; with the override of the debt it is renewed, and nobody at the desk hears of the hold. The same happens to a renewal asked too early. In Elzevir an exception goes past every row the library opened, and the first reason that no open row covers still refuses: the desk is told of the hold, and renews past it only where the library lets an exception do so. The patron in the queue is not made to wait longer by an oversight, and a library that wants Koha's result turns it on with the choice `circulation.desk_blocks.renewal_exception_passes_rest` (Paulo, 2026-12-27; [desk exceptions](specs/circulation/desk-exceptions.md), items 44 to 47).

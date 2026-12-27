@@ -286,7 +286,11 @@ pub fn auto_renewal(
     if facts.left_out.is_some() {
         return AutoRenewal::Refused(Why::LeftOut);
     }
-    if let Some(refusal) = automatic_ends(facts, settings, made).into_iter().flatten().next() {
+    if let Some(refusal) = automatic_ends(facts, settings, made)
+        .into_iter()
+        .flatten()
+        .next()
+    {
         return AutoRenewal::Refused(match refusal {
             RenewalRefusal::AutomaticExpired { .. } => Why::Expired,
             RenewalRefusal::AutomaticTooLate { .. } => Why::TooLate,

@@ -582,6 +582,22 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.desk_blocks.renewal_exception_passes_rest",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-renewal-exception-passes-rest-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-renewal-exception-passes-rest",
+      "search_words": "choice-renewal-exception-passes-rest-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.desk_blocks.lost_item_checkout",
       "type": "options",
       "options": ["confirm", "alert", "nothing"],

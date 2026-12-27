@@ -1700,6 +1700,28 @@ const PREVIOUS_LOAN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.renewal_exception_passes_rest`.
+const RENEWAL_EXCEPTION_PASSES_REST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.renewal_exception_passes_rest",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_exception_passes_rest",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-renewal-exception-passes-rest-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-renewal-exception-passes-rest",
+    search_words: "choice-renewal-exception-passes-rest-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.restrict_failed_notices`.
 const RESTRICT_FAILED_NOTICES: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.restrict_failed_notices",
@@ -6384,6 +6406,8 @@ pub enum ChoiceKey {
     OverduesBlockRenewing,
     /// `circulation.desk_blocks.previous_loan_days`.
     PreviousLoanDays,
+    /// `circulation.desk_blocks.renewal_exception_passes_rest`.
+    RenewalExceptionPassesRest,
     /// `circulation.desk_blocks.restrict_failed_notices`.
     RestrictFailedNotices,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
@@ -6788,7 +6812,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 264] = [
+    pub const ALL: [Self; 265] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6853,6 +6877,7 @@ impl ChoiceKey {
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::PreviousLoanDays,
+        Self::RenewalExceptionPassesRest,
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
         Self::YoungerThanAudience,
@@ -7124,6 +7149,7 @@ impl ChoiceKey {
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::PreviousLoanDays => &PREVIOUS_LOAN_DAYS,
+            Self::RenewalExceptionPassesRest => &RENEWAL_EXCEPTION_PASSES_REST,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::YoungerThanAudience => &YOUNGER_THAN_AUDIENCE,

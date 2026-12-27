@@ -1342,6 +1342,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowRenewalLimitOverride => boolean(policy.allow_renewal_limit_override()),
         ChoiceKey::AllowRenewalDebtOverride => boolean(policy.allow_renewal_debt_override()),
         ChoiceKey::AllowRenewalOnHoldOverride => boolean(policy.allow_renewal_on_hold_override()),
+        ChoiceKey::RenewalExceptionPassesRest => boolean(policy.renewal_exception_passes_rest()),
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
             named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)

@@ -430,6 +430,14 @@ becomes data.
       form.
     - The OPAC, the API, SIP2 and the automatic renewal never open one
       (item 3).
+46a. **Koha's way, by choice** (Paulo, 2026-12-27). With the choice
+    `circulation.desk_blocks.renewal_exception_passes_rest` on (off at
+    first), an exception that passes the first reason passes the others in
+    silence, as in Koha: past the limits of item 44, everything but a hold,
+    which its own row opens; past the debt or the hold, everything. A first
+    reason that is not an open row still refuses, and so does what no
+    exception passes (item 46). Koha has no preference for it, so the switch
+    leaves it off.
 47. **Proof against the oracle.** `tools/koha-parity/renewal_overrides.pl`
     asks Koha to renew a loan with nothing against it, with each of six
     reasons and with six pairs of them: plainly and with `override_limit`
@@ -439,8 +447,9 @@ becomes data.
     2026-12-27, in `koha-renewal-overrides-oracle.tsv`). The domain test
     replays them. The plain answers and those of `override_limit` are all
     Koha's. Of the answers to the override of the debt, those with a second
-    reason behind the debt differ on purpose (DEV-0051), and an overdue loan
-    passes as item 17 says. Koha's override of the hold is a step of
+    reason behind the debt differ on purpose (DEV-0051), and are Koha's
+    where the library chose item 46a. An overdue loan passes as item 17
+    says. Koha's override of the hold is a step of
     `circ/renew.pl` with no function to call, so its row is proved by
     execution. Exit class: N3 for the limit and debt rows, N2 for the hold
     row and the form.

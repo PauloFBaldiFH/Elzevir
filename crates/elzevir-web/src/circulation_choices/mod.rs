@@ -643,6 +643,7 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::AllowRenewalLimitOverride => row.allow_renewal_limit_override.is_some(),
         ChoiceKey::AllowRenewalDebtOverride => row.allow_renewal_debt_override.is_some(),
         ChoiceKey::AllowRenewalOnHoldOverride => row.allow_renewal_on_hold_override.is_some(),
+        ChoiceKey::RenewalExceptionPassesRest => row.renewal_exception_passes_rest.is_some(),
         ChoiceKey::AllowNotForLoanOverride => row.allow_not_for_loan_override.is_some(),
         ChoiceKey::LostItemCheckout => row.lost_item_checkout.is_some(),
         ChoiceKey::AutoReturnCheckedOut => row.auto_return_checked_out.is_some(),

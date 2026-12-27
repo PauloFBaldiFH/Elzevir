@@ -61,6 +61,15 @@ pub enum NoRenewalBeforePrecision {
     Date,
 }
 
+/// What becomes of the reasons behind the one a desk exception passes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReasonsBehind {
+    /// The first that the library did not open still refuses, so the desk is told of it.
+    Told,
+    /// They pass in silence, as in Koha (DEV-0051).
+    Passed,
+}
+
 /// What the library lets a desk exception renew past (docs/specs/circulation/desk-exceptions.md,
 /// items 44 to 46), all off by default. An overdue loan always passes through one (item 17),
 /// and an on-site loan, an Item left out and one its partner wants back never do.
@@ -73,6 +82,8 @@ pub struct RenewalExceptions {
     pub debt: bool,
     /// `AllowRenewalOnHoldOverride`: a hold that waits for the Item.
     pub hold: bool,
+    /// What becomes of the other reasons.
+    pub behind: ReasonsBehind,
 }
 
 impl RenewalExceptions {
@@ -81,6 +92,7 @@ impl RenewalExceptions {
         limit: false,
         debt: false,
         hold: false,
+        behind: ReasonsBehind::Told,
     };
 
     /// Koha's `override_limit`, which passes everything the staff may but a hold.
@@ -88,6 +100,7 @@ impl RenewalExceptions {
         limit: true,
         debt: true,
         hold: false,
+        behind: ReasonsBehind::Told,
     };
 
     /// Whether an exception renews past `refusal`.
@@ -315,8 +328,8 @@ pub fn can_renew(
 }
 
 /// Whether a desk exception renews the loan in `facts`: it goes past every reason the
-/// library lets an exception pass, and the first of the others still refuses
-/// (docs/specs/circulation/desk-exceptions.md, item 46).
+/// library lets an exception pass, and the first of the others still refuses, unless the
+/// library chose Koha's way (docs/specs/circulation/desk-exceptions.md, items 46 and 46a).
 ///
 /// # Errors
 ///
@@ -328,7 +341,40 @@ pub fn can_renew_by_exception(
     facts: &RenewalFacts<'_>,
     settings: &RenewalSettings,
 ) -> Result<(), RenewalRefusal> {
-    first_refusal(facts, settings, Some(settings.exceptions))
+    let opened = settings.exceptions;
+    match opened.behind {
+        ReasonsBehind::Told => first_refusal(facts, settings, Some(opened)),
+        ReasonsBehind::Passed => renew_as_koha(facts, settings, opened),
+    }
+}
+
+/// The exception as Koha's page gives it: the first reason decides whether one is offered.
+/// Past the limits the staff override everything but a hold, which has its own override;
+/// past the debt or the hold nothing else is asked.
+fn renew_as_koha(
+    facts: &RenewalFacts<'_>,
+    settings: &RenewalSettings,
+    opened: RenewalExceptions,
+) -> Result<(), RenewalRefusal> {
+    let Err(first) = first_refusal(facts, settings, None) else {
+        return Ok(());
+    };
+    if !opened.pass(&first) {
+        return Err(first);
+    }
+    match first {
+        RenewalRefusal::TooMuchOwing { .. }
+        | RenewalRefusal::AutomaticDebt { .. }
+        | RenewalRefusal::OnHold => Ok(()),
+        _ => first_refusal(
+            facts,
+            settings,
+            Some(RenewalExceptions {
+                hold: opened.hold,
+                ..RenewalExceptions::STAFF_OVERRIDE
+            }),
+        ),
+    }
 }
 
 /// The first reason against the renewal that `passed` does not go past, in Koha's order.

@@ -73,13 +73,19 @@ fn facts<'a>(case: &str, rules: &'a [CirculationRule]) -> RenewalFacts<'a> {
 }
 
 /// The settings of the recording, with the three rows as given: limit, debt, hold.
-fn settings((limit, debt, hold): (bool, bool, bool)) -> RenewalSettings {
+fn settings(rows: (bool, bool, bool)) -> RenewalSettings {
+    settings_in(rows, false)
+}
+
+/// The same, with the choice of passing the other reasons in silence (`as_koha`).
+fn settings_in((limit, debt, hold): (bool, bool, bool), as_koha: bool) -> RenewalSettings {
     let row = CirculationRow {
         overdues_block_renewing: Some(OverduesBlockRenewing::Block),
         restriction_blocks_renewing: Some(true),
         allow_renewal_limit_override: Some(limit),
         allow_renewal_debt_override: Some(debt),
         allow_renewal_on_hold_override: Some(hold),
+        renewal_exception_passes_rest: Some(as_koha),
         ..CirculationRow::EMPTY
     };
     RenewalSettings {
@@ -118,7 +124,46 @@ fn a_renewal_passes_what_koha_passes_and_tells_what_koha_hides() {
             .find(|(differs, _)| asked == "debt" && *differs == case)
             .map_or(koha, |(_, own)| own);
         assert_eq!(answer(own), expected, "{fields:?}");
+        // The library that chose Koha's way gets Koha's answer to the debt, and only an
+        // overdue loan, which always passes an exception, differs.
+        if asked == "debt" && !case.contains("overdue") {
+            let as_koha = settings_in((false, true, false), true);
+            assert_eq!(
+                answer(can_renew_by_exception(&facts, &as_koha)),
+                koha,
+                "{fields:?}"
+            );
+        }
     }
+}
+
+/// Koha's way, chosen by the library, for the limits: `override_limit` passes everything
+/// but a hold, whichever rows are open, once the first reason is an open row.
+#[test]
+fn a_library_that_chose_kohas_way_renews_past_the_rest_in_silence() {
+    let decided = |case: &str, rows| {
+        let rules = rules(case);
+        let settings = settings_in(rows, true);
+        answer(can_renew_by_exception(&facts(case, &rules), &settings))
+    };
+    for fields in ORACLE
+        .lines()
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+    {
+        let [case, "limit", koha] = fields[..] else {
+            continue;
+        };
+        // The page offers the override of the limits when a limit is the first reason.
+        if !case.starts_with("debt") && !case.starts_with("hold") {
+            let own = decided(case, (true, false, false));
+            assert_eq!(own, koha, "{fields:?}");
+        }
+    }
+    assert_eq!(decided("count+hold", (true, false, true)), "renews");
+    assert_eq!(decided("early+hold", (false, false, true)), "renews");
+    // A first reason that is not open still refuses.
+    assert_eq!(decided("count+debt", (false, true, true)), "too_many");
+    assert_eq!(decided("debt+hold", (true, false, true)), "too_much_owing");
 }
 
 /// One exception goes past every row the library opened, and each row it did not open
@@ -127,7 +172,10 @@ fn a_renewal_passes_what_koha_passes_and_tells_what_koha_hides() {
 fn an_exception_passes_only_the_rows_the_library_opened() {
     let decided = |case: &str, rows| {
         let rules = rules(case);
-        answer(can_renew_by_exception(&facts(case, &rules), &settings(rows)))
+        answer(can_renew_by_exception(
+            &facts(case, &rules),
+            &settings(rows),
+        ))
     };
     for (case, closed) in [
         ("count", "too_many"),
@@ -141,8 +189,14 @@ fn an_exception_passes_only_the_rows_the_library_opened() {
     assert_eq!(decided("hold", (true, true, false)), "on_reserve");
     assert_eq!(decided("debt", (true, false, true)), "too_much_owing");
     assert_eq!(decided("count+debt+hold", (true, true, true)), "renews");
-    assert_eq!(decided("count+debt+hold", (true, true, false)), "on_reserve");
-    assert_eq!(decided("count+debt", (true, false, false)), "too_much_owing");
+    assert_eq!(
+        decided("count+debt+hold", (true, true, false)),
+        "on_reserve"
+    );
+    assert_eq!(
+        decided("count+debt", (true, false, false)),
+        "too_much_owing"
+    );
     // Koha's hold override says nothing of a renewal asked too early; this one does.
     assert_eq!(decided("early+hold", (false, false, true)), "too_soon");
     // An overdue loan passes with no row open (item 17).

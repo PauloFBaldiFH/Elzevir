@@ -1677,7 +1677,7 @@ pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Res
 
 /// What a desk exception renews past (migration 466; policy-choices.md, item 137), empty at
 /// first.
-const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 3] = [
+const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 4] = [
     (
         "allow_renewal_limit_override",
         "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_limit_override INTEGER
@@ -1692,6 +1692,11 @@ const RENEWAL_EXCEPTION_COLUMNS: [(&str, &str); 3] = [
         "allow_renewal_on_hold_override",
         "ALTER TABLE circulation_settings ADD COLUMN allow_renewal_on_hold_override INTEGER
              CHECK (allow_renewal_on_hold_override IN (0, 1))",
+    ),
+    (
+        "renewal_exception_passes_rest",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_exception_passes_rest INTEGER
+             CHECK (renewal_exception_passes_rest IN (0, 1))",
     ),
 ];
 

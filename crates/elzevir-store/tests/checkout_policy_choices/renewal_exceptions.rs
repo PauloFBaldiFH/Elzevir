@@ -33,7 +33,13 @@ fn spent(dir: &tempfile::TempDir) -> (Library, i64) {
 }
 
 fn by_exception(library: &Library, head: i64) -> Result<Renewed, RenewRefusal> {
-    renew_as(library, head, "0001", false, Some(written("course reading")))
+    renew_as(
+        library,
+        head,
+        "0001",
+        false,
+        Some(written("course reading")),
+    )
 }
 
 /// Koha's default lets no exception pass the count; the choice opens it, and only for an
@@ -66,8 +72,10 @@ fn the_count_passes_only_where_the_library_opened_it() {
 fn a_hold_behind_an_open_row_still_refuses() {
     let dir = tempfile::tempdir().unwrap();
     let (library, head) = spent(&dir);
-    let waiting = library.patron("0077", "adulto");
-    hold_on(&library, waiting, "0001");
+    let waiting = library.another_patron("0077", library.central);
+    library
+        .hold(waiting, "0001", HoldLevel::Item, library.central)
+        .unwrap();
     turn(&library, LIMIT, true);
     turn(&library, DEBT, true);
     assert_eq!(
@@ -75,7 +83,11 @@ fn a_hold_behind_an_open_row_still_refuses() {
         Err(RenewRefusal::Refused(RenewalRefusal::OnHold))
     );
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
-    let count = |sql: &str| connection.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    let count = |sql: &str| {
+        connection
+            .query_row(sql, [], |row| row.get::<_, i64>(0))
+            .unwrap()
+    };
     assert_eq!(count("SELECT renewals FROM loans"), 0);
     assert_eq!(count("SELECT COUNT(*) FROM desk_exceptions"), 0);
     turn(&library, HOLD, true);
