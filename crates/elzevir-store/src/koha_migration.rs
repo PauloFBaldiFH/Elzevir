@@ -129,6 +129,7 @@ fn save_branch(
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         save_network(connection, id, branch)?;
         offer_registration(connection, id, branch)?;
+        save_public(connection, id, branch)?;
         done.branches_updated += 1;
     } else {
         connection.execute(
@@ -140,6 +141,7 @@ fn save_branch(
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
         save_network(connection, id, branch)?;
         offer_registration(connection, id, branch)?;
+        save_public(connection, id, branch)?;
         done.branches_created += 1;
     }
     Ok(())
@@ -165,6 +167,19 @@ fn offer_registration(
         crate::self_registration::offer_branch(connection, BranchId(id), true)?;
     }
     Ok(())
+}
+
+/// Keeps out of the OPAC a branch that Koha does not show there (docs/specs/opac/branches.md,
+/// item 11); a Koha that does not say leaves it as it is.
+fn save_public(connection: &Connection, id: i64, branch: &KohaBranch) -> Result<(), StoreError> {
+    match branch.public {
+        Some(shown) => Ok(crate::registries::show_in_the_opac(
+            connection,
+            BranchId(id),
+            shown,
+        )?),
+        None => Ok(()),
+    }
 }
 
 /// Item 7: a category migrated before stays; one with the name is used; else a new one.

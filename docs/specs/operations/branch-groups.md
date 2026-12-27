@@ -11,7 +11,7 @@ A library with one branch needs no group, and nothing here changes for it.
 3. A name is not empty, has at most 100 characters and is no other group's. A group has at least one branch. What was typed stays in the form after a refusal.
 4. Deleting a group leaves its branches as they are. A branch that is deleted leaves its groups.
 5. Each change shows in the History of the branches it names.
-6. **No tree.** In Koha a group has subgroups, but only the root says what is shared, and it is shared by every branch of the root and of its subgroups. Elzevir has the groups that decide and not the levels between them. The Koha switch turns each root into one group (a later part of `R-05`).
+6. **No tree.** In Koha a group has subgroups, but only the root says what is shared, and it is shared by every branch of the root and of its subgroups. Elzevir has the groups that decide and not the levels between them. The Koha switch turns a tree into groups without levels (item 19).
 
 ## In holds
 
@@ -42,6 +42,15 @@ A library with one branch needs no group, and nothing here changes for it.
 16. **A column shows only to who opens its list**: the holds waiting need the permission of holds, and the enrolments that of editing patrons.
 17. The page counts and names nobody. When a count cannot be read the page says so whole, since a sum without a branch would be false. Loans and returns of each day are in the reports of circulation, by branch.
 
+## The switch from Koha
+
+19. **The groups.** `migrate-koha` brings `library_groups` with the rules of circulation, which name them. A group that exists here with the same name, which a second run or the staff made, stays as it is, and one with none of its branches here is not made; the report names both.
+    - **Holds and returns** go by the whole tree in Koha: the root (`ft_local_hold_group`, `ft_local_float_group`) becomes one group with every branch under it.
+    - **Searches** (`ft_search_groups_opac`, `ft_search_groups_staff`) go by the group that is marked, with every branch under it.
+    - **Patrons seen and Items changed** (`ft_hide_patron_info`, `ft_limit_item_editing`) are marked in the root and go by the part of the tree a branch is in: Koha lets a branch see its part and the parts under it, and those do not see it. Without levels, only the branches directly in each part come together, in a group of their own when the part has others under it (its name with "(2)"). So nobody sees more patrons than before; who saw the parts under it sees fewer, and the staff add a group if they want it.
+    - A group with no branch, and one under another that says nothing of its own, do not come; the report counts them.
+20. **What each branch shows the public.** `branches.public` decides whether the branch is in the OPAC ([the branches in the OPAC](../opac/branches.md), item 11). A Koha without the column shows every branch.
+
 ## Out of scope here
 
 18. `LocalHoldsPriority` by group waits for the priority of local holds itself.
@@ -52,3 +61,4 @@ A library with one branch needs no group, and nothing here changes for it.
 - `crates/elzevir-store/tests/transfers.rs`: the same rules through the commands, and the refusals.
 - `crates/elzevir/tests/holds_to_pull.rs` (`the_groups_of_the_network`): the page.
 - `crates/elzevir/tests/patron_boundary.rs`, `a_coordinator_sees_the_work_of_the_branches_side_by_side`: the page of item 13 with several branches, and the mark of item 11b at the desk; `crates/elzevir-store/tests/items_apart.rs`, `a_group_keeps_its_items_to_who_works_in_it`: the mark of item 11c.
+- `crates/elzevir-app/src/koha_migration/branch_groups.rs`: Koha's trees turned into groups; `crates/elzevir/tests/cli.rs`: the switch of a whole dump.
