@@ -44,16 +44,16 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
-| `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
+| `AcqCreateItem` | `ordering` | Policy choice: When the Items of a basket that names no moment are created (orders.md, item 3). |
 | `AcqEnableFiles` | `0` | Interface: Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | **`[acquisitions] received_item_status`**. See docs/specs/acquisitions/receiving.md, item 16. |
 | `AcqViewBaskets` | `user` | Interface: The permissions `orders` and `all_orders` and the list of users of each basket decide who sees it (orders.md, item 4), person by person instead of one value for everyone. The reach by branch comes with `R-02`. |
 | `AcqWarnOnDuplicateInvoice` | `0` | Fixed behavior: Always on: a number the vendor already used shows those invoices and asks to confirm (receiving.md, item 3). The staff member may go on, so no library loses anything by being warned. |
-| `AcquisitionsDefaultEmailAddress` | (empty) | **`[acquisitions] orders_from`**. See docs/specs/acquisitions/orders.md, item 8. |
-| `AcquisitionsDefaultReplyTo` | (empty) | **`[acquisitions] orders_reply_to`**. See docs/specs/acquisitions/orders.md, item 8. |
+| `AcquisitionsDefaultEmailAddress` | (empty) | Policy choice: The sender of the orders to vendors (orders.md, item 8). A text that is no address is not brought, and the report shows it. |
+| `AcquisitionsDefaultReplyTo` | (empty) | Policy choice: Where vendors answer orders (orders.md, item 8). A text that is no address is not brought, and the report shows it. |
 | `BasketConfirmations` | `1` | Fixed behavior: No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it. |
-| `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
+| `CalculateFundValuesIncludingTax` | `1` | Policy choice: Whether funds sum prices with tax (budgets.md, item 19). |
 | `CancelOrdersInClosedBaskets` | `0` | Fixed behavior: Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent. |
 | `ClaimsBccCopy` | `0` | Deferred: A staff account has no e-mail address, so there is nobody to send the copy to (late-issues.md, item 21). The claim itself is kept with its text. Resumes when staff accounts have an e-mail address. |
 | `CurrencyFormat` | `US` | Interface: The form of the amounts is chosen on the page Appearance, or follows the language (written-forms.md). The switch brings it unless it is Koha's default (language.md, item 24). |
@@ -67,7 +67,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcItemFieldsToOrder` | (empty) | **`[acquisitions.marc_order.items]`**. See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept. |
 | `MarcOrderingAutomation` | `0` | Planned choice (`W7-08`): A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md). |
 | `OrderPdfFormat` | `pdfformat::layout3pages` | Planned choice (`W4-18`): Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group "Printing and identification". |
-| `OrderPriceRounding` | (empty) | **`[acquisitions] price_rounding`**. See docs/specs/acquisitions/budgets.md, item 19. |
+| `OrderPriceRounding` | (empty) | Policy choice: How unit prices are rounded (budgets.md, item 19). |
 | `PurgeSuggestionsOlderThan` | (empty) | **`[suggestions] keep_days`**, not filled by the import. Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28). |
 | `TaxRates` | `0` | Interface: Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain. |
 | `UniqueItemFields` | `barcode` | Planned choice (`W3-15`): The barcode is unique for every library, in the database, and cannot be turned off. Requiring a unique accession number too, which Brazilian public collections often need, becomes one of the quality rules the library defines. |

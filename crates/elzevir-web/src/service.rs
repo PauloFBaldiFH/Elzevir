@@ -257,6 +257,7 @@ mod tests {
     use elzevir_app::desk_exceptions::ExceptionReason;
     use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
     use elzevir_domain::staff_policy::StaffPolicy;
+    use elzevir_domain::technical_policy::TechnicalPolicy;
 
     use super::*;
 
@@ -299,6 +300,7 @@ mod tests {
                 ),
                 opac: OpacPolicy::resolve(&OpacFile::default(), &rows.opac),
                 staff: StaffPolicy::resolve(&rows.staff),
+                technical: TechnicalPolicy::koha_defaults(),
             }
         }
 

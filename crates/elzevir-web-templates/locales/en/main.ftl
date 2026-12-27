@@ -3638,6 +3638,32 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } of { $branches } branches have no e-mail address: the library's own address would receive theirs. The address is in the registry of branches.
 }
 choice-missing-mail-server = It is on, but the server has no mail server to send with: whoever looks after it sets [notices.email] in the server's file.
+choice-group-acquisitions = Acquisitions
+choice-create-items = When are the Items of an order created?
+choice-create-items-search = acquisition, purchase, order, basket, Item, create, receive, catalog, AcqCreateItem
+choice-create-items-ordering = On ordering, when the line is saved
+choice-create-items-receiving = On receiving
+choice-create-items-cataloguing = On cataloging
+choice-fund-values-include-tax = Do funds add up prices with tax?
+choice-fund-values-include-tax-search = acquisition, purchase, fund, budget, price, tax, CalculateFundValuesIncludingTax
+choice-price-rounding = How are unit prices rounded before they are multiplied by the quantity?
+choice-price-rounding-search = acquisition, purchase, price, round, cent, tax, OrderPriceRounding
+choice-price-rounding-exact = Not at all
+choice-price-rounding-nearest_cent = To the nearest cent
+choice-orders-from = Which address do the orders sent to vendors come from? Empty is the library's own.
+choice-orders-from-search = acquisition, purchase, order, vendor, e-mail, sender, AcquisitionsDefaultEmailAddress
+choice-orders-reply-to = Which address do vendors answer orders at? Empty is the library's own.
+choice-orders-reply-to-search = acquisition, purchase, order, vendor, e-mail, answer, reply, AcquisitionsDefaultReplyTo
+choice-preview-baskets = { $baskets ->
+    [0] No open basket leaves this to the library.
+    [one] 1 open basket leaves this to the library: its next Items would be created at the new moment.
+   *[other] { $baskets } open baskets leave this to the library: their next Items would be created at the new moment.
+}
+choice-preview-funds = { $funds ->
+    [0] No budget in use has funds.
+    [one] 1 fund of the budgets in use would show other sums. No order or invoice changes.
+   *[other] { $funds } funds of the budgets in use would show other sums. No order or invoice changes.
+}
 choice-group-purchase-suggestions = Purchase suggestions
 choice-group-interlibrary = Books from other libraries
 choice-approved-at-once = Is what a patron asks of another library on the OPAC approved at once, without the library deciding first?

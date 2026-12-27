@@ -169,7 +169,7 @@ fn result(
         report: &report,
         answers: &answers,
         today,
-        funds: state.inner.config.fund_values,
+        funds: state.technical().fund_values(),
     };
     let whole = (reader.read_whole(account.id, filled)).map_err(|error| Stopped::from(&error))?;
     let keep = Keep {

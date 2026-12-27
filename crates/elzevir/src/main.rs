@@ -475,6 +475,8 @@ pub(crate) struct FileChoices {
     pub(crate) circulation: elzevir_domain::policy::CirculationFile,
     /// `[opac]`.
     pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
+    /// `[acquisitions]`.
+    pub(crate) technical: elzevir_domain::technical_policy::TechnicalFile,
     /// `[library] time_zone`.
     pub(crate) time_zone: Option<jiff::tz::TimeZone>,
 }
@@ -495,6 +497,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         &StoreConfig {
             circulation: choices.circulation,
             opac: choices.opac,
+            technical: choices.technical,
             time_zone: choices.time_zone.unwrap_or(jiff::tz::TimeZone::UTC),
             ..StoreConfig::default()
         },
@@ -894,7 +897,11 @@ impl OpacExtras {
             None => state,
         };
         let state = match self.orders {
-            Some(mail) => state.with_order_mail(Arc::new(mail)),
+            Some(mail) => {
+                state.with_order_mail(Arc::new(mail.of_the_library(Arc::clone(store), |chosen| {
+                    [&chosen.orders_from().value, &chosen.orders_reply_to().value]
+                })))
+            }
             None => state,
         };
         let state = match self.reports {
@@ -984,8 +991,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         routing_adds_holds: loaded.routing.adds_holds,
         issue_counts: loaded.issue_counts,
         auto_barcode: loaded.auto_barcode,
-        fund_values: loaded.fund_values,
-        items_made: loaded.items_made,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
         list_sharing: loaded.list_sharing.clone(),

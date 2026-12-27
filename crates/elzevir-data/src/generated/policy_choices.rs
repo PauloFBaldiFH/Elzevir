@@ -5658,7 +5658,119 @@ const STAFF_SEE_HISTORY: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
-/// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
+/// `technical.acquisitions.create_items`.
+const CREATE_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "technical.acquisitions.create_items",
+    domain: ChoiceDomain::Technical,
+    column: "create_items",
+    value: ChoiceType::Options {
+        values: &["ordering", "receiving", "cataloguing"],
+        koha_default: "ordering",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AcqCreateItem"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-acquisitions",
+    question: "choice-create-items",
+    search_words: "choice-create-items-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.acquisitions.fund_values_include_tax`.
+const FUND_VALUES_INCLUDE_TAX: ChoiceInfo = ChoiceInfo {
+    key: "technical.acquisitions.fund_values_include_tax",
+    domain: ChoiceDomain::Technical,
+    column: "fund_values_include_tax",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CalculateFundValuesIncludingTax"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-acquisitions",
+    question: "choice-fund-values-include-tax",
+    search_words: "choice-fund-values-include-tax-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.acquisitions.orders_from`.
+const ORDERS_FROM: ChoiceInfo = ChoiceInfo {
+    key: "technical.acquisitions.orders_from",
+    domain: ChoiceDomain::Technical,
+    column: "orders_from",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AcquisitionsDefaultEmailAddress"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-acquisitions",
+    question: "choice-orders-from",
+    search_words: "choice-orders-from-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.acquisitions.orders_reply_to`.
+const ORDERS_REPLY_TO: ChoiceInfo = ChoiceInfo {
+    key: "technical.acquisitions.orders_reply_to",
+    domain: ChoiceDomain::Technical,
+    column: "orders_reply_to",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AcquisitionsDefaultReplyTo"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-acquisitions",
+    question: "choice-orders-reply-to",
+    search_words: "choice-orders-reply-to-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.acquisitions.price_rounding`.
+const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
+    key: "technical.acquisitions.price_rounding",
+    domain: ChoiceDomain::Technical,
+    column: "price_rounding",
+    value: ChoiceType::Options {
+        values: &["exact", "nearest_cent"],
+        koha_default: "exact",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OrderPriceRounding"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-acquisitions",
+    question: "choice-price-rounding",
+    search_words: "choice-price-rounding-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Catalog],
+};
+
+/// A policy choice of `circulation` or `opac` or `staff` or `technical`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
     /// `circulation.account_messages.password_change_email`.
@@ -6135,11 +6247,21 @@ pub enum ChoiceKey {
     HidePatronContacts,
     /// `staff.privacy.staff_see_history`.
     StaffSeeHistory,
+    /// `technical.acquisitions.create_items`.
+    CreateItems,
+    /// `technical.acquisitions.fund_values_include_tax`.
+    FundValuesIncludeTax,
+    /// `technical.acquisitions.orders_from`.
+    OrdersFrom,
+    /// `technical.acquisitions.orders_reply_to`.
+    OrdersReplyTo,
+    /// `technical.acquisitions.price_rounding`.
+    PriceRounding,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 237] = [
+    pub const ALL: [Self; 242] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6377,6 +6499,11 @@ impl ChoiceKey {
         Self::PatronSuggestions,
         Self::HidePatronContacts,
         Self::StaffSeeHistory,
+        Self::CreateItems,
+        Self::FundValuesIncludeTax,
+        Self::OrdersFrom,
+        Self::OrdersReplyTo,
+        Self::PriceRounding,
     ];
 
     /// What the registry declares about this choice.
@@ -6623,6 +6750,11 @@ impl ChoiceKey {
             Self::PatronSuggestions => &PATRON_SUGGESTIONS,
             Self::HidePatronContacts => &HIDE_PATRON_CONTACTS,
             Self::StaffSeeHistory => &STAFF_SEE_HISTORY,
+            Self::CreateItems => &CREATE_ITEMS,
+            Self::FundValuesIncludeTax => &FUND_VALUES_INCLUDE_TAX,
+            Self::OrdersFrom => &ORDERS_FROM,
+            Self::OrdersReplyTo => &ORDERS_REPLY_TO,
+            Self::PriceRounding => &PRICE_ROUNDING,
         }
     }
 

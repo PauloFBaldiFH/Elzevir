@@ -161,7 +161,7 @@ pub(crate) async fn save(
     let Ok(to) = fields.to.trim().parse::<i64>() else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let values = state.inner.config.fund_values;
+    let values = state.technical().fund_values();
     let command = BudgetCommand::MoveLines(LineMove {
         from: line.id,
         to: BudgetId(to),

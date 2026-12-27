@@ -1,3 +1,5 @@
+-- Undo migration 456 (the library's choices about the technical services).
+DROP TABLE technical_settings;
 -- Undo migration 455 (what patrons ask of other libraries on the OPAC). Two columns go
 -- with `opac_account_settings`, and four with `interlibrary_requests`, below.
 -- Undo migration 454 (the branch an overdue notice is of).

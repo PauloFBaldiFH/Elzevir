@@ -15,6 +15,7 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod acquisitions;
 mod authorized_exceptions;
 mod auto_return;
 mod automatic_by_hand;
@@ -144,6 +145,7 @@ fn every_choice_has_a_column_in_its_row_that_starts_empty() {
         columns("opac_account_settings"),
     );
     let staff = columns("staff_settings");
+    let technical = columns("technical_settings");
     for choice in ChoiceKey::ALL {
         let info = choice.info();
         let kept = match info.domain {
@@ -151,6 +153,7 @@ fn every_choice_has_a_column_in_its_row_that_starts_empty() {
             ChoiceDomain::Opac => &opac,
             ChoiceDomain::Catalog => panic!("the catalog has an enumeration of its own"),
             ChoiceDomain::Staff => &staff,
+            ChoiceDomain::Technical => &technical,
         };
         assert!(kept.iter().any(|c| c == info.column), "{}", info.key);
     }

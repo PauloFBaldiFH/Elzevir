@@ -157,7 +157,7 @@ async fn order_of(
     let names = branches(state).await?;
     let read = read(state, opened, stored).await?;
     let t = state.library_texts();
-    let rounding = state.inner.config.fund_values.rounding;
+    let rounding = state.technical().price_rounding().value;
     let mut all: Vec<LineSum> = Vec::new();
     let baskets = read
         .lines

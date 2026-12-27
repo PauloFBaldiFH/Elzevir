@@ -98,6 +98,23 @@ pub enum PriceRounding {
 }
 
 impl PriceRounding {
+    /// The name it is kept with, which is also Koha's but for the empty one.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Exact => "exact",
+            Self::NearestCent => "nearest_cent",
+        }
+    }
+
+    /// The one kept as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Exact, Self::NearestCent]
+            .into_iter()
+            .find(|rounding| rounding.name() == name)
+    }
+
     /// `price` as summed.
     ///
     /// Koha: `C4::Acquisition::get_rounding_sql`, `CAST(x*100 AS SIGNED)/100`.

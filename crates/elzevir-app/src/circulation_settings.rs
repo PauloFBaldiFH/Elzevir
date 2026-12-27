@@ -10,6 +10,8 @@ use elzevir_data::policy_choice::{
     ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity, TextFormat,
 };
 use elzevir_domain::account::CreditType;
+use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
@@ -54,6 +56,7 @@ use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
+use elzevir_domain::technical_policy::{TechnicalPolicy, TechnicalRow};
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -109,11 +112,41 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
         TextFormat::OrganizationCode => {
             OrganizationCode::read(text).map(|code| code.as_str().to_owned())
         }
-        TextFormat::Email => crate::patrons::checked_email(Some(text))
-            .ok()
-            .map(Option::unwrap_or_default),
+        TextFormat::Email => mail_address(text),
     }
 }
+
+/// One e-mail address as it is kept, alone or after a name, as in
+/// `Purchases <purchases@library.example>`; empty for none, and `None` when it is neither.
+fn mail_address(text: &str) -> Option<String> {
+    let checked = |address: &str| {
+        crate::patrons::checked_email(Some(address))
+            .ok()
+            .map(Option::unwrap_or_default)
+            // One address, and nothing a header of the message would read as more.
+            .filter(|address| {
+                address.matches('@').count() <= 1
+                    && !address
+                        .chars()
+                        .any(|c| c.is_whitespace() || c.is_control() || "()<>[]:;\\,\"".contains(c))
+            })
+    };
+    let Some((name, rest)) = text.trim().split_once('<') else {
+        return checked(text);
+    };
+    let (name, address) = (name.trim(), rest.strip_suffix('>')?);
+    // What a name would need quotes for is refused, so it reads the same in every message.
+    let plain = |c: char| !c.is_control() && !"()<>[]:;@\\,\"".contains(c);
+    let address = checked(address).filter(|address| !address.is_empty())?;
+    if name.is_empty() {
+        return Some(address);
+    }
+    let named = format!("{name} <{address}>");
+    (name.chars().all(plain) && named.chars().count() <= MAX_MAIL_ADDRESS).then_some(named)
+}
+
+/// Most characters of an address with its name, what the columns of the choices hold.
+const MAX_MAIL_ADDRESS: usize = 254;
 
 impl ChoiceValue {
     /// Whether the value is of the type `choice` declares, for a list one of its values, and
@@ -786,6 +819,18 @@ pub enum Impact {
         /// How many are for another branch.
         elsewhere: u64,
     },
+    /// Open baskets that name no moment for their Items, which would be made at the new one
+    /// (docs/specs/acquisitions/orders.md, item 3).
+    BasketsWithoutMoment {
+        /// How many.
+        baskets: u64,
+    },
+    /// Funds of active budgets, whose sums would change
+    /// (docs/specs/acquisitions/budgets.md, item 19).
+    FundsInUse {
+        /// How many.
+        funds: u64,
+    },
     /// Purchase suggestions that wait for the library, whose patrons would no longer see them
     /// (docs/specs/acquisitions/suggestions.md, item 4).
     WaitingSuggestions {
@@ -909,6 +954,8 @@ pub struct PolicyRows {
     pub opac: OpacRow,
     /// `staff_settings`.
     pub staff: StaffRow,
+    /// `technical_settings`.
+    pub technical: TechnicalRow,
 }
 
 impl PolicyRows {
@@ -917,6 +964,7 @@ impl PolicyRows {
         circulation: CirculationRow::EMPTY,
         opac: OpacRow::EMPTY,
         staff: StaffRow::EMPTY,
+        technical: TechnicalRow::EMPTY,
     };
 
     /// The version of the row that keeps `choice`, which a change of it compares.
@@ -928,6 +976,7 @@ impl PolicyRows {
             // The catalog's choices have an enumeration of their own, and none is here.
             ChoiceDomain::Catalog => 0,
             ChoiceDomain::Staff => self.staff.row_version,
+            ChoiceDomain::Technical => self.technical.row_version,
         }
     }
 }
@@ -941,6 +990,8 @@ pub struct Policies {
     pub opac: OpacPolicy,
     /// The staff accounts.
     pub staff: StaffPolicy,
+    /// The technical services.
+    pub technical: TechnicalPolicy,
 }
 
 impl Policies {
@@ -951,7 +1002,16 @@ impl Policies {
             circulation: CirculationPolicy::koha_defaults(),
             opac: OpacPolicy::koha_defaults(),
             staff: StaffPolicy::koha_defaults(),
+            technical: TechnicalPolicy::koha_defaults(),
         }
+    }
+}
+
+/// A text in force as a value of a choice.
+fn written(text: &Resolved<String>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Text(text.value.clone()),
+        source: text.source,
     }
 }
 
@@ -962,6 +1022,13 @@ impl Policies {
 pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     let policy = &policies.circulation;
     match choice {
+        ChoiceKey::CreateItems => named_by(policies.technical.create_items(), ItemsMade::as_str),
+        ChoiceKey::FundValuesIncludeTax => boolean(policies.technical.fund_values_include_tax()),
+        ChoiceKey::PriceRounding => {
+            named_by(policies.technical.price_rounding(), PriceRounding::name)
+        }
+        ChoiceKey::OrdersFrom => written(policies.technical.orders_from()),
+        ChoiceKey::OrdersReplyTo => written(policies.technical.orders_reply_to()),
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::PasswordReset => boolean(policies.opac.password_reset()),
         ChoiceKey::ListSharing => boolean(policies.opac.list_sharing()),
@@ -1007,13 +1074,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::NewSuggestionMail => {
             named_by(policies.opac.new_suggestion_mail(), SuggestionMail::name)
         }
-        ChoiceKey::SuggestionMailAddress => {
-            let address = policies.opac.suggestion_mail_address();
-            Resolved {
-                value: ChoiceValue::Text(address.value.clone()),
-                source: address.source,
-            }
-        }
+        ChoiceKey::SuggestionMailAddress => written(policies.opac.suggestion_mail_address()),
         ChoiceKey::VirtualCard => boolean(policies.opac.virtual_card()),
         ChoiceKey::VirtualCardCode => {
             named_by(policies.opac.virtual_card_code(), CardCode::koha_name)
@@ -1565,6 +1626,7 @@ mod tests {
                 &OpacRow::EMPTY,
             ),
             staff: StaffPolicy::resolve(&StaffRow::EMPTY),
+            technical: TechnicalPolicy::koha_defaults(),
         };
         for choice in ChoiceKey::ALL {
             let value = in_force(&policies, choice).value;
@@ -1804,6 +1866,29 @@ mod tests {
     }
 
     /// A money or patron-block choice needs a reason; a limit is zero or more (item 23).
+    #[test]
+    fn a_mail_address_may_have_a_name_and_nothing_that_needs_quotes() {
+        let read = |text: &str| text_value(TextFormat::Email, text);
+        let same = |text: &str| assert_eq!(read(text).as_deref(), Some(text));
+        same("");
+        same("purchases@library.example");
+        same("Aquisição e doações <compras@library.example>");
+        assert_eq!(
+            read(" <purchases@library.example>").as_deref(),
+            Some("purchases@library.example")
+        );
+        for wrong in [
+            "Purchases <>",
+            "Purchases <purchases>",
+            "Purchases <purchases@library.example> x",
+            "a@library.example, b@library.example",
+            "One, Two <purchases@library.example>",
+            "a\r\nBcc: x <purchases@library.example>",
+        ] {
+            assert_eq!(read(wrong), None, "{wrong}");
+        }
+    }
+
     #[test]
     fn money_choices_need_a_reason_and_an_amount_above_zero() {
         use elzevir_domain::catalog::Money;

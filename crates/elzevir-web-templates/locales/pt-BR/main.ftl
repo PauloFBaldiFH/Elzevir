@@ -1794,6 +1794,32 @@ choice-preview-suggestion-branches = { $without ->
    *[other] { $without } de { $branches } filiais não têm endereço de e-mail: o endereço da própria biblioteca receberia as delas. O endereço fica no cadastro de filiais.
 }
 choice-missing-mail-server = Está ligado, mas o servidor não tem por onde enviar e-mail: quem cuida dele define [notices.email] no arquivo do servidor.
+choice-group-acquisitions = Aquisição
+choice-create-items = Quando os exemplares de um pedido são criados?
+choice-create-items-search = aquisição, compra, pedido, cesta, exemplar, criar, receber, catalogar, AcqCreateItem
+choice-create-items-ordering = Ao pedir, quando a linha é salva
+choice-create-items-receiving = Ao receber
+choice-create-items-cataloguing = Ao catalogar
+choice-fund-values-include-tax = As verbas somam os preços com imposto?
+choice-fund-values-include-tax-search = aquisição, compra, verba, orçamento, preço, imposto, CalculateFundValuesIncludingTax
+choice-price-rounding = Como os preços unitários são arredondados antes de multiplicar pela quantidade?
+choice-price-rounding-search = aquisição, compra, preço, arredondar, centavo, imposto, OrderPriceRounding
+choice-price-rounding-exact = Não são arredondados
+choice-price-rounding-nearest_cent = Para o centavo mais próximo
+choice-orders-from = De que endereço saem os pedidos enviados aos fornecedores? Vazio é o da própria biblioteca.
+choice-orders-from-search = aquisição, compra, pedido, fornecedor, e-mail, remetente, AcquisitionsDefaultEmailAddress
+choice-orders-reply-to = A que endereço os fornecedores respondem os pedidos? Vazio é o da própria biblioteca.
+choice-orders-reply-to-search = aquisição, compra, pedido, fornecedor, e-mail, resposta, AcquisitionsDefaultReplyTo
+choice-preview-baskets = { $baskets ->
+    [0] Nenhuma cesta aberta deixa isso para a biblioteca.
+    [one] 1 cesta aberta deixa isso para a biblioteca: os próximos exemplares dela seriam criados no novo momento.
+   *[other] { $baskets } cestas abertas deixam isso para a biblioteca: os próximos exemplares delas seriam criados no novo momento.
+}
+choice-preview-funds = { $funds ->
+    [0] Nenhum orçamento em uso tem verbas.
+    [one] 1 verba dos orçamentos em uso mostraria outras somas. Nenhum pedido ou nota fiscal muda.
+   *[other] { $funds } verbas dos orçamentos em uso mostrariam outras somas. Nenhum pedido ou nota fiscal muda.
+}
 choice-group-purchase-suggestions = Sugestões de compra
 choice-group-interlibrary = Livros de outras bibliotecas
 choice-approved-at-once = O que o leitor pede de outra biblioteca pelo OPAC é aprovado na hora, sem a biblioteca decidir antes?

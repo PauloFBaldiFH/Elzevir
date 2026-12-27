@@ -237,7 +237,8 @@ async function sends(name, page) {
   const press = async (from, ready = "3 Items of the report are ready to go.") => {
     const [tab] = await Promise.all([page.context().waitForEvent("page"), from.focus().then(() => page.keyboard.press("Enter"))]);
     await tab.getByRole("status").getByText(ready).waitFor();
-    // The focus is on the only button.
+    // The focus is on the only button, a moment after its text shows.
+    await tab.waitForFunction(() => document.activeElement?.matches("#report-sent ~ form button"));
     await tab.keyboard.press("Enter");
     return tab;
   };

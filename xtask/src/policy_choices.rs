@@ -16,11 +16,12 @@ use serde_json::Value;
 pub(crate) const JSON: &str = "data/elzevir/policy-choices.json";
 
 /// The domains that have a settings row (ADR 0021, item 4). Later groups add theirs.
-const DOMAINS: [(&str, &str); 4] = [
+const DOMAINS: [(&str, &str); 5] = [
     ("circulation", "Circulation"),
     ("opac", "Opac"),
     ("staff", "Staff"),
     ("catalog", "Catalog"),
+    ("technical", "Technical"),
 ];
 
 /// The enumerations generated and the domains each holds, so that code which matches every
@@ -29,7 +30,7 @@ const DOMAINS: [(&str, &str); 4] = [
 ///
 /// [`ChoiceKey`]: elzevir_data::policy_choice::ChoiceKey
 const ENUMS: [(&str, &[&str]); 2] = [
-    ("ChoiceKey", &["Circulation", "Opac", "Staff"]),
+    ("ChoiceKey", &["Circulation", "Opac", "Staff", "Technical"]),
     ("CatalogChoiceKey", &["Catalog"]),
 ];
 
