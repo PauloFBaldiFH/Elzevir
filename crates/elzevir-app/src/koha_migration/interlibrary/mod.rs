@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's requests to other libraries, read for the migration
 //! (docs/specs/circulation/interlibrary-loan.md, section 10): the patrons of the category
-//! `ILLPartnerCode` as partner libraries, and each row of `illrequests` with its attributes
-//! and comments.
+//! `ILLPartnerCode` as partner libraries, the batches, and each row of `illrequests` with
+//! its attributes and comments.
 
+mod batches;
 mod terms;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +23,7 @@ use crate::authority_duplicates::folded;
 use crate::interlibrary::partners::{PartnerDetails, PartnerField};
 use crate::interlibrary::requests::{RequestField, WorkAsked};
 
+pub use batches::KohaRequestBatch;
 pub use terms::KohaTerms;
 
 /// The category of the partners when Koha says none (`installer/data/mysql/mandatory/sysprefs.sql`).
@@ -71,6 +73,8 @@ pub enum KohaAsker {
 pub enum KohaInterlibraryBatch {
     /// Partner libraries.
     Partners(Vec<PartnerDetails>),
+    /// Batches of requests, before the requests that are in them.
+    Batches(Vec<KohaRequestBatch>),
     /// Requests.
     Requests(Vec<KohaRequest>),
 }
@@ -81,6 +85,7 @@ impl KohaInterlibraryBatch {
     pub const fn len(&self) -> usize {
         match self {
             Self::Partners(partners) => partners.len(),
+            Self::Batches(batches) => batches.len(),
             Self::Requests(requests) => requests.len(),
         }
     }
@@ -141,6 +146,9 @@ pub struct KohaRequest {
     pub cost: Option<Money>,
     /// `price_paid`.
     pub paid: Option<Money>,
+    /// `batch_id`.
+    #[serde(default)]
+    pub batch: Option<i64>,
     /// The comments, after what of Koha has no field here.
     pub comments: Vec<KohaRequestComment>,
 }
@@ -152,6 +160,10 @@ pub struct KohaRequestsMigrated {
     pub partners: usize,
     /// Requests added.
     pub requests: usize,
+    /// Batches of requests added.
+    pub batches: usize,
+    /// Batches of no branch that came, left out.
+    pub batches_without_branch: usize,
     /// Requests whose branch did not come, left out.
     pub without_branch: usize,
     /// Requests whose patron did not come, which name nobody.
@@ -165,6 +177,8 @@ impl KohaRequestsMigrated {
     pub const fn add(&mut self, other: Self) {
         self.partners += other.partners;
         self.requests += other.requests;
+        self.batches += other.batches;
+        self.batches_without_branch += other.batches_without_branch;
         self.without_branch += other.without_branch;
         self.without_patron += other.without_patron;
         self.books += other.books;
@@ -182,6 +196,10 @@ pub struct KohaInterlibrary {
     pub also_patrons: usize,
     /// The requests, in Koha's order.
     pub requests: Vec<KohaRequest>,
+    /// The batches of requests, in Koha's order.
+    pub in_batches: Vec<KohaRequestBatch>,
+    /// Batches of a patron with no request, whose patron is said nowhere (item 109).
+    pub batches_of_nobody: usize,
     /// Requests without a number or a day.
     pub requests_left: usize,
     /// Requests with a status of another program, which start again from the approval.
@@ -195,19 +213,21 @@ pub struct KohaInterlibrary {
 }
 
 impl KohaInterlibrary {
-    /// Whether there is a partner or a request to bring.
+    /// Whether there is a partner, a batch or a request to bring.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.partners.is_empty() && self.requests.is_empty()
+        self.partners.is_empty() && self.requests.is_empty() && self.in_batches.is_empty()
     }
 
     /// The commands that bring them, in order.
     pub fn batches(&self) -> impl Iterator<Item = KohaInterlibraryBatch> {
         let partners = (!self.partners.is_empty())
             .then(|| KohaInterlibraryBatch::Partners(self.partners.clone()));
+        let batches = self.in_batches.chunks(REQUESTS_PER_COMMAND);
         let requests = self.requests.chunks(REQUESTS_PER_COMMAND);
         partners
             .into_iter()
+            .chain(batches.map(|some| KohaInterlibraryBatch::Batches(some.to_vec())))
             .chain(requests.map(|some| KohaInterlibraryBatch::Requests(some.to_vec())))
     }
 }
@@ -227,6 +247,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             .collect(),
     };
     requests(tables, names, &mut read);
+    batches::read(tables, &mut read);
     plan.interlibrary = read;
 }
 
@@ -349,7 +370,8 @@ fn fitted(value: &str, most: usize, lines: bool, cut: &mut usize) -> String {
 struct Beside {
     attributes: BTreeMap<u64, BTreeMap<String, String>>,
     comments: BTreeMap<u64, Vec<KohaRequestComment>>,
-    batches: BTreeMap<String, String>,
+    /// The numbers of the batches there are.
+    batches: BTreeSet<i64>,
     /// The names of `ILL_STATUS_ALIAS`.
     aliases: BTreeMap<String, Label>,
     /// `ILLHiddenRequestStatuses`, those the library takes as ended.
@@ -388,15 +410,13 @@ impl Beside {
                 });
             }
         }
-        let pairs = |table, key, value| {
-            (rows(table).iter())
-                .filter_map(move |row| Some((text(row, key)?, text(row, value)?)))
-                .collect()
-        };
         Self {
             attributes,
             comments,
-            batches: pairs(Table::RequestBatches, "ill_batch_id", "name"),
+            batches: rows(Table::RequestBatches)
+                .iter()
+                .filter_map(batches::number_of)
+                .collect(),
             aliases: terms::own_names(tables).into_iter().collect(),
             ended: preference(tables, "ILLHiddenRequestStatuses")
                 .unwrap_or_default()
@@ -528,6 +548,9 @@ fn request(row: &Row, beside: &mut Beside, read: &mut KohaInterlibrary) -> Optio
         wanted_back: day("due_date"),
         cost,
         paid,
+        batch: number_of("batch_id")
+            .and_then(|batch| i64::try_from(batch).ok())
+            .filter(|batch| beside.batches.contains(batch)),
         comments,
     })
 }
@@ -631,10 +654,6 @@ fn unplaced(
     // One that left the list, which Koha does not show either.
     if let Some(alias) = text(row, "status_alias").filter(|one| !beside.aliases.contains_key(one)) {
         lines.push(format!("status_alias: {alias}"));
-    }
-    if let Some(batch) = text(row, "batch_id") {
-        let name = beside.batches.get(&batch).unwrap_or(&batch);
-        lines.push(format!("batch: {name}"));
     }
     let kept = [
         ("backend", false),

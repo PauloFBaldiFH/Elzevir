@@ -14,6 +14,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use super::batches::BatchId;
 use super::partner_mail::PartnerMail;
 use super::partners::PartnerId;
 use crate::authority_duplicates::folded;
@@ -442,6 +443,15 @@ pub enum RequestCommand {
         /// The name for the staff; empty for none.
         name: String,
     },
+    /// Puts it in a batch, or takes it out of the one it is in (item 101).
+    Place {
+        /// Which request.
+        request: RequestId,
+        /// The version the person read.
+        row_version: i64,
+        /// The batch; `None` for none.
+        batch: Option<BatchId>,
+    },
     /// Adds a comment.
     Comment {
         /// On which request.
@@ -475,6 +485,7 @@ impl RequestCommand {
             Self::WantBack { .. } => "interlibrary.partner_wants_back",
             Self::Price { .. } => "interlibrary.price_request",
             Self::Name { .. } => "interlibrary.name_state",
+            Self::Place { .. } => "interlibrary.place_request",
             Self::Comment { .. } => "interlibrary.comment_request",
             Self::Tell { .. } => "interlibrary.tell_patron",
         }
@@ -525,6 +536,9 @@ pub enum RequestRefusal {
     /// The library has no such name of its own (item 97).
     #[error("no name {0:?}")]
     UnknownName(String),
+    /// No batch has this number, or it is of a branch where the account does not work.
+    #[error("no such batch")]
+    UnknownBatch,
     /// An amount is less than nothing.
     #[error("an amount is less than nothing")]
     BadAmount,
@@ -798,6 +812,8 @@ pub struct RequestRow {
     pub needed_by: Option<Date>,
     /// What came of it on the OPAC.
     pub portal: Portal,
+    /// The batch it is in, and its name.
+    pub batch: Option<(BatchId, String)>,
 }
 
 /// What a request has of the patron who asked for it on the OPAC (item 56).
@@ -822,6 +838,8 @@ pub struct QueueQuery {
     pub words: String,
     /// Only those of this branch.
     pub branch: Option<BranchId>,
+    /// Only those of this batch.
+    pub batch: Option<BatchId>,
     /// How many to skip.
     pub offset: usize,
 }
@@ -935,6 +953,8 @@ pub struct Request {
     pub charges: Vec<ChargeMade>,
     /// The names of the library that may be given to where it is.
     pub names: Vec<String>,
+    /// The batches it may be put in, by name.
+    pub batches: Vec<(BatchId, String)>,
     /// Whether the patron who asked can be told; `None` when no patron is there.
     pub reach: Option<Reach>,
     /// The version, for a change.

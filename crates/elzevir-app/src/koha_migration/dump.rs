@@ -380,6 +380,8 @@ pub(super) enum Table {
     RequestComments,
     /// `illbatches`, read for their names.
     RequestBatches,
+    /// `illbatch_statuses`, the names of where a batch is.
+    RequestBatchStatuses,
     /// `courses` (course-reserves.md, item 28).
     Courses,
     /// `course_instructors`, who teaches each one.
@@ -1040,7 +1042,14 @@ impl Table {
             Self::Requests => REQUESTS,
             Self::RequestAttributes => &["illrequest_id", "type", "value"],
             Self::RequestComments => &["illrequest_id", "borrowernumber", "comment", "timestamp"],
-            Self::RequestBatches => &["ill_batch_id", "name"],
+            Self::RequestBatches => &[
+                "ill_batch_id",
+                "name",
+                "patron_id",
+                "library_id",
+                "status_code",
+            ],
+            Self::RequestBatchStatuses => &["code", "name"],
             Self::Courses => COURSES,
             Self::CourseInstructors => &["course_id", "borrowernumber"],
             Self::CourseItems => COURSE_ITEMS,
@@ -1374,6 +1383,7 @@ impl Table {
             Self::Lists | Self::ListEntries => "shelfnumber",
             Self::Requests | Self::RequestAttributes | Self::RequestComments => "illrequest_id",
             Self::RequestBatches => "ill_batch_id",
+            Self::RequestBatchStatuses => "code",
             Self::Courses | Self::CourseInstructors => "course_id",
             Self::CourseItems | Self::CourseReserves => "ci_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
@@ -1583,6 +1593,7 @@ fn module_table(name: &str) -> Option<Table> {
         "illrequestattributes" => Some(Table::RequestAttributes),
         "illcomments" => Some(Table::RequestComments),
         "illbatches" => Some(Table::RequestBatches),
+        "illbatch_statuses" => Some(Table::RequestBatchStatuses),
         "courses" => Some(Table::Courses),
         "course_instructors" => Some(Table::CourseInstructors),
         "course_items" => Some(Table::CourseItems),

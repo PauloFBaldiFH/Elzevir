@@ -165,8 +165,8 @@ pub use guarantors::{
 };
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use interlibrary::{
-    KohaAsker, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestComment,
-    KohaRequestsMigrated, KohaTerms, REQUESTS_PER_COMMAND,
+    KohaAsker, KohaInterlibrary, KohaInterlibraryBatch, KohaRequest, KohaRequestBatch,
+    KohaRequestComment, KohaRequestsMigrated, KohaTerms, REQUESTS_PER_COMMAND,
 };
 pub use invoice_files::{KohaInvoiceFile, KohaInvoiceFiles};
 pub use invoices::{
