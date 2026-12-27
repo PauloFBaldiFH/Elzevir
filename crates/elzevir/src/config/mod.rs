@@ -19,7 +19,7 @@ use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::policy::CirculationFile;
 #[cfg(test)]
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow};
-use elzevir_domain::serial::history::{IssueCount, IssueCounts};
+use elzevir_domain::serial::history::IssueCount;
 use jiff::tz::TimeZone;
 use lettre::Address;
 use lettre::message::Mailbox;
@@ -890,6 +890,7 @@ impl Acquisitions {
             price_rounding: self.price_rounding,
             orders_from: self.orders_from.clone(),
             orders_reply_to: self.orders_reply_to.clone(),
+            ..elzevir_domain::technical_policy::TechnicalFile::default()
         })
     }
 
@@ -935,33 +936,44 @@ struct Serials {
     staff_issue_count: Option<u8>,
 }
 
-/// The routing list settings (docs/specs/serials/routing-lists.md, items 7 and 14).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Routing {
-    /// Whether staff and patrons see routing lists.
-    pub(crate) shown: bool,
-    /// Whether printing a routing slip places holds in the list's order.
-    pub(crate) adds_holds: bool,
-}
-
 impl Serials {
-    /// The routing list settings: shown and without holds when absent.
-    fn routing(&self) -> Routing {
-        Routing {
-            shown: self.routing_lists.unwrap_or(true),
-            adds_holds: self.routing_adds_holds.unwrap_or(false),
-        }
-    }
-
-    /// The sender and the reply address of claims, or why one in `path` is not an e-mail
-    /// address.
-    fn claim_addresses(&self, path: &Path) -> Result<SenderAddresses, String> {
+    /// What the file says for the choices about serials the library may save instead
+    /// (docs/specs/operations/policy-choices.md, item 130), over what it says of the other
+    /// technical services, or why a value in `path` is wrong. `opac` is
+    /// `[opac] serial_issue_count`.
+    fn choices(
+        &self,
+        path: &Path,
+        opac: Option<u8>,
+        technical: elzevir_domain::technical_policy::TechnicalFile,
+    ) -> Result<elzevir_domain::technical_policy::TechnicalFile, String> {
         sender_addresses(
             path,
             "serials",
             ("claims_from", self.claims_from.as_deref()),
             ("claims_reply_to", self.claims_reply_to.as_deref()),
-        )
+        )?;
+        let count = |count: Option<u8>, name: &str| {
+            count
+                .map(|count| {
+                    IssueCount::new(count).ok_or_else(|| {
+                        format!("{}: {name} must be 1 to 100: {count}", path.display())
+                    })
+                })
+                .transpose()
+        };
+        Ok(elzevir_domain::technical_policy::TechnicalFile {
+            carry_notes: self.carry_notes,
+            previous_issue_loanable: self.previous_issue_loanable,
+            renewal_adds_suggestion: self.renewal_adds_suggestion,
+            routing_lists: self.routing_lists,
+            routing_adds_holds: self.routing_adds_holds,
+            staff_issue_count: count(self.staff_issue_count, "serials: staff_issue_count")?,
+            opac_issue_count: count(opac, "opac: serial_issue_count")?,
+            claims_from: self.claims_from.clone(),
+            claims_reply_to: self.claims_reply_to.clone(),
+            ..technical
+        })
     }
 }
 
@@ -975,57 +987,25 @@ fn import_retention(
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// `[serials] staff_issue_count` and `[opac] serial_issue_count`, 3 when absent, or why
-/// one is not 1 to 100 (docs/specs/serials/history-and-alerts.md, item 5).
-fn issue_counts(config: &Config, path: &Path) -> Result<IssueCounts, String> {
-    let read = |count: Option<u8>, name: &str| match count {
-        None => Ok(IssueCount::DEFAULT),
-        Some(count) => IssueCount::new(count)
-            .ok_or_else(|| format!("{}: {name} must be 1 to 100: {count}", path.display())),
-    };
-    Ok(IssueCounts {
-        staff: read(
-            config.serials.staff_issue_count,
-            "serials: staff_issue_count",
-        )?,
-        opac: read(config.opac.serial_issue_count(), "opac: serial_issue_count")?,
-    })
-}
-
-/// The sender `from` and the reply address `reply_to` of section `section`, each named and
-/// typed, or why one in `path` is not an e-mail address.
+/// Checks the sender `from` and the reply address `reply_to` of section `section`, each named
+/// and typed, or says why one in `path` is not an e-mail address.
 fn sender_addresses(
     path: &Path,
     section: &str,
     from: (&str, Option<&str>),
     reply_to: (&str, Option<&str>),
-) -> Result<SenderAddresses, String> {
-    let read = |(name, value): (&str, Option<&str>)| {
-        value
-            .map(|text| {
-                text.parse().map_err(|_| {
-                    format!(
-                        "{}: {section}: {name} is not an e-mail address: {text}",
-                        path.display()
-                    )
-                })
-            })
-            .transpose()
-    };
-    Ok(SenderAddresses {
-        from: read(from)?,
-        reply_to: read(reply_to)?,
-    })
-}
-
-/// The addresses of mail sent at once to vendors: claims from `[serials]`, orders from
-/// `[acquisitions]`.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct SenderAddresses {
-    /// The sender in place of the notices' one.
-    pub(crate) from: Option<Mailbox>,
-    /// The reply address.
-    pub(crate) reply_to: Option<Mailbox>,
+) -> Result<(), String> {
+    for (name, value) in [from, reply_to] {
+        if let Some(text) = value
+            && text.parse::<Mailbox>().is_err()
+        {
+            return Err(format!(
+                "{}: {section}: {name} is not an e-mail address: {text}",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1053,10 +1033,6 @@ struct CallNumber {
 
 /// The configuration as the server uses it.
 #[derive(Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent switches of elzevir.toml, each one Koha preference"
-)]
 pub(crate) struct Loaded {
     /// Inert profile from the same snapshot as the rest of the institution.
     pub(crate) ai: ai::Section,
@@ -1078,18 +1054,6 @@ pub(crate) struct Loaded {
     /// Whether the search box finds a record by its cancelled and wrong numbers
     /// (docs/specs/catalog/cancelled-numbers.md, item 5).
     pub(crate) cancelled_numbers: bool,
-    /// Whether a new expected issue takes the note of the issue received before it.
-    pub(crate) carry_notes: bool,
-    /// Whether receiving an issue makes the issue before it loanable.
-    pub(crate) previous_issue_loanable: bool,
-    /// Whether renewing a subscription adds a purchase suggestion for the library.
-    pub(crate) renewal_adds_suggestion: bool,
-    /// The routing list settings.
-    pub(crate) routing: Routing,
-    /// How many latest issues the staff and OPAC records show.
-    pub(crate) issue_counts: IssueCounts,
-    /// The sender and the reply address of claims to vendors.
-    pub(crate) claim_addresses: SenderAddresses,
     /// What the file says of the technical services, where the library saved nothing.
     pub(crate) technical: elzevir_domain::technical_policy::TechnicalFile,
     /// What receiving and undoing a receipt do to the Items' status.
@@ -1269,7 +1233,6 @@ pub(crate) fn from_text(
         (config.suggestions.left_out()).map_err(|e| format!("{}: {e}", path.display()))?;
     let opac = (config.suggestions.choices(config.opac.choices()))
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let issue_counts = issue_counts(&config, path)?;
     let (author_table, table_report) = (config.call_number.author_table.as_ref())
         .map(|table| author_table(&data_dir.join(table)))
         .transpose()?
@@ -1295,13 +1258,11 @@ pub(crate) fn from_text(
         },
         complete_words: config.search.complete_words.unwrap_or(true),
         cancelled_numbers: config.search.cancelled_numbers.unwrap_or(false),
-        carry_notes: config.serials.carry_notes.unwrap_or(true),
-        previous_issue_loanable: config.serials.previous_issue_loanable.unwrap_or(false),
-        renewal_adds_suggestion: config.serials.renewal_adds_suggestion.unwrap_or(false),
-        routing: config.serials.routing(),
-        issue_counts,
-        claim_addresses: config.serials.claim_addresses(path)?,
-        technical: config.acquisitions.choices(path)?,
+        technical: config.serials.choices(
+            path,
+            config.opac.serial_issue_count(),
+            config.acquisitions.choices(path)?,
+        )?,
         receipt_item_statuses: config.acquisitions.item_statuses(),
         marc_order: config.acquisitions.marc_order.clone(),
         auto_barcode: config.catalog.auto_barcode.unwrap_or_default(),
@@ -1792,27 +1753,27 @@ mod tests {
     #[test]
     fn renewals_add_suggestions_only_when_asked() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(!load(dir.path()).unwrap().renewal_adds_suggestion);
+        assert!(!technical(&dir).renewal_adds_suggestion().value);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[serials]\nrenewal_adds_suggestion = true\n",
         )
         .unwrap();
-        assert!(load(dir.path()).unwrap().renewal_adds_suggestion);
+        assert!(technical(&dir).renewal_adds_suggestion().value);
     }
 
     #[test]
     fn routing_lists_show_unless_turned_off_and_add_holds_only_when_asked() {
         let dir = tempfile::tempdir().unwrap();
-        let routing = load(dir.path()).unwrap().routing;
-        assert!(routing.shown && !routing.adds_holds);
+        let routing = technical(&dir);
+        assert!(routing.routing_lists().value && !routing.routing_adds_holds().value);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[serials]\nrouting_lists = false\nrouting_adds_holds = true\n",
         )
         .unwrap();
-        let routing = load(dir.path()).unwrap().routing;
-        assert!(!routing.shown && routing.adds_holds);
+        let routing = technical(&dir);
+        assert!(!routing.routing_lists().value && routing.routing_adds_holds().value);
     }
 
     #[test]
@@ -1821,7 +1782,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let loaded = load(dir.path()).unwrap();
         assert_eq!(loaded.auto_barcode, AutoBarcode::Off);
-        assert!(!loaded.previous_issue_loanable);
+        assert!(!technical(&dir).previous_issue_loanable().value);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[catalog]\nauto_barcode = \"incremental\"\n\n[serials]\nprevious_issue_loanable = true\n",
@@ -1829,7 +1790,7 @@ mod tests {
         .unwrap();
         let loaded = load(dir.path()).unwrap();
         assert_eq!(loaded.auto_barcode, AutoBarcode::Incremental);
-        assert!(loaded.previous_issue_loanable);
+        assert!(technical(&dir).previous_issue_loanable().value);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[catalog]\nauto_barcode = \"branch_year_month\"\n",
@@ -1863,29 +1824,35 @@ mod tests {
     #[test]
     fn notes_carry_over_to_the_next_issue_unless_turned_off() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(load(dir.path()).unwrap().carry_notes);
+        assert!(technical(&dir).carry_notes().value);
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[serials]\ncarry_notes = false\n",
         )
         .unwrap();
-        assert!(!load(dir.path()).unwrap().carry_notes);
+        assert!(!technical(&dir).carry_notes().value);
     }
 
     #[test]
     fn the_counts_of_latest_issues_are_three_unless_set_from_one_to_a_hundred() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(
-            load(dir.path()).unwrap().issue_counts,
-            IssueCounts::default()
+            technical(&dir).staff_issue_count().value,
+            IssueCount::DEFAULT
         );
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[serials]\nstaff_issue_count = 10\n\n[opac]\nserial_issue_count = 1\n",
         )
         .unwrap();
-        let counts = load(dir.path()).unwrap().issue_counts;
-        assert_eq!((counts.staff.get(), counts.opac.get()), (10, 1));
+        let counts = technical(&dir);
+        assert_eq!(
+            (
+                counts.staff_issue_count().value.get(),
+                counts.opac_issue_count().value.get()
+            ),
+            (10, 1)
+        );
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[opac]\nserial_issue_count = 0\n",
@@ -1911,24 +1878,18 @@ mod tests {
     #[test]
     fn claims_go_from_and_reply_to_their_own_addresses_when_set() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(
-            load(dir.path()).unwrap().claim_addresses,
-            SenderAddresses::default()
-        );
+        assert!(technical(&dir).claims_from().value.is_empty());
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[serials]\nclaims_from = \"Periódicos <periodicos@example.org>\"\nclaims_reply_to = \"aquisicao@example.org\"\n",
         )
         .unwrap();
-        let addresses = load(dir.path()).unwrap().claim_addresses;
+        let addresses = load(dir.path()).unwrap().technical;
         assert_eq!(
-            addresses.from.unwrap().to_string(),
+            addresses.claims_from.unwrap(),
             "Periódicos <periodicos@example.org>"
         );
-        assert_eq!(
-            addresses.reply_to.unwrap().to_string(),
-            "aquisicao@example.org"
-        );
+        assert_eq!(addresses.claims_reply_to.unwrap(), "aquisicao@example.org");
         std::fs::write(
             dir.path().join("elzevir.toml"),
             "[serials]\nclaims_reply_to = \"no address\"\n",

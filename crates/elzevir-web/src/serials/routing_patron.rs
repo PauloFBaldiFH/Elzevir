@@ -34,7 +34,7 @@ fn port(state: &AppState) -> Option<Arc<dyn RoutingLists>> {
     state
         .routing_lists
         .clone()
-        .filter(|_| state.inner.config.routing_lists)
+        .filter(|_| state.technical().routing_lists().value)
 }
 
 /// The lists that name `patron`; none when they cannot be read, so a page still draws.

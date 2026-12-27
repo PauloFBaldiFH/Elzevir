@@ -287,14 +287,15 @@ fn form_page(
                 Err(_) => t.get("subscription-renew-no-new-end"),
             },
         );
-    let suggestion = state
-        .inner
-        .config
-        .renewal_adds_suggestion
-        .then(|| RenewSuggestionFields {
-            branches: branches(&found.codes, &fields.branch),
-            note: fields.note.clone(),
-        });
+    let suggestion =
+        state
+            .technical()
+            .renewal_adds_suggestion()
+            .value
+            .then(|| RenewSuggestionFields {
+                branches: branches(&found.codes, &fields.branch),
+                note: fields.note.clone(),
+            });
     let body = render(&StaffSubscriptionRenew {
         t,
         csrf: &session.csrf,
@@ -344,7 +345,7 @@ async fn suggestion_of(
     found: &Read,
     fields: &Fields,
 ) -> Result<Option<Box<SuggestionFields>>, Response> {
-    if !state.inner.config.renewal_adds_suggestion {
+    if !state.technical().renewal_adds_suggestion().value {
         return Ok(None);
     }
     let catalog = Arc::clone(&state.inner.opac.catalog);

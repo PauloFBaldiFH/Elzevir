@@ -74,12 +74,11 @@ fn view(
     let t = &state.inner.i18n;
     let subscription = &read.subscription;
     let draft = &subscription.draft;
-    // The subscription's own count, else `[opac] serial_issue_count` (item 5).
+    // The subscription's own count, else the library's (`technical.serials.opac_issue_count`) (item 5).
     let count = state
-        .inner
-        .config
-        .issue_counts
-        .opac
+        .technical()
+        .opac_issue_count()
+        .value
         .or_own(draft.history.opac_count);
     let latest: Vec<_> = latest_issues(&read.issues, count)
         .into_iter()

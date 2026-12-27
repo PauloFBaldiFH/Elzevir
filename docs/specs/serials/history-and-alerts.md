@@ -35,8 +35,8 @@ A subscription keeps a **history**: when it started and ended for the library, w
 
    The form is open whether manual history is on or off, as Koha's page is. With manual history off, the form says that receiving will keep adding to the lists.
 5. **How many issues are shown.** Two settings in `elzevir.toml` say how many of the latest issues each view shows:
-   - `[serials] staff_issue_count`, for the staff record;
-   - `[opac] serial_issue_count`, for the OPAC record.
+   - the choice `technical.serials.staff_issue_count` ([policy choices](../operations/policy-choices.md), item 130; `[serials] staff_issue_count` while nothing is saved), for the staff record;
+   - the choice `technical.serials.opac_issue_count` (`[opac] serial_issue_count` while nothing is saved), for the OPAC record.
 
    Each is 3 by default (Koha's `StaffSerialIssueDisplayCount` and `OPACSerialIssueDisplayCount`) and may be 1 to 100. A subscription may set its own count for each view, 1 to 100, in its form (Koha's `staffdisplaycount` and `opacdisplaycount`); an empty field uses the setting.
 6. **The latest issues** are the subscription's issues that arrived or are missing in any of the missing states, newest published date first, up to the count. An issue without a published date comes last. Koha: `GetLatestSerials`, whose `ORDER BY publisheddate DESC` also puts `NULL` last in MySQL.

@@ -5816,6 +5816,198 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.serials.carry_notes`.
+const CARRY_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.carry_notes",
+    domain: ChoiceDomain::Technical,
+    column: "carry_notes",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PreserveSerialNotes"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-carry-notes",
+    search_words: "choice-carry-notes-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.claims_from`.
+const CLAIMS_FROM: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.claims_from",
+    domain: ChoiceDomain::Technical,
+    column: "claims_from",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SerialsDefaultEmailAddress"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-claims-from",
+    search_words: "choice-claims-from-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.claims_reply_to`.
+const CLAIMS_REPLY_TO: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.claims_reply_to",
+    domain: ChoiceDomain::Technical,
+    column: "claims_reply_to",
+    value: ChoiceType::Text {
+        format: TextFormat::Email,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SerialsDefaultReplyTo"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-claims-reply-to",
+    search_words: "choice-claims-reply-to-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.opac_issue_count`.
+const OPAC_ISSUE_COUNT: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.opac_issue_count",
+    domain: ChoiceDomain::Technical,
+    column: "opac_issue_count",
+    value: ChoiceType::WholeNumber { koha_default: 3 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACSerialIssueDisplayCount"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-opac-issue-count",
+    search_words: "choice-opac-issue-count-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.previous_issue_loanable`.
+const PREVIOUS_ISSUE_LOANABLE: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.previous_issue_loanable",
+    domain: ChoiceDomain::Technical,
+    column: "previous_issue_loanable",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["makePreviousSerialAvailable"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-previous-issue-loanable",
+    search_words: "choice-previous-issue-loanable-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.renewal_adds_suggestion`.
+const RENEWAL_ADDS_SUGGESTION: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.renewal_adds_suggestion",
+    domain: ChoiceDomain::Technical,
+    column: "renewal_adds_suggestion",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RenewSerialAddsSuggestion"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-renewal-adds-suggestion",
+    search_words: "choice-renewal-adds-suggestion-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.routing_adds_holds`.
+const ROUTING_ADDS_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.routing_adds_holds",
+    domain: ChoiceDomain::Technical,
+    column: "routing_adds_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RoutingListAddReserves"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-routing-adds-holds",
+    search_words: "choice-routing-adds-holds-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.routing_lists`.
+const ROUTING_LISTS: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.routing_lists",
+    domain: ChoiceDomain::Technical,
+    column: "routing_lists",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RoutingSerials"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-routing-lists",
+    search_words: "choice-routing-lists-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.serials.staff_issue_count`.
+const STAFF_ISSUE_COUNT: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.staff_issue_count",
+    domain: ChoiceDomain::Technical,
+    column: "staff_issue_count",
+    value: ChoiceType::WholeNumber { koha_default: 3 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StaffSerialIssueDisplayCount"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-staff-issue-count",
+    search_words: "choice-staff-issue-count-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff` or `technical`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -6307,11 +6499,29 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.serials.carry_notes`.
+    CarryNotes,
+    /// `technical.serials.claims_from`.
+    ClaimsFrom,
+    /// `technical.serials.claims_reply_to`.
+    ClaimsReplyTo,
+    /// `technical.serials.opac_issue_count`.
+    OpacIssueCount,
+    /// `technical.serials.previous_issue_loanable`.
+    PreviousIssueLoanable,
+    /// `technical.serials.renewal_adds_suggestion`.
+    RenewalAddsSuggestion,
+    /// `technical.serials.routing_adds_holds`.
+    RoutingAddsHolds,
+    /// `technical.serials.routing_lists`.
+    RoutingLists,
+    /// `technical.serials.staff_issue_count`.
+    StaffIssueCount,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 244] = [
+    pub const ALL: [Self; 253] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6556,6 +6766,15 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::CarryNotes,
+        Self::ClaimsFrom,
+        Self::ClaimsReplyTo,
+        Self::OpacIssueCount,
+        Self::PreviousIssueLoanable,
+        Self::RenewalAddsSuggestion,
+        Self::RoutingAddsHolds,
+        Self::RoutingLists,
+        Self::StaffIssueCount,
     ];
 
     /// What the registry declares about this choice.
@@ -6809,6 +7028,15 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::CarryNotes => &CARRY_NOTES,
+            Self::ClaimsFrom => &CLAIMS_FROM,
+            Self::ClaimsReplyTo => &CLAIMS_REPLY_TO,
+            Self::OpacIssueCount => &OPAC_ISSUE_COUNT,
+            Self::PreviousIssueLoanable => &PREVIOUS_ISSUE_LOANABLE,
+            Self::RenewalAddsSuggestion => &RENEWAL_ADDS_SUGGESTION,
+            Self::RoutingAddsHolds => &ROUTING_ADDS_HOLDS,
+            Self::RoutingLists => &ROUTING_LISTS,
+            Self::StaffIssueCount => &STAFF_ISSUE_COUNT,
         }
     }
 

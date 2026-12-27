@@ -1747,6 +1747,9 @@ const MIGRATIONS: &[&str] = &[
     // 457: which branch stands for an Item in the OPAC and in the searches; the columns and a
     // trigger are added by `circulation_columns::add_item_place_columns`.
     "",
+    // 458: the choices about serials (policy-choices.md, item 130), columns added by
+    // `circulation_columns::add_serial_choice_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2159,6 +2162,9 @@ const BORROW_DAYS_VERSION: i64 = 449;
 const SUGGESTION_RULES_VERSION: i64 = 452;
 /// The migration that adds what patrons ask of other libraries on the OPAC.
 const PORTAL_REQUESTS_VERSION: i64 = 455;
+
+/// The migration that adds the choices about serials.
+const SERIAL_CHOICES_VERSION: i64 = 458;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2715,6 +2721,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == PORTAL_REQUESTS_VERSION {
         crate::circulation_columns::add_portal_request_columns(connection)?;
+    }
+    if version == SERIAL_CHOICES_VERSION {
+        crate::circulation_columns::add_serial_choice_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

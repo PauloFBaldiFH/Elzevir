@@ -117,7 +117,7 @@ pub(crate) struct PrintFields {
 }
 
 /// `POST /equipe/periodicos/assinaturas/{id}/circulacao/guia`, while
-/// `[serials] routing_adds_holds` is on: places the holds in the list's order, then shows
+/// the library chose so: places the holds in the list's order, then shows
 /// the slip with what it did (items 14 to 16).
 pub(crate) async fn print_with_holds(
     State(state): State<AppState>,
@@ -129,7 +129,7 @@ pub(crate) async fn print_with_holds(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    if !state.inner.config.routing_adds_holds {
+    if !state.technical().routing_adds_holds().value {
         return StatusCode::NOT_FOUND.into_response();
     }
     if !tokens_match(&session.csrf, &fields.csrf) {
@@ -188,7 +188,7 @@ fn holds_done(t: &I18n, params: &SlipParams) -> Option<String> {
 }
 
 /// `GET /equipe/periodicos/assinaturas/{id}/circulacao/guia?fasciculo={issue}` (item 12):
-/// 404 for an issue that is not among those of item 11.
+/// 427 for an issue that is not among those of item 11.
 pub(crate) async fn slip(
     State(state): State<AppState>,
     headers: HeaderMap,

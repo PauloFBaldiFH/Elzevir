@@ -1015,6 +1015,87 @@ fn the_acquisitions_group_starts_from_the_file_and_is_changed_on_the_page() {
     drop(server);
 }
 
+/// Saves or previews `choice` as `admin`, with the token and the version `page` shows.
+fn decide(address: SocketAddr, admin: &str, token: &str, fields: [&str; 5]) -> String {
+    let [choice, version, action, typed, reason] = fields;
+    // A number and a text are typed in their own field.
+    let (value, amount) = if choice.ends_with("_count") {
+        ("number", typed)
+    } else if choice.ends_with("_text") || choice.ends_with("claims_from") {
+        ("text", typed)
+    } else {
+        (typed, "")
+    };
+    post(
+        address,
+        admin,
+        PAGE,
+        &[
+            ("csrf", token),
+            ("row_version", version),
+            ("choice", choice),
+            ("action", action),
+            ("value", value),
+            ("amount", amount),
+            ("reason", reason),
+        ],
+    )
+}
+
+/// The choices about serials start from the server's file, refuse a count the record pages
+/// cannot show and an address that is none, and are saved on the page (policy-choices.md,
+/// item 101).
+#[test]
+fn the_serials_group_starts_from_the_file_and_is_changed_on_the_page() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[serials]\nstaff_issue_count = 5\nrouting_adds_holds = true\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "technical");
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "Are routing lists used?",
+            "In force: 5, from elzevir.toml ([serials] staff_issue_count)",
+            "How many of the latest issues does the OPAC record show?",
+        ],
+    );
+    let token = csrf(&page);
+    let decide = |fields| decide(address, &admin, &token, fields);
+    let previewed = decide(["technical.serials.routing_lists", "1", "preview", "no", ""]);
+    assert_status(&previewed, 200);
+    assert_says(&previewed, &["No subscription has a routing list."]);
+    for count in ["0", "101"] {
+        let refused = decide(["technical.serials.opac_issue_count", "1", "save", count, ""]);
+        assert_status(&refused, 422);
+        assert_says(&refused, &["type a whole number from 1 to 100, such as 3."]);
+    }
+    let refused = decide(["technical.serials.claims_from", "1", "save", "nobody", ""]);
+    assert_status(&refused, 422);
+    assert_says(&refused, &["type one e-mail address"]);
+    assert_status(
+        &decide(["technical.serials.opac_issue_count", "1", "save", "100", ""]),
+        303,
+    );
+    assert_status(
+        &decide(["technical.serials.staff_issue_count", "2", "save", "7", ""]),
+        303,
+    );
+    assert_says(
+        &request(address, "GET", PAGE, &admin, ""),
+        &[
+            "In force: 100, saved by the library",
+            "In force: 7, saved by the library",
+        ],
+    );
+    drop(server);
+}
+
 const SERVICE_IDLE: &str = "circulation.service.service_idle";
 
 /// A choice Koha does not have: the screen calls its default Elzevir's own and says why
