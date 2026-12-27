@@ -236,7 +236,13 @@ pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
 pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
     let most = crate::charge_reduction::most_notice(t, refusal);
     let said = most.or_else(|| crate::cash::no_session(t, refusal));
-    vec![said.unwrap_or_else(|| refused(t.get(refusal.message_key())))]
+    let text = || match refusal {
+        CirculationRefusal::Checkin(CheckinRefusal::PartsToCheck(parts)) => {
+            t.get_with(refusal.message_key(), "parts", parts)
+        }
+        _ => t.get(refusal.message_key()),
+    };
+    vec![said.unwrap_or_else(|| refused(text()))]
 }
 
 /// What finding a lost Item did to its charges
