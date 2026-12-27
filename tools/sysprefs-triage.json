@@ -502,9 +502,8 @@
       "nota": "Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server."
     },
     "AutoSwitchPatron": {
-      "destino": "planejada",
-      "item": "W2-05",
-      "nota": "A patron's card read where an item is expected is not recognized yet. The card brings the service in progress, where the next patron's card starts the next service."
+      "destino": "fixo",
+      "nota": "Always on: another patron's card read in the checkout field ends the service and opens theirs (docs/specs/circulation/lgpd.md, item 54). An Item with the same code comes first, so no loan is lost, and without the change the code would only be refused."
     },
     "Babeltheque": {
       "destino": "fora-v1",
@@ -694,9 +693,8 @@
       "nota": "Each patron category says whether its patrons never, may or must have a guarantor (guarantors.md, item 2). The switch reads it to fill the categories."
     },
     "CircAutoPrintQuickSlip": {
-      "destino": "planejada",
-      "item": "W2-05",
-      "nota": "An empty field does nothing today. Ending the service with a key, with or without the slip, comes with this card."
+      "destino": "interface",
+      "nota": "`F8` opens the checkout slip, the quick slip has its button on the record (docs/specs/circulation/notices.md, items 38 to 40), and `Esc` twice ends the service. An empty field does nothing, so an `Enter` too many neither prints nor closes the patron being served."
     },
     "CircConfirmItemParts": {
       "destino": "planejada",
@@ -965,9 +963,8 @@
       "nota": "Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work."
     },
     "DisplayClearScreenButton": {
-      "destino": "planejada",
-      "item": "W2-05",
-      "nota": "The card brings the button and the key that end the service and leave the screen clean for the next patron."
+      "destino": "interface",
+      "nota": "\"End service\", or `Esc` twice, leaves the screen with nothing of the patron (docs/specs/circulation/lgpd.md, items 53 and 54). The checkout slip and the quick slip open from the record, beside it (docs/specs/circulation/notices.md, item 38), so each library prints or not at every service."
     },
     "displayFacetCount": {
       "destino": "fixo",
@@ -1296,7 +1293,7 @@
     "FineNotifyAtCheckin": {
       "destino": "planejada",
       "item": "W2-15",
-      "nota": "The check-in posts the fine to the patron's account. Saying so on the line of the check-in comes with this card."
+      "nota": "The line of the check-in says the fine that this return charged (docs/specs/circulation/check-in.md, item 28). What the patron already owed, which Koha says too, comes with this card."
     },
     "FinePaymentAutoPopup": {
       "destino": "escolha",
@@ -2714,9 +2711,8 @@
       "nota": "An anonymized patron is never deleted. The record remains for statistics and the account (docs/specs/circulation/lgpd.md, item 16)."
     },
     "PatronRestrictionTypes": {
-      "destino": "planejada",
-      "item": "W2-11",
-      "nota": "The card brings the restriction placed by staff, with its reason."
+      "destino": "regra",
+      "nota": "The library keeps its own types of restriction, and the staff may give one to each restriction they place (docs/specs/circulation/suspension.md, items 14 and 15). With no type in the list the form does not ask for one. The switch brings the types made in Koha (koha-patrons.md, item 14a)."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
       "destino": "fixo",
@@ -2735,9 +2731,8 @@
       "nota": "`circulation.enrolment.patron_self_registration_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronSelfRegistrationAlert": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
+      "destino": "interface",
+      "nota": "The staff home, the Patrons hub and the patrons page always say how many registrations wait, with a link to the list (docs/specs/opac/patron-account.md, items 40a and 40b), for who may answer them."
     },
     "PatronSelfRegistrationBorrowerMandatoryField": {
       "destino": "fixo",
@@ -2937,7 +2932,7 @@
     "RedirectGuaranteeEmail": {
       "destino": "planejada",
       "item": "W2-25",
-      "nota": "Notices go only to the patron. A copy to the guarantor waits for the legal review of card `X-02`, because it is about minors (Paulo, 2026-12-22)."
+      "nota": "Notices go only to the patron. A copy to the guarantor comes with Koha's behavior, off until the library turns it on (Paulo, 2026-12-27, in place of his choice of 2026-12-22)."
     },
     "RedirectToSoleResult": {
       "destino": "interface",
@@ -3842,9 +3837,8 @@
       "nota": "The check-in says when the item fills a hold, and not that the patron who brings it has another one waiting. That comes with this card."
     },
     "WaitingNotifyAtCheckout": {
-      "destino": "planejada",
-      "item": "W2-03",
-      "nota": "The record shows the holds of the patron. The list of situations of the card puts \"hold waiting for pickup\" where staff see it before lending."
+      "destino": "interface",
+      "nota": "The record always opens with how many holds wait on the shelf, at which branch and until which day, one line for each branch, before anything is lent (docs/specs/circulation/patrons.md, item 47, \"A hold ready for pickup\"). Koha names only those of the desk's own branch."
     },
     "WebBasedSelfCheck": {
       "destino": "planejada",
