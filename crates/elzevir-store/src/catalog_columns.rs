@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use crate::circulation_columns::add_missing_to;
 
-/// Migration 476: adds what the library asks of who catalogs
+/// Migration 477: adds what the library asks of who catalogs
 /// (docs/specs/operations/policy-choices.md, item 145), empty at first.
 pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
@@ -28,7 +28,7 @@ pub(crate) fn add_cataloging_choice_columns(connection: &Connection) -> rusqlite
     )
 }
 
-/// Migration 478: adds the field of the files with the content warnings
+/// Migration 479: adds the field of the files with the content warnings
 /// (docs/specs/catalog/marc21-mapping.md, "Content warnings") and the address of the help for
 /// the fields of the forms (docs/specs/catalog/editing.md, item 70), empty at first.
 pub(crate) fn add_catalog_form_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -50,7 +50,7 @@ pub(crate) fn add_catalog_form_columns(connection: &Connection) -> rusqlite::Res
     )
 }
 
-/// Migration 479: adds whether an authority shows its tree and whether a search follows its
+/// Migration 480: adds whether an authority shows its tree and whether a search follows its
 /// links (docs/specs/catalog/authorities.md, items 78 to 80), and lets a link be to a
 /// broader or a narrower term.
 pub(crate) fn add_authority_relation_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -73,7 +73,7 @@ pub(crate) fn add_authority_relation_columns(connection: &Connection) -> rusqlit
     connection.execute_batch(include_str!("authority_relation_kinds.sql"))
 }
 
-/// Migration 480: adds what an authority record says of the uses of its heading and of a
+/// Migration 481: adds what an authority record says of the uses of its heading and of a
 /// person or an organization, and whether the catalog and the OPAC follow and show it
 /// (docs/specs/catalog/authorities.md, items 81 to 89).
 pub(crate) fn add_authority_record_columns(connection: &Connection) -> rusqlite::Result<()> {

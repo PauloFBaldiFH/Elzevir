@@ -36,6 +36,8 @@ use jiff::civil::{Date, date};
 
 #[path = "interlibrary_requests/arrivals.rs"]
 mod arrivals;
+#[path = "interlibrary_requests/batches.rs"]
+mod batches;
 #[path = "interlibrary_requests/costs.rs"]
 mod costs;
 #[path = "interlibrary_requests/labels.rs"]
@@ -273,6 +275,7 @@ impl Library {
             next,
             words: words.to_owned(),
             branch: None,
+            batch: None,
             offset: 0,
         };
         self.store.queue(&query).unwrap()
@@ -533,6 +536,7 @@ fn the_queue_starts_at_the_nearest_day_and_is_found_by_words_number_and_card() {
         next: None,
         words: String::new(),
         branch: Some(library.central),
+        batch: None,
         offset: 0,
     };
     let rows = library.store.queue(&query).unwrap().rows;

@@ -74,6 +74,12 @@ pub struct IllQueuePage<'a> {
     pub tabs: Vec<IllTab>,
     /// The tab shown, as the address says it.
     pub step: String,
+    /// The page and the name of the batch whose requests are shown alone.
+    pub of_batch: Option<(String, String)>,
+    /// Its number, as the address says it; empty for none.
+    pub batch: String,
+    /// Whether there are batches.
+    pub batches: bool,
     /// The words asked for.
     pub asked: String,
     /// The branches, to show one alone.
@@ -355,6 +361,8 @@ pub struct IllRequestPage<'a> {
     /// The library's own names for where it is, and which one it has; none when the library
     /// wrote none, or for who does not handle requests.
     pub names: Vec<(String, bool)>,
+    /// The batches it may be put in; none for who does not handle requests.
+    pub batches: Vec<IllChoice>,
     /// Whether the person handles requests.
     pub handles: bool,
     /// Where what was described is changed, while it may be.
@@ -415,4 +423,113 @@ pub struct IllCost {
     pub charges: Vec<String>,
     /// The form that charges the patron, for who may.
     pub charge: Option<String>,
+}
+
+/// A batch in the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IllBatchRow {
+    /// Its page.
+    pub href: String,
+    /// Its name.
+    pub name: String,
+    /// Its branch.
+    pub branch: String,
+    /// How many of its requests are open.
+    pub open: u64,
+    /// How many ended.
+    pub ended: u64,
+}
+
+/// The batches of requests.
+#[derive(Template)]
+#[template(path = "staff_ill_batches.html")]
+pub struct IllBatchesPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What was just done.
+    pub notice: Option<Notice>,
+    /// Whether the person may make one.
+    pub handles: bool,
+    /// The words asked for.
+    pub asked: String,
+    /// How many there are.
+    pub total: String,
+    /// Those of the page.
+    pub rows: Vec<IllBatchRow>,
+    /// The page before.
+    pub previous: Option<String>,
+    /// The page after.
+    pub next: Option<String>,
+}
+
+/// A batch of requests, or the form of a new one.
+#[derive(Template)]
+#[template(path = "staff_ill_batch.html")]
+pub struct IllBatchPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// What was just done, or why not.
+    pub notices: Vec<Notice>,
+    /// Its name; `None` for a new one.
+    pub title: Option<String>,
+    /// The name of its branch.
+    pub branch: String,
+    /// The note it has.
+    pub kept_note: String,
+    /// The version read.
+    pub row_version: i64,
+    /// How many of its requests wait for each thing, with the way to them.
+    pub tabs: Vec<IllTab>,
+    /// Whether the person handles requests.
+    pub handles: bool,
+    /// The branches of the form.
+    pub branches: Vec<IllChoice>,
+    /// The name in the form.
+    pub name: String,
+    /// The note in the form.
+    pub note: String,
+    /// The most characters of the name.
+    pub most_name: usize,
+    /// The most characters of the note.
+    pub most_note: usize,
+    /// Whether the form holds what was typed and not saved.
+    pub warns: bool,
+}
+
+/// The form of several requests of a batch.
+#[derive(Template)]
+#[template(path = "staff_ill_fill.html")]
+pub struct IllFillPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The address of the page.
+    pub url: String,
+    /// The page of the batch.
+    pub back: String,
+    /// The name of the batch.
+    pub name: String,
+    /// Why it was refused.
+    pub notice: Option<Notice>,
+    /// Whether a partner asks.
+    pub theirs: bool,
+    /// The text of the button, when sending it again confirms something.
+    pub confirms: Option<String>,
+    /// The terms to accept.
+    pub terms: Option<IllTerms>,
+    /// The works, one on each line.
+    pub works: String,
+    /// The rest of what was typed.
+    pub typed: IllTyped,
+    /// The partners that may ask.
+    pub partners: Vec<IllChoice>,
+    /// The most works at once.
+    pub most: usize,
+    /// Whether the form holds what was typed and not saved.
+    pub warns: bool,
 }
