@@ -207,14 +207,14 @@ impl<'de> Deserialize<'de> for OptionName {
 /// the set stays `Copy`. It is kept as places among every name the set choices of the
 /// registry declare, and logged as the names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct OptionSet(u64);
+pub struct OptionSet(u128);
 
 impl OptionSet {
     /// No value.
     pub const EMPTY: Self = Self(0);
 
     /// Every name the set choices of the registry declare, each once, in the registry's
-    /// order. A test keeps them within the 64 places of the set.
+    /// order. A test keeps them within the 128 places of the set.
     fn declared() -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
         for choice in ChoiceKey::ALL {
@@ -234,7 +234,7 @@ impl OptionSet {
         let declared = Self::declared();
         names.into_iter().try_fold(Self::EMPTY, |set, name| {
             let place = declared.iter().position(|value| *value == name)?;
-            let bit = 1_u64.checked_shl(u32::try_from(place).ok()?)?;
+            let bit = 1_u128.checked_shl(u32::try_from(place).ok()?)?;
             Some(Self(set.0 | bit))
         })
     }
@@ -255,7 +255,7 @@ impl OptionSet {
             .filter(|(place, _)| {
                 u32::try_from(*place)
                     .ok()
-                    .and_then(|place| 1_u64.checked_shl(place))
+                    .and_then(|place| 1_u128.checked_shl(place))
                     .is_some_and(|bit| self.0 & bit != 0)
             })
             .map(|(_, name)| name)
@@ -1862,11 +1862,11 @@ mod tests {
         }
     }
 
-    /// Every name of the set choices fits the 32 places of a set, and every Item status
+    /// Every name of the set choices fits the 128 places of a set, and every Item status
     /// the domain knows is a declared name, so a status in force is never dropped.
     #[test]
     fn a_set_keeps_its_names_and_logs_them() {
-        assert!(OptionSet::declared().len() <= 64);
+        assert!(OptionSet::declared().len() <= 128);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
