@@ -336,7 +336,7 @@ impl Fields {
     /// A new subscription of `instance` with what `subscription` says, but for the fields the
     /// library leaves empty (item 23.11).
     ///
-    /// Koha: `subscription-add.js`, `subscription-add.pl` with `op=dup`
+    /// Koha: `serials/subscription-add.pl`, `op=dup`
     fn copy_of(subscription: &Subscription, instance: InstanceId, empty: LeftEmpty) -> Self {
         let mut fields = Self {
             row_version: 0,

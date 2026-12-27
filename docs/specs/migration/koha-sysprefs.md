@@ -935,7 +935,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SerialsDefaultReplyTo` | (empty) | Policy choice: Where vendors answer claims, empty for the library's own (late-issues.md, item 18). |
 | `SerialsSearchResultsLimit` | (empty) | Interface: The list of subscriptions is paged, with its total, so no search is cut short and there is no limit to set (subscriptions.md). |
 | `StaffSerialIssueDisplayCount` | `3` | Policy choice: How many latest issues the staff record shows (history-and-alerts.md, item 5). |
-| `SubscriptionDuplicateDroppedInput` | (empty) | Planned choice (`W3-21`): A subscription cannot be duplicated yet. The work on several subscriptions at once brings the copy, and which fields it leaves empty is decided with it. |
+| `SubscriptionDuplicateDroppedInput` | (empty) | Policy choice: `technical.serials.copy_leaves_empty` of data/elzevir/policy-choices.json, in the group "Serials" (docs/specs/serials/subscriptions.md, item 23.11). |
 | `SubscriptionHistory` | `simplified` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |
 | `makePreviousSerialAvailable` | `0` | Policy choice: Whether receiving an issue makes the issue before it loanable (receiving.md, item 23). |
 | `opacSerialDefaultTab` | `subscriptions` | Fixed behavior: The OPAC issues page shows the summary and the full view by year together, and the OPAC record shows its sections one under the other, with no tabs (docs/specs/serials/history-and-alerts.md, item 12). |

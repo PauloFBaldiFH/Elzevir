@@ -6560,6 +6560,52 @@ const CLAIMS_REPLY_TO: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.serials.copy_leaves_empty`.
+const COPY_LEAVES_EMPTY: ChoiceInfo = ChoiceInfo {
+    key: "technical.serials.copy_leaves_empty",
+    domain: ChoiceDomain::Technical,
+    column: "copy_leaves_empty",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "instance",
+            "branch",
+            "sublocation",
+            "collection",
+            "item_policy",
+            "previous_policy",
+            "vendor",
+            "call_number",
+            "note",
+            "staff_note",
+            "staff_issue_count",
+            "opac_issue_count",
+            "offers_alerts",
+            "frequency",
+            "pattern",
+            "counters",
+            "language",
+            "first_issue",
+            "start",
+            "length",
+            "end",
+            "grace_days",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SubscriptionDuplicateDroppedInput"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-serials",
+    question: "choice-copy-leaves-empty",
+    search_words: "choice-copy-leaves-empty-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.serials.opac_issue_count`.
 const OPAC_ISSUE_COUNT: ChoiceInfo = ChoiceInfo {
     key: "technical.serials.opac_issue_count",
@@ -7241,6 +7287,8 @@ pub enum ChoiceKey {
     ClaimsFrom,
     /// `technical.serials.claims_reply_to`.
     ClaimsReplyTo,
+    /// `technical.serials.copy_leaves_empty`.
+    CopyLeavesEmpty,
     /// `technical.serials.opac_issue_count`.
     OpacIssueCount,
     /// `technical.serials.previous_issue_loanable`.
@@ -7257,7 +7305,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 282] = [
+    pub const ALL: [Self; 283] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -7534,6 +7582,7 @@ impl ChoiceKey {
         Self::CarryNotes,
         Self::ClaimsFrom,
         Self::ClaimsReplyTo,
+        Self::CopyLeavesEmpty,
         Self::OpacIssueCount,
         Self::PreviousIssueLoanable,
         Self::RenewalAddsSuggestion,
@@ -7825,6 +7874,7 @@ impl ChoiceKey {
             Self::CarryNotes => &CARRY_NOTES,
             Self::ClaimsFrom => &CLAIMS_FROM,
             Self::ClaimsReplyTo => &CLAIMS_REPLY_TO,
+            Self::CopyLeavesEmpty => &COPY_LEAVES_EMPTY,
             Self::OpacIssueCount => &OPAC_ISSUE_COUNT,
             Self::PreviousIssueLoanable => &PREVIOUS_ISSUE_LOANABLE,
             Self::RenewalAddsSuggestion => &RENEWAL_ADDS_SUGGESTION,
