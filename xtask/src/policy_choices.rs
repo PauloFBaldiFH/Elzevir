@@ -246,6 +246,7 @@ fn free_text(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, 
         "networks" => "Networks",
         "organization_code" => "OrganizationCode",
         "email" => "Email",
+        "paragraph" => "Paragraph",
         other => {
             return Err(format!(
                 "{JSON}: {at}: format {other:?} is not supported yet; add it to TextFormat first"
@@ -256,7 +257,9 @@ fn free_text(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, 
         .get("koha_default")
         .and_then(Value::as_str)
         .ok_or_else(|| format!("{JSON}: {at}: a text needs Koha's text as `koha_default`"))?;
-    if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
+    if let Some(each) = value.get("koha_defaults") {
+        each_default(value, each, at, koha_defaults)?;
+    } else if let Some(other) = koha_defaults.iter().find(|found| **found != default) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
         ));
@@ -331,8 +334,8 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
     ))
 }
 
-/// `koha_defaults`, for a choice that answers with a name of its own what Koha asks in more
-/// than one preference: the text Koha installs in each of them, checked against Koha. The
+/// `koha_defaults`, for a choice that answers in words of its own what Koha asks in one
+/// preference or more: the text Koha installs in each of them, checked against Koha. The
 /// reader of the switch proves that together they give the `koha_default`.
 fn each_default(
     value: &Value,
@@ -344,9 +347,9 @@ fn each_default(
     let named = each.as_object().ok_or_else(|| {
         format!("{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`")
     })?;
-    if origin.len() < 2 || named.len() != origin.len() {
+    if named.len() != origin.len() {
         return Err(format!(
-            "{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`, of which there are several"
+            "{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`, and of nothing else"
         ));
     }
     for (name, koha) in origin.iter().zip(koha_defaults) {

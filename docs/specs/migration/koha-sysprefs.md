@@ -43,7 +43,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
+| `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Policy choice: The library's own text above the titles of the printed order (orders.md, item 9). It comes only when Koha's layout was the one that prints it. |
 | `AcqCreateItem` | `ordering` | Policy choice: When the Items of a basket that names no moment are created (orders.md, item 3). |
 | `AcqEnableFiles` | `0` | Interface: Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
@@ -66,7 +66,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcFieldsToOrder` | (empty) | **`[acquisitions.marc_order]`**. See docs/specs/acquisitions/orders.md, item 15. sort1 and sort2 are not kept. |
 | `MarcItemFieldsToOrder` | (empty) | **`[acquisitions.marc_order.items]`**. See docs/specs/acquisitions/orders.md, item 15. Notes, not-for-loan status, URI, replacement price, coded location qualifier and enumeration are not kept. |
 | `MarcOrderingAutomation` | `0` | Planned choice (`W7-08`): A file of orders fetched by itself enters by the same collection as the vendor's messages and by the order file import that exists (orders.md). |
-| `OrderPdfFormat` | `pdfformat::layout3pages` | Planned choice (`W4-18`): Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group "Printing and identification". |
+| `OrderPdfFormat` | `pdfformat::layout3pages` | Policy choice: Which columns the printed order has (orders.md, item 9). Koha's five layouts all have the tax ones; Elzevir prints in the language of the library, on as many pages as it needs. |
 | `OrderPriceRounding` | (empty) | Policy choice: How unit prices are rounded (budgets.md, item 19). |
 | `PurgeSuggestionsOlderThan` | (empty) | **`[suggestions] keep_days`**, not filled by the import. Same rule: accepted or rejected suggestions older than this many days are removed (suggestions.md, item 28). |
 | `TaxRates` | `0` | Interface: Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain. |

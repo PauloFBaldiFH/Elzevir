@@ -259,6 +259,8 @@
     "technical.acquisitions.orders_from": "",
     "technical.acquisitions.orders_reply_to": "",
     "technical.acquisitions.price_rounding": "exact",
+    "technical.printing.order_columns": "with_taxes",
+    "technical.printing.order_text": "",
     "technical.serials.carry_notes": true,
     "technical.serials.claims_from": "",
     "technical.serials.claims_reply_to": "",

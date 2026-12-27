@@ -5907,6 +5907,52 @@ const PRICE_ROUNDING: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `technical.printing.order_columns`.
+const ORDER_COLUMNS: ChoiceInfo = ChoiceInfo {
+    key: "technical.printing.order_columns",
+    domain: ChoiceDomain::Technical,
+    column: "order_columns",
+    value: ChoiceType::Options {
+        values: &["plain", "with_taxes"],
+        koha_default: "with_taxes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OrderPdfFormat"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printing",
+    question: "choice-order-columns",
+    search_words: "choice-order-columns-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `technical.printing.order_text`.
+const ORDER_TEXT: ChoiceInfo = ChoiceInfo {
+    key: "technical.printing.order_text",
+    domain: ChoiceDomain::Technical,
+    column: "order_text",
+    value: ChoiceType::Text {
+        format: TextFormat::Paragraph,
+        koha_default: "",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["1PageOrderPDFText"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printing",
+    question: "choice-order-text",
+    search_words: "choice-order-text-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
 /// `technical.serials.carry_notes`.
 const CARRY_NOTES: ChoiceInfo = ChoiceInfo {
     key: "technical.serials.carry_notes",
@@ -6598,6 +6644,10 @@ pub enum ChoiceKey {
     OrdersReplyTo,
     /// `technical.acquisitions.price_rounding`.
     PriceRounding,
+    /// `technical.printing.order_columns`.
+    OrderColumns,
+    /// `technical.printing.order_text`.
+    OrderText,
     /// `technical.serials.carry_notes`.
     CarryNotes,
     /// `technical.serials.claims_from`.
@@ -6620,7 +6670,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 257] = [
+    pub const ALL: [Self; 259] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -6869,6 +6919,8 @@ impl ChoiceKey {
         Self::OrdersFrom,
         Self::OrdersReplyTo,
         Self::PriceRounding,
+        Self::OrderColumns,
+        Self::OrderText,
         Self::CarryNotes,
         Self::ClaimsFrom,
         Self::ClaimsReplyTo,
@@ -7135,6 +7187,8 @@ impl ChoiceKey {
             Self::OrdersFrom => &ORDERS_FROM,
             Self::OrdersReplyTo => &ORDERS_REPLY_TO,
             Self::PriceRounding => &PRICE_ROUNDING,
+            Self::OrderColumns => &ORDER_COLUMNS,
+            Self::OrderText => &ORDER_TEXT,
             Self::CarryNotes => &CARRY_NOTES,
             Self::ClaimsFrom => &CLAIMS_FROM,
             Self::ClaimsReplyTo => &CLAIMS_REPLY_TO,

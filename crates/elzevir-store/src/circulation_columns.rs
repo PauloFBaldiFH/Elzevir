@@ -2127,6 +2127,25 @@ const SERIAL_COLUMNS: [(&str, &str); 9] = [
     ),
 ];
 
+/// The columns of the choices about the printed order (policy-choices.md, item 132).
+const PRINTING_COLUMNS: [(&str, &str); 2] = [
+    (
+        "order_columns",
+        "ALTER TABLE technical_settings
+           ADD COLUMN order_columns TEXT CHECK (order_columns IN ('plain', 'with_taxes'))",
+    ),
+    (
+        "order_text",
+        "ALTER TABLE technical_settings
+           ADD COLUMN order_text TEXT CHECK (length(order_text) <= 2000)",
+    ),
+];
+
+/// Migration 461: adds the columns of the choices about the printed order that are missing.
+pub(crate) fn add_printing_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "technical_settings", &PRINTING_COLUMNS)
+}
+
 /// Migration 458: adds the columns of the choices about serials that are missing.
 pub(crate) fn add_serial_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(connection, "technical_settings", &SERIAL_COLUMNS)

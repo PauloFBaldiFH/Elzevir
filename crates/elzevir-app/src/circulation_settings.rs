@@ -57,7 +57,7 @@ use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
-use elzevir_domain::technical_policy::{TechnicalPolicy, TechnicalRow};
+use elzevir_domain::technical_policy::{OrderColumns, TechnicalPolicy, TechnicalRow};
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use elzevir_domain::work_network::WorkNetwork;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -114,7 +114,19 @@ pub fn text_value(format: TextFormat, text: &str) -> Option<String> {
             OrganizationCode::read(text).map(|code| code.as_str().to_owned())
         }
         TextFormat::Email => mail_address(text),
+        TextFormat::Paragraph => paragraph(text),
     }
+}
+
+/// Most characters of a paragraph the library writes.
+const MAX_PARAGRAPH: usize = 2_000;
+
+/// A text in one or more lines as it is kept: line ends as one character and nothing around
+/// it; `None` past [`MAX_PARAGRAPH`] or with another control character.
+fn paragraph(text: &str) -> Option<String> {
+    let kept = text.replace("\r\n", "\n").trim().to_owned();
+    let read = |c: char| c == '\n' || !c.is_control();
+    (kept.chars().count() <= MAX_PARAGRAPH && kept.chars().all(read)).then_some(kept)
 }
 
 /// One e-mail address as it is kept, alone or after a name, as in
@@ -1061,6 +1073,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::OrdersFrom => written(policies.technical.orders_from()),
         ChoiceKey::OrdersReplyTo => written(policies.technical.orders_reply_to()),
+        ChoiceKey::OrderColumns => named_by(policies.technical.order_columns(), OrderColumns::name),
+        ChoiceKey::OrderText => written(policies.technical.order_text()),
         ChoiceKey::CarryNotes => boolean(policies.technical.carry_notes()),
         ChoiceKey::PreviousIssueLoanable => boolean(policies.technical.previous_issue_loanable()),
         ChoiceKey::RenewalAddsSuggestion => boolean(policies.technical.renewal_adds_suggestion()),
@@ -1821,7 +1835,7 @@ mod tests {
                     match format {
                         TextFormat::Networks => "10.1.0.0/16",
                         TextFormat::Email => "biblioteca@example.org",
-                        TextFormat::OrganizationCode => "BR-FiC",
+                        TextFormat::OrganizationCode | TextFormat::Paragraph => "BR-FiC",
                     }
                     .to_owned(),
                 ),
@@ -1937,6 +1951,19 @@ mod tests {
         ] {
             assert_eq!(read(wrong), None, "{wrong}");
         }
+    }
+
+    #[test]
+    fn a_paragraph_keeps_its_lines_and_nothing_around_them() {
+        let read = |text: &str| text_value(TextFormat::Paragraph, text);
+        assert_eq!(read(" One.\r\nTwo.\n").as_deref(), Some("One.\nTwo."));
+        assert_eq!(read("").as_deref(), Some(""));
+        assert_eq!(
+            read(&"a".repeat(MAX_PARAGRAPH)).map(|t| t.len()),
+            Some(2_000)
+        );
+        assert_eq!(read(&"a".repeat(MAX_PARAGRAPH + 1)), None);
+        assert_eq!(read("a\u{7}b"), None);
     }
 
     #[test]

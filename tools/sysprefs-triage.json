@@ -2,9 +2,8 @@
   "_comment": "Destination of each Koha 26.05.06 preference in Elzevir (task 0.11, reviewed by item T-E10). cargo xtask check-sysprefs ensures every preference has a destination and that its fields fit it; cargo xtask sysprefs-rate counts them. Destinations: config, escolha, planejada, regra, fixo, interface, plataforma, fora-v1, revisar. \"nota\" says why, for this preference. \"campo\" is the elzevir.toml field filled by import-koha-prefs; \"chave\" is a field that exists and that it does not fill. \"item\" is the roadmap card that creates a planned choice. \"retomada\" is what makes a deferred module resume. \"segredo\" marks passwords and keys, which are not copied. See docs/architecture/06-sysprefs-triage.md.",
   "preferencias": {
     "1PageOrderPDFText": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group \"Printing and identification\"."
+      "destino": "escolha",
+      "nota": "The library's own text above the titles of the printed order (orders.md, item 9). It comes only when Koha's layout was the one that prints it."
     },
     "AccessControlAllowOrigin": {
       "destino": "planejada",
@@ -2619,9 +2618,8 @@
       "nota": "The words of the link, on the page Appearance (full-text.md, item 6). The switch brings them with the address (item 11)."
     },
     "OrderPdfFormat": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Elzevir prints one layout, in the language of the library (orders.md, item 9), where Koha offers five, in fixed languages. Which columns the order shows, the tax ones above all, varies between institutions, so it becomes a choice of the group \"Printing and identification\"."
+      "destino": "escolha",
+      "nota": "Which columns the printed order has (orders.md, item 9). Koha's five layouts all have the tax ones; Elzevir prints in the language of the library, on as many pages as it needs."
     },
     "OrderPriceRounding": {
       "destino": "escolha",

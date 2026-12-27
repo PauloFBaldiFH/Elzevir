@@ -1627,6 +1627,20 @@
     and `opac.portal.own_branch_first` (Koha: `SearchMyLibraryFirst`, no) to
     the same table, empty at first, as in item 128. Their effect is in items
     7 and 9 of that document.
+132. **The group "Printing and identification", of the domain `technical`** (evolution
+    roadmap item `W4-18`, group 6). Migration 461 adds two columns to
+    `technical_settings`. `technical.printing.order_columns` (Koha:
+    `OrderPdfFormat`) is `with_taxes`, what each of Koha's five layouts prints, or
+    `plain`; the language and the number of pages of Koha's layouts are not
+    choices, because the order prints in the library's language and on as many
+    pages as it needs. `technical.printing.order_text` (Koha:
+    `1PageOrderPDFText`) is a text of the format `paragraph`: up to 2,000
+    characters in one or more lines, typed in a larger field. Koha prints it only
+    in its one-page layout, and installs one in English, so the switch brings it
+    only from a library that used that layout. Neither has a key in the file. The
+    templates of `[printing]` and the librarian of the catalog card stay in the
+    file, since they name files of the server. Their effect is in
+    [orders](../acquisitions/orders.md), item 9.
 
 ## 2. Koha origins
 

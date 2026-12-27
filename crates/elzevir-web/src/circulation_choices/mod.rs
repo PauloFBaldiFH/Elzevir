@@ -551,6 +551,8 @@ fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PriceRounding => rows.technical.price_rounding.is_some(),
         ChoiceKey::OrdersFrom => rows.technical.orders_from.is_some(),
         ChoiceKey::OrdersReplyTo => rows.technical.orders_reply_to.is_some(),
+        ChoiceKey::OrderColumns => rows.technical.order_columns.is_some(),
+        ChoiceKey::OrderText => rows.technical.order_text.is_some(),
         ChoiceKey::CarryNotes => rows.technical.carry_notes.is_some(),
         ChoiceKey::PreviousIssueLoanable => rows.technical.previous_issue_loanable.is_some(),
         ChoiceKey::RenewalAddsSuggestion => rows.technical.renewal_adds_suggestion.is_some(),
@@ -840,6 +842,7 @@ const fn text_field(format: TextFormat) -> (&'static str, &'static str) {
         TextFormat::Networks => ("choice-networks", "choice-networks-hint"),
         TextFormat::Email => ("choice-address", "choice-address-hint"),
         TextFormat::OrganizationCode => ("choice-code", "choice-code-hint"),
+        TextFormat::Paragraph => ("choice-paragraph", "choice-paragraph-hint"),
     }
 }
 
@@ -871,6 +874,10 @@ fn choice_shown(t: &I18n, names: &Names, shown: &Shown, choice: ChoiceKey) -> Ch
             ChoiceType::Options { .. } => "list",
             ChoiceType::WholeNumber { .. } => "number",
             ChoiceType::OptionSet { .. } => "set",
+            ChoiceType::Text {
+                format: TextFormat::Paragraph,
+                ..
+            } => "paragraph",
             ChoiceType::Text { .. } => "text",
         },
         reads: match info.value {
@@ -1357,6 +1364,10 @@ pub(crate) async fn save(
                         format: TextFormat::Email,
                         ..
                     } => "choices-error-email",
+                    ChoiceType::Text {
+                        format: TextFormat::Paragraph,
+                        ..
+                    } => "choices-error-paragraph",
                     _ => "choices-error-networks",
                 },
                 Unasked::Amount(_) | Unasked::Malformed => "choices-error-amount",

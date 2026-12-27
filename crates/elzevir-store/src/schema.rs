@@ -1756,6 +1756,9 @@ const MIGRATIONS: &[&str] = &[
     // 460: where a search looks; the columns are added by
     // `circulation_columns::add_search_place_columns`.
     "",
+    // 461: the choices about the printed order (policy-choices.md, item 132), columns added by
+    // `circulation_columns::add_printing_choice_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -2175,6 +2178,9 @@ const SERIAL_CHOICES_VERSION: i64 = 458;
 
 /// The migration of the notices of a request between libraries (W6-03).
 const REQUEST_NOTICES_VERSION: i64 = 459;
+
+/// The migration that adds the choices about the printed order.
+const PRINTING_CHOICES_VERSION: i64 = 461;
 
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
@@ -2741,6 +2747,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     }
     if version == REQUEST_NOTICES_VERSION {
         crate::circulation_columns::add_request_notice_columns(connection)?;
+    }
+    if version == PRINTING_CHOICES_VERSION {
+        crate::circulation_columns::add_printing_choice_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }

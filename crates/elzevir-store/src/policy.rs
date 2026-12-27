@@ -59,7 +59,7 @@ use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suggestion::{FieldUse, SuggestionMail};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::symbology::CardCode;
-use elzevir_domain::technical_policy::TechnicalRow;
+use elzevir_domain::technical_policy::{OrderColumns, TechnicalRow};
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 use std::borrow::Cow;
@@ -234,7 +234,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     orders_from, orders_reply_to,
                     carry_notes, previous_issue_loanable, renewal_adds_suggestion, routing_lists,
                     routing_adds_holds, staff_issue_count, opac_issue_count,
-                    claims_from, claims_reply_to
+                    claims_from, claims_reply_to,
+                    order_columns, order_text
                FROM technical_settings WHERE id = 1",
             [],
             |row| {
@@ -254,6 +255,8 @@ pub(crate) fn technical_row(connection: &Connection) -> rusqlite::Result<Technic
                     opac_issue_count: row.get::<_, Option<u32>>(12)?.and_then(IssueCount::typed),
                     claims_from: row.get(13)?,
                     claims_reply_to: row.get(14)?,
+                    order_columns: named(row, 15, OrderColumns::from_name)?,
+                    order_text: row.get(16)?,
                 })
             },
         )

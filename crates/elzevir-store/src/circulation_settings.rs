@@ -180,6 +180,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PriceRounding => "price_rounding",
         ChoiceKey::OrdersFrom => "orders_from",
         ChoiceKey::OrdersReplyTo => "orders_reply_to",
+        ChoiceKey::OrderColumns => "order_columns",
+        ChoiceKey::OrderText => "order_text",
         ChoiceKey::CarryNotes => "carry_notes",
         ChoiceKey::PreviousIssueLoanable => "previous_issue_loanable",
         ChoiceKey::RenewalAddsSuggestion => "renewal_adds_suggestion",

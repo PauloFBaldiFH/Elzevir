@@ -309,6 +309,12 @@ pub struct GroupOrderLine {
     pub price: String,
     /// The line's total, tax included.
     pub total: String,
+    /// The vendor's discount, in percent.
+    pub discount: String,
+    /// The tax rate, in percent.
+    pub tax_rate: String,
+    /// The line's total without tax.
+    pub untaxed: String,
 }
 
 /// One basket of a group's order.
@@ -320,6 +326,8 @@ pub struct GroupOrderBasket {
     pub lines: Vec<GroupOrderLine>,
     /// The basket's total, tax included.
     pub total: String,
+    /// The basket's total without tax.
+    pub untaxed: String,
 }
 
 /// The words a basket group's order prints around the data, in the interface's
@@ -346,6 +354,12 @@ pub struct GroupOrderTexts {
     pub total: String,
     /// Before the whole order's total.
     pub grand_total: String,
+    /// The column of discounts.
+    pub discount: String,
+    /// The column of tax rates.
+    pub tax_rate: String,
+    /// The column of totals without tax.
+    pub untaxed: String,
 }
 
 /// A closed basket group's order, every value already written out (orders.md, item 9;
@@ -364,6 +378,10 @@ pub struct GroupOrder {
     pub delivery: Option<String>,
     /// The delivery comment, when there is one.
     pub comment: Option<String>,
+    /// The library's own text above the baskets, when it wrote one.
+    pub notice: Option<String>,
+    /// Whether the discount, the tax rate and the totals without tax are printed.
+    pub taxes: bool,
     /// The baskets, in the group's order.
     pub baskets: Vec<GroupOrderBasket>,
     /// The whole order's total, tax included.

@@ -10,6 +10,36 @@ use crate::acquisitions::totals::{FundValues, PriceRounding};
 use crate::policy::{Resolved, Source, koha_boolean, saved_or_file};
 use crate::serial::history::IssueCount;
 
+/// Which columns the printed order of a basket group has
+/// (docs/specs/acquisitions/orders.md, item 9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrderColumns {
+    /// The title, the ISBN, the copies, the price and the total.
+    Plain,
+    /// Those, with the discount, the tax rate and the total without tax, as every layout of
+    /// Koha's has.
+    WithTaxes,
+}
+
+impl OrderColumns {
+    /// The name it is kept with.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Plain => "plain",
+            Self::WithTaxes => "with_taxes",
+        }
+    }
+
+    /// The one kept as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Plain, Self::WithTaxes]
+            .into_iter()
+            .find(|columns| columns.name() == name)
+    }
+}
+
 /// The institution row of the domain, `technical_settings`: a column per choice, `None` where
 /// the library saved nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +73,10 @@ pub struct TechnicalRow {
     pub claims_from: Option<String>,
     /// `technical.serials.claims_reply_to` (Koha: `SerialsDefaultReplyTo`).
     pub claims_reply_to: Option<String>,
+    /// `technical.printing.order_columns` (Koha: `OrderPdfFormat`).
+    pub order_columns: Option<OrderColumns>,
+    /// `technical.printing.order_text` (Koha: `1PageOrderPDFText`).
+    pub order_text: Option<String>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -64,6 +98,8 @@ impl TechnicalRow {
         opac_issue_count: None,
         claims_from: None,
         claims_reply_to: None,
+        order_columns: None,
+        order_text: None,
         row_version: 0,
     };
 
@@ -149,6 +185,8 @@ pub struct TechnicalPolicy {
     opac_issue_count: Resolved<IssueCount>,
     claims_from: Resolved<String>,
     claims_reply_to: Resolved<String>,
+    order_columns: Resolved<OrderColumns>,
+    order_text: Resolved<String>,
 }
 
 impl TechnicalPolicy {
@@ -236,6 +274,20 @@ impl TechnicalPolicy {
                 file.claims_reply_to.as_ref(),
                 "[serials] claims_reply_to",
             ),
+            order_columns: row.saved(row.order_columns).unwrap_or(Resolved {
+                value: OrderColumns::WithTaxes,
+                source: Source::KohaDefault,
+            }),
+            order_text: match &row.order_text {
+                Some(saved) => Resolved {
+                    value: saved.clone(),
+                    source: row.source(),
+                },
+                None => Resolved {
+                    value: String::new(),
+                    source: Source::KohaDefault,
+                },
+            },
         }
     }
 
@@ -349,6 +401,20 @@ impl TechnicalPolicy {
     #[must_use]
     pub const fn claims_reply_to(&self) -> &Resolved<String> {
         &self.claims_reply_to
+    }
+
+    /// Which columns the printed order of a basket group has (Koha: `OrderPdfFormat`;
+    /// docs/specs/acquisitions/orders.md, item 9).
+    #[must_use]
+    pub const fn order_columns(&self) -> Resolved<OrderColumns> {
+        self.order_columns
+    }
+
+    /// The library's own text above the tables of the printed order, empty for none (Koha:
+    /// `1PageOrderPDFText`).
+    #[must_use]
+    pub const fn order_text(&self) -> &Resolved<String> {
+        &self.order_text
     }
 }
 

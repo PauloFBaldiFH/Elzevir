@@ -2,8 +2,9 @@
 // place of Koha's `printbasketgrouppdf`.
 //
 // `order` has `title`, `day`, `vendor`, `billing`, `delivery`, `comment`, `baskets` (each
-// with `name`, `lines` and `total`; each line with `title`, `isbn`, `quantity`, `price`
-// and `total`), `total` and `texts`, the words around the data in the interface's
+// with `name`, `lines`, `total` and `untaxed`; each line with `title`, `isbn`, `quantity`,
+// `price`, `total`, `discount`, `tax_rate` and `untaxed`), `notice`, the library's own text
+// or `none`, `taxes`, whether the last three columns are printed, `total` and `texts`, the words around the data in the interface's
 // language. `billing`, `delivery` and `comment` may be `none`; every amount is already
 // written out.
 
@@ -27,20 +28,36 @@
   ..if data.comment != none { (strong(texts.comment), data.comment) },
 )
 
+#if data.notice != none {
+  v(4mm)
+  data.notice.split("\n").join(linebreak())
+}
+
+#let taxed = data.taxes
+
 #for basket in data.baskets {
   v(5mm)
   text(size: 12pt, weight: "bold", basket.name)
   table(
-    columns: (1fr, auto, auto, auto, auto),
+    columns: (1fr, ..range(if taxed { 7 } else { 4 }).map(_ => auto)),
     stroke: (x: none, y: 0.4pt),
     inset: (x: 1.5mm, y: 1.5mm),
-    align: (left, left, right, right, right),
+    align: (column, _) => if column < 2 { left } else { right },
     table.header(
       strong(texts.title), strong(texts.isbn), strong(texts.quantity), strong(texts.price),
+      ..if taxed { (strong(texts.discount), strong(texts.tax_rate), strong(texts.untaxed)) },
       strong(texts.total),
     ),
-    ..basket.lines.map(line => (line.title, line.isbn, line.quantity, line.price, line.total)).flatten(),
-    table.footer(table.cell(colspan: 4, align: right, strong(texts.total)), strong(basket.total)),
+    ..basket.lines.map(line => (
+      line.title, line.isbn, line.quantity, line.price,
+      ..if taxed { (line.discount, line.tax_rate, line.untaxed) },
+      line.total,
+    )).flatten(),
+    table.footer(
+      table.cell(colspan: if taxed { 6 } else { 4 }, align: right, strong(texts.total)),
+      ..if taxed { (strong(basket.untaxed),) },
+      strong(basket.total),
+    ),
   )
 }
 

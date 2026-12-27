@@ -1,3 +1,6 @@
+-- Undo migration 461 (the choices about the printed order).
+ALTER TABLE technical_settings DROP COLUMN order_text;
+ALTER TABLE technical_settings DROP COLUMN order_columns;
 -- Undo migration 460 (where a search looks).
 ALTER TABLE opac_account_settings DROP COLUMN own_branch_first;
 ALTER TABLE opac_account_settings DROP COLUMN place_looks_at;
