@@ -21,7 +21,7 @@ its last migration only, so after a change in a migration an old folder gives an
 
 ## Where it is used
 
-- **Pull requests:** the three test parts of `ci.yml`, each with a new folder.
+- **Pull requests:** the test parts of `ci.yml`, each with a new folder.
 - **After the merge:** `main.yml` runs the same tests on Linux ARM64 and on Windows without
   it, so there each test still creates its database by the migrations.
 - **Never in the program:** the code is compiled only for tests or with the feature, which
