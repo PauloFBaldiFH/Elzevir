@@ -636,10 +636,8 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
     // The patron keeps no reading history, so the ended loan forgets who borrowed.
-    assert_eq!(
-        library.read::<i64>("SELECT count(*) FROM returned_loans WHERE patron_id IS NULL"),
-        1
-    );
+    let forgotten = "SELECT count(*) FROM returned_loans WHERE patron_id IS NULL";
+    assert_eq!(library.read::<i64>(forgotten), 1);
     let arrived = library
         .give_back("0001", library.central, "2026-11-21T10:00:00-03:00")
         .unwrap();

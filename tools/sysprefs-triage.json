@@ -281,9 +281,8 @@
       "nota": "The cover is found by the ISBN at one address, the same for every country (covers.md, item 26), and no other data of the store is used."
     },
     "AnonSuggestions": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "Only who signed in may suggest (suggestions.md, item 5). Hearing people who are not patrons yet becomes a choice of the group \"Acquisitions and suggestions\"."
+      "destino": "escolha",
+      "nota": "People without an account suggest too, up to a number a day (suggestions.md, item 5a). The switch turns it on only where Koha had an anonymous patron, without which Koha heard nobody."
     },
     "AnonymizeLastBorrower": {
       "destino": "escolha",
@@ -2597,9 +2596,8 @@
       "nota": "The home page shows only the first name of who signed in (patron-account.md, item 11). Loans, holds and debts stay one step away, so that they are not on the screen of a shared computer before the person asks for them."
     },
     "OPACViewOthersSuggestions": {
-      "destino": "planejada",
-      "item": "W4-18",
-      "nota": "A reader sees only their own suggestions (suggestions.md, item 6). Showing the titles others asked for, never by whom, becomes a choice of the group \"Acquisitions and suggestions\"."
+      "destino": "escolha",
+      "nota": "A page of the OPAC with the titles asked for, never by whom (suggestions.md, item 6a)."
     },
     "OPACVirtualCard": {
       "destino": "escolha",

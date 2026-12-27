@@ -23,7 +23,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::purchase_suggestions::{
     NewSuggestion, PurchaseSuggestions, ReasonChange, ReasonList, SuggestionFields, SuggestionId,
-    SuggestionRefusal,
+    SuggestionRefusal, TITLES_ASKED_PER_PAGE, VISITOR_SUGGESTIONS_PER_DAY,
 };
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
@@ -305,6 +305,52 @@ fn staff_suggest_without_limits_and_for_the_library_itself() {
         )
         .unwrap();
     assert_eq!(created_by, library.staff.0);
+}
+
+/// Item 5a: everybody without an account shares one count a day; staff and patrons are not
+/// in it.
+#[test]
+fn visitors_together_reach_the_limit_of_the_day() {
+    let library = Library::open();
+    let suggest = |title: &str, today: Date| {
+        let new = NewSuggestion {
+            patron: None,
+            fields: titled(title),
+            instance: None,
+            today,
+            limits: Some(SuggestionLimits::default()),
+            cost: SuggestionCost::default(),
+        };
+        library.store.create(None, new).unwrap()
+    };
+    let day = date(2026, 12, 6);
+    let first = suggest("Pedido 0", day).unwrap();
+    assert_eq!(
+        suggest("Pedido 0", day),
+        Err(SuggestionRefusal::Identical(first))
+    );
+    for number in 1..VISITOR_SUGGESTIONS_PER_DAY {
+        suggest(&format!("Pedido {number}"), day).unwrap();
+    }
+    let limit = VISITOR_SUGGESTIONS_PER_DAY;
+    assert_eq!(
+        suggest("Mais um", day),
+        Err(SuggestionRefusal::VisitorsReachedLimit { limit })
+    );
+    library
+        .suggest(titled("Da Ana"), day, SuggestionLimits::default())
+        .unwrap();
+    suggest("Mais um", date(2026, 12, 7)).unwrap();
+
+    // The list of everyone's, newest first, in pages (item 6a).
+    let (total, rows) = library.store.all(1).unwrap();
+    assert_eq!(total, u64::from(limit) + 2);
+    assert_eq!(rows.len(), TITLES_ASKED_PER_PAGE as usize);
+    let titles: Vec<&str> = rows.iter().map(|row| row.fields.title.as_str()).collect();
+    assert_eq!(titles.get(..2), Some(&["Mais um", "Da Ana"][..]));
+    let (_, rest) = library.store.all(2).unwrap();
+    assert_eq!(rest.len() as u64, total - u64::from(TITLES_ASKED_PER_PAGE));
+    assert!(library.store.all(3).unwrap().1.is_empty());
 }
 
 #[test]

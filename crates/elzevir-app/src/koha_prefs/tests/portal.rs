@@ -268,3 +268,22 @@ fn the_status_of_an_item_not_found_comes_only_from_a_list_that_says_nothing_else
         assert_eq!(lost_status_named(text), status, "{text}");
     }
 }
+
+/// docs/specs/acquisitions/suggestions.md, item 5a.
+#[test]
+fn koha_hears_visitors_only_with_a_patron_to_stand_for_them() {
+    let heard = |patron: Option<&str>| {
+        let mut written = vec![("AnonSuggestions", "1")];
+        written.extend(patron.map(|number| ("AnonymousPatron", number)));
+        let config = prefs_config(&preferences(&written));
+        let saved = (
+            Choice(ChoiceKey::VisitorSuggestions),
+            ChoiceValue::Boolean(true),
+        );
+        config.report.policy_choices.contains(&saved)
+    };
+    assert!(heard(Some("51")));
+    for nobody in [None, Some(""), Some("0")] {
+        assert!(!heard(nobody), "{nobody:?}");
+    }
+}

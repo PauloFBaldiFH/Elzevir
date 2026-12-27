@@ -1702,6 +1702,17 @@ choice-opac-renewals = Os leitores renovam os empréstimos pelo OPAC?
 choice-opac-renewals-search = opac, portal, conta, renovar, renovação, empréstimo, pela internet, balcão, OpacRenewalAllowed
 choice-opac-holds = Os leitores fazem reservas pelo OPAC?
 choice-opac-holds-search = opac, portal, conta, reserva, reservar, fila, pela internet, balcão, OPACHoldRequests
+choice-others-suggestions = O OPAC mostra os títulos que as pessoas pediram para a biblioteca comprar, sem dizer quem pediu?
+choice-others-suggestions-search = opac, portal, sugestão, compra, aquisição, título, outros, lista, OPACViewOthersSuggestions
+choice-visitor-suggestions = Quem não tem conta pode sugerir uma compra?
+choice-visitor-suggestions-search = opac, portal, sugestão, compra, aquisição, visitante, anônimo, sem conta, AnonSuggestions, AnonymousPatron
+choice-group-purchase-suggestions = Sugestões de compra
+choice-preview-suggested-titles = { $titles ->
+    [0] Nenhum título foi pedido ainda.
+    [one] O OPAC mostraria o { $titles } título pedido até agora, com o dia e a situação.
+   *[other] O OPAC mostraria os { $titles } títulos pedidos até agora, com o dia e a situação.
+}
+choice-missing-suggestions = Está ligado, mas esta biblioteca não recebe sugestões de compra: quem cuida do servidor as liga em [suggestions], no arquivo do servidor.
 
 # O simulador de empréstimo (docs/specs/circulation/loan-simulator.md).
 simulator-title = Simular um empréstimo
@@ -16657,6 +16668,22 @@ suggestion-error-missing = Preencha o campo “{ $field }”.
 suggestion-error-period = Você atingiu o número de sugestões permitidas neste período ({ $limit } em { $days } dias).
 suggestion-error-open = Você atingiu o número de sugestões em aberto permitidas ({ $limit }).
 suggestion-error-identical = Você já fez esta sugestão.
+titles-asked-title = Títulos que as pessoas pediram
+titles-asked-others = Ver o que outras pessoas pediram
+titles-asked-total = { $titles ->
+    [0] Ninguém pediu um título ainda.
+    [one] { $titles } título
+   *[other] { $titles } títulos
+}
+titles-asked-pages = Páginas dos títulos pedidos
+titles-asked-newer = Mais novos
+titles-asked-older = Mais antigos
+visitor-suggestion-hint = Conte à biblioteca sobre um título que ela não tem. Nada aqui diz quem você é, então a biblioteca não poderá avisar o que decidiu.
+visitor-suggestion-sign-in = Entre na sua conta para ser avisado.
+visitor-suggestion-sent = Sua sugestão foi enviada. Obrigado.
+visitor-suggestion-trap = Deixe este campo vazio
+suggestion-error-asked-already = Este título já foi sugerido. A biblioteca já sabe dele.
+suggestion-error-visitors = A biblioteca recebe até { $limit } sugestões por dia de quem não tem conta, e as de hoje já chegaram. Tente amanhã, ou entre na sua conta para sugerir agora.
 suggestion-error-patron = Nenhum leitor com esta carteirinha pode fazer sugestões.
 suggestion-error-branch = Esta biblioteca não existe.
 suggestion-error-record = Este registro não existe.

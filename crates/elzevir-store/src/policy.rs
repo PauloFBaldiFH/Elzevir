@@ -144,7 +144,7 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     library_networks, password_reset, list_sharing,
                     self_registration, self_registration_verify, self_registration_waiting_days,
                     EXISTS (SELECT 1 FROM patron_categories WHERE registration_waits = 1),
-                    opac_search_order,
+    opac_search_order, others_suggestions, visitor_suggestions,
                     public_reading_lists, reading_list_instructors
                FROM opac_account_settings WHERE id = 1",
             [],
@@ -163,8 +163,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     virtual_card: flag(row, 10)?,
                     virtual_card_code: named(row, 11, CardCode::from_koha)?,
                     savings: text(row, 12)?.as_deref().map(SavingsPages::from_text),
-                    public_reading_lists: flag(row, 21)?,
-                    reading_list_instructors: flag(row, 22)?,
+                    public_reading_lists: flag(row, 23)?,
+                    reading_list_instructors: flag(row, 24)?,
                     // The writer keeps only what is read; another text is no network.
                     library_networks: text(row, 13)?.map(|saved| LibraryNetworks::read(&saved)),
                     password_reset: flag(row, 14)?,
@@ -174,6 +174,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     self_registration_waiting_days: row.get(18)?,
                     registration_category_marked: row.get(19)?,
                     opac_search_order: named(row, 20, Sort::from_name)?,
+                    others_suggestions: flag(row, 21)?,
+                    visitor_suggestions: flag(row, 22)?,
                 })
             },
         )

@@ -3546,6 +3546,17 @@ choice-opac-renewals = Do patrons renew their loans in the OPAC?
 choice-opac-renewals-search = opac, account, renew, renewal, loan, online, desk, OpacRenewalAllowed
 choice-opac-holds = Do patrons place holds in the OPAC?
 choice-opac-holds-search = opac, account, hold, queue, online, desk, OPACHoldRequests
+choice-others-suggestions = Does the OPAC show the titles people asked the library to buy, without saying who asked?
+choice-others-suggestions-search = opac, suggestion, purchase, acquisition, title, others, list, OPACViewOthersSuggestions
+choice-visitor-suggestions = May people without an account suggest a purchase?
+choice-visitor-suggestions-search = opac, suggestion, purchase, acquisition, visitor, anonymous, without account, AnonSuggestions, AnonymousPatron
+choice-group-purchase-suggestions = Purchase suggestions
+choice-preview-suggested-titles = { $titles ->
+    [0] No title was asked for yet.
+    [one] The OPAC would show the { $titles } title asked for so far, with its day and status.
+   *[other] The OPAC would show the { $titles } titles asked for so far, with their day and status.
+}
+choice-missing-suggestions = It is on, but this library takes no purchase suggestions: whoever looks after the server turns them on in [suggestions] of the server's file.
 
 # The loan simulator (docs/specs/circulation/loan-simulator.md).
 simulator-title = Simulate a loan
@@ -16653,6 +16664,22 @@ suggestion-error-missing = Fill in the field “{ $field }”.
 suggestion-error-period = You have reached the number of suggestions allowed for this period ({ $limit } in { $days } days).
 suggestion-error-open = You have reached the number of open suggestions allowed ({ $limit }).
 suggestion-error-identical = You already made this suggestion.
+titles-asked-title = Titles people asked for
+titles-asked-others = See what others asked for
+titles-asked-total = { $titles ->
+    [0] Nobody asked for a title yet.
+    [one] { $titles } title
+   *[other] { $titles } titles
+}
+titles-asked-pages = Pages of the titles asked for
+titles-asked-newer = Newer
+titles-asked-older = Older
+visitor-suggestion-hint = Tell the library about a title it does not have. Nothing here says who you are, so the library cannot tell you what it decides.
+visitor-suggestion-sign-in = Sign in to be told.
+visitor-suggestion-sent = Your suggestion was sent. Thank you.
+visitor-suggestion-trap = Leave this field empty
+suggestion-error-asked-already = This title was already suggested. The library knows about it.
+suggestion-error-visitors = The library hears up to { $limit } suggestions a day from people without an account, and today's are done. Try again tomorrow, or sign in to suggest now.
 suggestion-error-patron = No patron with this card number can make suggestions.
 suggestion-error-branch = This library does not exist.
 suggestion-error-record = This record does not exist.

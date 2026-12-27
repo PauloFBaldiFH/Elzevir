@@ -163,6 +163,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronAccounts => "patron_accounts",
         ChoiceKey::Renewals => "renewals",
         ChoiceKey::HoldRequests => "hold_requests",
+        ChoiceKey::OthersSuggestions => "others_suggestions",
+        ChoiceKey::VisitorSuggestions => "visitor_suggestions",
         ChoiceKey::SignInWith => "sign_in_with",
         ChoiceKey::LibraryNetworks => "library_networks",
         ChoiceKey::PasswordReset => "password_reset",
@@ -659,6 +661,14 @@ impl ElzevirStore {
                 Ok(Some(Impact::RestrictedPages {
                     pages: pages.unsigned_abs(),
                     nowhere: text.is_empty(),
+                }))
+            }
+            (ChoiceKey::OthersSuggestions, ChoiceValue::Boolean(true)) => {
+                let titles: i64 =
+                    connection
+                        .query_row("SELECT count(*) FROM suggestions", [], |row| row.get(0))?;
+                Ok(Some(Impact::SuggestedTitles {
+                    titles: titles.unsigned_abs(),
                 }))
             }
             (ChoiceKey::SignInWith, ChoiceValue::Option(name)) => {

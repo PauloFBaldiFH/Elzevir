@@ -641,7 +641,7 @@ pub(crate) fn add_part_order_column(connection: &Connection) -> rusqlite::Result
     )
 }
 
-/// For how many days the library usually lends to a partner (migration 448;
+/// For how many days the library usually lends to a partner (migration 449;
 /// interlibrary-loan.md, item 6), said by nobody at first.
 pub(crate) fn add_borrow_days_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing_to(
@@ -1967,6 +1967,27 @@ pub(crate) fn add_self_registration_columns(connection: &Connection) -> rusqlite
                 "ALTER TABLE opac_account_settings
                    ADD COLUMN self_registration_waiting_days INTEGER
                    CHECK (self_registration_waiting_days BETWEEN 0 AND 4294967295)",
+            ),
+        ],
+    )
+}
+
+/// Migration 448: adds whether the OPAC shows what others asked the library to buy, and hears
+/// who has no account (docs/specs/operations/policy-choices.md, item 123), empty at first.
+pub(crate) fn add_suggestion_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(
+        connection,
+        "opac_account_settings",
+        &[
+            (
+                "others_suggestions",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN others_suggestions INTEGER CHECK (others_suggestions IN (0, 1))",
+            ),
+            (
+                "visitor_suggestions",
+                "ALTER TABLE opac_account_settings
+                   ADD COLUMN visitor_suggestions INTEGER CHECK (visitor_suggestions IN (0, 1))",
             ),
         ],
     )

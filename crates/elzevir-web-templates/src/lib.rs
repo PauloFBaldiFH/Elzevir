@@ -318,11 +318,11 @@ pub use patron_messages::{
 };
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
-    FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
-    StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHoldRow,
-    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
-    WorklistTab,
+    FundGroup, OpacSuggestionForm, OpacSuggestions, OpacTitlesAsked, OwnSuggestionRow,
+    ReasonListView, StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons,
+    StaffSuggestions, SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate,
+    SuggestionHoldRow, SuggestionHolder, SuggestionInput, SuggestionInputKind, TitleAsked,
+    WorklistLine, WorklistReader, WorklistTab,
 };
 pub use record_reports::{
     OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, StaffReportPage,
@@ -747,7 +747,12 @@ pub struct PortalOffers {
     pub renewals: bool,
     /// Whether they place holds there (item 23d of the same).
     pub holds: bool,
-    /// What they type to sign in (item 5a of the same).
+    /// Whether it lists the titles others asked the library to buy
+    /// (docs/specs/acquisitions/suggestions.md, item 6a).
+    pub others_suggestions: bool,
+    /// Whether who has no account suggests purchases (item 5a of the same).
+    pub visitor_suggestions: bool,
+    /// What they type to sign in (docs/specs/opac/patron-account.md, item 5a).
     pub sign_in_with: SignInWith,
     /// Whether anyone sees the reading lists, or only who signed in
     /// (docs/specs/circulation/course-reserves.md, item 26c).
@@ -798,6 +803,8 @@ impl Default for PortalOffers {
             accounts: true,
             renewals: true,
             holds: true,
+            others_suggestions: false,
+            visitor_suggestions: false,
             sign_in_with: SignInWith::CardNumber,
             reading_lists: true,
             reading_list_instructors: true,

@@ -974,8 +974,7 @@ pub(crate) async fn record_page(
                 hold_url: (state.takes_holds() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 // The same link for everyone too: the form asks who is signed in.
-                suggest_url: (state.has_accounts() && state.suggestion_settings.is_some())
-                    .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
+                suggest_url: crate::visitor_suggestions::form_address(&state, id),
                 // A list keeps public records only.
                 list_url: (state.keeps_patron_lists() && record.public)
                     .then(|| format!("/conta/listas/adicionar?registro={}", id.0)),

@@ -1417,6 +1417,11 @@ fn choice_value(
         return crate::koha_addresses::koha_starting_order(read(field), read(direction), staff)
             .map(|order| ChoiceValue::Option(OptionName(order.name())));
     }
+    if choice == ChoiceKey::VisitorSuggestions {
+        // Koha hears visitors only with a patron to stand for them (suggestions.md, item 5a).
+        let stands = !matches!(read("AnonymousPatron").trim(), "" | "0");
+        return Some(ChoiceValue::Boolean(stands && koha_yes(read(name))));
+    }
     if choice == ChoiceKey::OrganizationCode {
         // The code Koha installs is nobody's: a library that never changed it has none
         // (authority-export.md, item 4a).
