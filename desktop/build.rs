@@ -18,6 +18,10 @@ const COMMANDS: &[&str] = &[
     "panel_write",
     "panel_resize",
     "update_install",
+    "journal_open",
+    "journal_record",
+    "journal_undo",
+    "journal_set_aside",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
