@@ -106,7 +106,7 @@ impl Desk {
         let version = rest.split('"').next().unwrap();
         let headers = format!("{}Content-Type: {FORM}\r\n", self.session);
         let body = format!(
-            "csrf={}&choice={choice}&row_version={version}&action=save&amount={text}",
+            "csrf={}&choice={choice}&row_version={version}&action=save&value=text&amount={text}",
             self.csrf
         );
         request(self.address, "POST", CHOICES, &headers, &body)
@@ -130,7 +130,7 @@ fn a_warning_in_the_librarys_field_reaches_who_reads_the_record() {
             csrf,
         };
         let refused = desk.choose(WARNING_FIELD, "008");
-        assert!(has_status(&refused, 200), "{refused}");
+        assert!(has_status(&refused, 422), "{refused}");
         assert!(refused.contains("three digits of a field"), "{refused}");
         assert!(has_status(&desk.choose(WARNING_FIELD, "590"), 303));
     }
@@ -214,7 +214,7 @@ fn the_term_of_a_field_leads_to_the_page_that_explains_it() {
     assert!(form.contains("<option value=\"content warning\">"));
 
     let koha = desk.choose(HELP, "https://help.example/%7BMARC%7D?%7BFIELD%7D");
-    assert!(has_status(&koha, 200), "{koha}");
+    assert!(has_status(&koha, 422), "{koha}");
     assert!(koha.contains("with only TERM and LANG in braces"), "{koha}");
     let saved = desk.choose(HELP, "https://help.example/%7BLANG%7D/%7BTERM%7D.html");
     assert!(has_status(&saved, 303), "{saved}");
