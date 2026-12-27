@@ -81,6 +81,7 @@ bar-product = Área da equipe
 bar-menu = Abrir menu principal
 bar-close = Fechar
 bar-navigation = Navegação
+screen-trail = Caminho de volta
 bar-ai = IA
 help-title = IA · Ajuda local
 help-loading = Consultando orientações…
